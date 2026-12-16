@@ -59,6 +59,7 @@ Rocketbox hangs the thighs on the spine and the collar bones on the neck, so a n
 - **Blink and mouth:** `AK_09/10_EyeBlink`, `AK_25_JawOpen`, pucker, funnel and stretch, renamed to the ARKit names.
 - **Gestures:** wave, nod and success are the shared ones. "Think" has its own arm angles here; the shared ones folded this arm into the chest.
 - **Skin tone:** changes head, neck, forearms and hands together.
+  While the photo face is on, a picked colour far from the skin in the photo is only followed part of the way (`skinNearPhoto` in `spec.js`), because it would darken the photo too. "Use the skin from my photo" sets it back.
 - **Photo face:** nose and mouth of the head first move to the photo's proportions (9 mm at most). Then the photo is drawn into a copy of the head texture, matched on five points.
   - Eyes: the eyeballs show the photo's own eyes. While the lids close, plain skin takes over, so a closed eye never shows an open one. The app looks for the iris near the detector's eye points and corrects them (`findEyes.js`).
   - Brows, moustache and chin beard come from the photo; the model's own brows are covered. Dark hair at the temples is told from a brow by what is above it: skin or more hair.
@@ -102,6 +103,6 @@ from the side there would be a low ridge. A painted shadow would not help, becau
 
 ## Checks
 
-- Run: 89 frontend tests (10 for this body); production build; the whole app in an automated browser against a temporary backend with a **drawn** face: upload, build, photo face, all three bodies, speech, delete.
+- Run: 90 frontend tests (10 for this body); production build; the whole app in an automated browser against a temporary backend with a **drawn** face: upload, build, photo face, all three bodies, speech, delete.
   No errors in the final runs. In one earlier run the browser lost its graphics memory and the head went black; the cause is unknown. The head is now repainted after that, tested by forcing it.
 - Not checked: speed and look in a normal Chrome window, sound against mouth, any real photo with the current version (the first version looked poor with one, see git history), other browsers. Backend tests were not run, as no backend file changed.

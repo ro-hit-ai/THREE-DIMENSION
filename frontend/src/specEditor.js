@@ -8,7 +8,7 @@ const COLORS = [
   ['skin_tone', 'Skin'], ['hair_color', 'Hair'], ['shirt_color', 'T-shirt'], ['trouser_color', 'Trousers'],
 ];
 
-export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPhotoFace, onPhotoMatch = () => {} }) {
+export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPhotoFace, onPhotoMatch = () => {}, getPhotoSkin = () => null }) {
   const $ = (s) => root.querySelector(s);
   const controls = $('#spec-controls');
   const kindButtons = { male: $('#kind-male'), styled: $('#kind-styled'), mannequin: $('#kind-mannequin') };
@@ -40,6 +40,7 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
     el.type = 'color';
     inputs[key] = el;
     row(label, el);
+    if (key === 'skin_tone') controls.append($('#skin-note'));
   }
   const select = document.createElement('select');
   for (const s of HAIR_STYLES) select.add(new Option(s[0].toUpperCase() + s.slice(1), s));
@@ -70,6 +71,12 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
     el.addEventListener('change', () => { spec = read(); onCommit(spec); });
   }
 
+  $('#skin-from-photo').addEventListener('click', () => {
+    if (!getPhotoSkin()) return;
+    write({ ...spec, skin_tone: getPhotoSkin() });
+    onInput(spec); onCommit(spec);
+  });
+
   function setKind(kind) {
     for (const [k, b] of Object.entries(kindButtons)) b.setAttribute('aria-pressed', String(k === kind));
     for (const [key, el] of Object.entries(inputs)) {
@@ -95,6 +102,8 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
   return {
     setKind,
     setSpec: write,
+    /** Shown when the picked skin is too far from the photo to be used as it is. */
+    setSkinNote(on) { $('#skin-note').hidden = !on; },
     getSpec: () => spec,
     setStatus(text, kind = '') { status.textContent = text; status.dataset.kind = kind; },
     setNotes(list) { notes.replaceChildren(...list.map((t) => Object.assign(document.createElement('li'), { textContent: t }))); },

@@ -40,7 +40,12 @@
       </label>
       <p id="photo-face-hint" class="hint">Build an avatar from a photo to use your face on the character.</p>
       <p id="spec-fixed" class="hint" hidden>Hair, clothes and body shape are fixed on this body. Skin and height can be changed.</p>
-      <div id="spec-controls"></div>
+      <div id="spec-controls">
+        <div id="skin-note" hidden>
+          <p class="hint">This colour is far from the skin in your photo, so the avatar stays close to the photo. Turn Photo face off to use it fully.</p>
+          <button id="skin-from-photo" type="button">Use the skin from my photo</button>
+        </div>
+      </div>
       <p id="spec-status" role="status" aria-live="polite"></p>
       <p id="spec-measure" class="hint" hidden></p>
       <ul id="spec-notes"></ul>

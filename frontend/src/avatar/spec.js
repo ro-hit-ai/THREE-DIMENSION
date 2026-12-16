@@ -41,6 +41,19 @@ export function normalizeSpec(spec = {}) {
   return out;
 }
 
+export const SKIN_ROOM = 60; // how far (0..255 colour distance) the body's skin may go from the skin in the photo
+/**
+ * The skin to show while the photo's face is on: the picked colour, or the nearest step towards it that still fits the
+ * photo. A far-off colour would give a face on a body that cannot belong together, and darken or bleach the photo.
+ */
+export function skinNearPhoto(picked, photoSkin) {
+  if (!HEX.test(picked) || !HEX.test(photoSkin ?? '')) return picked;
+  const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const a = rgb(photoSkin), b = rgb(picked), far = Math.hypot(...b.map((v, i) => v - a[i]));
+  if (far <= SKIN_ROOM) return picked;
+  return `#${a.map((v, i) => Math.round(v + ((b[i] - v) * SKIN_ROOM) / far).toString(16).padStart(2, '0')).join('')}`;
+}
+
 /** Colours as CSS hex strings (sRGB), straight from the spec. */
 export function specToColors(spec) {
   const s = normalizeSpec(spec);

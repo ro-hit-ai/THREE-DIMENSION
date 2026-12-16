@@ -33,6 +33,7 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
 #spec-panel h2 { margin: 0; font-size: 16px; }
 #spec-controls { display: flex; flex-direction: column; gap: 6px; }
 #spec-controls[data-disabled='true'] { opacity: 0.5; }
+#skin-note:not([hidden]) { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 .spec-row { display: grid; grid-template-columns: 82px 1fr 38px; align-items: center; gap: 8px; }
 .spec-row > span { grid-column: 1; }
 .spec-row > :nth-child(2) { grid-column: 2; min-width: 0; }

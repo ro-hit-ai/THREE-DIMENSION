@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { createStage } from './stage.js';
 import { createAvatar, createStyledAvatar } from './avatar/index.js';
 import { buildMaleRig, loadMaleBody } from './avatar/maleRig.js';
-import { DEFAULT_SPEC, normalizeSpec } from './avatar/spec.js';
+import { DEFAULT_SPEC, normalizeSpec, skinNearPhoto } from './avatar/spec.js';
 import { initUploadPanel } from './upload.js';
 import { initSpecEditor } from './specEditor.js';
 import { initSpeechPanel } from './speech/panel.js';
@@ -24,8 +24,15 @@ const photo = { id: null, texture: null, landmarks: null, skinMedian: null, on: 
 const qs = new URLSearchParams(location.search);
 const photoLighting = qs.get('photoLighting') ?? undefined;
 const photoEmissive = qs.has('photoEmissive') ? Number(qs.get('photoEmissive')) : undefined; // ?photoEmissive=0..1 (soft mode)
+/** The spec as shown: with the photo's face on, the skin stays close to the skin in the photo. The picked colour is kept. */
+function shown(spec) {
+  const limited = photo.on && photo.texture ? skinNearPhoto(spec.skin_tone, photo.skinMedian) : spec.skin_tone;
+  editor.setSkinNote(limited !== spec.skin_tone);
+  return limited === spec.skin_tone ? spec : { ...spec, skin_tone: limited };
+}
 function applyPhotoFace() {
-  if (avatar.kind === 'mannequin') return;
+  if (avatar.kind === 'mannequin') { editor.setSkinNote(false); return; }
+  avatar.applySpec(shown(editor.getSpec()));
   avatar.setPhotoFace(photo.on && photo.texture ? { texture: photo.texture, landmarks: photo.landmarks, skinMedian: photo.skinMedian, match: editor.getMatch(), lighting: photoLighting, emissive: photoEmissive } : null);
 }
 function clearPhotoTexture() {
@@ -50,14 +57,13 @@ const loadMale = () => (male ??= loadMaleBody()
 async function showKind(kind) {
   wanted = kind;
   editor.setKind(kind);
-  if (avatar.kind === kind && avatar.object3d.parent) { avatar.applySpec(editor.getSpec()); return; }
+  if (avatar.kind === kind && avatar.object3d.parent) { avatar.applySpec(shown(editor.getSpec())); return; }
   if (kind === 'mannequin') { useAvatar(createAvatar()); return; }
   if (kind === 'styled') { useAvatar(createStyledAvatar(editor.getSpec())); return; }
   editor.setStatus('Loading the body...');
   try {
     const next = await loadMale();
     if (wanted !== 'male') return;
-    next.applySpec(editor.getSpec());
     useAvatar(next);
     editor.setStatus('');
   } catch (e) {
@@ -135,7 +141,8 @@ for (const name of avatar.gestureNames) {
 let saveTimer = null;
 const editor = initSpecEditor(document.getElementById('spec-panel'), {
   onKind: showKind,
-  onInput(spec) { avatar.applySpec(spec); },
+  onInput(spec) { avatar.applySpec(shown(spec)); },
+  getPhotoSkin: () => photo.skinMedian,
   onCommit(spec) {
     if (!linkedAvatarId) return;
     clearTimeout(saveTimer);

@@ -1,3 +1,4 @@
+import { skinNearPhoto } from '../src/avatar/spec.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { viewPose } from '../src/stage.js';
@@ -22,4 +23,15 @@ test('the frame-rate meter reports the rate and its slow moments', () => {
   assert.ok(Math.abs(f.slow - 25) < 0.1);
   m.reset();
   assert.equal(m.read(), null);
+});
+
+test('with the photo face on, a far-off skin colour cannot turn the body black', () => {
+  const photo = '#df9164', rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  assert.equal(skinNearPhoto('#c98055', photo), '#c98055', 'a close colour is used as picked');
+  for (const picked of ['#262322', '#382519', '#000000', '#ffffff']) {
+    const out = skinNearPhoto(picked, photo), d = Math.hypot(...rgb(out).map((v, i) => v - rgb(photo)[i]));
+    assert.ok(d > 55 && d < 62, `${picked} gave ${out}`);
+  }
+  assert.ok(rgb(skinNearPhoto('#262322', photo))[0] < rgb(photo)[0], 'still darker, as asked');
+  assert.equal(skinNearPhoto('#262322', null), '#262322', 'no photo: any colour');
 });
