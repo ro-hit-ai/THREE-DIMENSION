@@ -4,10 +4,12 @@ from fastapi.responses import JSONResponse
 
 from .avatars import router as avatars_router
 from .config import get_settings
+from .speech import router as speech_router
 
 settings = get_settings()
 app = FastAPI(title=settings.app_name, version=settings.version)
 app.include_router(avatars_router)
+app.include_router(speech_router)
 
 
 @app.get("/api/health")

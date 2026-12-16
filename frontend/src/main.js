@@ -4,6 +4,7 @@ import { createAvatar, createStyledAvatar } from './avatar/index.js';
 import { DEFAULT_SPEC, normalizeSpec } from './avatar/spec.js';
 import { initUploadPanel } from './upload.js';
 import { initSpecEditor } from './specEditor.js';
+import { initSpeechPanel } from './speech/panel.js';
 import { buildFaceTexture, buildSpec, saveSpec } from './api.js';
 
 const stage = createStage(document.getElementById('stage'));
@@ -154,6 +155,9 @@ initUploadPanel(document.getElementById('upload-panel'), {
   },
 });
 
+// ---- speech ----
+const speech = initSpeechPanel(document.getElementById('speech-panel'), { getAvatar: () => avatar, getAvatarId: () => linkedAvatarId });
+
 // ---- backend health badge ----
 const badge = document.getElementById('health');
 const badgeText = document.getElementById('health-text');
@@ -178,7 +182,9 @@ setInterval(checkHealth, 5000);
 const timer = new THREE.Timer();
 function frame() {
   timer.update();
-  avatar.update(timer.getDelta());
+  const dt = timer.getDelta();
+  speech.tick(dt);
+  avatar.update(dt);
   stage.render();
   requestAnimationFrame(frame);
 }

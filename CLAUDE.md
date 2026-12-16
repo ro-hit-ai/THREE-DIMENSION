@@ -17,7 +17,7 @@ Everything is built by us, slowly. No external or paid services, no hosted AI AP
 
 ## Roadmap
 
-M0 skeleton + stand-in avatar + gestures (done) | M1 photo upload with face checks (done) | M2 photo-driven avatar (part 1, stylised character from measured tones and proportions: done; part 2, photo texture on the face: done when committed, owner still has to judge likeness on a real face) | M3 local TTS + lip sync | M4 recording to video | M5 try open-source models locally.
+M0 skeleton + stand-in avatar + gestures (done) | M1 photo upload with face checks (done) | M2 photo-driven avatar (part 1, stylised character from measured tones and proportions: done; part 2, photo texture on the face: done when committed, owner still has to judge likeness on a real face) | M3 local TTS + lip sync (done, Windows SAPI voices) | M4 recording to video | M5 try open-source models locally.
 Do only the milestone you are asked for.
 
 ## Architecture conventions

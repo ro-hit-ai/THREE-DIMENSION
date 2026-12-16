@@ -9,6 +9,8 @@ from app.avatars import get_detector
 from app.config import Settings, get_settings
 from app.faces import Face, FakeFaceDetector
 from app.main import app
+from app.speech import get_engine
+from app.tts import FakeSpeechEngine
 
 W = H = 640
 
@@ -57,9 +59,15 @@ def detector():
 
 
 @pytest.fixture
-def client(settings, detector):
+def engine():
+    return FakeSpeechEngine()
+
+
+@pytest.fixture
+def client(settings, detector, engine):
     app.dependency_overrides[get_settings] = lambda: settings
     app.dependency_overrides[get_detector] = lambda: detector
+    app.dependency_overrides[get_engine] = lambda: engine
     yield TestClient(app)
     app.dependency_overrides.clear()
 

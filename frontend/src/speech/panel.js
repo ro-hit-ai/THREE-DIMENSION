@@ -1,0 +1,94 @@
+// The speech panel: text box, voice picker, Speak and Stop. Plays the audio and, every frame, feeds the avatar the mouth
+// opening and the talking beats read from the audio clock (see sync.js).
+import { createSpeech, deleteSpeech, getVoices } from '../api.js';
+import { audioElementClock, createLipSync, pickBeatGesture } from './sync.js';
+
+export function initSpeechPanel(root, { getAvatar, getAvatarId }) {
+  const $ = (sel) => root.querySelector(sel);
+  const text = $('#speech-text'), speak = $('#speech-speak'), stop = $('#speech-stop'), status = $('#speech-status');
+  const voiceRow = $('#speech-voice-row'), voice = $('#speech-voice');
+  let current = null; // { id, audio, sync }
+  let beatCount = 0;
+  let busy = false;
+
+  const say = (msg, kind = '') => { status.textContent = msg; status.dataset.kind = kind; };
+
+  getVoices().then((r) => {
+    if (!r.ok) { say(r.body?.error?.message ?? 'Speech is not available.', 'error'); speak.disabled = true; return; }
+    for (const v of r.body.voices) {
+      const o = document.createElement('option');
+      o.value = v.id; o.textContent = `${v.name} (${v.gender.toLowerCase()}, ${v.culture})`;
+      voice.appendChild(o);
+    }
+    voiceRow.hidden = r.body.voices.length < 2; // a picker only makes sense with several voices
+  });
+
+  function finish(c) {
+    if (current !== c) return;
+    current = null;
+    c.audio.pause();
+    c.audio.removeAttribute('src');
+    c.audio.load();
+    const a = getAvatar();
+    a.setSpeaking?.(false);
+    a.setMouth?.({ open: 0 });
+    deleteSpeech(c.id); // the audio file is only needed while it plays
+    stop.disabled = true;
+  }
+
+  async function start() {
+    const value = text.value.trim();
+    if (!value || busy) return;
+    if (current) finish(current);
+    busy = true; speak.disabled = true;
+    say('Making the speech...');
+    const body = { text: value, voice: voice.value || null };
+    const id = getAvatarId();
+    if (id) body.avatar_id = id;
+    const r = await createSpeech(body);
+    busy = false; speak.disabled = false;
+    if (!r.ok) {
+      // a deleted avatar must not block speaking
+      say(r.body?.error?.message ?? 'Could not make the speech.', 'error');
+      return;
+    }
+    const audio = new Audio(r.body.audio_url);
+    audio.preload = 'auto';
+    const c = { id: r.body.id, audio, sync: createLipSync(r.body, audioElementClock(audio)) };
+    current = c;
+    beatCount = 0;
+    audio.addEventListener('ended', () => { say(''); finish(c); });
+    audio.addEventListener('error', () => { say('The audio could not be played.', 'error'); finish(c); });
+    stop.disabled = false;
+    try {
+      await audio.play();
+      getAvatar().setSpeaking?.(true);
+      say('Speaking...');
+    } catch {
+      say('The browser blocked the audio. Press Speak again.', 'error');
+      finish(c);
+    }
+  }
+
+  speak.addEventListener('click', start);
+  stop.addEventListener('click', () => { if (current) { finish(current); say('Stopped.'); } });
+  text.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); start(); } });
+  stop.disabled = true;
+
+  return {
+    /** Call every frame BEFORE avatar.update. */
+    tick(dt) {
+      if (!current) return;
+      const avatar = getAvatar();
+      const f = current.sync.update(dt);
+      avatar.setMouth?.(f);
+      avatar.setSpeaking?.(f.active);
+      for (const b of f.beats) {
+        const g = pickBeatGesture(b, beatCount++);
+        avatar.play(g.name, { strength: g.strength, quiet: true });
+      }
+    },
+    get speaking() { return !!current; },
+    stop() { if (current) finish(current); },
+  };
+}

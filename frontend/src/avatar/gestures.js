@@ -1,15 +1,3 @@
-// Gestures are pure functions of time over NAMED joints. They know nothing about meshes,
-// so any rig that exposes the joint names in JOINT_NAMES can play them.
-//
-// pose(t, ctx) -> { rot: { jointName: [x, y, z] }, rootY?: number }
-//   rot values are offsets (radians) added to the joint's rest rotation.
-//   Joints a gesture does not mention keep following the idle layer.
-// ctx = { reduced: boolean }  (prefers-reduced-motion)
-//
-// Axis cheat-sheet (avatar faces +Z, its left is +X, limbs hang along -Y):
-//   shoulder z: left arm raises sideways with +z, right arm with -z   (side sign s: l=+1, r=-1)
-//   shoulder/elbow/hip x: negative swings forward, positive backward
-//   head/neck x: positive nods the face down
 import { smoothstep } from './ease.js';
 
 const TAU = Math.PI * 2;
@@ -106,5 +94,30 @@ const success = {
   },
 };
 
-export const GESTURES = { wave, nod, think, success };
-export const GESTURE_NAMES = Object.keys(GESTURES);
+// ---- talking: small hand beats on sentence ends and emphasised words (played by the speech code, not listed as buttons) ----
+// pose(t, ctx, opts): opts.strength 0..1 scales the movement. The downstroke lands ~0.2 s in, which is where the speech
+// code aims the stressed word (it fires beats slightly early).
+const stroke = (t) => Math.exp(-(((t - 0.2) / 0.1) ** 2)); // 0..1 bump around the downstroke
+
+function beatPose(sides) {
+  return (t, ctx, opts = {}) => {
+    const s = Math.max(0, Math.min(1, opts.strength ?? 0.7)) * (ctx.reduced ? 0.4 : 1);
+    const d = stroke(t);
+    const rot = { head: [0.07 * s * d, 0, 0] };
+    for (const side of sides) {
+      const k = side === 'l' ? 1 : -1; // left arm raises with +z, right with -z
+      rot[`shoulder_${side}`] = [-0.45 * s, 0, k * 0.2 * s];
+      rot[`elbow_${side}`] = [-(1.15 - 0.4 * d) * s - 0.1 * (1 - s), 0, k * 0.1 * s];
+      rot[`wrist_${side}`] = [0.25 * s * d, 0, 0];
+    }
+    return { rot };
+  };
+}
+const beat_r = { duration: 0.8, fadeIn: 0.14, fadeOut: 0.34, pose: beatPose(['r']) };
+const beat_l = { duration: 0.8, fadeIn: 0.14, fadeOut: 0.34, pose: beatPose(['l']) };
+const beat_both = { duration: 0.85, fadeIn: 0.14, fadeOut: 0.36, pose: beatPose(['l', 'r']) };
+
+export const TALK_GESTURES = { beat_r, beat_l, beat_both };
+export const TALK_GESTURE_NAMES = Object.keys(TALK_GESTURES);
+export const GESTURES = { wave, nod, think, success, ...TALK_GESTURES };
+export const GESTURE_NAMES = ['wave', 'nod', 'think', 'success']; // the buttons

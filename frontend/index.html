@@ -62,6 +62,18 @@
       </div>
     </aside>
 
+    <aside id="speech-panel" aria-label="Speech">
+      <h2>Speak</h2>
+      <textarea id="speech-text" rows="3" maxlength="1000" aria-label="Text to speak"
+        placeholder="Type something for the avatar to say. Use *stars* around a word to stress it.">Hello! I am your avatar. Nice to meet you, and welcome to the studio.</textarea>
+      <div class="row">
+        <button id="speech-speak" type="button">Speak</button>
+        <button id="speech-stop" type="button" disabled>Stop</button>
+        <label id="speech-voice-row" hidden>Voice <select id="speech-voice"></select></label>
+      </div>
+      <p id="speech-status" role="status" aria-live="polite"></p>
+    </aside>
+
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

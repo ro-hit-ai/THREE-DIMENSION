@@ -9,6 +9,9 @@
 //   avatar.update(dtSeconds)               // call every frame
 //   avatar.applySpec(spec)                 // styled rigs only: live-update colours and proportions
 //   avatar.setPhotoFace({texture, landmarks} | null)  // styled rigs only: project the photo face
+//   avatar.setSpeaking(on)                 // talking: small head movement (eased in/out)
+//   avatar.setMouth({open, widthFactor, shape})  // 0..1 mouth opening from the audio; the face follows (styled rigs)
+//   avatar.play(name, {strength, quiet})   // talking beats: 'beat_r' | 'beat_l' | 'beat_both'; quiet = never interrupt
 //   avatar.kind                            // 'mannequin' | 'styled'
 //
 // To swap the stand-in for a photo-based avatar, return the same shape from another
@@ -17,6 +20,7 @@ import { buildRig, JOINT_NAMES } from './rig.js';
 import { GESTURES, GESTURE_NAMES, idle } from './gestures.js';
 import { easeInOutCubic, lerp } from './ease.js';
 import { buildStyledRig } from './styledRig.js';
+import { createBlinker, talkingHead } from './faceAnim.js';
 
 /** Convenience: an avatar with the stylised rig built from a spec. */
 export const createStyledAvatar = (spec) => createAvatar(buildStyledRig(spec));
@@ -29,14 +33,20 @@ export function createAvatar(rig = buildRig()) {
   let time = 0;
   let layers = [];
 
-  function play(name) {
+  const talk = { target: 0, k: 0, mouth: { open: 0, widthFactor: 1, shape: 0 } };
+  const blinker = createBlinker();
+
+  function play(name, opts = {}) {
     const gesture = GESTURES[name];
     if (!gesture) return Promise.reject(new Error(`Unknown gesture "${name}"`));
+    const quiet = !!opts.quiet;
+    // a quiet gesture (a talking beat) never cuts off a gesture the user asked for; it is simply skipped
+    if (quiet && layers.some((l) => !l.quiet && l.state !== 'out')) return Promise.resolve();
     for (const l of layers) {
-      if (l.state !== 'out') { l.state = 'out'; l.outRate = 1 / INTERRUPT_FADE; l.interrupted = true; }
+      if (l.state !== 'out') { l.state = 'out'; l.outRate = 1 / (quiet ? 0.2 : INTERRUPT_FADE); l.interrupted = true; }
     }
     return new Promise((resolve) => {
-      layers.push({ gesture, t: 0, k: 0, state: 'in', outRate: 1 / gesture.fadeOut, interrupted: false, resolve });
+      layers.push({ gesture, opts, quiet, t: 0, k: 0, state: 'in', outRate: 1 / gesture.fadeOut, interrupted: false, resolve });
     });
   }
 
@@ -62,10 +72,15 @@ export function createAvatar(rig = buildRig()) {
     for (const n of JOINT_NAMES) rot[n] = base.rot[n] ? [...base.rot[n]] : [0, 0, 0];
     let rootY = 0;
 
+    // talking: head movement, eased in and out
+    talk.k += (talk.target - talk.k) * (1 - Math.exp(-dt / 0.25));
+    const th = talkingHead(time, talk.k < 0.01 ? 0 : talk.k, talk.mouth.open, ctx.reduced);
+    if (th) for (const n in th) for (let i = 0; i < 3; i++) rot[n][i] += th[n][i];
+
     for (const layer of layers) {
       advance(layer, dt);
       const w = easeInOutCubic(Math.max(0, Math.min(1, layer.k)));
-      const pose = layer.gesture.pose(layer.t, ctx);
+      const pose = layer.gesture.pose(layer.t, ctx, layer.opts);
       for (const n in pose.rot) {
         const target = pose.rot[n];
         const cur = rot[n];
@@ -88,6 +103,7 @@ export function createAvatar(rig = buildRig()) {
       joints[n].rotation.set(r[0] + v[0], r[1] + v[1], r[2] + v[2]);
     }
     root.position.y = rootY;
+    rig.setExpression?.({ blink: blinker.update(dt), ...talk.mouth });
   }
 
   update(0);
@@ -103,6 +119,8 @@ export function createAvatar(rig = buildRig()) {
     kind: rig.applySpec ? 'styled' : 'mannequin',
     applySpec(spec) { rig.applySpec?.(spec); },
     setPhotoFace(opts) { rig.setPhotoFace?.(opts); },
-    get isPlaying() { return layers.length > 0; },
+    setSpeaking(on) { talk.target = on ? 1 : 0; },
+    setMouth(m) { talk.mouth = { open: m.open ?? 0, widthFactor: m.widthFactor ?? 1, shape: m.shape ?? 0 }; },
+    get isPlaying() { return layers.some((l) => !l.quiet); },
   };
 }

@@ -15,3 +15,8 @@ export const buildSpec = (id) => call(`/api/avatars/${id}/spec`, { method: 'POST
 export const saveSpec = (id, spec) =>
   call(`/api/avatars/${id}/spec`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(spec) });
 export const buildFaceTexture = (id) => call(`/api/avatars/${id}/face-texture`, { method: 'POST' });
+
+export const getVoices = () => call('/api/speech/voices');
+export const createSpeech = (body) =>
+  call('/api/speech', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+export const deleteSpeech = (id) => call(`/api/speech/${id}`, { method: 'DELETE' });

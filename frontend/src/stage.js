@@ -57,6 +57,12 @@ export function createStage(container) {
   controls.enablePan = false;
   controls.autoRotate = false;
   controls.autoRotateSpeed = 1.2; // slow
+  // Dev option for checking the face up close: ?faceCam=1 (no UI for it on purpose).
+  if (new URLSearchParams(location.search).has('faceCam')) {
+    controls.minDistance = 0.5;
+    controls.target.set(0, 1.58, 0);
+    camera.position.set(0, 1.6, 0.95);
+  }
   controls.update();
 
   function resize() {

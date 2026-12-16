@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { JOINT_NAMES } from './rig.js';
 import { DEFAULT_SPEC, HEAD_HEIGHT, normalizeSpec, specToColors, specToProportions } from './spec.js';
+import { createFaceCanvas } from './faceCanvas.js';
 import { FEATURE_Y, buildPatchGeometry, makePatchMapping, makePhotoMaterial, nosePlacement } from './facePatch.js';
 
 const SKULL_R = { y: HEAD_HEIGHT / 2, z: 0.115 }; // skull ellipsoid radii (x comes from face_ratio)
@@ -207,6 +208,27 @@ export function buildStyledRig(initialSpec = DEFAULT_SPEC) {
     }
   }
 
+  // ---- expression: blinking and talking (modelled face, or the canvas photo face) ----
+  const expr = { blink: 0, open: 0, widthFactor: 1, shape: 0 };
+  let mouthWidth = 0.05;
+  const LIP = new THREE.Color(0x9c4a46), INSIDE = new THREE.Color(0x2a0d10);
+  let modelledKey = '';
+  function setExpression(e, force = false) {
+    Object.assign(expr, e);
+    if (faceCanvas) {
+      if (faceCanvas.set(expr) || force) canvasTexture.needsUpdate = true;
+      return;
+    }
+    if (photo) return; // photo face without a canvas (no DOM): nothing to animate
+    const key = `${Math.round(expr.blink * 20)}|${Math.round(expr.open * 40)}|${Math.round(expr.widthFactor * 20)}`;
+    if (key === modelledKey && !force) return;
+    modelledKey = key;
+    for (const [eye] of faceParts.eyes) eye.scale.y = 1 - 0.92 * expr.blink; // eyelids: the eye squashes shut
+    const o = expr.open;
+    faceParts.mouth.scale.set(0.0075 + 0.017 * o, (mouthWidth / 2) * expr.widthFactor * (1 - 0.1 * o), 0.006 + 0.004 * o);
+    m.mouth.color.copy(LIP).lerp(INSIDE, Math.min(1, o * 1.6));
+  }
+
   // ---- photo face: a texture patch following the front of the skull ----
   let photo = null; // { texture, landmarks, lighting } while the photo face is on
   let patch = null;
@@ -216,8 +238,26 @@ export function buildStyledRig(initialSpec = DEFAULT_SPEC) {
     for (const [brow] of faceParts.brows) brow.visible = !on;
     faceParts.mouth.visible = !on;
   };
+  // the photo face is drawn into a canvas so it can blink and talk (see faceCanvas.js); null when there is no DOM
+  let faceCanvas = null, canvasTexture = null;
+  function dropCanvas() {
+    canvasTexture?.dispose(); faceCanvas?.dispose(); canvasTexture = faceCanvas = null;
+  }
+  function makeFaceTexture(src) {
+    const makeCanvas = src.makeCanvas ?? (typeof document !== 'undefined' ? () => document.createElement('canvas') : null);
+    const image = src.texture.image;
+    if (!makeCanvas || !image || !(image.width > 0 || image.videoWidth > 0)) return null;
+    try {
+      faceCanvas = createFaceCanvas({ image, landmarks: src.landmarks, makeCanvas });
+    } catch { faceCanvas = null; return null; } // no 2D context etc.: fall back to the still photo
+    canvasTexture = new THREE.CanvasTexture(faceCanvas.canvas);
+    canvasTexture.colorSpace = src.texture.colorSpace;
+    canvasTexture.anisotropy = src.texture.anisotropy;
+    return canvasTexture;
+  }
   function refreshPhoto() {
     if (patch) { head.remove(patch); patch.geometry.dispose(); patch.material.dispose(); patch = null; }
+    dropCanvas();
     if (!photo || !lastProps) { hideModelledFace(false); faceParts.nose.scale.set(0.9, 1.25, 1.1); return; }
     const a = lastProps.headWidth / 2;
     let mapping;
@@ -226,7 +266,8 @@ export function buildStyledRig(initialSpec = DEFAULT_SPEC) {
     } catch {
       photo = null; hideModelledFace(false); return; // unusable landmarks: stay with the modelled face
     }
-    patch = new THREE.Mesh(buildPatchGeometry(mapping), makePhotoMaterial(photo.texture, photo.lighting, photo.emissive));
+    patch = new THREE.Mesh(buildPatchGeometry(mapping), makePhotoMaterial(makeFaceTexture(photo) ?? photo.texture, photo.lighting, photo.emissive));
+    setExpression(expr, true);
     patch.name = 'photo-face';
     patch.renderOrder = 2;
     head.add(patch);
@@ -269,6 +310,8 @@ export function buildStyledRig(initialSpec = DEFAULT_SPEC) {
     faceParts.nose.position.set(0, 0.1, skullSurfaceZ(0, 0.1, a) + 0.011);
     faceParts.nose.scale.set(0.9, 1.25, 1.1);
     faceParts.mouth.position.set(0, FEATURE_Y.mouth, skullSurfaceZ(0, FEATURE_Y.mouth, a) - 0.001);
+    mouthWidth = p.mouthWidth;
+    modelledKey = ''; // the mouth is rebuilt from the spec; setExpression re-applies the opening below
     faceParts.mouth.scale.set(0.0075, p.mouthWidth / 2, 0.006); // capsule is 2 units long: y scale = half the width
     if (spec.hair_style !== currentStyle || a !== currentHalfWidth) {
       buildHair(spec.hair_style, a);
@@ -277,10 +320,11 @@ export function buildStyledRig(initialSpec = DEFAULT_SPEC) {
     }
     lastProps = p;
     refreshPhoto();
+    setExpression(expr, true);
     for (const [mesh, sx, sz] of thick) { mesh.scale.x = sx * p.build; mesh.scale.z = sz * p.build; }
     root.scale.setScalar(p.scale);
   }
   applySpec(initialSpec);
 
-  return { root, joints, rest, applySpec, setPhotoFace, hairGroup, materials: m, faceParts, get photoMesh() { return patch; } };
+  return { root, joints, rest, applySpec, setPhotoFace, setExpression, hairGroup, materials: m, faceParts, get photoMesh() { return patch; }, get faceCanvas() { return faceCanvas; } };
 }
