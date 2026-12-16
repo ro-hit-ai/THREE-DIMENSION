@@ -4,6 +4,17 @@ Research and measurement only. Nothing was installed or downloaded, and the app 
 Date of research: 2026-12-16. Sources were official repos, model cards, papers and project pages, read through a web-fetch helper.
 **"NV" means "not verified": the pages I read did not state it, or I could not open the source.** Third-party summaries are labelled as such.
 
+## Corrections (later on 2026-12-16)
+
+The LHM repo was re-checked for the runbook, `M4_GPU_TRIAL.md`. Where they differ, the runbook is right:
+
+- **Weights licence:** three official sources conflict. The model card says CC BY-NC 4.0, Hugging Face says cc-by-4.0, and a maintainer says Apache-2.0 (issue #175). SMPL-X, FLAME and Sapiens still block commercial use.
+- **Export:** LHM's "mesh" export writes a Gaussian splat `.ply` in T-pose, not a mesh or GLB.
+- **Download size:** 18.8 GB of support files plus 2.8 to 6.9 GB of weights.
+- **Result size:** about 3 MB for 40,000 splats, far below the 240 MB per million general estimate below.
+- **Last commit:** 2026-03-17.
+- **Decisions by the owner:** LHM on an RTX 4090 first, PSHuman skipped, own photo only, static result first.
+
 ## 1. This machine (measured)
 
 | Item | Result |
