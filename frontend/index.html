@@ -13,6 +13,7 @@
       <span class="dot" aria-hidden="true"></span><span id="health-text">Backend: checking...</span>
     </div>
 
+    <div id="left">
     <div id="panel">
       <h1>Avatar Studio</h1>
       <div class="row" id="gestures" role="group" aria-label="Gestures"></div>
@@ -21,6 +22,19 @@
         <button id="reset-view" type="button">Reset view</button>
       </div>
       <p class="hint">Drag to rotate 360&deg; &middot; scroll to zoom</p>
+    </div>
+
+    <aside id="spec-panel" aria-label="Character">
+      <h2>Character</h2>
+      <div class="row" role="group" aria-label="Character type">
+        <button id="kind-mannequin" type="button" aria-pressed="true">Mannequin</button>
+        <button id="kind-styled" type="button" aria-pressed="false">Stylised</button>
+      </div>
+      <div id="spec-controls"></div>
+      <p id="spec-status" role="status" aria-live="polite"></p>
+      <ul id="spec-notes"></ul>
+      <button id="spec-reset" type="button" hidden>Reset to values from the photo</button>
+    </aside>
     </div>
 
     <aside id="upload-panel" aria-label="Photo upload">
@@ -39,7 +53,10 @@
       <div id="upload-result" hidden>
         <div id="preview"><img id="preview-img" alt="Your uploaded photo with the detected face outlined" /><div id="preview-overlay"></div></div>
         <ul id="checks"></ul>
-        <button id="delete-avatar" type="button" hidden>Delete photo</button>
+        <div class="row">
+          <button id="build-avatar" type="button" hidden>Build avatar from photo</button>
+          <button id="delete-avatar" type="button" hidden>Delete photo</button>
+        </div>
       </div>
     </aside>
 

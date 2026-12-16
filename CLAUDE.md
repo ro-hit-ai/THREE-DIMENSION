@@ -17,7 +17,7 @@ Everything is built by us, slowly. No external or paid services, no hosted AI AP
 
 ## Roadmap
 
-M0 skeleton + stand-in avatar + gestures (done) | M1 photo upload with face checks (done when committed) | M2 photo-driven avatar (face landmarks, skin tone, template head, photo texture) | M3 local TTS + lip sync | M4 recording to video | M5 try open-source models locally.
+M0 skeleton + stand-in avatar + gestures (done) | M1 photo upload with face checks (done) | M2 photo-driven avatar (part 1, stylised character from measured tones and proportions: done when committed; part 2, photo texture on the face: next) | M3 local TTS + lip sync | M4 recording to video | M5 try open-source models locally.
 Do only the milestone you are asked for.
 
 ## Architecture conventions
@@ -28,5 +28,7 @@ Do only the milestone you are asked for.
 - `frontend/` Vite + Three.js. The avatar lives in `frontend/src/avatar/` behind the interface in `index.js`
   (named joints + `play(gesture)`). Gestures only touch joints by name, so the stand-in rig can be swapped for a photo-based
   avatar without rewriting gestures. Do not import gesture code from rig internals or vice versa.
+- Any rig (mannequin or styled) must keep the joint names in `JOINT_NAMES` and the mannequin's joint positions/rest pose; tests enforce it.
+- Browser checks: headless Chrome via DevTools (no packages) with a harness kept in `D:\avatar_tmp\harness`, outside the repo.
 - Frontend tests: `npm test` (node's built-in test runner, no extra packages).
 - Dev: backend on 127.0.0.1:8000, frontend on 5173 with `/api` proxied to the backend.

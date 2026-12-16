@@ -72,3 +72,26 @@ def upload(client):
         return client.post("/api/avatars", files=files, data=form)
 
     return _upload
+
+
+# ---------- synthetic "face" pictures with known colours (no real person) ----------
+# Sample areas for good_face(): cheeks near (285,320) and (395,320), forehead (340,185), hair (340,110).
+CHEEK_L, CHEEK_R, FOREHEAD, HAIR = (285, 320), (395, 320), (340, 185), (340, 110)
+
+
+def hex_rgb(h: str) -> tuple[int, int, int]:
+    return int(h[1:3], 16), int(h[3:5], 16), int(h[5:7], 16)
+
+
+def paint_squares(img: Image.Image, skin: str | None, hair: str | None, half: int = 30) -> Image.Image:
+    """Paint flat skin squares on the cheeks and forehead and a hair square above, leaving the rest as is."""
+    from PIL import ImageDraw
+
+    d = ImageDraw.Draw(img)
+    if skin:
+        for cx, cy in (CHEEK_L, CHEEK_R, FOREHEAD):
+            d.rectangle([cx - half, cy - half, cx + half, cy + half], fill=hex_rgb(skin))
+    if hair:
+        cx, cy = HAIR
+        d.rectangle([cx - half, cy - half, cx + half, cy + half], fill=hex_rgb(hair))
+    return img

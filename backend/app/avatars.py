@@ -10,13 +10,18 @@ from datetime import datetime, timezone
 from functools import lru_cache
 from pathlib import Path
 
+import cv2
+import numpy as np
 from fastapi import APIRouter, Depends, File, Form, UploadFile
+from pydantic import BaseModel
 from fastapi.responses import FileResponse, JSONResponse, Response
 
 from . import db
+from .analysis import AnalysisError, analyze_face
 from .checks import hard_failures, run_checks
 from .config import Settings, get_settings
-from .faces import DetectorUnavailable, FaceDetector, YuNetDetector
+from .faces import DetectorUnavailable, Face, FaceDetector, YuNetDetector
+from .spec import AvatarSpec, spec_from_analysis
 from .imaging import UploadError, load_and_clean
 
 router = APIRouter(prefix="/api/avatars", tags=["avatars"])
@@ -166,3 +171,63 @@ def delete_avatar(avatar_id: str, s: Settings = Depends(get_settings)):
     if not existed:
         return _error(404, "not_found", "No such avatar.")
     return Response(status_code=204)
+
+
+# ---------- AvatarSpec ----------
+
+class SpecResponse(BaseModel):
+    avatar_id: str
+    spec: AvatarSpec
+    source: str  # "photo" (measured from the photo) or "edited" (changed by the user)
+    notes: list[str]
+
+
+def _save_spec(s: Settings, avatar_id: str, spec: AvatarSpec, source: str, notes: list[str]) -> SpecResponse:
+    resp = SpecResponse(avatar_id=avatar_id, spec=spec, source=source, notes=notes)
+    payload = json.dumps({"spec": spec.model_dump(), "source": source, "notes": notes})
+    with db.connect(s.storage_dir) as con:
+        con.execute("UPDATE avatars SET spec = ? WHERE id = ?", (payload, avatar_id))
+    return resp
+
+
+@router.post("/{avatar_id}/spec", response_model=SpecResponse)
+def build_spec(avatar_id: str, s: Settings = Depends(get_settings)):
+    """Measure the stored photo (using the face found at upload time) and save a fresh spec."""
+    row = _get_row(s, avatar_id)
+    folder = _avatar_dir(s, avatar_id)
+    photo = folder / "photo.jpg" if folder else None
+    if row is None or photo is None or not photo.is_file():
+        return _error(404, "not_found", "No such avatar.")
+    faces = row["checks"].get("faces", [])
+    if len(faces) != 1:
+        return _error(422, "no_face", "This avatar has no single face to measure.")
+    f = faces[0]
+    landmarks = {k: tuple(v) for k, v in f["landmarks"].items()} if f.get("landmarks") else None
+    face = Face(box=tuple(f["box"]), score=f.get("score", 1.0), landmarks=landmarks)
+    image = cv2.imdecode(np.frombuffer(photo.read_bytes(), np.uint8), cv2.IMREAD_COLOR)
+    if image is None:
+        return _error(500, "photo_unreadable", "The stored photo could not be read.")
+    try:
+        analysis = analyze_face(image, face)
+    except AnalysisError as e:
+        return _error(422, "analysis_failed", str(e))
+    spec, notes = spec_from_analysis(analysis)
+    return _save_spec(s, avatar_id, spec, "photo", notes)
+
+
+@router.get("/{avatar_id}/spec", response_model=SpecResponse)
+def get_spec(avatar_id: str, s: Settings = Depends(get_settings)):
+    row = _get_row(s, avatar_id)
+    if row is None:
+        return _error(404, "not_found", "No such avatar.")
+    if not row["spec"]:
+        return _error(404, "no_spec", "This avatar has no spec yet. POST /spec to build one from the photo.")
+    return SpecResponse(avatar_id=avatar_id, **row["spec"])
+
+
+@router.put("/{avatar_id}/spec", response_model=SpecResponse)
+def put_spec(avatar_id: str, spec: AvatarSpec, s: Settings = Depends(get_settings)):
+    """Replace the spec with the user's edited values (validated: colours must be #rrggbb, numbers in range)."""
+    if _get_row(s, avatar_id) is None:
+        return _error(404, "not_found", "No such avatar.")
+    return _save_spec(s, avatar_id, spec, "edited", [])

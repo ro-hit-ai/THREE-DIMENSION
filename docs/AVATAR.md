@@ -23,6 +23,10 @@ with eased weights, only on the joints the gesture names. Starting a new gesture
 
 Conventions: avatar faces +Z, its left is +X, limbs hang along -Y. Details at the top of `gestures.js`.
 
+## Rigs
+
+`rig.js` is the mannequin (fallback). `styledRig.js` is the stylised character built from an AvatarSpec; both expose the same joints and rest pose.
+
 ## Known limits (M0)
 
 - Pose correctness is unit-tested numerically (hand near chin, hands above head); visual quality is not judged by tests.

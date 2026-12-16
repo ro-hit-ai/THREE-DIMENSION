@@ -7,12 +7,18 @@
 //   avatar.play('wave')                    // Promise, resolves when the avatar is back at idle
 //   avatar.setReducedMotion(true)          // honour prefers-reduced-motion
 //   avatar.update(dtSeconds)               // call every frame
+//   avatar.applySpec(spec)                 // styled rigs only: live-update colours and proportions
+//   avatar.kind                            // 'mannequin' | 'styled'
 //
 // To swap the stand-in for a photo-based avatar, return the same shape from another
 // factory (object3d + joints for JOINT_NAMES + rest). The gestures and animator stay as is.
 import { buildRig, JOINT_NAMES } from './rig.js';
 import { GESTURES, GESTURE_NAMES, idle } from './gestures.js';
 import { easeInOutCubic, lerp } from './ease.js';
+import { buildStyledRig } from './styledRig.js';
+
+/** Convenience: an avatar with the stylised rig built from a spec. */
+export const createStyledAvatar = (spec) => createAvatar(buildStyledRig(spec));
 
 const INTERRUPT_FADE = 0.3;
 
@@ -93,6 +99,8 @@ export function createAvatar(rig = buildRig()) {
     play,
     update,
     setReducedMotion(v) { ctx.reduced = !!v; },
+    kind: rig.applySpec ? 'styled' : 'mannequin',
+    applySpec(spec) { rig.applySpec?.(spec); },
     get isPlaying() { return layers.length > 0; },
   };
 }

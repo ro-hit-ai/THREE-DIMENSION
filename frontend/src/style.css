@@ -20,11 +20,29 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
 .badge[data-state='ok'] .dot { background: #1f9d55; }
 .badge[data-state='down'] .dot { background: #d64545; }
 
-#panel {
-  position: fixed; left: 12px; top: 12px; display: flex; flex-direction: column; gap: 10px;
-  padding: 14px; border-radius: 12px; background: rgba(255, 255, 255, 0.88);
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.15); max-width: calc(100vw - 24px);
+#left {
+  position: fixed; left: 12px; top: 12px; width: 300px; max-width: calc(100vw - 24px);
+  max-height: calc(100vh - 24px); overflow-y: auto; display: flex; flex-direction: column; gap: 10px;
 }
+#panel, #spec-panel {
+  display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 12px;
+  background: rgba(255, 255, 255, 0.88); box-shadow: 0 2px 12px rgba(0, 0, 0, 0.15);
+}
+#spec-panel { font-size: 13px; }
+#spec-panel h2 { margin: 0; font-size: 16px; }
+#spec-controls { display: flex; flex-direction: column; gap: 6px; }
+#spec-controls[data-disabled='true'] { opacity: 0.5; }
+.spec-row { display: grid; grid-template-columns: 82px 1fr 38px; align-items: center; gap: 8px; }
+.spec-row > span { grid-column: 1; }
+.spec-row > :nth-child(2) { grid-column: 2; min-width: 0; }
+.spec-row input[type='color'] { width: 44px; height: 26px; padding: 0; border: 1px solid #b9c4d0; border-radius: 6px; background: none; }
+.spec-row select { font: inherit; padding: 3px 6px; }
+.spec-row output { font-variant-numeric: tabular-nums; text-align: right; opacity: 0.7; }
+#spec-status { margin: 0; min-height: 1.2em; }
+#spec-status[data-kind='error'] { color: #b42318; }
+#spec-status[data-kind='ok'] { color: #1a7f43; }
+#spec-notes { margin: 0; padding-left: 18px; opacity: 0.85; }
+#spec-notes:empty { display: none; }
 #panel h1 { margin: 0; font-size: 16px; }
 .row { display: flex; flex-wrap: wrap; gap: 8px; }
 .hint { margin: 0; font-size: 12px; opacity: 0.7; }
@@ -71,3 +89,5 @@ button.playing { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--
 #checks li[data-status='skip'] .check-badge { color: #667085; }
 #delete-avatar { border-color: #d92d20; color: #b42318; }
 @media (max-width: 760px) { #upload-panel { top: auto; bottom: 12px; max-height: 55vh; } }
+
+#upload-panel > *, #left > *, #spec-panel > * { flex-shrink: 0; } /* never squash children when the panel scrolls */

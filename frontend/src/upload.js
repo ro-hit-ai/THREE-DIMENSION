@@ -1,7 +1,8 @@
 // Photo upload panel: drop zone / picker, consent, preview with face box, checks list, delete.
+import { buildSpec } from './api.js';
 import { boxToPercent, pointToPercent, checkView, precheckFile, errorMessage } from './photoview.js';
 
-export function initUploadPanel(root) {
+export function initUploadPanel(root, { onSpec = () => {}, onDeleted = () => {} } = {}) {
   const $ = (sel) => root.querySelector(sel);
   const dropzone = $('#dropzone');
   const input = $('#photo-input');
@@ -14,6 +15,7 @@ export function initUploadPanel(root) {
   const overlay = $('#preview-overlay');
   const checksEl = $('#checks');
   const del = $('#delete-avatar');
+  const build = $('#build-avatar');
 
   let file = null;
   let localUrl = null;
@@ -40,6 +42,7 @@ export function initUploadPanel(root) {
     checksEl.replaceChildren();
     result.hidden = true;
     del.hidden = true;
+    build.hidden = true;
     setStatus('');
     refresh();
   }
@@ -115,6 +118,7 @@ export function initUploadPanel(root) {
       revoke();
       img.src = body.photo_url;
       del.hidden = false;
+      build.hidden = false;
       setStatus('Photo accepted and saved on this computer.', 'ok');
     } else {
       setStatus(errorMessage(body, res.status), 'error');
@@ -128,7 +132,9 @@ export function initUploadPanel(root) {
     try {
       const res = await fetch(`/api/avatars/${avatarId}`, { method: 'DELETE' });
       if (res.status !== 204 && res.status !== 404) throw new Error(String(res.status));
+      const gone = avatarId;
       reset();
+      onDeleted(gone);
       setStatus('Photo deleted.', 'ok');
     } catch {
       setStatus('Could not delete the photo. Try again.', 'error');
@@ -137,10 +143,25 @@ export function initUploadPanel(root) {
     }
   }
 
+  async function buildAvatar() {
+    if (!avatarId) return;
+    build.disabled = true;
+    setStatus('Measuring the photo...');
+    const r = await buildSpec(avatarId);
+    build.disabled = false;
+    if (r.ok) {
+      setStatus('Avatar built from your photo. You can fine-tune it in the Character panel.', 'ok');
+      onSpec({ id: avatarId, ...r.body });
+    } else {
+      setStatus(errorMessage(r.body, r.status), 'error');
+    }
+  }
+
   input.addEventListener('change', () => pick(input.files[0]));
   consent.addEventListener('change', refresh);
   submit.addEventListener('click', upload);
   del.addEventListener('click', remove);
+  build.addEventListener('click', buildAvatar);
   for (const ev of ['dragenter', 'dragover']) {
     dropzone.addEventListener(ev, (e) => { e.preventDefault(); dropzone.classList.add('drag'); });
   }

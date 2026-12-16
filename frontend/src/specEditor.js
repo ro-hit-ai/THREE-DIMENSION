@@ -1,0 +1,86 @@
+// Character panel: mannequin / stylised switch and the spec editor (colour pickers, sliders, hair style).
+import { HAIR_STYLES, SPEC_RANGES, DEFAULT_SPEC, normalizeSpec } from './avatar/spec.js';
+
+const COLORS = [
+  ['skin_tone', 'Skin'], ['hair_color', 'Hair'], ['shirt_color', 'T-shirt'], ['trouser_color', 'Trousers'],
+];
+
+export function initSpecEditor(root, { onKind, onInput, onCommit, onReset }) {
+  const $ = (s) => root.querySelector(s);
+  const controls = $('#spec-controls');
+  const btnMan = $('#kind-mannequin');
+  const btnSty = $('#kind-styled');
+  const status = $('#spec-status');
+  const notes = $('#spec-notes');
+  const resetBtn = $('#spec-reset');
+  let spec = { ...DEFAULT_SPEC };
+  const inputs = {};
+  const readouts = {};
+
+  const row = (labelText, el, extra) => {
+    const wrap = document.createElement('label');
+    wrap.className = 'spec-row';
+    const span = document.createElement('span');
+    span.textContent = labelText;
+    wrap.append(span, el);
+    if (extra) wrap.append(extra);
+    controls.appendChild(wrap);
+  };
+
+  for (const [key, label] of COLORS) {
+    const el = document.createElement('input');
+    el.type = 'color';
+    inputs[key] = el;
+    row(label, el);
+  }
+  const select = document.createElement('select');
+  for (const s of HAIR_STYLES) select.add(new Option(s[0].toUpperCase() + s.slice(1), s));
+  inputs.hair_style = select;
+  row('Hair style', select);
+  for (const [key, r] of Object.entries(SPEC_RANGES)) {
+    const el = document.createElement('input');
+    el.type = 'range';
+    el.min = r.min; el.max = r.max; el.step = r.step;
+    const out = document.createElement('output');
+    inputs[key] = el;
+    readouts[key] = out;
+    row(r.label, el, out);
+  }
+
+  const read = () => {
+    const next = { ...spec };
+    for (const [k, el] of Object.entries(inputs)) next[k] = el.type === 'range' ? Number(el.value) : el.value;
+    return normalizeSpec(next);
+  };
+  function write(s) {
+    spec = normalizeSpec(s);
+    for (const [k, el] of Object.entries(inputs)) el.value = spec[k];
+    for (const [k, out] of Object.entries(readouts)) out.textContent = spec[k].toFixed(2);
+  }
+  for (const el of Object.values(inputs)) {
+    el.addEventListener('input', () => { spec = read(); write(spec); onInput(spec); });
+    el.addEventListener('change', () => { spec = read(); onCommit(spec); });
+  }
+
+  function setKind(kind) {
+    btnMan.setAttribute('aria-pressed', String(kind === 'mannequin'));
+    btnSty.setAttribute('aria-pressed', String(kind === 'styled'));
+    for (const el of Object.values(inputs)) el.disabled = kind !== 'styled';
+    controls.dataset.disabled = String(kind !== 'styled');
+  }
+  btnMan.addEventListener('click', () => onKind('mannequin'));
+  btnSty.addEventListener('click', () => onKind('styled'));
+  resetBtn.addEventListener('click', () => onReset());
+
+  write(spec);
+  setKind('mannequin');
+
+  return {
+    setKind,
+    setSpec: write,
+    getSpec: () => spec,
+    setStatus(text, kind = '') { status.textContent = text; status.dataset.kind = kind; },
+    setNotes(list) { notes.replaceChildren(...list.map((t) => Object.assign(document.createElement('li'), { textContent: t }))); },
+    showReset(on) { resetBtn.hidden = !on; },
+  };
+}

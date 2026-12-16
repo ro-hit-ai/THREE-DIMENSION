@@ -13,7 +13,8 @@ CREATE TABLE IF NOT EXISTS avatars (
     created_at TEXT NOT NULL,
     status     TEXT NOT NULL,
     photo_path TEXT NOT NULL,   -- relative to the storage dir
-    checks     TEXT NOT NULL    -- JSON: image size, faces, check results
+    checks     TEXT NOT NULL,   -- JSON: image size, faces, check results
+    spec       TEXT             -- JSON: {spec, source, notes} once an AvatarSpec exists
 )
 """
 
@@ -25,6 +26,8 @@ def connect(storage_dir: Path):
     con.row_factory = sqlite3.Row
     try:
         con.execute(SCHEMA)
+        if "spec" not in {r[1] for r in con.execute("PRAGMA table_info(avatars)")}:
+            con.execute("ALTER TABLE avatars ADD COLUMN spec TEXT")  # databases created by M1
         yield con
         con.commit()
     finally:
@@ -34,4 +37,5 @@ def connect(storage_dir: Path):
 def row_to_dict(row: sqlite3.Row) -> dict:
     d = dict(row)
     d["checks"] = json.loads(d["checks"])
+    d["spec"] = json.loads(d["spec"]) if d.get("spec") else None
     return d

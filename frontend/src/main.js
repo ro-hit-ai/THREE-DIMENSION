@@ -1,20 +1,33 @@
 import * as THREE from 'three';
 import { createStage } from './stage.js';
-import { createAvatar } from './avatar/index.js';
+import { createAvatar, createStyledAvatar } from './avatar/index.js';
+import { DEFAULT_SPEC, normalizeSpec } from './avatar/spec.js';
 import { initUploadPanel } from './upload.js';
+import { initSpecEditor } from './specEditor.js';
+import { buildSpec, saveSpec } from './api.js';
 
 const stage = createStage(document.getElementById('stage'));
-const avatar = createAvatar();
-stage.scene.add(avatar.object3d);
-
-// --- prefers-reduced-motion ---
 const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+// ---- the current character: mannequin until there is a spec ----
+let avatar = createAvatar();
+stage.scene.add(avatar.object3d);
+let linkedAvatarId = null; // id of the uploaded photo whose spec is being edited, if any
+
+function useAvatar(next) {
+  stage.scene.remove(avatar.object3d);
+  avatar = next;
+  avatar.setReducedMotion(mq.matches);
+  stage.scene.add(avatar.object3d);
+}
+
+// ---- prefers-reduced-motion ----
 const applyMotion = () => {
   avatar.setReducedMotion(mq.matches);
   if (mq.matches) setAutoRotate(false);
 };
 
-// --- auto-rotate toggle (off by default) ---
+// ---- auto-rotate toggle (off by default) ----
 const autoBtn = document.getElementById('autorotate');
 function setAutoRotate(on) {
   stage.setAutoRotate(on);
@@ -26,7 +39,7 @@ document.getElementById('reset-view').addEventListener('click', () => stage.rese
 mq.addEventListener('change', applyMotion);
 applyMotion();
 
-// --- gesture buttons, generated from the avatar's gesture list ---
+// ---- gesture buttons, generated from the gesture list (they always act on the current avatar) ----
 const gestureRow = document.getElementById('gestures');
 const buttons = new Map();
 for (const name of avatar.gestureNames) {
@@ -36,17 +49,70 @@ for (const name of avatar.gestureNames) {
   b.addEventListener('click', () => {
     for (const other of buttons.values()) other.classList.remove('playing');
     b.classList.add('playing');
-    avatar.play(name).then(() => {
-      if (!avatar.isPlaying) b.classList.remove('playing');
+    const playing = avatar;
+    playing.play(name).then(() => {
+      if (!playing.isPlaying) b.classList.remove('playing');
     });
   });
   gestureRow.appendChild(b);
   buttons.set(name, b);
 }
 
-initUploadPanel(document.getElementById('upload-panel'));
+// ---- character panel: mannequin / stylised + spec editor ----
+let saveTimer = null;
+const editor = initSpecEditor(document.getElementById('spec-panel'), {
+  onKind(kind) {
+    if (kind === 'mannequin') {
+      useAvatar(createAvatar());
+    } else if (avatar.kind !== 'styled') {
+      useAvatar(createStyledAvatar(editor.getSpec()));
+    }
+    editor.setKind(kind);
+  },
+  onInput(spec) { avatar.applySpec(spec); },
+  onCommit(spec) {
+    if (!linkedAvatarId) return;
+    clearTimeout(saveTimer);
+    editor.setStatus('Saving...');
+    saveTimer = setTimeout(async () => {
+      const r = await saveSpec(linkedAvatarId, spec);
+      editor.setStatus(r.ok ? 'Changes saved.' : (r.body?.error?.message ?? 'Could not save the changes.'), r.ok ? 'ok' : 'error');
+    }, 300);
+  },
+  async onReset() {
+    if (!linkedAvatarId) return;
+    const r = await buildSpec(linkedAvatarId);
+    if (r.ok) showPhotoSpec({ id: linkedAvatarId, ...r.body });
+  },
+});
 
-// --- backend health badge ---
+function showPhotoSpec({ id, spec, notes = [] }) {
+  linkedAvatarId = id;
+  const s = normalizeSpec(spec);
+  if (avatar.kind !== 'styled') useAvatar(createStyledAvatar(s));
+  else avatar.applySpec(s);
+  editor.setSpec(s);
+  editor.setKind('styled');
+  editor.setNotes(notes);
+  editor.showReset(true);
+  editor.setStatus('Using the tones and proportions measured from your photo.', 'ok');
+}
+
+initUploadPanel(document.getElementById('upload-panel'), {
+  onSpec: showPhotoSpec,
+  onDeleted(id) {
+    if (id !== linkedAvatarId) return;
+    linkedAvatarId = null;
+    useAvatar(createAvatar()); // the spec went with the photo, so fall back to the mannequin
+    editor.setKind('mannequin');
+    editor.setSpec(DEFAULT_SPEC);
+    editor.setNotes([]);
+    editor.showReset(false);
+    editor.setStatus('Photo deleted, back to the mannequin.');
+  },
+});
+
+// ---- backend health badge ----
 const badge = document.getElementById('health');
 const badgeText = document.getElementById('health-text');
 function showHealth(state, text) {
@@ -66,10 +132,11 @@ async function checkHealth() {
 checkHealth();
 setInterval(checkHealth, 5000);
 
-// --- render loop ---
-const clock = new THREE.Clock();
+// ---- render loop ----
+const timer = new THREE.Timer();
 function frame() {
-  avatar.update(clock.getDelta());
+  timer.update();
+  avatar.update(timer.getDelta());
   stage.render();
   requestAnimationFrame(frame);
 }
