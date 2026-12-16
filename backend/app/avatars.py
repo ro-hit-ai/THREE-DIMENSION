@@ -21,6 +21,7 @@ from .analysis import AnalysisError, analyze_face
 from .checks import hard_failures, run_checks
 from .config import Settings, get_settings
 from .faces import DetectorUnavailable, Face, FaceDetector, YuNetDetector
+from .texture import TextureError, build_face_texture, encode_png
 from .spec import AvatarSpec, spec_from_analysis
 from .imaging import UploadError, load_and_clean
 
@@ -190,9 +191,8 @@ def _save_spec(s: Settings, avatar_id: str, spec: AvatarSpec, source: str, notes
     return resp
 
 
-@router.post("/{avatar_id}/spec", response_model=SpecResponse)
-def build_spec(avatar_id: str, s: Settings = Depends(get_settings)):
-    """Measure the stored photo (using the face found at upload time) and save a fresh spec."""
+def _load_face_and_image(s: Settings, avatar_id: str):
+    """(Face, BGR image) of a stored avatar, or a JSONResponse error."""
     row = _get_row(s, avatar_id)
     folder = _avatar_dir(s, avatar_id)
     photo = folder / "photo.jpg" if folder else None
@@ -207,6 +207,16 @@ def build_spec(avatar_id: str, s: Settings = Depends(get_settings)):
     image = cv2.imdecode(np.frombuffer(photo.read_bytes(), np.uint8), cv2.IMREAD_COLOR)
     if image is None:
         return _error(500, "photo_unreadable", "The stored photo could not be read.")
+    return face, image
+
+
+@router.post("/{avatar_id}/spec", response_model=SpecResponse)
+def build_spec(avatar_id: str, s: Settings = Depends(get_settings)):
+    """Measure the stored photo (using the face found at upload time) and save a fresh spec."""
+    loaded = _load_face_and_image(s, avatar_id)
+    if isinstance(loaded, JSONResponse):
+        return loaded
+    face, image = loaded
     try:
         analysis = analyze_face(image, face)
     except AnalysisError as e:
@@ -231,3 +241,59 @@ def put_spec(avatar_id: str, spec: AvatarSpec, s: Settings = Depends(get_setting
     if _get_row(s, avatar_id) is None:
         return _error(404, "not_found", "No such avatar.")
     return _save_spec(s, avatar_id, spec, "edited", [])
+
+
+# ---------- face texture (derived file, private like the photo) ----------
+
+class TextureResponse(BaseModel):
+    avatar_id: str
+    url: str
+    size: int
+    landmarks: dict[str, list[float]]  # fractions of the texture size: right_eye, left_eye, nose, mouth_right, mouth_left, mouth
+    rotation_deg: float
+    crop_side_px: int
+    notes: list[str]
+
+
+def _texture_response(avatar_id: str, info: dict) -> TextureResponse:
+    return TextureResponse(avatar_id=avatar_id, url=f"/api/avatars/{avatar_id}/face-texture", **info)
+
+
+@router.post("/{avatar_id}/face-texture", response_model=TextureResponse)
+def build_texture(avatar_id: str, s: Settings = Depends(get_settings)):
+    """Build (or rebuild) the face texture from the stored photo and the face found at upload time."""
+    loaded = _load_face_and_image(s, avatar_id)
+    if isinstance(loaded, JSONResponse):
+        return loaded
+    face, image = loaded
+    try:
+        tex = build_face_texture(image, face)
+        png = encode_png(tex.rgba)
+    except TextureError as e:
+        return _error(422, "texture_failed", str(e))
+    folder = _avatar_dir(s, avatar_id)
+    tmp = folder / "face_texture.png.tmp"
+    tmp.write_bytes(png)
+    tmp.replace(folder / "face_texture.png")  # atomic: a reader never sees half a file
+    info = tex.info()
+    with db.connect(s.storage_dir) as con:
+        con.execute("UPDATE avatars SET texture = ? WHERE id = ?", (json.dumps(info), avatar_id))
+    return _texture_response(avatar_id, info)
+
+
+@router.get("/{avatar_id}/face-texture/info", response_model=TextureResponse)
+def get_texture_info(avatar_id: str, s: Settings = Depends(get_settings)):
+    row = _get_row(s, avatar_id)
+    if row is None or not row["texture"]:
+        return _error(404, "not_found", "This avatar has no face texture.")
+    return _texture_response(avatar_id, row["texture"])
+
+
+@router.get("/{avatar_id}/face-texture")
+def get_texture(avatar_id: str, s: Settings = Depends(get_settings)):
+    row = _get_row(s, avatar_id)
+    folder = _avatar_dir(s, avatar_id)
+    path = folder / "face_texture.png" if folder else None
+    if row is None or path is None or not path.is_file():
+        return _error(404, "not_found", "This avatar has no face texture.")
+    return FileResponse(path, media_type="image/png", headers={"Cache-Control": "private, no-store"})

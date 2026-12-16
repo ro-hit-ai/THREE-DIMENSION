@@ -8,6 +8,7 @@
 //   avatar.setReducedMotion(true)          // honour prefers-reduced-motion
 //   avatar.update(dtSeconds)               // call every frame
 //   avatar.applySpec(spec)                 // styled rigs only: live-update colours and proportions
+//   avatar.setPhotoFace({texture, landmarks} | null)  // styled rigs only: project the photo face
 //   avatar.kind                            // 'mannequin' | 'styled'
 //
 // To swap the stand-in for a photo-based avatar, return the same shape from another
@@ -101,6 +102,7 @@ export function createAvatar(rig = buildRig()) {
     setReducedMotion(v) { ctx.reduced = !!v; },
     kind: rig.applySpec ? 'styled' : 'mannequin',
     applySpec(spec) { rig.applySpec?.(spec); },
+    setPhotoFace(opts) { rig.setPhotoFace?.(opts); },
     get isPlaying() { return layers.length > 0; },
   };
 }

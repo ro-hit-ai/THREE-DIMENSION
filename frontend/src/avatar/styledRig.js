@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { JOINT_NAMES } from './rig.js';
 import { DEFAULT_SPEC, HEAD_HEIGHT, normalizeSpec, specToColors, specToProportions } from './spec.js';
+import { FEATURE_Y, buildPatchGeometry, makePatchMapping, makePhotoMaterial, nosePlacement } from './facePatch.js';
 
 const SKULL_R = { y: HEAD_HEIGHT / 2, z: 0.115 }; // skull ellipsoid radii (x comes from face_ratio)
 const SKULL_CY = HEAD_HEIGHT / 2; // skull centre above the head pivot
@@ -206,6 +207,40 @@ export function buildStyledRig(initialSpec = DEFAULT_SPEC) {
     }
   }
 
+  // ---- photo face: a texture patch following the front of the skull ----
+  let photo = null; // { texture, landmarks, lighting } while the photo face is on
+  let patch = null;
+  let lastProps = null;
+  const hideModelledFace = (on) => {
+    for (const [eye] of faceParts.eyes) eye.visible = !on;
+    for (const [brow] of faceParts.brows) brow.visible = !on;
+    faceParts.mouth.visible = !on;
+  };
+  function refreshPhoto() {
+    if (patch) { head.remove(patch); patch.geometry.dispose(); patch.material.dispose(); patch = null; }
+    if (!photo || !lastProps) { hideModelledFace(false); faceParts.nose.scale.set(0.9, 1.25, 1.1); return; }
+    const a = lastProps.headWidth / 2;
+    let mapping;
+    try {
+      mapping = makePatchMapping(photo.landmarks, a, lastProps.eyeX);
+    } catch {
+      photo = null; hideModelledFace(false); return; // unusable landmarks: stay with the modelled face
+    }
+    patch = new THREE.Mesh(buildPatchGeometry(mapping), makePhotoMaterial(photo.texture, photo.lighting, photo.emissive));
+    patch.name = 'photo-face';
+    patch.renderOrder = 2;
+    head.add(patch);
+    hideModelledFace(true);
+    // keep a sensible nose: smaller and at the photo nose's height, so it adds a profile without hiding the photo
+    const n = nosePlacement(mapping, photo.landmarks);
+    faceParts.nose.position.set(n.x, n.y, skullSurfaceZ(n.x, n.y, a) + 0.008);
+    faceParts.nose.scale.set(0.8, 1.0, 0.8);
+  }
+  function setPhotoFace(opts) {
+    photo = opts && opts.texture && opts.landmarks ? { lighting: undefined, ...opts } : null;
+    refreshPhoto();
+  }
+
   // ---- live update ----
   let currentStyle = null;
   let currentHalfWidth = null;
@@ -223,7 +258,7 @@ export function buildStyledRig(initialSpec = DEFAULT_SPEC) {
     skull.scale.set(a, SKULL_R.y, SKULL_R.z);
     skull.position.y = SKULL_CY;
     for (const [eye, s] of faceParts.eyes) {
-      const x = s * p.eyeX, y = 0.14;
+      const x = s * p.eyeX, y = FEATURE_Y.eyes;
       eye.position.set(x, y, skullSurfaceZ(x, y, a) - 0.004);
     }
     for (const [brow, s] of faceParts.brows) {
@@ -233,17 +268,19 @@ export function buildStyledRig(initialSpec = DEFAULT_SPEC) {
     for (const [ear, s] of faceParts.ears) ear.position.set(s * (a + 0.002), 0.118, -0.006);
     faceParts.nose.position.set(0, 0.1, skullSurfaceZ(0, 0.1, a) + 0.011);
     faceParts.nose.scale.set(0.9, 1.25, 1.1);
-    faceParts.mouth.position.set(0, 0.055, skullSurfaceZ(0, 0.055, a) - 0.001);
+    faceParts.mouth.position.set(0, FEATURE_Y.mouth, skullSurfaceZ(0, FEATURE_Y.mouth, a) - 0.001);
     faceParts.mouth.scale.set(0.0075, p.mouthWidth / 2, 0.006); // capsule is 2 units long: y scale = half the width
     if (spec.hair_style !== currentStyle || a !== currentHalfWidth) {
       buildHair(spec.hair_style, a);
       currentStyle = spec.hair_style;
       currentHalfWidth = a;
     }
+    lastProps = p;
+    refreshPhoto();
     for (const [mesh, sx, sz] of thick) { mesh.scale.x = sx * p.build; mesh.scale.z = sz * p.build; }
     root.scale.setScalar(p.scale);
   }
   applySpec(initialSpec);
 
-  return { root, joints, rest, applySpec, hairGroup, materials: m, faceParts };
+  return { root, joints, rest, applySpec, setPhotoFace, hairGroup, materials: m, faceParts, get photoMesh() { return patch; } };
 }

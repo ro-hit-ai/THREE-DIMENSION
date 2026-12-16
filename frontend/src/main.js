@@ -4,7 +4,7 @@ import { createAvatar, createStyledAvatar } from './avatar/index.js';
 import { DEFAULT_SPEC, normalizeSpec } from './avatar/spec.js';
 import { initUploadPanel } from './upload.js';
 import { initSpecEditor } from './specEditor.js';
-import { buildSpec, saveSpec } from './api.js';
+import { buildFaceTexture, buildSpec, saveSpec } from './api.js';
 
 const stage = createStage(document.getElementById('stage'));
 const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -14,11 +14,44 @@ let avatar = createAvatar();
 stage.scene.add(avatar.object3d);
 let linkedAvatarId = null; // id of the uploaded photo whose spec is being edited, if any
 
+// Photo face state: the texture is loaded once per uploaded photo; `on` is the toggle.
+const photo = { id: null, texture: null, landmarks: null, on: false };
+// Dev option: ?photoLighting=unlit|soft overrides the lighting of the photo patch (used to compare them).
+const qs = new URLSearchParams(location.search);
+const photoLighting = qs.get('photoLighting') ?? undefined;
+const photoEmissive = qs.has('photoEmissive') ? Number(qs.get('photoEmissive')) : undefined; // ?photoEmissive=0..1 (soft mode)
+function applyPhotoFace() {
+  if (avatar.kind !== 'styled') return;
+  avatar.setPhotoFace(photo.on && photo.texture ? { texture: photo.texture, landmarks: photo.landmarks, lighting: photoLighting, emissive: photoEmissive } : null);
+}
+function clearPhotoTexture() {
+  photo.texture?.dispose();
+  Object.assign(photo, { id: null, texture: null, landmarks: null, on: false });
+}
+
 function useAvatar(next) {
   stage.scene.remove(avatar.object3d);
   avatar = next;
   avatar.setReducedMotion(mq.matches);
   stage.scene.add(avatar.object3d);
+  applyPhotoFace();
+}
+
+async function loadPhotoFace(id) {
+  if (photo.id === id && photo.texture) return; // already loaded for this photo (e.g. after a reset of the values)
+  const r = await buildFaceTexture(id);
+  if (!r.ok) {
+    editor.setPhotoFace(false, false, `Could not make a face texture: ${r.body?.error?.message ?? 'unknown error'}`);
+    return;
+  }
+  const tex = await new Promise((resolve, reject) => new THREE.TextureLoader().load(r.body.url, resolve, undefined, reject)).catch(() => null);
+  if (!tex || linkedAvatarId !== id) { tex?.dispose(); return; }
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = stage.renderer.capabilities.getMaxAnisotropy();
+  clearPhotoTexture();
+  Object.assign(photo, { id, texture: tex, landmarks: r.body.landmarks, on: true });
+  editor.setPhotoFace(true, true, r.body.notes.length ? r.body.notes.join(' ') : undefined);
+  applyPhotoFace();
 }
 
 // ---- prefers-reduced-motion ----
@@ -79,6 +112,12 @@ const editor = initSpecEditor(document.getElementById('spec-panel'), {
       editor.setStatus(r.ok ? 'Changes saved.' : (r.body?.error?.message ?? 'Could not save the changes.'), r.ok ? 'ok' : 'error');
     }, 300);
   },
+  onPhotoFace(on) {
+    photo.on = on && !!photo.texture;
+    editor.setPhotoFace(!!photo.texture, photo.on);
+    if (photo.on && avatar.kind !== 'styled') { useAvatar(createStyledAvatar(editor.getSpec())); editor.setKind('styled'); }
+    applyPhotoFace();
+  },
   async onReset() {
     if (!linkedAvatarId) return;
     const r = await buildSpec(linkedAvatarId);
@@ -96,6 +135,7 @@ function showPhotoSpec({ id, spec, notes = [] }) {
   editor.setNotes(notes);
   editor.showReset(true);
   editor.setStatus('Using the tones and proportions measured from your photo.', 'ok');
+  loadPhotoFace(id);
 }
 
 initUploadPanel(document.getElementById('upload-panel'), {
@@ -103,6 +143,8 @@ initUploadPanel(document.getElementById('upload-panel'), {
   onDeleted(id) {
     if (id !== linkedAvatarId) return;
     linkedAvatarId = null;
+    clearPhotoTexture();
+    editor.setPhotoFace(false, false);
     useAvatar(createAvatar()); // the spec went with the photo, so fall back to the mannequin
     editor.setKind('mannequin');
     editor.setSpec(DEFAULT_SPEC);

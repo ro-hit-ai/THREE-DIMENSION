@@ -14,3 +14,4 @@ async function call(url, opts) {
 export const buildSpec = (id) => call(`/api/avatars/${id}/spec`, { method: 'POST' });
 export const saveSpec = (id, spec) =>
   call(`/api/avatars/${id}/spec`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(spec) });
+export const buildFaceTexture = (id) => call(`/api/avatars/${id}/face-texture`, { method: 'POST' });

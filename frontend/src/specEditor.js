@@ -5,7 +5,7 @@ const COLORS = [
   ['skin_tone', 'Skin'], ['hair_color', 'Hair'], ['shirt_color', 'T-shirt'], ['trouser_color', 'Trousers'],
 ];
 
-export function initSpecEditor(root, { onKind, onInput, onCommit, onReset }) {
+export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPhotoFace }) {
   const $ = (s) => root.querySelector(s);
   const controls = $('#spec-controls');
   const btnMan = $('#kind-mannequin');
@@ -13,6 +13,9 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset }) {
   const status = $('#spec-status');
   const notes = $('#spec-notes');
   const resetBtn = $('#spec-reset');
+  const photoBtn = $('#photo-face');
+  const photoHint = $('#photo-face-hint');
+  let photoAvailable = false;
   let spec = { ...DEFAULT_SPEC };
   const inputs = {};
   const readouts = {};
@@ -71,9 +74,16 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset }) {
   btnMan.addEventListener('click', () => onKind('mannequin'));
   btnSty.addEventListener('click', () => onKind('styled'));
   resetBtn.addEventListener('click', () => onReset());
+  photoBtn.addEventListener('click', () => onPhotoFace(photoBtn.getAttribute('aria-pressed') !== 'true'));
+  const renderPhotoBtn = (on) => {
+    photoBtn.setAttribute('aria-pressed', String(on));
+    photoBtn.textContent = `Photo face: ${on ? 'on' : 'off'}`;
+    photoBtn.disabled = !photoAvailable;
+  };
 
   write(spec);
   setKind('mannequin');
+  renderPhotoBtn(false);
 
   return {
     setKind,
@@ -82,5 +92,12 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset }) {
     setStatus(text, kind = '') { status.textContent = text; status.dataset.kind = kind; },
     setNotes(list) { notes.replaceChildren(...list.map((t) => Object.assign(document.createElement('li'), { textContent: t }))); },
     showReset(on) { resetBtn.hidden = !on; },
+    /** `available`: a face texture exists for the linked photo. `on`: the toggle state. `hint`: optional text. */
+    setPhotoFace(available, on, hint) {
+      photoAvailable = available;
+      renderPhotoBtn(available && on);
+      photoHint.textContent = hint ?? (available ? 'Projects your photo onto the front of the head. Sides and back stay skin and hair colour.'
+        : 'Build an avatar from a photo to use your face on the character.');
+    },
   };
 }
