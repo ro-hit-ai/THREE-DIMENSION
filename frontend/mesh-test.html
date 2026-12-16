@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Base mesh test</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; display: grid; grid-template-columns: 1fr 340px; font: 14px/1.45 system-ui, sans-serif; color: #1c2430; background: #e9eef5; }
+  #stage { position: relative; min-width: 0; height: 100vh; overflow: hidden; }
+  #stage canvas { display: block; }
+  #fps { position: absolute; left: 12px; top: 12px; padding: 8px 12px; border-radius: 8px; background: #10151ddd; color: #fff; font-variant-numeric: tabular-nums; pointer-events: none; }
+  #fps b { font-size: 26px; } #fps small { display: block; opacity: .85; }
+  #fps .warn { color: #ffc766; max-width: 300px; }
+  #message { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 20px; font-size: 16px; pointer-events: none; }
+  aside { height: 100vh; overflow-y: auto; padding: 14px; background: #fff; border-left: 1px solid #d5dce6; }
+  h1 { font-size: 17px; margin: 0 0 2px; } h2 { font-size: 14px; margin: 16px 0 6px; }
+  p { margin: 4px 0; } .muted { color: #566173; font-size: 13px; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; }
+  button { font: inherit; padding: 5px 10px; border: 1px solid #aab5c4; border-radius: 6px; background: #f6f8fb; cursor: pointer; }
+  button:hover { background: #e6ecf5; } button:disabled { opacity: .5; cursor: default; }
+  :focus-visible { outline: 2px solid #1f62c4; outline-offset: 2px; }
+  label { display: flex; gap: 7px; align-items: center; margin: 5px 0; } input[type=range] { flex: 1; min-width: 0; }
+  input[type=text] { width: 100%; font: inherit; padding: 5px 7px; border: 1px solid #aab5c4; border-radius: 6px; margin-bottom: 6px; }
+  table { border-collapse: collapse; width: 100%; font-size: 12.5px; } td, th { text-align: left; padding: 2px 6px 2px 0; vertical-align: top; } td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  details { margin-top: 8px; } summary { cursor: pointer; font-weight: 600; } .names { font-size: 12px; overflow-wrap: anywhere; }
+  #picture { width: 130px; height: 130px; border-radius: 6px; display: block; margin: 6px 0; }
+  @media (max-width: 760px) { body { display: block; height: auto; } #stage { height: 60vh; } aside { height: auto; border: 0; } }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="fps"><b id="fps-now">-</b> frames per second<small id="fps-more"></small><small id="fps-gpu"></small></div>
+  <div id="message" role="status">Loading the model...</div>
+</div>
+<aside>
+  <h1>Base mesh test</h1>
+  <p class="muted">Separate from the main app. Drag to turn the model, scroll to zoom.</p>
+
+  <h2>Measurements</h2>
+  <table id="summary"></table>
+  <button id="copy" disabled>Copy results</button> <span id="copied" class="muted" role="status"></span>
+
+  <h2>View</h2>
+  <div class="row" id="views"></div>
+  <label><input type="checkbox" id="spin"> Turn slowly</label>
+
+  <h2>Gestures</h2>
+  <div class="row" id="gestures"></div>
+  <label><input type="checkbox" id="collar"> Collar bones follow a raised arm</label>
+  <label><input type="checkbox" id="palm"> Turn the palm forward when the arm is up</label>
+
+  <h2>Face movement</h2>
+  <label>Blink <input type="range" id="blink" min="0" max="1" step="0.01" value="0"></label>
+  <label>Mouth <input type="range" id="open" min="0" max="1" step="0.01" value="0"></label>
+  <div class="row"><button id="demo">Silent mouth demo</button></div>
+  <p class="muted">Blinks also happen by themselves every few seconds.</p>
+  <input type="text" id="say" aria-label="Text to speak" value="Hello. This is a test of the new face. Does the mouth look right?">
+  <div class="row"><button id="speak">Speak with sound</button><button id="stop">Stop</button></div>
+  <p class="muted" id="speak-status" role="status">Speaking needs the backend on port 8000.</p>
+
+  <h2>Face picture</h2>
+  <p class="muted">A drawn face, not a real person.</p>
+  <canvas id="picture" width="260" height="260"></canvas>
+  <label><input type="checkbox" id="face"> Put it on the model</label>
+  <label><input type="checkbox" id="grid"> Show the ruler grid and the five points</label>
+  <label><input type="checkbox" id="hard"> Hard edge (no blending)</label>
+  <label><input type="checkbox" id="match" checked> Match the model's skin colour</label>
+  <label><input type="checkbox" id="brows" checked> Show the model's own eyebrows</label>
+
+  <details><summary>Joint mapping</summary><table id="mapping"></table></details>
+  <details><summary>Meshes</summary><table id="meshes"></table></details>
+  <details><summary>Textures</summary><table id="textures"></table></details>
+  <details><summary id="bones-title">Bones</summary><p class="names" id="bones"></p></details>
+  <details><summary id="morphs-title">Morph targets</summary><p class="names" id="morphs"></p></details>
+</aside>
+<script type="module" src="/src/meshtest/main.js"></script>
+</body>
+</html>
