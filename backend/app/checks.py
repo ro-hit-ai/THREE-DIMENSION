@@ -8,6 +8,7 @@ from dataclasses import dataclass
 import cv2
 import numpy as np
 
+from .analysis import exposure_gain, mouth_open_ratio, sample_skin
 from .config import Settings
 from .faces import Face
 
@@ -90,7 +91,7 @@ def run_checks(image: np.ndarray, faces: list[Face], s: Settings) -> list[CheckR
         elif fw < s.soft_face_width_px:
             results.append(CheckResult("face_size", "Face large enough", "warn",
                                        f"The face is small ({fw:.0f} px wide), so the face texture will be soft. "
-                                       f"{s.soft_face_width_px} px or more looks best.", value=fw, hard=False))
+                                       f"Move closer or crop the photo around the face: {s.soft_face_width_px} px or more looks best.", value=fw, hard=False))
         else:
             results.append(CheckResult("face_size", "Face large enough", "pass", f"The face is large enough ({fw:.0f} px wide).", value=fw))
     else:
@@ -130,16 +131,71 @@ def run_checks(image: np.ndarray, faces: list[Face], s: Settings) -> list[CheckR
             mid = (re + le) / 2
             yaw = abs(float(np.dot(nose - mid, eye_vec / eye_dist))) / eye_dist
             roll = abs(math.degrees(math.atan2(eye_vec[1], eye_vec[0])))
-            if yaw > s.max_yaw_ratio:
+            if yaw > s.max_yaw_ratio:  # (a smaller turn only warns, below)
                 results.append(CheckResult("frontal", "Facing the camera", "fail",
                                            "The head is turned to the side. Look straight at the camera.", value=yaw))
             elif roll > s.max_roll_deg:
                 results.append(CheckResult("frontal", "Facing the camera", "fail",
                                            f"The head is tilted by about {roll:.0f} degrees. Keep it level.", value=roll))
+            elif yaw > s.warn_yaw_ratio:
+                results.append(CheckResult("frontal", "Facing the camera", "warn",
+                                           "The head is turned a little to the side, so the face on the avatar will look slightly off-centre. "
+                                           "Look straight at the camera with your nose between your eyes.", value=yaw, hard=False))
+            elif roll > s.warn_roll_deg:
+                results.append(CheckResult("frontal", "Facing the camera", "warn",
+                                           f"The head is tilted by about {roll:.0f} degrees. It is levelled automatically, but a level head looks best.",
+                                           value=roll, hard=False))
             else:
                 results.append(CheckResult("frontal", "Facing the camera", "pass",
                                            "The face looks roughly frontal.", value=yaw))
+
+    # 6 and 7: exposure and an open mouth. Both only warn: the photo is used either way.
+    skin_lab = sample_skin(image, face)[0] if face and face.landmarks and sample_skin(image, face)[2] else None
+    results.append(_exposure_check(image, gray, face, region, skin_lab, s))
+    results.append(_mouth_check(image, face, skin_lab, s))
     return results
+
+
+def _exposure_check(image, gray, face, region, skin_lab, s) -> CheckResult:
+    label = "Even exposure"
+    if face is None:
+        return CheckResult("exposure", label, "skip", "Not checked because there is not exactly one face.")
+    h, w = gray.shape
+    x, y, bw, bh = face.box
+    x0, x1, y0, y1 = max(0, int(x - 0.2 * bw)), min(w, int(x + 1.2 * bw)), max(0, int(y - 0.2 * bh)), min(h, int(y + 1.2 * bh))
+    outside = np.ones(gray.shape, bool)
+    outside[y0:y1, x0:x1] = False
+    face_mean = float(region.mean())
+    if outside.mean() > 0.1:
+        around = float(gray[outside].mean())
+        if 1 < face_mean < 110 and around / face_mean >= s.warn_backlight_ratio and around > 140:  # bright surround AND a dim face: a pale wall behind a well-lit face is fine
+            return CheckResult("exposure", label, "warn",
+                               "The light is behind you (the background is much brighter than your face), so the face is in shadow. "
+                               "Turn so the light, such as a window, is in front of you, or move away from the window.",
+                               value=around / face_mean, hard=False)
+    if skin_lab is not None:
+        gain, info = exposure_gain(image, face, skin_lab)
+        if gain >= s.warn_dark_exposure_gain:
+            return CheckResult("exposure", label, "warn",
+                               "The photo looks underexposed (dark). The skin colour is corrected for it, but your face needs more light: "
+                               "face a window or turn on a light, and retake it if you can.", value=gain, hard=False)
+        if "sclera_l" in info:
+            return CheckResult("exposure", label, "pass", "The exposure looks fine.", value=gain)
+    return CheckResult("exposure", label, "pass", "The exposure looks fine.", value=None)
+
+
+def _mouth_check(image, face, skin_lab, s) -> CheckResult:
+    label = "Mouth closed"
+    if face is None or not face.landmarks or skin_lab is None:
+        return CheckResult("mouth_closed", label, "skip", "Not checked because there is not exactly one face with landmarks.")
+    ratio = mouth_open_ratio(image, face, skin_lab)
+    if ratio is None:
+        return CheckResult("mouth_closed", label, "skip", "The mouth is too close to the edge of the photo to check.")
+    if ratio >= s.warn_mouth_open:
+        return CheckResult("mouth_closed", label, "warn",
+                           "The mouth looks open. Close your lips and relax your face: the avatar's mouth opens by itself when it speaks, "
+                           "so it should start closed.", value=ratio, hard=False)
+    return CheckResult("mouth_closed", label, "pass", "The mouth looks closed.", value=ratio)
 
 
 def hard_failures(results: list[CheckResult]) -> list[CheckResult]:

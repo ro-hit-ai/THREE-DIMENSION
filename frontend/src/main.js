@@ -19,6 +19,7 @@ let wanted = 'male'; // what the user asked for last, in case they change their 
 let linkedAvatarId = null; // id of the uploaded photo whose spec is being edited, if any
 
 // Photo face state: the texture is loaded once per uploaded photo; `on` is the toggle.
+let measured = null; // the spec measured from the photo (skin tone corrected for exposure, mouth width, ...)
 const photo = { id: null, texture: null, landmarks: null, skinMedian: null, on: false };
 // Dev option: ?photoLighting=unlit|soft overrides the lighting of the photo patch (used to compare them).
 const qs = new URLSearchParams(location.search);
@@ -26,14 +27,14 @@ const photoLighting = qs.get('photoLighting') ?? undefined;
 const photoEmissive = qs.has('photoEmissive') ? Number(qs.get('photoEmissive')) : undefined; // ?photoEmissive=0..1 (soft mode)
 /** The spec as shown: with the photo's face on, the skin stays close to the skin in the photo. The picked colour is kept. */
 function shown(spec) {
-  const limited = photo.on && photo.texture ? skinNearPhoto(spec.skin_tone, photo.skinMedian) : spec.skin_tone;
+  const limited = photo.on && photo.texture ? skinNearPhoto(spec.skin_tone, measured?.skin_tone ?? photo.skinMedian) : spec.skin_tone;
   editor.setSkinNote(limited !== spec.skin_tone);
   return limited === spec.skin_tone ? spec : { ...spec, skin_tone: limited };
 }
 function applyPhotoFace() {
   if (avatar.kind === 'mannequin') { editor.setSkinNote(false); return; }
   avatar.applySpec(shown(editor.getSpec()));
-  avatar.setPhotoFace(photo.on && photo.texture ? { texture: photo.texture, landmarks: photo.landmarks, skinMedian: photo.skinMedian, match: editor.getMatch(), lighting: photoLighting, emissive: photoEmissive } : null);
+  avatar.setPhotoFace(photo.on && photo.texture ? { texture: photo.texture, landmarks: photo.landmarks, skinMedian: photo.skinMedian, baseline: { mouth_width: measured?.mouth_width }, match: editor.getMatch(), lighting: photoLighting, emissive: photoEmissive } : null);
 }
 function clearPhotoTexture() {
   photo.texture?.dispose();
@@ -142,7 +143,7 @@ let saveTimer = null;
 const editor = initSpecEditor(document.getElementById('spec-panel'), {
   onKind: showKind,
   onInput(spec) { avatar.applySpec(shown(spec)); },
-  getPhotoSkin: () => photo.skinMedian,
+  getPhotoSkin: () => measured?.skin_tone ?? photo.skinMedian,
   onCommit(spec) {
     if (!linkedAvatarId) return;
     clearTimeout(saveTimer);
@@ -169,6 +170,7 @@ const editor = initSpecEditor(document.getElementById('spec-panel'), {
 function showPhotoSpec({ id, spec, notes = [], measurements = {} }) {
   linkedAvatarId = id;
   const s = normalizeSpec(spec);
+  measured = s;
   editor.setSpec(s);
   showKind(wanted === 'mannequin' ? 'male' : wanted);
   editor.setNotes(notes);
@@ -185,6 +187,7 @@ initUploadPanel(document.getElementById('upload-panel'), {
     if (id !== linkedAvatarId) return;
     linkedAvatarId = null;
     clearPhotoTexture();
+    measured = null;
     editor.setPhotoFace(false, false);
     editor.setSpec(DEFAULT_SPEC); // the spec went with the photo
     avatar.setPhotoFace(null);

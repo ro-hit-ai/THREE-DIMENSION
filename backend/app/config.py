@@ -37,6 +37,11 @@ class Settings(BaseSettings):
     max_brightness: float = 215.0
     max_yaw_ratio: float = 0.30  # |nose offset from eye midpoint| / eye distance
     max_roll_deg: float = 20.0
+    warn_yaw_ratio: float = 0.15  # head turned a little: accepted with a warning
+    warn_roll_deg: float = 10.0
+    warn_dark_exposure_gain: float = 2.0  # the eye whites are this much too dark (linear light): underexposed
+    warn_backlight_ratio: float = 1.8  # the surroundings are this much brighter than the face: backlit
+    warn_mouth_open: float = 0.12  # mouth opening / mouth width
 
 
 @lru_cache

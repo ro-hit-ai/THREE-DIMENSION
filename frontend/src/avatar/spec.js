@@ -2,11 +2,15 @@
 // Ranges and defaults mirror backend/app/spec.py - keep them in sync.
 
 export const HAIR_STYLES = ['short', 'buzz', 'long', 'bun', 'bald', 'wavy', 'quiff'];
+export const FACIAL_HAIR = ['none', 'moustache', 'beard'];
 
 export const SPEC_RANGES = {
   face_ratio: { min: 0.6, max: 1.1, step: 0.01, label: 'Face width' },
   eye_spacing: { min: 0.3, max: 0.6, step: 0.01, label: 'Eye spacing' },
   mouth_width: { min: 0.25, max: 0.6, step: 0.01, label: 'Mouth width' },
+  jaw_width: { min: 0.8, max: 1.2, step: 0.01, label: 'Jaw width' },
+  chin: { min: 0.8, max: 1.2, step: 0.01, label: 'Chin' },
+  nose_width: { min: 0.8, max: 1.2, step: 0.01, label: 'Nose width' },
   build: { min: 0.85, max: 1.15, step: 0.01, label: 'Build' },
   height: { min: 0.85, max: 1.15, step: 0.01, label: 'Height' },
 };
@@ -18,6 +22,10 @@ export const DEFAULT_SPEC = Object.freeze({
   face_ratio: 0.82,
   eye_spacing: 0.44,
   mouth_width: 0.38,
+  jaw_width: 1.0,
+  chin: 1.0,
+  nose_width: 1.0,
+  facial_hair: 'none',
   build: 1.0,
   height: 1.0,
   shirt_color: '#3b6ea5',
@@ -34,12 +42,39 @@ export function normalizeSpec(spec = {}) {
     if (typeof spec[k] === 'string' && HEX.test(spec[k])) out[k] = spec[k].toLowerCase();
   }
   if (HAIR_STYLES.includes(spec.hair_style)) out.hair_style = spec.hair_style;
+  if (FACIAL_HAIR.includes(spec.facial_hair)) out.facial_hair = spec.facial_hair;
   for (const [k, r] of Object.entries(SPEC_RANGES)) {
     const v = Number(spec[k]);
     if (Number.isFinite(v) && spec[k] !== null && spec[k] !== '') out[k] = clamp(v, r.min, r.max);
   }
   return out;
 }
+
+/** Hair styles the realistic body can show (the others need the stylised body), and the facial hair choices. */
+export const MALE_HAIR_STYLES = ['short', 'wavy', 'quiff', 'bald'];
+
+const factor = (v, base, lo, hi) => clamp(v / base, lo, hi);
+/**
+ * Head-shape morph weights from the spec. Each morph target moves vertices by a fixed amount at weight 1 (see headShape.js);
+ * the weight is how far the spec is from the average face, so 0 = the head as shipped. `base.mouth_width` is what the head
+ * already has (the photo fit moves the mouth itself, so only the difference is a morph).
+ */
+export function shapeWeights(spec, base = {}) {
+  const s = normalizeSpec(spec);
+  const widthF = clamp((s.face_ratio / DEFAULT_SPEC.face_ratio) ** 0.7, 0.88, 1.14);
+  const eyesF = factor(s.eye_spacing, DEFAULT_SPEC.eye_spacing, 0.88, 1.12);
+  const mouthF = factor(s.mouth_width / (base.mouth_width ?? DEFAULT_SPEC.mouth_width), 1, 0.8, 1.25);
+  return {
+    shape_width: (widthF - 1) / SHAPE_REACH.shape_width,
+    shape_jaw: (s.jaw_width - 1) / SHAPE_REACH.shape_jaw,
+    shape_chin: (s.chin - 1) / SHAPE_REACH.shape_chin,
+    shape_eyes: (eyesF - 1) / SHAPE_REACH.shape_eyes,
+    shape_mouth: (mouthF - 1) / SHAPE_REACH.shape_mouth,
+    shape_nose: (s.nose_width - 1) / SHAPE_REACH.shape_nose,
+  };
+}
+/** How much each morph target changes its feature at weight 1 (a share of the feature's size). */
+export const SHAPE_REACH = { shape_width: 0.15, shape_jaw: 0.2, shape_chin: 0.2, shape_eyes: 0.12, shape_mouth: 0.25, shape_nose: 0.2 };
 
 export const SKIN_ROOM = 60; // how far (0..255 colour distance) the body's skin may go from the skin in the photo
 /**

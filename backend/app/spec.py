@@ -14,6 +14,7 @@ from .analysis import Analysis
 
 HAIR_STYLES = ("short", "buzz", "long", "bun", "bald", "wavy", "quiff")
 HairStyle = Literal["short", "buzz", "long", "bun", "bald", "wavy", "quiff"]
+FacialHair = Literal["none", "moustache", "beard"]
 
 _HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 
@@ -21,6 +22,9 @@ RANGES = {
     "face_ratio": (0.60, 1.10),  # head width / head height
     "eye_spacing": (0.30, 0.60),  # distance between the eyes / head width
     "mouth_width": (0.25, 0.60),  # mouth width / head width
+    "jaw_width": (0.80, 1.20),  # width of the lower face, 1 = the base head (realistic body)
+    "chin": (0.80, 1.20),  # chin width: below 1 pointed, above 1 square (realistic body)
+    "nose_width": (0.80, 1.20),  # width of the nose, 1 = the base head (realistic body)
     "build": (0.85, 1.15),  # body thickness multiplier
     "height": (0.85, 1.15),  # overall size multiplier
 }
@@ -35,6 +39,10 @@ class AvatarSpec(BaseModel):
     face_ratio: Annotated[float, Field(ge=RANGES["face_ratio"][0], le=RANGES["face_ratio"][1])] = 0.82
     eye_spacing: Annotated[float, Field(ge=RANGES["eye_spacing"][0], le=RANGES["eye_spacing"][1])] = 0.44
     mouth_width: Annotated[float, Field(ge=RANGES["mouth_width"][0], le=RANGES["mouth_width"][1])] = 0.38
+    jaw_width: Annotated[float, Field(ge=RANGES["jaw_width"][0], le=RANGES["jaw_width"][1])] = 1.0
+    chin: Annotated[float, Field(ge=RANGES["chin"][0], le=RANGES["chin"][1])] = 1.0
+    nose_width: Annotated[float, Field(ge=RANGES["nose_width"][0], le=RANGES["nose_width"][1])] = 1.0
+    facial_hair: FacialHair = "none"
     build: Annotated[float, Field(ge=RANGES["build"][0], le=RANGES["build"][1])] = 1.0
     height: Annotated[float, Field(ge=RANGES["height"][0], le=RANGES["height"][1])] = 1.0
     shirt_color: str = "#3b6ea5"
@@ -63,6 +71,9 @@ def spec_from_analysis(a: Analysis) -> tuple[AvatarSpec, list[str]]:
         "eye_spacing": _clamp("eye_spacing", a.eye_spacing),
         "mouth_width": _clamp("mouth_width", a.mouth_width),
     }
+    if a.jaw_width is not None:
+        fields["jaw_width"] = _clamp("jaw_width", a.jaw_width)
+    fields["facial_hair"] = a.facial_hair
     if a.hair_hex:
         fields["hair_color"] = a.hair_hex
     return AvatarSpec(**fields), notes

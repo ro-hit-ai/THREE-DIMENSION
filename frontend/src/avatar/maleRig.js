@@ -9,14 +9,18 @@
 // the front into a copy of the head texture, matched on five points (warp.js) and on the outline of the face and the
 // hairline (faceOutline.js), so it covers the face from ear to ear and from hair to chin. The eyeballs show the photo's own eyes. A
 // second, small texture has plain lids; it takes over while the eyes close, so a closed lid never shows an open eye.
-// Hair, clothes and body shape are fixed as shipped.
+// Head shape: six morph targets (face width, jaw, chin, eye spacing, mouth width, nose width; headShape.js) are driven by the spec.
+// Hair: the shipped short hair (tinted to the wanted colour), medium wavy and swept-up built in code (hairStyles.js), or none.
+// Facial hair (moustache, beard) is painted into the head texture. Clothes and body build are fixed as shipped.
 import { refineEyesIn } from './findEyes.js';
 import * as THREE from 'three';
 import { colorGains, hexToRgb } from './faceCanvas.js';
 import { AVERAGE_OUTLINE, fitOutline, measureOutline } from './faceOutline.js';
 import { morphWeights } from './faceMorphs.js';
 import { BIPED, createRetarget, proxyJoints } from './retarget.js';
-import { DEFAULT_SPEC, normalizeSpec } from './spec.js';
+import { DEFAULT_SPEC, SHAPE_REACH, normalizeSpec, shapeWeights } from './spec.js';
+import { addShapeMorphs } from './headShape.js';
+import { buildHair, buildScalp, PROCEDURAL_STYLES } from './hairStyles.js';
 import { LANDMARK_NAMES, thinPlateWarp } from './warp.js';
 
 export const MODEL_URL = '/models/male08/';
@@ -109,13 +113,29 @@ const vertexShader = /* glsl */`
   attribute vec2 photoUv; attribute float photoEdge; varying vec2 vPhoto, vTex, vAt; varying vec3 vN; varying float vEdge, vDepth;
   void main() { vEdge = photoEdge; vDepth = position.z; vAt = position.xy; vPhoto = photoUv; vTex = uv; vN = normal; gl_Position = vec4(uv * 2.0 - 1.0, 0.0, 1.0); }`;
 const fragmentShader = /* glsl */`
-  uniform sampler2D skin, mask, photo; uniform vec3 tone, shipped, gain, photoSkin; uniform vec4 box; uniform vec2 eye; uniform float top; uniform bool usePhoto, plainLids;
+  uniform sampler2D skin, mask, photo; uniform vec3 tone, shipped, gain, photoSkin, hairTone; uniform vec4 box; uniform vec2 eye; uniform float top, facial; uniform bool usePhoto, plainLids, facePass;
   varying vec2 vPhoto, vTex, vAt; varying vec3 vN; varying float vEdge, vDepth;
   ${SKIN_GLSL}
   vec3 skinAt(vec2 p) { return toTone(texture2D(skin, p).rgb, tone, shipped, texture2D(mask, p).r); }
+  float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  // Where moustache and beard grow, in eye distances from the middle (x) and down from the eyes (y). 0..1, soft edges, the lips left free.
+  float moustacheZone(vec2 at) {
+    return smoothstep(0.55, 0.68, at.y) * (1.0 - smoothstep(0.86, 0.98, at.y)) * (1.0 - smoothstep(0.36, 0.52, at.x));
+  }
+  float beardZone(vec2 at) {
+    float below = smoothstep(1.2, 1.32, at.y) * (1.0 - smoothstep(0.78, 1.0, at.x + 0.12 * (at.y - 1.2)));
+    float corners = (1.0 - smoothstep(0.0, 1.0, length((at - vec2(0.62, 1.0)) / vec2(0.18, 0.28))));
+    float lips = 1.0 - smoothstep(0.0, 1.0, length((at - vec2(0.0, 1.06)) / vec2(0.42, 0.12)));
+    return clamp(below + corners, 0.0, 1.0) * (1.0 - lips);
+  }
   void main() {
     vec3 base = skinAt(vTex);
     float shown = 0.0; // how much photo is here, kept in the alpha channel for the light below
+    vec2 atFace = vec2(abs(vAt.x), eye.y - vAt.y) / (2.0 * eye.x);
+    float frontOnly = smoothstep(0.0, 0.03, vDepth) * smoothstep(-0.2, 0.1, normalize(vN).z);
+    float growMoustache = (facial > 0.5 ? moustacheZone(atFace) : 0.0), growBeard = (facial > 1.5 ? beardZone(atFace) : 0.0);
+    float grow = max(growMoustache, growBeard) * frontOnly;
+    if (facePass && !usePhoto && grow < 0.01) discard; // the face pass without a photo only adds facial hair; the plain pass paints everything
     if (usePhoto) {
       if (vTex.x < box.x || vTex.x > box.y || vTex.y < box.z || vTex.y > box.w) discard;
       if (vPhoto.x < 0.0 || vPhoto.x > 1.0 || vPhoto.y < 0.0 || vPhoto.y > 1.0) discard;
@@ -141,7 +161,13 @@ const fragmentShader = /* glsl */`
       float brows = smoothstep(0.35, 0.6, dot(above.rgb, vec3(0.33)) / max(dot(photoSkin, vec3(0.33)), 0.01))
         * smoothstep(-0.62, -0.5, at.y - 0.12 * smoothstep(0.6, 1.0, at.x)) * (1.0 - smoothstep(0.7, 0.92, vEdge));
       float darkWanted = max(1.0 - smoothstep(0.1, 0.2, -at.y), brows);
+      // facial hair the photo shows is removed where the choice does not have it
+      float keepMoustache = facial > 0.5 ? 1.0 : 0.0, keepBeard = facial > 1.5 ? 1.0 : 0.0;
+      float unwanted = max(moustacheZone(at) * (1.0 - keepMoustache), beardZone(at) * (1.0 - keepBeard));
+      float unwantedHere = unwanted;
       p.rgb = mix(photoSkin, p.rgb, mix(darkWanted, 1.0, smoothstep(0.35, 0.65, light))); // unwanted hair becomes plain skin
+      // facial hair the choice does not have: only what is really dark goes (a shadow under the chin is not hair)
+      p.rgb = mix(p.rgb, photoSkin * 0.9, unwantedHere * (1.0 - smoothstep(0.3, 0.55, light)));
       // the picture brings its own brows: cover the shipped ones with skin from the forehead above them
       vec2 toEye = vec2(abs(vAt.x), vAt.y) - eye;
       float brow = 1.0 - smoothstep(0.7, 1.0, length((toEye - vec2(0.003, 0.0175)) / vec2(0.034, 0.013)));
@@ -149,6 +175,18 @@ const fragmentShader = /* glsl */`
       if (plainLids) cover *= smoothstep(0.8, 1.35, length(toEye / vec2(0.02, 0.0095)));
       base = mix(base, p.rgb * gain, cover);
       shown = cover;
+    }
+    if (grow > 0.01) {
+      // stubble-fine strokes on top; where the photo already has dark hair there is less to add
+      float cell = hash(floor(vTex * 1400.0)), cell2 = hash(floor(vTex * 520.0) + 3.7);
+      float density = mix(0.55, 1.0, cell) * mix(0.8, 1.0, cell2);
+      float already = 0.0;
+      if (usePhoto) {
+        vec3 q = texture2D(photo, vec2(vPhoto.x, 1.0 - vPhoto.y)).rgb;
+        already = 1.0 - smoothstep(0.45, 0.7, dot(q, vec3(0.33)) / max(dot(photoSkin, vec3(0.33)), 0.01));
+      }
+      vec3 strand = hairTone * mix(0.7, 1.05, cell);
+      base = mix(base, strand, clamp(grow * 0.88 * density * (1.0 - 0.6 * already), 0.0, 1.0));
     }
     gl_FragColor = vec4(clamp(base, 0.0, 1.0), shown);
   }`;
@@ -179,8 +217,8 @@ function createHeadPainter(renderer, head, textures) {
   });
   const target = makeTarget(size), closed = makeTarget(size / 2); // closed: the same face with plain lids
   const uniforms = {
-    skin: { value: textures.head }, mask: { value: textures.mask }, photo: { value: null }, usePhoto: { value: false }, plainLids: { value: false }, photoSkin: { value: new THREE.Vector3(0.5, 0.3, 0.2) },
-    tone: { value: vec(HEAD_SKIN) }, shipped: { value: vec(HEAD_SKIN) }, eye: { value: new THREE.Vector2(...FACE_POINTS.left_eye) }, top: { value: 1 }, gain: { value: new THREE.Vector3(1, 1, 1) },
+    skin: { value: textures.head }, mask: { value: textures.mask }, photo: { value: null }, usePhoto: { value: false }, plainLids: { value: false }, facePass: { value: false }, photoSkin: { value: new THREE.Vector3(0.5, 0.3, 0.2) },
+    tone: { value: vec(HEAD_SKIN) }, shipped: { value: vec(HEAD_SKIN) }, eye: { value: new THREE.Vector2(...FACE_POINTS.left_eye) }, top: { value: 1 }, facial: { value: 0 }, hairTone: { value: vec('#2b1f1a') }, gain: { value: new THREE.Vector3(1, 1, 1) },
     box: { value: new THREE.Vector4(FACE_BOX.u0, FACE_BOX.u1, FACE_BOX.v0, FACE_BOX.v1) },
   };
   const material = new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader, side: THREE.DoubleSide, depthTest: false, depthWrite: false });
@@ -211,8 +249,10 @@ function createHeadPainter(renderer, head, textures) {
       photoUv.needsUpdate = photoEdge.needsUpdate = true;
       uniforms.top.value = top;
     },
-    paint({ tone, photo, gain, photoSkin }) {
+    paint({ tone, photo, gain, photoSkin, facial = 0, hairTone }) {
       uniforms.tone.value.copy(tone);
+      uniforms.facial.value = facial;
+      if (hairTone) uniforms.hairTone.value.copy(hairTone);
       uniforms.photo.value = photo;
       uniforms.gain.value.fromArray(gain);
       if (photoSkin) uniforms.photoSkin.value.copy(photoSkin);
@@ -220,10 +260,10 @@ function createHeadPainter(renderer, head, textures) {
       renderer.autoClear = false;
       for (const [to, lids] of photo ? [[target, false], [closed, true]] : [[target, false]]) {
         renderer.setRenderTarget(to);
-        uniforms.usePhoto.value = false;
+        uniforms.usePhoto.value = false; uniforms.facePass.value = false;
         renderer.render(full, camera);
-        if (!photo) continue;
-        uniforms.usePhoto.value = true; uniforms.plainLids.value = lids;
+        if (!photo && !facial) continue;
+        uniforms.usePhoto.value = !!photo; uniforms.plainLids.value = lids; uniforms.facePass.value = true;
         renderer.render(face, camera);
       }
       renderer.setRenderTarget(before);
@@ -266,6 +306,9 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
 
   const eyes = { eyePhoto: { value: null }, eyeGain: { value: new THREE.Vector3(1, 1, 1) }, eyesOn: { value: 0 }, shut: { value: 0 }, blink: { value: 0 } };
   const shippedHead = head.geometry.attributes.position.array.slice();
+  addShapeMorphs(head, THREE);
+  addShapeMorphs(hair, THREE, ['shape_width']);
+  const hairShipped = new THREE.Color(DEFAULT_SPEC.hair_color); // the colour the shipped hair texture stands for
   const bodyTone = { value: vec(BODY_SKIN) };
   for (const m of [head, body, hair]) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; }
   if (textures) {
@@ -285,21 +328,76 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
 
   let skinHex = DEFAULT_SPEC.skin_tone;
   let photo = null;
+  let facial = 0, hairHex = DEFAULT_SPEC.hair_color;
+
+  // ---- hair: the shipped mesh tinted, built-in styles in code, or none ----
+  const made = {}; // style -> { group, strands: material, scalp: material }
+  const bone = follow.bones.head;
+  model.updateMatrixWorld(true);
+  const toBone = bone.matrixWorld.clone().invert().multiply(model.matrixWorld);
+  function procedural(style) {
+    if (made[style]) return made[style];
+    const h = buildHair(style), cap = buildScalp();
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(h.positions, 3));
+    const grey = new Float32Array(h.shade.length * 3);
+    h.shade.forEach((v, i) => grey.fill(v, i * 3, i * 3 + 3));
+    g.setAttribute('color', new THREE.BufferAttribute(grey, 3));
+    g.setIndex(new THREE.BufferAttribute(h.indices, 1));
+    g.computeVertexNormals();
+    const cg = new THREE.BufferGeometry();
+    cg.setAttribute('position', new THREE.BufferAttribute(cap.positions, 3));
+    cg.setIndex(new THREE.BufferAttribute(cap.indices, 1));
+    cg.computeVertexNormals();
+    const strands = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, side: THREE.DoubleSide });
+    const scalp = new THREE.MeshStandardMaterial({ roughness: 0.8, side: THREE.DoubleSide });
+    const group = new THREE.Group();
+    group.name = `hair-${style}`;
+    group.matrixAutoUpdate = false;
+    for (const mesh of [new THREE.Mesh(cg, scalp), new THREE.Mesh(g, strands)]) { mesh.castShadow = true; mesh.frustumCulled = false; group.add(mesh); }
+    bone.add(group);
+    return (made[style] = { group, strands, scalp });
+  }
+  let widthScale = 1;
+  function applyHair(style) {
+    const target = new THREE.Color(hairHex);
+    const proc = PROCEDURAL_STYLES.includes(style);
+    hair.visible = !proc && style !== 'bald' && style !== 'buzz';
+    // the shipped hair texture is the default dark brown: multiplying by (wanted / default) gives the wanted colour with its own strands and shine
+    if (textures) hair.material.color.setRGB(...['r', 'g', 'b'].map((k) => Math.min(6, target[k] / Math.max(hairShipped[k], 1e-4))));
+    for (const [name, m] of Object.entries(made)) m.group.visible = proc && name === style;
+    if (proc) {
+      const m = procedural(style);
+      m.group.visible = true;
+      m.strands.color.copy(target);
+      m.scalp.color.copy(target).multiplyScalar(0.7);
+      m.group.matrix.copy(toBone).multiply(new THREE.Matrix4().makeScale(widthScale, 1, 1));
+    }
+  }
   function repaint() {
     if (!painter) return;
     // the app's gains work on sRGB numbers; the shader works in linear light, hence the power
     const gain = photo?.skinMedian ? colorGains(hexToRgb(photo.skinMedian), hexToRgb(skinHex), photo.match ?? 1).map((g) => g ** 2.2) : [1, 1, 1];
-    painter.paint({ tone: vec(skinHex), photo: photo?.texture ?? null, gain, photoSkin: photo?.skinMedian && vec(photo.skinMedian) });
+    painter.paint({ tone: vec(skinHex), photo: photo?.texture ?? null, gain, photoSkin: photo?.skinMedian && vec(photo.skinMedian), facial, hairTone: vec(hairHex) });
     eyes.eyePhoto.value = photo?.texture ?? null;
     eyes.eyesOn.value = photo ? 1 : 0;
     // eyes keep their own colour: only brightness follows the skin, or brown eyes and whites would turn orange or grey
     eyes.eyeGain.value.setScalar(gain[0] * 0.3 + gain[1] * 0.5 + gain[2] * 0.2);
   }
+  let lastSpec = spec;
   function applySpec(input) {
     const s = normalizeSpec(input);
+    lastSpec = s;
     skinHex = s.skin_tone;
     bodyTone.value.copy(vec(skinHex));
     root.scale.setScalar(s.height);
+    const w = shapeWeights(s, { mouth_width: photo?.baseline?.mouth_width });
+    for (const m of [head, hair]) for (const n in w) if (n in m.morphTargetDictionary) m.morphTargetInfluences[m.morphTargetDictionary[n]] = w[n];
+    widthScale = 1 + w.shape_width * SHAPE_REACH.shape_width;
+    const facialNow = { none: 0, moustache: 1, beard: 2 }[s.facial_hair];
+    hairHex = s.hair_color;
+    facial = facialNow;
+    applyHair(s.hair_style);
     repaint();
   }
   function setPhotoFace(opts) {
@@ -321,7 +419,7 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
     }
     if (!points) reshape(position.array, shippedHead, null);
     position.needsUpdate = true;
-    repaint();
+    applySpec(lastSpec); // the mouth morph is relative to what the photo fit already gave
   }
 
   // The browser may drop all graphics memory (driver reset, laptop waking up). three.js reloads normal textures by itself,

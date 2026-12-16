@@ -126,3 +126,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 
 /* display rules above would otherwise win over the hidden attribute */
 .spec-row[hidden] { display: none; }
+#fine-tune { border-top: 1px solid #d9e0e8; margin-top: 8px; padding-top: 6px; }
+#fine-tune summary { cursor: pointer; font-weight: 600; }
+#fine-tune-rows { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+#fine-tune[hidden] { display: none; }

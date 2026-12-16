@@ -85,7 +85,7 @@ Only the eye points change. Nose and mouth points stay as detected. Tests cover 
 
 ## What is not perfect
 
-- Only the height of nose and mouth and the width of the mouth follow the photo. Jaw width, nose width, eye openings, ears and hair stay the model's. That limits the likeness.
+- Face width, jaw width and eye spacing are measured from the photo; mouth and nose height and mouth width follow the landmarks. Chin shape and nose width cannot be measured from five landmarks (manual sliders only). Eye openings and ears stay the model's.
 - From the side the cheek is stretched: a front photo shows little of it. Ears, neck and the sides of the head are the model's, in your skin tone.
 - With glasses, a strongly turned head or one-sided light in the photo, the result will be worse. Not tried.
 - Very light skin tones look a little flat, because the texture's contrast is reduced to keep them from turning green.
@@ -104,6 +104,15 @@ from the side there would be a low ridge. A painted shadow would not help, becau
 
 ## Checks
 
-- Run: 94 frontend tests (10 for this body); production build; the whole app in an automated browser against a temporary backend with a **drawn** face: upload, build, photo face, all three bodies, speech, delete.
+- Run: 107 frontend tests (10 for this body, 8 for shape/hair/facial hair, 5 for the hair generator), 172 backend tests; production build; the whole app in an automated browser against a temporary backend with a **drawn** face: upload, build, photo face, all three bodies, speech, delete.
   No errors in the final runs. In one earlier run the browser lost its graphics memory and the head went black; the cause is unknown. The head is now repainted after that, tested by forcing it.
 - Not checked: speed and look in a normal Chrome window, sound against mouth, any real photo with the current version (the first version looked poor with one, see git history), other browsers. Backend tests were not run, as no backend file changed.
+
+## Likeness (Realistic mode)
+
+- **Head shape**: six relative morph targets on the head (`headShape.js`): face width, jaw, chin, eye spacing, mouth width, nose width; face width also on the shipped hair. Weights come from the spec (`shapeWeights` in `spec.js`; 0 = head as shipped). The photo is painted in texture space, so it moves with the vertices. Sliders sit under **Fine-tune**; "Reset to values from the photo" restores every field including these.
+  Measured from the photo: face width, eye spacing, mouth width, jaw width (from the face outline). Not measurable: chin, nose width (stay at 1.0).
+- **Skin**: the backend reads cheek and forehead patches, then corrects for exposure with the eye whites as a reference (`exposure_gain` in `analysis.py`; capped at x4 in linear light). The corrected colour is the Skin swatch and the anchor for "skin stays near the photo".
+- **Hair**: `short` is the shipped mesh tinted to the wanted colour (the texture stands for `#2b1f1a`), `wavy` (medium wavy) and `quiff` (swept up) are built in code as ~4500 thin ribbon strands on the head bone (`hairStyles.js`, seeded, so always the same), `bald` hides hair. Facial hair (none, moustache, chin beard with moustache) is painted into the head texture; with the photo on, hair in the photo that the choice does not have is lifted out, only where it is really dark.
+- **Warnings** (never reject a photo): backlit, underexposed, face too small, mouth open, head turned or tilted; each says how to fix it.
+- Approximate: the exposure fix is a heuristic from the eye whites (needs both eyes visible, cannot tell very dark skin from an underexposed photo otherwise); mouth-open and facial-hair detection are simple colour rules; the procedural hair is stylised, not realistic, and the swept-up style is the roughest. Tested on drawn faces only, never a real photo.

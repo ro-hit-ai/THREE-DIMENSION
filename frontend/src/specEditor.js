@@ -1,8 +1,16 @@
 // Character panel: realistic / stylised / mannequin switch and the spec editor (colour pickers, sliders, hair style).
-import { HAIR_STYLES, SPEC_RANGES, DEFAULT_SPEC, normalizeSpec } from './avatar/spec.js';
+import { HAIR_STYLES, MALE_HAIR_STYLES, FACIAL_HAIR, SPEC_RANGES, DEFAULT_SPEC, normalizeSpec } from './avatar/spec.js';
 
 // Which controls do something on each body.
-export const EDITABLE = { male: ['skin_tone', 'height'], mannequin: [] }; // not listed (styled) = all
+export const EDITABLE = {
+  male: ['skin_tone', 'hair_color', 'hair_style', 'facial_hair', 'height'],
+  styled: ['skin_tone', 'hair_color', 'hair_style', 'shirt_color', 'trouser_color', 'face_ratio', 'eye_spacing', 'mouth_width', 'build', 'height'],
+  mannequin: [],
+};
+// Sliders that shape the head: on the realistic body they sit under "Fine-tune"; the stylised body keeps them where they were.
+export const FINE_TUNE = ['face_ratio', 'jaw_width', 'chin', 'eye_spacing', 'nose_width', 'mouth_width'];
+EDITABLE.male.push(...FINE_TUNE);
+const FACIAL_LABELS = { none: 'None', moustache: 'Moustache', beard: 'Chin beard' };
 
 const COLORS = [
   ['skin_tone', 'Skin'], ['hair_color', 'Hair'], ['shirt_color', 'T-shirt'], ['trouser_color', 'Trousers'],
@@ -43,9 +51,14 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
     if (key === 'skin_tone') controls.append($('#skin-note'));
   }
   const select = document.createElement('select');
-  for (const s of HAIR_STYLES) select.add(new Option(s[0].toUpperCase() + s.slice(1), s));
+  const HAIR_LABELS = { wavy: 'Medium wavy', quiff: 'Swept up' };
+  for (const s of HAIR_STYLES) select.add(new Option(HAIR_LABELS[s] ?? s[0].toUpperCase() + s.slice(1), s));
   inputs.hair_style = select;
   row('Hair style', select);
+  const facial = document.createElement('select');
+  for (const f of FACIAL_HAIR) facial.add(new Option(FACIAL_LABELS[f], f));
+  inputs.facial_hair = facial;
+  row('Facial hair', facial);
   for (const [key, r] of Object.entries(SPEC_RANGES)) {
     const el = document.createElement('input');
     el.type = 'range';
@@ -55,6 +68,9 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
     readouts[key] = out;
     row(r.label, el, out);
   }
+  // the shape sliders live in the Fine-tune box on the realistic body
+  const fineBox = $('#fine-tune'), fineRows = $('#fine-tune-rows');
+  const fineLabels = FINE_TUNE.map((k) => inputs[k].closest('label'));
 
   const read = () => {
     const next = { ...spec };
@@ -83,8 +99,21 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
       el.disabled = !(EDITABLE[kind]?.includes(key) ?? true);
       el.closest('label').hidden = kind === 'male' && el.disabled; // nothing to show for what this body cannot change
     }
+    // hair and facial hair choices: the realistic body has fewer styles; the stylised one has no facial hair
+    for (const o of select.options) o.hidden = o.disabled = kind === 'male' && !MALE_HAIR_STYLES.includes(o.value);
+    if (kind === 'male' && !MALE_HAIR_STYLES.includes(select.value)) { select.value = 'short'; spec = read(); write(spec); onInput(spec); }
+    for (const [i, k] of FINE_TUNE.entries()) {
+      const label = fineLabels[i];
+      if (kind === 'male') fineRows.append(label); else controls.insertBefore(label, inputs.build.closest('label')); // the stylised body keeps the old order
+      label.hidden = kind === 'male' ? false : ['jaw_width', 'chin', 'nose_width'].includes(k);
+      if (kind !== 'male') inputs[k].disabled = ['jaw_width', 'chin', 'nose_width'].includes(k) || !(EDITABLE[kind]?.includes(k) ?? true);
+    }
+    fineBox.hidden = kind !== 'male';
+    inputs.facial_hair.closest('label').hidden = kind !== 'male';
+    if (kind !== 'male') inputs.facial_hair.disabled = true;
     controls.dataset.disabled = String(kind === 'mannequin');
     $('#spec-fixed').hidden = kind !== 'male';
+    $('#spec-fixed').textContent = 'Clothes and body build are fixed on this body. Skin, hair, face shape and height can be changed.';
   }
   for (const [k, b] of Object.entries(kindButtons)) b.addEventListener('click', () => onKind(k));
   resetBtn.addEventListener('click', () => onReset());

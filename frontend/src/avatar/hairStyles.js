@@ -1,0 +1,118 @@
+// Hair styles for the realistic head that the shipped hair mesh does not have: medium wavy and swept-up.
+// Hair is built in code as many thin tapered ribbons (strands) grown from the scalp, bent by gravity and a wave, and kept
+// outside the skull so none goes through the head. Pure maths on arrays; the same style and seed always give the same hair.
+// Model coordinates: metres, y up, face towards +z. The skull is approximated by an ellipsoid.
+
+export const SKULL = { c: [0, 1.7, -0.015], r: [0.088, 0.122, 0.115] };
+
+// a small seeded random generator (mulberry32), so hair never changes between runs
+function rng(seed) {
+  let a = seed >>> 0;
+  return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const norm = (v) => { const l = Math.hypot(...v) || 1; return v.map((c) => c / l); };
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+
+/** Height of the hairline for a direction (unit vector) from the middle of the skull: high on the forehead, low at the nape. */
+export function hairlineY(d) {
+  const front = Math.max(0, d[2]), back = Math.max(0, -d[2]);
+  return 1.69 + 0.067 * front ** 1.3 - 0.06 * back * smooth(0.3, 1, back);
+}
+
+// Each style: how many strands, how long they are, how much they stand off the scalp (lift), and which way they are combed
+// (comb(t, d, side) -> a direction in space; the strand starts along it and gravity bends it down the head).
+const STYLES = {
+  // medium wavy: hangs to about ear height, parted so the front falls to the side, a wave across each strand
+  wavy: {
+    strands: 4500, segments: 9, length: (t) => (0.095 + 0.05 * t.rand) * (1 - 0.35 * t.front), lift: 0.2, gravity: 0.32, wave: 0.014, waveLength: 0.05, offset: 1.035,
+    comb: (t, d, side) => (t.front > 0.3 ? [side * 0.55, -0.1, -0.45] : [d[0], -0.45, d[2]]),
+  },
+  // swept up: short at the sides and back, long on the front and top, lifted and combed back
+  quiff: {
+    strands: 4500, segments: 7,
+    length: (t) => 0.03 + (0.07 - 0.03) * t.top * (0.85 + 0.3 * t.rand) + 0.012 * t.front,
+    lift: 0.2, gravity: 0.2, wave: 0.004, waveLength: 0.05, offset: 1.03,
+    comb: (t, d, side) => (t.front * t.top > 0.25 ? [side * 0.1, 1, 0.25] : t.top > 0.5 ? [side * 0.15, 0.5, -0.85] : [d[0] * 0.4, -0.55, d[2] * 0.4 - 0.1]),
+  },
+};
+export const PROCEDURAL_STYLES = Object.keys(STYLES);
+
+/** One strand from a scalp point in direction d: starts along the comb direction, falls with gravity, stays outside the skull. */
+function strand(style, d, rand) {
+  const { c, r } = SKULL;
+  const top = smooth(0.15, 0.85, d[1]), front = smooth(0.1, 0.8, d[2]) * smooth(0.0, 0.5, d[1] + 0.2);
+  const cfg = STYLES[style], t = { top, front, rand: rand() };
+  const total = cfg.length(t), n = cfg.segments, h = total / n, off = cfg.offset;
+  const normal = norm([d[0] / r[0], d[1] / r[1], d[2] / r[2]]);
+  let p = [c[0] + d[0] * r[0] * 1.004, c[1] + d[1] * r[1] * 1.004, c[2] + d[2] * r[2] * 1.004];
+  const side = (d[0] === 0 ? (rand() < 0.5 ? -1 : 1) : Math.sign(d[0])) * (rand() < 0.12 ? -1 : 1); // the part: front strands fall to either side
+  const comb = norm(cfg.comb(t, d, side));
+  let dir = norm(comb.map((v, i) => v * (1 - cfg.lift) + normal[i] * cfg.lift));
+  const phase = rand() * 6.283, handed = rand() < 0.5 ? -1 : 1;
+  const across = norm(cross(dir, normal).map((v) => v * handed));
+  const pts = [p];
+  for (let i = 1; i <= n; i++) {
+    // a strand that reaches the face from the hairline goes round the temple instead of hanging in front of the eyes
+    if (p[2] > 0.03 && p[1] < 1.745 && Math.abs(p[0]) < 0.08) dir = norm([side * 0.9, 0.05, -0.35]);
+    const wave = Math.sin(phase + ((i * h) / cfg.waveLength) * 6.283) * cfg.wave;
+    dir = norm([dir[0] + across[0] * wave * 4, dir[1] - cfg.gravity + across[1] * wave * 4, dir[2] + across[2] * wave * 4]);
+    p = [p[0] + dir[0] * h, p[1] + dir[1] * h, p[2] + dir[2] * h];
+    // stay outside the skull: pushed out of a slightly bigger ellipsoid, so the hair lies on the head and slides down along it
+    const q = [(p[0] - c[0]) / (r[0] * off), (p[1] - c[1]) / (r[1] * off), (p[2] - c[2]) / (r[2] * off)], m = Math.hypot(...q);
+    if (m < 1) p = [c[0] + (q[0] / m) * r[0] * off, c[1] + (q[1] / m) * r[1] * off, c[2] + (q[2] / m) * r[2] * off];
+    pts.push(p);
+  }
+  return pts;
+}
+
+/**
+ * @returns {{positions: Float32Array, shade: Float32Array, indices: Uint32Array, strands: number}}
+ * shade = per-vertex grey (0.6..1.1): multiply by the hair colour (material colour times vertex colour)
+ */
+export function buildHair(style, { seed = 7 } = {}) {
+  if (!STYLES[style]) throw new Error(`no procedural hair style ${style}`);
+  const cfg = STYLES[style], rand = rng(seed + style.length * 101);
+  const pos = [], shade = [], idx = [];
+  let count = 0, tries = 0;
+  while (count < cfg.strands && tries < cfg.strands * 6) {
+    tries++;
+    // a direction on the upper half of the skull, uniform enough over the area
+    const az = rand() * Math.PI * 2, y = rand() * 1.1 - 0.12; // y: -0.12 (nape/ear height) to 0.98 (crown)
+    const rad = Math.sqrt(Math.max(0, 1 - y * y)), d = [Math.sin(az) * rad, y, Math.cos(az) * rad];
+    const worldY = SKULL.c[1] + d[1] * SKULL.r[1];
+    if (worldY < hairlineY(d)) continue;
+    const pts = strand(style, d, rand);
+    const base = 0.72 + 0.4 * rand(), n = pts.length;
+    const normalAt = (p) => norm([(p[0] - SKULL.c[0]) / SKULL.r[0] ** 2, (p[1] - SKULL.c[1]) / SKULL.r[1] ** 2, (p[2] - SKULL.c[2]) / SKULL.r[2] ** 2]);
+    const first = pos.length / 3;
+    for (let i = 0; i < n; i++) {
+      const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)];
+      const tangent = norm([b[0] - a[0], b[1] - a[1], b[2] - a[2]]);
+      const side = norm(cross(tangent, normalAt(pts[i])));
+      const w = 0.0045 * (1 - 0.8 * (i / (n - 1))); // half width, tapering to the tip
+      pos.push(pts[i][0] - side[0] * w, pts[i][1] - side[1] * w, pts[i][2] - side[2] * w, pts[i][0] + side[0] * w, pts[i][1] + side[1] * w, pts[i][2] + side[2] * w);
+      const g = base * (0.78 + 0.22 * (i / (n - 1)));
+      shade.push(g, g);
+    }
+    for (let i = 0; i < n - 1; i++) { const a = first + 2 * i; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    count++;
+  }
+  return { positions: new Float32Array(pos), shade: new Float32Array(shade), indices: new Uint32Array(idx), strands: count };
+}
+
+/** A thin dark cap over the scalp above the hairline, so no skin shows between strands. */
+export function buildScalp(grow = 1.012) {
+  const { c, r } = SKULL, pos = [], idx = [], A = 36, E = 14, e0 = -0.25;
+  const d = (a, e) => { const y = Math.sin(e), rad = Math.cos(e); return [Math.sin(a) * rad, y, Math.cos(a) * rad]; };
+  for (let j = 0; j <= E; j++) for (let i = 0; i <= A; i++) {
+    const v = d((i / A) * Math.PI * 2, e0 + (j / E) * (Math.PI / 2 - e0)), top = c[1] + v[1] * r[1];
+    const lowered = Math.max(top, hairlineY(v) + 0.004) === top ? 1 : 0; // vertices below the hairline are lifted to it, so the cap ends at the hairline
+    const y = lowered ? v[1] : (hairlineY(v) + 0.004 - c[1]) / r[1];
+    const k = Math.sqrt(Math.max(1e-6, 1 - y * y)) / Math.max(1e-6, Math.hypot(v[0], v[2]));
+    const x = v[0] * k, z = v[2] * k;
+    pos.push(c[0] + x * r[0] * grow, c[1] + y * r[1] * grow, c[2] + z * r[2] * grow);
+  }
+  for (let j = 0; j < E; j++) for (let i = 0; i < A; i++) { const a = j * (A + 1) + i, b = a + A + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+  return { positions: new Float32Array(pos), indices: new Uint32Array(idx) };
+}
