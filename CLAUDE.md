@@ -4,6 +4,9 @@ Web app: a 3D avatar that can be rotated 360 degrees, perform gestures, and late
 Stack: Three.js + Vite, plain JavaScript (no React, no TypeScript); Python + FastAPI backend.
 Everything is built by us, slowly. No external or paid services, no hosted AI APIs. Everything runs locally and costs nothing.
 
+**Decision (owner, 2026-12-16): no GPU and no rented hardware.** Everything must run on this laptop (Intel integrated graphics, CPU only), with no paid or hosted services.
+The photo-to-3D GPU work (`docs/M4_FEASIBILITY.md`, `docs/M4_GPU_TRIAL.md`) is parked.
+
 ## Standing rules (from the owner - always follow)
 
 - Windows machine. All project files, virtual environments, caches, temp folders, downloads and test output go on D:. Do not write large files to C:. Report free space on D: when you finish, and stop if D: drops below 3 GB. Also confirm C: free space did not drop during the work.

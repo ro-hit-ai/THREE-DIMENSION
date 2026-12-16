@@ -1,3 +1,5 @@
+Parked: the project runs on a lightweight machine with no GPU
+
 # M4 GPU trial runbook: LHM on a rented RTX 4090
 
 Goal: turn one full-body photo of yourself into one file, `me.ply`, a static 3D person you can rotate.

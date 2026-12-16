@@ -1,3 +1,5 @@
+Parked: the project runs on a lightweight machine with no GPU
+
 # M4 feasibility spike: photo to 3D person
 
 Research and measurement only. Nothing was installed or downloaded, and the app is unchanged.
