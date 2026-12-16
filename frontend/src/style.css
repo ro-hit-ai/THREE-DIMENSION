@@ -76,9 +76,17 @@ button.playing { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--
 #upload-status { margin: 0; min-height: 1.2em; }
 #upload-status[data-kind='error'] { color: #b42318; }
 #upload-status[data-kind='ok'] { color: #1a7f43; }
-#preview { position: relative; line-height: 0; border-radius: 8px; overflow: hidden; background: #dde3ea; }
-#preview-img { width: 100%; height: auto; display: block; }
-#preview-overlay { position: absolute; inset: 0; pointer-events: none; }
+#preview { position: relative; line-height: 0; border-radius: 8px; overflow: hidden; background: #dde3ea; height: 300px; }
+#preview-img { width: 100%; height: 100%; object-fit: contain; display: block; } /* the whole photo, never cropped */
+#preview-overlay { position: absolute; pointer-events: none; } /* sized by JS to the photo's own rectangle */
+.face-box.doubtful { border-color: #f59e0b; border-style: dashed; }
+#detect-row { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0; }
+#face-thumb-fig { margin: 0; flex: none; width: 112px; text-align: center; font-size: 11px; }
+#face-thumb-fig[hidden] { display: none; }
+#face-thumb { width: 112px; height: 112px; border-radius: 8px; background: #dde3ea; border: 2px solid #22c55e; display: block; }
+#face-thumb-fig[data-confident='false'] #face-thumb { border-color: #f59e0b; }
+#detect-row #checks { margin: 0; min-width: 0; }
+#checks li[data-status='warn'] .check-badge { color: #b45309; }
 .face-box { position: absolute; border: 2px solid #22c55e; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5); border-radius: 4px; }
 .landmark { position: absolute; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: #f59e0b; }
 #checks { list-style: none; margin: 10px 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }

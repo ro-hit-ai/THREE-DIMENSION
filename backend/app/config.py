@@ -27,11 +27,11 @@ class Settings(BaseSettings):
 
     # --- face detector ---
     yunet_model_path: Path = BACKEND_ROOT / "models" / "face_detection_yunet_2023mar.onnx"
-    face_score_threshold: float = 0.8
+    face_score_threshold: float = 0.75  # a detection below this score is "found a face but not confident"
 
     # --- photo checks ---
-    min_face_width_frac: float = 0.18  # face box width / image width
-    min_face_width_px: int = 120
+    min_face_width_px: int = 120  # narrower than this: rejected ("too small")
+    soft_face_width_px: int = 240  # narrower than this: accepted with a warning ("texture will be soft")
     min_sharpness: float = 40.0  # variance of Laplacian on the face, measured at a normalised size
     min_brightness: float = 50.0  # mean gray level 0..255 over the face
     max_brightness: float = 215.0

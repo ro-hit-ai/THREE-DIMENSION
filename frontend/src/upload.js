@@ -1,6 +1,6 @@
 // Photo upload panel: drop zone / picker, consent, preview with face box, checks list, delete.
 import { buildSpec } from './api.js';
-import { boxToPercent, pointToPercent, checkView, precheckFile, errorMessage } from './photoview.js';
+import { boxToPercent, containRect, cropSquare, pointToPercent, checkView, precheckFile, errorMessage } from './photoview.js';
 
 export function initUploadPanel(root, { onSpec = () => {}, onDeleted = () => {} } = {}) {
   const $ = (sel) => root.querySelector(sel);
@@ -16,6 +16,8 @@ export function initUploadPanel(root, { onSpec = () => {}, onDeleted = () => {} 
   const checksEl = $('#checks');
   const del = $('#delete-avatar');
   const build = $('#build-avatar');
+  const thumb = $('#face-thumb'), thumbFig = $('#face-thumb-fig'), thumbCap = $('#face-thumb-cap');
+  let lastFaces = null, lastImage = null;
 
   let file = null;
   let localUrl = null;
@@ -39,6 +41,8 @@ export function initUploadPanel(root, { onSpec = () => {}, onDeleted = () => {} 
     input.value = '';
     img.removeAttribute('src');
     overlay.replaceChildren();
+    lastFaces = lastImage = null;
+    thumbFig.hidden = true;
     checksEl.replaceChildren();
     result.hidden = true;
     del.hidden = true;
@@ -60,12 +64,45 @@ export function initUploadPanel(root, { onSpec = () => {}, onDeleted = () => {} 
     refresh();
   }
 
+  // The photo is shown whole (object-fit: contain), so the overlay is sized to the rectangle the photo really occupies.
+  function fitOverlay() {
+    const r = containRect(img.naturalWidth, img.naturalHeight, preview.clientWidth, preview.clientHeight);
+    Object.assign(overlay.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+  }
+  function drawThumb() {
+    const f = lastFaces?.[0];
+    thumbFig.hidden = !f || !img.naturalWidth;
+    if (thumbFig.hidden) return;
+    const image = { width: img.naturalWidth, height: img.naturalHeight };
+    // the box is in the pixels of the image the server measured; the displayed image has the same shape, so scale if needed
+    const k = image.width / lastImage.width;
+    const box = f.box.map((v) => v * k);
+    const c = cropSquare(box, image);
+    const ctx = thumb.getContext('2d');
+    ctx.clearRect(0, 0, thumb.width, thumb.height);
+    ctx.drawImage(img, c.sx, c.sy, c.sw, c.sh, 0, 0, thumb.width, thumb.height);
+    const q = (px, py) => [((px * k - c.sx) / c.sw) * thumb.width, ((py * k - c.sy) / c.sh) * thumb.height];
+    ctx.strokeStyle = f.confident === false ? '#f59e0b' : '#22c55e';
+    ctx.lineWidth = 2;
+    const [bx, by] = q(f.box[0], f.box[1]);
+    ctx.strokeRect(bx, by, (f.box[2] * k / c.sw) * thumb.width, (f.box[3] * k / c.sh) * thumb.height);
+    ctx.fillStyle = '#ef4444';
+    for (const pt of Object.values(f.landmarks ?? {})) { const [px, py] = q(pt[0], pt[1]); ctx.fillRect(px - 2, py - 2, 4, 4); }
+    thumbFig.dataset.confident = String(f.confident !== false);
+    thumbCap.textContent = f.confident === false ? `Not sure this is a face (${Math.round(f.box[2])} px wide)` : `Detected face (${Math.round(f.box[2])} px wide)`;
+  }
+  img.addEventListener('load', () => { fitOverlay(); drawThumb(); });
+  new ResizeObserver(fitOverlay).observe(preview);
+
   function drawFaces(faces, image) {
+    lastFaces = faces; lastImage = image;
+    drawThumb();
+    fitOverlay();
     overlay.replaceChildren();
     for (const f of faces) {
       const p = boxToPercent(f.box, image);
       const box = document.createElement('div');
-      box.className = 'face-box';
+      box.className = f.confident === false ? 'face-box doubtful' : 'face-box';
       Object.assign(box.style, { left: `${p.left}%`, top: `${p.top}%`, width: `${p.width}%`, height: `${p.height}%` });
       overlay.appendChild(box);
       for (const pt of Object.values(f.landmarks ?? {})) {

@@ -58,7 +58,13 @@
       <p id="upload-status" role="status" aria-live="polite"></p>
       <div id="upload-result" hidden>
         <div id="preview"><img id="preview-img" alt="Your uploaded photo with the detected face outlined" /><div id="preview-overlay"></div></div>
-        <ul id="checks"></ul>
+        <div id="detect-row">
+          <figure id="face-thumb-fig" hidden>
+            <canvas id="face-thumb" width="112" height="112" aria-label="The face that was detected, cropped from your photo"></canvas>
+            <figcaption id="face-thumb-cap"></figcaption>
+          </figure>
+          <ul id="checks"></ul>
+        </div>
         <div class="row">
           <button id="build-avatar" type="button" hidden>Build avatar from photo</button>
           <button id="delete-avatar" type="button" hidden>Delete photo</button>

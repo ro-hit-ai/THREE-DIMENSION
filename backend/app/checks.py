@@ -16,7 +16,7 @@ from .faces import Face
 class CheckResult:
     id: str
     label: str
-    status: str  # "pass" | "fail" | "skip"
+    status: str  # "pass" | "warn" (accepted, but worth knowing) | "fail" | "skip"
     message: str
     hard: bool = True  # a failed hard check rejects the upload
     value: float | None = None
@@ -70,17 +70,29 @@ def run_checks(image: np.ndarray, faces: list[Face], s: Settings) -> list[CheckR
         results.append(CheckResult("one_face", "Exactly one face", "fail",
                                    f"Found {n} faces. Use a photo with only you in it.", value=n))
     face = faces[0] if n == 1 else None
+    if face is not None and face.problems:
+        # a detection the plausibility checks do not trust: say so instead of passing it
+        results[-1] = CheckResult("one_face", "Exactly one face", "fail",
+                                  "Found something that might be a face, but not confident it is one ("
+                                  + "; ".join(face.problems) + "). Use a clear, well-lit photo of one face looking at the camera.",
+                                  value=face.score)
+        face = None
     region = _crop(gray, face) if face else gray
     skip_msg = "Not checked because there is not exactly one face."
 
-    # 2. face large enough
+    # 2. face size in pixels: too small is rejected, small is accepted with a warning
     if face:
         fw = face.box[2]
-        frac = fw / w
-        ok = frac >= s.min_face_width_frac and fw >= s.min_face_width_px
-        msg = "The face is large enough." if ok else (
-            f"The face is too small ({fw:.0f} px wide, {frac:.0%} of the photo). Move closer or crop the photo.")
-        results.append(CheckResult("face_size", "Face large enough", "pass" if ok else "fail", msg, value=frac))
+        if fw < s.min_face_width_px:
+            results.append(CheckResult("face_size", "Face large enough", "fail",
+                                       f"The face is too small ({fw:.0f} px wide, at least {s.min_face_width_px} px is needed). "
+                                       "Move closer or crop the photo around the face.", value=fw))
+        elif fw < s.soft_face_width_px:
+            results.append(CheckResult("face_size", "Face large enough", "warn",
+                                       f"The face is small ({fw:.0f} px wide), so the face texture will be soft. "
+                                       f"{s.soft_face_width_px} px or more looks best.", value=fw, hard=False))
+        else:
+            results.append(CheckResult("face_size", "Face large enough", "pass", f"The face is large enough ({fw:.0f} px wide).", value=fw))
     else:
         results.append(CheckResult("face_size", "Face large enough", "skip", skip_msg))
 
