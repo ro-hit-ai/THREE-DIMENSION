@@ -1,4 +1,4 @@
-# Avatar Studio - project rules for Claude
+﻿# Avatar Studio - project rules for Claude
 
 Web app: a 3D avatar that can be rotated 360 degrees, perform gestures, and later speak, explain topics and be recorded to video.
 Stack: Three.js + Vite, plain JavaScript (no React, no TypeScript); Python + FastAPI backend.
@@ -6,7 +6,8 @@ Everything is built by us, slowly. No external or paid services, no hosted AI AP
 
 ## Standing rules (from the owner - always follow)
 
-- Windows machine. Keep free space on C: above 3 GB and stop if it drops below. Report free space when you finish.
+- Windows machine. All project files, virtual environments, caches, temp folders, downloads and test output go on D:. Do not write large files to C:. Report free space on D: when you finish, and stop if D: drops below 3 GB. Also confirm C: free space did not drop during the work.
+- Per-session locations (set per command or session, no machine-wide changes without asking): `TEMP`/`TMP` = `D:\avatar_tmp`, `npm_config_cache` = `D:\avatar_tmp\npm-cache`, pip with `--no-cache-dir` (or `PIP_CACHE_DIR` = `D:\avatar_tmp\pip-cache`). `D:\avatar_tmp` is the standing temp folder; empty its contents when done.
 - Ask before adding any package or downloading anything, and state the download size first.
 - Verify code in temp folders where possible, run the tests, commit per milestone, never push, clean up temp files afterwards.
 - Never put keys or secrets in code, logs or git. `.env` stays git-ignored; check with `git check-ignore -v`.
