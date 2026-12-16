@@ -6,6 +6,7 @@ import { DEFAULT_SPEC, normalizeSpec } from './avatar/spec.js';
 import { initUploadPanel } from './upload.js';
 import { initSpecEditor } from './specEditor.js';
 import { initSpeechPanel } from './speech/panel.js';
+import { createFpsMeter, graphicsName } from './stats.js';
 import { buildFaceTexture, buildSpec, saveSpec } from './api.js';
 
 const stage = createStage(document.getElementById('stage'));
@@ -99,7 +100,15 @@ function setAutoRotate(on) {
   autoBtn.textContent = `Auto-rotate: ${on ? 'on' : 'off'}`;
 }
 autoBtn.addEventListener('click', () => setAutoRotate(autoBtn.getAttribute('aria-pressed') !== 'true'));
-document.getElementById('reset-view').addEventListener('click', () => stage.resetView());
+// ---- face view: close framing, turning around the head; pressing again goes back to the whole body ----
+const faceBtn = document.getElementById('face-view');
+function setFaceView(on) {
+  stage.setView(on ? 'face' : 'body', { scale: avatar.object3d.scale.y, instant: mq.matches });
+  faceBtn.setAttribute('aria-pressed', String(on));
+  faceBtn.textContent = on ? 'Full body' : 'Face view';
+}
+faceBtn.addEventListener('click', () => setFaceView(stage.view !== 'face'));
+document.getElementById('reset-view').addEventListener('click', () => { setFaceView(false); stage.resetView(); });
 mq.addEventListener('change', applyMotion);
 applyMotion();
 
@@ -206,12 +215,24 @@ checkHealth();
 setInterval(checkHealth, 5000);
 
 // ---- render loop ----
+const meter = createFpsMeter();
+const fpsText = document.getElementById('fps');
+const gpu = graphicsName(stage.renderer);
+fpsText.title = `Frames per second in this window, average of the last second.\nIn brackets: the slowest moments of the last 5 seconds.\nGraphics: ${gpu.name}`;
+document.addEventListener('visibilitychange', () => meter.reset());
+setInterval(() => {
+  const f = meter.read();
+  fpsText.textContent = f ? `${f.now.toFixed(0)} fps (low ${f.slow.toFixed(0)})${gpu.software ? ' no graphics chip' : ''}` : '- fps';
+}, 500);
+
 const timer = new THREE.Timer();
-function frame() {
+function frame(now) {
+  meter.frame(now ?? performance.now());
   timer.update();
   const dt = timer.getDelta();
   speech.tick(dt);
   avatar.update(dt);
+  stage.followHeight(avatar.object3d.scale.y);
   stage.render();
   requestAnimationFrame(frame);
 }

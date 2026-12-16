@@ -10,7 +10,7 @@ import { createRetarget, JOINT_TO_BONE, proxyJoints } from '../avatar/retarget.j
 import { createMorphDriver, morphWeights } from '../avatar/faceMorphs.js';
 import { createFaceBaker } from './faceBake.js';
 import { drawTestFace, TEST_FACE_LANDMARKS } from './testFace.js';
-import { createFpsMeter, graphicsName, modelReport } from './stats.js';
+import { createFpsMeter, graphicsName, modelReport } from '../stats.js';
 import { demoTrack } from './demoTrack.js';
 
 const $ = (id) => document.getElementById(id);

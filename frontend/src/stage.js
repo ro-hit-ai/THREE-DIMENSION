@@ -6,6 +6,16 @@ const BG = 0xe9eef5;
 const TARGET = new THREE.Vector3(0, 0.95, 0);
 const HOME = new THREE.Vector3(0, 1.3, 3.25); // the whole body, shoes included, fits the stage at its default size
 
+// Face view: head and shoulders, turning around the head. Heights are for a body of standard height and scale with it.
+const FACE_Y = 1.64, FACE_DISTANCE = 0.9, MOVE_SECONDS = 0.5;
+
+/** Camera place, orbit centre and zoom limits for a view. `scale` is the body's height scale. */
+export function viewPose(view, scale = 1) {
+  if (view !== 'face') return { position: HOME.clone(), target: TARGET.clone(), min: 1.5, max: 8 };
+  const target = new THREE.Vector3(0, FACE_Y * scale, 0.02);
+  return { position: target.clone().add(new THREE.Vector3(0, 0.03, FACE_DISTANCE)), target, min: 0.3, max: 2.5 };
+}
+
 export function createStage(container) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -40,7 +50,7 @@ export function createStage(container) {
   ground.receiveShadow = true;
   scene.add(ground);
 
-  const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 60);
+  const camera = new THREE.PerspectiveCamera(40, 1, 0.05, 60);
   camera.position.copy(HOME);
 
   const controls = new OrbitControls(camera, renderer.domElement);
@@ -76,10 +86,42 @@ export function createStage(container) {
   new ResizeObserver(resize).observe(container); // the stage area changes when the speech dock opens or closes
   resize();
 
+  // Moving between views: a half-second glide, during which dragging is off.
+  let view = 'body', height = 1, glide = null, then = performance.now();
+  function limits(pose) { controls.minDistance = pose.min; controls.maxDistance = pose.max; }
+  function setView(next, { scale = 1, instant = false } = {}) {
+    view = next; height = scale;
+    const pose = viewPose(next, scale);
+    if (instant) { glide = null; controls.enabled = true; camera.position.copy(pose.position); controls.target.copy(pose.target); limits(pose); controls.update(); return; }
+    Object.assign(controls, { enabled: false, minDistance: 0, maxDistance: Infinity });
+    glide = { pose, t: 0, from: camera.position.clone(), fromTarget: controls.target.clone() };
+  }
+  function stepGlide(dt) {
+    glide.t = Math.min(1, glide.t + dt / MOVE_SECONDS);
+    const k = glide.t * glide.t * (3 - 2 * glide.t);
+    camera.position.lerpVectors(glide.from, glide.pose.position, k);
+    controls.target.lerpVectors(glide.fromTarget, glide.pose.target, k);
+    if (glide.t === 1) { limits(glide.pose); controls.enabled = true; glide = null; }
+  }
+
   return {
     scene, camera, controls, renderer,
     setAutoRotate(on) { controls.autoRotate = on; },
-    resetView() { camera.position.copy(HOME); controls.target.copy(TARGET); controls.update(); },
-    render() { controls.update(); renderer.render(scene, camera); },
+    get view() { return view; },
+    setView,
+    /** The body became taller or shorter: keep the face in the middle without touching angle or zoom. */
+    followHeight(scale) {
+      if (view !== 'face' || glide || scale === height) return;
+      height = scale;
+      const y = viewPose('face', scale).target.y - controls.target.y;
+      controls.target.y += y; camera.position.y += y;
+    },
+    resetView() { setView('body', { instant: true }); },
+    render() {
+      const now = performance.now(), dt = Math.min(0.1, (now - then) / 1000);
+      then = now;
+      if (glide) stepGlide(dt);
+      controls.update(); renderer.render(scene, camera);
+    },
   };
 }

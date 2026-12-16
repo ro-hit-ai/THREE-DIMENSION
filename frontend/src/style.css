@@ -16,6 +16,7 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
   padding: 6px 12px; border-radius: 999px; font-size: 13px;
   background: rgba(255, 255, 255, 0.85); box-shadow: 0 1px 6px rgba(0, 0, 0, 0.15);
 }
+#fps { top: 12px; right: 206px; font-variant-numeric: tabular-nums; }
 .badge .dot { width: 10px; height: 10px; border-radius: 50%; background: #9aa5b1; }
 .badge[data-state='ok'] .dot { background: #1f9d55; }
 .badge[data-state='down'] .dot { background: #d64545; }

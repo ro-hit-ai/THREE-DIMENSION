@@ -131,3 +131,23 @@ test('eye points a little off are moved onto the iris; brows and plain skin are 
   assert.equal(out.nose, lm.nose);
   assert.equal(refineEyes(draw(false), W, H, lm), lm);
 });
+
+test('the eye points stay exactly where they are when there is no clear iris, or when they are already right', () => {
+  const W = 400, H = 400, lm = { right_eye: [0.325, 0.42], left_eye: [0.675, 0.42], nose: [0.5, 0.6] }; // pixels 130/270, 168
+  const face = (paint) => {
+    const l = new Float32Array(W * H).fill(0.6);
+    const oval = (x, y, rx, ry, v) => { for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) if (((i - x) / rx) ** 2 + ((j - y) / ry) ** 2 < 1) l[j * W + i] = v; };
+    for (const x of [130, 270]) { oval(x, 132, 36, 7, 0.08); paint(oval, x); }
+    return l;
+  };
+  const eye = (oval, x) => { oval(x, 168, 28, 11, 0.85); oval(x, 168, 11, 11, 0.15); };
+  // closed eyes: only a long dark lash line
+  assert.equal(refineEyes(face((oval, x) => oval(x, 172, 30, 3, 0.1)), W, H, lm), lm, 'closed eyes');
+  // sunglasses: dark everywhere around the point
+  assert.equal(refineEyes(face((oval, x) => oval(x, 168, 55, 34, 0.07)), W, H, lm), lm, 'sunglasses');
+  // one eye covered: moving only the other would tilt the face
+  assert.equal(refineEyes(face((oval, x) => { if (x === 130) eye(oval, x - 6); }), W, H, lm), lm, 'one eye hidden');
+  // already right: no visible change (under one pixel)
+  const out = refineEyes(face(eye), W, H, lm);
+  for (const k of ['right_eye', 'left_eye']) assert.ok(Math.hypot((out[k][0] - lm[k][0]) * W, (out[k][1] - lm[k][1]) * H) < 1, `${k} moved to ${out[k]}`);
+});

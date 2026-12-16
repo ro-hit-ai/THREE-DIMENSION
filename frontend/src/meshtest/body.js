@@ -5,7 +5,7 @@ import { createAvatar } from '../avatar/index.js';
 import { buildMaleRig, loadMaleBody } from '../avatar/maleRig.js';
 import { DEFAULT_SPEC } from '../avatar/spec.js';
 import { createLipSync, pickBeatGesture } from '../speech/sync.js';
-import { createFpsMeter, graphicsName, modelReport } from './stats.js';
+import { createFpsMeter, graphicsName, modelReport } from '../stats.js';
 import { drawHardFace, drawTestFace, HARD_FACE_LANDMARKS, TEST_FACE_LANDMARKS } from './testFace.js';
 import { demoTrack } from './demoTrack.js';
 

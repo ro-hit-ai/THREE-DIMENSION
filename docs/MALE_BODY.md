@@ -68,6 +68,18 @@ Rocketbox hangs the thighs on the spine and the collar bones on the neck, so a n
 - **Fixed as shipped:** hair, clothes, body shape. Only skin and height have controls.
 - If the files cannot be loaded, the app shows the stylised body and says so.
 
+## How the eye correction works
+
+`frontend/src/avatar/findEyes.js`, run once when a photo face is switched on. All sizes are shares of the distance between the two detected eyes.
+
+1. It turns the face crop into brightness values.
+2. Around each detected eye point it tries every spot up to 13% away, sideways and up or down.
+3. At each spot it compares a small box (about 11% wide, the size of an iris) with two smaller boxes 13.5% to the left and right. The contrast is the darker of the two side boxes minus the middle, so both sides must be brighter. That is true for an iris between eye whites, not for a brow or a closed lid.
+4. Spots further from the detected point lose some score, so the nearest good one wins.
+5. Nothing moves if the contrast is under 0.08 (on a 0 to 1 scale) for either eye, or if the eye distance would change by 20% or more. Both eyes move, or neither.
+
+Only the eye points change. Nose and mouth points stay as detected. Tests cover closed eyes, sunglasses, one hidden eye, brows only, and eyes that were already right.
+
 ## What is not perfect
 
 - Only the height of nose and mouth and the width of the mouth follow the photo. Jaw width, nose width, eye openings, ears and hair stay the model's. That limits the likeness.
@@ -90,6 +102,6 @@ from the side there would be a low ridge. A painted shadow would not help, becau
 
 ## Checks
 
-- Run: 86 frontend tests (9 for this body); production build; the whole app in an automated browser against a temporary backend with a **drawn** face: upload, build, photo face, all three bodies, speech, delete.
+- Run: 89 frontend tests (10 for this body); production build; the whole app in an automated browser against a temporary backend with a **drawn** face: upload, build, photo face, all three bodies, speech, delete.
   No errors in the final runs. In one earlier run the browser lost its graphics memory and the head went black; the cause is unknown. The head is now repainted after that, tested by forcing it.
 - Not checked: speed and look in a normal Chrome window, sound against mouth, any real photo with the current version (the first version looked poor with one, see git history), other browsers. Backend tests were not run, as no backend file changed.
