@@ -1,0 +1,9 @@
+[project]
+name = "avatar-studio-backend"
+version = "0.0.1"
+description = "Avatar Studio backend (FastAPI)"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

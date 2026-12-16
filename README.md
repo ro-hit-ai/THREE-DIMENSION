@@ -1,0 +1,51 @@
+# Avatar Studio
+
+A local web app where a 3D avatar can be rotated 360 degrees, perform gestures (wave, nod, think, success), and later speak,
+explain topics and be recorded to video. Everything runs on your machine: no paid or hosted services.
+
+Status: **M0** (skeleton, stand-in avatar, gestures). See [docs/ROADMAP.md](docs/ROADMAP.md).
+
+## Requirements
+
+Python 3.11+ (tested on 3.14), Node 20.19+ (tested on 24), git. Windows commands shown (PowerShell).
+
+## Run the backend (terminal 1)
+
+```powershell
+cd backend
+python -m venv .venv                      # first time only
+.\.venv\Scripts\python -m pip install -r requirements-dev.txt   # first time only
+.\.venv\Scripts\python -m uvicorn app.main:app --reload --port 8000
+```
+
+Check: http://127.0.0.1:8000/api/health
+
+## Run the frontend (terminal 2)
+
+```powershell
+cd frontend
+npm install                               # first time only
+npm run dev
+```
+
+Open http://localhost:5173 (use `localhost`, Vite does not listen on 127.0.0.1 by default). `/api` is proxied to the backend;
+the badge in the top right shows the backend status.
+
+## Tests
+
+```powershell
+cd backend;  .\.venv\Scripts\python -m pytest
+cd frontend; npm test
+```
+
+## Configuration
+
+Copy `.env.example` to `.env` (git-ignored) if you want to change settings. No keys are needed. `storage/` holds private
+data (photos, generated files) and is git-ignored.
+
+## Layout
+
+- `backend/` FastAPI app, config, tests
+- `frontend/src/stage.js` scene, lights, ground, camera + OrbitControls
+- `frontend/src/avatar/` the avatar module: `index.js` (interface and animator), `rig.js` (stand-in body), `gestures.js`
+- `docs/` design notes. Project rules for Claude are in `CLAUDE.md`.

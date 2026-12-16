@@ -1,0 +1,38 @@
+:root {
+  color-scheme: light;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --bg: #e9eef5;
+  --ink: #1d2733;
+  --accent: #2f6fb0;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); overflow: hidden; }
+#stage { position: fixed; inset: 0; }
+#stage canvas { display: block; touch-action: none; cursor: grab; }
+#stage canvas:active { cursor: grabbing; }
+
+.badge {
+  position: fixed; top: 12px; right: 12px; display: flex; align-items: center; gap: 8px;
+  padding: 6px 12px; border-radius: 999px; font-size: 13px;
+  background: rgba(255, 255, 255, 0.85); box-shadow: 0 1px 6px rgba(0, 0, 0, 0.15);
+}
+.badge .dot { width: 10px; height: 10px; border-radius: 50%; background: #9aa5b1; }
+.badge[data-state='ok'] .dot { background: #1f9d55; }
+.badge[data-state='down'] .dot { background: #d64545; }
+
+#panel {
+  position: fixed; left: 12px; top: 12px; display: flex; flex-direction: column; gap: 10px;
+  padding: 14px; border-radius: 12px; background: rgba(255, 255, 255, 0.88);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.15); max-width: calc(100vw - 24px);
+}
+#panel h1 { margin: 0; font-size: 16px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; }
+.hint { margin: 0; font-size: 12px; opacity: 0.7; }
+button {
+  font: inherit; font-size: 14px; padding: 7px 14px; border-radius: 8px; cursor: pointer;
+  border: 1px solid #b9c4d0; background: #fff; color: var(--ink);
+}
+button:hover { border-color: var(--accent); }
+button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+button[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.playing { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }

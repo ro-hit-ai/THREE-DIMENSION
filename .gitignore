@@ -1,0 +1,29 @@
+# dependencies
+node_modules/
+.venv/
+venv/
+
+# private data and generated files (photos, avatars, recordings) - never commit
+storage/
+uploads/
+
+# secrets
+.env
+.env.*
+!.env.example
+
+# build output and caches
+dist/
+build/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.cache/
+*.log
+
+# editor / tool local settings
+.claude/settings.local.json
+.vscode/
+.DS_Store
+Thumbs.db
