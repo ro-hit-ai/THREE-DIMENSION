@@ -1,5 +1,8 @@
-// Character panel: mannequin / stylised switch and the spec editor (colour pickers, sliders, hair style).
+// Character panel: realistic / stylised / mannequin switch and the spec editor (colour pickers, sliders, hair style).
 import { HAIR_STYLES, SPEC_RANGES, DEFAULT_SPEC, normalizeSpec } from './avatar/spec.js';
+
+// Which controls do something on each body.
+export const EDITABLE = { male: ['skin_tone', 'height'], mannequin: [] }; // not listed (styled) = all
 
 const COLORS = [
   ['skin_tone', 'Skin'], ['hair_color', 'Hair'], ['shirt_color', 'T-shirt'], ['trouser_color', 'Trousers'],
@@ -8,8 +11,7 @@ const COLORS = [
 export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPhotoFace, onPhotoMatch = () => {} }) {
   const $ = (s) => root.querySelector(s);
   const controls = $('#spec-controls');
-  const btnMan = $('#kind-mannequin');
-  const btnSty = $('#kind-styled');
+  const kindButtons = { male: $('#kind-male'), styled: $('#kind-styled'), mannequin: $('#kind-mannequin') };
   const status = $('#spec-status');
   const notes = $('#spec-notes');
   const resetBtn = $('#spec-reset');
@@ -69,13 +71,15 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
   }
 
   function setKind(kind) {
-    btnMan.setAttribute('aria-pressed', String(kind === 'mannequin'));
-    btnSty.setAttribute('aria-pressed', String(kind === 'styled'));
-    for (const el of Object.values(inputs)) el.disabled = kind !== 'styled';
-    controls.dataset.disabled = String(kind !== 'styled');
+    for (const [k, b] of Object.entries(kindButtons)) b.setAttribute('aria-pressed', String(k === kind));
+    for (const [key, el] of Object.entries(inputs)) {
+      el.disabled = !(EDITABLE[kind]?.includes(key) ?? true);
+      el.closest('label').hidden = kind === 'male' && el.disabled; // nothing to show for what this body cannot change
+    }
+    controls.dataset.disabled = String(kind === 'mannequin');
+    $('#spec-fixed').hidden = kind !== 'male';
   }
-  btnMan.addEventListener('click', () => onKind('mannequin'));
-  btnSty.addEventListener('click', () => onKind('styled'));
+  for (const [k, b] of Object.entries(kindButtons)) b.addEventListener('click', () => onKind(k));
   resetBtn.addEventListener('click', () => onReset());
   photoBtn.addEventListener('click', () => onPhotoFace(photoBtn.getAttribute('aria-pressed') !== 'true'));
   const renderPhotoBtn = (on) => {
@@ -85,7 +89,7 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
   };
 
   write(spec);
-  setKind('mannequin');
+  setKind('male');
   renderPhotoBtn(false);
 
   return {

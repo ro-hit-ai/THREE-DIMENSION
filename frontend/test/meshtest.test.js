@@ -5,9 +5,9 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { JOINT_NAMES } from '../src/avatar/rig.js';
 import { createAvatar } from '../src/avatar/index.js';
-import { createRetarget, JOINT_PARENT, JOINT_TO_BONE, proxyJoints } from '../src/meshtest/retarget.js';
-import { morphWeights, JAW_MAX } from '../src/meshtest/morphs.js';
-import { thinPlateWarp } from '../src/meshtest/warp.js';
+import { createRetarget, JOINT_PARENT, JOINT_TO_BONE, proxyJoints } from '../src/avatar/retarget.js';
+import { morphWeights, JAW_MAX } from '../src/avatar/faceMorphs.js';
+import { thinPlateWarp } from '../src/avatar/warp.js';
 import { demoTrack } from '../src/meshtest/demoTrack.js';
 
 /** Bones at given world positions, each with an arbitrary world rotation, as exported skeletons have. */

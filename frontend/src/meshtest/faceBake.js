@@ -2,7 +2,7 @@
 // The head triangles are drawn at their UV positions (the skin texture is the "screen"), each pixel looking up the picture
 // through the five-landmark warp. The edge fades with an oval, and where the surface turns away from the front.
 import * as THREE from 'three';
-import { LANDMARK_NAMES, thinPlateWarp } from './warp.js';
+import { LANDMARK_NAMES, thinPlateWarp } from '../avatar/warp.js';
 
 // Part of the skin texture that holds the front of the face (the MakeHuman base mesh always uses the same UVs).
 export const FACE_UV = { u0: 0.74, u1: 0.99, v0: 0.36, v1: 0.67 };

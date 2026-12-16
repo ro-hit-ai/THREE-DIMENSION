@@ -51,15 +51,6 @@ export function makePatchMapping(landmarks, headHalfWidth, eyeX, { offset = PATC
   return { point, angles, kPhi, kTheta, eyeU, eyeV, thetaEye, thetaMouth, phiEye, halfWidth: a, offset };
 }
 
-/** Where the modelled nose should sit so it lines up with the photo's nose (kept near the centre line and a sane height). */
-export function nosePlacement(mapping, landmarks) {
-  const n = mapping.point(landmarks.nose[0], landmarks.nose[1]);
-  return {
-    x: Math.max(-0.008, Math.min(0.008, n.x)),
-    y: Math.max(0.085, Math.min(0.115, n.y)),
-  };
-}
-
 /** Grid mesh over the whole texture square (alpha fades the edges out). Counter-clockwise seen from the front. */
 export function buildPatchGeometry(mapping, nu = 40, nv = 40) {
   const pos = new Float32Array((nu + 1) * (nv + 1) * 3);

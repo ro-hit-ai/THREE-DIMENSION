@@ -1,0 +1,98 @@
+// The realistic body, read from the shipped GLB (public/models/male08). No pictures and no graphics chip needed.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { createAvatar } from '../src/avatar/index.js';
+import { GESTURE_NAMES } from '../src/avatar/gestures.js';
+import { FACE_POINTS, buildMaleRig } from '../src/avatar/maleRig.js';
+import { JOINT_NAMES } from '../src/avatar/rig.js';
+import { DEFAULT_SPEC } from '../src/avatar/spec.js';
+import { EDITABLE } from '../src/specEditor.js';
+
+const DIR = new URL('../public/models/male08/', import.meta.url);
+const file = fs.readFileSync(new URL('male08.glb', DIR));
+const load = async () => (await new GLTFLoader().parseAsync(file.buffer.slice(file.byteOffset, file.byteOffset + file.length), '')).scene;
+const rig = async () => buildMaleRig({ model: await load() });
+const at = (r, joint) => { r.root.updateMatrixWorld(true); return r.bones[joint].getWorldPosition(new THREE.Vector3()); };
+const run = (a, seconds) => { for (let i = 0; i < seconds * 40; i++) a.update(0.025); };
+
+test('the shipped body stays light, has its licence beside it, and has every joint', async () => {
+  const r = await rig();
+  const tris = Object.values(r.parts).reduce((s, m) => s + m.geometry.index.count / 3, 0);
+  assert.ok(tris < 8000, `${tris} triangles`);
+  const bytes = fs.readdirSync(DIR).reduce((s, f) => s + fs.statSync(new URL(f, DIR)).size, 0);
+  assert.ok(bytes < 5e6, `${bytes} bytes`);
+  assert.match(fs.readFileSync(new URL('LICENSE.md', DIR), 'utf8'), /MIT License[\s\S]*Microsoft/);
+  for (const n of JOINT_NAMES) assert.ok(r.bones[n] && r.joints[n], n);
+  assert.equal(createAvatar(r).kind, 'male');
+});
+
+test('all gestures play and end where they began; feet stay on the ground except in the hop', async () => {
+  const r = await rig(), a = createAvatar(r);
+  a.setReducedMotion(true); // no idle sway, so start and end can be compared
+  const hand = at(r, 'wrist_r'), foot = at(r, 'ankle_l');
+  for (const g of GESTURE_NAMES) {
+    const done = a.play(g);
+    run(a, 4.5);
+    await done;
+    assert.ok(at(r, 'wrist_r').distanceTo(hand) < 0.03, g);
+    assert.ok(at(r, 'ankle_l').distanceTo(foot) < 0.02, g);
+  }
+});
+
+test('wave lifts the hand beside the head; think brings it under the chin, in front of the chest', async () => {
+  const r = await rig(), a = createAvatar(r);
+  a.play('wave'); run(a, 1.5);
+  assert.ok(at(r, 'wrist_r').y > 1.5 && at(r, 'wrist_r').x < -0.3);
+  run(a, 3);
+  a.play('think'); run(a, 1.6);
+  const w = at(r, 'wrist_r'), e = at(r, 'elbow_r');
+  assert.ok(w.y > 1.38 && w.y < 1.55 && Math.abs(w.x) < 0.14 && w.z > 0.14, JSON.stringify(w));
+  assert.ok(e.z > 0.1, 'the elbow is in front of the body, not in it');
+});
+
+test('nodding does not move the shoulders, and bending the spine does not move the thighs', async () => {
+  const r = await rig();
+  r.setExpression({});
+  const before = at(r, 'shoulder_l'), leg = at(r, 'hip_l');
+  r.joints.neck.rotation.x = 0.4;
+  r.setExpression({});
+  assert.ok(at(r, 'shoulder_l').distanceTo(before) < 1e-6);
+  r.joints.spine.rotation.x = 0.3;
+  r.setExpression({});
+  assert.ok(at(r, 'hip_l').distanceTo(leg) < 1e-6);
+});
+
+test('blink and mouth signals reach the face shapes', async () => {
+  const r = await rig(), { head } = r.parts;
+  const w = (n) => head.morphTargetInfluences[head.morphTargetDictionary[n]];
+  r.setExpression({ blink: 1, open: 1, widthFactor: 1, shape: 1 });
+  assert.equal(w('eyeBlinkLeft'), 1); assert.equal(w('eyeBlinkRight'), 1);
+  assert.ok(w('jawOpen') > 0.4);
+  r.setExpression({ blink: 0, open: 0, widthFactor: 1, shape: 0 });
+  assert.ok([...head.morphTargetInfluences].every((v) => v === 0));
+});
+
+test('the five face points lie on the front of the model', async () => {
+  const r = await rig(), p = r.parts.head.geometry.attributes.position;
+  for (const [n, [x, y]] of Object.entries(FACE_POINTS)) {
+    let best = Infinity;
+    for (let i = 0; i < p.count; i++) if (p.getZ(i) > 0.08) best = Math.min(best, Math.hypot(p.getX(i) - x, p.getY(i) - y));
+    assert.ok(best < 0.005, `${n}: nearest point ${(best * 1000).toFixed(1)} mm`);
+  }
+});
+
+test('spec and photo calls are safe: height scales, odd landmarks keep the shipped face', async () => {
+  const r = await rig(), lm = { right_eye: [0.33, 0.42], left_eye: [0.67, 0.42], nose: [0.5, 0.62], mouth_right: [0.37, 0.79], mouth_left: [0.63, 0.79] };
+  r.applySpec({ ...DEFAULT_SPEC, height: 1.1 });
+  assert.equal(r.root.scale.y, 1.1);
+  r.setPhotoFace({ texture: new THREE.Texture(), landmarks: lm, skinMedian: '#8a5a40', match: 0.9 });
+  assert.ok(r.hasPhoto);
+  r.setPhotoMatch(0.2);
+  r.setPhotoFace({ texture: new THREE.Texture(), landmarks: { ...lm, nose: undefined } });
+  assert.ok(!r.hasPhoto);
+  r.setPhotoFace(null);
+  assert.deepEqual(EDITABLE.male, ['skin_tone', 'height']);
+});

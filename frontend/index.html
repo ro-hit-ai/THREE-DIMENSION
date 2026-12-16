@@ -27,14 +27,16 @@
     <aside id="spec-panel" aria-label="Character">
       <h2>Character</h2>
       <div class="row" role="group" aria-label="Character type">
-        <button id="kind-mannequin" type="button" aria-pressed="true">Mannequin</button>
+        <button id="kind-male" type="button" aria-pressed="true">Realistic</button>
         <button id="kind-styled" type="button" aria-pressed="false">Stylised</button>
+        <button id="kind-mannequin" type="button" aria-pressed="false">Mannequin</button>
       </div>
       <button id="photo-face" type="button" aria-pressed="false" disabled>Photo face: off</button>
       <label id="photo-match-row" class="spec-row" hidden>
         <span>Match patch to skin</span><input id="photo-match" type="range" min="0" max="1" step="0.05" value="0.9" /><output id="photo-match-out">0.90</output>
       </label>
       <p id="photo-face-hint" class="hint">Build an avatar from a photo to use your face on the character.</p>
+      <p id="spec-fixed" class="hint" hidden>Hair, clothes and body shape are fixed on this body. Skin and height can be changed.</p>
       <div id="spec-controls"></div>
       <p id="spec-status" role="status" aria-live="polite"></p>
       <p id="spec-measure" class="hint" hidden></p>

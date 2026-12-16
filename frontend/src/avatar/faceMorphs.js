@@ -1,17 +1,17 @@
 // Turns the app's face signal { blink, open, widthFactor } (faceAnim.js + sync.js) into ARKit-style morph weights.
 
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
-// jawOpen at 1 drops this model's chin by almost 5 cm (a yawn), so speech uses only part of it.
+// How much of jawOpen speech uses. On the MakeHuman sample jawOpen = 1 is a 5 cm yawn; other models pass their own value.
 export const JAW_MAX = 0.42;
 
 /** @returns { morphName: weight } for the morphs we drive */
-export function morphWeights({ blink = 0, open = 0, widthFactor = 1 }) {
+export function morphWeights({ blink = 0, open = 0, widthFactor = 1 }, jawMax = JAW_MAX) {
   const b = clamp01(blink), o = clamp01(open);
   const round = clamp01((1 - widthFactor) / 0.32) * Math.min(1, o * 2.5); // 1 at "oo" (widthFactor 0.68)
   const wide = clamp01((widthFactor - 1) / 0.18) * Math.min(1, o * 2.5); // 1 at "ee" (widthFactor 1.18)
   return {
     eyeBlinkLeft: b, eyeBlinkRight: b,
-    jawOpen: o * JAW_MAX * (1 - 0.45 * round) * (1 - 0.35 * wide),
+    jawOpen: o * jawMax * (1 - 0.45 * round) * (1 - 0.35 * wide),
     mouthPucker: 0.6 * round, mouthFunnel: 0.35 * round,
     mouthStretchLeft: 0.5 * wide, mouthStretchRight: 0.5 * wide,
   };

@@ -1,12 +1,12 @@
-// Makes a Mixamo-style skeleton follow our 16 named joints, so the existing gestures work on it unchanged.
+// Makes a ready-made skeleton follow our 16 named joints, so the existing gestures work on it unchanged.
 //
-// Our rig: every limb hangs along -Y when its joint is at zero, avatar faces +Z. The GLB stands in an A-pose with bent
-// elbows. For every mapped bone we work out once which world rotation it would have in OUR zero pose ("neutral"), and
+// Our rig: every limb hangs along -Y when its joint is at zero, avatar faces +Z. The model stands in an A-pose,
+// maybe with bent elbows. For every mapped bone we work out once which world rotation it would have in OUR zero pose ("neutral"), and
 // each frame set   bone world rotation = joint world rotation * neutral.
 import * as THREE from 'three';
-import { JOINT_NAMES } from '../avatar/rig.js';
+import { JOINT_NAMES } from './rig.js';
 
-/** our joint -> bone. Note shoulder = LeftArm (the upper arm): LeftShoulder is the collar bone. */
+/** our joint -> bone, Mixamo-style names. Note shoulder = LeftArm (the upper arm): LeftShoulder is the collar bone. */
 export const JOINT_TO_BONE = {
   hips: 'Hips', spine: 'Spine', neck: 'Neck', head: 'Head',
   shoulder_l: 'LeftArm', elbow_l: 'LeftForeArm', wrist_l: 'LeftHand',
@@ -26,6 +26,21 @@ const ARM_TIPS = {
   shoulder_l: 'LeftForeArm', elbow_l: 'LeftHand', wrist_l: 'LeftHandMiddle1',
   shoulder_r: 'RightForeArm', elbow_r: 'RightHand', wrist_r: 'RightHandMiddle1',
 };
+const COLLARS = { l: 'LeftShoulder', r: 'RightShoulder' };
+export const MIXAMO = { bones: JOINT_TO_BONE, armTips: ARM_TIPS, collars: COLLARS };
+
+/** 3ds Max Biped names, as in Microsoft Rocketbox characters. */
+const bip = (s) => ({
+  bones: { [`shoulder_${s}`]: 'UpperArm', [`elbow_${s}`]: 'Forearm', [`wrist_${s}`]: 'Hand', [`hip_${s}`]: 'Thigh', [`knee_${s}`]: 'Calf', [`ankle_${s}`]: 'Foot' },
+  tips: { [`shoulder_${s}`]: 'Forearm', [`elbow_${s}`]: 'Hand', [`wrist_${s}`]: 'Finger2' },
+});
+const named = (s, o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, `Bip01_${s.toUpperCase()}_${v}`]));
+export const BIPED = {
+  bones: { hips: 'Bip01_Pelvis', spine: 'Bip01_Spine', neck: 'Bip01_Neck', head: 'Bip01_Head', ...named('l', bip('l').bones), ...named('r', bip('r').bones) },
+  armTips: { ...named('l', bip('l').tips), ...named('r', bip('r').tips) },
+  collars: { l: 'Bip01_L_Clavicle', r: 'Bip01_R_Clavicle' },
+};
+
 const DOWN = new THREE.Vector3(0, -1, 0);
 const REST_Z = { shoulder_l: 0.08, shoulder_r: -0.08 };
 
@@ -42,25 +57,26 @@ export function proxyJoints() {
 
 /**
  * @param model the loaded scene, in its bind pose, not rotated
+ * @param names which bone is which: MIXAMO or BIPED
  * @returns { apply(joints, {collar, palm}), missing: [bone names not found] }
  */
-export function createRetarget(model) {
+export function createRetarget(model, { bones: boneNames, armTips, collars: collarNames } = MIXAMO) {
   model.updateMatrixWorld(true);
   const toModel = model.getWorldQuaternion(new THREE.Quaternion()).invert();
   const bones = {}, missing = [];
   for (const n of JOINT_NAMES) {
-    bones[n] = model.getObjectByName(JOINT_TO_BONE[n]);
-    if (!bones[n]) missing.push(JOINT_TO_BONE[n]);
+    bones[n] = model.getObjectByName(boneNames[n]);
+    if (!bones[n]) missing.push(boneNames[n]);
   }
   if (missing.length) return { apply() {}, missing, bones };
 
   const worldQ = (o) => o.getWorldQuaternion(new THREE.Quaternion()).premultiply(toModel);
   const worldP = (o) => o.getWorldPosition(new THREE.Vector3());
   const neutral = {}, swing = {}, between = {};
-  const collars = ['l', 'r'].map((s) => ({ s, bone: model.getObjectByName(s === 'l' ? 'LeftShoulder' : 'RightShoulder') }));
+  const collars = ['l', 'r'].map((s) => ({ s, bone: model.getObjectByName(collarNames[s]) }));
 
   for (const n of JOINT_NAMES) { // parents come first in JOINT_NAMES
-    const tip = ARM_TIPS[n] && model.getObjectByName(ARM_TIPS[n]);
+    const tip = armTips[n] && model.getObjectByName(armTips[n]);
     swing[n] = new THREE.Quaternion();
     if (tip) {
       // straighten down the chain: start from what the parent already did, so no extra twist appears at the elbow
@@ -99,7 +115,7 @@ export function createRetarget(model) {
       const extra = {};
       collars.forEach((c, i) => {
         if (!c.bone) return;
-        const angle = collar * 0.2 * Math.max(0, Math.abs(joints[`shoulder_${c.s}`].rotation.z) - 0.5);
+        const angle = collar * 0.2 * Math.max(0, outward(joints, c.s) - 0.5);
         // a rotation about the body's front-back axis, expressed in the collar bone's parent space
         lift.setFromAxisAngle(Z, (c.s === 'l' ? 1 : -1) * angle);
         extra[c.s] = q.copy(collarParentBind[i]).invert().multiply(lift).multiply(collarParentBind[i]).clone();
@@ -120,8 +136,11 @@ export function createRetarget(model) {
   };
 }
 
+/** How far the upper arm is raised away from the body (radians); negative across the chest. */
+const outward = (joints, side) => joints[`shoulder_${side}`].rotation.z * (side === 'l' ? 1 : -1);
+
 /** 0 with the arm down, 1 when it is raised sideways to about 70 degrees or more. */
 function raised(joints, side) {
-  const a = Math.min(1, Math.max(0, (Math.abs(joints[`shoulder_${side}`].rotation.z) - 0.2) / 1.0));
+  const a = Math.min(1, Math.max(0, (outward(joints, side) - 0.2) / 1.0));
   return a * a * (3 - 2 * a);
 }

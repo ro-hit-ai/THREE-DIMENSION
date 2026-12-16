@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { JOINT_NAMES } from './rig.js';
 import { DEFAULT_SPEC, HEAD_HEIGHT, normalizeSpec, specToColors, specToProportions } from './spec.js';
 import { colorGains, createFaceCanvas, hexToRgb } from './faceCanvas.js';
-import { FEATURE_Y, buildPatchGeometry, makePatchMapping, makePhotoMaterial, nosePlacement } from './facePatch.js';
+import { FEATURE_Y, buildPatchGeometry, makePatchMapping, makePhotoMaterial } from './facePatch.js';
 
 const SKULL_R = { y: HEAD_HEIGHT / 2, z: 0.115 }; // skull ellipsoid radii (x comes from face_ratio)
 const SKULL_CY = HEAD_HEIGHT / 2; // skull centre above the head pivot
@@ -295,6 +295,7 @@ export function buildStyledRig(initialSpec = DEFAULT_SPEC) {
     for (const [eye] of faceParts.eyes) eye.visible = !on;
     for (const [brow] of faceParts.brows) brow.visible = !on;
     faceParts.mouth.visible = !on;
+    faceParts.nose.visible = !on; // the photo has its own nose; a modelled one shows as a dot or a second nose on top of it
   };
   // the photo face is drawn into a canvas so it can blink and talk (see faceCanvas.js); null when there is no DOM
   let faceCanvas = null, canvasTexture = null;
@@ -324,7 +325,7 @@ export function buildStyledRig(initialSpec = DEFAULT_SPEC) {
   function refreshPhoto() {
     if (patch) { head.remove(patch); patch.geometry.dispose(); patch.material.dispose(); patch = null; }
     dropCanvas();
-    if (!photo || !lastProps) { hideModelledFace(false); faceParts.nose.scale.set(0.9, 1.25, 1.1); return; }
+    if (!photo || !lastProps) { hideModelledFace(false); return; }
     const a = lastProps.headWidth / 2;
     let mapping;
     try {
@@ -338,10 +339,6 @@ export function buildStyledRig(initialSpec = DEFAULT_SPEC) {
     patch.renderOrder = 2;
     head.add(patch);
     hideModelledFace(true);
-    // keep a sensible nose: smaller and at the photo nose's height, so it adds a profile without hiding the photo
-    const n = nosePlacement(mapping, photo.landmarks);
-    faceParts.nose.position.set(n.x, n.y, skullSurfaceZ(n.x, n.y, a) + 0.008);
-    faceParts.nose.scale.set(0.8, 1.0, 0.8);
   }
   function setPhotoFace(opts) {
     photo = opts && opts.texture && opts.landmarks ? { lighting: undefined, ...opts } : null;

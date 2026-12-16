@@ -1,6 +1,6 @@
 // A made-up face drawn with canvas code, standing in for a photo. No real person, no image file.
 // Framed like the app's real face crops (backend/app/texture.py): eyes 42% down, picture side = 2.9 x eye distance.
-import { LANDMARK_NAMES } from './warp.js';
+import { LANDMARK_NAMES } from '../avatar/warp.js';
 
 /** Where the five points are in the picture, as fractions (the person's right eye is on the left of the picture). */
 export const TEST_FACE_LANDMARKS = {

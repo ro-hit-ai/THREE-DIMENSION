@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createStage } from './stage.js';
 import { createAvatar, createStyledAvatar } from './avatar/index.js';
+import { buildMaleRig, loadMaleBody } from './avatar/maleRig.js';
 import { DEFAULT_SPEC, normalizeSpec } from './avatar/spec.js';
 import { initUploadPanel } from './upload.js';
 import { initSpecEditor } from './specEditor.js';
@@ -10,9 +11,10 @@ import { buildFaceTexture, buildSpec, saveSpec } from './api.js';
 const stage = createStage(document.getElementById('stage'));
 const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-// ---- the current character: mannequin until there is a spec ----
-let avatar = createAvatar();
-stage.scene.add(avatar.object3d);
+// ---- the current character ----
+// The realistic body is loaded from files. Until it is there the stage is empty; if it cannot load, the stylised one shows.
+let avatar = createStyledAvatar(DEFAULT_SPEC);
+let wanted = 'male'; // what the user asked for last, in case they change their mind while the body loads
 let linkedAvatarId = null; // id of the uploaded photo whose spec is being edited, if any
 
 // Photo face state: the texture is loaded once per uploaded photo; `on` is the toggle.
@@ -22,7 +24,7 @@ const qs = new URLSearchParams(location.search);
 const photoLighting = qs.get('photoLighting') ?? undefined;
 const photoEmissive = qs.has('photoEmissive') ? Number(qs.get('photoEmissive')) : undefined; // ?photoEmissive=0..1 (soft mode)
 function applyPhotoFace() {
-  if (avatar.kind !== 'styled') return;
+  if (avatar.kind === 'mannequin') return;
   avatar.setPhotoFace(photo.on && photo.texture ? { texture: photo.texture, landmarks: photo.landmarks, skinMedian: photo.skinMedian, match: editor.getMatch(), lighting: photoLighting, emissive: photoEmissive } : null);
 }
 function clearPhotoTexture() {
@@ -36,6 +38,33 @@ function useAvatar(next) {
   avatar.setReducedMotion(mq.matches);
   stage.scene.add(avatar.object3d);
   applyPhotoFace();
+}
+
+let male = null; // the loaded body, kept so switching back is instant
+const loadMale = () => (male ??= loadMaleBody()
+  .then((assets) => createAvatar(buildMaleRig(assets, { renderer: stage.renderer, spec: editor.getSpec() })))
+  .catch((e) => { male = null; throw e; }));
+
+/** Puts the asked-for body on the stage, with the current spec and photo. */
+async function showKind(kind) {
+  wanted = kind;
+  editor.setKind(kind);
+  if (avatar.kind === kind && avatar.object3d.parent) { avatar.applySpec(editor.getSpec()); return; }
+  if (kind === 'mannequin') { useAvatar(createAvatar()); return; }
+  if (kind === 'styled') { useAvatar(createStyledAvatar(editor.getSpec())); return; }
+  editor.setStatus('Loading the body...');
+  try {
+    const next = await loadMale();
+    if (wanted !== 'male') return;
+    next.applySpec(editor.getSpec());
+    useAvatar(next);
+    editor.setStatus('');
+  } catch (e) {
+    console.error(e);
+    if (wanted !== 'male') return;
+    showKind('styled');
+    editor.setStatus('The realistic body could not be loaded, so this is the stylised one.', 'error');
+  }
 }
 
 async function loadPhotoFace(id) {
@@ -93,17 +122,10 @@ for (const name of avatar.gestureNames) {
   buttons.set(name, b);
 }
 
-// ---- character panel: mannequin / stylised + spec editor ----
+// ---- character panel: which body + spec editor ----
 let saveTimer = null;
 const editor = initSpecEditor(document.getElementById('spec-panel'), {
-  onKind(kind) {
-    if (kind === 'mannequin') {
-      useAvatar(createAvatar());
-    } else if (avatar.kind !== 'styled') {
-      useAvatar(createStyledAvatar(editor.getSpec()));
-    }
-    editor.setKind(kind);
-  },
+  onKind: showKind,
   onInput(spec) { avatar.applySpec(spec); },
   onCommit(spec) {
     if (!linkedAvatarId) return;
@@ -118,7 +140,7 @@ const editor = initSpecEditor(document.getElementById('spec-panel'), {
   onPhotoFace(on) {
     photo.on = on && !!photo.texture;
     editor.setPhotoFace(!!photo.texture, photo.on);
-    if (photo.on && avatar.kind !== 'styled') { useAvatar(createStyledAvatar(editor.getSpec())); editor.setKind('styled'); }
+    if (photo.on && wanted === 'mannequin') showKind('male'); // the mannequin has no face to put it on
     applyPhotoFace();
   },
   async onReset() {
@@ -131,10 +153,8 @@ const editor = initSpecEditor(document.getElementById('spec-panel'), {
 function showPhotoSpec({ id, spec, notes = [], measurements = {} }) {
   linkedAvatarId = id;
   const s = normalizeSpec(spec);
-  if (avatar.kind !== 'styled') useAvatar(createStyledAvatar(s));
-  else avatar.applySpec(s);
   editor.setSpec(s);
-  editor.setKind('styled');
+  showKind(wanted === 'mannequin' ? 'male' : wanted);
   editor.setNotes(notes);
   editor.setMeasurements(measurements);
   console.info('measured proportions', measurements);
@@ -150,15 +170,17 @@ initUploadPanel(document.getElementById('upload-panel'), {
     linkedAvatarId = null;
     clearPhotoTexture();
     editor.setPhotoFace(false, false);
-    useAvatar(createAvatar()); // the spec went with the photo, so fall back to the mannequin
-    editor.setKind('mannequin');
-    editor.setSpec(DEFAULT_SPEC);
+    editor.setSpec(DEFAULT_SPEC); // the spec went with the photo
+    avatar.setPhotoFace(null);
+    avatar.applySpec(DEFAULT_SPEC);
     editor.setNotes([]);
     editor.setMeasurements(null);
     editor.showReset(false);
-    editor.setStatus('Photo deleted, back to the mannequin.');
+    editor.setStatus('Photo deleted, back to the standard look.');
   },
 });
+
+showKind('male');
 
 // ---- speech ----
 const speech = initSpeechPanel(document.getElementById('speech-panel'), { getAvatar: () => avatar, getAvatarId: () => linkedAvatarId });

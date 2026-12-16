@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { FEATURE_Y, SKULL, PATCH_OFFSET, buildPatchGeometry, makePatchMapping, makePhotoMaterial, nosePlacement } from '../src/avatar/facePatch.js';
+import { FEATURE_Y, SKULL, PATCH_OFFSET, buildPatchGeometry, makePatchMapping, makePhotoMaterial } from '../src/avatar/facePatch.js';
 import { buildStyledRig } from '../src/avatar/styledRig.js';
 import { createStyledAvatar } from '../src/avatar/index.js';
 import { DEFAULT_SPEC, specToProportions } from '../src/avatar/spec.js';
@@ -55,14 +55,6 @@ test('a tilted-looking or nonsense landmark set is rejected, not mapped', () => 
   assert.throws(() => mapping({ right_eye: [0.3, 0.4] }));
 });
 
-test('nose placement stays near the centre line and at a sane height', () => {
-  const m = mapping();
-  const n = nosePlacement(m, LM);
-  assert.ok(Math.abs(n.x) <= 0.008 && n.y >= 0.085 && n.y <= 0.115);
-  const odd = nosePlacement(m, { ...LM, nose: [0.9, 0.99] });
-  assert.ok(Math.abs(odd.x) <= 0.008 && odd.y >= 0.085 && odd.y <= 0.115);
-});
-
 test('patch geometry: finite, uv in 0..1, faces point outward', () => {
   const g = buildPatchGeometry(mapping(), 20, 20);
   const pos = g.getAttribute('position'), uv = g.getAttribute('uv'), nrm = g.getAttribute('normal');
@@ -88,16 +80,19 @@ test('both lighting modes build a material with the texture', () => {
 
 // ---------- integrated in the rig ----------
 
-test('photo face on: patch added, modelled eyes/brows/mouth hidden, nose kept; off restores everything', () => {
+test('photo face on: patch added, modelled eyes/brows/mouth/nose hidden; off restores everything', () => {
   const rig = buildStyledRig();
   assert.equal(rig.photoMesh, null);
   rig.setPhotoFace({ texture: new THREE.Texture(), landmarks: LM });
   assert.ok(rig.photoMesh);
   assert.ok(rig.faceParts.eyes.every(([e]) => !e.visible) && rig.faceParts.brows.every(([b]) => !b.visible) && !rig.faceParts.mouth.visible);
-  assert.ok(rig.faceParts.nose.visible);
+  assert.ok(!rig.faceParts.nose.visible);
+  rig.applySpec({ ...DEFAULT_SPEC, face_ratio: 0.9 });
+  assert.ok(!rig.faceParts.nose.visible, 'a spec edit does not bring the nose back');
   assert.equal(rig.joints.head.children.filter((c) => c.name === 'photo-face').length, 1);
   rig.setPhotoFace(null);
   assert.equal(rig.photoMesh, null);
+  assert.ok(rig.faceParts.nose.visible);
   assert.ok(rig.faceParts.eyes.every(([e]) => e.visible) && rig.faceParts.mouth.visible);
   assert.equal(rig.joints.head.children.filter((c) => c.name === 'photo-face').length, 0);
 });

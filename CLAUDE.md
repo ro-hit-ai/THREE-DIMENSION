@@ -31,6 +31,8 @@ Do only the milestone you are asked for.
 - `frontend/` Vite + Three.js. The avatar lives in `frontend/src/avatar/` behind the interface in `index.js`
   (named joints + `play(gesture)`). Gestures only touch joints by name, so the stand-in rig can be swapped for a photo-based
   avatar without rewriting gestures. Do not import gesture code from rig internals or vice versa.
+- Bodies: `male` (default, `maleRig.js`, Microsoft Rocketbox, MIT; files in `frontend/public/models/male08`, see `docs/MALE_BODY.md`), `styled` (`styledRig.js`, built in code) and `mannequin` (`rig.js`).
+  The male body follows the 16 joints through `retarget.js`, so it keeps the joint names and rest pose but has its own bone positions. Keep the licence file next to the model.
 - Any rig (mannequin or styled) must keep the joint names in `JOINT_NAMES` and the mannequin's joint positions/rest pose; tests enforce it.
 - Browser checks: headless Chrome via DevTools (no packages) with a harness kept in `D:\avatar_tmp\harness`, outside the repo.
 - Frontend tests: `npm test` (node's built-in test runner, no extra packages).

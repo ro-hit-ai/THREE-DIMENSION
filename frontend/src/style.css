@@ -121,3 +121,6 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 #photo-match-row[hidden], #spec-measure[hidden] { display: none; }
 #spec-measure { word-break: break-word; }
 @media (max-width: 700px) { #speech-body { flex-direction: column; } .speech-controls { flex-direction: row; flex-wrap: wrap; min-width: 0; } .speech-controls button { width: auto; } }
+
+/* display rules above would otherwise win over the hidden attribute */
+.spec-row[hidden] { display: none; }
