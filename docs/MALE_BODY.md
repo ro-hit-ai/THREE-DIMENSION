@@ -59,16 +59,21 @@ Rocketbox hangs the thighs on the spine and the collar bones on the neck, so a n
 - **Blink and mouth:** `AK_09/10_EyeBlink`, `AK_25_JawOpen`, pucker, funnel and stretch, renamed to the ARKit names.
 - **Gestures:** wave, nod and success are the shared ones. "Think" has its own arm angles here; the shared ones folded this arm into the chest.
 - **Skin tone:** changes head, neck, forearms and hands together.
-- **Photo face:** drawn into a copy of the head texture, matched on five points.
-  The eyes and lids stay the model's, so that a closed eye does not show the photo's open eye. Above the brows the model's forehead stays, because a fringe in the photo would print as a dark band.
+- **Photo face:** nose and mouth of the head first move to the photo's proportions (9 mm at most). Then the photo is drawn into a copy of the head texture, matched on five points.
+  - Eyes: the eyeballs show the photo's own eyes. While the lids close, plain skin takes over, so a closed eye never shows an open one. The app looks for the iris near the detector's eye points and corrects them (`findEyes.js`).
+  - Brows, moustache and chin beard come from the photo; the model's own brows are covered. Dark hair at the temples is told from a brow by what is above it: skin or more hair.
+  - Skin fades out slowly on the cheek. Pale, grey, green or blue pixels near the edge count as background and are left out.
+  - The photo area gets a little light of its own, because a photo already contains shadows.
+  - Above the brows the model's forehead stays, because a fringe would print as a dark band.
 - **Fixed as shipped:** hair, clothes, body shape. Only skin and height have controls.
 - If the files cannot be loaded, the app shows the stylised body and says so.
 
 ## What is not perfect
 
-- The photo changes colour, not shape: nose, jaw and eye shape stay the model's. Eye colour stays grey-green.
-- Photo brows and the model's brows meet at the outer ends and may not line up exactly.
-- With a very low fringe in the photo a thin line can remain above the brows.
+- Only the height of nose and mouth and the width of the mouth follow the photo. Jaw width, nose width, eye openings, ears and hair stay the model's. That limits the likeness.
+- A full beard is only taken over around mouth and chin; along the jaw towards the ears it fades out.
+- With glasses, a strongly turned head or one-sided light in the photo, the result will be worse. Not tried.
+- A skin-coloured wall right next to the face cannot be told from skin.
 - Very light skin tones look a little flat, because the texture's contrast is reduced to keep them from turning green.
 - From behind and the side a few bluish flecks show in the hair at the crown.
 - With the mouth open you see tongue but hardly any teeth.
@@ -85,6 +90,6 @@ from the side there would be a low ridge. A painted shadow would not help, becau
 
 ## Checks
 
-- Run: 84 frontend tests (7 new for this body); production build; the whole app in an automated browser against a temporary backend with a **drawn** face: upload, build, photo face, all three bodies, speech, delete.
+- Run: 86 frontend tests (9 for this body); production build; the whole app in an automated browser against a temporary backend with a **drawn** face: upload, build, photo face, all three bodies, speech, delete.
   No errors in the final runs. In one earlier run the browser lost its graphics memory and the head went black; the cause is unknown. The head is now repainted after that, tested by forcing it.
-- Not checked: speed and look in a normal Chrome window, sound against mouth, any real photo, other browsers. Backend tests were not run, as no backend file changed.
+- Not checked: speed and look in a normal Chrome window, sound against mouth, any real photo with the current version (the first version looked poor with one, see git history), other browsers. Backend tests were not run, as no backend file changed.

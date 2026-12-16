@@ -6,7 +6,7 @@ import { buildMaleRig, loadMaleBody } from '../avatar/maleRig.js';
 import { DEFAULT_SPEC } from '../avatar/spec.js';
 import { createLipSync, pickBeatGesture } from '../speech/sync.js';
 import { createFpsMeter, graphicsName, modelReport } from './stats.js';
-import { drawTestFace, TEST_FACE_LANDMARKS } from './testFace.js';
+import { drawHardFace, drawTestFace, HARD_FACE_LANDMARKS, TEST_FACE_LANDMARKS } from './testFace.js';
 import { demoTrack } from './demoTrack.js';
 
 const $ = (id) => document.getElementById(id);
@@ -16,8 +16,8 @@ const meter = createFpsMeter();
 $('fps-gpu').textContent = graphicsName(stage.renderer).name;
 
 /** The test face with the soft oval edge the backend gives every face crop (backend/app/texture.py). */
-function softFace(grid) {
-  const c = drawTestFace(1024, { grid }), g = c.getContext('2d');
+function softFace(grid, hard) {
+  const c = hard ? drawHardFace(1024) : drawTestFace(1024, { grid }), g = c.getContext('2d');
   g.globalCompositeOperation = 'destination-in';
   g.translate(512, 0.575 * 1024); g.scale(0.385 * 1024, 0.43 * 1024);
   const r = g.createRadialGradient(0, 0, 0.62, 0, 0, 1);
@@ -63,11 +63,11 @@ async function start() {
   const look = () => {
     rig.applySpec({ ...DEFAULT_SPEC, skin_tone: $('skin').value });
     if (!$('face').checked) { rig.setPhotoFace(null); return; }
-    const texture = new THREE.CanvasTexture(softFace($('grid').checked));
+    const texture = new THREE.CanvasTexture(softFace($('grid').checked, $('hard').checked));
     texture.colorSpace = THREE.SRGBColorSpace;
-    rig.setPhotoFace({ texture, landmarks: TEST_FACE_LANDMARKS, skinMedian: '#b97f5c', match: 0.9 });
+    rig.setPhotoFace({ texture, landmarks: $('hard').checked ? HARD_FACE_LANDMARKS : TEST_FACE_LANDMARKS, skinMedian: $('hard').checked ? '#c98d66' : '#b97f5c', match: 0.9 });
   };
-  for (const id of ['skin', 'face', 'grid']) $(id).oninput = look;
+  for (const id of ['skin', 'face', 'hard', 'grid']) $(id).oninput = look;
 
   let talk = null, beats = 0;
   $('demo').onclick = () => { const track = demoTrack(), s = talk = { t: 0, end: track.duration }; s.sync = createLipSync(track, { time: () => s.t, playing: () => s.t < s.end }); };

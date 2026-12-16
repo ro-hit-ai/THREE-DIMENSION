@@ -6,7 +6,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createAvatar } from '../src/avatar/index.js';
 import { GESTURE_NAMES } from '../src/avatar/gestures.js';
-import { FACE_POINTS, buildMaleRig } from '../src/avatar/maleRig.js';
+import { refineEyes } from '../src/avatar/findEyes.js';
+import { FACE_POINTS, buildMaleRig, faceShape } from '../src/avatar/maleRig.js';
 import { JOINT_NAMES } from '../src/avatar/rig.js';
 import { DEFAULT_SPEC } from '../src/avatar/spec.js';
 import { EDITABLE } from '../src/specEditor.js';
@@ -95,4 +96,38 @@ test('spec and photo calls are safe: height scales, odd landmarks keep the shipp
   assert.ok(!r.hasPhoto);
   r.setPhotoFace(null);
   assert.deepEqual(EDITABLE.male, ['skin_tone', 'height']);
+});
+
+test('the head takes the proportions of the photo, within limits, and goes back when the photo is off', async () => {
+  const lm = { right_eye: [0.33, 0.42], left_eye: [0.67, 0.42], nose: [0.49, 0.632], mouth_right: [0.345, 0.765], mouth_left: [0.652, 0.768] };
+  const s = faceShape(lm);
+  assert.ok(s.nose[1] < FACE_POINTS.nose[1] - 0.004, 'longer nose');
+  assert.ok(s.mouth_left[0] > FACE_POINTS.mouth_left[0] + 0.003 && s.mouth_right[0] === -s.mouth_left[0], 'wider mouth, both sides equal');
+  assert.ok(Math.abs(faceShape({ ...lm, nose: [0.5, 3] }).nose[1] - FACE_POINTS.nose[1]) <= 0.0091, 'limited');
+  const r = await rig(), p = r.parts.head.geometry.attributes.position, before = p.array.slice();
+  r.setPhotoFace({ texture: new THREE.Texture(), landmarks: lm });
+  let face = 0, rest = 0;
+  for (let i = 0; i < p.count; i++) {
+    const d = Math.hypot(p.array[3 * i] - before[3 * i], p.array[3 * i + 1] - before[3 * i + 1]);
+    if (before[3 * i + 2] < 0.02 || before[3 * i + 1] < 1.54) rest = Math.max(rest, d); else face = Math.max(face, d);
+  }
+  assert.ok(face > 0.004 && face < 0.015, `face moved ${face}`);
+  assert.ok(rest < 1e-6, `neck, ears and skull stay: ${rest}`);
+  r.setPhotoFace(null);
+  assert.deepEqual(p.array, before);
+});
+
+test('eye points a little off are moved onto the iris; brows and plain skin are left alone', () => {
+  const W = 400, H = 400, draw = (eyes) => {
+    const l = new Float32Array(W * H).fill(0.6);
+    const oval = (x, y, rx, ry, v) => { for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) if (((i - x) / rx) ** 2 + ((j - y) / ry) ** 2 < 1) l[j * W + i] = v; };
+    for (const x of [130, 270]) { oval(x, 132, 36, 7, 0.08); if (eyes) { oval(x, 168, 28, 11, 0.85); oval(x, 168, 11, 11, 0.15); } }
+    return l;
+  };
+  const lm = { right_eye: [0.345, 0.40], left_eye: [0.66, 0.435], nose: [0.5, 0.6] };
+  const out = refineEyes(draw(true), W, H, lm);
+  assert.ok(Math.hypot(out.right_eye[0] * W - 130, out.right_eye[1] * H - 168) < 4, String(out.right_eye));
+  assert.ok(Math.hypot(out.left_eye[0] * W - 270, out.left_eye[1] * H - 168) < 4, String(out.left_eye));
+  assert.equal(out.nose, lm.nose);
+  assert.equal(refineEyes(draw(false), W, H, lm), lm);
 });
