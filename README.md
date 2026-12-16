@@ -3,7 +3,7 @@
 A local web app where a 3D avatar can be rotated 360 degrees, perform gestures (wave, nod, think, success), and later speak,
 explain topics and be recorded to video. Everything runs on your machine: no paid or hosted services.
 
-Status: **M0** (skeleton, stand-in avatar, gestures). See [docs/ROADMAP.md](docs/ROADMAP.md).
+Status: **M1** (photo upload with face checks) on top of M0 (stand-in avatar, gestures). See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Requirements
 
@@ -38,6 +38,11 @@ cd backend;  .\.venv\Scripts\python -m pytest
 cd frontend; npm test
 ```
 
+## Photo upload (M1)
+
+The right-hand panel uploads a photo, runs local face checks (OpenCV YuNet) and shows the result. Details, API and how to
+try your own photo: [docs/PHOTO_CHECKS.md](docs/PHOTO_CHECKS.md). Photos are private and stored under `storage/` (git-ignored).
+
 ## Configuration
 
 Copy `.env.example` to `.env` (git-ignored) if you want to change settings. No keys are needed. `storage/` holds private
@@ -48,4 +53,6 @@ data (photos, generated files) and is git-ignored.
 - `backend/` FastAPI app, config, tests
 - `frontend/src/stage.js` scene, lights, ground, camera + OrbitControls
 - `frontend/src/avatar/` the avatar module: `index.js` (interface and animator), `rig.js` (stand-in body), `gestures.js`
+- `backend/app/` `avatars.py` (routes), `faces.py` (detector interface), `checks.py`, `imaging.py`, `db.py`; `backend/models/` YuNet model
+- `frontend/src/upload.js` upload panel
 - `docs/` design notes. Project rules for Claude are in `CLAUDE.md`.

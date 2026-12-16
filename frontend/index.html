@@ -23,6 +23,26 @@
       <p class="hint">Drag to rotate 360&deg; &middot; scroll to zoom</p>
     </div>
 
+    <aside id="upload-panel" aria-label="Photo upload">
+      <h2>Your photo</h2>
+      <label id="dropzone" for="photo-input">
+        <span>Drop a photo here or <u>choose a file</u></span>
+        <small>JPG, PNG or WebP, up to 10 MB, one face looking at the camera</small>
+        <input id="photo-input" type="file" accept="image/jpeg,image/png,image/webp" />
+      </label>
+      <label class="consent">
+        <input id="consent" type="checkbox" />
+        <span>This is a photo of me, or I have the person's permission. I agree it is stored on this computer to make an avatar.</span>
+      </label>
+      <button id="upload-submit" type="button" disabled>Check and upload</button>
+      <p id="upload-status" role="status" aria-live="polite"></p>
+      <div id="upload-result" hidden>
+        <div id="preview"><img id="preview-img" alt="Your uploaded photo with the detected face outlined" /><div id="preview-overlay"></div></div>
+        <ul id="checks"></ul>
+        <button id="delete-avatar" type="button" hidden>Delete photo</button>
+      </div>
+    </aside>
+
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

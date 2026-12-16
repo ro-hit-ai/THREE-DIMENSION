@@ -6,17 +6,37 @@ from pathlib import Path
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+BACKEND_ROOT = REPO_ROOT / "backend"
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=REPO_ROOT / ".env", extra="ignore")
 
     app_name: str = "Avatar Studio"
-    version: str = "0.0.1"
+    version: str = "0.1.0"
     backend_host: str = "127.0.0.1"
     backend_port: int = 8000
-    # Private data (photos, generated avatars, recordings). Git-ignored.
+    # Private data (photos, generated avatars, recordings, the SQLite db). Git-ignored.
     storage_dir: Path = REPO_ROOT / "storage"
+
+    # --- upload limits ---
+    max_upload_mb: float = 10.0
+    max_pixels: int = 40_000_000  # decompression-bomb guard
+    min_side_px: int = 480  # shortest side of the photo
+    jpeg_quality: int = 92
+
+    # --- face detector ---
+    yunet_model_path: Path = BACKEND_ROOT / "models" / "face_detection_yunet_2023mar.onnx"
+    face_score_threshold: float = 0.8
+
+    # --- photo checks ---
+    min_face_width_frac: float = 0.18  # face box width / image width
+    min_face_width_px: int = 120
+    min_sharpness: float = 40.0  # variance of Laplacian on the face, measured at a normalised size
+    min_brightness: float = 50.0  # mean gray level 0..255 over the face
+    max_brightness: float = 215.0
+    max_yaw_ratio: float = 0.30  # |nose offset from eye midpoint| / eye distance
+    max_roll_deg: float = 20.0
 
 
 @lru_cache

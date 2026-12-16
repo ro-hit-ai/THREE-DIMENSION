@@ -1,0 +1,168 @@
+"""/api/avatars: photo upload with face checks, metadata, photo download, delete."""
+
+from __future__ import annotations
+
+import json
+import re
+import shutil
+import uuid
+from datetime import datetime, timezone
+from functools import lru_cache
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, File, Form, UploadFile
+from fastapi.responses import FileResponse, JSONResponse, Response
+
+from . import db
+from .checks import hard_failures, run_checks
+from .config import Settings, get_settings
+from .faces import DetectorUnavailable, FaceDetector, YuNetDetector
+from .imaging import UploadError, load_and_clean
+
+router = APIRouter(prefix="/api/avatars", tags=["avatars"])
+
+ID_RE = re.compile(r"^[0-9a-f]{32}$")
+CHUNK = 1024 * 1024
+
+
+@lru_cache
+def _yunet(path: Path, threshold: float) -> YuNetDetector:
+    return YuNetDetector(path, threshold)
+
+
+def get_detector(s: Settings = Depends(get_settings)) -> FaceDetector:
+    """Dependency. Tests override this with FakeFaceDetector."""
+    return _yunet(s.yunet_model_path, s.face_score_threshold)
+
+
+def _error(status: int, code: str, message: str, **extra) -> JSONResponse:
+    return JSONResponse(status_code=status, content={"error": {"code": code, "message": message}, **extra})
+
+
+def _avatar_dir(s: Settings, avatar_id: str) -> Path | None:
+    if not ID_RE.match(avatar_id):
+        return None
+    root = (s.storage_dir / "avatars").resolve()
+    d = (root / avatar_id).resolve()
+    return d if d.parent == root else None
+
+
+def _public(row: dict) -> dict:
+    info = row["checks"]
+    return {
+        "id": row["id"],
+        "created_at": row["created_at"],
+        "status": row["status"],
+        "photo_url": f"/api/avatars/{row['id']}/photo",
+        "image": info["image"],
+        "faces": info["faces"],
+        "checks": info["checks"],
+    }
+
+
+async def _read_limited(file: UploadFile, limit: int) -> bytes | None:
+    buf = bytearray()
+    while chunk := await file.read(CHUNK):
+        buf += chunk
+        if len(buf) > limit:
+            return None
+    return bytes(buf)
+
+
+@router.post("", status_code=201)
+async def create_avatar(
+    file: UploadFile = File(...),
+    consent: str = Form("false"),
+    s: Settings = Depends(get_settings),
+    detector: FaceDetector = Depends(get_detector),
+):
+    if consent.strip().lower() not in {"true", "1", "yes", "on"}:
+        return _error(400, "consent_required", "You must confirm consent before uploading a photo.")
+
+    limit = int(s.max_upload_mb * 1024 * 1024)
+    data = await _read_limited(file, limit)
+    if data is None:
+        return _error(413, "file_too_large", f"The file is larger than {s.max_upload_mb:g} MB.")
+    if not data:
+        return _error(400, "empty_file", "The file is empty.")
+
+    try:
+        clean = load_and_clean(data, s)
+    except UploadError as e:
+        return _error(e.status, e.code, e.message)
+
+    try:
+        faces = detector.detect(clean.bgr)
+    except DetectorUnavailable as e:
+        return _error(503, "detector_unavailable", str(e))
+
+    results = run_checks(clean.bgr, faces, s)
+    info = {
+        "image": {"width": clean.width, "height": clean.height},
+        "faces": [f.to_dict() for f in faces],
+        "checks": [r.to_dict() for r in results],
+    }
+    failed = hard_failures(results)
+    if failed:
+        # Rejected: nothing is stored. The client still gets the faces and checks to explain why.
+        reasons = " ".join(r.message for r in failed)
+        return _error(422, "checks_failed", f"This photo was not accepted. {reasons}", **info)
+
+    avatar_id = uuid.uuid4().hex
+    folder = _avatar_dir(s, avatar_id)
+    rel = f"avatars/{avatar_id}/photo.jpg"
+    try:
+        folder.mkdir(parents=True)
+        (folder / "photo.jpg").write_bytes(clean.jpeg_bytes)
+        created = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        with db.connect(s.storage_dir) as con:
+            con.execute(
+                "INSERT INTO avatars (id, created_at, status, photo_path, checks) VALUES (?,?,?,?,?)",
+                (avatar_id, created, "ready", rel, json.dumps(info)),
+            )
+    except Exception:
+        shutil.rmtree(folder, ignore_errors=True)
+        raise
+    return {"id": avatar_id, "created_at": created, "status": "ready",
+            "photo_url": f"/api/avatars/{avatar_id}/photo", **info}
+
+
+def _get_row(s: Settings, avatar_id: str) -> dict | None:
+    if not ID_RE.match(avatar_id):
+        return None
+    with db.connect(s.storage_dir) as con:
+        row = con.execute("SELECT * FROM avatars WHERE id = ?", (avatar_id,)).fetchone()
+    return db.row_to_dict(row) if row else None
+
+
+@router.get("/{avatar_id}")
+def get_avatar(avatar_id: str, s: Settings = Depends(get_settings)):
+    row = _get_row(s, avatar_id)
+    if row is None:
+        return _error(404, "not_found", "No such avatar.")
+    return _public(row)
+
+
+@router.get("/{avatar_id}/photo")
+def get_photo(avatar_id: str, s: Settings = Depends(get_settings)):
+    row = _get_row(s, avatar_id)
+    folder = _avatar_dir(s, avatar_id)
+    path = folder / "photo.jpg" if folder else None
+    if row is None or path is None or not path.is_file():
+        return _error(404, "not_found", "No such photo.")
+    # Private data: tell browsers and proxies not to keep copies.
+    return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "private, no-store"})
+
+
+@router.delete("/{avatar_id}", status_code=204)
+def delete_avatar(avatar_id: str, s: Settings = Depends(get_settings)):
+    folder = _avatar_dir(s, avatar_id)
+    if folder is None:
+        return _error(404, "not_found", "No such avatar.")
+    with db.connect(s.storage_dir) as con:
+        cur = con.execute("DELETE FROM avatars WHERE id = ?", (avatar_id,))
+        existed = cur.rowcount > 0
+    shutil.rmtree(folder, ignore_errors=True)  # every file for this avatar
+    if not existed:
+        return _error(404, "not_found", "No such avatar.")
+    return Response(status_code=204)

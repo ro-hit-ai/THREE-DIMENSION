@@ -16,12 +16,14 @@ Everything is built by us, slowly. No external or paid services, no hosted AI AP
 
 ## Roadmap
 
-M0 skeleton + stand-in avatar + gestures (done when committed) | M1 photo upload with face checks | M2 photo-driven avatar (face landmarks, skin tone, template head, photo texture) | M3 local TTS + lip sync | M4 recording to video | M5 try open-source models locally.
+M0 skeleton + stand-in avatar + gestures (done) | M1 photo upload with face checks (done when committed) | M2 photo-driven avatar (face landmarks, skin tone, template head, photo texture) | M3 local TTS + lip sync | M4 recording to video | M5 try open-source models locally.
 Do only the milestone you are asked for.
 
 ## Architecture conventions
 
 - `backend/` FastAPI app (`app/`), pytest in `backend/tests/`. venv in `backend/.venv` (uv is not installed; venv + pip).
+- Backend tests never use real photos: behaviour tests use `FakeFaceDetector` and generated images (the real YuNet is only smoke-tested on generated images).
+  Real photos are only ever tried manually by the owner (`backend/scripts/check_photo.py`). Never commit a photo.
 - `frontend/` Vite + Three.js. The avatar lives in `frontend/src/avatar/` behind the interface in `index.js`
   (named joints + `play(gesture)`). Gestures only touch joints by name, so the stand-in rig can be swapped for a photo-based
   avatar without rewriting gestures. Do not import gesture code from rig internals or vice versa.

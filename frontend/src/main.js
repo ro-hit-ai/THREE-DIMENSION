@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createStage } from './stage.js';
 import { createAvatar } from './avatar/index.js';
+import { initUploadPanel } from './upload.js';
 
 const stage = createStage(document.getElementById('stage'));
 const avatar = createAvatar();
@@ -42,6 +43,8 @@ for (const name of avatar.gestureNames) {
   gestureRow.appendChild(b);
   buttons.set(name, b);
 }
+
+initUploadPanel(document.getElementById('upload-panel'));
 
 // --- backend health badge ---
 const badge = document.getElementById('health');
