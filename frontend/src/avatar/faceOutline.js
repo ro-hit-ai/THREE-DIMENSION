@@ -1,0 +1,99 @@
+// Makes the photo fill the whole face of the realistic head: the outline and hairline of the face are found in the
+// photo and laid onto the outline and hairline of the model. Pure maths, no DOM, no three.js.
+//
+// Unit everywhere: the distance between the eyes. y counts down from the eye line, so the forehead is negative.
+// In the backend's crop the eyes are level, 0.345 of the picture apart and 0.42 from the top.
+
+const ramp = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const table = (rows) => (y) => {
+  if (y <= rows[0][0]) return rows[0][1];
+  for (let i = 1; i < rows.length; i++) if (y <= rows[i][0]) { const [a, p] = rows[i - 1], [b, q] = rows[i]; return p + ((q - p) * (y - a)) / (b - a); }
+  return rows.at(-1)[1];
+};
+/** Half width of the model's face seen from the front, without the ears (measured on male08). An average face is close to it. */
+export const modelHalfWidth = table([[-1.2, 0.98], [-0.6, 1.07], [0, 1.1], [0.5, 1.08], [0.95, 0.98], [1.3, 0.83], [1.55, 0.62], [1.75, 0.38]]);
+export const MODEL_HAIRLINE = 1.08, BROW_TOP = 0.42;
+
+const ROW0 = -1.1, ROW1 = 1.55, STEP = 0.05;
+const isWarm = (r, g, b) => (r - b) / Math.max(r, 1) > 0.17 && (r - g) / Math.max(r, 1) > 0.04;
+
+/**
+ * @param px RGBA bytes, first row = top of the picture
+ * @param skin [r, g, b] 0..255, the plain skin in the photo
+ * @returns {{left(y), right(y), hairline}} half widths of the face, and how far above the eyes the hair starts
+ */
+export function measureOutline(px, size, { right_eye: re, left_eye: le }, skin) {
+  const e = Math.hypot(le[0] - re[0], le[1] - re[1]) * size, cx = ((re[0] + le[0]) / 2) * size, cy = ((re[1] + le[1]) / 2) * size;
+  const skinLight = (skin[0] + skin[1] + skin[2]) / 3;
+  const at = (x, y) => {
+    const c = Math.round(cx + x * e), r = Math.round(cy + y * e), s = [0, 0, 0];
+    if (c < 1 || r < 1 || c > size - 2 || r > size - 2) return null;
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) for (let k = 0; k < 3; k++) s[k] += px[4 * ((r + j) * size + c + i) + k] / 9;
+    return s;
+  };
+  const light = (p) => (p[0] + p[1] + p[2]) / 3 / Math.max(skinLight, 1);
+
+  const side = (dir) => {
+    const found = [];
+    for (let y = ROW0; y <= ROW1 + 1e-6; y += STEP) {
+      let edge = null, miss = 0;
+      const usual = modelHalfWidth(y);
+      for (let x = 0.55 * usual; x < 1.3; x += 0.02) {
+        const p = at(dir * x, y);
+        if (!p) break;
+        const dark = light(p) < 0.45; // beard or sideburn below the eyes; above them it is hair, and the face ends there
+        const face = dark ? y > 0 : isWarm(...p) && light(p) < 1.8;
+        miss = face ? 0 : miss + 1;
+        if (miss === 3) { edge = x - 0.04; break; }
+      }
+      // no edge found (skin-coloured or dark wall, ears, neck): nothing learned from this row
+      found.push(edge === null ? null : Math.max(0.7, Math.min(1.1, edge / usual)));
+    }
+    if (found.filter((v) => v !== null).length < found.length * 0.3) return () => 1;
+    const around = (list, i, n) => list.slice(Math.max(0, i - n), i + n + 1).filter((v) => v !== null).sort((a, b) => a - b);
+    const calm = found.map((_, i) => { const l = around(found, i, 3); return l.length ? l[l.length >> 1] : null; });
+    const smooth = calm.map((_, i) => { const l = around(calm, i, 3); return l.length ? l.reduce((a, b) => a + b, 0) / l.length : 1; });
+    return table(smooth.map((v, i) => [ROW0 + i * STEP, v]));
+  };
+
+  let hairline = 1.15; // nothing dark up to the top of the crop
+  for (let y = 0.55, miss = 0; y < 1.15; y += 0.02) {
+    const p = [-0.2, -0.1, 0, 0.1, 0.2].map((x) => at(x, -y));
+    if (p.includes(null)) { hairline = y; break; }
+    miss = p.filter((q) => light(q) < 0.5 || !isWarm(...q)).length >= 3 ? miss + 1 : 0;
+    if (miss === 3) { hairline = y - 0.04; break; }
+  }
+  const l = side(-1), r = side(1);
+  return { left: (y) => l(y) * modelHalfWidth(y), right: (y) => r(y) * modelHalfWidth(y), hairline };
+}
+
+export const AVERAGE_OUTLINE = { left: modelHalfWidth, right: modelHalfWidth, hairline: 1.05 };
+
+/**
+ * Wraps the five-point warp so that the edge of the model's face looks up the edge of the face in the photo.
+ * @param warp (x, y) metres -> picture fractions
+ * @param eyes { between, y } of the model in metres
+ * @returns { look(x, y) -> [u, v, edge], top }: edge is 1 on the outline of the face; top = how far up the photo's forehead reaches
+ */
+export function fitOutline(warp, outline, eyes, landmarks) {
+  const { right_eye: re, left_eye: le } = landmarks, e = Math.hypot(le[0] - re[0], le[1] - re[1]);
+  const midU = (re[0] + le[0]) / 2, midV = (re[1] + le[1]) / 2;
+  // forehead: stretched up to the model's hairline, but a low fringe is not drawn out into streaks
+  const room = Math.max(0.05, outline.hairline - 0.06 - BROW_TOP), want = room / (MODEL_HAIRLINE - BROW_TOP);
+  const squeeze = Math.max(0.5, Math.min(1.1, want)), top = Math.min(MODEL_HAIRLINE, BROW_TOP + room / squeeze);
+  const browY = eyes.y + BROW_TOP * eyes.between;
+  const base = (x, y) => {
+    if (y <= browY) return warp(x, y);
+    const [u, v] = warp(x, browY);
+    return [u, v - ((y - browY) / eyes.between) * squeeze * e];
+  };
+  const look = (x, y) => {
+    const down = (eyes.y - y) / eyes.between, half = modelHalfWidth(down), edge = Math.abs(x) / eyes.between / half;
+    const dir = x < 0 ? -1 : 1, inside = Math.min(Math.abs(x), half * eyes.between) * dir; // past the outline: repeat its colour
+    const [u, v] = base(inside, y), inPhoto = (dir < 0 ? outline.left : outline.right)((v - midV) / e);
+    const now = (base(dir * half * eyes.between, y)[0] - midU) * dir;
+    const goal = inPhoto * (0.94 - 0.1 * ramp(0.9, 1.4, down)) * e; // the jaw line runs steeply: stay further inside
+    return [u + dir * (goal - now) * ramp(0.45, 1, Math.min(edge, 1)), Math.min(v, 0.995), edge];
+  };
+  return { look, top };
+}

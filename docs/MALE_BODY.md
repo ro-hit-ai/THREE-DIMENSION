@@ -62,10 +62,12 @@ Rocketbox hangs the thighs on the spine and the collar bones on the neck, so a n
   While the photo face is on, a picked colour far from the skin in the photo is only followed part of the way (`skinNearPhoto` in `spec.js`), because it would darken the photo too. "Use the skin from my photo" sets it back.
 - **Photo face:** nose and mouth of the head first move to the photo's proportions (9 mm at most). Then the photo is drawn into a copy of the head texture, matched on five points.
   - Eyes: the eyeballs show the photo's own eyes. While the lids close, plain skin takes over, so a closed eye never shows an open one. The app looks for the iris near the detector's eye points and corrects them (`findEyes.js`).
-  - Brows, moustache and chin beard come from the photo; the model's own brows are covered. Dark hair at the temples is told from a brow by what is above it: skin or more hair.
-  - Skin fades out slowly on the cheek. Pale, grey, green or blue pixels near the edge count as background and are left out.
+  - The photo covers the whole face: from the hairline to the chin and back to just before the ears. `faceOutline.js` finds the outline and the hairline of the face in the photo and lays them on those of the model, so no wall shows at the sides. If the outline cannot be found (for example a skin-coloured wall), an average one is used.
+  - Past the outline the photo has nothing more to show, so its edge colour is repeated and fades out before the ear.
+  - Brows, moustache and beard come from the photo. Dark hair on the forehead or temples is replaced by skin; a brow is told from hair by the skin above it.
   - The photo area gets a little light of its own, because a photo already contains shadows.
-  - Above the brows the model's forehead stays, because a fringe would print as a dark band.
+  - With a low fringe the photo stops below it and the model's forehead shows above.
+  - To see how far the photo reaches: body test page, "Show how far the photo reaches".
 - **Fixed as shipped:** hair, clothes, body shape. Only skin and height have controls.
 - If the files cannot be loaded, the app shows the stylised body and says so.
 
@@ -84,9 +86,8 @@ Only the eye points change. Nose and mouth points stay as detected. Tests cover 
 ## What is not perfect
 
 - Only the height of nose and mouth and the width of the mouth follow the photo. Jaw width, nose width, eye openings, ears and hair stay the model's. That limits the likeness.
-- A full beard is only taken over around mouth and chin; along the jaw towards the ears it fades out.
+- From the side the cheek is stretched: a front photo shows little of it. Ears, neck and the sides of the head are the model's, in your skin tone.
 - With glasses, a strongly turned head or one-sided light in the photo, the result will be worse. Not tried.
-- A skin-coloured wall right next to the face cannot be told from skin.
 - Very light skin tones look a little flat, because the texture's contrast is reduced to keep them from turning green.
 - From behind and the side a few bluish flecks show in the hair at the crown.
 - With the mouth open you see tongue but hardly any teeth.
@@ -103,6 +104,6 @@ from the side there would be a low ridge. A painted shadow would not help, becau
 
 ## Checks
 
-- Run: 90 frontend tests (10 for this body); production build; the whole app in an automated browser against a temporary backend with a **drawn** face: upload, build, photo face, all three bodies, speech, delete.
+- Run: 94 frontend tests (10 for this body); production build; the whole app in an automated browser against a temporary backend with a **drawn** face: upload, build, photo face, all three bodies, speech, delete.
   No errors in the final runs. In one earlier run the browser lost its graphics memory and the head went black; the cause is unknown. The head is now repainted after that, tested by forcing it.
 - Not checked: speed and look in a normal Chrome window, sound against mouth, any real photo with the current version (the first version looked poor with one, see git history), other browsers. Backend tests were not run, as no backend file changed.

@@ -15,16 +15,6 @@ stage.controls.minDistance = 0.35;
 const meter = createFpsMeter();
 $('fps-gpu').textContent = graphicsName(stage.renderer).name;
 
-/** The test face with the soft oval edge the backend gives every face crop (backend/app/texture.py). */
-function softFace(grid, hard) {
-  const c = hard ? drawHardFace(1024) : drawTestFace(1024, { grid }), g = c.getContext('2d');
-  g.globalCompositeOperation = 'destination-in';
-  g.translate(512, 0.575 * 1024); g.scale(0.385 * 1024, 0.43 * 1024);
-  const r = g.createRadialGradient(0, 0, 0.62, 0, 0, 1);
-  for (let i = 0; i <= 10; i++) { const t = i / 10; r.addColorStop(t, `rgba(0,0,0,${1 - t * t * t * (t * (t * 6 - 15) + 10)})`); }
-  g.fillStyle = r; g.fillRect(-2, -2, 4, 4);
-  return c;
-}
 const VIEWS = { Front: [0], 'Three-quarter': [40], Side: [90], Back: [180], 'Face front': [0, 1], 'Face three-quarter': [40, 1], 'Face side': [90, 1] };
 function setView([az, face]) {
   const t = face ? new THREE.Vector3(0, 1.66, 0.04) : new THREE.Vector3(0, 0.95, 0), d = face ? 0.62 : 3.4, a = az * Math.PI / 180;
@@ -61,13 +51,13 @@ async function start() {
   $('blink').oninput = () => { manual.blink = +$('blink').value; };
   $('open').oninput = () => { manual.open = +$('open').value; };
   const look = () => {
-    rig.applySpec({ ...DEFAULT_SPEC, skin_tone: $('skin').value });
+    rig.applySpec({ ...DEFAULT_SPEC, skin_tone: $('reach').checked ? '#262322' : $('skin').value });
     if (!$('face').checked) { rig.setPhotoFace(null); return; }
-    const texture = new THREE.CanvasTexture(softFace($('grid').checked, $('hard').checked));
+    const texture = new THREE.CanvasTexture($('hard').checked ? drawHardFace(1024, $('beard').checked ? { hairline: 0.08, beard: true } : {}) : drawTestFace(1024, { grid: $('grid').checked }));
     texture.colorSpace = THREE.SRGBColorSpace;
-    rig.setPhotoFace({ texture, landmarks: $('hard').checked ? HARD_FACE_LANDMARKS : TEST_FACE_LANDMARKS, skinMedian: $('hard').checked ? '#c98d66' : '#b97f5c', match: 0.9 });
+    rig.setPhotoFace({ texture, landmarks: $('hard').checked ? HARD_FACE_LANDMARKS : TEST_FACE_LANDMARKS, skinMedian: $('hard').checked ? '#c98d66' : '#b97f5c', match: $('reach').checked ? 0 : 0.9 });
   };
-  for (const id of ['skin', 'face', 'hard', 'grid']) $(id).oninput = look;
+  for (const id of ['skin', 'face', 'hard', 'beard', 'reach', 'grid']) $(id).oninput = look;
 
   let talk = null, beats = 0;
   $('demo').onclick = () => { const track = demoTrack(), s = talk = { t: 0, end: track.duration }; s.sync = createLipSync(track, { time: () => s.t, playing: () => s.t < s.end }); };

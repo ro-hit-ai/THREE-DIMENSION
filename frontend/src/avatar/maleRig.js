@@ -6,12 +6,14 @@
 //
 // Skin tone: a mask says where skin is in the textures; those parts are multiplied towards the wanted tone.
 // Photo face: the head's nose and mouth move to the proportions of the photo (faceShape), then the picture is drawn from
-// the front into a copy of the head texture, matched on five points (warp.js). The eyeballs show the photo's own eyes. A
+// the front into a copy of the head texture, matched on five points (warp.js) and on the outline of the face and the
+// hairline (faceOutline.js), so it covers the face from ear to ear and from hair to chin. The eyeballs show the photo's own eyes. A
 // second, small texture has plain lids; it takes over while the eyes close, so a closed lid never shows an open eye.
 // Hair, clothes and body shape are fixed as shipped.
 import { refineEyesIn } from './findEyes.js';
 import * as THREE from 'three';
 import { colorGains, hexToRgb } from './faceCanvas.js';
+import { AVERAGE_OUTLINE, fitOutline, measureOutline } from './faceOutline.js';
 import { morphWeights } from './faceMorphs.js';
 import { BIPED, createRetarget, proxyJoints } from './retarget.js';
 import { DEFAULT_SPEC, normalizeSpec } from './spec.js';
@@ -104,11 +106,11 @@ export function reshape(positions, original, points) {
 }
 
 const vertexShader = /* glsl */`
-  attribute vec2 photoUv; varying vec2 vPhoto, vTex, vAt; varying vec3 vN;
-  void main() { vAt = position.xy; vPhoto = photoUv; vTex = uv; vN = normal; gl_Position = vec4(uv * 2.0 - 1.0, 0.0, 1.0); }`;
+  attribute vec2 photoUv; attribute float photoEdge; varying vec2 vPhoto, vTex, vAt; varying vec3 vN; varying float vEdge, vDepth;
+  void main() { vEdge = photoEdge; vDepth = position.z; vAt = position.xy; vPhoto = photoUv; vTex = uv; vN = normal; gl_Position = vec4(uv * 2.0 - 1.0, 0.0, 1.0); }`;
 const fragmentShader = /* glsl */`
-  uniform sampler2D skin, mask, photo; uniform vec3 tone, shipped, gain, photoSkin; uniform vec4 box; uniform vec2 eye; uniform bool usePhoto, plainLids;
-  varying vec2 vPhoto, vTex, vAt; varying vec3 vN;
+  uniform sampler2D skin, mask, photo; uniform vec3 tone, shipped, gain, photoSkin; uniform vec4 box; uniform vec2 eye; uniform float top; uniform bool usePhoto, plainLids;
+  varying vec2 vPhoto, vTex, vAt; varying vec3 vN; varying float vEdge, vDepth;
   ${SKIN_GLSL}
   vec3 skinAt(vec2 p) { return toTone(texture2D(skin, p).rgb, tone, shipped, texture2D(mask, p).r); }
   void main() {
@@ -120,27 +122,26 @@ const fragmentShader = /* glsl */`
       vec4 p = texture2D(photo, vec2(vPhoto.x, 1.0 - vPhoto.y));
       // place on the face in eye distances: x from the middle, y down from the eyes
       vec2 at = vec2(abs(vAt.x), eye.y - vAt.y) / (2.0 * eye.x);
-      vec2 q = abs(at - vec2(0.0, 0.55)) / vec2(1.06, 1.2);
-      float edge = pow(q.x * q.x * q.x + q.y * q.y * q.y, 1.0 / 3.0);
-      // Towards the edge the picture may already show what is behind the person. Skin is warm; anything pale, grey, green or
-      // blue there is background. Dark is hair only where brows and beard grow, elsewhere it may be a dark wall.
+      float facing = normalize(vN).z;
+      // the whole face: to its outline, up to the hairline, down under the chin; a soft end everywhere
+      // (how far back it goes is a depth in metres: the cheeks to just before the ears, at the chin only the chin, not the neck)
+      float back = mix(0.015, 0.085, smoothstep(1.2, 1.7, at.y));
+      float cover = smoothstep(back, back + mix(0.045, 0.02, smoothstep(1.2, 1.7, at.y)), vDepth) * smoothstep(-0.3, 0.0, facing) * (1.0 - smoothstep(top - 0.2, top, -at.y));
+      // near the outline a pixel may still be what is behind the person: skin is warm; pale, grey, green or blue is not skin
+      // (judged on a blurred copy, so the cut is soft)
       float light = dot(p.rgb, vec3(0.33)) / max(dot(photoSkin, vec3(0.33)), 0.01);
-      float warm = smoothstep(0.12, 0.35, (p.r - p.b) / max(p.r, 0.001)) * smoothstep(0.0, 0.12, (p.r - p.g) / max(p.r, 0.001));
-      float browZone = smoothstep(-0.7, -0.6, at.y) * (1.0 - smoothstep(-0.25, -0.1, at.y)) * (1.0 - smoothstep(0.88, 0.97, at.x));
-      // a brow has skin above it, hair at the temples has more hair: look a fifth of an eye distance higher (eyes are 0.345 apart in the crop)
+      vec3 b = texture2D(photo, vec2(vPhoto.x, 1.0 - vPhoto.y), 4.0).rgb;
+      float blurLight = dot(b, vec3(0.33)) / max(dot(photoSkin, vec3(0.33)), 0.01);
+      float warm = smoothstep(0.12, 0.35, (b.r - b.b) / max(b.r, 0.001)) * smoothstep(0.0, 0.12, (b.r - b.g) / max(b.r, 0.001));
+      float behind = smoothstep(0.35, 0.6, blurLight) * (1.0 - warm * (1.0 - smoothstep(1.7, 2.4, blurLight)));
+      cover *= 1.0 - behind * smoothstep(0.75, 0.9, vEdge);
+      // Dark is beard, sideburns and lashes below the eye line. Above it only a brow is wanted, not hair: a brow has skin
+      // above it, hair has more hair (look a fifth of an eye distance higher; eyes are 0.345 apart in the crop).
       vec4 above = texture2D(photo, vec2(vPhoto.x, 1.0 - (vPhoto.y - 0.07)));
-      browZone *= smoothstep(0.35, 0.6, dot(above.rgb, vec3(0.33)) / max(dot(photoSkin, vec3(0.33)), 0.01));
-      browZone *= smoothstep(-0.62, -0.5, at.y - 0.12 * smoothstep(0.6, 1.0, at.x));
-      float beardZone = smoothstep(0.6, 0.8, at.y) * (1.0 - smoothstep(0.6, 0.8, at.x));
-      float hair = max((1.0 - smoothstep(0.25, 0.5, light)) * browZone, (1.0 - smoothstep(0.5, 0.8, light)) * beardZone);
-      // skin fades out slowly, so no line shows on the cheek; brows and beard stay whole
-      float soft = (1.0 - smoothstep(0.5, 0.95, edge)) * smoothstep(0.02, 0.6, p.a) * smoothstep(0.1, 0.75, normalize(vN).z);
-      float full = max(1.0 - smoothstep(0.85, 1.0, edge), browZone) * max(smoothstep(0.0, 0.05, p.a), browZone) * smoothstep(0.05, 0.4, normalize(vN).z); // the oval cuts through wide brows; the picture goes on under it
-      float cover = mix(soft, full, hair);
-      float person = max(warm * (1.0 - smoothstep(1.7, 2.4, light)), hair);
-      cover *= mix(1.0, person, smoothstep(0.45, 0.7, edge));
-      // above the brows: the model's forehead, and nothing dark, or a fringe would print as a band
-      cover *= (1.0 - smoothstep(0.62, 0.9, -at.y)) * mix(1.0, smoothstep(0.3, 0.7, light), smoothstep(0.48, 0.62, -at.y));
+      float brows = smoothstep(0.35, 0.6, dot(above.rgb, vec3(0.33)) / max(dot(photoSkin, vec3(0.33)), 0.01))
+        * smoothstep(-0.62, -0.5, at.y - 0.12 * smoothstep(0.6, 1.0, at.x)) * (1.0 - smoothstep(0.7, 0.92, vEdge));
+      float darkWanted = max(1.0 - smoothstep(0.1, 0.2, -at.y), brows);
+      p.rgb = mix(photoSkin, p.rgb, mix(darkWanted, 1.0, smoothstep(0.35, 0.65, light))); // unwanted hair becomes plain skin
       // the picture brings its own brows: cover the shipped ones with skin from the forehead above them
       vec2 toEye = vec2(abs(vAt.x), vAt.y) - eye;
       float brow = 1.0 - smoothstep(0.7, 1.0, length((toEye - vec2(0.003, 0.0175)) / vec2(0.034, 0.013)));
@@ -152,6 +153,24 @@ const fragmentShader = /* glsl */`
     gl_FragColor = vec4(clamp(base, 0.0, 1.0), shown);
   }`;
 
+/** The photo's pixels, also under its transparent border (a 2D canvas would lose those). First row = top. */
+function readPhoto(renderer, texture, size = 256) {
+  const target = new THREE.WebGLRenderTarget(size, size, { depthBuffer: false });
+  const material = new THREE.ShaderMaterial({
+    uniforms: { photo: { value: texture } }, depthTest: false, depthWrite: false,
+    vertexShader: 'varying vec2 at; void main() { at = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: 'uniform sampler2D photo; varying vec2 at; void main() { gl_FragColor = vec4(pow(texture2D(photo, vec2(at.x, 1.0 - at.y)).rgb, vec3(1.0 / 2.2)), 1.0); }',
+  });
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material), pixels = new Uint8Array(size * size * 4), before = renderer.getRenderTarget();
+  quad.frustumCulled = false;
+  renderer.setRenderTarget(target);
+  renderer.render(quad, new THREE.Camera());
+  renderer.readRenderTargetPixels(target, 0, 0, size, size, pixels);
+  renderer.setRenderTarget(before);
+  target.dispose(); material.dispose(); quad.geometry.dispose();
+  return { pixels, size };
+}
+
 /** Draws the head texture: shipped skin -> wanted tone -> photo face. Everything happens on the graphics chip, in a few ms. */
 function createHeadPainter(renderer, head, textures) {
   const size = textures.head.image.width;
@@ -161,7 +180,7 @@ function createHeadPainter(renderer, head, textures) {
   const target = makeTarget(size), closed = makeTarget(size / 2); // closed: the same face with plain lids
   const uniforms = {
     skin: { value: textures.head }, mask: { value: textures.mask }, photo: { value: null }, usePhoto: { value: false }, plainLids: { value: false }, photoSkin: { value: new THREE.Vector3(0.5, 0.3, 0.2) },
-    tone: { value: vec(HEAD_SKIN) }, shipped: { value: vec(HEAD_SKIN) }, eye: { value: new THREE.Vector2(...FACE_POINTS.left_eye) }, gain: { value: new THREE.Vector3(1, 1, 1) },
+    tone: { value: vec(HEAD_SKIN) }, shipped: { value: vec(HEAD_SKIN) }, eye: { value: new THREE.Vector2(...FACE_POINTS.left_eye) }, top: { value: 1 }, gain: { value: new THREE.Vector3(1, 1, 1) },
     box: { value: new THREE.Vector4(FACE_BOX.u0, FACE_BOX.u1, FACE_BOX.v0, FACE_BOX.v1) },
   };
   const material = new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader, side: THREE.DoubleSide, depthTest: false, depthWrite: false });
@@ -170,19 +189,27 @@ function createHeadPainter(renderer, head, textures) {
   geo.setIndex(src.index);
   const photoUv = new THREE.BufferAttribute(new Float32Array(src.attributes.position.count * 2), 2);
   geo.setAttribute('photoUv', photoUv);
+  const photoEdge = new THREE.BufferAttribute(new Float32Array(photoUv.count), 1); // 1 = on the outline of the face
+  geo.setAttribute('photoEdge', photoEdge);
   const face = new THREE.Mesh(geo, material);
   const plane = new THREE.PlaneGeometry(2, 2);
   plane.setAttribute('photoUv', plane.attributes.uv);
+  plane.setAttribute('photoEdge', new THREE.BufferAttribute(new Float32Array(4), 1));
   const full = new THREE.Mesh(plane, material);
   face.frustumCulled = full.frustumCulled = false;
   const camera = new THREE.Camera();
   src.setAttribute('photoUv', photoUv); // the eyeballs look the photo up while drawing
   return {
     texture: target.texture, closed: closed.texture,
-    aim(warp) {
+    aim({ look, top }) {
       const p = src.attributes.position;
-      for (let i = 0; i < p.count; i++) photoUv.setXY(i, ...warp(p.getX(i), p.getY(i)));
-      photoUv.needsUpdate = true;
+      for (let i = 0; i < p.count; i++) {
+        const [u, v, edge] = look(p.getX(i), p.getY(i));
+        photoUv.setXY(i, u, v);
+        photoEdge.setX(i, edge);
+      }
+      photoUv.needsUpdate = photoEdge.needsUpdate = true;
+      uniforms.top.value = top;
     },
     paint({ tone, photo, gain, photoSkin }) {
       uniforms.tone.value.copy(tone);
@@ -285,7 +312,11 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
         points = faceShape(landmarks);
         const warp = thinPlateWarp(LANDMARK_NAMES.map((n) => points[n]), LANDMARK_NAMES.map((n) => landmarks[n]));
         reshape(position.array, shippedHead, points);
-        painter?.aim(warp);
+        if (painter) {
+          let outline = AVERAGE_OUTLINE;
+          if (photo.skinMedian) { const { pixels, size } = readPhoto(renderer, photo.texture); outline = measureOutline(pixels, size, landmarks, hexToRgb(photo.skinMedian)); }
+          painter.aim(fitOutline(warp, outline, { between: EYES_BETWEEN, y: EYE_Y }, landmarks));
+        }
       } catch { photo = points = null; } // unusable landmarks: stay with the shipped face
     }
     if (!points) reshape(position.array, shippedHead, null);

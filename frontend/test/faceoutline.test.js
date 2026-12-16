@@ -1,0 +1,46 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { AVERAGE_OUTLINE, fitOutline, measureOutline, modelHalfWidth } from '../src/avatar/faceOutline.js';
+import { FACE_POINTS } from '../src/avatar/maleRig.js';
+import { LANDMARK_NAMES, thinPlateWarp } from '../src/avatar/warp.js';
+
+const N = 256, E = 0.345, SKIN = [200, 140, 100];
+const LM = { right_eye: [0.3275, 0.42], left_eye: [0.6725, 0.42], nose: [0.5, 0.6], mouth_right: [0.37, 0.78], mouth_left: [0.63, 0.78] };
+/** A flat picture: skin inside `half(y)`, hair above `hairline`, `wall` elsewhere. */
+function picture(half, hairline, wall) {
+  const px = new Uint8Array(N * N * 4);
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+    const x = Math.abs(c / N - 0.5) / E, y = (r / N - 0.42) / E;
+    px.set([...(x > half(y) ? wall : y < -hairline ? [25, 20, 18] : SKIN), 255], 4 * (r * N + c));
+  }
+  return px;
+}
+const EYES = { between: 0.065, y: FACE_POINTS.left_eye[1] };
+const warp = thinPlateWarp(LANDMARK_NAMES.map((n) => FACE_POINTS[n]), LANDMARK_NAMES.map((n) => LM[n]));
+
+test('the outline and the hairline of the face are found on a plain wall', () => {
+  const narrow = (y) => modelHalfWidth(y) * 0.92, o = measureOutline(picture(narrow, 0.9, [245, 245, 240]), N, LM, SKIN);
+  for (const y of [0, 0.5, 0.9]) for (const side of ['left', 'right']) assert.ok(Math.abs(o[side](y) - narrow(y)) < 0.05, `${side} ${y}: ${o[side](y)}`);
+  assert.ok(Math.abs(o.hairline - 0.9) < 0.05, String(o.hairline));
+});
+
+test('a skin-coloured wall teaches nothing: the average outline is used', () => {
+  const o = measureOutline(picture(modelHalfWidth, 0.9, SKIN), N, LM, SKIN);
+  assert.ok(Math.abs(o.left(0.5) - modelHalfWidth(0.5)) < 1e-6);
+});
+
+test('the edge of the model looks up the inside edge of the face, never the wall; eyes and mouth stay on their points', () => {
+  const narrow = (y) => modelHalfWidth(y) * 0.9, o = measureOutline(picture(narrow, 0.9, [245, 245, 240]), N, LM, SKIN);
+  const { look, top } = fitOutline(warp, o, EYES, LM);
+  for (const y of [1.70, 1.684, 1.65, 1.62]) for (const x of [-0.12, -0.08, 0.08, 0.12]) {
+    const [u, v] = look(x, y), far = Math.abs(u - 0.5) / E, edge = narrow((v - 0.42) / E);
+    assert.ok(far < edge && far > edge * 0.8, `${x} ${y}: ${far} of ${edge}`);
+  }
+  for (const n of ['right_eye', 'left_eye', 'nose', 'mouth_left']) { const [u, v] = look(...FACE_POINTS[n]); assert.ok(Math.hypot(u - LM[n][0], v - LM[n][1]) < 0.012, n); }
+  assert.ok(top > 1, 'the forehead reaches the hairline of the model');
+  assert.ok(look(0, EYES.y + 1.05 * EYES.between)[1] > 0.42 - 0.9 * E, 'and shows forehead there, not hair');
+});
+
+test('a low fringe is not drawn out into streaks: the photo stops earlier instead', () => {
+  assert.ok(fitOutline(warp, { ...AVERAGE_OUTLINE, hairline: 0.6 }, EYES, LM).top < 0.8);
+});

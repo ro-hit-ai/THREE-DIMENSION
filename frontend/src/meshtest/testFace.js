@@ -88,7 +88,7 @@ export function drawTestFace(size = 1024, { grid = false } = {}) {
  * mouth in other places than the model's, a bright white and teal background close to the cheeks, and a low dark fringe and hair at the temples.
  */
 export const HARD_FACE_LANDMARKS = { right_eye: [0.328, 0.42], left_eye: [0.672, 0.42], nose: [0.495, 0.632], mouth_right: [0.345, 0.765], mouth_left: [0.652, 0.768] };
-export function drawHardFace(size = 1024) {
+export function drawHardFace(size = 1024, { hairline = 0.21, beard = false } = {}) {
   const c = document.createElement('canvas');
   c.width = c.height = size;
   const g = c.getContext('2d');
@@ -101,7 +101,8 @@ export function drawHardFace(size = 1024) {
   g.beginPath(); g.moveTo(0.15, 0.3); g.bezierCurveTo(0.14, 0.75, 0.24, 1.03, 0.5, 1.04); g.bezierCurveTo(0.76, 1.03, 0.86, 0.75, 0.85, 0.3); g.bezierCurveTo(0.8, 0.02, 0.2, 0.02, 0.15, 0.3); g.closePath();
   g.fillStyle = '#c98d66'; g.fill(); g.clip();
   oval(0.85, 0.55, 0.2, 0.5, 'rgba(90,45,25,0.35)', 0.05); oval(0.3, 0.6, 0.12, 0.12, 'rgba(255,205,170,0.35)', 0.04);
-  oval(0.5, 0.06, 0.4, 0.15, '#17110f', 0.008);
+  oval(0.5, hairline - 0.15, 0.4, 0.15, '#17110f', 0.008);
+  if (beard) { g.filter = `blur(${0.02 * size}px)`; g.strokeStyle = 'rgba(30,20,16,0.85)'; g.lineWidth = 0.1; g.beginPath(); g.moveTo(0.15, 0.5); g.bezierCurveTo(0.17, 0.8, 0.28, 1.0, 0.5, 1.0); g.bezierCurveTo(0.72, 1.0, 0.83, 0.8, 0.85, 0.5); g.stroke(); g.filter = 'none'; }
   for (const x of [0.15, 0.85]) oval(x, 0.22, 0.055, 0.2, '#17110f', 0.006); // hair at the temples
   for (const x of [0.328, 0.672]) oval(x, 0.42, 0.12, 0.07, 'rgba(95,50,32,0.5)', 0.02);
   oval(0.5, 1.0, 0.27, 0.16, 'rgba(50,30,24,0.45)', 0.03);
