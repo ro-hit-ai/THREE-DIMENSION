@@ -16,18 +16,18 @@ stage.scene.add(avatar.object3d);
 let linkedAvatarId = null; // id of the uploaded photo whose spec is being edited, if any
 
 // Photo face state: the texture is loaded once per uploaded photo; `on` is the toggle.
-const photo = { id: null, texture: null, landmarks: null, on: false };
+const photo = { id: null, texture: null, landmarks: null, skinMedian: null, on: false };
 // Dev option: ?photoLighting=unlit|soft overrides the lighting of the photo patch (used to compare them).
 const qs = new URLSearchParams(location.search);
 const photoLighting = qs.get('photoLighting') ?? undefined;
 const photoEmissive = qs.has('photoEmissive') ? Number(qs.get('photoEmissive')) : undefined; // ?photoEmissive=0..1 (soft mode)
 function applyPhotoFace() {
   if (avatar.kind !== 'styled') return;
-  avatar.setPhotoFace(photo.on && photo.texture ? { texture: photo.texture, landmarks: photo.landmarks, lighting: photoLighting, emissive: photoEmissive } : null);
+  avatar.setPhotoFace(photo.on && photo.texture ? { texture: photo.texture, landmarks: photo.landmarks, skinMedian: photo.skinMedian, match: editor.getMatch(), lighting: photoLighting, emissive: photoEmissive } : null);
 }
 function clearPhotoTexture() {
   photo.texture?.dispose();
-  Object.assign(photo, { id: null, texture: null, landmarks: null, on: false });
+  Object.assign(photo, { id: null, texture: null, landmarks: null, skinMedian: null, on: false });
 }
 
 function useAvatar(next) {
@@ -50,7 +50,8 @@ async function loadPhotoFace(id) {
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = stage.renderer.capabilities.getMaxAnisotropy();
   clearPhotoTexture();
-  Object.assign(photo, { id, texture: tex, landmarks: r.body.landmarks, on: true });
+  Object.assign(photo, { id, texture: tex, landmarks: r.body.landmarks, skinMedian: r.body.skin_median, on: true });
+  console.info('photo patch colour', { patchMedian: r.body.skin_median, cheekBoxMean: r.body.skin_cheek_mean, avatarSkinTone: editor.getSpec().skin_tone });
   editor.setPhotoFace(true, true, r.body.notes.length ? r.body.notes.join(' ') : undefined);
   applyPhotoFace();
 }
@@ -113,6 +114,7 @@ const editor = initSpecEditor(document.getElementById('spec-panel'), {
       editor.setStatus(r.ok ? 'Changes saved.' : (r.body?.error?.message ?? 'Could not save the changes.'), r.ok ? 'ok' : 'error');
     }, 300);
   },
+  onPhotoMatch(v) { avatar.setPhotoMatch(v); },
   onPhotoFace(on) {
     photo.on = on && !!photo.texture;
     editor.setPhotoFace(!!photo.texture, photo.on);
@@ -126,7 +128,7 @@ const editor = initSpecEditor(document.getElementById('spec-panel'), {
   },
 });
 
-function showPhotoSpec({ id, spec, notes = [] }) {
+function showPhotoSpec({ id, spec, notes = [], measurements = {} }) {
   linkedAvatarId = id;
   const s = normalizeSpec(spec);
   if (avatar.kind !== 'styled') useAvatar(createStyledAvatar(s));
@@ -134,6 +136,8 @@ function showPhotoSpec({ id, spec, notes = [] }) {
   editor.setSpec(s);
   editor.setKind('styled');
   editor.setNotes(notes);
+  editor.setMeasurements(measurements);
+  console.info('measured proportions', measurements);
   editor.showReset(true);
   editor.setStatus('Using the tones and proportions measured from your photo.', 'ok');
   loadPhotoFace(id);
@@ -150,6 +154,7 @@ initUploadPanel(document.getElementById('upload-panel'), {
     editor.setKind('mannequin');
     editor.setSpec(DEFAULT_SPEC);
     editor.setNotes([]);
+    editor.setMeasurements(null);
     editor.showReset(false);
     editor.setStatus('Photo deleted, back to the mannequin.');
   },

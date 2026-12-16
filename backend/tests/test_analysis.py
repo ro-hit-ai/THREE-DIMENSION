@@ -74,9 +74,28 @@ def test_hair_is_none_when_unsure():
 
 def test_proportions_from_landmarks_and_box():
     a = analyze_face(canvas("#e0b08c", "#2b1f1a"), good_face())
-    assert a.face_ratio == pytest.approx(240 / 300)
-    assert a.eye_spacing == pytest.approx(100 / 240)
-    assert a.mouth_width == pytest.approx(80 / 240)
+    # good_face(): eyes 100 px apart, mouth 120 px below the eye line, mouth corners 80 px apart, box 240 x 300
+    width = 0.5 * 2.25 * 100 + 0.5 * 1.12 * 240  # landmark estimate and (grown) box estimate, averaged
+    height = 3.3 * 120
+    assert a.face_ratio == pytest.approx(1.25 * width / height)
+    assert a.eye_spacing == pytest.approx(100 / width)
+    assert a.mouth_width == pytest.approx(80 / width)
+    m = a.measurements
+    assert m["box_ratio"] == pytest.approx(240 / 300, abs=0.001), "the old box-only value is kept for debugging"
+    assert m["landmark_ratio"] == pytest.approx(width / height, abs=0.001)
+    assert m["face_ratio_raw"] == pytest.approx(a.face_ratio, abs=0.001)
+    assert m["eye_to_mouth_px"] == pytest.approx(120, abs=0.1)
+
+
+def test_face_ratio_follows_the_landmarks_not_the_box():
+    f = good_face()
+    wide_box = Face(box=(f.box[0], f.box[1], 290, 300), score=f.score, landmarks=f.landmarks)
+    a, b = analyze_face(canvas("#e0b08c", "#2b1f1a"), f), analyze_face(canvas("#e0b08c", "#2b1f1a"), wide_box)
+    assert abs(a.face_ratio - b.face_ratio) < 0.12 * a.face_ratio, "a looser box moves the answer only a little"
+    # a longer lower face (mouth further from the eyes) gives a narrower head
+    lm = dict(f.landmarks); lm["mouth_right"] = (300, 420); lm["mouth_left"] = (380, 420)
+    longer = analyze_face(canvas("#e0b08c", "#2b1f1a"), Face(box=f.box, score=f.score, landmarks=lm))
+    assert longer.face_ratio < a.face_ratio
 
 
 def test_rotated_face_still_samples_the_right_places():

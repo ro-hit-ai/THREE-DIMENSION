@@ -73,6 +73,36 @@ export function eyelidColors(data, layout) {
   });
 }
 
+// ---- colour correction: make the photo's overall skin colour match the avatar's skin tone ----
+export function hexToRgb(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex ?? '');
+  return m ? [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16)) : null;
+}
+
+/**
+ * Per-channel gains that move `source` (the patch's median skin colour) towards `target` (the avatar's skin tone).
+ * strength 0 = untouched photo, 1 = the median becomes exactly the target. One gain per channel changes brightness and
+ * tint together (a warm brownish photo becomes as light and as neutral as the body skin). Gains stay within 0.6..1.7.
+ */
+export function colorGains(source, target, strength = 1) {
+  if (!source || !target) return [1, 1, 1];
+  const s = Math.max(0, Math.min(1, strength));
+  return source.map((v, i) => {
+    const full = target[i] / Math.max(v, 1);
+    return Math.max(0.6, Math.min(1.7, 1 + s * (full - 1)));
+  });
+}
+
+/** Multiplies the RGB of RGBA pixel data in place (alpha untouched). */
+export function applyGains(data, gains) {
+  const [r, g, b] = gains;
+  if (r === 1 && g === 1 && b === 1) return data;
+  for (let i = 0; i < data.length; i += 4) {
+    data[i] = data[i] * r; data[i + 1] = data[i + 1] * g; data[i + 2] = data[i + 2] * b; // Uint8ClampedArray clamps
+  }
+  return data;
+}
+
 const rgb = (c, k = 1) => `rgb(${Math.round(c[0] * k)},${Math.round(c[1] * k)},${Math.round(c[2] * k)})`;
 
 /** Draw one frame of the face. `base` is the photo texture image (or a canvas with it). */
@@ -170,29 +200,45 @@ export function paintFace(ctx, base, layout, state, lids) {
  * @param makeCanvas () => canvas (document.createElement('canvas') in the browser)
  * @returns { canvas, layout, set(state) -> boolean redrawn, key, dispose }
  */
-export function createFaceCanvas({ image, landmarks, makeCanvas, size = 512 }) {
+export function createFaceCanvas({ image, landmarks, makeCanvas, size = 512, gains = [1, 1, 1] }) {
   const canvas = makeCanvas();
   canvas.width = canvas.height = size;
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   const layout = faceLayout(landmarks, size);
   ctx.drawImage(image, 0, 0, size, size);
-  const lids = eyelidColors(ctx.getImageData(0, 0, size, size).data, layout);
-  // keep a pristine copy of the photo to redraw from
+  const original = ctx.getImageData(0, 0, size, size).data.slice(); // the photo as it came, so the correction can change later
+  // `base` holds the (colour-corrected) photo that every frame is drawn from
   const base = makeCanvas();
   base.width = base.height = size;
-  base.getContext('2d').drawImage(canvas, 0, 0);
+  const bctx = base.getContext('2d', { willReadFrequently: true });
+  const fc = { canvas, layout, lids: [], gains: [1, 1, 1] };
   let key = faceKey({});
-  return {
-    canvas, layout, lids,
+  let last = { blink: 0, open: 0, widthFactor: 1 };
+
+  function correct(g) {
+    const px = bctx.createImageData(size, size);
+    px.data.set(original);
+    applyGains(px.data, g);
+    bctx.putImageData(px, 0, 0);
+    fc.gains = g;
+    fc.lids = eyelidColors(px.data, layout); // lid colours come from the corrected skin
+    paintFace(ctx, base, layout, last, fc.lids);
+    key = faceKey(last);
+  }
+  correct(gains);
+  return Object.assign(fc, {
     get key() { return key; },
     /** Redraws only if the quantised state differs from what is on the canvas. Returns true if it redrew. */
     set(state) {
       const k = faceKey(state);
       if (k === key) return false;
       key = k;
-      paintFace(ctx, base, layout, state, lids);
+      last = { blink: 0, open: 0, widthFactor: 1, ...state };
+      paintFace(ctx, base, layout, last, fc.lids);
       return true;
     },
+    /** Change the colour correction (e.g. a new strength). The canvas is redrawn at once. */
+    setGains(g) { correct(g); },
     dispose() { canvas.width = canvas.height = base.width = base.height = 0; },
-  };
+  });
 }

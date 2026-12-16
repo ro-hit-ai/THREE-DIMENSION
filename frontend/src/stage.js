@@ -4,7 +4,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 const BG = 0xe9eef5;
 const TARGET = new THREE.Vector3(0, 0.95, 0);
-const HOME = new THREE.Vector3(0, 1.35, 3.6);
+const HOME = new THREE.Vector3(0, 1.3, 3.25); // the whole body, shoes included, fits the stage at its default size
 
 export function createStage(container) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -60,8 +60,8 @@ export function createStage(container) {
   // Dev option for checking the face up close: ?faceCam=1 (no UI for it on purpose).
   if (new URLSearchParams(location.search).has('faceCam')) {
     controls.minDistance = 0.5;
-    controls.target.set(0, 1.58, 0);
-    camera.position.set(0, 1.6, 0.95);
+    controls.target.set(0, 1.63, 0);
+    camera.position.set(0, 1.65, 1.1);
   }
   controls.update();
 
@@ -73,6 +73,7 @@ export function createStage(container) {
     camera.updateProjectionMatrix();
   }
   window.addEventListener('resize', resize);
+  new ResizeObserver(resize).observe(container); // the stage area changes when the speech dock opens or closes
   resize();
 
   return {

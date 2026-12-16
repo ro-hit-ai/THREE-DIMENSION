@@ -25,8 +25,10 @@ SIDE_FACTOR = 2.9  # crop side / distance between the eyes (a face is about 2.3 
 EYE_FRAC = 0.42  # eyes sit this far down the crop
 # Face-shaped (elliptical) feather, in fractions of the texture side. Narrower than the crop so the photo's background
 # beside the cheeks and jaw has faded out completely before the face outline; the avatar's skin tone shows there instead.
-ELLIPSE = (0.5, 0.49, 0.40, 0.49)  # centre x, centre y, half width, half height
-FEATHER = (0.72, 1.0)  # alpha is 1 inside 72% of the ellipse radius and falls smoothly to 0 at the ellipse itself
+# The top is deliberately low (about 0.8 eye distances above the eyes): the photo's hair and hairline stay out of the
+# patch, and the avatar's own skin and hair show above it. The wide, soft feather hides the outline of the patch.
+ELLIPSE = (0.5, 0.575, 0.385, 0.43)  # centre x, centre y, half width, half height
+FEATHER = (0.62, 1.0)  # alpha is 1 inside 62% of the ellipse radius and falls smoothly to 0 at the ellipse itself
 LANDMARKS = ("right_eye", "left_eye", "nose", "mouth_right", "mouth_left")
 
 
@@ -38,6 +40,8 @@ class TextureError(ValueError):
 class FaceTexture:
     rgba: np.ndarray  # (size, size, 4) uint8, BGRA, straight (not premultiplied) alpha
     landmarks: dict[str, tuple[float, float]]  # fractions of the texture size, plus "mouth" (centre of the mouth corners)
+    skin_median: str  # "#rrggbb": median colour of the plain skin of the texture (no eyes, brows or mouth)
+    skin_cheek_mean: str  # "#rrggbb": plain mean of the three small sample boxes the avatar's skin tone is measured from
     rotation_deg: float  # how far the photo was rotated to level the eyes
     crop_side_px: int  # side of the crop in (rotated) photo pixels
     notes: list[str] = field(default_factory=list)
@@ -46,6 +50,8 @@ class FaceTexture:
         return {
             "size": int(self.rgba.shape[0]),
             "landmarks": {k: [round(v[0], 5), round(v[1], 5)] for k, v in self.landmarks.items()},
+            "skin_median": self.skin_median,
+            "skin_cheek_mean": self.skin_cheek_mean,
             "rotation_deg": round(self.rotation_deg, 3),
             "crop_side_px": self.crop_side_px,
             "notes": self.notes,
@@ -89,12 +95,53 @@ def crop_square(mid, eye_dist: float, width: int, height: int) -> tuple[float, f
 
 
 def feather_alpha(size: int, start: float = FEATHER[0], end: float = FEATHER[1], ellipse=ELLIPSE) -> np.ndarray:
-    """(size, size) float32 in 0..1: 1 inside `start` x the ellipse, smoothstep down to 0 at `end` x the ellipse."""
+    """(size, size) float32 in 0..1: 1 inside `start` x the ellipse, smootherstep down to 0 at `end` x the ellipse."""
     cx, cy, rx, ry = ellipse
     c = (np.arange(size, dtype=np.float32) + 0.5) / size
     d = np.sqrt(((c[None, :] - cx) / rx) ** 2 + ((c[:, None] - cy) / ry) ** 2)
     t = np.clip((end - d) / (end - start), 0.0, 1.0)
-    return t * t * (3 - 2 * t)
+    return t * t * t * (t * (6 * t - 15) + 10)  # smootherstep: no visible kink where the fade starts or ends
+
+
+def _hex_from_bgr(bgr) -> str:
+    b, g, r = (int(round(float(v))) for v in bgr)
+    return f"#{r:02x}{g:02x}{b:02x}"
+
+
+def skin_colours(colour: np.ndarray, feather: np.ndarray, frac: dict[str, tuple[float, float]]) -> tuple[str, str]:
+    """(median of the plain skin, mean of the three analysis sample boxes) of a BGR texture, as hex.
+
+    The median covers the whole opaque face except eyes, brows, nose bridge and mouth. It is the colour the patch looks
+    like as a whole, and what the "match patch to skin" correction compares against the avatar's skin tone."""
+    size = colour.shape[0]
+    e = (frac["left_eye"][0] - frac["right_eye"][0]) * size  # eye distance in texture pixels
+    yy, xx = np.mgrid[0:size, 0:size].astype(np.float32) + 0.5
+    mask = feather > 0.99
+    for k in ("right_eye", "left_eye"):  # eye + brow band
+        cx, cy = frac[k][0] * size, frac[k][1] * size
+        mask &= ~((np.abs(xx - cx) < 0.42 * e) & (yy > cy - 0.5 * e) & (yy < cy + 0.22 * e))
+    mx, my = frac["mouth"][0] * size, frac["mouth"][1] * size
+    mask &= ~((np.abs(xx - mx) < 0.6 * e) & (np.abs(yy - my) < 0.25 * e))
+    nx, ny = frac["nose"][0] * size, frac["nose"][1] * size
+    mask &= ~((np.abs(xx - nx) < 0.2 * e) & (np.abs(yy - ny) < 0.3 * e))
+    if mask.sum() < 200:
+        mask = feather > 0.99
+    median = np.median(colour[mask], axis=0)
+    # the three boxes the skin tone is measured from (same places as analysis.py: both cheeks, forehead)
+    rx, ry = frac["right_eye"][0] * size, frac["right_eye"][1] * size
+    lx, ly = frac["left_eye"][0] * size, frac["left_eye"][1] * size
+    mrx, mry = frac["mouth_right"][0] * size, frac["mouth_right"][1] * size
+    mlx, mly = frac["mouth_left"][0] * size, frac["mouth_left"][1] * size
+    boxes = [((rx + mrx) / 2 - 0.10 * e, (ry + mry) / 2), ((lx + mlx) / 2 + 0.10 * e, (ly + mly) / 2),
+             ((rx + lx) / 2, (ry + ly) / 2 - 0.75 * e)]
+    r = 0.13 * e
+    px = []
+    for cx, cy in boxes:
+        x0, x1, y0, y1 = int(max(0, cx - r)), int(min(size, cx + r)), int(max(0, cy - r)), int(min(size, cy + r))
+        if x1 > x0 and y1 > y0:
+            px.append(colour[y0:y1, x0:x1].reshape(-1, 3))
+    mean = np.concatenate(px).mean(axis=0) if px else median
+    return _hex_from_bgr(median), _hex_from_bgr(mean)
 
 
 # ---------- main entry ----------
@@ -134,7 +181,9 @@ def build_face_texture(image: np.ndarray, face: Face, size: int = 512) -> FaceTe
     rgba = np.dstack([colour, np.round(alpha * 255).astype(np.uint8)])
     frac = {k: ((p[0] - left) / side, (p[1] - top) / side) for k, p in rot.items()}
     frac["mouth"] = ((frac["mouth_right"][0] + frac["mouth_left"][0]) / 2, (frac["mouth_right"][1] + frac["mouth_left"][1]) / 2)
-    return FaceTexture(rgba=rgba, landmarks=frac, rotation_deg=angle, crop_side_px=side, notes=notes)
+    skin_median, skin_cheek_mean = skin_colours(colour, feather, frac)
+    return FaceTexture(rgba=rgba, landmarks=frac, skin_median=skin_median, skin_cheek_mean=skin_cheek_mean,
+                       rotation_deg=angle, crop_side_px=side, notes=notes)
 
 
 def encode_png(rgba: np.ndarray) -> bytes:

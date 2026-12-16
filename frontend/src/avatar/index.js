@@ -12,6 +12,7 @@
 //   avatar.setSpeaking(on)                 // talking: small head movement (eased in/out)
 //   avatar.setMouth({open, widthFactor, shape})  // 0..1 mouth opening from the audio; the face follows (styled rigs)
 //   avatar.play(name, {strength, quiet})   // talking beats: 'beat_r' | 'beat_l' | 'beat_both'; quiet = never interrupt
+//   avatar.setPhotoMatch(0..1)             // styled rigs: how far the photo's skin colour is moved to the body skin tone
 //   avatar.kind                            // 'mannequin' | 'styled'
 //
 // To swap the stand-in for a photo-based avatar, return the same shape from another
@@ -119,6 +120,7 @@ export function createAvatar(rig = buildRig()) {
     kind: rig.applySpec ? 'styled' : 'mannequin',
     applySpec(spec) { rig.applySpec?.(spec); },
     setPhotoFace(opts) { rig.setPhotoFace?.(opts); },
+    setPhotoMatch(strength) { rig.setPhotoMatch?.(strength); },
     setSpeaking(on) { talk.target = on ? 1 : 0; },
     setMouth(m) { talk.mouth = { open: m.open ?? 0, widthFactor: m.widthFactor ?? 1, shape: m.shape ?? 0 }; },
     get isPlaying() { return layers.some((l) => !l.quiet); },

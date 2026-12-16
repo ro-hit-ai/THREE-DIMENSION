@@ -31,9 +31,13 @@
         <button id="kind-styled" type="button" aria-pressed="false">Stylised</button>
       </div>
       <button id="photo-face" type="button" aria-pressed="false" disabled>Photo face: off</button>
+      <label id="photo-match-row" class="spec-row" hidden>
+        <span>Match patch to skin</span><input id="photo-match" type="range" min="0" max="1" step="0.05" value="0.9" /><output id="photo-match-out">0.90</output>
+      </label>
       <p id="photo-face-hint" class="hint">Build an avatar from a photo to use your face on the character.</p>
       <div id="spec-controls"></div>
       <p id="spec-status" role="status" aria-live="polite"></p>
+      <p id="spec-measure" class="hint" hidden></p>
       <ul id="spec-notes"></ul>
       <button id="spec-reset" type="button" hidden>Reset to values from the photo</button>
     </aside>
@@ -62,16 +66,21 @@
       </div>
     </aside>
 
-    <aside id="speech-panel" aria-label="Speech">
-      <h2>Speak</h2>
-      <textarea id="speech-text" rows="3" maxlength="1000" aria-label="Text to speak"
-        placeholder="Type something for the avatar to say. Use *stars* around a word to stress it.">Hello! I am your avatar. Nice to meet you, and welcome to the studio.</textarea>
-      <div class="row">
-        <button id="speech-speak" type="button">Speak</button>
-        <button id="speech-stop" type="button" disabled>Stop</button>
-        <label id="speech-voice-row" hidden>Voice <select id="speech-voice"></select></label>
+    <aside id="speech-panel" aria-label="Speech" data-collapsed="false">
+      <div id="speech-head">
+        <h2>Speak</h2>
+        <p id="speech-status" role="status" aria-live="polite"></p>
+        <button id="speech-toggle" type="button" aria-expanded="true" aria-controls="speech-body">Hide</button>
       </div>
-      <p id="speech-status" role="status" aria-live="polite"></p>
+      <div id="speech-body">
+        <textarea id="speech-text" rows="2" maxlength="1000" aria-label="Text to speak"
+          placeholder="Type something for the avatar to say. Use *stars* around a word to stress it.">Hello! I am your avatar. Nice to meet you, and welcome to the studio.</textarea>
+        <div class="speech-controls">
+          <button id="speech-speak" type="button">Speak</button>
+          <button id="speech-stop" type="button" disabled>Stop</button>
+          <label id="speech-voice-row" hidden>Voice <select id="speech-voice"></select></label>
+        </div>
+      </div>
     </aside>
 
     <script type="module" src="/src/main.js"></script>

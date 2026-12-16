@@ -69,6 +69,7 @@ function fakeCanvas() {
     get(t, k) {
       if (k === 'calls') return calls;
       if (k === 'createLinearGradient') return () => grad;
+      if (k === 'createImageData') return (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) });
       if (k === 'getImageData') return (x, y, w, h) => { const d = new Uint8ClampedArray(w * h * 4); for (let i = 0; i < w * h; i++) d.set([210, 160, 140, 255], i * 4); return { data: d }; };
       if (typeof k === 'string' && !(k in t)) return (...a) => { calls.push(k); };
       return t[k];
@@ -186,4 +187,43 @@ test('speaking moves the head a little and stops again', () => {
   run(3);
   const after = run(3);
   assert.ok(Math.abs(after - quiet) < 0.02, 'idle again');
+});
+
+// ---------- match patch to skin ----------
+import { applyGains, colorGains, hexToRgb } from '../src/avatar/faceCanvas.js';
+
+test('colorGains: strength 0 leaves the photo alone, 1 moves the median exactly onto the target, in between is in between', () => {
+  const src = [150, 100, 80], target = [200, 150, 120];
+  assert.deepEqual(colorGains(src, target, 0), [1, 1, 1]);
+  const full = colorGains(src, target, 1);
+  full.forEach((g, i) => near(src[i] * g, target[i], 1e-9));
+  const half = colorGains(src, target, 0.5);
+  half.forEach((g, i) => near(src[i] * g, (src[i] + target[i]) / 2, 1e-9));
+  assert.deepEqual(colorGains(null, target, 1), [1, 1, 1], 'no measurement, no correction');
+  assert.ok(colorGains([10, 10, 10], [250, 250, 250], 1).every((g) => g <= 1.7), 'gains are limited');
+  assert.ok(colorGains([250, 250, 250], [10, 10, 10], 1).every((g) => g >= 0.6));
+});
+
+test('a brownish, darker photo is pulled toward a lighter, more neutral skin tone (brightness and tint)', () => {
+  const photoMedian = hexToRgb('#b07a5a'), body = hexToRgb('#d9a984');
+  const g = colorGains(photoMedian, body, 1);
+  const px = new Uint8ClampedArray([176, 122, 90, 255, 20, 20, 20, 128]);
+  applyGains(px, g);
+  assert.deepEqual([...px.slice(0, 3)], body, 'the median colour lands on the body skin');
+  assert.equal(px[3], 255, 'alpha untouched'); assert.equal(px[7], 128);
+  assert.ok(g[2] > g[0], 'the blue channel is lifted most: less brown');
+});
+
+test('the patch colour correction follows the strength slider and the skin tone', () => {
+  const tex = { image: { width: 512, height: 512 }, colorSpace: 'srgb', anisotropy: 1, dispose() {} };
+  const rig = buildStyledRig({ ...DEFAULT_SPEC, skin_tone: '#d9a984' });
+  rig.setPhotoFace({ texture: tex, landmarks: LM, makeCanvas: fakeCanvas, skinMedian: '#8a5a40', match: 1 });
+  const g1 = [...rig.faceCanvas.gains];
+  assert.ok(g1.every((g) => g > 1), 'brightened');
+  rig.setPhotoMatch(0);
+  assert.deepEqual(rig.faceCanvas.gains, [1, 1, 1]);
+  rig.setPhotoMatch(0.5);
+  near(rig.faceCanvas.gains[0], (1 + g1[0]) / 2, 1e-9);
+  rig.applySpec({ ...DEFAULT_SPEC, skin_tone: '#8a5a40' }); // body skin now equals the photo: nothing to correct
+  near(rig.faceCanvas.gains[0], 1, 1e-6);
 });

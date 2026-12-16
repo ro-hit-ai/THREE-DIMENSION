@@ -217,3 +217,30 @@ def test_old_database_gets_the_texture_column(tmp_path):
     con.commit(); con.close()
     with db.connect(tmp_path) as c:
         assert "texture" in {r[1] for r in c.execute("PRAGMA table_info(avatars)")}
+
+
+# ---------- skin colours and the forehead ----------
+
+def test_texture_reports_the_plain_skin_colour_and_ignores_eyes_brows_and_mouth():
+    from app.texture import skin_colours
+    size = 512
+    colour = np.full((size, size, 3), (110, 150, 200), np.uint8)  # BGR for #c8966e
+    tex_probe = build_face_texture(np.full((640, 640, 3), (110, 150, 200), np.uint8), good_face())
+    fx = lambda k: (tex_probe.landmarks[k][0] * size, tex_probe.landmarks[k][1] * size)
+    for k in ("right_eye", "left_eye", "mouth"):  # dark features
+        x, y = map(int, fx(k))
+        colour[y - 20:y + 20, x - 40:x + 40] = (20, 20, 20)
+    median, cheek_mean = skin_colours(colour, feather_alpha(size), tex_probe.landmarks)
+    assert median == "#c8966e", median
+    assert cheek_mean != "#000000"
+    assert tex_probe.skin_median == "#c8966e" and tex_probe.info()["skin_median"] == "#c8966e"
+
+
+def test_the_top_of_the_patch_is_transparent_so_photo_hair_stays_out():
+    tex = build_face_texture(arr(), good_face())
+    a = tex.rgba[:, :, 3]
+    eye_y = int(tex.landmarks["right_eye"][1] * 512)
+    e = (tex.landmarks["left_eye"][0] - tex.landmarks["right_eye"][0]) * 512
+    assert a[max(0, int(eye_y - 1.1 * e)), 256] < 40, "well above the brows nothing of the photo shows"
+    assert a[int(eye_y - 0.3 * e), 256] == 255, "the brow area is fully opaque"
+    assert 0 < a[int(eye_y - 0.62 * e), 256] < 255, "and fades in between"

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 import shutil
 import uuid
@@ -25,6 +26,7 @@ from .texture import TextureError, build_face_texture, encode_png
 from .spec import AvatarSpec, spec_from_analysis
 from .imaging import UploadError, load_and_clean
 
+log = logging.getLogger("avatar-studio")
 router = APIRouter(prefix="/api/avatars", tags=["avatars"])
 
 ID_RE = re.compile(r"^[0-9a-f]{32}$")
@@ -181,11 +183,12 @@ class SpecResponse(BaseModel):
     spec: AvatarSpec
     source: str  # "photo" (measured from the photo) or "edited" (changed by the user)
     notes: list[str]
+    measurements: dict = {}  # raw numbers behind the proportions (only when measured from the photo)
 
 
-def _save_spec(s: Settings, avatar_id: str, spec: AvatarSpec, source: str, notes: list[str]) -> SpecResponse:
-    resp = SpecResponse(avatar_id=avatar_id, spec=spec, source=source, notes=notes)
-    payload = json.dumps({"spec": spec.model_dump(), "source": source, "notes": notes})
+def _save_spec(s: Settings, avatar_id: str, spec: AvatarSpec, source: str, notes: list[str], measurements: dict | None = None) -> SpecResponse:
+    resp = SpecResponse(avatar_id=avatar_id, spec=spec, source=source, notes=notes, measurements=measurements or {})
+    payload = json.dumps({"spec": spec.model_dump(), "source": source, "notes": notes, "measurements": measurements or {}})
     with db.connect(s.storage_dir) as con:
         con.execute("UPDATE avatars SET spec = ? WHERE id = ?", (payload, avatar_id))
     return resp
@@ -222,7 +225,8 @@ def build_spec(avatar_id: str, s: Settings = Depends(get_settings)):
     except AnalysisError as e:
         return _error(422, "analysis_failed", str(e))
     spec, notes = spec_from_analysis(analysis)
-    return _save_spec(s, avatar_id, spec, "photo", notes)
+    log.info("measured proportions for %s: %s -> spec face_ratio %s", avatar_id, analysis.measurements, spec.face_ratio)  # numbers only
+    return _save_spec(s, avatar_id, spec, "photo", notes, analysis.measurements)
 
 
 @router.get("/{avatar_id}/spec", response_model=SpecResponse)
@@ -250,6 +254,8 @@ class TextureResponse(BaseModel):
     url: str
     size: int
     landmarks: dict[str, list[float]]  # fractions of the texture size: right_eye, left_eye, nose, mouth_right, mouth_left, mouth
+    skin_median: str  # median colour of the plain skin in the texture
+    skin_cheek_mean: str  # mean of the three small boxes the avatar's skin tone is measured from
     rotation_deg: float
     crop_side_px: int
     notes: list[str]

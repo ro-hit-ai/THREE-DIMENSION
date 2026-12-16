@@ -55,9 +55,10 @@ def test_build_spec_from_photo_then_get(client, avatar):
     assert body["avatar_id"] == avatar and body["source"] == "photo"
     assert close(body["spec"]["skin_tone"], SKIN), body["spec"]["skin_tone"]
     assert close(body["spec"]["hair_color"], HAIR), body["spec"]["hair_color"]
-    assert body["spec"]["face_ratio"] == pytest.approx(0.8, abs=0.001)
-    assert body["spec"]["eye_spacing"] == pytest.approx(0.417, abs=0.001)
-    assert body["spec"]["mouth_width"] == pytest.approx(0.333, abs=0.001)
+    assert body["spec"]["face_ratio"] == pytest.approx(0.78, abs=0.002)
+    assert body["spec"]["eye_spacing"] == pytest.approx(0.405, abs=0.002)
+    assert body["spec"]["mouth_width"] == pytest.approx(0.324, abs=0.002)
+    assert body["measurements"]["landmark_ratio"] > 0 and body["measurements"]["box_ratio"] == pytest.approx(0.8, abs=0.001)
     assert body["spec"]["hair_style"] == "short"
     again = client.get(f"/api/avatars/{avatar}/spec")
     assert again.status_code == 200 and again.json() == body

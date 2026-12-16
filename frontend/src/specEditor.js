@@ -5,7 +5,7 @@ const COLORS = [
   ['skin_tone', 'Skin'], ['hair_color', 'Hair'], ['shirt_color', 'T-shirt'], ['trouser_color', 'Trousers'],
 ];
 
-export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPhotoFace }) {
+export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPhotoFace, onPhotoMatch = () => {} }) {
   const $ = (s) => root.querySelector(s);
   const controls = $('#spec-controls');
   const btnMan = $('#kind-mannequin');
@@ -15,6 +15,9 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
   const resetBtn = $('#spec-reset');
   const photoBtn = $('#photo-face');
   const photoHint = $('#photo-face-hint');
+  const matchRow = $('#photo-match-row'), matchInput = $('#photo-match'), matchOut = $('#photo-match-out');
+  const measure = $('#spec-measure');
+  matchInput.addEventListener('input', () => { matchOut.textContent = Number(matchInput.value).toFixed(2); onPhotoMatch(Number(matchInput.value)); });
   let photoAvailable = false;
   let spec = { ...DEFAULT_SPEC };
   const inputs = {};
@@ -91,11 +94,22 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
     getSpec: () => spec,
     setStatus(text, kind = '') { status.textContent = text; status.dataset.kind = kind; },
     setNotes(list) { notes.replaceChildren(...list.map((t) => Object.assign(document.createElement('li'), { textContent: t }))); },
+    /** The raw numbers behind the proportions (from the backend), shown small for debugging. */
+    setMeasurements(m) {
+      measure.hidden = !m || !Object.keys(m).length;
+      if (measure.hidden) return;
+      measure.textContent = `Measured: face width/height ${m.face_ratio_raw} (from landmarks; the detector box alone gave ${m.box_ratio}), `
+        + `eyes ${m.eye_distance_px}px apart, eyes to mouth ${m.eye_to_mouth_px}px.`;
+    },
+    getMatch: () => Number(matchInput.value),
+    setMatch(v) { matchInput.value = v; matchOut.textContent = Number(v).toFixed(2); },
+    showMatch(on) { matchRow.hidden = !on; },
     showReset(on) { resetBtn.hidden = !on; },
     /** `available`: a face texture exists for the linked photo. `on`: the toggle state. `hint`: optional text. */
     setPhotoFace(available, on, hint) {
       photoAvailable = available;
       renderPhotoBtn(available && on);
+      matchRow.hidden = !(available && on);
       photoHint.textContent = hint ?? (available ? 'Projects your photo onto the front of the head. Sides and back stay skin and hair colour.'
         : 'Build an avatar from a photo to use your face on the character.');
     },

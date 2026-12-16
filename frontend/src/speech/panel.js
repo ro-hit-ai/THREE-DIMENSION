@@ -7,6 +7,17 @@ export function initSpeechPanel(root, { getAvatar, getAvatarId }) {
   const $ = (sel) => root.querySelector(sel);
   const text = $('#speech-text'), speak = $('#speech-speak'), stop = $('#speech-stop'), status = $('#speech-status');
   const voiceRow = $('#speech-voice-row'), voice = $('#speech-voice');
+  const panel = root, toggle = $('#speech-toggle');
+  // The dock reserves its height below the stage (CSS variable), so the 3D view never sits behind it.
+  const syncDock = () => document.documentElement.style.setProperty('--dock-h', `${panel.offsetHeight}px`);
+  new ResizeObserver(syncDock).observe(panel);
+  toggle.addEventListener('click', () => {
+    const collapsed = panel.dataset.collapsed !== 'true';
+    panel.dataset.collapsed = String(collapsed);
+    toggle.setAttribute('aria-expanded', String(!collapsed));
+    toggle.textContent = collapsed ? 'Show' : 'Hide';
+  });
+  syncDock();
   let current = null; // { id, audio, sync }
   let beatCount = 0;
   let busy = false;

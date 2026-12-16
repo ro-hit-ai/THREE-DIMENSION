@@ -23,10 +23,20 @@ class AnalysisError(ValueError):
 class Analysis:
     skin_hex: str
     hair_hex: str | None
-    face_ratio: float  # box width / box height (the detector box is approximate)
-    eye_spacing: float  # distance between the eyes / box width
-    mouth_width: float  # distance between the mouth corners / box width
+    face_ratio: float  # estimated head width / head height, calibrated so an average face is about 0.82 (see FACE_RATIO_CAL)
+    eye_spacing: float  # distance between the eyes / estimated head width
+    mouth_width: float  # distance between the mouth corners / estimated head width
     notes: list[str] = field(default_factory=list)
+    measurements: dict = field(default_factory=dict)  # raw numbers behind the proportions, for debugging
+
+
+# Head proportions come from the landmarks, because the detector box is tight (roughly brow to chin, cheek to cheek)
+# and its aspect ratio says little about the head. Typical human proportions in units of the eye distance e and the
+# distance v from the eye line to the mouth (v is about 1.06 e):
+FACE_WIDTH_PER_EYE = 2.25  # head width ~ 2.25 e
+BOX_WIDTH_GROW = 1.12  # the tight box is about 12% narrower than the head
+HEAD_HEIGHT_PER_V = 3.3  # crown to chin ~ 3.3 v
+FACE_RATIO_CAL = 1.25  # an average face (width/height about 0.66) maps to the avatar's default 0.82
 
 
 # ---------- colour helpers ----------
@@ -132,15 +142,30 @@ def analyze_face(image: np.ndarray, face: Face) -> Analysis:
         else:
             hair_hex = lab_to_hex(hair_lab)
 
-    # --- proportions (relative to the detector box width / height) ---
+    # --- proportions: head width and height estimated from the landmarks (the box only contributes to the width) ---
     bx, by, bw, bh = face.box
     if bw <= 0 or bh <= 0:
         raise AnalysisError("The face box is empty.")
+    mouth_c = (mr + ml) / 2
+    v = float(np.dot(mid - mouth_c, up))  # eye line to mouth, along the face's own vertical (positive when upright)
+    if v < 0.2 * e:
+        raise AnalysisError("The mouth is not below the eyes, so the face cannot be measured.")
+    width = 0.5 * FACE_WIDTH_PER_EYE * e + 0.5 * BOX_WIDTH_GROW * bw
+    height = HEAD_HEIGHT_PER_V * v
+    raw_ratio = width / height
+    measurements = {
+        "box_ratio": round(bw / bh, 3),  # the old measure: detector box width / height
+        "landmark_ratio": round(raw_ratio, 3),  # estimated head width / height before calibration
+        "face_ratio_raw": round(FACE_RATIO_CAL * raw_ratio, 3),  # what goes into the spec, before clamping to its range
+        "eye_distance_px": round(e, 1), "eye_to_mouth_px": round(v, 1), "head_width_px": round(width, 1),
+        "head_height_px": round(height, 1), "box_width_px": round(bw, 1), "box_height_px": round(bh, 1),
+    }
     return Analysis(
         skin_hex=lab_to_hex(skin_lab),
         hair_hex=hair_hex,
-        face_ratio=bw / bh,
-        eye_spacing=e / bw,
-        mouth_width=float(np.linalg.norm(ml - mr)) / bw,
+        face_ratio=FACE_RATIO_CAL * raw_ratio,
+        eye_spacing=e / width,
+        mouth_width=float(np.linalg.norm(ml - mr)) / width,
         notes=notes,
+        measurements=measurements,
     )

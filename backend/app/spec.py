@@ -12,13 +12,13 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from .analysis import Analysis
 
-HAIR_STYLES = ("short", "buzz", "long", "bun", "bald")
-HairStyle = Literal["short", "buzz", "long", "bun", "bald"]
+HAIR_STYLES = ("short", "buzz", "long", "bun", "bald", "wavy", "quiff")
+HairStyle = Literal["short", "buzz", "long", "bun", "bald", "wavy", "quiff"]
 
 _HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 RANGES = {
-    "face_ratio": (0.70, 1.00),  # head width / head height
+    "face_ratio": (0.60, 1.10),  # head width / head height
     "eye_spacing": (0.30, 0.60),  # distance between the eyes / head width
     "mouth_width": (0.25, 0.60),  # mouth width / head width
     "build": (0.85, 1.15),  # body thickness multiplier

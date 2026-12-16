@@ -1,10 +1,10 @@
 // AvatarSpec on the client: defaults, ranges and the pure mapping from spec to colours and proportions.
 // Ranges and defaults mirror backend/app/spec.py - keep them in sync.
 
-export const HAIR_STYLES = ['short', 'buzz', 'long', 'bun', 'bald'];
+export const HAIR_STYLES = ['short', 'buzz', 'long', 'bun', 'bald', 'wavy', 'quiff'];
 
 export const SPEC_RANGES = {
-  face_ratio: { min: 0.7, max: 1.0, step: 0.01, label: 'Face width' },
+  face_ratio: { min: 0.6, max: 1.1, step: 0.01, label: 'Face width' },
   eye_spacing: { min: 0.3, max: 0.6, step: 0.01, label: 'Eye spacing' },
   mouth_width: { min: 0.25, max: 0.6, step: 0.01, label: 'Mouth width' },
   build: { min: 0.85, max: 1.15, step: 0.01, label: 'Build' },
