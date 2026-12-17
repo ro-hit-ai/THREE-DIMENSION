@@ -189,11 +189,12 @@ const fragmentShader = /* glsl */`
       // shade or a sunlit cheek does not end in a lighter or darker band; the detail (brows, lashes, beard, pores) stays. Centre of the face: untouched.
       vec3 wide = max(texture2D(photo, vec2(vPhoto.x, 1.0 - vPhoto.y), 5.0).rgb, vec3(0.02));
       float nearEnd = max(smoothstep(0.55, 0.97, vEdge), max(smoothstep(1.2, 1.85, at.y), 1.0 - smoothstep(back, back + 0.07, vDepth)));
+      nearEnd = max(nearEnd, smoothstep(chin - 0.55, chin - 0.05, downPhoto)); // the shadow and stubble on the jaw line fade to the neck's tone as the photo ends
       p.rgb *= mix(vec3(1.0), clamp(base / (wide * gain), vec3(0.55), vec3(1.8)), nearEnd);
       // where the sharp photo ends, carry on with its own blurred colour instead of the flat skin tone: a forehead in shade or a
       // sunlit cheek then fades into the same tone, not into a lighter or darker band (only from skin-like pixels, never hair or background)
       float skinLike = smoothstep(0.5, 0.8, blurLight) * (1.0 - smoothstep(1.6, 2.2, blurLight)) * warm;
-      float reach = smoothstep(0.0, 0.03, vDepth) * smoothstep(0.0, 0.4, facing) * (1.0 - smoothstep(top - 0.1, top + 0.1, -at.y));
+      float reach = smoothstep(0.0, 0.03, vDepth) * smoothstep(0.0, 0.4, facing) * (1.0 - smoothstep(top - 0.1, top + 0.1, -at.y)) * (1.0 - smoothstep(1.3, 1.6, at.y)); // not under the jaw: a blurred beard there only makes a dark band
       base = mix(base, b * gain, reach * skinLike * (1.0 - cover) * 0.9);
       base = mix(base, p.rgb * gain, cover);
       shown = cover;
@@ -326,11 +327,12 @@ const MOUTH_GLSL = /* glsl */`
   sampledDiffuseColor.rgb = mix(sampledDiffuseColor.rgb, cavity, cavityMask);
   diffuseColor *= sampledDiffuseColor;`;
 
+const UNDER_LIGHT = 0.4; // extra light on down-facing head surfaces (the jaw's underside), as a share of its colour
 function addEyes(material, painter, eyes) {
   material.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, eyes, { closedMap: { value: painter.closed } });
-    s.vertexShader = `attribute vec2 photoUv; varying vec2 vPhotoUv;\n${s.vertexShader}`.replace('#include <uv_vertex>', '#include <uv_vertex>\n vPhotoUv = photoUv;');
-    s.fragmentShader = `uniform sampler2D closedMap, eyePhoto; uniform vec3 eyeGain, uvToPx, uvToPy; uniform vec2 mouthM, uvOff, lips; uniform float eyesOn, shut, blink, mouthOn, mouthOpen, mouthW; varying vec2 vPhotoUv;\n${s.fragmentShader}`.replace('#include <map_fragment>', `${MOUTH_GLSL}
+    s.vertexShader = `attribute vec2 photoUv; varying vec2 vPhotoUv; varying float vUnder, vLocalY;\n${s.vertexShader}`.replace('#include <uv_vertex>', '#include <uv_vertex>\n vPhotoUv = photoUv;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vUnder = -objectNormal.y; vLocalY = transformed.y;');
+    s.fragmentShader = `uniform sampler2D closedMap, eyePhoto; uniform vec3 eyeGain, uvToPx, uvToPy; uniform vec2 mouthM, uvOff, lips; uniform float eyesOn, shut, blink, mouthOn, mouthOpen, mouthW; varying vec2 vPhotoUv; varying float vUnder, vLocalY; uniform float underY;\n${s.fragmentShader}`.replace('#include <map_fragment>', `${MOUTH_GLSL}
       if (eyesOn > 0.5) {
         if (vMapUv.x > 0.19 && vMapUv.x < 0.36 && vMapUv.y < 0.17) { // the eyeball's place in the texture
           diffuseColor.rgb = clamp(texture2D(eyePhoto, vec2(vPhotoUv.x, 1.0 - vPhotoUv.y)).rgb * eyeGain, 0.0, 1.0);
@@ -342,7 +344,9 @@ function addEyes(material, painter, eyes) {
         }
       }`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       // a photo brings its own shadows; lit like plain skin it gets them twice and turns muddy
-      if (eyesOn > 0.5) totalEmissiveRadiance += diffuseColor.rgb * sampledDiffuseColor.a * ${PHOTO_LIGHT.toFixed(2)};`);
+      if (eyesOn > 0.5) totalEmissiveRadiance += diffuseColor.rgb * sampledDiffuseColor.a * ${PHOTO_LIGHT.toFixed(2)};
+      // the underside of the jaw faces down and the lights are above: it came out darker than the neck right below it
+      totalEmissiveRadiance += diffuseColor.rgb * ${UNDER_LIGHT.toFixed(2)} * smoothstep(0.2, 0.8, vUnder) * (1.0 - smoothstep(underY - 0.012, underY + 0.012, vLocalY));`);
   };
 }
 
@@ -358,7 +362,7 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
   if (follow.missing.length) throw new Error(`The body is missing bones: ${follow.missing.join(', ')}`);
 
   const eyes = { eyePhoto: { value: null }, eyeGain: { value: new THREE.Vector3(1, 1, 1) }, eyesOn: { value: 0 }, shut: { value: 0 }, blink: { value: 0 },
-    mouthOn: { value: 0 }, mouthOpen: { value: 0 }, mouthM: { value: new THREE.Vector2() }, mouthW: { value: 0.3 }, uvToPx: { value: new THREE.Vector3() }, uvToPy: { value: new THREE.Vector3() }, uvOff: { value: new THREE.Vector2() }, lips: { value: new THREE.Vector2(0.16, 0.2) } };
+    underY: { value: FACE_POINTS.left_eye[1] - 0.8 * 2 * FACE_POINTS.left_eye[0] }, mouthOn: { value: 0 }, mouthOpen: { value: 0 }, mouthM: { value: new THREE.Vector2() }, mouthW: { value: 0.3 }, uvToPx: { value: new THREE.Vector3() }, uvToPy: { value: new THREE.Vector3() }, uvOff: { value: new THREE.Vector2() }, lips: { value: new THREE.Vector2(0.16, 0.2) } };
   const shippedHead = head.geometry.attributes.position.array.slice();
   addShapeMorphs(head, THREE);
   addShapeMorphs(hair, THREE, ['shape_width']);
