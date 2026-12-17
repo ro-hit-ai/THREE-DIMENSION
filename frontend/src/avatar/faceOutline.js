@@ -60,11 +60,15 @@ export function measureOutline(px, size, { right_eye: re, left_eye: le }, skin) 
     return t;
   };
 
+  // A well lit forehead is paler and less saturated than the cheeks and no longer passes for "warm": it must not be taken for the wall or for hair.
+  // Pale pixels count as skin when they are bright and not clearly less warm than the skin; anything dark stays hair.
+  const warmth = (p) => (p[0] - p[2]) / Math.max(p[0] + p[1] + p[2], 1), wSkin = Math.max(warmth(skin), 0.02);
+  const skinish = (q) => isWarm(...q) || (light(q) >= 0.75 && light(q) < 1.8 && warmth(q) > Math.max(0.3 * wSkin, 0.025) && warmth(q) < 1.6 * wSkin);
   let hairline = 1.15; // nothing dark up to the top of the crop
   for (let y = 0.55, miss = 0; y < 1.15; y += 0.02) {
     const p = [-0.2, -0.1, 0, 0.1, 0.2].map((x) => at(x, -y));
     if (p.includes(null)) { hairline = y; break; }
-    miss = p.filter((q) => light(q) < 0.5 || !isWarm(...q)).length >= 3 ? miss + 1 : 0;
+    miss = p.filter((q) => light(q) < 0.5 || !skinish(q)).length >= 3 ? miss + 1 : 0;
     if (miss === 3) { hairline = y - 0.04; break; }
   }
   const l = side(-1), r = side(1);

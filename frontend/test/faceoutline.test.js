@@ -44,3 +44,14 @@ test('the edge of the model looks up the inside edge of the face, never the wall
 test('a low fringe is not drawn out into streaks: the photo stops earlier instead', () => {
   assert.ok(fitOutline(warp, { ...AVERAGE_OUTLINE, hairline: 0.6 }, EYES, LM).top < 0.8);
 });
+
+test('a pale, well lit forehead is skin, not the end of the face (the hairline is found above it)', () => {
+  const SKIN2 = [205, 165, 140], PALE = [238, 224, 206]; // PALE: brighter and less saturated than the skin, not "warm" by the cheeks' standard
+  const px = new Uint8ClampedArray(N * N * 4), e = 0.345 * N, cy = 0.42 * N;
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+    const y = (r - cy) / e, x = (c - N / 2) / e;
+    const col = Math.abs(x) > modelHalfWidth(y) ? [245, 245, 240] : y < -0.9 ? [25, 20, 18] : y < -0.2 ? PALE : SKIN2;
+    px.set([...col, 255], 4 * (r * N + c));
+  }
+  assert.ok(Math.abs(measureOutline(px, N, LM, SKIN2).hairline - 0.9) < 0.06);
+});
