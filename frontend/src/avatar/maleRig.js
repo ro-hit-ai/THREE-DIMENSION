@@ -37,6 +37,7 @@ const FACE_BOX = { u0: 0.2, u1: 0.8, v0: 0.3, v1: 0.95 }; // the front of the fa
 const EYES_BETWEEN = FACE_POINTS.left_eye[0] * 2, EYE_Y = FACE_POINTS.left_eye[1];
 const HAIR_DARK = [0.1, 0.28]; // photo brightness (share of the skin's, linear light) from which a dark pixel above the eyes is hair and from which it is skin
 const PHOTO_LIGHT = 0.1; // share of the photo that shows without scene light (0.3 made the face paler than the neck next to it)
+const EYE_LIGHT = 0.2, EYE_CONTRAST = 1.0; // the eyeball is the one place where the photo's own brightness must show: whites that read grey make the eyes look dead
 const NECK_LIGHT = 0.14; // the same for the bare skin of the body, so the neck under a lit face is not a dark band
 const JAW = 0.6; // jawOpen = 1 drops this chin 1.9 cm
 
@@ -343,7 +344,7 @@ const MOUTH_GLSL = /* glsl */`
     float tongue = smoothstep(0.55, 0.9, depth) * (1.0 - smoothstep(0.12, 0.34, abs(a))) * 0.8;     // a hint of tongue in the lower part
     cavity = mix(vec3(0.06, 0.018, 0.016), vec3(0.24, 0.07, 0.06), smoothstep(0.15, 1.0, depth)); // dark brown-red, warmer towards the lower lip
     cavity = mix(cavity, vec3(0.5, 0.2, 0.18), tongue);
-    cavity = mix(cavity, vec3(0.64, 0.58, 0.5) * mix(1.0, 0.55, smoothstep(0.0, 0.38, depth)), teeth);
+    cavity = mix(cavity, vec3(0.5, 0.43, 0.34) * mix(1.0, 0.5, smoothstep(0.0, 0.38, depth)) * mix(0.55, 1.0, across), teeth);
     cavityMask = inGap;
   }
   vec4 sampledDiffuseColor = texture2D(map, uvM);
@@ -360,6 +361,7 @@ function addEyes(material, painter, eyes) {
       if (eyesOn > 0.5) {
         if (vMapUv.x > 0.19 && vMapUv.x < 0.36 && vMapUv.y < 0.17) { // the eyeball's place in the texture
           diffuseColor.rgb = clamp(texture2D(eyePhoto, vec2(vPhotoUv.x, 1.0 - vPhotoUv.y)).rgb * eyeGain, 0.0, 1.0);
+          diffuseColor.rgb = clamp((diffuseColor.rgb - 0.5) * ${EYE_CONTRAST.toFixed(2)} + 0.5, 0.0, 1.0);
           // the lids leave a thin gap when closed: make it a lash line
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.03, 0.018, 0.012), smoothstep(0.75, 1.0, blink));
         } else {
@@ -369,6 +371,7 @@ function addEyes(material, painter, eyes) {
       }`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       // a photo brings its own shadows; lit like plain skin it gets them twice and turns muddy
       if (eyesOn > 0.5) totalEmissiveRadiance += diffuseColor.rgb * sampledDiffuseColor.a * ${PHOTO_LIGHT.toFixed(2)};
+      if (eyesOn > 0.5 && vMapUv.x > 0.19 && vMapUv.x < 0.36 && vMapUv.y < 0.17) totalEmissiveRadiance += diffuseColor.rgb * ${EYE_LIGHT.toFixed(2)};
       // the underside of the jaw faces down and the lights are above: it came out darker than the neck right below it
       totalEmissiveRadiance += diffuseColor.rgb * ${UNDER_LIGHT.toFixed(2)} * smoothstep(0.2, 0.8, vUnder) * (1.0 - smoothstep(underY - 0.012, underY + 0.012, vLocalY));`);
   };
