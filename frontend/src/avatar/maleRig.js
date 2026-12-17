@@ -37,6 +37,7 @@ const FACE_BOX = { u0: 0.2, u1: 0.8, v0: 0.3, v1: 0.95 }; // the front of the fa
 const EYES_BETWEEN = FACE_POINTS.left_eye[0] * 2, EYE_Y = FACE_POINTS.left_eye[1];
 const HAIR_DARK = [0.1, 0.28]; // photo brightness (share of the skin's, linear light) from which a dark pixel above the eyes is hair and from which it is skin
 const PHOTO_LIGHT = 0.1; // share of the photo that shows without scene light (0.3 made the face paler than the neck next to it)
+const PHOTO_SHARP_BIAS = 0.5, PHOTO_SHARPEN = 0.3; // see the main photo lookup in the painter shader
 const EYE_LIGHT = 0.2, EYE_CONTRAST = 1.0; // the eyeball is the one place where the photo's own brightness must show: whites that read grey make the eyes look dead
 const NECK_LIGHT = 0.14; // the same for the bare skin of the body, so the neck under a lit face is not a dark band
 const JAW = 0.6; // jawOpen = 1 drops this chin 1.9 cm
@@ -132,7 +133,7 @@ const vertexShader = /* glsl */`
   attribute vec2 photoUv; attribute float photoEdge; varying vec2 vPhoto, vTex, vAt; varying vec3 vN; varying float vEdge, vDepth;
   void main() { vEdge = photoEdge; vDepth = position.z; vAt = position.xy; vPhoto = photoUv; vTex = uv; vN = normal; gl_Position = vec4(uv * 2.0 - 1.0, 0.0, 1.0); }`;
 const JAW_EDGE_FROM = 0.55, JAW_EDGE_LIFT = 0.85; // see the jaw-edge lift in the painter shader
-const SIDE_EDGE_FROM = 0.7, SIDE_EDGE_LIFT = 0.9, SIDE_EDGE_SKIN = 0.85; // the same for the temple: brow tail and eye-corner lines near the outline (see the painter shader)
+const SIDE_EDGE_FROM = 0.84, SIDE_EDGE_LIFT = 0.9, SIDE_EDGE_SKIN = 0.85; // the same for the temple: brow tail and eye-corner lines near the outline (see the painter shader)
 const fragmentShader = /* glsl */`
   uniform sampler2D skin, mask, photo; uniform vec3 tone, shipped, gain, photoSkin, hairTone; uniform vec4 box; uniform vec2 eye; uniform float top, facial, facialPhoto, eyeV, eyeUnit, chin; uniform bool usePhoto, plainLids, facePass;
   varying vec2 vPhoto, vTex, vAt; varying vec3 vN; varying float vEdge, vDepth;
@@ -160,7 +161,9 @@ const fragmentShader = /* glsl */`
     if (usePhoto) {
       if (vTex.x < box.x || vTex.x > box.y || vTex.y < box.z || vTex.y > box.w) discard;
       if (vPhoto.x < 0.0 || vPhoto.x > 1.0 || vPhoto.y < 0.0 || vPhoto.y > 1.0) discard;
-      vec4 p = texture2D(photo, vec2(vPhoto.x, 1.0 - vPhoto.y));
+      vec2 pq = vec2(vPhoto.x, 1.0 - vPhoto.y);
+      vec4 p = texture2D(photo, pq, -${PHOTO_SHARP_BIAS.toFixed(2)}); // the photo is drawn smaller than it is: a plain lookup blurs brows and lashes
+      p.rgb = clamp(p.rgb + (p.rgb - texture2D(photo, pq, 1.5).rgb) * ${PHOTO_SHARPEN.toFixed(2)}, 0.0, 1.0); // a little unsharp mask on top
       // place on the face in eye distances: x from the middle, y down from the eyes
       vec2 at = vec2(abs(vAt.x), eye.y - vAt.y) / (2.0 * eye.x);
       float facing = normalize(vN).z;
