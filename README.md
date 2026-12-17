@@ -100,6 +100,10 @@ This is a stylised avatar with a photo painted on it, not a scan of a person.
 - **Privacy.** Photos and everything generated from them (face textures, speech audio) are private: they stay under `storage/`, which is git-ignored. No photo, no screenshot of a real
   person and no model file is committed. Keep it that way, and delete photos from the panel when you are done with them.
 
+## Third-party software
+
+The realistic body is Microsoft Rocketbox (MIT, licence text kept next to the model); the face detector model is YuNet (MIT). Every model and package with its licence, and what is not confirmed, is listed in [THIRD_PARTY.md](THIRD_PARTY.md).
+
 ## Configuration
 
 Copy `.env.example` to `.env` (git-ignored) if you want to change settings. No keys are needed. `storage/` holds private data and is git-ignored.
