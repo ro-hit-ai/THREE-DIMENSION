@@ -44,7 +44,7 @@ test('new spec fields are filled and clamped like the others', () => {
   const s = normalizeSpec({ facial_hair: 'beard', jaw_width: 5, chin: 'x', nose_width: 0.1 });
   assert.equal(s.facial_hair, 'beard'); assert.equal(s.jaw_width, 1.2); assert.equal(s.chin, 1); assert.equal(s.nose_width, 0.8);
   assert.equal(normalizeSpec({ facial_hair: 'goatee' }).facial_hair, 'none');
-  assert.deepEqual(FACIAL_HAIR, ['none', 'moustache', 'beard']);
+  assert.deepEqual(FACIAL_HAIR, ['none', 'stubble', 'moustache', 'beard']);
   for (const h of MALE_HAIR_STYLES) assert.ok(HAIR_STYLES.includes(h));
 });
 
@@ -116,4 +116,10 @@ test('skin near the photo uses the measured skin as the anchor', () => {
   const darkPhotoPick = skinNearPhoto('#c98d66', '#593f2f'); // far from raw dark pixels: pulled towards them
   assert.notEqual(darkPhotoPick, '#c98d66');
   assert.equal(skinNearPhoto('#c98d66', '#c98d66'), '#c98d66');
+});
+
+test('stubble is a choice of the male body', () => {
+  assert.ok(FACIAL_HAIR.includes('stubble'));
+  const s = normalizeSpec({ facial_hair: 'stubble' });
+  assert.equal(s.facial_hair, 'stubble');
 });

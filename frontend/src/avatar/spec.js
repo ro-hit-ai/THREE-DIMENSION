@@ -2,7 +2,7 @@
 // Ranges and defaults mirror backend/app/spec.py - keep them in sync.
 
 export const HAIR_STYLES = ['short', 'buzz', 'long', 'bun', 'bald', 'wavy', 'quiff'];
-export const FACIAL_HAIR = ['none', 'moustache', 'beard'];
+export const FACIAL_HAIR = ['none', 'stubble', 'moustache', 'beard'];
 
 export const SPEC_RANGES = {
   face_ratio: { min: 0.6, max: 1.1, step: 0.01, label: 'Face width' },

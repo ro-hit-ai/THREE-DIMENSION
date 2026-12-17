@@ -129,3 +129,7 @@ def test_old_m1_database_gets_the_spec_column(tmp_path):
     con.commit(); con.close()
     with db.connect(tmp_path) as c:
         assert "spec" in {r[1] for r in c.execute("PRAGMA table_info(avatars)")}
+
+
+def test_stubble_is_a_valid_choice():
+    assert AvatarSpec(facial_hair="stubble").facial_hair == "stubble"

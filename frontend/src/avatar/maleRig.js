@@ -39,6 +39,7 @@ const HAIR_DARK = [0.1, 0.28]; // photo brightness (share of the skin's, linear 
 const PHOTO_LIGHT = 0.1; // share of the photo that shows without scene light (0.3 made the face paler than the neck next to it)
 const PHOTO_SHARP_BIAS = 0.5, PHOTO_SHARPEN = 0.3; // see the main photo lookup in the painter shader
 const CHEEK_END = [0.6, 0.85]; // vEdge range over which the photo fades out on the cheeks and jaw (the grey block on the cheek in side views was the photo stretched there)
+const STUBBLE_STRENGTH = 0.75; // share of the facial hair strokes that stubble uses (see growStubble in the painter shader)
 const EYE_LIGHT = 0.2, EYE_CONTRAST = 1.0; // the eyeball is the one place where the photo's own brightness must show: whites that read grey make the eyes look dead
 const NECK_LIGHT = 0.14; // the same for the bare skin of the body, so the neck under a lit face is not a dark band
 const JAW = 0.6; // jawOpen = 1 drops this chin 1.9 cm
@@ -151,13 +152,19 @@ const fragmentShader = /* glsl */`
     float lips = 1.0 - smoothstep(0.0, 1.0, length((at - vec2(0.0, 1.06)) / vec2(0.42, 0.12)));
     return clamp(below + corners, 0.0, 1.0) * (1.0 - lips);
   }
+  // stubble: from below the nose over the cheeks, jaw and chin, the lips left free
+  float stubbleZone(vec2 at) {
+    float lips = 1.0 - smoothstep(0.0, 1.0, length((at - vec2(0.0, 1.06)) / vec2(0.42, 0.12)));
+    return smoothstep(0.5, 0.8, at.y) * (1.0 - smoothstep(1.75, 1.95, at.y)) * (1.0 - smoothstep(0.45, 0.98, at.x + 0.12 * max(at.y - 1.0, 0.0))) * (1.0 - lips);
+  }
   void main() {
     vec3 base = skinAt(vTex);
     float shown = 0.0; // how much photo is here, kept in the alpha channel for the light below
     vec2 atFace = vec2(abs(vAt.x), eye.y - vAt.y) / (2.0 * eye.x);
     float frontOnly = smoothstep(0.0, 0.03, vDepth) * smoothstep(-0.2, 0.1, normalize(vN).z);
-    float growMoustache = (facial > 0.5 && facial > facialPhoto ? moustacheZone(atFace) : 0.0), growBeard = (facial > 1.5 && facial > facialPhoto ? beardZone(atFace) : 0.0);
-    float grow = max(growMoustache, growBeard) * frontOnly;
+    float growMoustache = (facial > 0.8 && facial > facialPhoto ? moustacheZone(atFace) : 0.0), growBeard = (facial > 1.5 && facial > facialPhoto ? beardZone(atFace) : 0.0);
+    float growStubble = (facial > 0.4 && facial < 0.8 && facialPhoto < 0.5) ? stubbleZone(atFace) * ${STUBBLE_STRENGTH.toFixed(2)} : 0.0; // stubble: thin strokes over the whole lower face
+    float grow = max(max(growMoustache, growBeard), growStubble) * frontOnly;
     if (facePass && !usePhoto && grow < 0.01) discard; // the face pass without a photo only adds facial hair; the plain pass paints everything
     if (usePhoto) {
       if (vTex.x < box.x || vTex.x > box.y || vTex.y < box.z || vTex.y > box.w) discard;
@@ -198,7 +205,7 @@ const fragmentShader = /* glsl */`
       float darkWanted = max(1.0 - smoothstep(0.1, 0.2, -at.y), brows);
       // facial hair the photo shows is removed where the choice does not have it
       // the photo is shown as it is; hair is only lifted out where the choice is LESS than what the photo has
-      float dropMoustache = (facial < 0.5 && facialPhoto > 0.5) ? 1.0 : 0.0, dropBeard = (facial < 1.5 && facialPhoto > 1.5) ? 1.0 : 0.0;
+      float dropMoustache = (facial < 0.8 && facialPhoto > 0.5) ? 1.0 : 0.0, dropBeard = (facial < 1.5 && facialPhoto > 1.5) ? 1.0 : 0.0;
       float unwanted = max(moustacheZone(at) * dropMoustache, beardZone(at) * dropBeard);
       float unwantedHere = unwanted;
       vec3 plain = photoSkin * mix(1.0, 0.8, smoothstep(0.3, 0.9, -at.y)); // the forehead is usually a little darker than the cheeks
@@ -509,7 +516,7 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
     w.shape_length = s.chin_shorten / (LENGTH_REACH * 100); // centimetres -> morph weight
     for (const m of [head, hair]) for (const n in w) if (n in m.morphTargetDictionary) m.morphTargetInfluences[m.morphTargetDictionary[n]] = w[n];
     widthScale = (1 + w.shape_width * SHAPE_REACH.shape_width) * (fit ? fit.temple : 1); // procedural hair is scaled as a whole: the temples' scale
-    const facialNow = { none: 0, moustache: 1, beard: 2 }[s.facial_hair];
+    const facialNow = { none: 0, stubble: 0.6, moustache: 1, beard: 2 }[s.facial_hair];
     hairHex = s.hair_color;
     facial = facialNow;
     applyHair(s.hair_style);
