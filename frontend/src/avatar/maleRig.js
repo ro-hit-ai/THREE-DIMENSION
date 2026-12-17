@@ -100,6 +100,17 @@ export function faceShape(lm) {
   return { right_eye: FACE_POINTS.right_eye, left_eye: FACE_POINTS.left_eye, nose: [0, noseY], mouth_right: [-half, mouthY], mouth_left: [half, mouthY] };
 }
 
+const EYE_MAGNIFY = 0.32, EYE_REACH = [0.2, 0.6]; // the eyes show this much larger than in the photo, fading out over EYE_REACH (in eye distances)
+/** Where in the photo a point near an eye is looked up: pulled towards the eye's centre, so the eye comes out larger on the face. */
+export function magnifyEyes(u, v, centres, unit, gain = EYE_MAGNIFY) {
+  if (!centres || !(unit > 0)) return [u, v];
+  for (const c of centres) {
+    const d = Math.hypot(u - c[0], v - c[1]) / unit, t = Math.max(0, Math.min(1, (d - EYE_REACH[0]) / (EYE_REACH[1] - EYE_REACH[0])));
+    const w = 1 - t * t * (3 - 2 * t);
+    if (w > 0) { const k = 1 / (1 + gain * w); return [c[0] + (u - c[0]) * k, c[1] + (v - c[1]) * k]; }
+  }
+  return [u, v];
+}
 const ramp = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** Moves the front of the face from the shipped proportions to `points`, fading to nothing towards ears, neck and skull. */
 export function reshape(positions, original, points) {
@@ -281,12 +292,13 @@ function createHeadPainter(renderer, head, textures) {
   src.setAttribute('photoUv', photoUv); // the eyeballs look the photo up while drawing
   return {
     texture: target.texture, closed: closed.texture,
-    aim({ look, top, photoEyes, chin }, lift = () => 0) {
+    aim({ look, top, photoEyes, chin, eyeCentres }, lift = () => 0) {
       uniforms.eyeV.value = photoEyes.v; uniforms.eyeUnit.value = photoEyes.unit; uniforms.chin.value = chin;
       const p = src.attributes.position;
       for (let i = 0; i < p.count; i++) {
         const [u, v, edge] = look(p.getX(i), p.getY(i) + lift(p.getX(i), p.getY(i), p.getZ(i)));
-        photoUv.setXY(i, u, v);
+        const [mu, mv] = magnifyEyes(u, v, eyeCentres, photoEyes.unit);
+        photoUv.setXY(i, mu, mv);
         photoEdge.setX(i, edge);
       }
       photoUv.needsUpdate = photoEdge.needsUpdate = true;
@@ -537,7 +549,7 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
             outline = measureOutline(pixels, size, landmarks, skin);
             lips = measureLips(pixels, size, landmarks, skin);
           }
-          painter.aim(fitOutline(warp, outline, { between: EYES_BETWEEN, y: EYE_Y }, landmarks));
+          painter.aim({ ...fitOutline(warp, outline, { between: EYES_BETWEEN, y: EYE_Y }, landmarks), eyeCentres: [landmarks.right_eye, landmarks.left_eye] });
           mouthFromPhoto(landmarks, lips);
         }
       } catch { photo = points = fit = null; } // unusable landmarks: stay with the shipped face

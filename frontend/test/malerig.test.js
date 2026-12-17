@@ -152,3 +152,13 @@ test('the eye points stay exactly where they are when there is no clear iris, or
   const out = refineEyes(face(eye), W, H, lm);
   for (const k of ['right_eye', 'left_eye']) assert.ok(Math.hypot((out[k][0] - lm[k][0]) * W, (out[k][1] - lm[k][1]) * H) < 1, `${k} moved to ${out[k]}`);
 });
+
+test('eyes are looked up magnified: points near an eye move towards its centre, far points stay', async () => {
+  const { magnifyEyes } = await import('../src/avatar/maleRig.js');
+  const c = [[0.35, 0.4], [0.65, 0.4]], unit = 0.3;
+  assert.deepEqual(magnifyEyes(0.35, 0.4, c, unit), [0.35, 0.4]); // the centre stays
+  const [u] = magnifyEyes(0.4, 0.4, c, unit);
+  assert.ok(u > 0.35 && u < 0.4, 'a point beside the eye is taken from nearer the centre');
+  assert.deepEqual(magnifyEyes(0.5, 0.8, c, unit), [0.5, 0.8]); // far from both eyes
+  assert.deepEqual(magnifyEyes(0.4, 0.4, null, unit), [0.4, 0.4]);
+});
