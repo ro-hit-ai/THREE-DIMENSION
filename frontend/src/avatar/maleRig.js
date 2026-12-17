@@ -325,9 +325,9 @@ const MOUTH_GLSL = /* glsl */`
     vec3 hom = vec3(vMapUv, 1.0);
     vec2 pp = vec2(dot(uvToPx, hom), dot(uvToPy, hom));
     float a = (pp.x - mouthM.x) / mouthW, b = (pp.y - mouthM.y) / mouthW; // in mouth widths: from the middle, down from the mouth line
-    float H = mouthOpen * 0.26;                                           // how far the lower lip drops (wide open)
+    float H = mouthOpen * 0.21;                                           // how far the lower lip drops (wide open)
     float lowerEnd = lips.y + 0.2;
-    float fallB = 1.0 - smoothstep(lowerEnd, lowerEnd + 0.55, b);        // the lower lip and chin move, the cheeks and neck do not
+    float fallB = 1.0 - smoothstep(lowerEnd, lowerEnd + 0.38, b);        // the lower lip and chin move, the cheeks and neck do not
     float fallA = 1.0 - smoothstep(0.30, 0.80, abs(a));                  // less towards the corners
     float drop = H * fallA * fallB;
     float below = smoothstep(0.0, 0.012, b);
@@ -338,8 +338,12 @@ const MOUTH_GLSL = /* glsl */`
     float inGap = smoothstep(0.0, 0.012, b) * (1.0 - smoothstep(gapH - 0.025, gapH, b)) * smoothstep(0.012, 0.03, gapH);
     rimMask = (1.0 - smoothstep(0.0, 0.05, b - gapH)) * smoothstep(gapH - 0.025, gapH, b) * smoothstep(0.012, 0.03, gapH); // the lip's edge round the opening
     float depth = clamp(b / max(gapH, 0.001), 0.0, 1.0);
-    float teeth = (1.0 - smoothstep(0.0, 0.22, depth)) * (1.0 - smoothstep(0.10, 0.24, abs(a))) * 0.16; // a faint line under the upper lip
-    cavity = mix(mix(vec3(0.04, 0.012, 0.014), vec3(0.2, 0.06, 0.06), smoothstep(0.15, 1.0, depth)), vec3(0.45, 0.4, 0.35), teeth); // darkest under the upper lip, warmer towards the lower
+    float across = 1.0 - smoothstep(0.22, 0.36, abs(a));
+    float teeth = (1.0 - smoothstep(0.18, 0.38, depth)) * across * 0.85; // the upper teeth, just under the upper lip
+    float tongue = smoothstep(0.55, 0.9, depth) * (1.0 - smoothstep(0.12, 0.34, abs(a))) * 0.8;     // a hint of tongue in the lower part
+    cavity = mix(vec3(0.06, 0.018, 0.016), vec3(0.24, 0.07, 0.06), smoothstep(0.15, 1.0, depth)); // dark brown-red, warmer towards the lower lip
+    cavity = mix(cavity, vec3(0.5, 0.2, 0.18), tongue);
+    cavity = mix(cavity, vec3(0.64, 0.58, 0.5) * mix(1.0, 0.55, smoothstep(0.0, 0.38, depth)), teeth);
     cavityMask = inGap;
   }
   vec4 sampledDiffuseColor = texture2D(map, uvM);
