@@ -52,3 +52,14 @@ Dev switches: `?photoLighting=unlit|soft` and `?photoEmissive=0..1` in the page 
 - Glasses, beards, long fringes and strong head turns are not handled specially. The frontal check allows some turn.
 - The photo's own hair or background inside the ellipse is shown as is (the 3D hair cap covers the top of the head).
 - The same texture is used for any head shape; extreme `face_ratio` or `eye_spacing` edits stretch the photo.
+
+## Texture size: a 1024 px trial (not shipped)
+
+The face texture stays at 512 x 512. A trial built it at 1024 when the face crop in the photo was 900 px or wider (setting to fall back to 512, tests, no frontend change), and it was reverted:
+
+- On the benchmark photo (eye distance 331 px, so the 512 texture already throws away about half the photo's resolution) the render showed only about +1% fine detail on the eyes and brows and +2% on the mouth and moustache. That photo is soft (hazy, little skin detail), and the head map and the screen limit what reaches the picture.
+- Cost: +0.9 MB per texture file (0.39 MB -> 1.29 MB) and about +4 MB of graphics memory.
+- A face crop below 900 px stays at 512 anyway (enlarging adds no detail), so photo 2 (crop 324 px) would not change.
+- Speed was not measured on the owner's laptop; only the eye lookups use the photo texture per frame, so no change was expected.
+
+Revisit with a sharp, high-resolution photo (face at least about 1000 px wide, in focus, even light): that is the only case where the extra resolution can show. If it does, the trial is a small change in `texture.py` (`texture_size`) plus a `FACE_TEXTURE_MAX_SIZE` setting.
