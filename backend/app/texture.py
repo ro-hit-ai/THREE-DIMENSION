@@ -146,7 +146,15 @@ def skin_colours(colour: np.ndarray, feather: np.ndarray, frac: dict[str, tuple[
 
 # ---------- main entry ----------
 
-def build_face_texture(image: np.ndarray, face: Face, size: int = 512) -> FaceTexture:
+HIGH_SIZE, SHARP_CROP_PX = 1024, 900
+
+
+def texture_size(crop_side_px: int, max_size: int = HIGH_SIZE) -> int:
+    """512 normally; 1024 when the face crop in the photo is at least 900 px wide (a smaller crop gains nothing from more pixels)."""
+    return HIGH_SIZE if crop_side_px >= SHARP_CROP_PX and max_size >= HIGH_SIZE else 512
+
+
+def build_face_texture(image: np.ndarray, face: Face, size: int | None = None, max_size: int = HIGH_SIZE) -> FaceTexture:
     if not face.landmarks:
         raise TextureError("This face has no landmarks, so a face texture cannot be made.")
     lm = {k: tuple(map(float, face.landmarks[k])) for k in LANDMARKS}
@@ -159,6 +167,8 @@ def build_face_texture(image: np.ndarray, face: Face, size: int = 512) -> FaceTe
     rot = {k: apply_affine(m, p) for k, p in lm.items()}
     mid = ((rot["right_eye"][0] + rot["left_eye"][0]) / 2, (rot["right_eye"][1] + rot["left_eye"][1]) / 2)
     left, top, side, notes = crop_square(mid, eye_dist, w, h)
+    if size is None:
+        size = texture_size(side, max_size)
 
     # rotate + crop in one warp (translation folded into the matrix), then one resize to the final size
     m_crop = m.copy()

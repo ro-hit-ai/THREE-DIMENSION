@@ -34,6 +34,7 @@ class Settings(BaseSettings):
     face_score_threshold: float = 0.75  # a detection below this score is "found a face but not confident"
 
     # --- face outline (optional; see docs/FACE_OVAL.md). Off unless a Python with MediaPipe and the model file exist ---
+    face_texture_max_size: int = 1024  # 512 turns the larger texture for sharp, large photos off
     oval_python: Path | None = None  # python.exe of the separate MediaPipe environment (never the project's own)
     oval_model: Path = BACKEND_ROOT / "models" / "face_landmarker.task"  # git-ignored, downloaded by the setup step (3.76 MB, licence not confirmed)
     oval_worker: Path = BACKEND_ROOT / "tools" / "oval_worker.py"

@@ -296,7 +296,7 @@ def build_texture(avatar_id: str, s: Settings = Depends(get_settings)):
         return loaded
     face, image = loaded
     try:
-        tex = build_face_texture(image, face)
+        tex = build_face_texture(image, face, max_size=s.face_texture_max_size)
         png = encode_png(tex.rgba)
     except TextureError as e:
         return _error(422, "texture_failed", str(e))

@@ -244,3 +244,10 @@ def test_the_top_of_the_patch_is_transparent_so_photo_hair_stays_out():
     assert a[max(0, int(eye_y - 1.1 * e)), 256] < 40, "well above the brows nothing of the photo shows"
     assert a[int(eye_y - 0.3 * e), 256] == 255, "the brow area is fully opaque"
     assert 0 < a[int(eye_y - 0.62 * e), 256] < 255, "and fades in between"
+
+
+def test_texture_size_is_larger_only_for_a_large_sharp_crop():
+    from app.texture import texture_size
+    assert texture_size(400) == 512 and texture_size(899) == 512
+    assert texture_size(900) == 1024 and texture_size(1500) == 1024
+    assert texture_size(1500, max_size=512) == 512  # the setting turns it off
