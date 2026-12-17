@@ -100,7 +100,7 @@ export function faceShape(lm) {
   return { right_eye: FACE_POINTS.right_eye, left_eye: FACE_POINTS.left_eye, nose: [0, noseY], mouth_right: [-half, mouthY], mouth_left: [half, mouthY] };
 }
 
-const EYE_MAGNIFY = 0.32, EYE_REACH = [0.2, 0.6]; // the eyes show this much larger than in the photo, fading out over EYE_REACH (in eye distances)
+const EYE_MAGNIFY = 0.1, EYE_REACH = [0.2, 0.6]; // the eyes show this much larger than in the photo, fading out over EYE_REACH (in eye distances)
 /** Where in the photo a point near an eye is looked up: pulled towards the eye's centre, so the eye comes out larger on the face. */
 export function magnifyEyes(u, v, centres, unit, gain = EYE_MAGNIFY) {
   if (!centres || !(unit > 0)) return [u, v];
