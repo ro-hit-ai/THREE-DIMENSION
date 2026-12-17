@@ -11,6 +11,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from .analysis import Analysis
+from .ovals import FaceOval
 
 HAIR_STYLES = ("short", "buzz", "long", "bun", "bald", "wavy", "quiff")
 HairStyle = Literal["short", "buzz", "long", "bun", "bald", "wavy", "quiff"]
@@ -65,7 +66,7 @@ def _clamp(name: str, value: float) -> float:
     return round(min(hi, max(lo, value)), 3)
 
 
-def spec_from_analysis(a: Analysis) -> tuple[AvatarSpec, list[str]]:
+def spec_from_analysis(a: Analysis, oval: FaceOval | None = None) -> tuple[AvatarSpec, list[str]]:
     """Build a spec from a photo analysis. Values are clamped into range; unknown things keep their defaults
     (hair style, build, height and clothes cannot be read from a face photo)."""
     notes = list(a.notes)
@@ -80,4 +81,10 @@ def spec_from_analysis(a: Analysis) -> tuple[AvatarSpec, list[str]]:
     fields["facial_hair"] = a.facial_hair
     if a.hair_hex:
         fields["hair_color"] = a.hair_hex
+    if oval is not None:
+        # the measured outline of the face makes the head as wide and as long as the person's: the estimates from the landmarks step aside
+        # (width and jaw go back to the base head; the sliders stay as manual changes on top)
+        fields["face_ratio"] = AvatarSpec.model_fields["face_ratio"].default
+        fields["jaw_width"] = AvatarSpec.model_fields["jaw_width"].default
+        notes.append("The head width and length follow the outline of the face in your photo.")
     return AvatarSpec(**fields), notes

@@ -10,7 +10,7 @@ BACKEND_ROOT = REPO_ROOT / "backend"
 
 # The API contract the page depends on (spec fields, response fields). Bump it here AND in frontend/src/apiSchema.js whenever one changes, so a backend
 # that was started before the change is noticed (it reports an older number, or none) instead of failing in odd ways. Not a setting: it describes the code.
-API_SCHEMA = 1
+API_SCHEMA = 2  # 2: measurements may carry face_oval (the outline of the face from the optional landmark model)
 
 
 class Settings(BaseSettings):
@@ -32,6 +32,12 @@ class Settings(BaseSettings):
     # --- face detector ---
     yunet_model_path: Path = BACKEND_ROOT / "models" / "face_detection_yunet_2023mar.onnx"
     face_score_threshold: float = 0.75  # a detection below this score is "found a face but not confident"
+
+    # --- face outline (optional; see docs/FACE_OVAL.md). Off unless a Python with MediaPipe and the model file exist ---
+    oval_python: Path | None = None  # python.exe of the separate MediaPipe environment (never the project's own)
+    oval_model: Path = BACKEND_ROOT / "models" / "face_landmarker.task"  # git-ignored, downloaded by the setup step (3.76 MB, licence not confirmed)
+    oval_worker: Path = BACKEND_ROOT / "tools" / "oval_worker.py"
+    oval_timeout_s: float = 30.0
 
     # --- photo checks ---
     min_face_width_px: int = 120  # narrower than this: rejected ("too small")

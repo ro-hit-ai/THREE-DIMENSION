@@ -19,6 +19,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 
 from . import db
 from .analysis import AnalysisError, analyze_face
+from .ovals import OvalProvider, build_oval_provider
 from .checks import hard_failures, run_checks
 from .config import Settings, get_settings
 from .faces import DetectorUnavailable, Face, FaceDetector, YuNetDetector
@@ -36,6 +37,15 @@ CHUNK = 1024 * 1024
 @lru_cache
 def _yunet(path: Path, threshold: float) -> YuNetDetector:
     return YuNetDetector(path, threshold)
+
+
+@lru_cache
+def _oval_provider(python, model, worker, timeout) -> OvalProvider | None:
+    return build_oval_provider(python, model, worker, timeout)
+
+
+def get_oval_provider(s: Settings = Depends(get_settings)) -> OvalProvider | None:
+    return _oval_provider(s.oval_python, s.oval_model, s.oval_worker, s.oval_timeout_s)
 
 
 def get_detector(s: Settings = Depends(get_settings)) -> FaceDetector:
@@ -214,7 +224,7 @@ def _load_face_and_image(s: Settings, avatar_id: str):
 
 
 @router.post("/{avatar_id}/spec", response_model=SpecResponse)
-def build_spec(avatar_id: str, s: Settings = Depends(get_settings)):
+def build_spec(avatar_id: str, s: Settings = Depends(get_settings), ovals: OvalProvider | None = Depends(get_oval_provider)):
     """Measure the stored photo (using the face found at upload time) and save a fresh spec."""
     loaded = _load_face_and_image(s, avatar_id)
     if isinstance(loaded, JSONResponse):
@@ -224,9 +234,22 @@ def build_spec(avatar_id: str, s: Settings = Depends(get_settings)):
         analysis = analyze_face(image, face)
     except AnalysisError as e:
         return _error(422, "analysis_failed", str(e))
-    spec, notes = spec_from_analysis(analysis)
+    oval, measurements = None, dict(analysis.measurements)
+    if ovals is None:
+        measurements["face_oval_reason"] = "not set up (the optional landmark model is not installed)"
+    else:
+        try:
+            result = ovals.measure(image)
+        except Exception:  # an optional helper must never break building the avatar
+            log.exception("face outline provider failed")
+            result = None
+        oval = result.oval if result else None
+        measurements["face_oval"] = oval.to_dict() if oval else None
+        measurements["face_oval_reason"] = None if oval else (result.reason if result else "the landmark model failed")
+        log.info("face outline for %s: %s", avatar_id, "used" if oval else measurements["face_oval_reason"])  # numbers and reasons only
+    spec, notes = spec_from_analysis(analysis, oval)
     log.info("measured proportions for %s: %s -> spec face_ratio %s", avatar_id, analysis.measurements, spec.face_ratio)  # numbers only
-    return _save_spec(s, avatar_id, spec, "photo", notes, analysis.measurements)
+    return _save_spec(s, avatar_id, spec, "photo", notes, measurements)
 
 
 @router.get("/{avatar_id}/spec", response_model=SpecResponse)

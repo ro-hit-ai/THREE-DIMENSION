@@ -15,7 +15,7 @@ test('a backend that does not report a version is out of date, and the message s
 });
 
 test('an older number is out of date, a newer one means the page is old', () => {
-  assert.match(checkSchema({ schema: EXPECTED_API_SCHEMA - 1 }).message, /backend is out of date.*version 0/);
+  assert.match(checkSchema({ schema: EXPECTED_API_SCHEMA - 1 }).message, new RegExp(`backend is out of date.*version ${EXPECTED_API_SCHEMA - 1}`));
   const newer = checkSchema({ schema: EXPECTED_API_SCHEMA + 1 });
   assert.equal(newer.ok, false);
   assert.match(newer.message, /page is out of date/);

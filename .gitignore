@@ -27,3 +27,6 @@ __pycache__/
 .vscode/
 .DS_Store
 Thumbs.db
+
+# the landmark model for the optional face outline (downloaded by the setup step, see docs/FACE_OVAL.md)
+backend/models/*.task
