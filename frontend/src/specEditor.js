@@ -3,7 +3,7 @@ import { HAIR_STYLES, MALE_HAIR_STYLES, FACIAL_HAIR, SPEC_RANGES, DEFAULT_SPEC, 
 
 // Which controls do something on each body.
 export const EDITABLE = {
-  male: ['skin_tone', 'hair_color', 'hair_style', 'facial_hair', 'height'],
+  male: ['skin_tone', 'colour_cast', 'hair_color', 'hair_style', 'facial_hair', 'height'],
   styled: ['skin_tone', 'hair_color', 'hair_style', 'shirt_color', 'trouser_color', 'face_ratio', 'eye_spacing', 'mouth_width', 'build', 'height'],
   mannequin: [],
 };
@@ -68,6 +68,9 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
     readouts[key] = out;
     row(r.label, el, out);
   }
+  // the colour cast slider sits right under the skin colour; it works only when the photo had eye whites to read (setCastAvailable)
+  const castLabel = inputs.colour_cast.closest('label');
+  inputs.skin_tone.closest('label').after(castLabel);
   // the shape sliders live in the Fine-tune box on the realistic body
   const fineBox = $('#fine-tune'), fineRows = $('#fine-tune-rows');
   const fineLabels = FINE_TUNE.map((k) => inputs[k].closest('label'));
@@ -93,7 +96,9 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
     onInput(spec); onCommit(spec);
   });
 
+  let kindNow = 'male', castOn = false;
   function setKind(kind) {
+    kindNow = kind;
     for (const [k, b] of Object.entries(kindButtons)) b.setAttribute('aria-pressed', String(k === kind));
     for (const [key, el] of Object.entries(inputs)) {
       el.disabled = !(EDITABLE[kind]?.includes(key) ?? true);
@@ -108,6 +113,7 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
       label.hidden = kind === 'male' ? false : ['jaw_width', 'chin', 'chin_shorten', 'nose_width'].includes(k);
       if (kind !== 'male') inputs[k].disabled = ['jaw_width', 'chin', 'chin_shorten', 'nose_width'].includes(k) || !(EDITABLE[kind]?.includes(k) ?? true);
     }
+    inputs.colour_cast.disabled = inputs.colour_cast.disabled || !castOn; // nothing to correct without the whites of the eyes
     fineBox.hidden = kind !== 'male';
     inputs.facial_hair.closest('label').hidden = kind !== 'male';
     if (kind !== 'male') inputs.facial_hair.disabled = true;
@@ -133,6 +139,13 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
     setSpec: write,
     /** Shown when the picked skin is too far from the photo to be used as it is. */
     setSkinNote(on) { $('#skin-note').hidden = !on; },
+    /** The colour cast slider works only when the whites of the eyes were found in the photo; otherwise it stays disabled with the reason as a tooltip. */
+    setCastAvailable(on, reason = '') {
+      castOn = on;
+      inputs.colour_cast.disabled = !on || kindNow !== 'male';
+      castLabel.title = on ? 'How much of the photo\'s colour cast (judged from the whites of the eyes) is taken out. 0.5 = half.' : `Not available: ${reason || 'the whites of the eyes could not be read in the photo.'}`;
+      castLabel.dataset.unavailable = String(!on);
+    },
     getSpec: () => spec,
     setStatus(text, kind = '') { status.textContent = text; status.dataset.kind = kind; },
     setNotes(list) { notes.replaceChildren(...list.map((t) => Object.assign(document.createElement('li'), { textContent: t }))); },

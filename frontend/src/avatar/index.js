@@ -119,6 +119,8 @@ export function createAvatar(rig = buildRig()) {
     setReducedMotion(v) { ctx.reduced = !!v; },
     kind: rig.kind ?? (rig.applySpec ? 'styled' : 'mannequin'),
     applySpec(spec) { rig.applySpec?.(spec); },
+    /** Per-channel linear gains (the colour cast correction at the chosen share) for the photo's face and eyes; null = none. */
+    setPhotoCast(gains) { rig.setPhotoCast?.(gains); },
     setPhotoFace(opts) { rig.setPhotoFace?.(opts); },
     setPhotoMatch(strength) { rig.setPhotoMatch?.(strength); },
     setSpeaking(on) { talk.target = on ? 1 : 0; },

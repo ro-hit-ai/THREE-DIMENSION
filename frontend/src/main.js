@@ -3,6 +3,7 @@ import { createStage } from './stage.js';
 import { createAvatar, createStyledAvatar } from './avatar/index.js';
 import { buildMaleRig, loadMaleBody } from './avatar/maleRig.js';
 import { DEFAULT_SPEC, normalizeSpec, skinNearPhoto } from './avatar/spec.js';
+import { castSkin, gainsAt, validGains } from './avatar/colourCast.js';
 import { initUploadPanel } from './upload.js';
 import { initSpecEditor } from './specEditor.js';
 import { initSpeechPanel } from './speech/panel.js';
@@ -20,6 +21,9 @@ let linkedAvatarId = null; // id of the uploaded photo whose spec is being edite
 
 // Photo face state: the texture is loaded once per uploaded photo; `on` is the toggle.
 let measured = null; // the spec measured from the photo (skin tone corrected for exposure, mouth width, ...)
+let cast = null; // the colour cast read from the whites of the eyes: { gains (full strength, linear RGB), skinBefore (hex, before the correction) }; null = not found
+let castShare = DEFAULT_SPEC.colour_cast;
+const castGainsNow = () => (cast ? gainsAt(cast.gains, castShare) : null);
 const photo = { id: null, texture: null, landmarks: null, skinMedian: null, on: false };
 // Dev option: ?photoLighting=unlit|soft overrides the lighting of the photo patch (used to compare them).
 const qs = new URLSearchParams(location.search);
@@ -34,7 +38,7 @@ function shown(spec) {
 function applyPhotoFace() {
   if (avatar.kind === 'mannequin') { editor.setSkinNote(false); return; }
   avatar.applySpec(shown(editor.getSpec()));
-  avatar.setPhotoFace(photo.on && photo.texture ? { texture: photo.texture, landmarks: photo.landmarks, skinMedian: photo.skinMedian, baseline: { mouth_width: measured?.mouth_width, facial_hair: measured?.facial_hair }, match: editor.getMatch(), lighting: photoLighting, emissive: photoEmissive } : null);
+  avatar.setPhotoFace(photo.on && photo.texture ? { texture: photo.texture, landmarks: photo.landmarks, skinMedian: photo.skinMedian, cast: castGainsNow(), baseline: { mouth_width: measured?.mouth_width, facial_hair: measured?.facial_hair }, match: editor.getMatch(), lighting: photoLighting, emissive: photoEmissive } : null);
 }
 function clearPhotoTexture() {
   photo.texture?.dispose();
@@ -142,7 +146,17 @@ for (const name of avatar.gestureNames) {
 let saveTimer = null;
 const editor = initSpecEditor(document.getElementById('spec-panel'), {
   onKind: showKind,
-  onInput(spec) { avatar.applySpec(shown(spec)); },
+  onInput(spec) {
+    if (cast && spec.colour_cast !== castShare) { // the slider moved: the skin swatch follows (picking a colour afterwards overrides it), and so does the photo
+      castShare = spec.colour_cast;
+      const skin_tone = castSkin(cast.skinBefore, cast.gains, castShare);
+      if (measured) measured = { ...measured, skin_tone };
+      spec = { ...spec, skin_tone };
+      editor.setSpec(spec);
+      avatar.setPhotoCast(castGainsNow());
+    }
+    avatar.applySpec(shown(spec));
+  },
   getPhotoSkin: () => measured?.skin_tone ?? photo.skinMedian,
   onCommit(spec) {
     if (!linkedAvatarId) return;
@@ -171,6 +185,9 @@ function showPhotoSpec({ id, spec, notes = [], measurements = {} }) {
   linkedAvatarId = id;
   const s = normalizeSpec(spec);
   measured = s;
+  cast = validGains(measurements.cast_gains) && /^#[0-9a-f]{6}$/i.test(measurements.skin_before_cast ?? '') ? { gains: measurements.cast_gains, skinBefore: measurements.skin_before_cast } : null;
+  castShare = s.colour_cast;
+  editor.setCastAvailable(!!cast, measurements.cast_reason);
   editor.setSpec(s);
   showKind(wanted === 'mannequin' ? 'male' : wanted);
   editor.setNotes(notes);
@@ -188,6 +205,8 @@ initUploadPanel(document.getElementById('upload-panel'), {
     linkedAvatarId = null;
     clearPhotoTexture();
     measured = null;
+    cast = null;
+    editor.setCastAvailable(false);
     editor.setPhotoFace(false, false);
     editor.setSpec(DEFAULT_SPEC); // the spec went with the photo
     avatar.setPhotoFace(null);

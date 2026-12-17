@@ -253,3 +253,76 @@ def test_chin_shorten_is_a_small_manual_value_with_a_nearly_off_default():
     assert AvatarSpec(chin_shorten=0.5).chin_shorten == 0.5
     with pytest.raises(Exception):
         AvatarSpec(chin_shorten=1.0)
+
+
+# ---------- colour cast ----------
+
+from app.analysis import _lab_to_linear_rgb, _lin_luma, _tint, colour_cast  # noqa: E402
+
+
+def tinted(img, rgb_gain):
+    """The photo seen through coloured light: linear RGB multiplied per channel (img is BGR)."""
+    a = img[:, :, ::-1].astype(np.float64) / 255
+    lin = np.where(a <= 0.04045, a / 12.92, ((a + 0.055) / 1.055) ** 2.4) * np.array(rgb_gain)
+    lin = np.clip(lin, 0, 1)
+    out = np.where(lin <= 0.0031308, lin * 12.92, 1.055 * lin ** (1 / 2.4) - 0.055)
+    return (out * 255).round().astype(np.uint8)[:, :, ::-1].copy()
+
+
+WARM = (1.0, 0.55, 0.32)
+
+
+def test_a_warm_photo_is_detected_and_the_skin_is_made_less_orange_but_never_paler():
+    a = analyze_face(tinted(photo(), WARM), good_face())
+    m = a.measurements
+    assert m["cast_found"] and a.cast_gains is not None
+    r, g, b = a.cast_gains
+    assert r < g < b  # less red, more blue
+    before, after = lab(m["skin_before_cast"]), lab(a.skin_hex)
+    assert after[0] <= before[0] + 0.6  # not paler (rounding of the hex only)
+    assert np.hypot(after[1], after[2]) < np.hypot(before[1], before[2])  # less coloured
+    assert any("colour cast" in n for n in a.notes)
+
+
+def test_a_neutral_photo_has_no_cast_and_keeps_its_skin():
+    a = analyze_face(photo(), good_face())
+    assert a.measurements["cast_found"]
+    assert a.skin_hex == a.measurements["skin_before_cast"]
+    assert not any("colour cast" in n for n in a.notes)
+
+
+def test_no_eye_whites_means_no_colour_correction():
+    a = analyze_face(tinted(photo(eyes=False), WARM), good_face())
+    assert a.cast_gains is None and not a.measurements["cast_found"] and "reason" in str(a.measurements)
+    assert a.skin_hex == a.measurements["skin_before_cast"]
+
+
+def test_a_grey_wall_beside_the_eyes_is_not_taken_for_a_white():
+    img = photo(eyes=False)
+    cv2.rectangle(img, (250, 250), (330, 270), (150, 150, 150), -1)
+    cv2.rectangle(img, (350, 250), (430, 270), (150, 150, 150), -1)
+    assert analyze_face(tinted(img, WARM), good_face()).cast_gains is None
+
+
+def test_two_eyes_that_disagree_are_not_trusted():
+    img = tinted(photo(), WARM)
+    cv2.ellipse(img, (390, 260), (24, 9), 0, 0, 360, (255, 140, 60), -1)  # one white is blue-ish (BGR) while the other stays warm
+    cv2.ellipse(img, (390, 260), (9, 9), 0, 0, 360, (30, 20, 10), -1)
+    a = analyze_face(img, good_face())
+    assert a.cast_gains is None
+
+
+@pytest.mark.parametrize("s", [0.0, 0.25, 0.5, 0.75, 1.0])
+def test_any_share_of_the_correction_keeps_the_skin_from_getting_lighter(s):
+    gains, _ = colour_cast(tinted(photo(), WARM), good_face(), lab(TRUE_SKIN) * [255 / 100, 1, 1] / [255 / 100, 1, 1])
+    assert gains is not None
+    skin = lab("#e0a070")
+    y0 = _lin_luma(_lab_to_linear_rgb(skin))
+    y1 = _lin_luma(_lab_to_linear_rgb(_tint(skin, gains, s)))
+    assert y1 <= y0 * 1.001
+
+
+def test_the_cast_slider_is_a_spec_field_that_defaults_to_half():
+    assert AvatarSpec().colour_cast == 0.5 and RANGES["colour_cast"] == (0.0, 1.0)
+    with pytest.raises(Exception):
+        AvatarSpec(colour_cast=1.2)

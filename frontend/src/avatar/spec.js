@@ -12,6 +12,7 @@ export const SPEC_RANGES = {
   chin: { min: 0.8, max: 1.2, step: 0.01, label: 'Chin' },
   nose_width: { min: 0.8, max: 1.2, step: 0.01, label: 'Nose width' },
   chin_shorten: { min: 0, max: 0.5, step: 0.05, label: 'Shorten chin (cm)' },
+  colour_cast: { min: 0, max: 1, step: 0.05, label: 'Colour cast' },
   build: { min: 0.85, max: 1.15, step: 0.01, label: 'Build' },
   height: { min: 0.85, max: 1.15, step: 0.01, label: 'Height' },
 };
@@ -27,6 +28,7 @@ export const DEFAULT_SPEC = Object.freeze({
   chin: 1.0,
   nose_width: 1.0,
   chin_shorten: 0.1,
+  colour_cast: 0.5,
   facial_hair: 'none',
   build: 1.0,
   height: 1.0,

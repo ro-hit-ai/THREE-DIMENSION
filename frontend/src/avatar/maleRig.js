@@ -21,6 +21,7 @@ import { BIPED, createRetarget, proxyJoints } from './retarget.js';
 import { DEFAULT_SPEC, SHAPE_REACH, normalizeSpec, shapeWeights } from './spec.js';
 import { LENGTH_REACH, addShapeMorphs } from './headShape.js';
 import { fitAffineRobust, invertAffine, measureLips } from './mouthMap.js';
+import { tintHex, validGains } from './colourCast.js';
 import { buildHair, buildScalp, PROCEDURAL_STYLES } from './hairStyles.js';
 import { LANDMARK_NAMES, thinPlateWarp } from './warp.js';
 
@@ -439,12 +440,19 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
   function repaint() {
     if (!painter) return;
     // the app's gains work on sRGB numbers; the shader works in linear light, hence the power
-    const gain = photo?.skinMedian ? colorGains(hexToRgb(photo.skinMedian), hexToRgb(skinHex), photo.match ?? 1).map((g) => g ** 2.2) : [1, 1, 1];
-    painter.paint({ tone: vec(skinHex), photo: photo?.texture ?? null, gain, photoSkin: photo?.skinMedian && vec(photo.skinMedian), facial, facialPhoto: { none: 0, moustache: 1, beard: 2 }[photo?.baseline?.facial_hair] ?? 0, hairTone: vec(hairHex) });
+    // the colour cast correction (per-channel linear gains from the whites of the eyes) goes onto the photo first; "Match patch to skin" then moves
+    // what is left towards the skin swatch, which already carries the same correction, so face, neck and hands agree
+    const cast = validGains(photo?.cast) ? photo.cast : [1, 1, 1];
+    const skinC = photo?.skinMedian ? tintHex(photo.skinMedian, cast) : null;
+    const residual = skinC ? colorGains(hexToRgb(skinC), hexToRgb(skinHex), photo.match ?? 1).map((g) => g ** 2.2) : [1, 1, 1];
+    const gain = residual.map((g, i) => g * cast[i]);
+    painter.paint({ tone: vec(skinHex), photo: photo?.texture ?? null, gain, photoSkin: skinC && vec(skinC), facial, facialPhoto: { none: 0, moustache: 1, beard: 2 }[photo?.baseline?.facial_hair] ?? 0, hairTone: vec(hairHex) });
     eyes.eyePhoto.value = photo?.texture ?? null;
     eyes.eyesOn.value = photo ? 1 : 0;
     // eyes keep their own colour: only brightness follows the skin, or brown eyes and whites would turn orange or grey
-    eyes.eyeGain.value.setScalar(gain[0] * 0.3 + gain[1] * 0.5 + gain[2] * 0.2);
+    // (the brightness follows the skin; the colour cast correction is applied to the whites as well, or they would stay orange)
+    const bright = residual[0] * 0.3 + residual[1] * 0.5 + residual[2] * 0.2;
+    eyes.eyeGain.value.set(bright * cast[0], bright * cast[1], bright * cast[2]);
   }
   let lastSpec = spec;
   function applySpec(input) {
@@ -532,6 +540,7 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
   return {
     root, joints, rest, kind: 'male', poses: THINK, applySpec, setPhotoFace, setExpression,
     setPhotoMatch(v) { if (photo) { photo.match = v; repaint(); } },
+    setPhotoCast(gains) { if (photo) { photo.cast = gains; repaint(); } },
     bones: follow.bones, parts: { head, body, hair }, get hasPhoto() { return !!photo; },
   };
 }

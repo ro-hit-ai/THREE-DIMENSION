@@ -34,6 +34,7 @@ class Analysis:
     jaw_width: float | None = None  # lower-face width / the base head's, from the outline in the photo; None = not measurable
     facial_hair: str = "none"  # "none" | "moustache" | "beard", from how dark the lip and chin areas are
     exposure_gain: float = 1.0  # linear-light factor the skin colour was multiplied by (1 = left as photographed)
+    cast_gains: list | None = None  # per-channel linear gains (R, G, B) at full strength; None = the eye whites were not found
 
 
 # Head proportions come from the landmarks, because the detector box is tight (roughly brow to chin, cheek to cheek)
@@ -160,6 +161,113 @@ def exposure_gain(image: np.ndarray, face: Face, skin_lab: np.ndarray) -> tuple[
         want = white - (white - SCLERA_BRIGHT) * min((white - SCLERA_CLIPPED) / 3.0, 1.0)
     gain = _lab_y(want) / max(_lab_y(white), 1e-4)
     return float(min(max(gain, GAIN_LIMITS[0]), GAIN_LIMITS[1])), info
+
+
+# ---------- colour cast: the whites of the eyes should be (nearly) neutral ----------
+
+CAST_TARGET = np.array([1.0, 0.96, 0.90])  # linear R, G, B of an eye white in ordinary light, slightly warm (relative sizes only)
+CAST_NONE = 0.08  # every channel within this of 1 at full strength: no visible cast, nothing is changed
+CAST_MAX_SPREAD = 8.0  # largest / smallest channel gain at full strength; more means this was not an eye white (or the photo is unusable)
+CAST_DEFAULT = 0.5  # share of the correction that is applied unless the user moves the slider
+WHITE_MAX_CHROMA = 60  # eye whites in strongly coloured light stay below this (the exposure check uses 25; coloured light needs more room)
+WHITE_PAIR_DE = 12  # the two eyes' whites must agree this closely (Lab a/b distance) or neither is trusted
+
+
+def _lin_luma(rgb: np.ndarray) -> float:
+    return float(0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2])
+
+
+def _lab_to_linear_rgb(lab: np.ndarray) -> np.ndarray:
+    bgr = cv2.cvtColor(np.asarray(lab, np.float32).reshape(1, 1, 3), cv2.COLOR_Lab2BGR).reshape(3).astype(np.float64)
+    return _srgb_to_linear(np.clip(bgr[::-1], 0, 1))
+
+
+def _linear_rgb_to_lab(rgb: np.ndarray) -> np.ndarray:
+    srgb = _linear_to_srgb(np.clip(rgb, 0, 1))
+    return cv2.cvtColor(srgb[::-1].astype(np.float32).reshape(1, 1, 3), cv2.COLOR_BGR2Lab).reshape(3)
+
+
+def eye_whites(image: np.ndarray, face: Face, skin_lab: np.ndarray) -> tuple[list[np.ndarray], dict]:
+    """The linear-light RGB of the white of each eye, or an empty list with the reason. Strict on purpose: a wrong 'white' would tint the whole face.
+
+    A patch beside the iris counts only if it is brighter than the skin, clearly lighter than the darkest spot at the iris, even in lightness
+    (not a highlight or an eyelash), not clipped, paler than the skin and of a similar hue. Both eyes must give one, and they must agree."""
+    lm = face.landmarks
+    re, le = np.array(lm["right_eye"], float), np.array(lm["left_eye"], float)
+    e = float(np.linalg.norm(le - re))
+    d = (le - re) / e
+    down = np.array([-d[1], d[0]])
+    skin_chroma = float(np.hypot(skin_lab[1], skin_lab[2]))
+    skin_hue = float(np.arctan2(skin_lab[2], skin_lab[1]))
+    found, labs = [], []
+    for eye in (re, le):
+        iris = [np.median(_to_lab(_patch(image, *(eye + d * ox * e + down * oy * e), max(1.0, 0.02 * e))[0])[:, 0]) for ox in (-0.04, 0, 0.04) for oy in (-0.04, 0, 0.04)
+                if len(_patch(image, *(eye + d * ox * e + down * oy * e), max(1.0, 0.02 * e))[0])]
+        darkest = min(iris) if iris else None
+        best = None
+        for sign in (-1, 1):
+            for off in (0.13, 0.17, 0.21):
+                for oy in (-0.05, 0.0, 0.05):
+                    c = eye + sign * d * off * e + down * oy * e
+                    px, inside = _patch(image, c[0], c[1], max(1.5, 0.03 * e))
+                    if inside < 0.9 or len(px) < 9 or darkest is None:
+                        continue
+                    lab_px = _to_lab(px)
+                    lab = np.median(lab_px, axis=0)
+                    chroma = float(np.hypot(lab[1], lab[2]))
+                    hue_gap = abs(float(np.angle(np.exp(1j * (np.arctan2(lab[2], lab[1]) - skin_hue)))))
+                    if (lab[0] < skin_lab[0] + 8 or lab[0] > 98 or darkest > lab[0] - 15 or px.max() > 0.97
+                            or chroma > WHITE_MAX_CHROMA or chroma > 1.05 * skin_chroma or hue_gap > np.radians(40)
+                            or float(np.std(lab_px[:, 0])) > 7):
+                        continue
+                    if best is None or lab[0] > best[0][0]:
+                        keep = (lab_px[:, 0] >= np.percentile(lab_px[:, 0], 40))
+                        rgb = _srgb_to_linear(px[keep][:, ::-1]).mean(axis=0)
+                        best = (lab, rgb)
+        if best is not None:
+            labs.append(best[0])
+            found.append(best[1])
+    info: dict = {"white_patches": len(found)}
+    if len(found) < 2:
+        info["reason"] = "the whites of both eyes were not clearly visible"
+        return [], info
+    if float(np.hypot(*(labs[0][1:] - labs[1][1:]))) > WHITE_PAIR_DE:
+        info["reason"] = "the whites of the two eyes have different colours (glasses, a reflection or uneven light)"
+        return [], info
+    info["white_hex"] = lab_to_hex(np.median(np.array(labs), axis=0))
+    return found, info
+
+
+def colour_cast(image: np.ndarray, face: Face, skin_lab: np.ndarray) -> tuple[np.ndarray | None, dict]:
+    """Per-channel linear gains (R, G, B) that make the eye whites look like ordinary white, at full strength, or None if they cannot be found.
+
+    The gains keep the brightness of the whites, and are then scaled down if they would make the skin lighter (the correction never makes skin
+    paler). At a share s of the correction use gains ** s: that stays darker or equal as well."""
+    whites, info = eye_whites(image, face, skin_lab)
+    if not whites:
+        info["found"] = False
+        return None, info
+    w = np.mean(whites, axis=0)
+    g = CAST_TARGET / np.maximum(w, 1e-4)
+    g = g * _lin_luma(w) / max(_lin_luma(w * g), 1e-6)
+    skin = _lab_to_linear_rgb(skin_lab)
+    lighter = _lin_luma(skin * g) / max(_lin_luma(skin), 1e-6)
+    if lighter > 1.0:
+        g = g / lighter
+    info["cast_spread"] = round(float(g.max() / g.min()), 2)
+    if g.max() / g.min() > CAST_MAX_SPREAD:
+        info["found"], info["reason"] = False, "the whites of the eyes are too strongly coloured to be trusted"
+        return None, info
+    info["found"] = True
+    if float(np.max(np.abs(g / g.mean() - 1))) < CAST_NONE:
+        info["reason"] = "no visible colour cast"
+        return np.ones(3), info
+    return g, info
+
+
+def _tint(lab: np.ndarray, gains: np.ndarray, strength: float) -> np.ndarray:
+    """A Lab colour with its linear RGB multiplied by gains ** strength."""
+    return _linear_rgb_to_lab(_lab_to_linear_rgb(lab) * np.power(gains, strength))
 
 
 def _expose(lab: np.ndarray, gain: float) -> np.ndarray:
@@ -377,6 +485,14 @@ def analyze_face(image: np.ndarray, face: Face) -> Analysis:
     else:
         gain = 1.0
 
+    # --- colour cast: eye whites that look orange or blue say the whole photo is tinted ---
+    skin_before_cast = skin_lab
+    cast, cast_info = colour_cast(image, face, raw_skin_lab)  # measured on the photo as it is, before the exposure correction
+    if cast is not None and float(np.max(np.abs(cast / cast.mean() - 1))) >= CAST_NONE:
+        skin_lab = _tint(skin_lab, cast, CAST_DEFAULT)
+        notes.append("The photo has a colour cast (the whites of the eyes are not white), so the skin tone was partly corrected. "
+                     "Check the Skin swatch and use the Colour cast slider.")
+
     # --- outline and facial hair, on the face turned level ---
     window, to_window = _level_window(image, face)
     jaw, jaw_info = measure_jaw(window, raw_skin_lab)
@@ -417,7 +533,8 @@ def analyze_face(image: np.ndarray, face: Face) -> Analysis:
         "face_ratio_raw": round(FACE_RATIO_CAL * raw_ratio, 3),  # what goes into the spec, before clamping to its range
         "eye_distance_px": round(e, 1), "eye_to_mouth_px": round(v, 1), "head_width_px": round(width, 1),
         "head_height_px": round(height, 1), "box_width_px": round(bw, 1), "box_height_px": round(bh, 1),
-        "skin_before_exposure": lab_to_hex(raw_skin_lab), "exposure_gain": round(gain, 2), **exposure, **jaw_info, **hair_info,
+        "skin_before_exposure": lab_to_hex(raw_skin_lab), "exposure_gain": round(gain, 2), "skin_before_cast": lab_to_hex(skin_before_cast),
+        "cast_gains": None if cast is None else [round(float(v), 4) for v in cast], **{f"cast_{k}": v for k, v in cast_info.items()}, **exposure, **jaw_info, **hair_info,
     }
     return Analysis(
         skin_hex=lab_to_hex(skin_lab),
@@ -430,4 +547,5 @@ def analyze_face(image: np.ndarray, face: Face) -> Analysis:
         jaw_width=jaw,
         facial_hair=facial_hair,
         exposure_gain=gain,
+        cast_gains=None if cast is None else [float(v) for v in cast],
     )
