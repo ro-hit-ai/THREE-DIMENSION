@@ -146,7 +146,10 @@ const fragmentShader = /* glsl */`
       // the whole face: to its outline, up to the hairline, down under the chin; a soft end everywhere
       // (how far back it goes is a depth in metres: the cheeks to just before the ears, at the chin only the chin, not the neck)
       float back = mix(0.015, 0.085, smoothstep(1.2, 1.7, at.y));
-      float cover = smoothstep(back, back + mix(0.045, 0.02, smoothstep(1.2, 1.7, at.y)), vDepth) * smoothstep(-0.3, 0.0, facing) * (1.0 - smoothstep(top - 0.2, top, -at.y));
+      float cover = smoothstep(back, back + mix(0.045, 0.02, smoothstep(1.2, 1.7, at.y)), vDepth) * smoothstep(0.05, 0.45, facing) * (1.0 - smoothstep(top - 0.35, top, -at.y));
+      // nothing past the outline of the face (it would only repeat the edge colour as streaks over the side of the head),
+      // and nothing on the underside of the chin (that is where the photo shows collar, shirt or background)
+      cover *= (1.0 - smoothstep(0.97, 1.1, vEdge)) * (1.0 - smoothstep(1.85, 2.1, at.y));
       // near the outline a pixel may still be what is behind the person: skin is warm; pale, grey, green or blue is not skin
       // (judged on a blurred copy, so the cut is soft)
       float light = dot(p.rgb, vec3(0.33)) / max(dot(photoSkin, vec3(0.33)), 0.01);
@@ -154,7 +157,7 @@ const fragmentShader = /* glsl */`
       float blurLight = dot(b, vec3(0.33)) / max(dot(photoSkin, vec3(0.33)), 0.01);
       float warm = smoothstep(0.12, 0.35, (b.r - b.b) / max(b.r, 0.001)) * smoothstep(0.0, 0.12, (b.r - b.g) / max(b.r, 0.001));
       float behind = smoothstep(0.35, 0.6, blurLight) * (1.0 - warm * (1.0 - smoothstep(1.7, 2.4, blurLight)));
-      cover *= 1.0 - behind * smoothstep(0.75, 0.9, vEdge);
+      cover *= 1.0 - behind * max(smoothstep(0.75, 0.9, vEdge), smoothstep(1.5, 1.8, at.y));
       // Dark is beard, sideburns and lashes below the eye line. Above it only a brow is wanted, not hair: a brow has skin
       // above it, hair has more hair (look a fifth of an eye distance higher; eyes are 0.345 apart in the crop).
       vec4 above = texture2D(photo, vec2(vPhoto.x, 1.0 - (vPhoto.y - 0.07)));
