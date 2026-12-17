@@ -1,13 +1,30 @@
 # Avatar Studio
 
-A local web app where a 3D avatar can be rotated 360 degrees, perform gestures (wave, nod, think, success), and later speak,
-explain topics and be recorded to video. Everything runs on your machine: no paid or hosted services.
+A local web app with a 3D avatar. You can rotate it 360 degrees, make it wave, nod, think and show success, upload a photo of a face
+to get a character based on it, and have the avatar speak typed text with matching mouth movement. Recording to video is planned
+(M4) and does not exist yet. Everything runs on your own machine: no paid or hosted services, no keys, no GPU.
 
-Status: **M2 part 2** (your photo on the face) on top of M2 part 1 (photo-driven stylised avatar), M1 (photo upload with face checks) and M0 (gestures). See [docs/ROADMAP.md](docs/ROADMAP.md).
+Status: M0 (avatar and gestures), M1 (photo upload with face checks), M2 (photo-driven avatar and the photo on the face) and M3 (local
+speech with lip sync) are built. M4 (recording) and M5 (trying open-source models) are not. See [docs/ROADMAP.md](docs/ROADMAP.md).
+
+## What it does
+
+- **Avatar:** a realistic male body (Microsoft Rocketbox "Male_Adult_08", MIT licence, see [docs/MALE_BODY.md](docs/MALE_BODY.md)), plus a stylised
+  character and a mannequin. Gestures work on named joints, so the body can be swapped without changing them.
+- **Photo upload:** the photo goes to the local backend, a face detector (OpenCV YuNet) finds the face, and checks tell you if there is not exactly one face, or the face is too small,
+  too soft, badly lit or badly exposed, not facing the camera, or has an open mouth. See [docs/PHOTO_CHECKS.md](docs/PHOTO_CHECKS.md).
+- **Photo-driven character:** skin tone (corrected for exposure), hair colour, face proportions, facial hair and mouth width are measured from the photo and
+  shown as sliders you can change. See [docs/AVATAR_SPEC.md](docs/AVATAR_SPEC.md).
+- **Photo on the face:** the photo is painted onto the head's texture (levelled, cropped, fitted to the outline of the face and the hairline), with the photo's own eyes.
+  See [docs/PHOTO_FACE.md](docs/PHOTO_FACE.md).
+- **Speech:** typed text is spoken with the Windows voices already installed (SAPI) and the mouth follows the audio. See [docs/SPEECH.md](docs/SPEECH.md).
+- **Optional face outline:** makes the head as wide and as long as the face in the photo. Off unless you set it up (below). See [docs/FACE_OVAL.md](docs/FACE_OVAL.md).
 
 ## Requirements
 
-Python 3.11+ (tested on 3.14), Node 20.19+ (tested on 24), git. Windows commands shown (PowerShell).
+Python 3.11+ (tested on 3.14), Node 20.19+ (tested on 24), git. Windows (the speech voices are Windows only). Commands are for PowerShell.
+On the machine this was built on, everything the project creates (virtual environments, caches, temporary and test output) is kept on `D:`; set `TEMP` and `TMP` to a folder
+of your choice if your system drive is small.
 
 ## Run the backend (terminal 1)
 
@@ -18,7 +35,8 @@ python -m venv .venv                      # first time only
 .\.venv\Scripts\python -m uvicorn app.main:app --reload --port 8000
 ```
 
-Check: http://127.0.0.1:8000/api/health
+Check: http://127.0.0.1:8000/api/health. It reports the app version and an API `schema` number. If the page and the backend disagree (for example the backend was
+started before an update), the page shows one banner telling you to restart the backend.
 
 ## Run the frontend (terminal 2)
 
@@ -31,6 +49,24 @@ npm run dev
 Open http://localhost:5173 (use `localhost`, Vite does not listen on 127.0.0.1 by default). `/api` is proxied to the backend;
 the badge in the top right shows the backend status.
 
+## Try it with a photo
+
+Use the right-hand panel: tick the consent box, upload a photo, then "Build avatar from photo". The best photo is **sharp, evenly lit and frontal, with a
+neutral closed mouth, no glasses and the hair off the forehead**. The panel warns when a photo is soft, small or poorly lit. Photos are stored only under `storage/`
+on your machine (git-ignored) and can be deleted from the panel.
+
+## Optional: face outline (head as wide and as long as the face)
+
+Without this the app still works: the head width is estimated from the landmarks, and a line in the panel says **"Face outline: not available"** with the reason. To switch it on:
+
+1. Run `backend\scripts\setup_oval.ps1` once. It creates a **separate** virtual environment (default `D:\avatar_tmp\mpvenv`, not the project's), installs `mediapipe` there
+   (about 130 MB of downloads with its dependencies, about 400 MB on disk) and downloads the model `face_landmarker.task` (3.76 MB) to `backend\models\` (git-ignored).
+   Read the licence note under Limits before relying on that model.
+2. Add `OVAL_PYTHON=D:\avatar_tmp\mpvenv\Scripts\python.exe` (or the path of your own environment) to the git-ignored `.env` and restart the backend.
+
+The app calls that environment as a subprocess, about 1.7 s per photo. The project's own dependencies are not changed. Sizes, the no-network checks and an optional firewall step
+(with a warning) are in [docs/FACE_OVAL.md](docs/FACE_OVAL.md).
+
 ## Tests
 
 ```powershell
@@ -38,32 +74,40 @@ cd backend;  .\.venv\Scripts\python -m pytest
 cd frontend; npm test
 ```
 
-## Photo upload (M1)
+The backend tests use a fake face detector and generated images. The repository contains no photo of a real person, and none must ever be added.
 
-The right-hand panel uploads a photo, runs local face checks (OpenCV YuNet) and shows the result. Details, API and how to
-try your own photo: [docs/PHOTO_CHECKS.md](docs/PHOTO_CHECKS.md). Photos are private and stored under `storage/` (git-ignored).
+## Limits (please read)
 
-## Photo-driven avatar (M2, part 1)
+This is a stylised avatar with a photo painted on it, not a scan of a person.
 
-After a photo is accepted, "Build avatar from photo" measures skin tone, hair colour and face proportions and shows a stylised
-character you can fine-tune in the Character panel. See [docs/AVATAR_SPEC.md](docs/AVATAR_SPEC.md).
-
-## Photo on the face (M2, part 2)
-
-"Photo face" in the Character panel projects the (levelled, cropped, feathered) photo onto the front of the stylised head.
-See [docs/PHOTO_FACE.md](docs/PHOTO_FACE.md), including what has and has not been verified.
+- **A photo patch on a fixed base head.** The head is one model (Rocketbox Male_Adult_08). The photo is projected onto its face. Width and length can follow the photo
+  (with the optional face outline), but the shape of the nose, cheekbones, brow ridge, forehead and the back of the head are the model's.
+- **No exact likeness.** Expect "reminds you of the person", not "is the person". It was tuned and checked on only a few photos, mostly through screenshots of a headless browser
+  and the owner's own checks. Anything not stated here as checked has not been checked, including other browsers and other computers.
+- **Depth is guessed.** A front photo says nothing about depth, so depth is the model's own.
+- **Front view works best.** Seen from 3/4 or from the side, the painted photo stretches. There is a **dark streak at the temple in 3/4 and side views**, where the brow
+  and the corner of the eye stretch; it is known and not yet fixed. Glasses smear in 3/4 views.
+- **The photo decides the quality.** The best photo is sharp, evenly lit, frontal, with a neutral mouth, no glasses and the hair off the forehead. A **soft photo gives soft skin**
+  (the app warns, it never blocks). A long or light fringe over the forehead can leave marks. The colour-cast correction only works when the whites of the eyes can be read, which
+  is often not the case.
+- **The mouth opens in the texture.** Speech opens a dark mouth cavity with faint teeth in the picture; the lip geometry barely moves. It reads as speech but is stylised.
+- **Lighting is tuned, not general.** The light under the jaw and the skin matching were tuned on a few photos; other skin tones may need more adjustment.
+- **Hair and facial hair are approximate.** Hair styles are a few shipped or generated shapes tinted to the measured colour; facial hair is painted on.
+- **Speech is Windows only** (SAPI voices, as installed on the machine).
+- **Not built yet:** recording to video (M4) and anything from M5. Speed was only looked at in a headless browser and on the owner's laptop; no frame rate is promised.
+- **The face outline model's licence is unconfirmed.** `face_landmarker.task` (MediaPipe Face Landmarker) carries no licence text and its model card could not be fetched. The `mediapipe`
+  package is Apache-2.0, but that does not settle the model. **Check the model's licence before making this repository public** or distributing anything built with it. The model file is not in the repository.
+- **Privacy.** Photos and everything generated from them (face textures, speech audio) are private: they stay under `storage/`, which is git-ignored. No photo, no screenshot of a real
+  person and no model file is committed. Keep it that way, and delete photos from the panel when you are done with them.
 
 ## Configuration
 
-Copy `.env.example` to `.env` (git-ignored) if you want to change settings. No keys are needed. `storage/` holds private
-data (photos, generated files) and is git-ignored.
+Copy `.env.example` to `.env` (git-ignored) if you want to change settings. No keys are needed. `storage/` holds private data and is git-ignored.
 
 ## Layout
 
-- `backend/` FastAPI app, config, tests
-- `frontend/src/stage.js` scene, lights, ground, camera + OrbitControls
-- `frontend/src/avatar/` the avatar module: `index.js` (interface and animator), `rig.js` (stand-in body), `gestures.js`
-- `backend/app/` `avatars.py` (routes), `faces.py` (detector interface), `checks.py`, `imaging.py`, `db.py`; `backend/models/` YuNet model
-- `backend/app/analysis.py`, `spec.py`, `texture.py` photo measurements, the AvatarSpec model, the face texture
-- `frontend/src/upload.js` upload panel, `specEditor.js` character panel, `avatar/styledRig.js` + `avatar/spec.js` + `avatar/facePatch.js` stylised character and photo patch
+- `backend/` FastAPI app (`app/`), tests (`tests/`), the optional face-outline helper (`tools/`, `scripts/`); `backend/models/` holds the YuNet model
+- `backend/app/` `avatars.py` (routes), `faces.py` (detector interface), `checks.py`, `analysis.py`, `spec.py`, `texture.py`, `ovals.py` (optional outline), `speech.py`, `imaging.py`, `db.py`
+- `frontend/src/stage.js` scene, lights, camera and OrbitControls; `frontend/src/avatar/` the avatar module (`index.js` interface and animator, `maleRig.js` realistic body, `headFit.js` outline fit, gestures)
+- `frontend/src/upload.js` upload panel, `specEditor.js` character panel, `main.js` wiring
 - `docs/` design notes. Project rules for Claude are in `CLAUDE.md`.
