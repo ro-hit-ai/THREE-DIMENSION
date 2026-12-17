@@ -38,6 +38,7 @@ const EYES_BETWEEN = FACE_POINTS.left_eye[0] * 2, EYE_Y = FACE_POINTS.left_eye[1
 const HAIR_DARK = [0.1, 0.28]; // photo brightness (share of the skin's, linear light) from which a dark pixel above the eyes is hair and from which it is skin
 const PHOTO_LIGHT = 0.1; // share of the photo that shows without scene light (0.3 made the face paler than the neck next to it)
 const PHOTO_SHARP_BIAS = 0.5, PHOTO_SHARPEN = 0.3; // see the main photo lookup in the painter shader
+const CHEEK_END = [0.6, 0.85]; // vEdge range over which the photo fades out on the cheeks and jaw (the grey block on the cheek in side views was the photo stretched there)
 const EYE_LIGHT = 0.2, EYE_CONTRAST = 1.0; // the eyeball is the one place where the photo's own brightness must show: whites that read grey make the eyes look dead
 const NECK_LIGHT = 0.14; // the same for the bare skin of the body, so the neck under a lit face is not a dark band
 const JAW = 0.6; // jawOpen = 1 drops this chin 1.9 cm
@@ -174,6 +175,7 @@ const fragmentShader = /* glsl */`
       // nothing past the outline of the face (it would only repeat the edge colour as streaks over the side of the head),
       // and nothing on the underside of the chin (that is where the photo shows collar, shirt or background)
       cover *= (1.0 - smoothstep(0.97, 1.1, vEdge)) * (1.0 - smoothstep(1.85, 2.1, at.y));
+      cover *= 1.0 - smoothstep(${CHEEK_END[0].toFixed(2)}, ${CHEEK_END[1].toFixed(2)}, vEdge) * smoothstep(0.35, 0.65, at.y); // the cheeks end earlier: near their outline the photo is only a stretched smear
       // below the chin of the PERSON (found in the photo) there is neck, collar or shirt: the model's longer chin gets plain skin there
       float downPhoto = (vPhoto.y - eyeV) / max(eyeUnit, 0.01);
       cover *= 1.0 - smoothstep(chin - 0.12, chin + 0.02, downPhoto);
