@@ -351,7 +351,7 @@ const MOUTH_GLSL = /* glsl */`
   if (mouthOn > 0.5 && mouthOpen > 0.002) {
     vec3 hom = vec3(vMapUv, 1.0);
     vec2 pp = vec2(dot(uvToPx, hom), dot(uvToPy, hom));
-    float a = (pp.x - mouthM.x) / mouthW / mouthWide, b = (pp.y - mouthM.y) / mouthW; // in mouth widths: from the middle, down from the mouth line
+    float a = (pp.x - mouthM.x) / mouthW / mouthWide, b = (pp.y - mouthM.y) / mouthW - mouthTilt * a * mouthWide; // b follows the slope of the line between the mouth corners // in mouth widths: from the middle, down from the mouth line
     float H = mouthOpen * 0.21;                                           // how far the lower lip drops (wide open)
     float lowerEnd = lips.y + 0.2;
     float fallB = 1.0 - smoothstep(lowerEnd, lowerEnd + 0.38, b);        // the lower lip and chin move, the cheeks and neck do not
@@ -383,7 +383,7 @@ function addEyes(material, painter, eyes) {
   material.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, eyes, { closedMap: { value: painter.closed } });
     s.vertexShader = `attribute vec2 photoUv; varying vec2 vPhotoUv; varying float vUnder, vLocalY;\n${s.vertexShader}`.replace('#include <uv_vertex>', '#include <uv_vertex>\n vPhotoUv = photoUv;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vUnder = -objectNormal.y; vLocalY = transformed.y;');
-    s.fragmentShader = `uniform sampler2D closedMap, eyePhoto; uniform vec3 eyeGain, uvToPx, uvToPy; uniform vec2 mouthM, uvOff, lips; uniform float eyesOn, shut, blink, mouthOn, mouthOpen, mouthW, mouthWide; varying vec2 vPhotoUv; varying float vUnder, vLocalY; uniform float underY;\n${s.fragmentShader}`.replace('#include <map_fragment>', `${MOUTH_GLSL}
+    s.fragmentShader = `uniform sampler2D closedMap, eyePhoto; uniform vec3 eyeGain, uvToPx, uvToPy; uniform vec2 mouthM, uvOff, lips; uniform float eyesOn, shut, blink, mouthOn, mouthOpen, mouthW, mouthWide, mouthTilt; varying vec2 vPhotoUv; varying float vUnder, vLocalY; uniform float underY;\n${s.fragmentShader}`.replace('#include <map_fragment>', `${MOUTH_GLSL}
       if (eyesOn > 0.5) {
         if (vMapUv.x > 0.19 && vMapUv.x < 0.36 && vMapUv.y < 0.17) { // the eyeball's place in the texture
           diffuseColor.rgb = clamp(texture2D(eyePhoto, vec2(vPhotoUv.x, 1.0 - vPhotoUv.y)).rgb * eyeGain, 0.0, 1.0);
@@ -415,7 +415,7 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
   if (follow.missing.length) throw new Error(`The body is missing bones: ${follow.missing.join(', ')}`);
 
   const eyes = { eyePhoto: { value: null }, eyeGain: { value: new THREE.Vector3(1, 1, 1) }, eyesOn: { value: 0 }, shut: { value: 0 }, blink: { value: 0 },
-    underY: { value: FACE_POINTS.left_eye[1] - 0.8 * 2 * FACE_POINTS.left_eye[0] }, mouthOn: { value: 0 }, mouthOpen: { value: 0 }, mouthWide: { value: 1 }, mouthM: { value: new THREE.Vector2() }, mouthW: { value: 0.3 }, uvToPx: { value: new THREE.Vector3() }, uvToPy: { value: new THREE.Vector3() }, uvOff: { value: new THREE.Vector2() }, lips: { value: new THREE.Vector2(0.16, 0.2) } };
+    underY: { value: FACE_POINTS.left_eye[1] - 0.8 * 2 * FACE_POINTS.left_eye[0] }, mouthOn: { value: 0 }, mouthOpen: { value: 0 }, mouthWide: { value: 1 }, mouthTilt: { value: 0 }, mouthM: { value: new THREE.Vector2() }, mouthW: { value: 0.3 }, uvToPx: { value: new THREE.Vector3() }, uvToPy: { value: new THREE.Vector3() }, uvOff: { value: new THREE.Vector2() }, lips: { value: new THREE.Vector2(0.16, 0.2) } };
   const shippedHead = head.geometry.attributes.position.array.slice();
   addShapeMorphs(head, THREE);
   addShapeMorphs(hair, THREE, ['shape_width']);
@@ -538,6 +538,7 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
     if (!B) return;
     const L = lips ?? { upper: 0.16, lower: 0.2 };
     eyes.mouthM.value.set(mid[0], mid[1]); eyes.mouthW.value = W;
+    eyes.mouthTilt.value = Math.max(-0.35, Math.min(0.35, (lm.mouth_left[1] - lm.mouth_right[1]) / Math.max(lm.mouth_left[0] - lm.mouth_right[0], 1e-3)));
     eyes.uvToPx.value.set(B[0], B[1], B[2]); eyes.uvToPy.value.set(B[3], B[4], B[5]);
     eyes.uvOff.value.set(A[1], A[4]); // uv shift for one photo unit down
     eyes.lips.value.set(L.upper, L.lower);
