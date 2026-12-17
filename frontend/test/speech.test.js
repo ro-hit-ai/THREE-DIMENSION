@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BeatTracker, SHAPE_WIDTH, audioElementClock, createLipSync, pickBeatGesture, sampleEnvelope, shapeAt } from '../src/speech/sync.js';
+import { BeatTracker, SHAPE_WIDTH, audioElementClock, estimateOutputDelay, createLipSync, pickBeatGesture, sampleEnvelope, shapeAt } from '../src/speech/sync.js';
 import { createBlinker, faceKey, talkingHead } from '../src/avatar/faceAnim.js';
 
 const near = (a, b, tol = 1e-6, msg = '') => assert.ok(Math.abs(a - b) <= tol, `${msg} ${a} vs ${b}`);
@@ -162,4 +162,18 @@ test('talking head movement: none when not talking, small when talking, almost n
   for (let t = 0; t < 10; t += 0.05) { full = Math.max(full, mag(talkingHead(t, 1, 1, false))); red = Math.max(red, mag(talkingHead(t, 1, 1, true))); }
   assert.ok(full > 0.03 && full < 0.15, `full ${full}`);
   assert.ok(red < full * 0.5 && red < 0.03, `reduced ${red}`);
+});
+
+test('the clock can take off the delay between currentTime and what is heard', () => {
+  const el = { currentTime: 1.0, paused: false, ended: false, readyState: 4 };
+  assert.equal(audioElementClock(el).time(), 1.0);
+  assert.ok(Math.abs(audioElementClock(el, () => 0.12).time() - 0.88) < 1e-9);
+});
+
+test('estimateOutputDelay uses the browser latency, stays in range and is null when unknown', () => {
+  assert.equal(estimateOutputDelay(null), null);
+  assert.ok(Math.abs(estimateOutputDelay(class { constructor() { this.outputLatency = 0.09; this.baseLatency = 0.01; } close() {} }) - 0.1) < 1e-9);
+  assert.equal(estimateOutputDelay(class { constructor() { this.outputLatency = 2; } close() {} }), 0.4);
+  assert.equal(estimateOutputDelay(class { constructor() { this.outputLatency = 0; this.baseLatency = 0; } close() {} }), null);
+  assert.equal(estimateOutputDelay(class { constructor() { throw new Error('no'); } }), null);
 });

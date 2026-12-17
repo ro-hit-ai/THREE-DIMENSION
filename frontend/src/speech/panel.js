@@ -1,12 +1,20 @@
 // The speech panel: text box, voice picker, Speak and Stop. Plays the audio and, every frame, feeds the avatar the mouth
 // opening and the talking beats read from the audio clock (see sync.js).
 import { createSpeech, deleteSpeech, getVoices } from '../api.js';
-import { audioElementClock, createLipSync, pickBeatGesture } from './sync.js';
+import { audioElementClock, estimateOutputDelay, createLipSync, pickBeatGesture } from './sync.js';
 
 export function initSpeechPanel(root, { getAvatar, getAvatarId }) {
   const $ = (sel) => root.querySelector(sel);
   const text = $('#speech-text'), speak = $('#speech-speak'), stop = $('#speech-stop'), status = $('#speech-status');
   const voiceRow = $('#speech-voice-row'), voice = $('#speech-voice');
+  // how much later than `audio.currentTime` the sound is heard: measured from the browser when it can, adjustable, remembered
+  const delaySlider = $('#speech-delay'), delayOut = $('#speech-delay-out');
+  let delayMs = Number(localStorage.getItem('lipDelayMs'));
+  const hasSaved = () => localStorage.getItem('lipDelayMs') !== null; // the owner's own setting always wins over the estimate
+  if (!hasSaved() || !Number.isFinite(delayMs)) delayMs = 120;
+  const showDelay = () => { delaySlider.value = String(delayMs); delayOut.textContent = `${delayMs} ms`; };
+  showDelay();
+  delaySlider.addEventListener('input', () => { delayMs = Number(delaySlider.value); delayOut.textContent = `${delayMs} ms`; localStorage.setItem('lipDelayMs', String(delayMs)); });
   const panel = root, toggle = $('#speech-toggle');
   // The dock reserves its height below the stage (CSS variable), so the 3D view never sits behind it.
   const syncDock = () => document.documentElement.style.setProperty('--dock-h', `${panel.offsetHeight}px`);
@@ -63,9 +71,10 @@ export function initSpeechPanel(root, { getAvatar, getAvatarId }) {
       say(r.body?.error?.message ?? 'Could not make the speech.', 'error');
       return;
     }
+    if (!hasSaved()) { const m = estimateOutputDelay(); if (m !== null) { delayMs = Math.round(m * 1000 / 10) * 10; showDelay(); } }
     const audio = new Audio(r.body.audio_url);
     audio.preload = 'auto';
-    const c = { id: r.body.id, audio, sync: createLipSync(r.body, audioElementClock(audio)) };
+    const c = { id: r.body.id, audio, sync: createLipSync(r.body, audioElementClock(audio, () => delayMs / 1000)) };
     current = c;
     beatCount = 0;
     audio.addEventListener('ended', () => { say(''); finish(c); });

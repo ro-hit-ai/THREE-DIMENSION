@@ -91,10 +91,13 @@ export function createLipSync(track, clock, { release = 0.08 } = {}) {
   };
 }
 
-/** A clock backed by an HTMLAudioElement (or anything shaped like one). */
-export function audioElementClock(audio) {
+/**
+ * A clock backed by an HTMLAudioElement (or anything shaped like one). `currentTime` counts what has been handed to the sound card, which is
+ * heard a little LATER (device and buffer delay, more on Bluetooth): `delay()` seconds are taken off so the mouth matches what is heard.
+ */
+export function audioElementClock(audio, delay = () => 0) {
   return {
-    time: () => audio.currentTime,
+    time: () => audio.currentTime - delay(),
     // readyState >= 3 (HAVE_FUTURE_DATA): playing for real, not stalled while buffering
     playing: () => !audio.paused && !audio.ended && audio.readyState >= 3,
   };
@@ -104,4 +107,15 @@ export function audioElementClock(audio) {
 export function pickBeatGesture(beat, count) {
   if (beat.kind === 'emphasis' || beat.strength >= 0.95) return { name: 'beat_both', strength: Math.min(1, beat.strength) };
   return { name: count % 2 === 0 ? 'beat_r' : 'beat_l', strength: beat.strength };
+}
+
+/** The browser's own estimate of how long sound takes to reach the speakers (seconds), or null when it cannot tell. Best effort: 0.02-0.4 s. */
+export function estimateOutputDelay(AudioCtx = globalThis.AudioContext) {
+  try {
+    if (!AudioCtx) return null;
+    const ctx = new AudioCtx();
+    const total = (ctx.outputLatency || 0) + (ctx.baseLatency || 0);
+    ctx.close?.();
+    return total > 0 ? Math.max(0.02, Math.min(0.4, total)) : null;
+  } catch { return null; }
 }
