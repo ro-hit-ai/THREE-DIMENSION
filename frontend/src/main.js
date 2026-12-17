@@ -4,6 +4,7 @@ import { createAvatar, createStyledAvatar } from './avatar/index.js';
 import { buildMaleRig, loadMaleBody } from './avatar/maleRig.js';
 import { DEFAULT_SPEC, normalizeSpec, skinNearPhoto } from './avatar/spec.js';
 import { castSkin, gainsAt, validGains } from './avatar/colourCast.js';
+import { checkSchema } from './apiSchema.js';
 import { initUploadPanel } from './upload.js';
 import { initSpecEditor } from './specEditor.js';
 import { initSpeechPanel } from './speech/panel.js';
@@ -226,6 +227,7 @@ const speech = initSpeechPanel(document.getElementById('speech-panel'), { getAva
 // ---- backend health badge ----
 const badge = document.getElementById('health');
 const badgeText = document.getElementById('health-text');
+const staleBanner = document.getElementById('stale-banner');
 function showHealth(state, text) {
   badge.dataset.state = state;
   badgeText.textContent = text;
@@ -235,9 +237,13 @@ async function checkHealth() {
     const res = await fetch('/api/health', { cache: 'no-store' });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
-    showHealth(data.status === 'ok' ? 'ok' : 'down', `Backend: ${data.status} (v${data.version})`);
+    const schema = checkSchema(data);
+    showHealth(data.status !== 'ok' ? 'down' : schema.ok ? 'ok' : 'stale', schema.ok || data.status !== 'ok' ? `Backend: ${data.status} (v${data.version})` : `Backend: out of date (v${data.version})`);
+    staleBanner.hidden = schema.ok || data.status !== 'ok';
+    if (!schema.ok && staleBanner.textContent !== schema.message) staleBanner.textContent = schema.message;
   } catch {
     showHealth('down', 'Backend: offline');
+    staleBanner.hidden = true; // offline is its own, already visible state
   }
 }
 checkHealth();

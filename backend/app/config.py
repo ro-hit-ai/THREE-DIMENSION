@@ -8,6 +8,10 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 REPO_ROOT = Path(__file__).resolve().parents[2]
 BACKEND_ROOT = REPO_ROOT / "backend"
 
+# The API contract the page depends on (spec fields, response fields). Bump it here AND in frontend/src/apiSchema.js whenever one changes, so a backend
+# that was started before the change is noticed (it reports an older number, or none) instead of failing in odd ways. Not a setting: it describes the code.
+API_SCHEMA = 1
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=REPO_ROOT / ".env", extra="ignore")

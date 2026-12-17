@@ -3,7 +3,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from .avatars import router as avatars_router
-from .config import get_settings
+from .config import API_SCHEMA, get_settings
 from .speech import router as speech_router
 
 settings = get_settings()
@@ -13,8 +13,8 @@ app.include_router(speech_router)
 
 
 @app.get("/api/health")
-def health() -> dict[str, str]:
-    return {"status": "ok", "app": settings.app_name, "version": settings.version}
+def health() -> dict:
+    return {"status": "ok", "app": settings.app_name, "version": settings.version, "schema": API_SCHEMA}
 
 
 @app.exception_handler(RequestValidationError)

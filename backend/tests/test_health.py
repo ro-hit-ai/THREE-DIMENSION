@@ -1,5 +1,6 @@
 from fastapi.testclient import TestClient
 
+from app.config import API_SCHEMA
 from app.main import app
 
 client = TestClient(app)
@@ -12,6 +13,7 @@ def test_health_ok():
     assert body["status"] == "ok"
     assert body["app"]
     assert body["version"]
+    assert body["schema"] == API_SCHEMA
 
 
 def test_unknown_route_is_404():
