@@ -27,6 +27,7 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
   const photoHint = $('#photo-face-hint');
   const matchRow = $('#photo-match-row'), matchInput = $('#photo-match'), matchOut = $('#photo-match-out');
   const measure = $('#spec-measure');
+  const outline = $('#outline-status');
   matchInput.addEventListener('input', () => { matchOut.textContent = Number(matchInput.value).toFixed(2); onPhotoMatch(Number(matchInput.value)); });
   let photoAvailable = false;
   let spec = { ...DEFAULT_SPEC };
@@ -155,6 +156,13 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
       if (measure.hidden) return;
       measure.textContent = `Measured: face width/height ${m.face_ratio_raw} (from landmarks; the detector box alone gave ${m.box_ratio}), `
         + `eyes ${m.eye_distance_px}px apart, eyes to mouth ${m.eye_to_mouth_px}px.`;
+    },
+    /** One visible line: was the face outline used for the head's width and length, or not (and why). null hides it. */
+    setOutline(status) {
+      outline.hidden = !status;
+      if (!status) return;
+      outline.textContent = status.text;
+      outline.dataset.used = String(status.used);
     },
     getMatch: () => Number(matchInput.value),
     setMatch(v) { matchInput.value = v; matchOut.textContent = Number(v).toFixed(2); },

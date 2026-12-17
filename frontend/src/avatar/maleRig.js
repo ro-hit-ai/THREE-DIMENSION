@@ -20,6 +20,7 @@ import { morphWeights } from './faceMorphs.js';
 import { BIPED, createRetarget, proxyJoints } from './retarget.js';
 import { DEFAULT_SPEC, SHAPE_REACH, normalizeSpec, shapeWeights } from './spec.js';
 import { LENGTH_REACH, addShapeMorphs } from './headShape.js';
+import { addFitMorph, chinRow, planFit, setFit } from './headFit.js';
 import { fitAffineRobust, invertAffine, measureLips } from './mouthMap.js';
 import { tintHex, validGains } from './colourCast.js';
 import { buildHair, buildScalp, PROCEDURAL_STYLES } from './hairStyles.js';
@@ -377,6 +378,9 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
   const shippedHead = head.geometry.attributes.position.array.slice();
   addShapeMorphs(head, THREE);
   addShapeMorphs(hair, THREE, ['shape_width']);
+  addFitMorph(head, THREE); addFitMorph(hair, THREE); // the measured outline of the face (headFit.js); empty until setPhotoFace gets one
+  const shippedHair = hair.geometry.attributes.position.array.slice();
+  let fit = null;
   const hairShipped = new THREE.Color(DEFAULT_SPEC.hair_color); // the colour the shipped hair texture stands for
   const bodyTone = { value: vec(BODY_SKIN) };
   for (const m of [head, body, hair]) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; }
@@ -470,7 +474,7 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
     const w = shapeWeights(s, { mouth_width: photo?.baseline?.mouth_width });
     w.shape_length = s.chin_shorten / (LENGTH_REACH * 100); // centimetres -> morph weight
     for (const m of [head, hair]) for (const n in w) if (n in m.morphTargetDictionary) m.morphTargetInfluences[m.morphTargetDictionary[n]] = w[n];
-    widthScale = 1 + w.shape_width * SHAPE_REACH.shape_width;
+    widthScale = (1 + w.shape_width * SHAPE_REACH.shape_width) * (fit ? fit.temple : 1); // procedural hair is scaled as a whole: the temples' scale
     const facialNow = { none: 0, moustache: 1, beard: 2 }[s.facial_hair];
     hairHex = s.hair_color;
     facial = facialNow;
@@ -502,12 +506,15 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
     photo = opts?.texture && opts?.landmarks ? { ...opts } : null;
     const position = head.geometry.attributes.position;
     let points = null;
+    fit = null; // no usable outline: the head keeps the estimate from the landmarks
     if (photo) {
       try {
         const landmarks = refineEyesIn(photo.texture.image, photo.landmarks);
         points = faceShape(landmarks);
         const warp = thinPlateWarp(LANDMARK_NAMES.map((n) => points[n]), LANDMARK_NAMES.map((n) => landmarks[n]));
         reshape(position.array, shippedHead, points);
+        // the fit plans the chin from where the photo fit left it
+        if (opts.fit) fit = planFit(opts.fit, (chinRow(position.array) ?? 0) - (chinRow(shippedHead) ?? 0));
         if (painter) {
           let outline = AVERAGE_OUTLINE, lips = null;
           if (photo.skinMedian) {
@@ -518,9 +525,10 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
           painter.aim(fitOutline(warp, outline, { between: EYES_BETWEEN, y: EYE_Y }, landmarks));
           mouthFromPhoto(landmarks, lips);
         }
-      } catch { photo = points = null; } // unusable landmarks: stay with the shipped face
+      } catch { photo = points = fit = null; } // unusable landmarks: stay with the shipped face
     }
     if (!points) { reshape(position.array, shippedHead, null); eyes.mouthOn.value = 0; }
+    setFit(head, fit, shippedHead); setFit(hair, fit, shippedHair);
     position.needsUpdate = true;
     applySpec(lastSpec); // the mouth morph is relative to what the photo fit already gave
   }
