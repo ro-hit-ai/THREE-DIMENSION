@@ -73,7 +73,8 @@ test('blink and mouth signals reach the face shapes', async () => {
   assert.equal(w('eyeBlinkLeft'), 1); assert.equal(w('eyeBlinkRight'), 1);
   assert.ok(w('jawOpen') > 0.4);
   r.setExpression({ blink: 0, open: 0, widthFactor: 1, shape: 0 });
-  assert.ok([...head.morphTargetInfluences].every((v) => v === 0));
+  const resting = (i) => i === head.morphTargetDictionary.shape_length ? true : head.morphTargetInfluences[i] === 0; // the chin is shortened a trace by default
+  assert.ok([...head.morphTargetInfluences].every((v, i) => resting(i)));
 });
 
 test('the five face points lie on the front of the model', async () => {
@@ -95,7 +96,7 @@ test('spec and photo calls are safe: height scales, odd landmarks keep the shipp
   r.setPhotoFace({ texture: new THREE.Texture(), landmarks: { ...lm, nose: undefined } });
   assert.ok(!r.hasPhoto);
   r.setPhotoFace(null);
-  assert.deepEqual(EDITABLE.male, ['skin_tone', 'hair_color', 'hair_style', 'facial_hair', 'height', 'face_ratio', 'jaw_width', 'chin', 'eye_spacing', 'nose_width', 'mouth_width']);
+  assert.deepEqual(EDITABLE.male, ['skin_tone', 'hair_color', 'hair_style', 'facial_hair', 'height', 'face_ratio', 'jaw_width', 'chin', 'chin_shorten', 'eye_spacing', 'nose_width', 'mouth_width']);
 });
 
 test('the head takes the proportions of the photo, within limits, and goes back when the photo is off', async () => {

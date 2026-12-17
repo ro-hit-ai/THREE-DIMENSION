@@ -127,6 +127,6 @@ test('every hair style builds; bald removes the hair; style changes rebuild it',
 
 test('spec ranges match the documented backend ranges', () => {
   assert.deepEqual(Object.fromEntries(Object.entries(SPEC_RANGES).map(([k, v]) => [k, [v.min, v.max]])), {
-    face_ratio: [0.6, 1.1], eye_spacing: [0.3, 0.6], mouth_width: [0.25, 0.6], jaw_width: [0.8, 1.2], chin: [0.8, 1.2], nose_width: [0.8, 1.2], build: [0.85, 1.15], height: [0.85, 1.15],
+    face_ratio: [0.6, 1.1], eye_spacing: [0.3, 0.6], mouth_width: [0.25, 0.6], jaw_width: [0.8, 1.2], chin: [0.8, 1.2], nose_width: [0.8, 1.2], chin_shorten: [0, 0.5], build: [0.85, 1.15], height: [0.85, 1.15],
   });
 });

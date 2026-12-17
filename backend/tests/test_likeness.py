@@ -244,3 +244,12 @@ def test_an_old_stored_spec_without_the_new_fields_still_loads():
     old = {"skin_tone": "#aabbcc", "hair_color": "#112233", "hair_style": "short", "face_ratio": 0.8, "eye_spacing": 0.44,
            "mouth_width": 0.38, "build": 1.0, "height": 1.0, "shirt_color": "#3b6ea5", "trouser_color": "#34405a"}
     assert AvatarSpec(**old).facial_hair == "none"
+
+
+def test_chin_shorten_is_a_small_manual_value_with_a_nearly_off_default():
+    from app.spec import AvatarSpec, RANGES
+    assert RANGES["chin_shorten"] == (0.0, 0.5)
+    assert AvatarSpec().chin_shorten == 0.1
+    assert AvatarSpec(chin_shorten=0.5).chin_shorten == 0.5
+    with pytest.raises(Exception):
+        AvatarSpec(chin_shorten=1.0)

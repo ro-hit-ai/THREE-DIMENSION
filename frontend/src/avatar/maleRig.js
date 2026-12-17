@@ -19,7 +19,8 @@ import { AVERAGE_OUTLINE, fitOutline, measureOutline, modelHalfWidth } from './f
 import { morphWeights } from './faceMorphs.js';
 import { BIPED, createRetarget, proxyJoints } from './retarget.js';
 import { DEFAULT_SPEC, SHAPE_REACH, normalizeSpec, shapeWeights } from './spec.js';
-import { LENGTH_REACH, addShapeMorphs, lengthShift } from './headShape.js';
+import { LENGTH_REACH, addShapeMorphs } from './headShape.js';
+import { fitAffineRobust, invertAffine, measureLips } from './mouthMap.js';
 import { buildHair, buildScalp, PROCEDURAL_STYLES } from './hairStyles.js';
 import { LANDMARK_NAMES, thinPlateWarp } from './warp.js';
 
@@ -33,7 +34,6 @@ export const FACE_POINTS = {
 const FACE_BOX = { u0: 0.2, u1: 0.8, v0: 0.3, v1: 0.95 }; // the front of the face in the head texture
 const EYES_BETWEEN = FACE_POINTS.left_eye[0] * 2, EYE_Y = FACE_POINTS.left_eye[1];
 const PHOTO_LIGHT = 0.3; // share of the photo that shows without scene light
-const MODEL_CHIN = 2.2; // eye line to chin tip of this head, in eye distances
 const JAW = 0.6; // jawOpen = 1 drops this chin 1.9 cm
 
 const linear = (hex) => new THREE.Color(hex); // three.js converts sRGB hex to linear
@@ -297,11 +297,40 @@ function createHeadPainter(renderer, head, textures) {
 }
 
 /** Adds to the head's material: the photo's eyes on the eyeballs, and plain lids while the eyes close. */
+// The photo's mouth opens in the texture, not in the geometry: below the mouth line the picture slides down (lower lip and chin), the gap
+// that opens is a dark cavity with a faint line of teeth. All in photo coordinates (x right, y down, in fractions of the face picture) around
+// the photo's own mouth landmarks, found from the head texture coordinates through a local affine map (mouthMap.js). Closed = the texture untouched.
+const MOUTH_GLSL = /* glsl */`
+  vec2 uvM = vMapUv; vec3 cavity = vec3(0.0); float cavityMask = 0.0;
+  if (mouthOn > 0.5 && mouthOpen > 0.002) {
+    vec3 hom = vec3(vMapUv, 1.0);
+    vec2 pp = vec2(dot(uvToPx, hom), dot(uvToPy, hom));
+    float a = (pp.x - mouthM.x) / mouthW, b = (pp.y - mouthM.y) / mouthW; // in mouth widths: from the middle, down from the mouth line
+    float H = mouthOpen * 0.26;                                           // how far the lower lip drops (wide open)
+    float lowerEnd = lips.y + 0.2;
+    float fallB = 1.0 - smoothstep(lowerEnd, lowerEnd + 0.55, b);        // the lower lip and chin move, the cheeks and neck do not
+    float fallA = 1.0 - smoothstep(0.30, 0.80, abs(a));                  // less towards the corners
+    float drop = H * fallA * fallB;
+    float below = smoothstep(0.0, 0.012, b);
+    uvM = vMapUv - uvOff * drop * mouthW * below;
+    // the gap: between the upper lip's edge (b = 0) and the dropped lower lip; narrow near the corners
+    float shape = 1.0 - smoothstep(0.10, 0.40, abs(a));                      // rounded: the gap is tallest in the middle and closes at the corners
+    float gapH = drop * shape;
+    float inGap = smoothstep(0.0, 0.012, b) * (1.0 - smoothstep(gapH - 0.03, gapH, b)) * step(0.012, gapH);
+    float depth = clamp(b / max(gapH, 0.001), 0.0, 1.0);
+    float teeth = (1.0 - smoothstep(0.0, 0.22, depth)) * (1.0 - smoothstep(0.10, 0.24, abs(a))) * 0.16; // a faint line under the upper lip
+    cavity = mix(vec3(0.02, 0.008, 0.01), vec3(0.45, 0.4, 0.35), teeth);
+    cavityMask = inGap;
+  }
+  vec4 sampledDiffuseColor = texture2D(map, uvM);
+  sampledDiffuseColor.rgb = mix(sampledDiffuseColor.rgb, cavity, cavityMask);
+  diffuseColor *= sampledDiffuseColor;`;
+
 function addEyes(material, painter, eyes) {
   material.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, eyes, { closedMap: { value: painter.closed } });
     s.vertexShader = `attribute vec2 photoUv; varying vec2 vPhotoUv;\n${s.vertexShader}`.replace('#include <uv_vertex>', '#include <uv_vertex>\n vPhotoUv = photoUv;');
-    s.fragmentShader = `uniform sampler2D closedMap, eyePhoto; uniform vec3 eyeGain; uniform float eyesOn, shut, blink; varying vec2 vPhotoUv;\n${s.fragmentShader}`.replace('#include <map_fragment>', `#include <map_fragment>
+    s.fragmentShader = `uniform sampler2D closedMap, eyePhoto; uniform vec3 eyeGain, uvToPx, uvToPy; uniform vec2 mouthM, uvOff, lips; uniform float eyesOn, shut, blink, mouthOn, mouthOpen, mouthW; varying vec2 vPhotoUv;\n${s.fragmentShader}`.replace('#include <map_fragment>', `${MOUTH_GLSL}
       if (eyesOn > 0.5) {
         if (vMapUv.x > 0.19 && vMapUv.x < 0.36 && vMapUv.y < 0.17) { // the eyeball's place in the texture
           diffuseColor.rgb = clamp(texture2D(eyePhoto, vec2(vPhotoUv.x, 1.0 - vPhotoUv.y)).rgb * eyeGain, 0.0, 1.0);
@@ -328,7 +357,8 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
   const follow = createRetarget(model, BIPED);
   if (follow.missing.length) throw new Error(`The body is missing bones: ${follow.missing.join(', ')}`);
 
-  const eyes = { eyePhoto: { value: null }, eyeGain: { value: new THREE.Vector3(1, 1, 1) }, eyesOn: { value: 0 }, shut: { value: 0 }, blink: { value: 0 } };
+  const eyes = { eyePhoto: { value: null }, eyeGain: { value: new THREE.Vector3(1, 1, 1) }, eyesOn: { value: 0 }, shut: { value: 0 }, blink: { value: 0 },
+    mouthOn: { value: 0 }, mouthOpen: { value: 0 }, mouthM: { value: new THREE.Vector2() }, mouthW: { value: 0.3 }, uvToPx: { value: new THREE.Vector3() }, uvToPy: { value: new THREE.Vector3() }, uvOff: { value: new THREE.Vector2() }, lips: { value: new THREE.Vector2(0.16, 0.2) } };
   const shippedHead = head.geometry.attributes.position.array.slice();
   addShapeMorphs(head, THREE);
   addShapeMorphs(hair, THREE, ['shape_width']);
@@ -409,7 +439,6 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
     eyes.eyeGain.value.setScalar(gain[0] * 0.3 + gain[1] * 0.5 + gain[2] * 0.2);
   }
   let lastSpec = spec;
-  let faceLength = 0; // morph weight that shortens the model's chin to the person's, found in the photo
   function applySpec(input) {
     const s = normalizeSpec(input);
     lastSpec = s;
@@ -417,7 +446,7 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
     bodyTone.value.copy(vec(skinHex));
     root.scale.setScalar(s.height);
     const w = shapeWeights(s, { mouth_width: photo?.baseline?.mouth_width });
-    w.shape_length = faceLength;
+    w.shape_length = s.chin_shorten / (LENGTH_REACH * 100); // centimetres -> morph weight
     for (const m of [head, hair]) for (const n in w) if (n in m.morphTargetDictionary) m.morphTargetInfluences[m.morphTargetDictionary[n]] = w[n];
     widthScale = 1 + w.shape_width * SHAPE_REACH.shape_width;
     const facialNow = { none: 0, moustache: 1, beard: 2 }[s.facial_hair];
@@ -425,6 +454,27 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
     facial = facialNow;
     applyHair(s.hair_style);
     repaint();
+  }
+  /** Finds the photo's mouth in head-texture coordinates (a local affine map from the vertices around it) and hands it to the shader. */
+  function mouthFromPhoto(lm, lips) {
+    eyes.mouthOn.value = 0;
+    const photoUv = head.geometry.attributes.photoUv, uv = head.geometry.attributes.uv, pos = head.geometry.attributes.position;
+    const mid = [(lm.mouth_right[0] + lm.mouth_left[0]) / 2, (lm.mouth_right[1] + lm.mouth_left[1]) / 2], W = Math.hypot(lm.mouth_left[0] - lm.mouth_right[0], lm.mouth_left[1] - lm.mouth_right[1]);
+    if (!(W > 0.03)) return;
+    const pairs = [];
+    for (let i = 0; i < photoUv.count; i++) {
+      if (pos.getZ(i) < 0.03) continue;
+      const x = photoUv.getX(i), y = photoUv.getY(i);
+      if (Math.hypot(x - mid[0], (y - mid[1]) * 1.0) < 0.7 * W) pairs.push([x, y, uv.getX(i), uv.getY(i)]);
+    }
+    const A = fitAffineRobust(pairs), B = A && invertAffine(A);
+    if (!B) return;
+    const L = lips ?? { upper: 0.16, lower: 0.2 };
+    eyes.mouthM.value.set(mid[0], mid[1]); eyes.mouthW.value = W;
+    eyes.uvToPx.value.set(B[0], B[1], B[2]); eyes.uvToPy.value.set(B[3], B[4], B[5]);
+    eyes.uvOff.value.set(A[1], A[4]); // uv shift for one photo unit down
+    eyes.lips.value.set(L.upper, L.lower);
+    eyes.mouthOn.value = 1;
   }
   function setPhotoFace(opts) {
     photo = opts?.texture && opts?.landmarks ? { ...opts } : null;
@@ -437,15 +487,18 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
         const warp = thinPlateWarp(LANDMARK_NAMES.map((n) => points[n]), LANDMARK_NAMES.map((n) => landmarks[n]));
         reshape(position.array, shippedHead, points);
         if (painter) {
-          let outline = AVERAGE_OUTLINE;
-          if (photo.skinMedian) { const { pixels, size } = readPhoto(renderer, photo.texture); outline = measureOutline(pixels, size, landmarks, hexToRgb(photo.skinMedian)); }
-          const fit = fitOutline(warp, outline, { between: EYES_BETWEEN, y: EYE_Y }, landmarks);
-          faceLength = Math.max(-0.5, Math.min(0.9, ((MODEL_CHIN - (outline.chin ?? MODEL_CHIN)) * EYES_BETWEEN) / LENGTH_REACH));
-          painter.aim(fit, (x, y, z) => lengthShift(x, y, z) * faceLength);
+          let outline = AVERAGE_OUTLINE, lips = null;
+          if (photo.skinMedian) {
+            const { pixels, size } = readPhoto(renderer, photo.texture), skin = hexToRgb(photo.skinMedian);
+            outline = measureOutline(pixels, size, landmarks, skin);
+            lips = measureLips(pixels, size, landmarks, skin);
+          }
+          painter.aim(fitOutline(warp, outline, { between: EYES_BETWEEN, y: EYE_Y }, landmarks));
+          mouthFromPhoto(landmarks, lips);
         }
       } catch { photo = points = null; } // unusable landmarks: stay with the shipped face
     }
-    if (!points) { reshape(position.array, shippedHead, null); faceLength = 0; }
+    if (!points) { reshape(position.array, shippedHead, null); eyes.mouthOn.value = 0; }
     position.needsUpdate = true;
     applySpec(lastSpec); // the mouth morph is relative to what the photo fit already gave
   }
@@ -458,6 +511,10 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
   function setExpression(e) { // called last in avatar.update, when all joints are set
     follow.apply(joints, { collar: 1, palm: Math.PI / 2 });
     const w = morphWeights(e, JAW);
+    // the photo's mouth opens in the texture; the lip geometry stays (only a trace of jaw), and puckers would only bend the photo
+    const drawn = eyes.mouthOn.value > 0.5;
+    eyes.mouthOpen.value = drawn ? Math.max(0, Math.min(1, e.open ?? 0)) : 0;
+    if (drawn) { w.jawOpen *= 0.1; w.mouthPucker = w.mouthFunnel = w.mouthStretchLeft = w.mouthStretchRight = 0; }
     eyes.shut.value = ramp(0.1, 0.5, w.eyeBlinkLeft);
     eyes.blink.value = w.eyeBlinkLeft;
     for (const m of shapes) for (const n in w) if (n in m.morphTargetDictionary) m.morphTargetInfluences[m.morphTargetDictionary[n]] = w[n];

@@ -8,7 +8,7 @@ export const EDITABLE = {
   mannequin: [],
 };
 // Sliders that shape the head: on the realistic body they sit under "Fine-tune"; the stylised body keeps them where they were.
-export const FINE_TUNE = ['face_ratio', 'jaw_width', 'chin', 'eye_spacing', 'nose_width', 'mouth_width'];
+export const FINE_TUNE = ['face_ratio', 'jaw_width', 'chin', 'chin_shorten', 'eye_spacing', 'nose_width', 'mouth_width'];
 EDITABLE.male.push(...FINE_TUNE);
 const FACIAL_LABELS = { none: 'None', moustache: 'Moustache', beard: 'Chin beard' };
 
@@ -105,8 +105,8 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
     for (const [i, k] of FINE_TUNE.entries()) {
       const label = fineLabels[i];
       if (kind === 'male') fineRows.append(label); else controls.insertBefore(label, inputs.build.closest('label')); // the stylised body keeps the old order
-      label.hidden = kind === 'male' ? false : ['jaw_width', 'chin', 'nose_width'].includes(k);
-      if (kind !== 'male') inputs[k].disabled = ['jaw_width', 'chin', 'nose_width'].includes(k) || !(EDITABLE[kind]?.includes(k) ?? true);
+      label.hidden = kind === 'male' ? false : ['jaw_width', 'chin', 'chin_shorten', 'nose_width'].includes(k);
+      if (kind !== 'male') inputs[k].disabled = ['jaw_width', 'chin', 'chin_shorten', 'nose_width'].includes(k) || !(EDITABLE[kind]?.includes(k) ?? true);
     }
     fineBox.hidden = kind !== 'male';
     inputs.facial_hair.closest('label').hidden = kind !== 'male';

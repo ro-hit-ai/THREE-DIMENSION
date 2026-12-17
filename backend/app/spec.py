@@ -24,6 +24,7 @@ RANGES = {
     "mouth_width": (0.25, 0.60),  # mouth width / head width
     "jaw_width": (0.80, 1.20),  # width of the lower face, 1 = the base head (realistic body)
     "chin": (0.80, 1.20),  # chin width: below 1 pointed, above 1 square (realistic body)
+    "chin_shorten": (0.0, 0.5),  # centimetres the chin is moved up (realistic body); not measured, manual only
     "nose_width": (0.80, 1.20),  # width of the nose, 1 = the base head (realistic body)
     "build": (0.85, 1.15),  # body thickness multiplier
     "height": (0.85, 1.15),  # overall size multiplier
@@ -42,6 +43,7 @@ class AvatarSpec(BaseModel):
     jaw_width: Annotated[float, Field(ge=RANGES["jaw_width"][0], le=RANGES["jaw_width"][1])] = 1.0
     chin: Annotated[float, Field(ge=RANGES["chin"][0], le=RANGES["chin"][1])] = 1.0
     nose_width: Annotated[float, Field(ge=RANGES["nose_width"][0], le=RANGES["nose_width"][1])] = 1.0
+    chin_shorten: Annotated[float, Field(ge=RANGES["chin_shorten"][0], le=RANGES["chin_shorten"][1])] = 0.1
     facial_hair: FacialHair = "none"
     build: Annotated[float, Field(ge=RANGES["build"][0], le=RANGES["build"][1])] = 1.0
     height: Annotated[float, Field(ge=RANGES["height"][0], le=RANGES["height"][1])] = 1.0

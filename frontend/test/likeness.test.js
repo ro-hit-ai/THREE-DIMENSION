@@ -72,7 +72,11 @@ test('applying a spec sets the morph influences, widens the head and its hair, a
   r.applySpec({ ...DEFAULT_SPEC, face_ratio: 0.65, jaw_width: 0.8 });
   assert.ok(widthAt(head, 1.6, 1.75) < base - 0.004 && widthAt(head, 1.5, 1.6) < narrow);
   r.applySpec(DEFAULT_SPEC);
-  for (const n of SHAPE_NAMES) assert.equal(influence(head, n), 0);
+  for (const n of SHAPE_NAMES) assert.equal(influence(head, n), n === 'shape_length' ? 0.1 / 2 : 0); // the default chin is shortened 1 mm (0.1 cm of 2 cm per weight)
+  r.applySpec({ ...DEFAULT_SPEC, chin_shorten: 0.5 });
+  assert.equal(influence(head, 'shape_length'), 0.25); // at most 5 mm
+  r.applySpec({ ...DEFAULT_SPEC, chin_shorten: 0 });
+  assert.equal(influence(head, 'shape_length'), 0);
 });
 
 test('hair styles: short and bald use the shipped mesh, wavy and swept-up are built once and kept on the head bone', async () => {
