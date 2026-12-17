@@ -28,8 +28,8 @@ export function createStage(container) {
   scene.fog = new THREE.Fog(BG, 8, 20);
 
   // Soft light: sky/ground bounce + one shadow-casting key light + a gentle fill from the other side.
-  scene.add(new THREE.HemisphereLight(0xffffff, 0xb7c2d0, 1.1));
-  const key = new THREE.DirectionalLight(0xffffff, 2.2);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xc4bfb9, 1.1));
+  const key = new THREE.DirectionalLight(0xfff3e8, 2.2);
   key.position.set(2.5, 5, 3);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
@@ -38,7 +38,7 @@ export function createStage(container) {
   key.shadow.normalBias = 0.02;
   Object.assign(key.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: 0.5, far: 14 });
   scene.add(key);
-  const fill = new THREE.DirectionalLight(0xcfe0ff, 0.6);
+  const fill = new THREE.DirectionalLight(0xe8eeff, 0.6);
   fill.position.set(-3, 2, -2);
   scene.add(fill);
 
