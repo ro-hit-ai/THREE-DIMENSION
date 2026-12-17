@@ -55,6 +55,23 @@ def sharpness(gray: np.ndarray) -> float:
     return float(cv2.Laplacian(gray, cv2.CV_64F).var())
 
 
+def face_detail(gray: np.ndarray, face: Face) -> float | None:
+    """How much fine detail the skin of the face has: variance of the Laplacian on the middle of the face (from just above the eyes to just
+    below the mouth, 0.9 eye distances either side of the middle), at a fixed width. The whole face box also holds hair, glasses frames and the
+    background edge, which are sharp even when the skin is soft, so they would hide a hazy or smoothed face. None when that area is outside the photo."""
+    if not face.landmarks:
+        return None
+    re, le, mr, ml = (np.array(face.landmarks[k], float) for k in ("right_eye", "left_eye", "mouth_right", "mouth_left"))
+    e = float(np.linalg.norm(le - re))
+    cx = (re[0] + le[0]) / 2
+    h, w = gray.shape[:2]
+    x0, x1 = int(round(cx - 0.9 * e)), int(round(cx + 0.9 * e))
+    y0, y1 = int(round(min(re[1], le[1]) - 0.3 * e)), int(round(max(mr[1], ml[1]) + 0.3 * e))
+    if x0 < 0 or y0 < 0 or x1 > w or y1 > h or x1 - x0 < 40 or y1 - y0 < 40:
+        return None
+    return sharpness(gray[y0:y1, x0:x1])
+
+
 def run_checks(image: np.ndarray, faces: list[Face], s: Settings) -> list[CheckResult]:
     h, w = image.shape[:2]
     gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
@@ -99,10 +116,18 @@ def run_checks(image: np.ndarray, faces: list[Face], s: Settings) -> list[CheckR
 
     # 3. not blurry (measured on the face when there is one)
     sharp = sharpness(region)
-    ok = sharp >= s.min_sharpness
-    results.append(CheckResult("sharpness", "Sharp enough", "pass" if ok else "fail",
-                               "The photo is sharp enough." if ok else
-                               "The photo looks blurry. Hold the camera steady and focus on the face.", value=sharp))
+    detail = face_detail(gray, face) if face else None
+    if sharp < s.min_sharpness:
+        results.append(CheckResult("sharpness", "Sharp enough", "fail",
+                                   "The photo looks blurry. Hold the camera steady and focus on the face.", value=sharp))
+    elif detail is not None and detail < s.warn_soft_detail:
+        # only a warning: the photo is usable, but the skin has little fine detail, so the avatar's face will look smooth and flat
+        results.append(CheckResult("sharpness", "Sharp enough", "warn",
+                                   f"The face is soft (detail {detail:.0f}; {s.warn_soft_detail:.0f} or more looks best), so the avatar's skin will look smooth and low in detail. "
+                                   "Retake it in even daylight, with the camera focused on your face (tap it on the screen), held still, "
+                                   "no beauty filter or digital zoom, and the lens wiped clean.", value=detail, hard=False))
+    else:
+        results.append(CheckResult("sharpness", "Sharp enough", "pass", "The photo is sharp enough.", value=sharp if detail is None else detail))
 
     # 4. lighting
     mean = float(region.mean())

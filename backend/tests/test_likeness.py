@@ -326,3 +326,53 @@ def test_the_cast_slider_is_a_spec_field_that_defaults_to_half():
     assert AvatarSpec().colour_cast == 0.5 and RANGES["colour_cast"] == (0.0, 1.0)
     with pytest.raises(Exception):
         AvatarSpec(colour_cast=1.2)
+
+
+# ---------- soft photo warning ----------
+
+from app.checks import face_detail  # noqa: E402
+from conftest import make_image  # noqa: E402
+
+
+def noisy(blur):
+    return np.asarray(make_image(blur=blur))[:, :, ::-1].copy()
+
+
+def test_a_detailed_photo_passes_the_sharpness_check():
+    r = warns(noisy(0.0))["sharpness"]
+    assert r.status == "pass" and r.value > 120
+
+
+def test_a_soft_face_gets_a_warning_that_says_how_to_fix_it_and_never_blocks():
+    from app.checks import hard_failures
+    results = run_checks(noisy(1.0), [good_face()], Settings(_env_file=None))
+    r = {x.id: x for x in results}["sharpness"]
+    assert r.status == "warn" and not r.hard and r.value < 120
+    assert all(w in r.message for w in ("soft", "daylight", "focused", "beauty filter"))
+    assert hard_failures(results) == []  # a warning is not a rejection
+
+
+def test_a_blurry_photo_is_still_rejected():
+    assert warns(noisy(1.5))["sharpness"].status == "fail"
+
+
+def test_the_threshold_is_a_setting_and_a_lower_one_lets_the_soft_face_pass():
+    assert warns(noisy(1.0), warn_soft_detail=50.0)["sharpness"].status == "pass"
+
+
+def test_the_detail_is_read_in_the_middle_of_the_face_not_in_the_hair_or_background():
+    img = noisy(1.2)  # a soft face (the whole-box check still passes it) ...
+    for y in range(160, 200, 8):  # ... with sharp-edged stripes inside the face box but above and below its middle (hair, a collar)
+        cv2.line(img, (200, y), (440, y), (0, 0, 0), 3)
+        cv2.line(img, (200, y + 260), (440, y + 260), (255, 255, 255), 3)
+    g = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+    from app.checks import _crop, sharpness
+    assert sharpness(_crop(g, good_face())) > 120 > face_detail(g, good_face())  # the old whole-box number is fooled, the middle of the face is not
+    assert warns(img)["sharpness"].status == "warn"
+
+
+def test_without_landmarks_or_room_the_detail_is_not_judged():
+    g = cv2.cvtColor(noisy(0.0), cv2.COLOR_BGR2GRAY)
+    assert face_detail(g, Face(box=(200, 150, 240, 300), score=0.9, landmarks=None)) is None
+    edge = Face(box=(0, 250, 100, 100), score=0.9, landmarks={"right_eye": (5, 300), "left_eye": (45, 300), "nose": (25, 330), "mouth_right": (10, 350), "mouth_left": (40, 350)})
+    assert face_detail(g, edge) is None

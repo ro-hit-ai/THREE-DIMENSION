@@ -33,6 +33,7 @@ class Settings(BaseSettings):
     min_face_width_px: int = 120  # narrower than this: rejected ("too small")
     soft_face_width_px: int = 240  # narrower than this: accepted with a warning ("texture will be soft")
     min_sharpness: float = 40.0  # variance of Laplacian on the face, measured at a normalised size
+    warn_soft_detail: float = 120.0  # warning (never a rejection): fine detail of the middle of the face (same scale as min_sharpness) below this. Reference: a hazy real photo 83, a sharp one 182
     min_brightness: float = 50.0  # mean gray level 0..255 over the face
     max_brightness: float = 215.0
     max_yaw_ratio: float = 0.30  # |nose offset from eye midpoint| / eye distance
