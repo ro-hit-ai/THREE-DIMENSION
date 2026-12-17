@@ -36,7 +36,8 @@ export const FACE_POINTS = {
 const FACE_BOX = { u0: 0.2, u1: 0.8, v0: 0.3, v1: 0.95 }; // the front of the face in the head texture
 const EYES_BETWEEN = FACE_POINTS.left_eye[0] * 2, EYE_Y = FACE_POINTS.left_eye[1];
 const HAIR_DARK = [0.1, 0.28]; // photo brightness (share of the skin's, linear light) from which a dark pixel above the eyes is hair and from which it is skin
-const PHOTO_LIGHT = 0.3; // share of the photo that shows without scene light
+const PHOTO_LIGHT = 0.1; // share of the photo that shows without scene light (0.3 made the face paler than the neck next to it)
+const NECK_LIGHT = 0.14; // the same for the bare skin of the body, so the neck under a lit face is not a dark band
 const JAW = 0.6; // jawOpen = 1 drops this chin 1.9 cm
 
 const linear = (hex) => new THREE.Color(hex); // three.js converts sRGB hex to linear
@@ -397,8 +398,8 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
     body.material = new THREE.MeshStandardMaterial({ name: 'body', map: textures.body, roughness: 0.85 });
     body.material.onBeforeCompile = (s) => {
       s.uniforms.skinTone = bodyTone; s.uniforms.skinShipped = { value: vec(BODY_SKIN) }; s.uniforms.skinMask = { value: textures.mask };
-      s.fragmentShader = `uniform vec3 skinTone, skinShipped; uniform sampler2D skinMask;\n${SKIN_GLSL}\n${s.fragmentShader}`.replace('#include <map_fragment>',
-        '#include <map_fragment>\n diffuseColor.rgb = toTone(diffuseColor.rgb, skinTone, skinShipped, texture2D(skinMask, vMapUv).g);');
+      s.fragmentShader = `uniform vec3 skinTone, skinShipped; uniform sampler2D skinMask; float skinPart = 0.0;\n${SKIN_GLSL}\n${s.fragmentShader}`.replace('#include <map_fragment>',
+        '#include <map_fragment>\n diffuseColor.rgb = toTone(diffuseColor.rgb, skinTone, skinShipped, texture2D(skinMask, vMapUv).g); skinPart = texture2D(skinMask, vMapUv).g;').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * skinPart * ${NECK_LIGHT.toFixed(2)};`);
     };
     hair.material = new THREE.MeshStandardMaterial({ name: 'hair', map: textures.hair, roughness: 0.8, side: THREE.DoubleSide, transparent: true, alphaTest: 0.02 });
     if (painter) addEyes(head.material, painter, eyes);
