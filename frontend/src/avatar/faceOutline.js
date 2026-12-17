@@ -14,7 +14,8 @@ const table = (rows) => (y) => {
 export const modelHalfWidth = table([[-1.2, 0.98], [-0.6, 1.07], [0, 1.1], [0.5, 1.08], [0.95, 0.98], [1.3, 0.83], [1.55, 0.62], [1.75, 0.38]]);
 export const MODEL_HAIRLINE = 1.08, BROW_TOP = 0.42;
 
-const ROW0 = -1.1, ROW1 = 1.55, STEP = 0.05;
+const ROW0 = -1.1, ROW1 = 2.1, STEP = 0.05; // rows go well below the mouth so the chin can be found
+export const AVERAGE_CHIN = 1.75; // eye line to chin tip in a typical face, in eye distances
 const isWarm = (r, g, b) => (r - b) / Math.max(r, 1) > 0.17 && (r - g) / Math.max(r, 1) > 0.04;
 
 /**
@@ -34,7 +35,7 @@ export function measureOutline(px, size, { right_eye: re, left_eye: le }, skin) 
   const light = (p) => (p[0] + p[1] + p[2]) / 3 / Math.max(skinLight, 1);
 
   const side = (dir) => {
-    const found = [];
+    const found = [], raw = [];
     for (let y = ROW0; y <= ROW1 + 1e-6; y += STEP) {
       let edge = null, miss = 0;
       const usual = modelHalfWidth(y);
@@ -47,13 +48,16 @@ export function measureOutline(px, size, { right_eye: re, left_eye: le }, skin) 
         if (miss === 3) { edge = x - 0.04; break; }
       }
       // no edge found (skin-coloured or dark wall, ears, neck): nothing learned from this row
+      raw.push(edge === null ? null : edge / usual);
       found.push(edge === null ? null : Math.max(0.7, Math.min(1.1, edge / usual)));
     }
-    if (found.filter((v) => v !== null).length < found.length * 0.3) return () => 1;
+    if (found.filter((v) => v !== null).length < found.length * 0.3) { const none = () => 1; none.raw = raw; return none; }
     const around = (list, i, n) => list.slice(Math.max(0, i - n), i + n + 1).filter((v) => v !== null).sort((a, b) => a - b);
     const calm = found.map((_, i) => { const l = around(found, i, 3); return l.length ? l[l.length >> 1] : null; });
     const smooth = calm.map((_, i) => { const l = around(calm, i, 3); return l.length ? l.reduce((a, b) => a + b, 0) / l.length : 1; });
-    return table(smooth.map((v, i) => [ROW0 + i * STEP, v]));
+    const t = table(smooth.map((v, i) => [ROW0 + i * STEP, v]));
+    t.raw = raw;
+    return t;
   };
 
   let hairline = 1.15; // nothing dark up to the top of the crop
@@ -64,10 +68,28 @@ export function measureOutline(px, size, { right_eye: re, left_eye: le }, skin) 
     if (miss === 3) { hairline = y - 0.04; break; }
   }
   const l = side(-1), r = side(1);
-  return { left: (y) => l(y) * modelHalfWidth(y), right: (y) => r(y) * modelHalfWidth(y), hairline };
+  return { left: (y) => l(y) * modelHalfWidth(y), right: (y) => r(y) * modelHalfWidth(y), hairline, chin: findChin(l.raw, r.raw) };
 }
 
-export const AVERAGE_OUTLINE = { left: modelHalfWidth, right: modelHalfWidth, hairline: 1.05 };
+/**
+ * Where the chin ends, in eye distances below the eyes: the first row below the mouth where the width of the face drops
+ * to the neck (a face is a good deal wider than its neck). Not found (hidden by the beard's edge, a high collar): an average face.
+ */
+export function findChin(left, right) {
+  const at = (list, i) => (list ? list[i] : null);
+  const ratio = (i) => { const v = [at(left, i), at(right, i)].filter((x) => x !== null && x !== undefined); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+  const rows = Math.round((ROW1 - ROW0) / STEP) + 1;
+  let widest = 0;
+  for (let i = 0; i < rows; i++) { const y = ROW0 + i * STEP, v = ratio(i); if (y > 0.3 && y < 1.3 && v !== null) widest = Math.max(widest, v); }
+  if (widest < 0.7) return AVERAGE_CHIN;
+  for (let i = 0; i < rows - 1; i++) {
+    const y = ROW0 + i * STEP, a = ratio(i), b = ratio(i + 1);
+    if (y > 1.0 && a !== null && b !== null && (a + b) / 2 < widest * 0.78) return Math.max(1.35, Math.min(2.1, y));
+  }
+  return AVERAGE_CHIN;
+}
+
+export const AVERAGE_OUTLINE = { left: modelHalfWidth, right: modelHalfWidth, hairline: 1.05, chin: 1.75 };
 
 /**
  * Wraps the five-point warp so that the edge of the model's face looks up the edge of the face in the photo.
@@ -95,5 +117,6 @@ export function fitOutline(warp, outline, eyes, landmarks) {
     const goal = inPhoto * (0.94 - 0.1 * ramp(0.9, 1.4, down)) * e; // the jaw line runs steeply: stay further inside
     return [u + dir * (goal - now) * ramp(0.45, 1, Math.min(edge, 1)), Math.min(v, 0.995), edge];
   };
-  return { look, top };
+  // where the photo's own eye line and unit are in picture fractions, and where its chin ends, so the sharp photo can stop there
+  return { look, top, photoEyes: { v: midV, unit: e }, chin: outline.chin ?? AVERAGE_CHIN };
 }

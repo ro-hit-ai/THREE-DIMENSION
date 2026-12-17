@@ -28,12 +28,12 @@ const STYLES = {
     strands: 4500, segments: 9, length: (t) => (0.095 + 0.05 * t.rand) * (1 - 0.35 * t.front), lift: 0.2, gravity: 0.32, wave: 0.014, waveLength: 0.05, offset: 1.035,
     comb: (t, d, side) => (t.front > 0.3 ? [side * 0.55, -0.1, -0.45] : [d[0], -0.45, d[2]]),
   },
-  // swept up: short at the sides and back, long on the front and top, lifted and combed back
+  // swept up: short and flat at the sides and back, a full top lifted at the front and combed up and back
   quiff: {
-    strands: 4500, segments: 7,
-    length: (t) => 0.03 + (0.07 - 0.03) * t.top * (0.85 + 0.3 * t.rand) + 0.012 * t.front,
-    lift: 0.2, gravity: 0.2, wave: 0.004, waveLength: 0.05, offset: 1.03,
-    comb: (t, d, side) => (t.front * t.top > 0.25 ? [side * 0.1, 1, 0.25] : t.top > 0.5 ? [side * 0.15, 0.5, -0.85] : [d[0] * 0.4, -0.55, d[2] * 0.4 - 0.1]),
+    strands: 4500, segments: 7, higher: 0.018,
+    length: (t) => 0.02 + 0.062 * t.top ** 1.5 * (0.8 + 0.4 * t.rand) + 0.012 * t.front,
+    lift: 0.15, gravity: 0.16, wave: 0.004, waveLength: 0.05, offset: 1.03,
+    comb: (t, d, side) => (t.top > 0.35 ? [side * 0.12, 0.6 + 0.5 * t.front, -0.7 + 0.7 * t.front] : [d[0] * 0.3, -0.6, d[2] * 0.3 - 0.2]),
   },
 };
 export const PROCEDURAL_STYLES = Object.keys(STYLES);
@@ -81,7 +81,8 @@ export function buildHair(style, { seed = 7 } = {}) {
     const az = rand() * Math.PI * 2, y = rand() * 1.1 - 0.12; // y: -0.12 (nape/ear height) to 0.98 (crown)
     const rad = Math.sqrt(Math.max(0, 1 - y * y)), d = [Math.sin(az) * rad, y, Math.cos(az) * rad];
     const worldY = SKULL.c[1] + d[1] * SKULL.r[1];
-    if (worldY < hairlineY(d)) continue;
+    if (worldY < hairlineY(d) + (cfg.higher ?? 0)) continue;
+    if (cfg.higher && Math.abs(d[0]) > 0.6 && d[2] > 0.1 && d[1] < 0.5) continue; // no flaps at the temples
     const pts = strand(style, d, rand);
     const base = 0.72 + 0.4 * rand(), n = pts.length;
     const normalAt = (p) => norm([(p[0] - SKULL.c[0]) / SKULL.r[0] ** 2, (p[1] - SKULL.c[1]) / SKULL.r[1] ** 2, (p[2] - SKULL.c[2]) / SKULL.r[2] ** 2]);
