@@ -451,7 +451,7 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
   const toBone = bone.matrixWorld.clone().invert().multiply(model.matrixWorld);
   function procedural(style) {
     if (made[style]) return made[style];
-    const h = buildHair(style), cap = buildScalp(1.012, hairHigher(style));
+    const h = buildHair(style), cap = buildScalp(1.012, hairHigher(style), style);
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(h.positions, 3));
     const grey = new Float32Array(h.shade.length * 3);

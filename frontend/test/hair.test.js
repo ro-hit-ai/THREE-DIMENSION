@@ -56,3 +56,10 @@ test('swept-back hair starts higher than the natural hairline and the scalp cap 
   const cap = (h) => { const p = buildScalp(1.012, h).positions, ys = []; for (let i = 0; i < p.length; i += 3) if (p[i + 2] > 0.04) ys.push(p[i + 1]); return min(ys); }; // the front of the cap
   assert.ok(cap(0.04) > cap(0) + 0.02, 'the cap ends higher with a higher hairline');
 });
+
+test('swept back: the hairline rises above the ears, the front and back stay as they are', async () => {
+  const { hairRise } = await import('../src/avatar/hairStyles.js');
+  assert.ok(hairRise('swept', [1, 0, 0]) > 0.05);
+  assert.equal(hairRise('swept', [0, 0, 1]), 0);
+  assert.equal(hairRise('wavy', [1, 0, 0]), 0);
+});
