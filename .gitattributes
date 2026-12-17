@@ -1,0 +1,19 @@
+# Text files are stored with LF and checked out with LF on every machine (Windows included), so editors and tools see the same bytes.
+* text=auto eol=lf
+
+# Windows scripts keep CRLF
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binary: never converted, never diffed as text
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.gif binary
+*.ico binary
+*.glb binary
+*.onnx binary
+*.task binary
+*.woff binary
+*.woff2 binary
