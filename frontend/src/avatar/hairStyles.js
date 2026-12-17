@@ -35,7 +35,16 @@ const STYLES = {
     lift: 0.2, gravity: 0.22, wave: 0.004, waveLength: 0.05, offset: 1.03,
     comb: (t, d, side) => (t.top > 0.35 ? [side * 0.03, 0.55 + 0.5 * t.front, -0.85 + 0.5 * t.front] : [d[0] * 0.3, -0.6, d[2] * 0.3 - 0.2]),
   },
+  // swept back: short, tapered sides combed back over the ears, a longer top and front all combed back from a high hairline
+  swept: {
+    strands: 6500, segments: 8, higher: 0.04,
+    length: (t) => 0.02 + 0.03 * t.top + 0.045 * t.front * t.top ** 0.7 * (0.85 + 0.3 * t.rand),
+    lift: 0.25, gravity: 0.22, wave: 0.005, waveLength: 0.05, offset: 1.03,
+    comb: (t, d, side) => (t.top > 0.35 ? [side * 0.05, 0.1 + 0.35 * t.front, -0.95] : [d[0] * 0.3, -0.6, d[2] * 0.3 - 0.2]),
+  },
 };
+/** How much higher than the natural hairline a style starts (a receding or swept-back hairline). */
+export const hairHigher = (style) => STYLES[style]?.higher ?? 0;
 export const PROCEDURAL_STYLES = Object.keys(STYLES);
 
 /** One strand from a scalp point in direction d: starts along the comb direction, falls with gravity, stays outside the skull. */
@@ -103,13 +112,13 @@ export function buildHair(style, { seed = 7 } = {}) {
 }
 
 /** A thin dark cap over the scalp above the hairline, so no skin shows between strands. */
-export function buildScalp(grow = 1.012) {
+export function buildScalp(grow = 1.012, higher = 0) {
   const { c, r } = SKULL, pos = [], idx = [], A = 36, E = 14, e0 = -0.25;
   const d = (a, e) => { const y = Math.sin(e), rad = Math.cos(e); return [Math.sin(a) * rad, y, Math.cos(a) * rad]; };
   for (let j = 0; j <= E; j++) for (let i = 0; i <= A; i++) {
     const v = d((i / A) * Math.PI * 2, e0 + (j / E) * (Math.PI / 2 - e0)), top = c[1] + v[1] * r[1];
-    const lowered = Math.max(top, hairlineY(v) + 0.004) === top ? 1 : 0; // vertices below the hairline are lifted to it, so the cap ends at the hairline
-    const y = lowered ? v[1] : (hairlineY(v) + 0.004 - c[1]) / r[1];
+    const lowered = Math.max(top, hairlineY(v) + 0.004 + higher) === top ? 1 : 0; // vertices below the hairline are lifted to it, so the cap ends at the hairline
+    const y = lowered ? v[1] : (hairlineY(v) + 0.004 + higher - c[1]) / r[1];
     const k = Math.sqrt(Math.max(1e-6, 1 - y * y)) / Math.max(1e-6, Math.hypot(v[0], v[2]));
     const x = v[0] * k, z = v[2] * k;
     pos.push(c[0] + x * r[0] * grow, c[1] + y * r[1] * grow, c[2] + z * r[2] * grow);

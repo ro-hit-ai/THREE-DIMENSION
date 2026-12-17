@@ -131,5 +131,6 @@ def test_old_m1_database_gets_the_spec_column(tmp_path):
         assert "spec" in {r[1] for r in c.execute("PRAGMA table_info(avatars)")}
 
 
-def test_stubble_is_a_valid_choice():
-    assert AvatarSpec(facial_hair="stubble").facial_hair == "stubble"
+def test_stubble_and_swept_hair_are_valid_choices():
+    s = AvatarSpec(hair_style="swept", facial_hair="stubble")
+    assert s.hair_style == "swept" and s.facial_hair == "stubble"

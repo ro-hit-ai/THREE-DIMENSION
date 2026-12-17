@@ -73,3 +73,10 @@ Revisit with a sharp, high-resolution photo (face at least about 1000 px wide, i
 ## Side view: the grey block on the cheek (2026-12-17)
 
 In side views a flat, blurred grey block with a hard top edge sat on the cheek between the face and the ear. Debugging showed it was the photo itself: near the outline of the face patch the photo is stretched round the side of the head and only smears (the shipped skin underneath, the jaw-edge lift, the blurred extension and the under-jaw light were each ruled out). The photo now fades out earlier on the cheeks and jaw (`CHEEK_END`, `vEdge` 0.6-0.85 below 0.35-0.65 eye distances), so the plain skin takes over. Limit: the outer cheek shows less of the photo's own detail in 3/4 and side views. Checked on three photos in headless Chrome. The grey seam line along the jaw on the benchmark photo (a skin-tone edge in the photo) is a separate, older issue and is not fixed.
+
+## Skin warmth, stubble and swept-back hair (2026-12-17)
+
+- **Warmth.** On the test photo the avatar's skin was less warm than the photo everywhere (warmth (R-B)/(R+G+B): cheeks 0.084/0.113 against 0.107/0.150 in the photo). The scene lights were cool (blue-grey ground light, blue fill). The ground light and fill are now neutral-warm and the key light slightly warm (`stage.js`); cheeks now measure 0.104/0.136, forehead 0.066 (photo 0.071). This changes the look of every body, not only photo faces.
+- **Stubble.** A new facial hair choice, "Stubble": thin strokes over the lower face (cheeks, jaw, chin; lips free) at 75% strength. It is chosen by hand; the photo analysis still only reports none, moustache or beard. Limit: it does not copy the photo's own pattern.
+- **Swept back.** A new procedural hair style: a high hairline (4 cm above the natural one, the scalp cap follows it), short sides, a top combed back. It is built from the same strands as the other styles and is only a rough match for long, swept hair; the strands are short, so the top does not fall past the crown. The hair colour is one flat colour (no grey streaks).
+- The spec has two new values, so `API_SCHEMA` is 3: a backend started before this change is flagged as stale.

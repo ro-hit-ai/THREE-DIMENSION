@@ -46,3 +46,13 @@ test('the scalp cap is a closed list of valid triangles', () => {
   assert.ok(max(s.indices) < s.positions.length / 3);
   assert.ok(s.positions.every(Number.isFinite));
 });
+
+test('swept-back hair starts higher than the natural hairline and the scalp cap follows it', async () => {
+  const { buildScalp, hairHigher } = await import('../src/avatar/hairStyles.js');
+  assert.ok(hairHigher('swept') > hairHigher('quiff') && hairHigher('wavy') === 0);
+  const low = (s) => min(buildHair(s).positions.filter((_, i) => i % 3 === 1));
+  assert.ok(buildHair('swept').strands > 3000);
+  assert.ok(low('swept') > low('wavy') + 0.03, 'short sides, nothing hangs low');
+  const cap = (h) => { const p = buildScalp(1.012, h).positions, ys = []; for (let i = 0; i < p.length; i += 3) if (p[i + 2] > 0.04) ys.push(p[i + 1]); return min(ys); }; // the front of the cap
+  assert.ok(cap(0.04) > cap(0) + 0.02, 'the cap ends higher with a higher hairline');
+});

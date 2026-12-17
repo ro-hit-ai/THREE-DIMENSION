@@ -118,8 +118,8 @@ test('skin near the photo uses the measured skin as the anchor', () => {
   assert.equal(skinNearPhoto('#c98d66', '#c98d66'), '#c98d66');
 });
 
-test('stubble is a choice of the male body', () => {
-  assert.ok(FACIAL_HAIR.includes('stubble'));
-  const s = normalizeSpec({ facial_hair: 'stubble' });
-  assert.equal(s.facial_hair, 'stubble');
+test('stubble and swept-back hair are choices of the male body', () => {
+  assert.ok(FACIAL_HAIR.includes('stubble') && MALE_HAIR_STYLES.includes('swept'));
+  const s = normalizeSpec({ facial_hair: 'stubble', hair_style: 'swept' });
+  assert.equal(s.facial_hair, 'stubble'); assert.equal(s.hair_style, 'swept');
 });
