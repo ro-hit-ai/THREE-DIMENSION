@@ -63,3 +63,9 @@ The face texture stays at 512 x 512. A trial built it at 1024 when the face crop
 - Speed was not measured on the owner's laptop; only the eye lookups use the photo texture per frame, so no change was expected.
 
 Revisit with a sharp, high-resolution photo (face at least about 1000 px wide, in focus, even light): that is the only case where the extra resolution can show. If it does, the trial is a small change in `texture.py` (`texture_size`) plus a `FACE_TEXTURE_MAX_SIZE` setting.
+
+## 3/4 and side views, forehead and open mouth (2026-12-17)
+
+- **Temple streak.** The photo's own brow tail and eye-corner lines near the outline of the face patch were dragged by the turning head and showed as a dark streak. Near the edge (`vEdge` 0.7-0.88, rows -0.75..1.15 eye distances) the colour is lifted to the skin tone (`SIDE_EDGE_*` in `maleRig.js`). Limit: fine detail at the very edge of the face is lost.
+- **Forehead band.** The hairline detector's "warm skin" test failed on a pale, well lit forehead, so the patch ended just above the brows and left a flat grey band with a bright edge. Bright pixels that are not clearly less warm than the skin now count as skin (`skinish` in `faceOutline.js`); dark pixels still end the face. A faint edge at the very top of the patch can remain.
+- **Open mouth.** The opening is a lens shape with a darker, redder lip rim and an interior that is darkest under the upper lip, instead of a hard black trapezoid that read as part of a moustache. Checked in headless Chrome on two photos only, not with live speech.

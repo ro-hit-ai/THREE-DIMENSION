@@ -319,7 +319,7 @@ function createHeadPainter(renderer, head, textures) {
 // that opens is a dark cavity with a faint line of teeth. All in photo coordinates (x right, y down, in fractions of the face picture) around
 // the photo's own mouth landmarks, found from the head texture coordinates through a local affine map (mouthMap.js). Closed = the texture untouched.
 const MOUTH_GLSL = /* glsl */`
-  vec2 uvM = vMapUv; vec3 cavity = vec3(0.0); float cavityMask = 0.0;
+  vec2 uvM = vMapUv; vec3 cavity = vec3(0.0); float cavityMask = 0.0, rimMask = 0.0;
   if (mouthOn > 0.5 && mouthOpen > 0.002) {
     vec3 hom = vec3(vMapUv, 1.0);
     vec2 pp = vec2(dot(uvToPx, hom), dot(uvToPy, hom));
@@ -332,15 +332,17 @@ const MOUTH_GLSL = /* glsl */`
     float below = smoothstep(0.0, 0.012, b);
     uvM = vMapUv - uvOff * drop * mouthW * below;
     // the gap: between the upper lip's edge (b = 0) and the dropped lower lip; narrow near the corners
-    float shape = 1.0 - smoothstep(0.10, 0.40, abs(a));                      // rounded: the gap is tallest in the middle and closes at the corners
+    float shape = sqrt(clamp(1.0 - a * a / 0.1764, 0.0, 1.0));              // a lens: tallest in the middle, closing smoothly at the corners (0.42 mouth widths from the middle)
     float gapH = drop * shape;
-    float inGap = smoothstep(0.0, 0.012, b) * (1.0 - smoothstep(gapH - 0.03, gapH, b)) * step(0.012, gapH);
+    float inGap = smoothstep(0.0, 0.012, b) * (1.0 - smoothstep(gapH - 0.025, gapH, b)) * smoothstep(0.012, 0.03, gapH);
+    rimMask = (1.0 - smoothstep(0.0, 0.05, b - gapH)) * smoothstep(gapH - 0.025, gapH, b) * smoothstep(0.012, 0.03, gapH); // the lip's edge round the opening
     float depth = clamp(b / max(gapH, 0.001), 0.0, 1.0);
     float teeth = (1.0 - smoothstep(0.0, 0.22, depth)) * (1.0 - smoothstep(0.10, 0.24, abs(a))) * 0.16; // a faint line under the upper lip
-    cavity = mix(vec3(0.02, 0.008, 0.01), vec3(0.45, 0.4, 0.35), teeth);
+    cavity = mix(mix(vec3(0.04, 0.012, 0.014), vec3(0.2, 0.06, 0.06), smoothstep(0.15, 1.0, depth)), vec3(0.45, 0.4, 0.35), teeth); // darkest under the upper lip, warmer towards the lower
     cavityMask = inGap;
   }
   vec4 sampledDiffuseColor = texture2D(map, uvM);
+  sampledDiffuseColor.rgb = mix(sampledDiffuseColor.rgb, sampledDiffuseColor.rgb * vec3(0.62, 0.42, 0.42), rimMask * 0.7);
   sampledDiffuseColor.rgb = mix(sampledDiffuseColor.rgb, cavity, cavityMask);
   diffuseColor *= sampledDiffuseColor;`;
 
