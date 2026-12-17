@@ -19,7 +19,7 @@ import { AVERAGE_OUTLINE, fitOutline, measureOutline, modelHalfWidth } from './f
 import { morphWeights } from './faceMorphs.js';
 import { BIPED, createRetarget, proxyJoints } from './retarget.js';
 import { DEFAULT_SPEC, SHAPE_REACH, normalizeSpec, shapeWeights } from './spec.js';
-import { addShapeMorphs } from './headShape.js';
+import { LENGTH_REACH, addShapeMorphs, lengthShift } from './headShape.js';
 import { buildHair, buildScalp, PROCEDURAL_STYLES } from './hairStyles.js';
 import { LANDMARK_NAMES, thinPlateWarp } from './warp.js';
 
@@ -33,6 +33,7 @@ export const FACE_POINTS = {
 const FACE_BOX = { u0: 0.2, u1: 0.8, v0: 0.3, v1: 0.95 }; // the front of the face in the head texture
 const EYES_BETWEEN = FACE_POINTS.left_eye[0] * 2, EYE_Y = FACE_POINTS.left_eye[1];
 const PHOTO_LIGHT = 0.3; // share of the photo that shows without scene light
+const MODEL_CHIN = 2.2; // eye line to chin tip of this head, in eye distances
 const JAW = 0.6; // jawOpen = 1 drops this chin 1.9 cm
 
 const linear = (hex) => new THREE.Color(hex); // three.js converts sRGB hex to linear
@@ -158,12 +159,12 @@ const fragmentShader = /* glsl */`
       float light = dot(p.rgb, vec3(0.33)) / max(dot(photoSkin, vec3(0.33)), 0.01);
       vec3 b = texture2D(photo, vec2(vPhoto.x, 1.0 - vPhoto.y), 4.0).rgb;
       float blurLight = dot(b, vec3(0.33)) / max(dot(photoSkin, vec3(0.33)), 0.01);
-      float warm = smoothstep(0.12, 0.35, (b.r - b.b) / max(b.r, 0.001)) * smoothstep(0.0, 0.12, (b.r - b.g) / max(b.r, 0.001));
+      float warm = smoothstep(0.22, 0.45, (b.r - b.b) / max(b.r, 0.001)) * smoothstep(0.0, 0.12, (b.r - b.g) / max(b.r, 0.001));
       float behind = smoothstep(0.35, 0.6, blurLight) * (1.0 - warm * (1.0 - smoothstep(1.7, 2.4, blurLight)));
       cover *= 1.0 - behind * max(smoothstep(0.75, 0.9, vEdge), smoothstep(1.5, 1.8, at.y));
       // a bright, colourless pixel near the side or low on the face is the sky or wall behind the person (backlit photos halo into the beard edge)
-      float colourless = 1.0 - smoothstep(0.1, 0.24, (p.r - p.b) / max(p.r, 0.001));
-      cover *= 1.0 - colourless * smoothstep(0.55, 0.95, light) * max(smoothstep(0.45, 0.75, vEdge), smoothstep(0.9, 1.3, at.y));
+      float colourless = 1.0 - smoothstep(0.16, 0.34, (p.r - p.b) / max(p.r, 0.001));
+      cover *= 1.0 - colourless * smoothstep(0.45, 0.8, light) * max(smoothstep(0.45, 0.75, vEdge), smoothstep(0.9, 1.3, at.y));
       // Dark is beard, sideburns and lashes below the eye line. Above it only a brow is wanted, not hair: a brow has skin
       // above it, hair has more hair (look a fifth of an eye distance higher; eyes are 0.345 apart in the crop).
       vec4 above = texture2D(photo, vec2(vPhoto.x, 1.0 - (vPhoto.y - 0.07)));
@@ -184,6 +185,11 @@ const fragmentShader = /* glsl */`
       float brow = 1.0 - smoothstep(0.7, 1.0, length((toEye - vec2(0.003, 0.0175)) / vec2(0.034, 0.013)));
       base = mix(base, skinAt(vTex + vec2(0.0, 0.055)), brow * step(0.0, normalize(vN).z));
       if (plainLids) cover *= smoothstep(0.8, 1.35, length(toEye / vec2(0.02, 0.0095)));
+      // Tone match at the edges: the photo's average colour (a wide blur) is moved to the head's own skin tone as the patch ends, so a forehead in
+      // shade or a sunlit cheek does not end in a lighter or darker band; the detail (brows, lashes, beard, pores) stays. Centre of the face: untouched.
+      vec3 wide = max(texture2D(photo, vec2(vPhoto.x, 1.0 - vPhoto.y), 5.0).rgb, vec3(0.02));
+      float nearEnd = max(smoothstep(0.55, 0.97, vEdge), max(smoothstep(1.2, 1.85, at.y), 1.0 - smoothstep(back, back + 0.07, vDepth)));
+      p.rgb *= mix(vec3(1.0), clamp(base / (wide * gain), vec3(0.55), vec3(1.8)), nearEnd);
       // where the sharp photo ends, carry on with its own blurred colour instead of the flat skin tone: a forehead in shade or a
       // sunlit cheek then fades into the same tone, not into a lighter or darker band (only from skin-like pixels, never hair or background)
       float skinLike = smoothstep(0.5, 0.8, blurLight) * (1.0 - smoothstep(1.6, 2.2, blurLight)) * warm;
@@ -255,11 +261,11 @@ function createHeadPainter(renderer, head, textures) {
   src.setAttribute('photoUv', photoUv); // the eyeballs look the photo up while drawing
   return {
     texture: target.texture, closed: closed.texture,
-    aim({ look, top, photoEyes, chin }) {
+    aim({ look, top, photoEyes, chin }, lift = () => 0) {
       uniforms.eyeV.value = photoEyes.v; uniforms.eyeUnit.value = photoEyes.unit; uniforms.chin.value = chin;
       const p = src.attributes.position;
       for (let i = 0; i < p.count; i++) {
-        const [u, v, edge] = look(p.getX(i), p.getY(i));
+        const [u, v, edge] = look(p.getX(i), p.getY(i) + lift(p.getX(i), p.getY(i), p.getZ(i)));
         photoUv.setXY(i, u, v);
         photoEdge.setX(i, edge);
       }
@@ -403,6 +409,7 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
     eyes.eyeGain.value.setScalar(gain[0] * 0.3 + gain[1] * 0.5 + gain[2] * 0.2);
   }
   let lastSpec = spec;
+  let faceLength = 0; // morph weight that shortens the model's chin to the person's, found in the photo
   function applySpec(input) {
     const s = normalizeSpec(input);
     lastSpec = s;
@@ -410,6 +417,7 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
     bodyTone.value.copy(vec(skinHex));
     root.scale.setScalar(s.height);
     const w = shapeWeights(s, { mouth_width: photo?.baseline?.mouth_width });
+    w.shape_length = faceLength;
     for (const m of [head, hair]) for (const n in w) if (n in m.morphTargetDictionary) m.morphTargetInfluences[m.morphTargetDictionary[n]] = w[n];
     widthScale = 1 + w.shape_width * SHAPE_REACH.shape_width;
     const facialNow = { none: 0, moustache: 1, beard: 2 }[s.facial_hair];
@@ -432,11 +440,12 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
           let outline = AVERAGE_OUTLINE;
           if (photo.skinMedian) { const { pixels, size } = readPhoto(renderer, photo.texture); outline = measureOutline(pixels, size, landmarks, hexToRgb(photo.skinMedian)); }
           const fit = fitOutline(warp, outline, { between: EYES_BETWEEN, y: EYE_Y }, landmarks);
-          painter.aim(fit);
+          faceLength = Math.max(-0.5, Math.min(0.9, ((MODEL_CHIN - (outline.chin ?? MODEL_CHIN)) * EYES_BETWEEN) / LENGTH_REACH));
+          painter.aim(fit, (x, y, z) => lengthShift(x, y, z) * faceLength);
         }
       } catch { photo = points = null; } // unusable landmarks: stay with the shipped face
     }
-    if (!points) reshape(position.array, shippedHead, null);
+    if (!points) { reshape(position.array, shippedHead, null); faceLength = 0; }
     position.needsUpdate = true;
     applySpec(lastSpec); // the mouth morph is relative to what the photo fit already gave
   }

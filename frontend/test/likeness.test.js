@@ -58,7 +58,7 @@ test('shape targets move only the intended region and nothing at the neck or bac
   const mouth = moved('shape_mouth'); assert.ok(Math.min(...mouth) > 1.57 && Math.max(...mouth) < 1.67);
   const nose = moved('shape_nose'); assert.ok(Math.min(...nose) > 1.6 && Math.max(...nose) < 1.69);
   // the biggest single move stays small: width 15 % of a vertex x (< 1.5 cm), others a few mm
-  for (const n of SHAPE_NAMES) { const d = shapeDeltas(pos, n); assert.ok(Math.max(...d.map(Math.abs)) < 0.016, n); }
+  for (const n of SHAPE_NAMES) { const d = shapeDeltas(pos, n); assert.ok(Math.max(...d.map(Math.abs)) < 0.021, n); }
 });
 
 test('applying a spec sets the morph influences, widens the head and its hair, and a default spec puts everything back', async () => {

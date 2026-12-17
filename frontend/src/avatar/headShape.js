@@ -18,6 +18,8 @@ const SHAPES = {
     const w = smooth(1.585, 1.545, y) * smooth(0.02, 0.07, z) * smooth(1.48, 1.54, y);
     return { dx: x * w * 1.2, dy: -0.006 * w * smooth(-0.001, 0.03, z), dz: 0 };
   },
+  // a shorter or longer lower face: the chin and jaw rise towards the mouth (weight 1 = 2 cm); the mouth and everything above stay
+  shape_length: (x, y, z) => ({ dx: 0, dy: LENGTH_REACH * smooth(1.6, 1.545, y) * smooth(1.48, 1.54, y) * smooth(-0.02, 0.04, z), dz: 0 }),
   // eyes apart: each eye region slides sideways
   shape_eyes: (x, y, z) => ({ dx: Math.sign(x) * EYE.x * blob(Math.abs(x) - EYE.x, y - EYE.y, 0.04, 0.03) * smooth(0.02, 0.06, z), dy: 0, dz: 0 }),
   // mouth: the front of the mouth region scales sideways
@@ -25,17 +27,21 @@ const SHAPES = {
   // nose wings
   shape_nose: (x, y, z) => ({ dx: x * 1.4 * blob(x, y - NOSE_Y, 0.03, 0.017) * smooth(0.06, 0.09, z), dy: 0, dz: 0 }),
 };
+export const LENGTH_REACH = 0.02; // metres at weight 1
 export const SHAPE_NAMES = Object.keys(SHAPES);
 
 /** Per-vertex offsets of one morph target at weight 1, as a flat xyz array. */
 export function shapeDeltas(positions, name) {
-  const fn = SHAPES[name], out = new Float32Array(positions.length), reach = SHAPE_REACH[name];
+  const fn = SHAPES[name], out = new Float32Array(positions.length), reach = SHAPE_REACH[name] ?? 1; // shape_length is not a spec slider
   for (let i = 0; i < positions.length; i += 3) {
     const d = fn(positions[i], positions[i + 1], positions[i + 2]);
     out[i] = d.dx * reach; out[i + 1] = d.dy; out[i + 2] = d.dz;
   }
   return out;
 }
+
+/** How far (metres, up) a vertex of the shipped head moves at length weight 1; the photo is fitted to the shortened face with it. */
+export const lengthShift = (x, y, z) => SHAPES.shape_length(x, y, z).dy;
 
 /** Adds the targets (all, or only `names`) to a mesh. Weights go in morphTargetInfluences by name via the dictionary. */
 export function addShapeMorphs(mesh, THREE, names = SHAPE_NAMES) {

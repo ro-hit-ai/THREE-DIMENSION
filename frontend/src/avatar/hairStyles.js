@@ -30,10 +30,10 @@ const STYLES = {
   },
   // swept up: short and flat at the sides and back, a full top lifted at the front and combed up and back
   quiff: {
-    strands: 4500, segments: 7, higher: 0.018,
-    length: (t) => 0.02 + 0.062 * t.top ** 1.5 * (0.8 + 0.4 * t.rand) + 0.012 * t.front,
-    lift: 0.15, gravity: 0.16, wave: 0.004, waveLength: 0.05, offset: 1.03,
-    comb: (t, d, side) => (t.top > 0.35 ? [side * 0.12, 0.6 + 0.5 * t.front, -0.7 + 0.7 * t.front] : [d[0] * 0.3, -0.6, d[2] * 0.3 - 0.2]),
+    strands: 5200, segments: 7, higher: 0.018,
+    length: (t) => 0.02 + 0.04 * t.front * t.top ** 0.7 * (0.85 + 0.3 * t.rand) + 0.022 * t.top,
+    lift: 0.2, gravity: 0.22, wave: 0.004, waveLength: 0.05, offset: 1.03,
+    comb: (t, d, side) => (t.top > 0.35 ? [side * 0.03, 0.55 + 0.5 * t.front, -0.85 + 0.5 * t.front] : [d[0] * 0.3, -0.6, d[2] * 0.3 - 0.2]),
   },
 };
 export const PROCEDURAL_STYLES = Object.keys(STYLES);
@@ -91,7 +91,7 @@ export function buildHair(style, { seed = 7 } = {}) {
       const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)];
       const tangent = norm([b[0] - a[0], b[1] - a[1], b[2] - a[2]]);
       const side = norm(cross(tangent, normalAt(pts[i])));
-      const w = 0.0045 * (1 - 0.8 * (i / (n - 1))); // half width, tapering to the tip
+      const w = 0.0055 * (1 - 0.8 * (i / (n - 1))); // half width, tapering to the tip
       pos.push(pts[i][0] - side[0] * w, pts[i][1] - side[1] * w, pts[i][2] - side[2] * w, pts[i][0] + side[0] * w, pts[i][1] + side[1] * w, pts[i][2] + side[2] * w);
       const g = base * (0.78 + 0.22 * (i / (n - 1)));
       shade.push(g, g);
