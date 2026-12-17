@@ -117,6 +117,7 @@ const vertexShader = /* glsl */`
   attribute vec2 photoUv; attribute float photoEdge; varying vec2 vPhoto, vTex, vAt; varying vec3 vN; varying float vEdge, vDepth;
   void main() { vEdge = photoEdge; vDepth = position.z; vAt = position.xy; vPhoto = photoUv; vTex = uv; vN = normal; gl_Position = vec4(uv * 2.0 - 1.0, 0.0, 1.0); }`;
 const JAW_EDGE_FROM = 0.55, JAW_EDGE_LIFT = 0.85; // see the jaw-edge lift in the painter shader
+const SIDE_EDGE_FROM = 0.7, SIDE_EDGE_LIFT = 0.9, SIDE_EDGE_SKIN = 0.85; // the same for the temple: brow tail and eye-corner lines near the outline (see the painter shader)
 const fragmentShader = /* glsl */`
   uniform sampler2D skin, mask, photo; uniform vec3 tone, shipped, gain, photoSkin, hairTone; uniform vec4 box; uniform vec2 eye; uniform float top, facial, facialPhoto, eyeV, eyeUnit, chin; uniform bool usePhoto, plainLids, facePass;
   varying vec2 vPhoto, vTex, vAt; varying vec3 vN; varying float vEdge, vDepth;
@@ -197,6 +198,10 @@ const fragmentShader = /* glsl */`
       float jawEdge = smoothstep(${JAW_EDGE_FROM.toFixed(2)}, ${(JAW_EDGE_FROM + 0.2).toFixed(2)}, vEdge) * smoothstep(0.8, 1.15, at.y);
       vec3 localSkin = min(texture2D(photo, vec2(vPhoto.x, 1.0 - vPhoto.y), 3.0).rgb, photoSkin);
       p.rgb = mix(p.rgb, max(p.rgb, localSkin), jawEdge * ${JAW_EDGE_LIFT.toFixed(2)});
+      // The same at the temple (from the brows down to the cheeks): the tail of the brow and the lines at the corner of the eye run to the outline of the patch, and where the head
+      // turns away they are dragged into a long dark streak in 3/4 and side views. Near the outline only, dark detail goes to the local skin colour; the middle of the face is untouched.
+      float sideEdge = smoothstep(${SIDE_EDGE_FROM.toFixed(2)}, ${(SIDE_EDGE_FROM + 0.18).toFixed(2)}, vEdge) * smoothstep(-0.75, -0.55, at.y) * (1.0 - smoothstep(0.85, 1.15, at.y));
+      p.rgb = mix(p.rgb, max(p.rgb, photoSkin * ${SIDE_EDGE_SKIN.toFixed(2)}), sideEdge * ${SIDE_EDGE_LIFT.toFixed(2)}); // up to the skin itself, not to the blur (which still holds the dark brow)
       // Tone match at the edges: the photo's average colour (a wide blur) is moved to the head's own skin tone as the patch ends, so a forehead in
       // shade or a sunlit cheek does not end in a lighter or darker band; the detail (brows, lashes, beard, pores) stays. Centre of the face: untouched.
       vec3 wide = max(texture2D(photo, vec2(vPhoto.x, 1.0 - vPhoto.y), 5.0).rgb, vec3(0.02));
