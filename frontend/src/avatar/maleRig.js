@@ -113,7 +113,7 @@ export function magnifyEyes(u, v, centres, unit, gain = EYE_MAGNIFY) {
   return [u, v];
 }
 /** Speech opens the mouth only a little most of the time (the envelope sits around 0.2-0.5): a curve so that it still shows as a gap with teeth. */
-export const mouthSpeech = (open) => { const o = Math.max(0, Math.min(1, open)); return Math.min(1, 1.25 * o ** 0.7); };
+export const mouthSpeech = (open) => { const o = Math.max(0, Math.min(1, open)); return Math.min(1, 1.5 * o ** 0.6); };
 const ramp = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** Moves the front of the face from the shipped proportions to `points`, fading to nothing towards ears, neck and skull. */
 export function reshape(positions, original, points) {
@@ -361,11 +361,11 @@ const MOUTH_GLSL = /* glsl */`
     float tongue = smoothstep(0.55, 0.9, depth) * (1.0 - smoothstep(0.12, 0.34, abs(a))) * 0.8;     // a hint of tongue in the lower part
     cavity = mix(vec3(0.06, 0.018, 0.016), vec3(0.24, 0.07, 0.06), smoothstep(0.15, 1.0, depth)); // dark brown-red, warmer towards the lower lip
     cavity = mix(cavity, vec3(0.5, 0.2, 0.18), tongue);
-    cavity = mix(cavity, vec3(0.5, 0.43, 0.34) * mix(1.0, 0.5, smoothstep(0.0, 0.38, depth)) * mix(0.55, 1.0, across), teeth);
+    cavity = mix(cavity, vec3(0.5, 0.43, 0.34) * mix(1.0, 0.5, smoothstep(0.0, 0.38, depth)) * mix(0.55, 1.0, across) * (1.0 - 0.3 * (1.0 - smoothstep(0.0, 0.1, abs(fract(a * 11.0 + 0.5) - 0.5)))), teeth); // the last factor: the gaps between the front teeth
     cavityMask = inGap;
   }
   vec4 sampledDiffuseColor = texture2D(map, uvM);
-  sampledDiffuseColor.rgb = mix(sampledDiffuseColor.rgb, sampledDiffuseColor.rgb * vec3(0.62, 0.42, 0.42), rimMask * 0.7);
+  sampledDiffuseColor.rgb = mix(sampledDiffuseColor.rgb, sampledDiffuseColor.rgb * vec3(0.62, 0.42, 0.42), rimMask * 0.45);
   sampledDiffuseColor.rgb = mix(sampledDiffuseColor.rgb, cavity, cavityMask);
   diffuseColor *= sampledDiffuseColor;`;
 
