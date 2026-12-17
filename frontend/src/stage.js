@@ -44,7 +44,7 @@ export function createStage(container) {
 
   const ground = new THREE.Mesh(
     new THREE.CircleGeometry(12, 64),
-    new THREE.MeshStandardMaterial({ color: 0xf4f6fa, roughness: 1 }),
+    new THREE.MeshStandardMaterial({ color: 0xecf6ff, roughness: 1 }),
   );
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
