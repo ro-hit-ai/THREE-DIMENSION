@@ -11,7 +11,7 @@ export function initSpeechPanel(root, { getAvatar, getAvatarId }) {
   const delaySlider = $('#speech-delay'), delayOut = $('#speech-delay-out');
   let delayMs = Number(localStorage.getItem('lipDelayMs'));
   const hasSaved = () => localStorage.getItem('lipDelayMs') !== null; // the owner's own setting always wins over the estimate
-  if (!hasSaved() || !Number.isFinite(delayMs)) delayMs = 120;
+  if (!hasSaved() || !Number.isFinite(delayMs)) delayMs = 20;
   const showDelay = () => { delaySlider.value = String(delayMs); delayOut.textContent = `${delayMs} ms`; };
   showDelay();
   delaySlider.addEventListener('input', () => { delayMs = Number(delaySlider.value); delayOut.textContent = `${delayMs} ms`; localStorage.setItem('lipDelayMs', String(delayMs)); });
