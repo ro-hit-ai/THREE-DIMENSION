@@ -33,6 +33,7 @@ export const FACE_POINTS = {
 };
 const FACE_BOX = { u0: 0.2, u1: 0.8, v0: 0.3, v1: 0.95 }; // the front of the face in the head texture
 const EYES_BETWEEN = FACE_POINTS.left_eye[0] * 2, EYE_Y = FACE_POINTS.left_eye[1];
+const HAIR_DARK = [0.1, 0.28]; // photo brightness (share of the skin's, linear light) from which a dark pixel above the eyes is hair and from which it is skin
 const PHOTO_LIGHT = 0.3; // share of the photo that shows without scene light
 const JAW = 0.6; // jawOpen = 1 drops this chin 1.9 cm
 
@@ -177,7 +178,10 @@ const fragmentShader = /* glsl */`
       float unwanted = max(moustacheZone(at) * dropMoustache, beardZone(at) * dropBeard);
       float unwantedHere = unwanted;
       vec3 plain = photoSkin * mix(1.0, 0.8, smoothstep(0.3, 0.9, -at.y)); // the forehead is usually a little darker than the cheeks
-      p.rgb = mix(plain, p.rgb, mix(darkWanted, 1.0, smoothstep(0.35, 0.65, light))); // unwanted hair becomes plain skin
+      // Above the eye line, dark hair (fringe, sideburns) becomes plain skin. Shaded skin (forehead under the hair) is much brighter than hair, so the cut is
+      // low: only pixels well under the skin's brightness count as hair (0.35..0.65 turned half of a shaded forehead into flat patches).
+      float edgeNear = smoothstep(0.8, 0.95, vEdge); // near the outline hair and shadow are really there: the strict cut stays
+      p.rgb = mix(plain, p.rgb, mix(darkWanted, 1.0, smoothstep(mix(${HAIR_DARK[0].toFixed(2)}, 0.35, edgeNear), mix(${HAIR_DARK[1].toFixed(2)}, 0.65, edgeNear), light))); // unwanted hair becomes plain skin
       // facial hair the choice does not have: only what is really dark goes (a shadow under the chin is not hair)
       p.rgb = mix(p.rgb, photoSkin * 0.9, unwantedHere * (1.0 - smoothstep(0.3, 0.55, light)));
       // the picture brings its own brows: cover the shipped ones with skin from the forehead above them
