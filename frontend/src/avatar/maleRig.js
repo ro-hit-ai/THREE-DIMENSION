@@ -111,6 +111,8 @@ export function magnifyEyes(u, v, centres, unit, gain = EYE_MAGNIFY) {
   }
   return [u, v];
 }
+/** Speech opens the mouth only a little most of the time (the envelope sits around 0.2-0.5): a curve so that it still shows as a gap with teeth. */
+export const mouthSpeech = (open) => { const o = Math.max(0, Math.min(1, open)); return Math.min(1, 1.25 * o ** 0.7); };
 const ramp = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** Moves the front of the face from the shipped proportions to `points`, fading to nothing towards ears, neck and skull. */
 export function reshape(positions, original, points) {
@@ -337,7 +339,7 @@ const MOUTH_GLSL = /* glsl */`
   if (mouthOn > 0.5 && mouthOpen > 0.002) {
     vec3 hom = vec3(vMapUv, 1.0);
     vec2 pp = vec2(dot(uvToPx, hom), dot(uvToPy, hom));
-    float a = (pp.x - mouthM.x) / mouthW, b = (pp.y - mouthM.y) / mouthW; // in mouth widths: from the middle, down from the mouth line
+    float a = (pp.x - mouthM.x) / mouthW / mouthWide, b = (pp.y - mouthM.y) / mouthW; // in mouth widths: from the middle, down from the mouth line
     float H = mouthOpen * 0.21;                                           // how far the lower lip drops (wide open)
     float lowerEnd = lips.y + 0.2;
     float fallB = 1.0 - smoothstep(lowerEnd, lowerEnd + 0.38, b);        // the lower lip and chin move, the cheeks and neck do not
@@ -369,7 +371,7 @@ function addEyes(material, painter, eyes) {
   material.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, eyes, { closedMap: { value: painter.closed } });
     s.vertexShader = `attribute vec2 photoUv; varying vec2 vPhotoUv; varying float vUnder, vLocalY;\n${s.vertexShader}`.replace('#include <uv_vertex>', '#include <uv_vertex>\n vPhotoUv = photoUv;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vUnder = -objectNormal.y; vLocalY = transformed.y;');
-    s.fragmentShader = `uniform sampler2D closedMap, eyePhoto; uniform vec3 eyeGain, uvToPx, uvToPy; uniform vec2 mouthM, uvOff, lips; uniform float eyesOn, shut, blink, mouthOn, mouthOpen, mouthW; varying vec2 vPhotoUv; varying float vUnder, vLocalY; uniform float underY;\n${s.fragmentShader}`.replace('#include <map_fragment>', `${MOUTH_GLSL}
+    s.fragmentShader = `uniform sampler2D closedMap, eyePhoto; uniform vec3 eyeGain, uvToPx, uvToPy; uniform vec2 mouthM, uvOff, lips; uniform float eyesOn, shut, blink, mouthOn, mouthOpen, mouthW, mouthWide; varying vec2 vPhotoUv; varying float vUnder, vLocalY; uniform float underY;\n${s.fragmentShader}`.replace('#include <map_fragment>', `${MOUTH_GLSL}
       if (eyesOn > 0.5) {
         if (vMapUv.x > 0.19 && vMapUv.x < 0.36 && vMapUv.y < 0.17) { // the eyeball's place in the texture
           diffuseColor.rgb = clamp(texture2D(eyePhoto, vec2(vPhotoUv.x, 1.0 - vPhotoUv.y)).rgb * eyeGain, 0.0, 1.0);
@@ -401,7 +403,7 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
   if (follow.missing.length) throw new Error(`The body is missing bones: ${follow.missing.join(', ')}`);
 
   const eyes = { eyePhoto: { value: null }, eyeGain: { value: new THREE.Vector3(1, 1, 1) }, eyesOn: { value: 0 }, shut: { value: 0 }, blink: { value: 0 },
-    underY: { value: FACE_POINTS.left_eye[1] - 0.8 * 2 * FACE_POINTS.left_eye[0] }, mouthOn: { value: 0 }, mouthOpen: { value: 0 }, mouthM: { value: new THREE.Vector2() }, mouthW: { value: 0.3 }, uvToPx: { value: new THREE.Vector3() }, uvToPy: { value: new THREE.Vector3() }, uvOff: { value: new THREE.Vector2() }, lips: { value: new THREE.Vector2(0.16, 0.2) } };
+    underY: { value: FACE_POINTS.left_eye[1] - 0.8 * 2 * FACE_POINTS.left_eye[0] }, mouthOn: { value: 0 }, mouthOpen: { value: 0 }, mouthWide: { value: 1 }, mouthM: { value: new THREE.Vector2() }, mouthW: { value: 0.3 }, uvToPx: { value: new THREE.Vector3() }, uvToPy: { value: new THREE.Vector3() }, uvOff: { value: new THREE.Vector2() }, lips: { value: new THREE.Vector2(0.16, 0.2) } };
   const shippedHead = head.geometry.attributes.position.array.slice();
   addShapeMorphs(head, THREE);
   addShapeMorphs(hair, THREE, ['shape_width']);
@@ -570,7 +572,8 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
     const w = morphWeights(e, JAW);
     // the photo's mouth opens in the texture; the lip geometry stays (only a trace of jaw), and puckers would only bend the photo
     const drawn = eyes.mouthOn.value > 0.5;
-    eyes.mouthOpen.value = drawn ? Math.max(0, Math.min(1, e.open ?? 0)) : 0;
+    eyes.mouthOpen.value = drawn ? mouthSpeech(e.open ?? 0) : 0;
+    eyes.mouthWide.value = Math.max(0.6, Math.min(1.25, e.widthFactor ?? 1)); // "oo" narrower, "ee" wider
     if (drawn) { w.jawOpen *= 0.1; w.mouthPucker = w.mouthFunnel = w.mouthStretchLeft = w.mouthStretchRight = 0; }
     eyes.shut.value = ramp(0.1, 0.5, w.eyeBlinkLeft);
     eyes.blink.value = w.eyeBlinkLeft;
