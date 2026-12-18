@@ -52,7 +52,7 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
     if (key === 'skin_tone') controls.append($('#skin-note'));
   }
   const select = document.createElement('select');
-  const HAIR_LABELS = { wavy: 'Medium wavy', quiff: 'Swept up', swept: 'Swept back' };
+  const HAIR_LABELS = { wavy: 'Medium wavy', quiff: 'Swept up', swept: 'Swept back', cropped: 'Cropped, receding' };
   for (const s of HAIR_STYLES) select.add(new Option(HAIR_LABELS[s] ?? s[0].toUpperCase() + s.slice(1), s));
   inputs.hair_style = select;
   row('Hair style', select);

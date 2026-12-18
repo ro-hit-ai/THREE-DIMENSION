@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildHair, buildScalp, hairlineY, PROCEDURAL_STYLES, SKULL } from '../src/avatar/hairStyles.js';
+import { buildHair, buildScalp, hairlineY, HEAD_TOP, PROCEDURAL_STYLES, SKULL } from '../src/avatar/hairStyles.js';
 
 const max = (a) => a.reduce((m, v) => (v > m ? v : m), -Infinity), min = (a) => a.reduce((m, v) => (v < m ? v : m), Infinity);
 
@@ -13,8 +13,8 @@ test('hair is the same every time for the same style and seed', () => {
 });
 
 test('every strand starts above the hairline and no point is inside the skull', () => {
-  const { c, r } = SKULL;
   for (const s of PROCEDURAL_STYLES) {
+    const { c, r } = s === 'cropped' ? HEAD_TOP : SKULL; // close-cut hair sits on the measured head top
     const h = buildHair(s);
     assert.ok(h.strands > 1500, `${s}: ${h.strands} strands`);
     assert.equal(h.positions.length / 3, h.shade.length);
@@ -62,4 +62,23 @@ test('swept back: the hairline rises above the ears, the front and back stay as 
   assert.ok(hairRise('swept', [1, 0, 0]) > 0.05);
   assert.equal(hairRise('swept', [0, 0, 1]), 0);
   assert.equal(hairRise('wavy', [1, 0, 0]), 0);
+});
+
+test('cropped: close-cut on the measured head top, receding at the corners of the forehead', async () => {
+  const { buildHair, hairRise, HEAD_TOP, SKULL } = await import('../src/avatar/hairStyles.js');
+  const h = buildHair('cropped');
+  assert.ok(h.strands > 8000);
+  // short: no point is more than 3 cm off the head top, and nothing hangs below the ears
+  let far = 0, low = 9;
+  for (let i = 0; i < h.positions.length; i += 3) {
+    const [x, y, z] = [h.positions[i], h.positions[i + 1], h.positions[i + 2]];
+    const q = Math.hypot((x - HEAD_TOP.c[0]) / HEAD_TOP.r[0], (y - HEAD_TOP.c[1]) / HEAD_TOP.r[1], (z - HEAD_TOP.c[2]) / HEAD_TOP.r[2]);
+    far = Math.max(far, q); low = Math.min(low, y);
+  }
+  assert.ok(far < 1.3, `strands stay close to the head (${far.toFixed(2)})`);
+  assert.ok(low > 1.6);
+  assert.ok(HEAD_TOP.c[2] > SKULL.c[2], 'the head top is further forward than the skull ellipsoid of the longer styles');
+  // receding: the corners of the forehead start higher than the middle
+  const corner = hairRise('cropped', [0.45, 0.3, 0.84]), middle = hairRise('cropped', [0, 0.3, 0.95]);
+  assert.ok(corner > middle + 0.02);
 });

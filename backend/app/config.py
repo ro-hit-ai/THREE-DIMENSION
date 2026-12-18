@@ -10,7 +10,7 @@ BACKEND_ROOT = REPO_ROOT / "backend"
 
 # The API contract the page depends on (spec fields, response fields). Bump it here AND in frontend/src/apiSchema.js whenever one changes, so a backend
 # that was started before the change is noticed (it reports an older number, or none) instead of failing in odd ways. Not a setting: it describes the code.
-API_SCHEMA = 3  # 3: the spec has hair style 'swept' and facial hair 'stubble'; 2: measurements may carry face_oval (the outline of the face from the optional landmark model)
+API_SCHEMA = 4  # 4: the spec has hair style 'cropped'; 3: the spec has hair style 'swept' and facial hair 'stubble'; 2: measurements may carry face_oval (the outline of the face from the optional landmark model)
 
 
 class Settings(BaseSettings):

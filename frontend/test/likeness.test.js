@@ -123,3 +123,8 @@ test('stubble and swept-back hair are choices of the male body', () => {
   const s = normalizeSpec({ facial_hair: 'stubble', hair_style: 'swept' });
   assert.equal(s.facial_hair, 'stubble'); assert.equal(s.hair_style, 'swept');
 });
+
+test('cropped hair is a choice of the male body', () => {
+  assert.ok(MALE_HAIR_STYLES.includes('cropped'));
+  assert.equal(normalizeSpec({ hair_style: 'cropped' }).hair_style, 'cropped');
+});

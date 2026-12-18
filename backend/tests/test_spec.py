@@ -134,3 +134,7 @@ def test_old_m1_database_gets_the_spec_column(tmp_path):
 def test_stubble_and_swept_hair_are_valid_choices():
     s = AvatarSpec(hair_style="swept", facial_hair="stubble")
     assert s.hair_style == "swept" and s.facial_hair == "stubble"
+
+
+def test_cropped_hair_is_a_valid_choice():
+    assert AvatarSpec(hair_style="cropped").hair_style == "cropped"

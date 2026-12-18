@@ -23,7 +23,7 @@ import { LENGTH_REACH, addShapeMorphs } from './headShape.js';
 import { addFitMorph, chinRow, planFit, setFit } from './headFit.js';
 import { fitAffineRobust, invertAffine, measureLips } from './mouthMap.js';
 import { tintHex, validGains } from './colourCast.js';
-import { buildHair, buildScalp, hairHigher, PROCEDURAL_STYLES } from './hairStyles.js';
+import { buildHair, buildScalp, hairHigher, hairTint, capGrow, scalpDarkness, PROCEDURAL_STYLES } from './hairStyles.js';
 import { LANDMARK_NAMES, thinPlateWarp } from './warp.js';
 
 export const MODEL_URL = '/models/male08/';
@@ -475,7 +475,7 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
   const toBone = bone.matrixWorld.clone().invert().multiply(model.matrixWorld);
   function procedural(style) {
     if (made[style]) return made[style];
-    const h = buildHair(style), cap = buildScalp(1.012, hairHigher(style), style);
+    const h = buildHair(style), cap = buildScalp(capGrow(style), hairHigher(style), style);
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(h.positions, 3));
     const grey = new Float32Array(h.shade.length * 3);
@@ -507,8 +507,8 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
     if (proc) {
       const m = procedural(style);
       m.group.visible = true;
-      m.strands.color.copy(target);
-      m.scalp.color.copy(target).multiplyScalar(0.7);
+      m.strands.color.copy(target).multiplyScalar(hairTint(style));
+      m.scalp.color.copy(target).multiplyScalar(scalpDarkness(style) * hairTint(style));
       m.group.matrix.copy(toBone).multiply(new THREE.Matrix4().makeScale(widthScale, 1, 1));
     }
   }

@@ -1,6 +1,6 @@
 // The backend and the page must agree on the API (spec fields, response fields). The backend reports its number in /api/health ("schema"); a backend
 // that was started before a change reports an older number, or none at all. Keep EXPECTED_API_SCHEMA equal to API_SCHEMA in backend/app/config.py.
-export const EXPECTED_API_SCHEMA = 3; // 3: spec has hair 'swept' and facial hair 'stubble'; 2: the measurements may carry face_oval
+export const EXPECTED_API_SCHEMA = 4; // 4: spec has hair 'cropped'; 3: spec has hair 'swept' and facial hair 'stubble'; 2: the measurements may carry face_oval
 
 /** { ok: true } when the health answer matches this page, otherwise { ok: false, message } with what to do. */
 export function checkSchema(health, expected = EXPECTED_API_SCHEMA) {
