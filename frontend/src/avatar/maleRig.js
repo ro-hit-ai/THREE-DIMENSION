@@ -148,10 +148,11 @@ const fragmentShader = /* glsl */`
     return smoothstep(0.55, 0.68, at.y) * (1.0 - smoothstep(0.86, 0.98, at.y)) * (1.0 - smoothstep(0.36, 0.52, at.x));
   }
   float beardZone(vec2 at) {
-    float below = smoothstep(1.2, 1.32, at.y) * (1.0 - smoothstep(0.78, 1.0, at.x + 0.12 * (at.y - 1.2)));
-    float corners = (1.0 - smoothstep(0.0, 1.0, length((at - vec2(0.62, 1.0)) / vec2(0.18, 0.28))));
+    // a full beard: the moustache, the chin and the jaw, rising along the cheeks to a sideburn in front of the ear; the lips left free
+    float cheekTop = mix(1.0, 0.5, smoothstep(0.15, 0.85, at.x));
+    float jaw = smoothstep(cheekTop, cheekTop + 0.25, at.y) * (1.0 - smoothstep(1.62, 1.85, at.y)) * (1.0 - smoothstep(0.95, 1.1, at.x));
     float lips = 1.0 - smoothstep(0.0, 1.0, length((at - vec2(0.0, 1.06)) / vec2(0.42, 0.12)));
-    return clamp(below + corners, 0.0, 1.0) * (1.0 - lips);
+    return clamp(max(jaw, moustacheZone(at)), 0.0, 1.0) * (1.0 - lips);
   }
   // stubble: from below the nose over the cheeks, jaw and chin, the lips left free
   float stubbleZone(vec2 at) {
@@ -163,9 +164,10 @@ const fragmentShader = /* glsl */`
     float shown = 0.0; // how much photo is here, kept in the alpha channel for the light below
     vec2 atFace = vec2(abs(vAt.x), eye.y - vAt.y) / (2.0 * eye.x);
     float frontOnly = smoothstep(0.0, 0.03, vDepth) * smoothstep(-0.2, 0.1, normalize(vN).z);
-    float growMoustache = (facial > 0.8 && facial > facialPhoto ? moustacheZone(atFace) : 0.0), growBeard = (facial > 1.5 && facial > facialPhoto ? beardZone(atFace) : 0.0);
+    float beardSide = smoothstep(0.0, 0.03, vDepth) * smoothstep(-0.75, -0.25, normalize(vN).z);
+    float growMoustache = (facial > 0.8 && facial > facialPhoto ? moustacheZone(atFace) : 0.0), growBeard = (facial > 1.5 ? beardZone(atFace) * beardSide : 0.0); // a beard goes round the jaw, so it is not cut off at the front like the rest
     float growStubble = (facial > 0.4 && facial < 0.8 && facialPhoto < 0.5) ? stubbleZone(atFace) * ${STUBBLE_STRENGTH.toFixed(2)} : 0.0; // stubble: thin strokes over the whole lower face
-    float grow = max(max(growMoustache, growBeard), growStubble) * frontOnly;
+    float grow = max(max(growMoustache, growStubble) * frontOnly, growBeard);
     if (facePass && !usePhoto && grow < 0.01) discard; // the face pass without a photo only adds facial hair; the plain pass paints everything
     if (usePhoto) {
       if (vTex.x < box.x || vTex.x > box.y || vTex.y < box.z || vTex.y > box.w) discard;
@@ -223,12 +225,13 @@ const fragmentShader = /* glsl */`
       if (plainLids) cover *= smoothstep(0.8, 1.35, length(toEye / vec2(0.02, 0.0095)));
       // A thin dark line along the jaw (the beard edge, a jaw shadow) lands on the model's own jaw ridge and reads as a scratch or seam. At the lower outline only,
       // dark detail is lifted towards the local skin colour (never above the skin's own brightness, never lowered), so the soft beard stays but the thin edge goes.
-      float jawEdge = smoothstep(${JAW_EDGE_FROM.toFixed(2)}, ${(JAW_EDGE_FROM + 0.2).toFixed(2)}, vEdge) * smoothstep(0.8, 1.15, at.y);
+      float keepBeard = (facialPhoto > 1.5 && facial >= facialPhoto) ? beardZone(at) : 0.0; // a beard the photo has and the choice keeps: its dark edge is not a seam to be smoothed away
+      float jawEdge = (1.0 - keepBeard) * smoothstep(${JAW_EDGE_FROM.toFixed(2)}, ${(JAW_EDGE_FROM + 0.2).toFixed(2)}, vEdge) * smoothstep(0.8, 1.15, at.y);
       vec3 localSkin = min(texture2D(photo, vec2(vPhoto.x, 1.0 - vPhoto.y), 3.0).rgb, photoSkin);
       p.rgb = mix(p.rgb, max(p.rgb, localSkin), jawEdge * ${JAW_EDGE_LIFT.toFixed(2)});
       // The same at the temple (from the brows down to the cheeks): the tail of the brow and the lines at the corner of the eye run to the outline of the patch, and where the head
       // turns away they are dragged into a long dark streak in 3/4 and side views. Near the outline only, dark detail goes to the local skin colour; the middle of the face is untouched.
-      float sideEdge = smoothstep(${SIDE_EDGE_FROM.toFixed(2)}, ${(SIDE_EDGE_FROM + 0.18).toFixed(2)}, vEdge) * smoothstep(-0.75, -0.55, at.y) * (1.0 - smoothstep(0.85, 1.15, at.y));
+      float sideEdge = (1.0 - keepBeard) * smoothstep(${SIDE_EDGE_FROM.toFixed(2)}, ${(SIDE_EDGE_FROM + 0.18).toFixed(2)}, vEdge) * smoothstep(-0.75, -0.55, at.y) * (1.0 - smoothstep(0.85, 1.15, at.y));
       p.rgb = mix(p.rgb, max(p.rgb, photoSkin * ${SIDE_EDGE_SKIN.toFixed(2)}), sideEdge * ${SIDE_EDGE_LIFT.toFixed(2)}); // up to the skin itself, not to the blur (which still holds the dark brow)
       // Tone match at the edges: the photo's average colour (a wide blur) is moved to the head's own skin tone as the patch ends, so a forehead in
       // shade or a sunlit cheek does not end in a lighter or darker band; the detail (brows, lashes, beard, pores) stays. Centre of the face: untouched.
@@ -236,6 +239,9 @@ const fragmentShader = /* glsl */`
       float nearEnd = max(smoothstep(${NEAR_FROM}, 0.97, vEdge), max(smoothstep(1.2, 1.85, at.y), 1.0 - smoothstep(back, back + 0.07, vDepth)));
       nearEnd = max(nearEnd, smoothstep(top - 0.7, top - 0.1, -at.y)); // the top of the forehead: its shade (hairline shadow, light falling off) fades to the head's skin too
       nearEnd = max(nearEnd, smoothstep(chin - 0.55, chin - 0.05, downPhoto)); // the shadow and stubble on the jaw line fade to the neck's tone as the photo ends
+      // dark facial hair the photo has and the choice keeps (a beard) is not 'shade' to be lifted to the skin tone: it stays as dark as it is
+      float keepHair = (facialPhoto > 0.5 && facial >= facialPhoto) ? (facialPhoto > 1.5 ? beardZone(at) : moustacheZone(at)) * (1.0 - smoothstep(0.35, 0.7, blurLight)) : 0.0;
+      nearEnd *= 1.0 - keepHair;
       // the brightness is moved by one factor (up to 4x on the upper face, for a photo whose light falls off hard at the sides) and the colour by a limited factor per channel, so a very dark edge is lifted without turning yellow or green
       vec3 ratio = base / (wide * gain);
       float ratioL = clamp(dot(ratio, vec3(0.33)), 0.55, mix(4.0, 1.8, smoothstep(0.0, 0.6, at.y))); // below the eyes (beard, jaw shadow) the old, smaller limit stays
@@ -261,9 +267,17 @@ const fragmentShader = /* glsl */`
       if (usePhoto) {
         vec3 q = texture2D(photo, vec2(vPhoto.x, 1.0 - vPhoto.y)).rgb;
         already = 1.0 - smoothstep(0.45, 0.7, dot(q, vec3(0.33)) / max(dot(photoSkin, vec3(0.33)), 0.01));
+        already *= shown; // only where the photo itself is drawn: outside the patch there is nothing to reduce
       }
-      vec3 strand = hairTone * mix(0.7, 1.05, cell);
-      base = mix(base, strand, clamp(grow * 0.88 * density * (1.0 - 0.6 * already), 0.0, 1.0));
+      vec3 strand = hairTone * mix(0.9, 2.8, cell) * mix(0.85, 1.15, cell2);
+      if (growBeard > 0.01 && hash(floor(vTex * 700.0) + 4.3) > 0.9) strand = hairTone * 4.0 + vec3(0.03); // a few lighter hairs
+      // a beard is dense: nearly all of the zone is hair (mixing in linear light, 0.88 of dark hair over skin still reads as brown skin)
+      float beardOwn = growBeard >= max(growMoustache * frontOnly, growStubble * frontOnly) ? 1.0 : 0.0;
+      float clump = hash(floor(vTex * 260.0) + 9.1); // hair grows in clumps, so the edge of the beard breaks up instead of ending in a line
+      float fullness = mix(0.55, 1.0, smoothstep(0.85, 1.45, atFace.y)) * mix(0.7, 1.0, smoothstep(0.55, 0.9, atFace.y)); // thin on the cheeks and above the lip, full at the chin and jaw line
+      float coverage = clamp((growBeard * fullness - 0.85 * (1.0 - mix(cell, clump, 0.5))) / 0.5, 0.0, 1.0);
+      float strength = mix(grow * 0.88 * density * (1.0 - 0.6 * already), coverage * (1.0 - 0.25 * already), beardOwn);
+      base = mix(base, strand, clamp(strength, 0.0, 1.0));
     }
     gl_FragColor = vec4(clamp(base, 0.0, 1.0), shown);
   }`;

@@ -10,7 +10,7 @@ export const EDITABLE = {
 // Sliders that shape the head: on the realistic body they sit under "Fine-tune"; the stylised body keeps them where they were.
 export const FINE_TUNE = ['face_ratio', 'jaw_width', 'chin', 'chin_shorten', 'eye_spacing', 'nose_width', 'mouth_width'];
 EDITABLE.male.push(...FINE_TUNE);
-const FACIAL_LABELS = { none: 'None', stubble: 'Stubble', moustache: 'Moustache', beard: 'Chin beard' };
+const FACIAL_LABELS = { none: 'None', stubble: 'Stubble', moustache: 'Moustache', beard: 'Full beard' };
 
 const COLORS = [
   ['skin_tone', 'Skin'], ['hair_color', 'Hair'], ['shirt_color', 'T-shirt'], ['trouser_color', 'Trousers'],
