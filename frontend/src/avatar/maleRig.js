@@ -134,6 +134,7 @@ export function reshape(positions, original, points) {
 const vertexShader = /* glsl */`
   attribute vec2 photoUv; attribute float photoEdge; varying vec2 vPhoto, vTex, vAt; varying vec3 vN; varying float vEdge, vDepth;
   void main() { vEdge = photoEdge; vDepth = position.z; vAt = position.xy; vPhoto = photoUv; vTex = uv; vN = normal; gl_Position = vec4(uv * 2.0 - 1.0, 0.0, 1.0); }`;
+const NEAR_FROM = '0.40'; // where the tone match to the head's skin starts (vEdge); earlier on a photo with strong light falloff
 const JAW_EDGE_FROM = 0.55, JAW_EDGE_LIFT = 0.85; // see the jaw-edge lift in the painter shader
 const SIDE_EDGE_FROM = 0.84, SIDE_EDGE_LIFT = 0.9, SIDE_EDGE_SKIN = 0.85; // the same for the temple: brow tail and eye-corner lines near the outline (see the painter shader)
 const fragmentShader = /* glsl */`
@@ -232,9 +233,18 @@ const fragmentShader = /* glsl */`
       // Tone match at the edges: the photo's average colour (a wide blur) is moved to the head's own skin tone as the patch ends, so a forehead in
       // shade or a sunlit cheek does not end in a lighter or darker band; the detail (brows, lashes, beard, pores) stays. Centre of the face: untouched.
       vec3 wide = max(texture2D(photo, vec2(vPhoto.x, 1.0 - vPhoto.y), 5.0).rgb, vec3(0.02));
-      float nearEnd = max(smoothstep(0.55, 0.97, vEdge), max(smoothstep(1.2, 1.85, at.y), 1.0 - smoothstep(back, back + 0.07, vDepth)));
+      float nearEnd = max(smoothstep(${NEAR_FROM}, 0.97, vEdge), max(smoothstep(1.2, 1.85, at.y), 1.0 - smoothstep(back, back + 0.07, vDepth)));
+      nearEnd = max(nearEnd, smoothstep(top - 0.7, top - 0.1, -at.y)); // the top of the forehead: its shade (hairline shadow, light falling off) fades to the head's skin too
       nearEnd = max(nearEnd, smoothstep(chin - 0.55, chin - 0.05, downPhoto)); // the shadow and stubble on the jaw line fade to the neck's tone as the photo ends
-      p.rgb *= mix(vec3(1.0), clamp(base / (wide * gain), vec3(0.55), vec3(1.8)), nearEnd);
+      // the brightness is moved by one factor (up to 4x on the upper face, for a photo whose light falls off hard at the sides) and the colour by a limited factor per channel, so a very dark edge is lifted without turning yellow or green
+      vec3 ratio = base / (wide * gain);
+      float ratioL = clamp(dot(ratio, vec3(0.33)), 0.55, mix(4.0, 1.8, smoothstep(0.0, 0.6, at.y))); // below the eyes (beard, jaw shadow) the old, smaller limit stays
+      vec3 matched = p.rgb * mix(vec3(1.0), ratioL * clamp(ratio / max(dot(ratio, vec3(0.33)), 1e-4), vec3(0.75), vec3(1.35)), nearEnd);
+      // a dark edge lifted a lot turns saturated orange-yellow (its blue is nearly zero): the more it is lifted, the more it takes the head's own colour at that brightness
+      matched = mix(matched, base / max(dot(base, vec3(0.33)), 1e-4) * dot(matched, vec3(0.33)), smoothstep(1.3, 2.5, ratioL) * nearEnd);
+      // a pixel lifted earlier (temple, jaw) must not be lifted again past the head's own skin
+      float matchedL = dot(matched, vec3(0.33)), limitL = dot(base, vec3(0.33)) * 1.05;
+      p.rgb = matched * min(1.0, limitL / max(matchedL, 1e-4));
       // where the sharp photo ends, carry on with its own blurred colour instead of the flat skin tone: a forehead in shade or a
       // sunlit cheek then fades into the same tone, not into a lighter or darker band (only from skin-like pixels, never hair or background)
       float skinLike = smoothstep(0.5, 0.8, blurLight) * (1.0 - smoothstep(1.6, 2.2, blurLight)) * warm;
