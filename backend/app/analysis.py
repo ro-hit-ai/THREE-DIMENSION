@@ -409,6 +409,33 @@ def sample_skin(image: np.ndarray, face: Face) -> tuple[np.ndarray, list[np.ndar
     return np.median(np.array(meds), axis=0), meds, len(meds)
 
 
+FACE_WIDE_MIN_GAP = 3.0  # Lab L*: smaller differences between the lit spots and the whole face are left alone
+FACE_WIDE_SHARE = 0.75  # how far the skin tone moves from the lit spots to the whole face
+
+
+def whole_face_skin(image: np.ndarray, face: Face, skin_lab: np.ndarray) -> np.ndarray:
+    """The skin tone for a face in uneven light. The three spots of sample_skin sit where a lamp in front hits hardest, so with light that
+    falls off at the sides they are lighter than the face looks. Takes the median over the whole face (eyes, nose, mouth, hair and
+    beard left out) and moves towards it, only when it is darker; an evenly lit face keeps its tone."""
+    re, le, mr, ml, e, d, up, mid = _frame(face)
+    mouth_down = float(np.dot(mid - (mr + ml) / 2, up)) / e
+    labs = []
+    for y in np.arange(-0.85, 0.95, 0.1):  # eye distances below the eye line
+        for x in np.arange(-0.85, 0.9, 0.1):
+            if (-0.5 < y < 0.25) or (abs(x) < 0.25 and 0 < y < 0.85) or (abs(x) < 0.6 and abs(y - mouth_down) < 0.3):
+                continue
+            px, inside = _patch(image, *(mid + d * x * e - up * y * e), max(1.0, 0.03 * e))
+            if inside > 0.9 and len(px):
+                labs.append(np.median(_to_lab(px), axis=0))
+    labs = [v for v in labs if v[0] > 0.45 * skin_lab[0] and delta_e(v, skin_lab) < 35]  # not hair, beard or background
+    if len(labs) < 20:
+        return skin_lab
+    wide = np.median(np.array(labs), axis=0)
+    if wide[0] > skin_lab[0] - FACE_WIDE_MIN_GAP:
+        return skin_lab
+    return skin_lab + FACE_WIDE_SHARE * (wide - skin_lab)
+
+
 MOUTH_INTERIOR_DARK = 0.45  # a pixel this much darker than the skin (share of its lightness) is the inside of an open mouth
 MOUTH_START_WINDOW = 0.14  # the inside of an open mouth starts within this many mouth widths below the line between the corners
 
@@ -474,12 +501,13 @@ def analyze_face(image: np.ndarray, face: Face) -> Analysis:
         notes.append("Part of the face area was outside the photo, so the skin tone is less certain.")
     if usable >= 2 and max(delta_e(m, skin_lab) for m in meds) > 18:
         notes.append("The skin looks unevenly lit, so the skin tone is approximate. You can adjust it.")
-    raw_skin_lab = skin_lab
+    raw_skin_lab = skin_lab  # the lit spots: what hair, beard and eye whites are compared with
+    skin_lab = whole_face_skin(image, face, raw_skin_lab)
 
     # --- exposure: the whites of the eyes say how far the photo is from a normal exposure ---
     gain, exposure = exposure_gain(image, face, raw_skin_lab)
     if abs(gain - 1.0) > 0.12:
-        skin_lab = _expose(raw_skin_lab, gain)
+        skin_lab = _expose(skin_lab, gain)
         notes.append("The photo looks underexposed, so the skin tone was lightened to make up for it. Check the Skin swatch."
                      if gain > 1 else "The photo looks overexposed, so the skin tone was darkened to make up for it. Check the Skin swatch.")
     else:

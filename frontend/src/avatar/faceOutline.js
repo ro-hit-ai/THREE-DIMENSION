@@ -21,9 +21,10 @@ const isWarm = (r, g, b) => (r - b) / Math.max(r, 1) > 0.17 && (r - g) / Math.ma
 /**
  * @param px RGBA bytes, first row = top of the picture
  * @param skin [r, g, b] 0..255, the plain skin in the photo
+ * @param beard the person has a beard: the width of the jaw then says nothing about where the chin ends (beard, shadow and collar are all dark)
  * @returns {{left(y), right(y), hairline}} half widths of the face, and how far above the eyes the hair starts
  */
-export function measureOutline(px, size, { right_eye: re, left_eye: le }, skin) {
+export function measureOutline(px, size, { right_eye: re, left_eye: le }, skin, { beard = false } = {}) {
   const e = Math.hypot(le[0] - re[0], le[1] - re[1]) * size, cx = ((re[0] + le[0]) / 2) * size, cy = ((re[1] + le[1]) / 2) * size;
   const skinLight = (skin[0] + skin[1] + skin[2]) / 3;
   const at = (x, y) => {
@@ -38,12 +39,17 @@ export function measureOutline(px, size, { right_eye: re, left_eye: le }, skin) 
     const found = [], raw = [];
     for (let y = ROW0; y <= ROW1 + 1e-6; y += STEP) {
       let edge = null, miss = 0;
+      const before = []; // brightness on the way out
       const usual = modelHalfWidth(y);
       for (let x = 0.55 * usual; x < 1.3; x += 0.02) {
         const p = at(dir * x, y);
         if (!p) break;
         const dark = light(p) < 0.45; // beard or sideburn below the eyes; above them it is hair, and the face ends there
-        const face = dark ? y > 0 : isWarm(...p) && light(p) < 1.8;
+        // Above the eyes a dark pixel is hair when the brightness drops there at once. Light that falls off slowly towards the temple is still skin,
+        // until it is as dark as hair anyway.
+        before.push(light(p));
+        const inner = before[Math.max(0, before.length - 1 - 8)], shade = light(p) > 0.22 && light(p) > 0.6 * inner && isWarm(...p);
+        const face = dark ? y > 0 || shade : isWarm(...p) && light(p) < 1.8;
         miss = face ? 0 : miss + 1;
         if (miss === 3) { edge = x - 0.04; break; }
       }
@@ -72,7 +78,7 @@ export function measureOutline(px, size, { right_eye: re, left_eye: le }, skin) 
     if (miss === 3) { hairline = y - 0.04; break; }
   }
   const l = side(-1), r = side(1);
-  return { left: (y) => l(y) * modelHalfWidth(y), right: (y) => r(y) * modelHalfWidth(y), hairline, chin: findChin(l.raw, r.raw) };
+  return { left: (y) => l(y) * modelHalfWidth(y), right: (y) => r(y) * modelHalfWidth(y), hairline, chin: beard ? Math.max(AVERAGE_CHIN, findChin(l.raw, r.raw)) : findChin(l.raw, r.raw) };
 }
 
 /**

@@ -55,3 +55,20 @@ test('a pale, well lit forehead is skin, not the end of the face (the hairline i
   }
   assert.ok(Math.abs(measureOutline(px, N, LM, SKIN2).hairline - 0.9) < 0.06);
 });
+
+test('a dark beard is not taken for the end of the face', () => {
+  // below the mouth only the beard on the chin still stands out: the face looks as if it ends there
+  const px = picture((y) => modelHalfWidth(y) * (y > 1.4 ? 0.6 : 1), 0.9, [245, 245, 240]);
+  assert.ok(measureOutline(px, N, LM, SKIN).chin < AVERAGE_OUTLINE.chin - 0.1, 'without a beard it is the chin');
+  assert.ok(measureOutline(px, N, LM, SKIN, { beard: true }).chin >= AVERAGE_OUTLINE.chin);
+});
+
+test('shade that deepens gradually towards the temples is still forehead', () => {
+  const px = picture(modelHalfWidth, 0.9, [12, 12, 14]), deep = [165, 110, 78];
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+    const x = Math.abs(c / N - 0.5) / E, y = (r / N - 0.42) / E;
+    if (y > -0.9 && y < 0 && x < modelHalfWidth(y)) px.set([...deep.map((v) => v * (1 - 0.62 * Math.min(1, x / modelHalfWidth(y)))), 255], 4 * (r * N + c));
+  }
+  const o = measureOutline(px, N, LM, deep);
+  for (const y of [-0.4, -0.6]) assert.ok(o.left(y) > 0.9 * modelHalfWidth(y), `${y}: ${o.left(y)} of ${modelHalfWidth(y)}`);
+});

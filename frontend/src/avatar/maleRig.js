@@ -178,6 +178,8 @@ const fragmentShader = /* glsl */`
       // place on the face in eye distances: x from the middle, y down from the eyes
       vec2 at = vec2(abs(vAt.x), eye.y - vAt.y) / (2.0 * eye.x);
       float facing = normalize(vN).z;
+      float keepBeard = (facialPhoto > 1.5 && facial >= facialPhoto) ? beardZone(at) : 0.0; // a beard the photo has and the choice keeps: grey hairs are not the wall behind, its dark edge is not a seam
+      float inBeard = keepBeard * (1.0 - smoothstep(0.8, 0.95, vEdge));
       // the whole face: to its outline, up to the hairline, down under the chin; a soft end everywhere
       // (how far back it goes is a depth in metres: the cheeks to just before the ears, at the chin only the chin, not the neck)
       float back = mix(0.015, 0.085, smoothstep(1.2, 1.7, at.y));
@@ -185,7 +187,7 @@ const fragmentShader = /* glsl */`
       // nothing past the outline of the face (it would only repeat the edge colour as streaks over the side of the head),
       // and nothing on the underside of the chin (that is where the photo shows collar, shirt or background)
       cover *= (1.0 - smoothstep(0.97, 1.1, vEdge)) * (1.0 - smoothstep(1.85, 2.1, at.y));
-      cover *= 1.0 - smoothstep(${CHEEK_END[0].toFixed(2)}, ${CHEEK_END[1].toFixed(2)}, vEdge) * smoothstep(0.35, 0.65, at.y); // the cheeks end earlier: near their outline the photo is only a stretched smear
+      cover *= 1.0 - smoothstep(${CHEEK_END[0].toFixed(2)}, ${CHEEK_END[1].toFixed(2)}, vEdge - 0.14 * keepBeard) * smoothstep(0.35, 0.65, at.y); // the cheeks end earlier (a beard a little later): near their outline the photo is only a stretched smear
       // below the chin of the PERSON (found in the photo) there is neck, collar or shirt: the model's longer chin gets plain skin there
       float downPhoto = (vPhoto.y - eyeV) / max(eyeUnit, 0.01);
       cover *= 1.0 - smoothstep(chin - 0.12, chin + 0.02, downPhoto);
@@ -196,10 +198,10 @@ const fragmentShader = /* glsl */`
       float blurLight = dot(b, vec3(0.33)) / max(dot(photoSkin, vec3(0.33)), 0.01);
       float warm = smoothstep(0.22, 0.45, (b.r - b.b) / max(b.r, 0.001)) * smoothstep(0.0, 0.12, (b.r - b.g) / max(b.r, 0.001));
       float behind = smoothstep(0.35, 0.6, blurLight) * (1.0 - warm * (1.0 - smoothstep(1.7, 2.4, blurLight)));
-      cover *= 1.0 - behind * max(smoothstep(0.75, 0.9, vEdge), smoothstep(1.5, 1.8, at.y));
+      cover *= 1.0 - (1.0 - inBeard) * behind * max(smoothstep(0.75, 0.9, vEdge), smoothstep(1.5, 1.8, at.y));
       // a bright, colourless pixel near the side or low on the face is the sky or wall behind the person (backlit photos halo into the beard edge)
       float colourless = 1.0 - smoothstep(0.16, 0.34, (p.r - p.b) / max(p.r, 0.001));
-      cover *= 1.0 - colourless * smoothstep(0.45, 0.8, light) * max(smoothstep(0.45, 0.75, vEdge), smoothstep(0.9, 1.3, at.y));
+      cover *= 1.0 - (1.0 - inBeard) * colourless * smoothstep(0.45, 0.8, light) * max(smoothstep(0.45, 0.75, vEdge), smoothstep(0.9, 1.3, at.y));
       // Dark is beard, sideburns and lashes below the eye line. Above it only a brow is wanted, not hair: a brow has skin
       // above it, hair has more hair (look a fifth of an eye distance higher; eyes are 0.345 apart in the crop).
       vec4 above = texture2D(photo, vec2(vPhoto.x, 1.0 - (vPhoto.y - 0.07)));
@@ -215,7 +217,9 @@ const fragmentShader = /* glsl */`
       // Above the eye line, dark hair (fringe, sideburns) becomes plain skin. Shaded skin (forehead under the hair) is much brighter than hair, so the cut is
       // low: only pixels well under the skin's brightness count as hair (0.35..0.65 turned half of a shaded forehead into flat patches).
       float edgeNear = smoothstep(0.8, 0.95, vEdge); // near the outline hair and shadow are really there: the strict cut stays
-      p.rgb = mix(plain, p.rgb, mix(darkWanted, 1.0, smoothstep(mix(${HAIR_DARK[0].toFixed(2)}, 0.35, edgeNear), mix(${HAIR_DARK[1].toFixed(2)}, 0.65, edgeNear), light))); // unwanted hair becomes plain skin
+      // (judged on a slightly blurred copy: pore by pore, a shaded temple broke up into light and dark speckles)
+      float softLight = dot(texture2D(photo, pq, 3.5).rgb, vec3(0.33)) / max(dot(photoSkin, vec3(0.33)), 0.01);
+      p.rgb = mix(plain, p.rgb, mix(darkWanted, 1.0, smoothstep(mix(${HAIR_DARK[0].toFixed(2)}, 0.35, edgeNear), mix(${HAIR_DARK[1].toFixed(2)}, 0.65, edgeNear), softLight))); // unwanted hair becomes plain skin
       // facial hair the choice does not have: only what is really dark goes (a shadow under the chin is not hair)
       p.rgb = mix(p.rgb, photoSkin * 0.9, unwantedHere * (1.0 - smoothstep(0.3, 0.55, light)));
       // the picture brings its own brows: cover the shipped ones with skin from the forehead above them
@@ -225,7 +229,6 @@ const fragmentShader = /* glsl */`
       if (plainLids) cover *= smoothstep(0.8, 1.35, length(toEye / vec2(0.02, 0.0095)));
       // A thin dark line along the jaw (the beard edge, a jaw shadow) lands on the model's own jaw ridge and reads as a scratch or seam. At the lower outline only,
       // dark detail is lifted towards the local skin colour (never above the skin's own brightness, never lowered), so the soft beard stays but the thin edge goes.
-      float keepBeard = (facialPhoto > 1.5 && facial >= facialPhoto) ? beardZone(at) : 0.0; // a beard the photo has and the choice keeps: its dark edge is not a seam to be smoothed away
       float jawEdge = (1.0 - keepBeard) * smoothstep(${JAW_EDGE_FROM.toFixed(2)}, ${(JAW_EDGE_FROM + 0.2).toFixed(2)}, vEdge) * smoothstep(0.8, 1.15, at.y);
       vec3 localSkin = min(texture2D(photo, vec2(vPhoto.x, 1.0 - vPhoto.y), 3.0).rgb, photoSkin);
       p.rgb = mix(p.rgb, max(p.rgb, localSkin), jawEdge * ${JAW_EDGE_LIFT.toFixed(2)});
@@ -236,7 +239,9 @@ const fragmentShader = /* glsl */`
       // Tone match at the edges: the photo's average colour (a wide blur) is moved to the head's own skin tone as the patch ends, so a forehead in
       // shade or a sunlit cheek does not end in a lighter or darker band; the detail (brows, lashes, beard, pores) stays. Centre of the face: untouched.
       vec3 wide = max(texture2D(photo, vec2(vPhoto.x, 1.0 - vPhoto.y), 5.0).rgb, vec3(0.02));
-      float nearEnd = max(smoothstep(${NEAR_FROM}, 0.97, vEdge), max(smoothstep(1.2, 1.85, at.y), 1.0 - smoothstep(back, back + 0.07, vDepth)));
+      float upper = smoothstep(0.42, 0.62, -at.y); // the forehead above the brows: no detail to protect there, so shade is evened out more locally and further in
+      wide = mix(wide, max(b, vec3(0.02)), upper);
+      float nearEnd = max(smoothstep(mix(${NEAR_FROM}, 0.25, smoothstep(0.1, 0.4, -at.y)), mix(0.97, 0.72, upper), vEdge), max(smoothstep(1.2, 1.85, at.y), 1.0 - smoothstep(back, back + 0.07, vDepth)));
       nearEnd = max(nearEnd, smoothstep(top - 0.7, top - 0.1, -at.y)); // the top of the forehead: its shade (hairline shadow, light falling off) fades to the head's skin too
       nearEnd = max(nearEnd, smoothstep(chin - 0.55, chin - 0.05, downPhoto)); // the shadow and stubble on the jaw line fade to the neck's tone as the photo ends
       // dark facial hair the photo has and the choice keeps (a beard) is not 'shade' to be lifted to the skin tone: it stays as dark as it is
@@ -277,6 +282,20 @@ const fragmentShader = /* glsl */`
       float fullness = mix(0.55, 1.0, smoothstep(0.85, 1.45, atFace.y)) * mix(0.7, 1.0, smoothstep(0.55, 0.9, atFace.y)); // thin on the cheeks and above the lip, full at the chin and jaw line
       float coverage = clamp((growBeard * fullness - 0.85 * (1.0 - mix(cell, clump, 0.5))) / 0.5, 0.0, 1.0);
       float strength = mix(grow * 0.88 * density * (1.0 - 0.6 * already), coverage * (1.0 - 0.25 * already), beardOwn);
+      if (usePhoto && growBeard > 0.01 && facialPhoto > 1.5) {
+        // The photo has a beard, but no picture of the side of the jaw: carry on with a piece of the same beard (beside the chin), mirrored back and forth
+        // so it has no seams. Where the photo itself shows, nothing is added.
+        vec2 along = vec2(abs(vAt.x) - vDepth, eye.y - vAt.y) / (2.0 * eye.x) / vec2(0.26, 0.24);
+        // two pieces at different offsets and scales, switched softly from place to place, so the mirroring does not show as a pattern
+        vec2 m1 = abs(fract(along * 0.5) * 2.0 - 1.0) - 0.5, m2 = abs(fract(along.yx * 0.41 + 0.37) * 2.0 - 1.0) - 0.5;
+        float which = smoothstep(0.35, 0.65, 0.5 + 0.25 * sin(along.x * 5.3 + 1.7 * sin(along.y * 3.1)) + 0.25 * sin(along.y * 6.7 + 1.3 * sin(along.x * 4.1)));
+        vec2 s1 = vec2(0.5 + (0.52 + 0.26 * m1.x) * eyeUnit, eyeV + (1.3 + 0.24 * m1.y) * eyeUnit), s2 = vec2(0.5 + (0.52 + 0.26 * m2.x) * eyeUnit, eyeV + (1.3 + 0.24 * m2.y) * eyeUnit);
+        vec3 piece = mix(texture2D(photo, vec2(s1.x, 1.0 - s1.y)).rgb, texture2D(photo, vec2(s2.x, 1.0 - s2.y)).rgb, which);
+        piece *= vec3(1.1, 1.0, 0.88); // grey hair under the cool side light of the scene would look blue
+        float patchLight = dot(texture2D(photo, vec2(0.5 + 0.52 * eyeUnit, 1.0 - eyeV - 1.3 * eyeUnit), 5.0).rgb, vec3(0.33)) / max(dot(photoSkin, vec3(0.33)), 0.01);
+        strand = mix(strand, piece * gain, 1.0 - smoothstep(0.5, 0.75, patchLight)); // not really a beard there: the drawn one stays
+        strength = smoothstep(0.15, 0.95, growBeard * mix(0.6, 1.0, mix(cell, clump, 0.4))) * mix(0.6, 0.97, smoothstep(0.7, 1.25, atFace.y)) * (1.0 - smoothstep(0.55, 1.0, shown));
+      }
       base = mix(base, strand, clamp(strength, 0.0, 1.0));
     }
     gl_FragColor = vec4(clamp(base, 0.0, 1.0), shown);
@@ -585,7 +604,7 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
           let outline = AVERAGE_OUTLINE, lips = null;
           if (photo.skinMedian) {
             const { pixels, size } = readPhoto(renderer, photo.texture), skin = hexToRgb(photo.skinMedian);
-            outline = measureOutline(pixels, size, landmarks, skin);
+            outline = measureOutline(pixels, size, landmarks, skin, { beard: photo.baseline?.facial_hair === 'beard' });
             lips = measureLips(pixels, size, landmarks, skin);
           }
           painter.aim({ ...fitOutline(warp, outline, { between: EYES_BETWEEN, y: EYE_Y }, landmarks), eyeCentres: [landmarks.right_eye, landmarks.left_eye] });

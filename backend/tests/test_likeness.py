@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 from PIL import Image, ImageDraw
 
-from app.analysis import Analysis, analyze_face, detect_facial_hair, exposure_gain, measure_jaw, mouth_open_ratio, sample_skin, _level_window
+from app.analysis import Analysis, analyze_face, detect_facial_hair, exposure_gain, measure_jaw, mouth_open_ratio, sample_skin, _level_window, whole_face_skin
 from app.checks import run_checks
 from app.config import Settings
 from app.faces import Face
@@ -376,3 +376,22 @@ def test_without_landmarks_or_room_the_detail_is_not_judged():
     assert face_detail(g, Face(box=(200, 150, 240, 300), score=0.9, landmarks=None)) is None
     edge = Face(box=(0, 250, 100, 100), score=0.9, landmarks={"right_eye": (5, 300), "left_eye": (45, 300), "nose": (25, 330), "mouth_right": (10, 350), "mouth_left": (40, 350)})
     assert face_detail(g, edge) is None
+
+
+# ---------- light that falls off at the sides ----------
+
+def test_light_falling_off_at_the_sides_gives_a_skin_tone_between_the_lit_spots_and_the_whole_face():
+    img = photo().astype(np.float64)
+    x = np.abs(np.arange(640) - 340) / E
+    img *= (1 - 0.5 * np.clip((x - 0.1) / 0.7, 0, 1))[None, :, None]
+    img = img.astype(np.uint8)
+    skin = np.array(lab(TRUE_SKIN))
+    moved = whole_face_skin(img, good_face(), skin)
+    assert moved[0] < skin[0] - 3, moved
+    assert moved[0] > 0.5 * skin[0], "not as dark as the shade itself"
+
+
+def test_an_evenly_lit_face_with_or_without_a_beard_keeps_the_tone_of_the_lit_spots():
+    skin = np.array(lab(TRUE_SKIN))
+    for options in ({}, {"beard": True, "moustache": True}):
+        assert np.array_equal(whole_face_skin(photo(**options), good_face(), skin), skin)
