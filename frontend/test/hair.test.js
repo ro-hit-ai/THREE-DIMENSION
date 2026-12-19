@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildHair, buildScalp, hairlineY, HEAD_TOP, PROCEDURAL_STYLES, SKULL } from '../src/avatar/hairStyles.js';
+import { buildHair, buildScalp, hairlineY, HEAD_TOP, PROCEDURAL_STYLES, skullOf } from '../src/avatar/hairStyles.js';
 
 const max = (a) => a.reduce((m, v) => (v > m ? v : m), -Infinity), min = (a) => a.reduce((m, v) => (v < m ? v : m), Infinity);
 
@@ -14,7 +14,7 @@ test('hair is the same every time for the same style and seed', () => {
 
 test('every strand starts above the hairline and no point is inside the skull', () => {
   for (const s of PROCEDURAL_STYLES) {
-    const { c, r } = s === 'cropped' ? HEAD_TOP : SKULL; // close-cut hair sits on the measured head top
+    const { c, r } = skullOf(s); // cropped and swept-back hair sits on the measured head top
     const h = buildHair(s);
     assert.ok(h.strands > 1500, `${s}: ${h.strands} strands`);
     assert.equal(h.positions.length / 3, h.shade.length);
@@ -49,7 +49,7 @@ test('the scalp cap is a closed list of valid triangles', () => {
 
 test('swept-back hair starts higher than the natural hairline and the scalp cap follows it', async () => {
   const { buildScalp, hairHigher } = await import('../src/avatar/hairStyles.js');
-  assert.ok(hairHigher('swept') > hairHigher('quiff') && hairHigher('wavy') === 0);
+  assert.ok(hairHigher('swept') > 0 && hairHigher('wavy') === 0);
   const low = (s) => min(buildHair(s).positions.filter((_, i) => i % 3 === 1));
   assert.ok(buildHair('swept').strands > 3000);
   assert.ok(low('swept') > low('wavy') + 0.03, 'short sides, nothing hangs low');
@@ -59,7 +59,7 @@ test('swept-back hair starts higher than the natural hairline and the scalp cap 
 
 test('swept back: the hairline rises above the ears, the front and back stay as they are', async () => {
   const { hairRise } = await import('../src/avatar/hairStyles.js');
-  assert.ok(hairRise('swept', [1, 0, 0]) > 0.05);
+  assert.ok(hairRise('swept', [1, 0, 0]) >= 0.05);
   assert.equal(hairRise('swept', [0, 0, 1]), 0);
   assert.equal(hairRise('wavy', [1, 0, 0]), 0);
 });

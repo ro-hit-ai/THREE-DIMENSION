@@ -7,7 +7,7 @@ export const SKULL = { c: [0, 1.7, -0.015], r: [0.088, 0.122, 0.115] };
 // The head's own top, measured on the male head (above 1.70 m): further forward and smaller at the back than SKULL. Close-cut hair
 // has to sit right on it (SKULL buries it at the front and floats it 2-4 cm off the back); the longer styles keep SKULL.
 export const HEAD_TOP = { c: [0, 1.7, 0.025], r: [0.084, 0.111, 0.109] };
-const skullOf = (style) => STYLES[style]?.skull ?? SKULL;
+export const skullOf = (style) => STYLES[style]?.skull ?? SKULL;
 
 // a small seeded random generator (mulberry32), so hair never changes between runs
 function rng(seed) {
@@ -39,20 +39,21 @@ const STYLES = {
     lift: 0.2, gravity: 0.22, wave: 0.004, waveLength: 0.05, offset: 1.03,
     comb: (t, d, side) => (t.top > 0.35 ? [side * 0.03, 0.55 + 0.5 * t.front, -0.85 + 0.5 * t.front] : [d[0] * 0.3, -0.6, d[2] * 0.3 - 0.2]),
   },
-  // swept back: short, tapered sides combed back over the ears, a longer top and front all combed back from a high hairline
   // cropped: close-cut all over, short strands standing off the scalp, a receding hairline with the corners of the forehead cut back
   cropped: {
     strands: 11000, segments: 3, tint: 1.6, // tint: the strands are lighter than the colour of the head's own painted hair, which shows at the hairline, so the two meet
-    scalp: 1.0, skull: HEAD_TOP, start: 1.02, capGrow: 1.015, higher: 0.0, fade: 0.01, sideRise: 0.02, recede: 0.035, width: 0.0045,
+    scalp: 1.0, skull: HEAD_TOP, start: 1.02, capGrow: 1.015, higher: 0.0, fade: 0.01, sideRise: 0.04, recede: 0.035, width: 0.0045,
     length: (t) => 0.007 + 0.006 * t.top + 0.004 * t.rand,
     lift: 0.1, gravity: 0.12, wave: 0, waveLength: 0.05, offset: 1.03,
     comb: (t, d) => [d[0] * 0.2, 0.15, 0.3 * d[2] - 0.3], // lying back along the head, so the front does not stand out like a visor
   },
+  // swept back: short, tapered sides combed back over the ears, a longer top and front all combed back from a high hairline
   swept: {
-    strands: 5200, segments: 8, higher: 0.04, sideRise: 0.075, width: 0.0078, streaks: 0.22, // fewer, wider strands so the combing shows; a share of them lighter (grey streaks)
-    length: (t) => 0.025 + 0.05 * t.top + 0.05 * t.front * t.top ** 0.7 * (0.85 + 0.3 * t.rand),
+    skull: HEAD_TOP, start: 1.01, capGrow: 1.015, scalp: 0.9, recede: 0.02,
+    strands: 5200, segments: 8, higher: 0.005, fade: 0.006, sideRise: 0.05, width: 0.0078, streaks: 0.22, // fewer, wider strands so the combing shows; a share of them lighter (grey streaks)
+    length: (t) => 0.018 + 0.057 * t.top + 0.05 * t.front * t.top ** 0.7 * (0.85 + 0.3 * t.rand),
     lift: 0.25, gravity: 0.2, wave: 0.005, waveLength: 0.05, offset: 1.03,
-    comb: (t, d, side) => (t.top > 0.35 ? [side * 0.05, 0.1 + 0.35 * t.front, -0.95] : [d[0] * 0.3, -0.6, d[2] * 0.3 - 0.2]),
+    comb: (t, d, side) => (t.top > 0.35 ? [side * 0.05, 0.1 + 0.35 * t.front, -0.95] : [d[0] * 0.1, -0.1, -0.9]), // the sides go back over the ears, not down
   },
 };
 /** How much higher than the natural hairline a style starts (a receding or swept-back hairline). */
@@ -86,7 +87,7 @@ function strand(style, d, rand) {
   const pts = [p];
   for (let i = 1; i <= n; i++) {
     // a strand that reaches the face from the hairline goes round the temple instead of hanging in front of the eyes
-    if (p[2] > 0.03 && p[1] < 1.745 && Math.abs(p[0]) < 0.08) dir = norm([side * 0.9, 0.05, -0.35]);
+    if (!cfg.skull && p[2] > 0.03 && p[1] < 1.745 && Math.abs(p[0]) < 0.08) dir = norm([side * 0.9, 0.05, -0.35]);
     const wave = Math.sin(phase + ((i * h) / cfg.waveLength) * 6.283) * cfg.wave;
     dir = norm([dir[0] + across[0] * wave * 4, dir[1] - cfg.gravity + across[1] * wave * 4, dir[2] + across[2] * wave * 4]);
     p = [p[0] + dir[0] * h, p[1] + dir[1] * h, p[2] + dir[2] * h];
@@ -114,7 +115,7 @@ export function buildHair(style, { seed = 7 } = {}) {
     const rad = Math.sqrt(Math.max(0, 1 - y * y)), d = [Math.sin(az) * rad, y, Math.cos(az) * rad];
     const sk = skullOf(style), worldY = sk.c[1] + d[1] * sk.r[1];
     if (worldY < hairlineY(d) + (cfg.higher ?? 0) + hairRise(style, d) + (cfg.fade ?? 0) * rand()) continue; // fade: fewer strands just above the hairline, so it is not a hard edge
-    if (cfg.higher && Math.abs(d[0]) > 0.6 && d[2] > 0.1 && d[1] < 0.5) continue; // no flaps at the temples
+    if (!cfg.skull && cfg.higher && Math.abs(d[0]) > 0.6 && d[2] > 0.1 && d[1] < 0.5) continue; // no flaps at the temples
     const pts = strand(style, d, rand);
     const base = (0.72 + 0.4 * rand()) * (cfg.streaks && rand() < cfg.streaks ? 2.4 : 1), n = pts.length;
     const normalAt = (p) => norm([(p[0] - sk.c[0]) / sk.r[0] ** 2, (p[1] - sk.c[1]) / sk.r[1] ** 2, (p[2] - sk.c[2]) / sk.r[2] ** 2]);
