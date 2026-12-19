@@ -30,12 +30,12 @@ export function createStage(container) {
   scene.fog = new THREE.Fog(BG, 8, 20);
 
   scene.environment = studioEnvironment(renderer);
-  scene.environmentIntensity = 0.58;
+  scene.environmentIntensity = 0.45; // with the lamps: skin facing the camera comes out as bright as its own colour (measured), not lighter
   addStudioLights(scene);
 
   const ground = new THREE.Mesh(
     new THREE.CircleGeometry(12, 64),
-    new THREE.MeshStandardMaterial({ color: 0xecf6ff, roughness: 1 }),
+    new THREE.MeshStandardMaterial({ color: new THREE.Color(0xecf6ff).multiplyScalar(1.3), roughness: 1 }),
   );
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;

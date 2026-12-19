@@ -395,3 +395,15 @@ def test_an_evenly_lit_face_with_or_without_a_beard_keeps_the_tone_of_the_lit_sp
     skin = np.array(lab(TRUE_SKIN))
     for options in ({}, {"beard": True, "moustache": True}):
         assert np.array_equal(whole_face_skin(photo(**options), good_face(), skin), skin)
+
+
+def test_skin_in_deep_shade_counts_as_skin_and_dark_colourless_hair_does_not():
+    skin = np.array(lab(TRUE_SKIN))
+    x = np.abs(np.arange(640) - 340) / E
+    less = np.array([0.32, 0.38, 0.46])  # blue, green, red: shade on skin is warmer than the lit part
+    shaded = photo().astype(np.float64) * np.where((x > 0.35)[:, None], less, 1.0)[None]
+    moved = whole_face_skin(shaded.astype(np.uint8), good_face(), skin)
+    grey = photo()
+    grey[:, x > 0.35] = 40
+    assert moved[0] < skin[0] - 10, moved
+    assert np.array_equal(whole_face_skin(grey, good_face(), skin), skin)

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { AVERAGE_OUTLINE, fitOutline, measureOutline, modelHalfWidth } from '../src/avatar/faceOutline.js';
+import { AVERAGE_OUTLINE, fitOutline, measureHardLight, measureOutline, modelHalfWidth } from '../src/avatar/faceOutline.js';
 import { FACE_POINTS } from '../src/avatar/maleRig.js';
 import { LANDMARK_NAMES, thinPlateWarp } from '../src/avatar/warp.js';
 
@@ -71,4 +71,20 @@ test('shade that deepens gradually towards the temples is still forehead', () =>
   }
   const o = measureOutline(px, N, LM, deep);
   for (const y of [-0.4, -0.6]) assert.ok(o.left(y) > 0.9 * modelHalfWidth(y), `${y}: ${o.left(y)} of ${modelHalfWidth(y)}`);
+});
+
+test('a lamp close in front is told from even light and from light from one side', () => {
+  const lit = (share) => { // share(x): brightness at x eye distances from the middle
+    const px = new Uint8Array(N * N * 4);
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+      const k = share((c / N - 0.5) / E) ** (1 / 2.2);
+      px.set([...SKIN.map((v) => Math.round(v * k)), 255], 4 * (r * N + c));
+    }
+    return measureHardLight(px, N, LM);
+  };
+  assert.equal(lit(() => 1), 0);
+  assert.equal(lit((x) => (Math.abs(x) < 0.55 ? 1 : 0.25)), 1);
+  assert.equal(lit((x) => (x < 0.55 ? 1 : 0.25)), 0, 'one dark side only');
+  const some = lit((x) => (Math.abs(x) < 0.55 ? 1 : 0.48));
+  assert.ok(some > 0.2 && some < 0.8, `in between: ${some}`);
 });

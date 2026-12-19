@@ -119,4 +119,18 @@ All built in code: no new files to download, no packages.
 
 Cost, measured in headless Chrome on the owner's Intel UHD Graphics at 1440 x 900: about 10 ms a frame against 7 to 8 ms before. The frame rate in a normal window was not measured.
 
-Limits: the hairline can look a little drawn-on up close; a faint ring of shade can remain on photos with hard light; the side of a beard is still coarser than the front; clothes are one fixed set.
+Limits: the hairline can look a little drawn-on up close; clothes are one fixed set.
+
+## Skin in patches on a photo with hard light (2026-12-19)
+
+A photo with one strong lamp in front has skin that falls into deep shade at the forehead corners, temples and outer cheeks. That shade was taken for hair and cut away, which left a ring and patches. Measured against the photo, and changed:
+
+- **Skin tone** (`whole_face_skin`). Shaded skin is told from hair by its colour, not its lightness, so the darker parts of the face count and the tone is no longer too light.
+- **Scene light.** Lower for every avatar; skin came out lighter than its own tone.
+- **Hard light** (`measureHardLight`, 0 to 1). Compares the middle of the face with both sides; light from one side only counts as 0. The higher it is, the more the plain skin of forehead, temples and cheeks is brought to one brightness and the less dark skin is treated as hair. The corners of the forehead use the avatar's own skin.
+- **Bald** is bald: the hair painted on the shipped head is replaced by skin. With a hair style it takes the hair colour.
+- **Beard at the sides.** No front photo shows it, so it is grown as hair on the jaw (`hairFuzz.js`, `BEARD_GLSL`), with a few grey hairs, and meets the photo's own beard in front. It needs its own shader key: three.js otherwise reuses the shader of the scalp hair.
+
+Cost with the beard: 10 to 14 ms a frame in headless Chrome, same machine and size as above.
+
+Limits: a photo lit from one side keeps its darker side; the shape of the beard at the sides is a typical one, not the person's; the head keeps the shipped head's facets on a bald outline; ears and neck can be a little lighter than in the photo.

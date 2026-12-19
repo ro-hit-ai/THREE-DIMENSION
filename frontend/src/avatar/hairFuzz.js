@@ -6,6 +6,7 @@ import { HEAD_TOP, fuzzOf, hairHigher } from './hairStyles.js';
 import { HAIR_LIGHT } from './surface.js';
 
 export const LAYERS = 18;
+const BEARD = { top: 0.004, sides: 0.004, front: 0, higher: 0, sideRise: 0, recede: 0, soft: 0.009, width: 1, comb: [0, -0.7, 0.25], grey: 0.14, full: 0.72 };
 /** Soft edges without sorting: the hair's alpha only decides how many samples of a pixel it covers. The picture's own alpha is left alone, or the page would shine through. */
 export const HAIR_BLEND = {
   alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
@@ -26,6 +27,29 @@ export function scalpIndex(position, index) {
 }
 
 // the same hairline as hairStyles.js (hairlineY, hairRise)
+/**
+ * Where a beard grows on the side of the face, which no front photo shows: a narrow sideburn in front of the ear, then along the jaw to the chin.
+ * Metres inside the edge (negative: outside). Used for the fuzz and for the darker skin painted under it.
+ */
+export const BEARD_GLSL = /* glsl */`
+  float beardInside(vec3 p) {
+    float upper = mix(1.668, 1.628, smoothstep(0.05, 0.088, p.z)) - 0.012 * smoothstep(0.085, 0.112, p.z), lower = mix(1.609, 1.561, smoothstep(0.035, 0.115, p.z));
+    float back = mix(0.030, 0.041, smoothstep(1.605, 1.64, p.y));
+    float wobble = 0.0015 * sin(p.z * 420.0 + 2.0 * sin(p.y * 310.0));
+    return min(min(upper - p.y, p.y - lower), p.z - back) + wobble;
+  }`;
+/** The jaw and the cheek in front of the ear. */
+export function jawIndex(position, index) {
+  const out = [], ok = (i) => { const x = Math.abs(position.getX(i)), y = position.getY(i), z = position.getZ(i); return y > 1.55 && y < 1.685 && z > 0.015 && (y < 1.6 || (z < 0.125 && x > 0.018)) && !(x > 0.0835 && z < 0.035); };
+  for (let i = 0; i < index.count; i += 3) { const t = [index.getX(i), index.getX(i + 1), index.getX(i + 2)]; if (t.every(ok)) out.push(...t); }
+  return out;
+}
+const BEARD_PLACE = /* glsl */`
+  uniform vec4 fuzzLine, fuzzLength;
+  vec3 headDir(vec3 p) { return vec3(0.0); }
+  float softness(vec3 p) { return fuzzLine.w; }
+  float aboveLine(vec3 p) { return min(beardInside(p), max((0.114 - p.z) * 0.5, 1.592 - p.y)); } // in front the photo (or the painted beard) takes over, but no front photo shows the underside of the chin`;
+
 const HAIRLINE_GLSL = /* glsl */`
   uniform vec4 fuzzLine; uniform vec4 fuzzLength; // line: higher, side rise, recede, softness; length: sides, top, front, strand width
   const vec3 HC = vec3(${HEAD_TOP.c.map((v) => v.toFixed(4)).join(', ')}), HR = vec3(${HEAD_TOP.r.map((v) => v.toFixed(4)).join(', ')});
@@ -44,22 +68,25 @@ const HAIRLINE_GLSL = /* glsl */`
   }`;
 
 export function buildFuzz(head, style) {
+  const beard = style === 'beard', PLACE = beard ? BEARD_GLSL + BEARD_PLACE : HAIRLINE_GLSL;
   const src = head.geometry, geo = new THREE.InstancedBufferGeometry();
   for (const n of ['position', 'normal', 'skinIndex', 'skinWeight']) geo.setAttribute(n, src.attributes[n]);
   geo.morphAttributes = src.morphAttributes; geo.morphTargetsRelative = src.morphTargetsRelative;
-  geo.setIndex(scalpIndex(src.attributes.position, src.index));
+  geo.setIndex((beard ? jawIndex : scalpIndex)(src.attributes.position, src.index));
   geo.setAttribute('layer', new THREE.InstancedBufferAttribute(Float32Array.from({ length: LAYERS }, (_, i) => i / (LAYERS - 1)), 1));
   geo.instanceCount = LAYERS;
   (src.userData.sharedWith ??= []).push(geo); // see setFit
-  const f = fuzzOf(style), material = new THREE.MeshStandardMaterial({ name: `fuzz-${style}`, roughness: 0.9, ...HAIR_BLEND });
+  const f = beard ? BEARD : fuzzOf(style), material = new THREE.MeshStandardMaterial({ name: `fuzz-${style}`, roughness: 0.9, ...HAIR_BLEND });
   const uniforms = {
-    fuzzLine: { value: new THREE.Vector4(hairHigher(style) + f.higher, f.sideRise, f.recede, f.soft) },
+    fuzzLine: { value: new THREE.Vector4((beard ? 0 : hairHigher(style)) + f.higher, f.sideRise, f.recede, f.soft) },
     fuzzLength: { value: new THREE.Vector4(f.sides, f.top, f.front, f.width) },
     fuzzComb: { value: new THREE.Vector3(...f.comb) },
+    fuzzGrey: { value: f.grey ?? 0 }, fuzzFull: { value: f.full ?? 1 },
   };
+  material.customProgramCacheKey = () => (beard ? 'fuzz-beard' : 'fuzz-hair'); // the same function makes two different shaders: three.js would reuse the first for both
   material.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms);
-    s.vertexShader = `attribute float layer; uniform vec3 fuzzComb; varying vec3 vRoot, vHairAlong; varying float vLayer;\n${HAIRLINE_GLSL}\n${s.vertexShader}`
+    s.vertexShader = `attribute float layer; uniform vec3 fuzzComb; varying vec3 vRoot, vHairAlong; varying float vLayer;\n${PLACE}\n${s.vertexShader}`
       .replace('#include <begin_vertex>', /* glsl */`#include <begin_vertex>
         vec3 up0 = normalize(normal), hd = headDir(position);
         float topK = smoothstep(0.3, 0.85, hd.y), frontK = smoothstep(0.2, 0.8, hd.z);
@@ -74,7 +101,7 @@ export function buildFuzz(head, style) {
         vHairAlong = normalMatrix * along;`);
     s.fragmentShader = `varying vec3 vRoot, vHairAlong; varying float vLayer; float hairRandom = 0.5, hairOpen = 1.0;
       vec3 hash3(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
-      ${HAIRLINE_GLSL}\n${s.fragmentShader}`
+      uniform float fuzzGrey, fuzzFull;\n${PLACE}\n${s.fragmentShader}`
       .replace('#include <map_fragment>', /* glsl */`
         // hairs keep more than a pixel between them: further away several are drawn as one, so nothing flickers
         float px = max(length(dFdx(vRoot)), length(dFdy(vRoot))), cell = ${CELL} * fuzzLength.w;
@@ -82,8 +109,8 @@ export function buildFuzz(head, style) {
         vec3 q = vRoot / cell, id = floor(q), rnd = hash3(id + 61.0);
         hairRandom = rnd.z;
         float edge = smoothstep(-softness(vRoot), softness(vRoot), aboveLine(vRoot)); // towards the hairline: fewer hairs, and shorter
-        float own = (0.5 + 0.5 * rnd.x) * step(rnd.y + 0.03, edge * 1.2), away = length(fract(q) - (0.35 + 0.3 * rnd));
-        if (vLayer < 0.001) diffuseColor.a = smoothstep(0.1, 0.8, edge) + 0.5 * (rnd.x - 0.5) * smoothstep(0.02, 0.25, edge) * (1.0 - smoothstep(0.6, 0.85, edge)); // uneven, or the few steps a pixel can be covered in show as bands // the skin between the hairs is in shade and tinted
+        float own = (0.5 + 0.5 * rnd.x) * step(rnd.y + 0.03, edge * 1.2 * fuzzFull), away = length(fract(q) - (0.35 + 0.3 * rnd));
+        if (vLayer < 0.001) diffuseColor.a = smoothstep(0.1, 0.8, edge) + 0.5 * (rnd.x - 0.5) * smoothstep(0.02, 0.25, edge) * (1.0 - smoothstep(0.6, 0.85, edge)), diffuseColor.a *= fuzzFull; // uneven, or the few steps a pixel can be covered in show as bands // the skin between the hairs is in shade and tinted
         else {
           float thick = mix(0.42, 0.6, edge) * (1.0 - 0.6 * vLayer / max(own, 0.01));
           diffuseColor.a = own > vLayer ? 1.0 - smoothstep(thick * 0.75, thick, away) : 0.0;
@@ -92,7 +119,8 @@ export function buildFuzz(head, style) {
         if (vLayer > 0.001) diffuseColor.a *= mix(0.3, 1.0, smoothstep(0.25, 0.85, edge));
         if (diffuseColor.a < 0.04) discard;
         hairOpen = smoothstep(0.1, 0.9, vLayer);
-        diffuseColor.rgb *= mix(0.55, 1.25, hairOpen) * (0.7 + 0.6 * rnd.y);`)
+        diffuseColor.rgb *= mix(0.55, 1.25, hairOpen) * (0.7 + 0.6 * rnd.y);
+        if (fract(rnd.z * 7.31) < fuzzGrey * (1.0 + 1.5 * smoothstep(0.08, 0.115, vRoot.z))) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.3, 0.28, 0.26) * mix(0.5, 1.0, hairOpen), 0.8); // a grey hair: more of them at the chin`)
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularColor *= 0.15; material.specularF90 = 0.1;')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${HAIR_LIGHT}`);
   };

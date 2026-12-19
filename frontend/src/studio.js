@@ -43,8 +43,8 @@ export function studioEnvironment(renderer) {
 }
 
 export function addStudioLights(scene) {
-  scene.add(new THREE.HemisphereLight(0xffffff, 0xc4bfb9, 0.25));
-  const key = new THREE.DirectionalLight(0xfff7f0, 1.7);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xc4bfb9, 0.2));
+  const key = new THREE.DirectionalLight(0xfff7f0, 1.3);
   key.position.set(2.4, 4.2, 4);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
@@ -54,7 +54,7 @@ export function addStudioLights(scene) {
   Object.assign(key.shadow.camera, { left: -1.6, right: 1.6, top: 2, bottom: -2, near: 0.5, far: 14 }); // just the avatar: finer shadows on the face
   scene.add(key, key.target);
   key.target.position.set(0, 1, 0);
-  for (const [colour, power, at] of [[0xe8eeff, 0.35, [-3, 2, 1.5]], [0xf2f6ff, 1.3, [-2.2, 3, -3.5]], [0xffffff, 0.8, [2.8, 2.6, -3]]]) {
+  for (const [colour, power, at] of [[0xe8eeff, 0.28, [-3, 2, 1.5]], [0xf2f6ff, 1.0, [-2.2, 3, -3.5]], [0xffffff, 0.6, [2.8, 2.6, -3]]]) {
     const l = new THREE.DirectionalLight(colour, power);
     l.position.set(...at); scene.add(l);
   }

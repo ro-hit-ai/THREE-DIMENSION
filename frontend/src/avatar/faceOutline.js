@@ -82,6 +82,29 @@ export function measureOutline(px, size, { right_eye: re, left_eye: le }, skin, 
 }
 
 /**
+ * How hard the light of the photo is, 0..1: the skin at the sides of forehead and cheeks against the middle. An evenly lit face gives 0; a lamp
+ * close in front, which leaves the sides in deep shade, gives 1. Hair and walls (no warm colour) are not counted.
+ */
+export function measureHardLight(px, size, { right_eye: re, left_eye: le }) {
+  const e = Math.hypot(le[0] - re[0], le[1] - re[1]) * size, cx = ((re[0] + le[0]) / 2) * size, cy = ((re[1] + le[1]) / 2) * size;
+  const light = (x, y) => {
+    const s = [0, 0, 0];
+    for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) {
+      const c = Math.round(cx + x * e) + i, r = Math.round(cy + y * e) + j;
+      if (c < 0 || r < 0 || c >= size || r >= size) return null;
+      for (let k = 0; k < 3; k++) s[k] += px[4 * (r * size + c) + k] / 25;
+    }
+    return isWarm(...s) ? s.reduce((a, v) => a + (v / 255) ** 2.2, 0) / 3 : null;
+  };
+  const middle = (list) => { const l = list.filter((v) => v !== null).sort((a, b) => a - b); return l.length >= 2 ? l[l.length >> 1] : null; };
+  const inner = middle([[-0.15, -0.65], [0, -0.65], [0.15, -0.65], [-0.5, 0.4], [0.5, 0.4]].map((p) => light(...p)));
+  const outer = [-1, 1].map((d) => middle([[0.62, -0.6], [0.7, -0.5], [0.8, 0.2], [0.8, 0.35]].map(([x, y]) => light(d * x, y))));
+  if (!inner || outer.includes(null)) return 0;
+  const share = Math.max(...outer) / inner; // the better lit side: light from one side only is not a lamp in front
+  return Math.max(0, Math.min(1, (0.6 - share) / 0.25));
+}
+
+/**
  * Where the chin ends, in eye distances below the eyes: the first row below the mouth where the width of the face drops
  * to the neck (a face is a good deal wider than its neck). Not found (hidden by the beard's edge, a high collar): an average face.
  */

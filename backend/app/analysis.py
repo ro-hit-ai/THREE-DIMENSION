@@ -427,7 +427,9 @@ def whole_face_skin(image: np.ndarray, face: Face, skin_lab: np.ndarray) -> np.n
             px, inside = _patch(image, *(mid + d * x * e - up * y * e), max(1.0, 0.03 * e))
             if inside > 0.9 and len(px):
                 labs.append(np.median(_to_lab(px), axis=0))
-    labs = [v for v in labs if v[0] > 0.45 * skin_lab[0] and delta_e(v, skin_lab) < 35]  # not hair, beard or background
+    # Skin in deep shade keeps its colour; hair, beard and walls do not. Judging by lightness alone threw the shaded half of the face away.
+    strong = np.hypot(skin_lab[1], skin_lab[2])
+    labs = [v for v in labs if v[0] > 0.28 * skin_lab[0] and np.hypot(v[1], v[2]) > 0.5 * strong and np.hypot(*(v[1:] - skin_lab[1:])) < 22]
     if len(labs) < 20:
         return skin_lab
     wide = np.median(np.array(labs), axis=0)

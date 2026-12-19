@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createGaze } from '../src/avatar/faceAnim.js';
-import { LAYERS, buildFuzz, scalpIndex } from '../src/avatar/hairFuzz.js';
+import { LAYERS, buildFuzz, jawIndex, scalpIndex } from '../src/avatar/hairFuzz.js';
 import { PROCEDURAL_STYLES, buildHair, fuzzOf, skullOf } from '../src/avatar/hairStyles.js';
 import { addFitMorph, setFit } from '../src/avatar/headFit.js';
 import { SOFT_HIGHLIGHTS, useSoftHighlights } from '../src/studio.js';
@@ -48,6 +48,16 @@ test('fuzz grows on the head itself: it shares vertices and shape changes, and l
   const used = scalpIndex(p, head.geometry.index);
   assert.ok(used.length > 0 && used.length < head.geometry.index.count);
   for (const i of used) assert.ok(p.getY(i) > 1.6 && !(p.getZ(i) > 0.07 && p.getY(i) < 1.7));
+});
+
+test('the beard at the sides is fuzz on the jaw with its own shader, not the one of the scalp hair', () => {
+  const head = dome(), beard = buildFuzz(head, 'beard'), hair = buildFuzz(head, 'cropped'), p = head.geometry.attributes.position;
+  assert.equal(beard.geometry.attributes.position, p);
+  const used = jawIndex(p, head.geometry.index);
+  assert.ok(used.length > 0);
+  for (const i of used) assert.ok(p.getY(i) < 1.685 && p.getY(i) > 1.55 && p.getZ(i) > 0.015);
+  // both materials are made by the same function: without a key of their own three.js gives the second the shader of the first
+  assert.notEqual(beard.material.customProgramCacheKey(), hair.material.customProgramCacheKey());
 });
 
 test('a new head shape is sent to the graphics card again, also for everything that shares vertices with the head', () => {
