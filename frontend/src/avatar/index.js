@@ -21,7 +21,7 @@ import { buildRig, JOINT_NAMES } from './rig.js';
 import { GESTURES, GESTURE_NAMES, idle } from './gestures.js';
 import { easeInOutCubic, lerp } from './ease.js';
 import { buildStyledRig } from './styledRig.js';
-import { createBlinker, talkingHead } from './faceAnim.js';
+import { createBlinker, createGaze, talkingHead } from './faceAnim.js';
 
 /** Convenience: an avatar with the stylised rig built from a spec. */
 export const createStyledAvatar = (spec) => createAvatar(buildStyledRig(spec));
@@ -35,7 +35,7 @@ export function createAvatar(rig = buildRig()) {
   let layers = [];
 
   const talk = { target: 0, k: 0, mouth: { open: 0, widthFactor: 1, shape: 0 } };
-  const blinker = createBlinker();
+  const blinker = createBlinker(), gaze = createGaze();
 
   function play(name, opts = {}) {
     const gesture = GESTURES[name];
@@ -104,7 +104,8 @@ export function createAvatar(rig = buildRig()) {
       joints[n].rotation.set(r[0] + v[0], r[1] + v[1], r[2] + v[2]);
     }
     root.position.y = rootY;
-    rig.setExpression?.({ blink: blinker.update(dt), ...talk.mouth });
+    const turned = (i) => ['spine', 'neck', 'head'].reduce((sum, n) => sum + rot[n][i], 0);
+    rig.setExpression?.({ blink: blinker.update(dt), gaze: gaze.update(dt, [turned(1), turned(0)], ctx.reduced), ...talk.mouth });
   }
 
   update(0);

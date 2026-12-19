@@ -7,6 +7,10 @@ export const SKULL = { c: [0, 1.7, -0.015], r: [0.088, 0.122, 0.115] };
 // The head's own top, measured on the male head (above 1.70 m): further forward and smaller at the back than SKULL. Close-cut hair
 // has to sit right on it (SKULL buries it at the front and floats it 2-4 cm off the back); the longer styles keep SKULL.
 export const HEAD_TOP = { c: [0, 1.7, 0.025], r: [0.084, 0.111, 0.109] };
+/** The fuzz of a style (hairFuzz.js), or null. Lengths in metres. */
+export const fuzzOf = (style) => (STYLES[style]?.fuzz ? { higher: 0, width: 1, ...STYLES[style].fuzz } : null);
+/** Only fuzz, no strands on top. */
+export const fuzzOnly = (style) => style === 'cropped';
 export const skullOf = (style) => STYLES[style]?.skull ?? SKULL;
 
 // a small seeded random generator (mulberry32), so hair never changes between runs
@@ -29,19 +33,24 @@ export function hairlineY(d) {
 const STYLES = {
   // medium wavy: hangs to about ear height, parted so the front falls to the side, a wave across each strand
   wavy: {
-    strands: 4500, segments: 9, length: (t) => (0.095 + 0.05 * t.rand) * (1 - 0.35 * t.front), lift: 0.2, gravity: 0.32, wave: 0.014, waveLength: 0.05, offset: 1.035,
-    comb: (t, d, side) => (t.front > 0.3 ? [side * 0.55, -0.1, -0.45] : [d[0], -0.45, d[2]]),
+    skull: HEAD_TOP, start: 1.01, capGrow: 1.015, width: 0.006,
+    fuzz: { top: 0.007, sides: 0.006, front: 0, recede: 0, sideRise: 0.012, soft: 0.006, comb: [0, -0.8, -0.3] },
+    strands: 4500, segments: 9, length: (t) => (0.05 + 0.035 * t.rand) * (1 - 0.2 * t.front), lift: 0.12, gravity: 0.32, wave: 0.014, waveLength: 0.05, offset: 1.035,
+    comb: (t, d, side) => (t.front > 0.3 ? [side * 0.25, 0.1, -0.9] : [d[0] * 0.1, -0.7, -0.5]),
   },
   // swept up: short and flat at the sides and back, a full top lifted at the front and combed up and back
   quiff: {
-    strands: 5200, segments: 7, higher: 0.018,
-    length: (t) => 0.02 + 0.04 * t.front * t.top ** 0.7 * (0.85 + 0.3 * t.rand) + 0.022 * t.top,
-    lift: 0.2, gravity: 0.22, wave: 0.004, waveLength: 0.05, offset: 1.03,
-    comb: (t, d, side) => (t.top > 0.35 ? [side * 0.03, 0.55 + 0.5 * t.front, -0.85 + 0.5 * t.front] : [d[0] * 0.3, -0.6, d[2] * 0.3 - 0.2]),
+    skull: HEAD_TOP, start: 1.01, capGrow: 1.015, recede: 0.008, fade: 0.006, sideRise: 0.05, width: 0.0065,
+    fuzz: { top: 0.006, sides: 0.0035, front: 0, recede: 0.008, sideRise: 0.016, soft: 0.009, comb: [0, 0.2, -0.8] },
+    strands: 5200, segments: 8, higher: 0.006,
+    length: (t) => 0.014 + 0.03 * t.front * t.top ** 0.7 * (0.85 + 0.3 * t.rand) + 0.034 * t.top,
+    lift: 0.4, gravity: 0.16, wave: 0.004, waveLength: 0.05, offset: 1.03,
+    comb: (t, d, side) => (t.top > 0.35 ? [side * 0.03, 0.3 + 0.5 * t.front, -0.85 + 0.3 * t.front] : [d[0] * 0.1, -0.1, -0.9]),
   },
   // cropped: close-cut all over, short strands standing off the scalp, a receding hairline with the corners of the forehead cut back
   cropped: {
     strands: 11000, segments: 3, tint: 1.6, // tint: the strands are lighter than the colour of the head's own painted hair, which shows at the hairline, so the two meet
+    fuzz: { top: 0.0085, sides: 0.0025, front: 0.002, recede: 0.016, sideRise: 0.016, soft: 0.011, comb: [0, -0.15, 0.5] }, // drawn as fuzz on the head itself (hairFuzz.js); the strands below are for rigs without it
     scalp: 1.0, skull: HEAD_TOP, start: 1.02, capGrow: 1.015, higher: 0.0, fade: 0.01, sideRise: 0.04, recede: 0.035, width: 0.0045,
     length: (t) => 0.007 + 0.006 * t.top + 0.004 * t.rand,
     lift: 0.1, gravity: 0.12, wave: 0, waveLength: 0.05, offset: 1.03,
@@ -49,6 +58,7 @@ const STYLES = {
   },
   // swept back: short, tapered sides combed back over the ears, a longer top and front all combed back from a high hairline
   swept: {
+    fuzz: { top: 0.006, sides: 0.0045, front: 0, recede: 0.008, sideRise: 0.016, soft: 0.009, comb: [0, -0.1, -0.9] }, // short sides and the ground under the strands
     skull: HEAD_TOP, start: 1.01, capGrow: 1.015, scalp: 0.9, recede: 0.02,
     strands: 5200, segments: 8, higher: 0.005, fade: 0.006, sideRise: 0.05, width: 0.0078, streaks: 0.22, // fewer, wider strands so the combing shows; a share of them lighter (grey streaks)
     length: (t) => 0.018 + 0.057 * t.top + 0.05 * t.front * t.top ** 0.7 * (0.85 + 0.3 * t.rand),
@@ -101,12 +111,13 @@ function strand(style, d, rand) {
 
 /**
  * @returns {{positions: Float32Array, shade: Float32Array, indices: Uint32Array, strands: number}}
+ * normals, along (direction of the strand) and card (across 0..1, root to tip 0..1, a random number per strand) are for the hair shader
  * shade = per-vertex grey (0.6..1.1): multiply by the hair colour (material colour times vertex colour)
  */
 export function buildHair(style, { seed = 7 } = {}) {
   if (!STYLES[style]) throw new Error(`no procedural hair style ${style}`);
   const cfg = STYLES[style], rand = rng(seed + style.length * 101);
-  const pos = [], shade = [], idx = [];
+  const pos = [], shade = [], idx = [], normals = [], along = [], card = [];
   let count = 0, tries = 0;
   while (count < cfg.strands && tries < cfg.strands * 6) {
     tries++;
@@ -119,7 +130,7 @@ export function buildHair(style, { seed = 7 } = {}) {
     const pts = strand(style, d, rand);
     const base = (0.72 + 0.4 * rand()) * (cfg.streaks && rand() < cfg.streaks ? 2.4 : 1), n = pts.length;
     const normalAt = (p) => norm([(p[0] - sk.c[0]) / sk.r[0] ** 2, (p[1] - sk.c[1]) / sk.r[1] ** 2, (p[2] - sk.c[2]) / sk.r[2] ** 2]);
-    const first = pos.length / 3;
+    const first = pos.length / 3, id = rand();
     for (let i = 0; i < n; i++) {
       const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)];
       const tangent = norm([b[0] - a[0], b[1] - a[1], b[2] - a[2]]);
@@ -128,11 +139,13 @@ export function buildHair(style, { seed = 7 } = {}) {
       pos.push(pts[i][0] - side[0] * w, pts[i][1] - side[1] * w, pts[i][2] - side[2] * w, pts[i][0] + side[0] * w, pts[i][1] + side[1] * w, pts[i][2] + side[2] * w);
       const g = base * (0.78 + 0.22 * (i / (n - 1)));
       shade.push(g, g);
+      const nn = normalAt(pts[i]); // the head's own curve: light rolls over the hair as a whole, not over each ribbon
+      normals.push(...nn, ...nn); along.push(...tangent, ...tangent); card.push(0, i / (n - 1), id, 1, i / (n - 1), id);
     }
     for (let i = 0; i < n - 1; i++) { const a = first + 2 * i; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
     count++;
   }
-  return { positions: new Float32Array(pos), shade: new Float32Array(shade), indices: new Uint32Array(idx), strands: count };
+  return { positions: new Float32Array(pos), shade: new Float32Array(shade), indices: new Uint32Array(idx), strands: count, normals: new Float32Array(normals), along: new Float32Array(along), card: new Float32Array(card) };
 }
 
 /** A thin dark cap over the scalp above the hairline, so no skin shows between strands. */

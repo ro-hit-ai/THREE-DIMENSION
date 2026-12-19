@@ -104,4 +104,19 @@ Follows the section above, on the same photo; it replaces what that section says
 - **Skin tone in uneven light.** The tone came from three spots where a lamp in front hits hardest, so ears, neck and temples were lighter than the face. If the whole face is darker than those spots (by more than 3 L*), the tone moves 75% towards the median of the face (`whole_face_skin` in `analysis.py`). An evenly lit face keeps its tone.
 - **Swept back** now sits on the measured head top like the cropped style, so there is no slab floating at the side, and the sides run back over the ears.
 
-Checked on three photos in headless Chrome, not in a normal browser and not with live speech. Wavy and swept-up hair still use the old, less exact head shape.
+Checked on three photos in headless Chrome, not in a normal browser and not with live speech.
+
+## Realism: light, skin, hair, eyes (2026-12-19)
+
+All built in code: no new files to download, no packages.
+
+- **Studio light** (`studio.js`). A soft lamp in front, a weaker one opposite and two behind, turned into an environment map once at the start, plus directional lights for the shadow and the edge light. The tone curve only rolls off highlights and deepens shadows a little; three.js's own curves either shifted the photo's colours or turned dark hair black. `useSoftHighlights` replaces a piece of three.js shader text; a test fails if a new three.js version changes that text.
+- **Skin and cloth** (`surface.js`). Pores and weave are a small relief made from noise and the picture's own fine detail; shadows end soft and reddish, as light does in skin; shine varies over the face. In the photo part of the light it was taken in is evened out, since the scene brings its own.
+- **Hair** (`hairFuzz.js`). Short hair is 18 thin layers over the head's own surface, so it cannot float or overhang. It is the whole cropped style and the ground under wavy, swept-up and swept-back hair, whose ribbons are now tufts of fine hairs with a hair-like shine. All built-in styles sit on the measured head top.
+- **Eyes.** Whites are limited in brightness, the eyeball is wet and reflects the lamps, and the eyes move on the body's own eye bones: they hold the viewer while the head drifts, look away now and then and make tiny jumps (`createGaze`). With reduced motion they only hold the viewer.
+- **Face outline fix.** three.js sends morph targets to the graphics card only once, so the head width and length measured from the photo were worked out but not shown if the head had already been drawn. `setFit` now makes it send them again.
+- **Jaw and brows.** On a face without a beard the photo ends earlier along the jaw (the wall behind showed as grey scratches), and the tail of the brow is no longer cut off.
+
+Cost, measured in headless Chrome on the owner's Intel UHD Graphics at 1440 x 900: about 10 ms a frame against 7 to 8 ms before. The frame rate in a normal window was not measured.
+
+Limits: the shipped "short" hair is still the old mesh; hair close up shows small dots along the hairline; a faint ring of shade can remain on photos with hard light; the side of a beard is still coarser than the front; clothes are one fixed set.

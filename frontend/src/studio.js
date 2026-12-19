@@ -1,0 +1,61 @@
+// The light of a small photo studio, built in code: a large soft lamp in front, a weaker one on the other side, a strip behind for an edge on
+// hair and shoulders, all in a pale room. It is turned into an environment map once at the start; surfaces get soft light and the eyes
+// get lamps to reflect. One directional key light on top casts the shadow.
+import * as THREE from 'three';
+
+// Only the highlights are rolled off, towards white, as on film. The ready-made curves either shift the photo's colours or push dark hair and
+// beards to plain black, so this one only adds a little depth to the shadows and leaves the middle as it is.
+export const SOFT_HIGHLIGHTS = /* glsl */`vec3 CustomToneMapping( vec3 color ) {
+  color *= toneMappingExposure;
+  float low = min( color.r, min( color.g, color.b ) );
+  color -= 0.45 * ( low < 0.08 ? low - 6.25 * low * low : 0.04 );
+  float peak = max( color.r, max( color.g, color.b ) );
+  if ( peak <= 0.72 ) return color;
+  float mapped = 1.0 - 0.0784 / ( peak - 0.72 + 0.28 );
+  color *= mapped / peak;
+  return mix( color, vec3( mapped ), 1.0 - 1.0 / ( 0.15 * ( peak - mapped ) + 1.0 ) );
+}`;
+/** Call before the first picture is drawn. */
+export function useSoftHighlights(renderer) {
+  const chunk = THREE.ShaderChunk.tonemapping_pars_fragment, plain = /vec3 CustomToneMapping\(\s*vec3 color\s*\)\s*\{\s*return color;\s*\}/;
+  if (plain.test(chunk)) THREE.ShaderChunk.tonemapping_pars_fragment = chunk.replace(plain, SOFT_HIGHLIGHTS);
+  renderer.toneMapping = THREE.CustomToneMapping;
+}
+
+export function studioEnvironment(renderer) {
+  const room = new THREE.Scene();
+  const glow = (v, tint = 0xffffff) => new THREE.MeshBasicMaterial({ color: new THREE.Color(tint).multiplyScalar(v), side: THREE.DoubleSide });
+  room.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), glow(0.55, 0xf4f6fa)));
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(9.5, 32), glow(0.42, 0xf6f1ec));
+  floor.rotation.x = -Math.PI / 2; floor.position.y = -2; room.add(floor);
+  const lamp = (w, h, pos, v, tint) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), glow(v, tint));
+    m.position.set(...pos); m.lookAt(0, 0, 0); room.add(m);
+  };
+  lamp(3.6, 3.6, [3.6, 3.4, 5], 6.5, 0xfff9f3);
+  lamp(3, 4, [-5.5, 1.5, 3.5], 2.2, 0xf1f5ff);
+  lamp(1.4, 5, [-4, 2.5, -5], 6, 0xf4f8ff);
+  lamp(1.4, 5, [4.5, 2.5, -4.5], 4, 0xffffff);
+  const pmrem = new THREE.PMREMGenerator(renderer), env = pmrem.fromScene(room, 0.02, 0.1, 40).texture;
+  pmrem.dispose();
+  room.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
+  return env;
+}
+
+export function addStudioLights(scene) {
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xc4bfb9, 0.25));
+  const key = new THREE.DirectionalLight(0xfff7f0, 1.7);
+  key.position.set(2.4, 4.2, 4);
+  key.castShadow = true;
+  key.shadow.mapSize.set(2048, 2048);
+  key.shadow.radius = 6;
+  key.shadow.bias = -0.0005;
+  key.shadow.normalBias = 0.02;
+  Object.assign(key.shadow.camera, { left: -1.6, right: 1.6, top: 2, bottom: -2, near: 0.5, far: 14 }); // just the avatar: finer shadows on the face
+  scene.add(key, key.target);
+  key.target.position.set(0, 1, 0);
+  for (const [colour, power, at] of [[0xe8eeff, 0.35, [-3, 2, 1.5]], [0xf2f6ff, 1.3, [-2.2, 3, -3.5]], [0xffffff, 0.8, [2.8, 2.6, -3]]]) {
+    const l = new THREE.DirectionalLight(colour, power);
+    l.position.set(...at); scene.add(l);
+  }
+}

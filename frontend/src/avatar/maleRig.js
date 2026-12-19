@@ -23,7 +23,9 @@ import { LENGTH_REACH, addShapeMorphs } from './headShape.js';
 import { addFitMorph, chinRow, planFit, setFit } from './headFit.js';
 import { fitAffineRobust, invertAffine, measureLips } from './mouthMap.js';
 import { tintHex, validGains } from './colourCast.js';
-import { buildHair, buildScalp, hairHigher, hairTint, capGrow, scalpDarkness, PROCEDURAL_STYLES } from './hairStyles.js';
+import { buildHair, buildScalp, hairHigher, hairTint, capGrow, scalpDarkness, fuzzOf, fuzzOnly, PROCEDURAL_STYLES } from './hairStyles.js';
+import { HAIR_BLEND, buildFuzz } from './hairFuzz.js';
+import { HAIR_LIGHT, RELIEF_GLSL, reliefFragment, skinScatter } from './surface.js';
 import { LANDMARK_NAMES, thinPlateWarp } from './warp.js';
 
 export const MODEL_URL = '/models/male08/';
@@ -40,7 +42,7 @@ const PHOTO_LIGHT = 0.1; // share of the photo that shows without scene light (0
 const PHOTO_SHARP_BIAS = 0.5, PHOTO_SHARPEN = 0.3; // see the main photo lookup in the painter shader
 const CHEEK_END = [0.6, 0.85]; // vEdge range over which the photo fades out on the cheeks and jaw (the grey block on the cheek in side views was the photo stretched there)
 const STUBBLE_STRENGTH = 0.75; // share of the facial hair strokes that stubble uses (see growStubble in the painter shader)
-const EYE_LIGHT = 0.2, EYE_CONTRAST = 1.0; // the eyeball is the one place where the photo's own brightness must show: whites that read grey make the eyes look dead
+const EYE_LIGHT = 0.04, EYE_CONTRAST = 1.0; // the eyeball is the one place where the photo's own brightness must show: whites that read grey make the eyes look dead
 const NECK_LIGHT = 0.14; // the same for the bare skin of the body, so the neck under a lit face is not a dark band
 const JAW = 0.6; // jawOpen = 1 drops this chin 1.9 cm
 
@@ -187,7 +189,8 @@ const fragmentShader = /* glsl */`
       // nothing past the outline of the face (it would only repeat the edge colour as streaks over the side of the head),
       // and nothing on the underside of the chin (that is where the photo shows collar, shirt or background)
       cover *= (1.0 - smoothstep(0.97, 1.1, vEdge)) * (1.0 - smoothstep(1.85, 2.1, at.y));
-      cover *= 1.0 - smoothstep(${CHEEK_END[0].toFixed(2)}, ${CHEEK_END[1].toFixed(2)}, vEdge - 0.14 * keepBeard) * smoothstep(0.35, 0.65, at.y); // the cheeks end earlier (a beard a little later): near their outline the photo is only a stretched smear
+      cover *= 1.0 - smoothstep(${CHEEK_END[0].toFixed(2)}, ${CHEEK_END[1].toFixed(2)}, vEdge - 0.14 * keepBeard + 0.24 * (1.0 - keepBeard) * smoothstep(0.9, 1.25, at.y)) * smoothstep(0.35, 0.65, at.y); // the cheeks end earlier (a beard a little later): near their outline the photo is only a stretched smear;
+      // along the jaw of a face without a beard earlier still: there the photo holds the jaw's own edge and the wall behind it, which look like scratches
       // below the chin of the PERSON (found in the photo) there is neck, collar or shirt: the model's longer chin gets plain skin there
       float downPhoto = (vPhoto.y - eyeV) / max(eyeUnit, 0.01);
       cover *= 1.0 - smoothstep(chin - 0.12, chin + 0.02, downPhoto);
@@ -201,12 +204,12 @@ const fragmentShader = /* glsl */`
       cover *= 1.0 - (1.0 - inBeard) * behind * max(smoothstep(0.75, 0.9, vEdge), smoothstep(1.5, 1.8, at.y));
       // a bright, colourless pixel near the side or low on the face is the sky or wall behind the person (backlit photos halo into the beard edge)
       float colourless = 1.0 - smoothstep(0.16, 0.34, (p.r - p.b) / max(p.r, 0.001));
-      cover *= 1.0 - (1.0 - inBeard) * colourless * smoothstep(0.45, 0.8, light) * max(smoothstep(0.45, 0.75, vEdge), smoothstep(0.9, 1.3, at.y));
+      cover *= 1.0 - (1.0 - inBeard) * colourless * smoothstep(mix(0.15, 0.45, keepBeard), mix(0.4, 0.8, keepBeard), light) * max(smoothstep(0.45, 0.75, vEdge), smoothstep(0.9, 1.3, at.y));
       // Dark is beard, sideburns and lashes below the eye line. Above it only a brow is wanted, not hair: a brow has skin
       // above it, hair has more hair (look a fifth of an eye distance higher; eyes are 0.345 apart in the crop).
       vec4 above = texture2D(photo, vec2(vPhoto.x, 1.0 - (vPhoto.y - 0.07)));
       float brows = smoothstep(0.35, 0.6, dot(above.rgb, vec3(0.33)) / max(dot(photoSkin, vec3(0.33)), 0.01))
-        * smoothstep(-0.62, -0.5, at.y - 0.12 * smoothstep(0.6, 1.0, at.x)) * (1.0 - smoothstep(0.7, 0.92, vEdge));
+        * smoothstep(-0.62, -0.5, at.y - 0.12 * smoothstep(0.6, 1.0, at.x)) * (1.0 - smoothstep(0.85, 0.97, vEdge)); // up to the tail of the brow
       float darkWanted = max(1.0 - smoothstep(0.1, 0.2, -at.y), brows);
       // facial hair the photo shows is removed where the choice does not have it
       // the photo is shown as it is; hair is only lifted out where the choice is LESS than what the photo has
@@ -230,6 +233,7 @@ const fragmentShader = /* glsl */`
       // A thin dark line along the jaw (the beard edge, a jaw shadow) lands on the model's own jaw ridge and reads as a scratch or seam. At the lower outline only,
       // dark detail is lifted towards the local skin colour (never above the skin's own brightness, never lowered), so the soft beard stays but the thin edge goes.
       float jawEdge = (1.0 - keepBeard) * smoothstep(${JAW_EDGE_FROM.toFixed(2)}, ${(JAW_EDGE_FROM + 0.2).toFixed(2)}, vEdge) * smoothstep(0.8, 1.15, at.y);
+      jawEdge = max(jawEdge, facialPhoto < 1.5 ? smoothstep(1.42, 1.62, at.y) : 0.0); // and round the chin, where a shadow or a collar leaves dark spots
       vec3 localSkin = min(texture2D(photo, vec2(vPhoto.x, 1.0 - vPhoto.y), 3.0).rgb, photoSkin);
       p.rgb = mix(p.rgb, max(p.rgb, localSkin), jawEdge * ${JAW_EDGE_LIFT.toFixed(2)});
       // The same at the temple (from the brows down to the cheeks): the tail of the brow and the lines at the corner of the eye run to the outline of the patch, and where the head
@@ -241,15 +245,20 @@ const fragmentShader = /* glsl */`
       vec3 wide = max(texture2D(photo, vec2(vPhoto.x, 1.0 - vPhoto.y), 5.0).rgb, vec3(0.02));
       float upper = smoothstep(0.42, 0.62, -at.y); // the forehead above the brows: no detail to protect there, so shade is evened out more locally and further in
       wide = mix(wide, max(b, vec3(0.02)), upper);
-      float nearEnd = max(smoothstep(mix(${NEAR_FROM}, 0.25, smoothstep(0.1, 0.4, -at.y)), mix(0.97, 0.72, upper), vEdge), max(smoothstep(1.2, 1.85, at.y), 1.0 - smoothstep(back, back + 0.07, vDepth)));
+      float nearEnd = max(smoothstep(mix(${NEAR_FROM}, 0.12, smoothstep(0.1, 0.4, -at.y)), mix(0.97, 0.62, upper), vEdge), max(smoothstep(1.2, 1.85, at.y), 1.0 - smoothstep(back, back + 0.07, vDepth)));
       nearEnd = max(nearEnd, smoothstep(top - 0.7, top - 0.1, -at.y)); // the top of the forehead: its shade (hairline shadow, light falling off) fades to the head's skin too
       nearEnd = max(nearEnd, smoothstep(chin - 0.55, chin - 0.05, downPhoto)); // the shadow and stubble on the jaw line fade to the neck's tone as the photo ends
+      // the whole face: part of the light the photo was taken in is evened out, because the scene brings its own (least at the eyes, whose sockets are dark in any light)
+      nearEnd = max(nearEnd, 0.4 * (1.0 - 0.7 * (1.0 - smoothstep(0.2, 0.5, abs(at.y)))));
+      // hard light: forehead, temple and cheek that the lamp hardly reached. Wherever on the face it is, that shade goes; it would end as a dark ring where the photo ends
+      float shadeZone = max(smoothstep(0.38, 0.52, -at.y), smoothstep(0.5, 0.75, vEdge) * (1.0 - smoothstep(0.7, 0.95, at.y)));
+      nearEnd = max(nearEnd, shadeZone * (1.0 - smoothstep(0.35, 0.75, blurLight)));
       // dark facial hair the photo has and the choice keeps (a beard) is not 'shade' to be lifted to the skin tone: it stays as dark as it is
       float keepHair = (facialPhoto > 0.5 && facial >= facialPhoto) ? (facialPhoto > 1.5 ? beardZone(at) : moustacheZone(at)) * (1.0 - smoothstep(0.35, 0.7, blurLight)) : 0.0;
       nearEnd *= 1.0 - keepHair;
       // the brightness is moved by one factor (up to 4x on the upper face, for a photo whose light falls off hard at the sides) and the colour by a limited factor per channel, so a very dark edge is lifted without turning yellow or green
       vec3 ratio = base / (wide * gain);
-      float ratioL = clamp(dot(ratio, vec3(0.33)), 0.55, mix(4.0, 1.8, smoothstep(0.0, 0.6, at.y))); // below the eyes (beard, jaw shadow) the old, smaller limit stays
+      float ratioL = clamp(dot(ratio, vec3(0.33)), 0.55, mix(4.0, 1.8, smoothstep(0.0, 0.6, at.y - 0.45 * smoothstep(0.5, 0.75, vEdge)))); // below the eyes (beard, jaw shadow) the old, smaller limit stays
       vec3 matched = p.rgb * mix(vec3(1.0), ratioL * clamp(ratio / max(dot(ratio, vec3(0.33)), 1e-4), vec3(0.75), vec3(1.35)), nearEnd);
       // a dark edge lifted a lot turns saturated orange-yellow (its blue is nearly zero): the more it is lifted, the more it takes the head's own colour at that brightness
       matched = mix(matched, base / max(dot(base, vec3(0.33)), 1e-4) * dot(matched, vec3(0.33)), smoothstep(1.3, 2.5, ratioL) * nearEnd);
@@ -258,8 +267,8 @@ const fragmentShader = /* glsl */`
       p.rgb = matched * min(1.0, limitL / max(matchedL, 1e-4));
       // where the sharp photo ends, carry on with its own blurred colour instead of the flat skin tone: a forehead in shade or a
       // sunlit cheek then fades into the same tone, not into a lighter or darker band (only from skin-like pixels, never hair or background)
-      float skinLike = smoothstep(0.5, 0.8, blurLight) * (1.0 - smoothstep(1.6, 2.2, blurLight)) * warm;
-      float reach = smoothstep(0.0, 0.03, vDepth) * smoothstep(0.0, 0.4, facing) * (1.0 - smoothstep(top - 0.1, top + 0.1, -at.y)) * (1.0 - smoothstep(1.3, 1.6, at.y)); // not under the jaw: a blurred beard there only makes a dark band
+      float skinLike = smoothstep(0.5, 0.8, blurLight) * (1.0 - smoothstep(1.6, 2.2, blurLight)) * smoothstep(0.5, 1.0, warm);
+      float reach = smoothstep(0.0, 0.03, vDepth) * smoothstep(0.0, 0.4, facing) * (1.0 - smoothstep(top - 0.1, top + 0.1, -at.y)) * (1.0 - smoothstep(1.3, 1.6, at.y)) * (1.0 - smoothstep(0.5, 0.9, at.y) * smoothstep(0.45, 0.7, vEdge)); // not along the jaw, where the blur holds the wall too, and not under the jaw: a blurred beard there only makes a dark band
       base = mix(base, b * gain, reach * skinLike * (1.0 - cover) * 0.9);
       base = mix(base, p.rgb * gain, cover);
       shown = cover;
@@ -293,6 +302,7 @@ const fragmentShader = /* glsl */`
         vec3 piece = mix(texture2D(photo, vec2(s1.x, 1.0 - s1.y)).rgb, texture2D(photo, vec2(s2.x, 1.0 - s2.y)).rgb, which);
         piece *= vec3(1.1, 1.0, 0.88); // grey hair under the cool side light of the scene would look blue
         float patchLight = dot(texture2D(photo, vec2(0.5 + 0.52 * eyeUnit, 1.0 - eyeV - 1.3 * eyeUnit), 5.0).rgb, vec3(0.33)) / max(dot(photoSkin, vec3(0.33)), 0.01);
+        piece = mix(piece, texture2D(photo, vec2(0.5 + 0.52 * eyeUnit, 1.0 - eyeV - 1.3 * eyeUnit), 4.5).rgb, 0.35); // single light hairs would read as chips of wood here
         strand = mix(strand, piece * gain, 1.0 - smoothstep(0.5, 0.75, patchLight)); // not really a beard there: the drawn one stays
         strength = smoothstep(0.15, 0.95, growBeard * mix(0.6, 1.0, mix(cell, clump, 0.4))) * mix(0.6, 0.97, smoothstep(0.7, 1.25, atFace.y)) * (1.0 - smoothstep(0.55, 1.0, shown));
       }
@@ -335,6 +345,7 @@ function createHeadPainter(renderer, head, textures) {
   const src = head.geometry, geo = new THREE.BufferGeometry();
   for (const a of ['position', 'normal', 'uv']) geo.setAttribute(a, src.attributes[a]);
   geo.setIndex(src.index);
+  (src.userData.sharedWith ??= []).push(geo); // see setFit
   const photoUv = new THREE.BufferAttribute(new Float32Array(src.attributes.position.count * 2), 2);
   geo.setAttribute('photoUv', photoUv);
   const photoEdge = new THREE.BufferAttribute(new Float32Array(photoUv.count), 1); // 1 = on the outline of the face
@@ -426,11 +437,16 @@ function addEyes(material, painter, eyes) {
   material.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, eyes, { closedMap: { value: painter.closed } });
     s.vertexShader = `attribute vec2 photoUv; varying vec2 vPhotoUv; varying float vUnder, vLocalY;\n${s.vertexShader}`.replace('#include <uv_vertex>', '#include <uv_vertex>\n vPhotoUv = photoUv;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vUnder = -objectNormal.y; vLocalY = transformed.y;');
-    s.fragmentShader = `uniform sampler2D closedMap, eyePhoto; uniform vec3 eyeGain, uvToPx, uvToPy; uniform vec2 mouthM, uvOff, lips; uniform float eyesOn, shut, blink, mouthOn, mouthOpen, mouthW, mouthWide, mouthTilt; varying vec2 vPhotoUv; varying float vUnder, vLocalY; uniform float underY;\n${s.fragmentShader}`.replace('#include <map_fragment>', `${MOUTH_GLSL}
+    s.fragmentShader = `uniform sampler2D closedMap, eyePhoto; uniform vec3 eyeGain, uvToPx, uvToPy; uniform vec2 mouthM, uvOff, lips; uniform float eyesOn, shut, blink, mouthOn, mouthOpen, mouthW, mouthWide, mouthTilt; varying vec2 vPhotoUv; varying float vUnder, vLocalY; uniform float underY; bool isEye = false;\n${RELIEF_GLSL}\n${s.fragmentShader}`.replace('#include <map_fragment>', `${MOUTH_GLSL}
+      isEye = vMapUv.x > 0.19 && vMapUv.x < 0.36 && vMapUv.y < 0.17;
       if (eyesOn > 0.5) {
         if (vMapUv.x > 0.19 && vMapUv.x < 0.36 && vMapUv.y < 0.17) { // the eyeball's place in the texture
           diffuseColor.rgb = clamp(texture2D(eyePhoto, vec2(vPhotoUv.x, 1.0 - vPhotoUv.y)).rgb * eyeGain, 0.0, 1.0);
           diffuseColor.rgb = clamp((diffuseColor.rgb - 0.5) * ${EYE_CONTRAST.toFixed(2)} + 0.5, 0.0, 1.0);
+          // whites are never as bright as paper: they lie in the shade of the lids, the upper one most of all
+          float glare = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b));
+          diffuseColor.rgb *= min(1.0, (0.34 + 0.35 * (glare - 0.34)) / max(glare, 0.001) + step(glare, 0.34));
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))), 0.35 * smoothstep(0.2, 0.34, glare)); // and not yellow
           // the lids leave a thin gap when closed: make it a lash line
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.03, 0.018, 0.012), smoothstep(0.75, 1.0, blink));
         } else {
@@ -442,8 +458,41 @@ function addEyes(material, painter, eyes) {
       if (eyesOn > 0.5) totalEmissiveRadiance += diffuseColor.rgb * sampledDiffuseColor.a * ${PHOTO_LIGHT.toFixed(2)};
       if (eyesOn > 0.5 && vMapUv.x > 0.19 && vMapUv.x < 0.36 && vMapUv.y < 0.17) totalEmissiveRadiance += diffuseColor.rgb * ${EYE_LIGHT.toFixed(2)};
       // the underside of the jaw faces down and the lights are above: it came out darker than the neck right below it
-      totalEmissiveRadiance += diffuseColor.rgb * ${UNDER_LIGHT.toFixed(2)} * smoothstep(0.2, 0.8, vUnder) * (1.0 - smoothstep(underY - 0.012, underY + 0.012, vLocalY));`);
+      totalEmissiveRadiance += diffuseColor.rgb * ${UNDER_LIGHT.toFixed(2)} * smoothstep(0.2, 0.8, vUnder) * (1.0 - smoothstep(underY - 0.012, underY + 0.012, vLocalY));`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+      if (isEye) roughnessFactor = 0.08; // wet
+      else roughnessFactor = clamp(roughnessFactor + 0.12 * (reliefNoise(vMapUv * 90.0) - 0.5) - 0.5 * reliefDetail(map, vMapUv), 0.3, 1.0); // skin is not evenly oily`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      if (!isEye) ${reliefFragment({ map: 'map', uv: 'vMapUv', pores: 520, poreDepth: 0.00004, detailDepth: 0.0006, amount: '(1.0 - cavityMask)' })}`)
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularColor *= mix(isEye ? 1.0 : 0.7, 0.1, cavityMask);')
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${skinScatter('isEye ? 0.0 : 1.0')}`);
   };
+}
+
+/** Ribbons of hair: each one is drawn as a tuft of fine hairs with gaps between them and uneven tips, lit as hair. */
+function strandMaterial() {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide, ...HAIR_BLEND });
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = `attribute vec3 along, card; varying vec3 vHairAlong, vCard;\n${s.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\n vHairAlong = normalMatrix * along; vCard = card;');
+    s.fragmentShader = `varying vec3 vHairAlong, vCard; float hairRandom = 0.5, hairOpen = 1.0;\n${RELIEF_GLSL}\n${s.fragmentShader}`
+      .replace('#include <map_fragment>', `
+        float lane = vCard.x * 7.0, hairNo = floor(lane);
+        float r1 = reliefHash(vec2(hairNo + 3.0, vCard.z * 971.0)), r2 = reliefHash(vec2(hairNo + 17.0, vCard.z * 577.0));
+        hairRandom = r1;
+        float near = 1.0 - smoothstep(0.35, 0.9, fwidth(lane)); // far away single hairs are smaller than a pixel: show the tuft
+        float rim = 1.0 - abs(vCard.x - 0.5) * 2.0;
+        float tip = 1.0 - smoothstep(-0.12, 0.0, vCard.y - (0.45 + 0.35 * r2 + 0.25 * rim));
+        float hairShape = 1.0 - smoothstep(0.38, 0.56, abs(fract(lane) - 0.5) + 0.12 * vCard.y);
+        diffuseColor.a = mix(1.0, clamp((hairShape - 0.5) / max(fwidth(hairShape), 0.05) + 0.5, 0.0, 1.0), near) * tip; // sharp edges: ribbons on top of each other cover the same samples, so half-covered ones would let the background through
+        if (diffuseColor.a < 0.05) discard;
+        hairOpen = smoothstep(0.0, 0.35, vCard.y);
+        diffuseColor.rgb *= mix(1.0, 0.65 + 0.7 * r1, near) * mix(0.6, 1.1, hairOpen);`)
+      // ribbons seen from behind keep the normal of the head's curve
+      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal *= faceDirection; nonPerturbedNormal = normal;')
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularColor *= 0.15; material.specularF90 = 0.1;')
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${HAIR_LIGHT}`);
+  };
+  return m;
 }
 
 /** @param renderer needed for skin tone and photo face on the head; without it (tests) the shipped head texture stays */
@@ -470,12 +519,16 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
   for (const m of [head, body, hair]) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; }
   if (textures) {
     const painter = renderer && createHeadPainter(renderer, head, textures);
-    head.material = new THREE.MeshStandardMaterial({ name: 'head', map: painter ? painter.texture : textures.head, roughness: 0.7 });
+    head.material = new THREE.MeshStandardMaterial({ name: 'head', map: painter ? painter.texture : textures.head, roughness: 0.52 });
     body.material = new THREE.MeshStandardMaterial({ name: 'body', map: textures.body, roughness: 0.85 });
     body.material.onBeforeCompile = (s) => {
       s.uniforms.skinTone = bodyTone; s.uniforms.skinShipped = { value: vec(BODY_SKIN) }; s.uniforms.skinMask = { value: textures.mask };
-      s.fragmentShader = `uniform vec3 skinTone, skinShipped; uniform sampler2D skinMask; float skinPart = 0.0;\n${SKIN_GLSL}\n${s.fragmentShader}`.replace('#include <map_fragment>',
-        '#include <map_fragment>\n diffuseColor.rgb = toTone(diffuseColor.rgb, skinTone, skinShipped, texture2D(skinMask, vMapUv).g); skinPart = texture2D(skinMask, vMapUv).g;').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * skinPart * ${NECK_LIGHT.toFixed(2)};`);
+      s.fragmentShader = `uniform vec3 skinTone, skinShipped; uniform sampler2D skinMask; float skinPart = 0.0;\n${SKIN_GLSL}\n${RELIEF_GLSL}\n${s.fragmentShader}`.replace('#include <map_fragment>',
+        '#include <map_fragment>\n diffuseColor.rgb = toTone(diffuseColor.rgb, skinTone, skinShipped, texture2D(skinMask, vMapUv).g); skinPart = texture2D(skinMask, vMapUv).g;').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * skinPart * ${NECK_LIGHT.toFixed(2)};`)
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, 0.55, skinPart);')
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${reliefFragment({ map: 'map', uv: 'vMapUv', pores: 900, poreDepth: 0.00005, detailDepth: 0.0016 })}`)
+        .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularColor *= mix(0.5, 0.7, skinPart);')
+        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${skinScatter('skinPart')}`);
     };
     hair.material = new THREE.MeshStandardMaterial({ name: 'hair', map: textures.hair, roughness: 0.8, side: THREE.DoubleSide, transparent: true, alphaTest: 0.02 });
     if (painter) addEyes(head.material, painter, eyes);
@@ -501,19 +554,28 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
     h.shade.forEach((v, i) => grey.fill(v, i * 3, i * 3 + 3));
     g.setAttribute('color', new THREE.BufferAttribute(grey, 3));
     g.setIndex(new THREE.BufferAttribute(h.indices, 1));
-    g.computeVertexNormals();
+    g.setAttribute('normal', new THREE.BufferAttribute(h.normals, 3));
+    g.setAttribute('along', new THREE.BufferAttribute(h.along, 3));
+    g.setAttribute('card', new THREE.BufferAttribute(h.card, 3));
     const cg = new THREE.BufferGeometry();
     cg.setAttribute('position', new THREE.BufferAttribute(cap.positions, 3));
     cg.setIndex(new THREE.BufferAttribute(cap.indices, 1));
     cg.computeVertexNormals();
-    const strands = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, side: THREE.DoubleSide });
+    const strands = strandMaterial();
     const scalp = new THREE.MeshStandardMaterial({ roughness: 0.8, side: THREE.DoubleSide });
     const group = new THREE.Group();
     group.name = `hair-${style}`;
     group.matrixAutoUpdate = false;
     for (const mesh of [new THREE.Mesh(cg, scalp), new THREE.Mesh(g, strands)]) { mesh.castShadow = true; mesh.frustumCulled = false; group.add(mesh); }
     bone.add(group);
-    return (made[style] = { group, strands, scalp });
+    let fuzz = null;
+    if (fuzzOf(style) && textures) { // on the head itself; it takes the place of the cap, and for close-cut hair of the strands too
+      fuzz = buildFuzz(head, style);
+      head.parent.add(fuzz);
+      group.children[0].visible = false;
+      group.children[1].visible = !fuzzOnly(style);
+    }
+    return (made[style] = { group, strands, scalp, fuzz });
   }
   let widthScale = 1;
   function applyHair(style) {
@@ -522,10 +584,11 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
     hair.visible = !proc && style !== 'bald' && style !== 'buzz';
     // the shipped hair texture is the default dark brown: multiplying by (wanted / default) gives the wanted colour with its own strands and shine
     if (textures) hair.material.color.setRGB(...['r', 'g', 'b'].map((k) => Math.min(6, target[k] / Math.max(hairShipped[k], 1e-4))));
-    for (const [name, m] of Object.entries(made)) m.group.visible = proc && name === style;
+    for (const [name, m] of Object.entries(made)) { m.group.visible = proc && name === style; if (m.fuzz) m.fuzz.visible = m.group.visible; }
     if (proc) {
       const m = procedural(style);
       m.group.visible = true;
+      if (m.fuzz) { m.fuzz.visible = true; m.fuzz.material.color.copy(target).multiplyScalar(1.15); }
       m.strands.color.copy(target).multiplyScalar(hairTint(style));
       m.scalp.color.copy(target).multiplyScalar(scalpDarkness(style) * hairTint(style));
       m.group.matrix.copy(toBone).multiply(new THREE.Matrix4().makeScale(widthScale, 1, 1));
@@ -622,6 +685,16 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
   // but the painted head texture has to be painted again.
   if (painter) renderer.domElement.addEventListener('webglcontextrestored', () => setTimeout(repaint));
 
+  // the eyeballs turn on their own bones; the axes are the head's, worked out once from the rest pose
+  const balls = ['Bip01_LEye', 'Bip01_REye'].map((n) => model.getObjectByName(n)).filter(Boolean).map((b) => {
+    const parent = b.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(model.getWorldQuaternion(new THREE.Quaternion()));
+    return { b, rest: b.quaternion.clone(), up: new THREE.Vector3(0, 1, 0).applyQuaternion(parent), across: new THREE.Vector3(1, 0, 0).applyQuaternion(parent) };
+  });
+  const yawQ = new THREE.Quaternion(), pitchQ = new THREE.Quaternion();
+  function look([yaw, pitch]) {
+    for (const { b, rest, up, across } of balls) b.quaternion.copy(yawQ.setFromAxisAngle(up, yaw)).multiply(pitchQ.setFromAxisAngle(across, pitch)).multiply(rest);
+  }
+
   const shapes = [head, hair].filter((m) => m.morphTargetDictionary);
   function setExpression(e) { // called last in avatar.update, when all joints are set
     follow.apply(joints, { collar: 1, palm: Math.PI / 2 });
@@ -634,6 +707,7 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
     eyes.shut.value = ramp(0.1, 0.5, w.eyeBlinkLeft);
     eyes.blink.value = w.eyeBlinkLeft;
     for (const m of shapes) for (const n in w) if (n in m.morphTargetDictionary) m.morphTargetInfluences[m.morphTargetDictionary[n]] = w[n];
+    look(e.gaze ?? [0, 0]);
   }
   applySpec(spec);
 

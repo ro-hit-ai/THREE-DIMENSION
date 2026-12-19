@@ -1,6 +1,7 @@
 // The 3D stage: renderer, soft lighting, ground with shadow, camera and OrbitControls.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { addStudioLights, studioEnvironment, useSoftHighlights } from './studio.js';
 
 const BG = 0xe9eef5;
 const TARGET = new THREE.Vector3(0, 0.95, 0);
@@ -21,26 +22,16 @@ export function createStage(container) {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
+  useSoftHighlights(renderer);
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(BG);
   scene.fog = new THREE.Fog(BG, 8, 20);
 
-  // Soft light: sky/ground bounce + one shadow-casting key light + a gentle fill from the other side.
-  scene.add(new THREE.HemisphereLight(0xffffff, 0xc4bfb9, 1.1));
-  const key = new THREE.DirectionalLight(0xfff3e8, 2.2);
-  key.position.set(2.5, 5, 3);
-  key.castShadow = true;
-  key.shadow.mapSize.set(2048, 2048);
-  key.shadow.radius = 5;
-  key.shadow.bias = -0.0005;
-  key.shadow.normalBias = 0.02;
-  Object.assign(key.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: 0.5, far: 14 });
-  scene.add(key);
-  const fill = new THREE.DirectionalLight(0xe8eeff, 0.6);
-  fill.position.set(-3, 2, -2);
-  scene.add(fill);
+  scene.environment = studioEnvironment(renderer);
+  scene.environmentIntensity = 0.58;
+  addStudioLights(scene);
 
   const ground = new THREE.Mesh(
     new THREE.CircleGeometry(12, 64),

@@ -116,5 +116,8 @@ export function setFit(mesh, plan, shipped) {
   const target = mesh.geometry.morphAttributes.position[i];
   target.array.set(fitDeltas(shipped ?? mesh.geometry.attributes.position.array, plan));
   target.needsUpdate = true;
+  // three.js copies morph targets to the graphics card only once, so a shape set after the first frame would never show. Dropping the copies
+  // (the data itself stays) makes it send them again; geometries that share vertex data with this one have to let go of theirs too.
+  for (const g of [mesh.geometry, ...(mesh.geometry.userData?.sharedWith ?? [])]) g.dispose?.();
   mesh.morphTargetInfluences[i] = plan ? 1 : 0;
 }

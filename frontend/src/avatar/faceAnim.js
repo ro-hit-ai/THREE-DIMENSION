@@ -27,6 +27,30 @@ export function createBlinker({ rng = Math.random, min = 3, max = 6, close = 0.0
   };
 }
 
+const GAZE_LIMIT = [0.1, 0.07]; // radians, sideways and up/down: more would show the edge of the photo's eye
+/**
+ * Where the eyes look. They hold the viewer while the head drifts (people do this without noticing), leave for a moment now and then in a quick
+ * jump, and make tiny jumps in between. Returns [yaw, pitch] of the eyes against the head, in radians; `head` = the head's own [yaw, pitch].
+ */
+export function createGaze({ rng = Math.random } = {}) {
+  let wait = 1 + rng(), away = false, aim = [0, 0], now = [0, 0];
+  const limit = (v, i) => Math.max(-GAZE_LIMIT[i], Math.min(GAZE_LIMIT[i], v));
+  return {
+    update(dt, head = [0, 0], reduced = false) {
+      wait -= dt;
+      if (wait <= 0) {
+        away = !away && rng() < 0.3;
+        aim = away ? [(rng() < 0.5 ? -1 : 1) * (0.04 + 0.05 * rng()), -0.02 + 0.05 * rng()] : [(rng() - 0.5) * 0.02, (rng() - 0.5) * 0.014];
+        wait = away ? 0.4 + 0.7 * rng() : 0.7 + 2.2 * rng();
+      }
+      const k = 1 - Math.exp(-dt / 0.018); // a jump takes about 50 ms
+      const want = reduced ? [0, 0] : aim;
+      now = now.map((v, i) => v + (want[i] - v) * k);
+      return now.map((v, i) => limit(v - head[i], i));
+    },
+  };
+}
+
 /** Quantise so the canvas is only redrawn when something visibly changes. */
 export function faceKey({ blink = 0, open = 0, shape = 0, widthFactor = 1 }) {
   const o = Math.round(Math.max(0, Math.min(1, open)) * 16);
