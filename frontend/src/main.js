@@ -9,6 +9,7 @@ import { outlineStatus } from './avatar/headFit.js';
 import { initUploadPanel } from './upload.js';
 import { initSpecEditor } from './specEditor.js';
 import { initSpeechPanel } from './speech/panel.js';
+import { initRecordPanel } from './record/panel.js';
 import { createFpsMeter, graphicsName } from './stats.js';
 import { buildFaceTexture, buildSpec, saveSpec } from './api.js';
 
@@ -241,6 +242,7 @@ showKind('male');
 
 // ---- speech ----
 const speech = initSpeechPanel(document.getElementById('speech-panel'), { getAvatar: () => avatar, getAvatarId: () => linkedAvatarId });
+const recording = initRecordPanel({ stage, speech, advance });
 
 // ---- backend health badge ----
 const badge = document.getElementById('health');
@@ -279,14 +281,20 @@ setInterval(() => {
 }, 500);
 
 const timer = new THREE.Timer();
-function frame(now) {
-  meter.frame(now ?? performance.now());
-  timer.update();
-  const dt = timer.getDelta();
+/** One step of everything that moves, and the picture. step: see stage.render. */
+function advance(dt, step) {
   speech.tick(dt);
   avatar.update(dt);
   stage.followHeight(avatar.object3d.scale.y);
-  stage.render();
+  stage.render(step);
+}
+function frame(now) {
+  meter.frame(now ?? performance.now());
+  timer.update();
+  if (!recording.drives) { // a video made frame by frame has its own time
+    advance(timer.getDelta());
+    recording.frame();
+  }
   requestAnimationFrame(frame);
 }
 frame();

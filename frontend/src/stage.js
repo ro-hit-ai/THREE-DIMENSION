@@ -66,10 +66,14 @@ export function createStage(container) {
   }
   controls.update();
 
+  let output = null; // while recording: the fixed size of the picture
   function resize() {
-    const w = container.clientWidth || window.innerWidth;
-    const h = container.clientHeight || window.innerHeight;
-    renderer.setSize(w, h);
+    const w = output?.width ?? (container.clientWidth || window.innerWidth);
+    const h = output?.height ?? (container.clientHeight || window.innerHeight);
+    const ratio = output ? 1 : Math.min(window.devicePixelRatio, 2);
+    if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
+    if (output && renderer.domElement.width === w && renderer.domElement.height === h) return; // setting the size clears the picture: not in the middle of a recording
+    renderer.setSize(w, h, !output);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
   }
@@ -97,6 +101,13 @@ export function createStage(container) {
 
   return {
     scene, camera, controls, renderer,
+    /** Gives the picture a fixed size, shown whole inside the stage (for recording); null: as large as the stage again. */
+    setOutput(size) {
+      output = size ? { width: size.width, height: size.height } : null;
+      container.classList.toggle('framed', !!output);
+      if (output) renderer.domElement.style.width = renderer.domElement.style.height = '100%';
+      resize();
+    },
     setAutoRotate(on) { controls.autoRotate = on; },
     get view() { return view; },
     setView,
@@ -108,11 +119,12 @@ export function createStage(container) {
       controls.target.y += y; camera.position.y += y;
     },
     resetView() { setView('body', { instant: true }); },
-    render() {
-      const now = performance.now(), dt = Math.min(0.1, (now - then) / 1000);
+    /** step: seconds since the last picture, when they are not those of the clock (a video made frame by frame). */
+    render(step) {
+      const now = performance.now(), dt = step ?? Math.min(0.1, (now - then) / 1000);
       then = now;
       if (glide) stepGlide(dt);
-      controls.update(); renderer.render(scene, camera);
+      controls.update(step ?? null); renderer.render(scene, camera);
     },
   };
 }

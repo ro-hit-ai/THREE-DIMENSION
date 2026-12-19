@@ -1,11 +1,11 @@
 # Avatar Studio
 
 A local web app with a 3D avatar. You can rotate it 360 degrees, make it wave, nod, think and show success, upload a photo of a face
-to get a character based on it, and have the avatar speak typed text with matching mouth movement. Recording to video is planned
-(M4) and does not exist yet. Everything runs on your own machine: no paid or hosted services, no keys, no GPU.
+to get a character based on it, and have the avatar speak typed text with matching mouth movement. The result can be
+recorded to an MP4 video with sound (M4). Everything runs on your own machine: no paid or hosted services, no keys, no GPU.
 
-Status: M0 (avatar and gestures), M1 (photo upload with face checks), M2 (photo-driven avatar and the photo on the face) and M3 (local
-speech with lip sync) are built. M4 (recording) and M5 (trying open-source models) are not. See [docs/ROADMAP.md](docs/ROADMAP.md).
+Status: M0 (avatar and gestures), M1 (photo upload with face checks), M2 (photo-driven avatar and the photo on the face), M3 (local
+speech with lip sync) and M4 (recording to video) are built. M5 (trying open-source models) is not. See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## What it does
 
@@ -94,7 +94,8 @@ This is a stylised avatar with a photo painted on it, not a scan of a person.
 - **Lighting is tuned, not general.** The light under the jaw and the skin matching were tuned on a few photos; other skin tones may need more adjustment.
 - **Hair and facial hair are approximate.** Hair styles are a few shipped or generated shapes tinted to the measured colour; facial hair is painted on.
 - **Speech is Windows only** (SAPI voices, as installed on the machine).
-- **Not built yet:** recording to video (M4) and anything from M5. Speed was only looked at in a headless browser and on the owner's laptop; no frame rate is promised.
+- **Recording** needs Chrome or Edge (it uses the browser's own H.264 and AAC encoders). Spoken text is drawn frame by frame, so it is smooth at every size; live recording of gestures can stutter at the large sizes. See [docs/RECORDING.md](docs/RECORDING.md).
+- **Not built yet:** anything from M5. Speed was only looked at in a headless browser and on the owner's laptop; no frame rate is promised.
 - **The face outline model's licence is unconfirmed.** `face_landmarker.task` (MediaPipe Face Landmarker) carries no licence text and its model card could not be fetched. The `mediapipe`
   package is Apache-2.0, but that does not settle the model. **Check the model's licence before making this repository public** or distributing anything built with it. The model file is not in the repository.
 - **Privacy.** Photos and everything generated from them (face textures, speech audio) are private: they stay under `storage/`, which is git-ignored. No photo, no screenshot of a real

@@ -45,9 +45,11 @@ export function initSpeechPanel(root, { getAvatar, getAvatarId }) {
   function finish(c) {
     if (current !== c) return;
     current = null;
-    c.audio.pause();
-    c.audio.removeAttribute('src');
-    c.audio.load();
+    if (c.audio) {
+      c.audio.pause();
+      c.audio.removeAttribute('src');
+      c.audio.load();
+    }
     const a = getAvatar();
     a.setSpeaking?.(false);
     a.setMouth?.({ open: 0 });
@@ -55,9 +57,10 @@ export function initSpeechPanel(root, { getAvatar, getAvatarId }) {
     stop.disabled = true;
   }
 
-  async function start() {
+  /** Makes the speech for the text in the box; null when there is none (the reason is shown). */
+  async function make() {
     const value = text.value.trim();
-    if (!value || busy) return;
+    if (!value || busy) return null;
     if (current) finish(current);
     busy = true; speak.disabled = true;
     say('Making the speech...');
@@ -69,18 +72,26 @@ export function initSpeechPanel(root, { getAvatar, getAvatarId }) {
     if (!r.ok) {
       // a deleted avatar must not block speaking
       say(r.body?.error?.message ?? 'Could not make the speech.', 'error');
-      return;
+      return null;
     }
+    return r.body;
+  }
+
+  async function start() {
+    if (current && !current.audio) return; // a video is being made with the speech
+    const made = await make();
+    if (!made) return;
     if (!hasSaved()) { const m = estimateOutputDelay(); if (m !== null) { delayMs = Math.round(m * 1000 / 10) * 10; showDelay(); } }
-    const audio = new Audio(r.body.audio_url);
+    const audio = new Audio(made.audio_url);
     audio.preload = 'auto';
-    const c = { id: r.body.id, audio, sync: createLipSync(r.body, audioElementClock(audio, () => delayMs / 1000)) };
+    const c = { id: made.id, audio, sync: createLipSync(made, audioElementClock(audio, () => delayMs / 1000)) };
     current = c;
     beatCount = 0;
     audio.addEventListener('ended', () => { say(''); finish(c); });
     audio.addEventListener('error', () => { say('The audio could not be played.', 'error'); finish(c); });
     stop.disabled = false;
     try {
+      api.onPlay?.(audio, delayMs / 1000);
       await audio.play();
       getAvatar().setSpeaking?.(true);
       say('Speaking...');
@@ -95,7 +106,8 @@ export function initSpeechPanel(root, { getAvatar, getAvatarId }) {
   text.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); start(); } });
   stop.disabled = true;
 
-  return {
+  const api = {
+    onPlay: null, // (audio element, how long the lips are held back in seconds): called when a speech begins to play
     /** Call every frame BEFORE avatar.update. */
     tick(dt) {
       if (!current) return;
@@ -108,7 +120,19 @@ export function initSpeechPanel(root, { getAvatar, getAvatarId }) {
         avatar.play(g.name, { strength: g.strength, quiet: true });
       }
     },
+    /** For a video made frame by frame: the avatar speaks silently along a clock that the caller moves. null when there is no speech to make. */
+    async prepare() {
+      const made = await make();
+      if (!made) return null;
+      let at = -1;
+      const c = { id: made.id, audio: null, sync: createLipSync(made, { time: () => at, playing: () => at >= 0 && at < made.duration }) };
+      current = c; beatCount = 0;
+      speak.disabled = true;
+      say('');
+      return { url: made.audio_url, duration: made.duration, moveTo(t) { at = t; }, end() { finish(c); speak.disabled = false; } };
+    },
     get speaking() { return !!current; },
     stop() { if (current) finish(current); },
   };
+  return api;
 }

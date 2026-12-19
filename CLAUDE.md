@@ -20,7 +20,7 @@ The photo-to-3D GPU work (`docs/M4_FEASIBILITY.md`, `docs/M4_GPU_TRIAL.md`) is p
 
 ## Roadmap
 
-M0 skeleton + stand-in avatar + gestures (done) | M1 photo upload with face checks (done) | M2 photo-driven avatar (part 1, stylised character from measured tones and proportions: done; part 2, photo texture on the face: done when committed, owner still has to judge likeness on a real face) | M3 local TTS + lip sync (done, Windows SAPI voices) | M4 recording to video | M5 try open-source models locally.
+M0 skeleton + stand-in avatar + gestures (done) | M1 photo upload with face checks (done) | M2 photo-driven avatar (part 1, stylised character from measured tones and proportions: done; part 2, photo texture on the face: done when committed, owner still has to judge likeness on a real face) | M3 local TTS + lip sync (done, Windows SAPI voices) | M4 recording to video (built, WebCodecs in the browser, `frontend/src/record/`, see `docs/RECORDING.md`) | M5 try open-source models locally.
 Do only the milestone you are asked for.
 
 ## Architecture conventions

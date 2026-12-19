@@ -105,8 +105,24 @@
           <label id="speech-voice-row" hidden>Voice <select id="speech-voice"></select></label>
           <label id="speech-delay-row" title="If the lips move before the voice, raise it; if they move after the voice, lower it.">Lip timing <input id="speech-delay" type="range" min="-100" max="400" step="10" value="20" aria-label="Lip timing in milliseconds"> <output id="speech-delay-out">20 ms</output></label>
         </div>
+        <div class="record-controls" role="group" aria-label="Recording">
+          <button id="record" type="button" aria-pressed="false">Record video</button>
+          <label>Size <select id="record-size"></select></label>
+          <label title="On: the text is made into a smooth video, frame by frame, without sound while it is made. Off: the stage is recorded live, with your gestures and camera moves, until you press Stop recording."><input id="record-speak" type="checkbox" checked /> Speak the text</label>
+          <p id="record-status" role="status" aria-live="off"></p>
+        </div>
       </div>
     </aside>
+
+    <section id="record-result" role="dialog" aria-label="Your recording" hidden>
+      <h2>Your recording</h2>
+      <video id="record-video" controls playsinline></video>
+      <p id="record-info" role="status"></p>
+      <div class="row">
+        <button id="record-save" type="button">Save video</button>
+        <button id="record-discard" type="button">Discard</button>
+      </div>
+    </section>
 
     <script type="module" src="/src/main.js"></script>
   </body>
