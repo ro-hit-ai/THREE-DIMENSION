@@ -19,6 +19,7 @@ socket.socket.connect = _no_network  # defence in depth: any attempt fails loudl
 socket.getaddrinfo = _no_network
 
 OVAL = [10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378, 400, 377, 152, 148, 176, 149, 150, 136, 172, 58, 132, 93, 234, 127, 162, 21, 54, 103, 67, 109]
+LIPS = {"upper_inner": [78, 191, 80, 81, 82, 13, 312, 311, 310, 415, 308], "lower_inner": [78, 95, 88, 178, 87, 14, 317, 402, 318, 324, 308]}  # from the right corner to the left
 ROWS = [round(-0.2 + 0.2 * i, 1) for i in range(9)]  # -0.2 .. 1.4 eye distances below the eye line
 
 
@@ -81,7 +82,9 @@ def main():
         diffs = [abs(a - b) for a, b in zip(main_m["half"], m2["half"]) if a is not None and b is not None]
         diffs.append(abs(main_m["chin"] - m2["chin"]))
         spread = round(max(diffs), 4) if diffs else None
-    print(json.dumps({"ok": True, **main_m, "spread": spread}))
+    at = lambda i: [round(float(v), 2) for v in P[i]]
+    lips = {**{k: [at(i) for i in v] for k, v in LIPS.items()}, "upper_outer": at(0), "lower_outer": at(17)}
+    print(json.dumps({"ok": True, **main_m, "spread": spread, "lips": lips}))
 
 
 if __name__ == "__main__":

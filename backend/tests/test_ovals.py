@@ -133,3 +133,9 @@ def test_a_provider_that_raises_never_breaks_building(built):
 
     body = built(Boom())
     assert body["source"] == "photo" and body["measurements"]["face_oval"] is None
+
+
+def test_the_lip_points_travel_even_when_the_outline_is_refused(tmp_path):
+    body = {"ok": True, **GOOD, "spread": 9.0, "lips": {"upper_inner": [[1, 2]]}}
+    r = MediaPipeOvalProvider(sys.executable, __file__, _worker(tmp_path, f"import json\nprint(json.dumps({body!r}))\n"), 20).measure(np.zeros((8, 8, 3), np.uint8))
+    assert r.oval is None and r.lips == {"upper_inner": [[1, 2]]}

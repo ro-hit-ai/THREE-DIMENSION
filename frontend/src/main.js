@@ -23,6 +23,7 @@ let linkedAvatarId = null; // id of the uploaded photo whose spec is being edite
 
 // Photo face state: the texture is loaded once per uploaded photo; `on` is the toggle.
 let faceOval = null; // the outline of the face from the optional landmark model (null: not available, the head keeps the landmark estimate)
+let lipsMeasured = null, earsMeasured = null; // where the lips meet and where the ears are in the photo (measurements.lips, .ears)
 let skinInPhoto = null; // the skin tone as the photo shows it, measured the same way as the avatar's tone (measurements.skin_in_photo)
 let hairMeasured = null; // the shape of the hair in the photo (measurements.hair)
 let measured = null; // the spec measured from the photo (skin tone corrected for exposure, mouth width, ...)
@@ -44,7 +45,7 @@ function applyPhotoFace() {
   if (avatar.kind === 'mannequin') { editor.setSkinNote(false); return; }
   avatar.setPhotoHair(hairMeasured);
   avatar.applySpec(shown(editor.getSpec()));
-  avatar.setPhotoFace(photo.on && photo.texture ? { texture: photo.texture, landmarks: photo.landmarks, skinMedian: photo.skinMedian, fit: faceOval, cast: castGainsNow(), baseline: { mouth_width: measured?.mouth_width, facial_hair: measured?.facial_hair }, match: editor.getMatch(), lighting: photoLighting, emissive: photoEmissive } : null);
+  avatar.setPhotoFace(photo.on && photo.texture ? { texture: photo.texture, landmarks: photo.landmarks, skinMedian: photo.skinMedian, fit: faceOval, lips: lipsMeasured, ears: earsMeasured, cast: castGainsNow(), baseline: { mouth_width: measured?.mouth_width, facial_hair: measured?.facial_hair }, match: editor.getMatch(), lighting: photoLighting, emissive: photoEmissive } : null);
 }
 function clearPhotoTexture() {
   photo.texture?.dispose();
@@ -192,6 +193,8 @@ function showPhotoSpec({ id, spec, notes = [], measurements = {} }) {
   const s = normalizeSpec(spec);
   measured = s;
   faceOval = measurements.face_oval ?? null;
+  lipsMeasured = measurements.lips ?? null;
+  earsMeasured = measurements.ears ?? null;
   skinInPhoto = /^#[0-9a-f]{6}$/i.test(measurements.skin_in_photo ?? '') ? measurements.skin_in_photo : null;
   hairMeasured = measurements.hair?.kind === 'hair' ? measurements.hair : null;
   editor.setOutline(outlineStatus(measurements));
@@ -215,7 +218,7 @@ initUploadPanel(document.getElementById('upload-panel'), {
     linkedAvatarId = null;
     clearPhotoTexture();
     measured = null;
-    faceOval = null;
+    faceOval = lipsMeasured = earsMeasured = null;
     hairMeasured = null;
     avatar.setPhotoHair(null);
     editor.setOutline(null);

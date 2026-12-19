@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { applyAffine, fitAffine, invertAffine, measureLips, DEFAULT_LIPS } from '../src/avatar/mouthMap.js';
+import { applyAffine, fitAffine, invertAffine, measureLips, placeLips, DEFAULT_LIPS } from '../src/avatar/mouthMap.js';
 
 test('affine fit recovers a known map (rotation, scale, shift) and inverts it', () => {
   const map = (x, y) => [0.8 * x - 0.1 * y + 0.2, 0.15 * x + 0.9 * y - 0.3];
@@ -44,4 +44,20 @@ test('fitAffineRobust ignores stray vertices (inside the mouth, seams)', async (
   const bad = Array.from({ length: 25 }, (_, i) => [0.1 + i * 0.03, 0.2, 0.9 - i * 0.02, 0.1 + i * 0.01]);
   const A = fitAffineRobust([...good, ...bad]);
   for (const [k, v] of [[0, 0.3], [1, 0], [2, 0.4], [3, 0], [4, -0.4], [5, 0.9]]) assert.ok(Math.abs(A[k] - v) < 1e-6, `A[${k}] = ${A[k]}`);
+});
+
+const EYES = { right_eye: [0.33, 0.42], left_eye: [0.67, 0.42] };
+const lipLine = (f) => Array.from({ length: 11 }, (_, i) => { const x = -0.36 + 0.072 * i; return [x, f(x)]; });
+
+test('the measured lip line becomes a place in the picture, with its slope and curve', () => {
+  const p = placeLips({ line: lipLine((x) => 1.1 + 0.1 * x - 0.4 * x * x), upper: 0.1, lower: 0.18 }, EYES);
+  assert.ok(Math.abs(p.mid[0] - 0.5) < 1e-6 && Math.abs(p.mid[1] - (0.42 + 1.1 * 0.34)) < 1e-6);
+  assert.ok(Math.abs(p.tilt - 0.1) < 1e-6);
+  assert.ok(Math.abs(p.bend + 0.4 * 0.72 * 1.1) < 1e-6);
+  assert.ok(Math.abs(p.width - 0.72 * 1.1 * 0.34) < 1e-6);
+  assert.ok(p.right[0] < p.mid[0] && p.left[0] > p.mid[0]);
+});
+
+test('a missing or odd lip line gives null (the detected corners are used)', () => {
+  for (const bad of [null, {}, { line: [] }, { line: [[0, 1], [1, NaN], [2, 1], [3, 1], [4, 1]] }, { line: lipLine(() => 1).map(([x, y]) => [x * 0.1, y]) }]) assert.equal(placeLips(bad, EYES), null);
 });

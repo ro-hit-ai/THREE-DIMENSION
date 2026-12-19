@@ -43,6 +43,7 @@ class FaceOval:
 class OvalResult:
     oval: FaceOval | None = None
     reason: str | None = None  # why there is no outline (shown to the user, never contains image data)
+    lips: dict | None = None  # raw points of the lips in photo pixels (mouth.py); there even when the outline was refused
     info: dict = field(default_factory=dict)  # numbers behind it, for the log and the measurements panel
 
 
@@ -120,7 +121,9 @@ class MediaPipeOvalProvider:
             return OvalResult(reason="the landmark model could not be run")
         if not out.get("ok"):
             return OvalResult(reason=f"the landmark model found no usable face ({out.get('reason', 'unknown')})")
-        return check_oval(out)
+        result = check_oval(out)
+        result.lips = out.get("lips")
+        return result
 
 
 def build_oval_provider(oval_python: Path | None, oval_model: Path, worker: Path, timeout_s: float) -> OvalProvider | None:

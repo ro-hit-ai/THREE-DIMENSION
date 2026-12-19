@@ -155,3 +155,13 @@ Limits: a front photo does not show the back, so that is a guess from the front;
 - **Skin.** The photo on the face is now compared with `skin_in_photo`, measured the same way as the avatar's skin tone. Before, it was compared with a median of the face texture that stubble and shade from glasses pull down, and the whole face was brightened to make up for it.
 - **Hair painted on the shipped head** (behind and above the ears) takes the hair colour from the picture itself; on light skin it used to turn pale.
 - **Jaw.** Without the face outline, a jaw that reads as wide as the cheeks (beard, collar, wall) is no longer used.
+
+## Lips and ears from the photo (2026-12-19)
+
+- **Where the mouth opens** (`backend/app/mouth.py`, `measurements.lips`). The face detector's mouth corners often sit on the moustache, so the mouth opened between moustache and upper lip. The line where the lips meet now comes from the landmark model (see `FACE_OVAL.md`) when it is set up, otherwise it is traced in the picture: a thin dark line with lip colour above and below, close to the detected corners. The shader opens the mouth along that line, with its slope and curve, and the head's own lips are fitted to it too. A photo in which neither finds a line uses the detected corners as before.
+- **Ears** (`backend/app/ears.py`, `measurements.ears`). Top, lobe and how far they stand off the head, from the outline of the person. The head's ears are moved, stretched and laid back to match (`planEars`, `earOffset` in `headFit.js`), at most 0.25 eye distances up or down, because a head held a little down in the photo moves its ears as well. Ears hidden by hair cannot be read and lie close to the head. Their colour follows the skin tone; the shipped ones were much redder.
+- API schema 6: restart the backend.
+
+Checked on four photos (three with a moustache or beard). With the landmark model the line lay on the lips in all four; traced from the picture alone it did in three, and the fourth (glasses, smile, heavy moustache) fell back to the corners. The ears could be read in two of the four.
+
+Limits: the inner shape of the ears is the shipped head's, not the person's; both ears get the same shape.

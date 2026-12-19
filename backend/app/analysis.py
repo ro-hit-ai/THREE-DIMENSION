@@ -16,7 +16,8 @@ import cv2
 import numpy as np
 
 from .faces import Face
-from .hair import measure_hair
+from .ears import measure_ears
+from .hair import cut_out, measure_hair
 
 
 class AnalysisError(ValueError):
@@ -533,7 +534,8 @@ def analyze_face(image: np.ndarray, face: Face) -> Analysis:
 
     # --- hair: its shape from the outline, its colour from all of it; when that cannot be read, a patch above the forehead gives the colour ---
     hair_hex = None
-    hair = measure_hair(image, re, le)
+    cut = cut_out(image, re, le)
+    hair, ears = measure_hair(image, re, le, cut), measure_ears(*cut)
     hc = mid + up * 1.5 * e
     px, inside = _patch(image, hc[0], hc[1], 0.25 * e)
     if hair and hair["kind"] == "hair":
@@ -572,7 +574,7 @@ def analyze_face(image: np.ndarray, face: Face) -> Analysis:
         "skin_in_photo": lab_to_hex(skin_in_photo),  # the skin tone as the photo shows it: what the photo on the face is compared with
         "skin_before_exposure": lab_to_hex(raw_skin_lab), "exposure_gain": round(gain, 2), "skin_before_cast": lab_to_hex(skin_before_cast),
         "cast_gains": None if cast is None else [round(float(v), 4) for v in cast], **{f"cast_{k}": v for k, v in cast_info.items()}, **exposure, **jaw_info, **hair_info,
-        "hair": hair,
+        "hair": hair, "ears": ears,
     }
     return Analysis(
         skin_hex=lab_to_hex(skin_lab),

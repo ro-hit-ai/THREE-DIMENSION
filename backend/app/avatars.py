@@ -19,6 +19,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 
 from . import db
 from .analysis import AnalysisError, analyze_face
+from .mouth import lips_from_model, trace_lips
 from .ovals import OvalProvider, build_oval_provider
 from .checks import hard_failures, run_checks
 from .config import Settings, get_settings
@@ -234,7 +235,7 @@ def build_spec(avatar_id: str, s: Settings = Depends(get_settings), ovals: OvalP
         analysis = analyze_face(image, face)
     except AnalysisError as e:
         return _error(422, "analysis_failed", str(e))
-    oval, measurements = None, dict(analysis.measurements)
+    oval, raw_lips, measurements = None, None, dict(analysis.measurements)
     if ovals is None:
         measurements["face_oval_reason"] = "not set up (the optional landmark model is not installed)"
     else:
@@ -244,9 +245,11 @@ def build_spec(avatar_id: str, s: Settings = Depends(get_settings), ovals: OvalP
             log.exception("face outline provider failed")
             result = None
         oval = result.oval if result else None
+        raw_lips = result.lips if result else None
         measurements["face_oval"] = oval.to_dict() if oval else None
         measurements["face_oval_reason"] = None if oval else (result.reason if result else "the landmark model failed")
         log.info("face outline for %s: %s", avatar_id, "used" if oval else measurements["face_oval_reason"])  # numbers and reasons only
+    measurements["lips"] = lips_from_model(raw_lips, face) or trace_lips(image, face)
     spec, notes = spec_from_analysis(analysis, oval)
     log.info("measured proportions for %s: %s -> spec face_ratio %s", avatar_id, analysis.measurements, spec.face_ratio)  # numbers only
     return _save_spec(s, avatar_id, spec, "photo", notes, measurements)

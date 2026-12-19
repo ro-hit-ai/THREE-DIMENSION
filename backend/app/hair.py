@@ -109,13 +109,19 @@ def _top_rows(person: np.ndarray, x: np.ndarray):
     return ((rows + 0.5) / PX + Y0)[None, :]
 
 
+def cut_out(image: np.ndarray, right_eye, left_eye):
+    """(window, inside, person, hair): what measure_hair and ears.py work on."""
+    window, inside = level_window(image, right_eye, left_eye)
+    return window, inside, *segment(window, inside)
+
+
 LINE_AT = (0.0, 0.25, 0.5, 0.75)  # where the hairline is read, eye distances from the middle (both sides averaged)
 OUTLINE_AT = (-75, -50, -25, 0, 25, 50, 75)  # directions in which the outline of the hair is read, degrees from straight up
 OUTLINE_CENTRE = -0.6  # ... seen from this point of the middle line
 MIN_SKIN_GAP = 11.0  # Lab: hair closer to the skin than this is not told from a shaved head
 
 
-def measure_hair(image: np.ndarray, right_eye, left_eye) -> dict | None:
+def measure_hair(image: np.ndarray, right_eye, left_eye, cut=None) -> dict | None:
     """Numbers for the avatar's hair; {"kind": "bald"} when the top of the head is skin; None when nothing can be read.
 
     line: height of the hairline above the eyes at LINE_AT. volume: how far the outline stands off an average skull at the upper corners of the
@@ -123,8 +129,7 @@ def measure_hair(image: np.ndarray, right_eye, left_eye) -> dict | None:
     sides reaches (below the eyes is positive). cover_top, cover_side: 1 = no skin shows between the hairs. soft: how gradual the hairline is.
     line_sides: the hairline on the left and the right of the photo. outline: distance from OUTLINE_CENTRE to the edge of the hair at OUTLINE_AT.
     color, light: the hair's colour and how much lighter its bright streaks are (Lab L*)."""
-    window, inside = level_window(image, right_eye, left_eye)
-    person, hair = segment(window, inside)
+    window, inside, person, hair = cut or cut_out(image, right_eye, left_eye)
     x, y = _grid(inside.shape)
     lab = _lab(window)
     ax = np.abs(x)

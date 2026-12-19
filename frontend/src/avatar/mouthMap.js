@@ -50,6 +50,31 @@ export function invertAffine([a, b, c, d, e, f]) {
 }
 export const applyAffine = ([a, b, c, d, e, f], x, y) => [a * x + b * y + c, d * x + e * y + f];
 
+const OPEN_WIDTH = 1.1; // the shader's mouth width, as a share of the lips' own: the gap then ends just inside the corners
+/**
+ * The measured line between the lips (backend mouth.py: 11 points from corner to corner, in eye distances from the middle of the eyes) as places in the
+ * face picture, or null when it is missing or odd. `right`, `left`: the corners; `mid`: the line in the middle; `tilt`, `bend`: the line is
+ * mid + tilt * a + bend * a * a, with a and the result in `width`s.
+ */
+export function placeLips(lips, { right_eye: re, left_eye: le }) {
+  const line = lips?.line;
+  if (!Array.isArray(line) || line.length < 5 || !line.every((p) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite))) return null;
+  const e = Math.hypot(le[0] - re[0], le[1] - re[1]), width = (line.at(-1)[0] - line[0][0]) * OPEN_WIDTH;
+  if (!(e > 0) || !(width > 0.3 && width < 1.7)) return null;
+  const cx = (line[0][0] + line.at(-1)[0]) / 2, cy = line[line.length >> 1][1];
+  const s = { a2: 0, a3: 0, a4: 0, a1: 0, y: 0, ya: 0, ya2: 0, n: line.length }; // least squares: y = c0 + c1 a + c2 a^2
+  for (const [x, y] of line) { const a = (x - cx) / width, b = (y - cy) / width; s.a1 += a; s.a2 += a * a; s.a3 += a ** 3; s.a4 += a ** 4; s.y += b; s.ya += a * b; s.ya2 += a * a * b; }
+  const det = (a, b, c, d, f, g, h, i, j) => a * (f * j - g * i) - b * (d * j - g * h) + c * (d * i - f * h);
+  const D = det(s.n, s.a1, s.a2, s.a1, s.a2, s.a3, s.a2, s.a3, s.a4);
+  if (!(Math.abs(D) > 1e-9)) return null;
+  const c0 = det(s.y, s.a1, s.a2, s.ya, s.a2, s.a3, s.ya2, s.a3, s.a4) / D, c1 = det(s.n, s.y, s.a2, s.a1, s.ya, s.a3, s.a2, s.ya2, s.a4) / D, c2 = det(s.n, s.a1, s.y, s.a1, s.a2, s.ya, s.a2, s.a3, s.ya2) / D;
+  const limit = (v, m) => Math.max(-m, Math.min(m, v));
+  const at = (x, y) => [(re[0] + le[0]) / 2 + x * e, (re[1] + le[1]) / 2 + y * e];
+  const thick = (v, d, lo, hi) => (Number.isFinite(v) ? Math.max(lo, Math.min(hi, v / width)) : d);
+  return { right: at(...line[0]), left: at(...line.at(-1)), mid: at(cx, cy + c0 * width), width: width * e, tilt: limit(c1, 0.35), bend: limit(c2, 0.6),
+    upper: thick(lips.upper, 0.16, 0.05, 0.42), lower: thick(lips.lower, 0.2, 0.05, 0.42) };
+}
+
 const LIP_STEP = 0.02, LIP_MIN = 0.05, LIP_MAX = 0.42;
 export const DEFAULT_LIPS = { upper: 0.16, lower: 0.2, confident: false };
 

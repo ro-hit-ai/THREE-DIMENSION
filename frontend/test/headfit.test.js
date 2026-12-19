@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chinRow, outlineStatus, CHIN_LIMIT, FIT_LIMIT, MODEL_OVAL, OVAL_ROWS, addFitMorph, fitDeltas, fitOffset, planFit, scaleAt, setFit } from '../src/avatar/headFit.js';
+import { chinRow, earOffset, planEars, MODEL_EARS, PLAIN_EARS, outlineStatus, CHIN_LIMIT, FIT_LIMIT, MODEL_OVAL, OVAL_ROWS, addFitMorph, fitDeltas, fitOffset, planFit, scaleAt, setFit } from '../src/avatar/headFit.js';
 
 const oval = (k = 1, chin = MODEL_OVAL.chin + 0.015) => ({ rows: OVAL_ROWS, half: MODEL_OVAL.half.map((h) => h * k), chin, top: 0.75 });
 
@@ -108,4 +108,25 @@ test('chinRow finds the bottom of the chin on the middle line, the same way afte
   const moved = pos.slice(); moved[1 + 3] -= 0.004; moved[1] -= 0.004; // the chin moves down 4 mm: the row follows
   assert.ok(Math.abs(chinRow(moved) - chinRow(pos) - 0.004 / 0.065) < 1e-6);
   assert.equal(chinRow(new Float32Array([0.05, 1.5, 0.1])), null);
+});
+
+test('ears: the shipped measures change nothing, the face and the back of the head never move', () => {
+  const same = planEars(MODEL_EARS);
+  assert.deepEqual(earOffset(same, 0.088, 1.66, 0), { dx: 0, dy: 0 });
+  const other = planEars({ top: -0.4, bottom: 0.5, out: 0.2 });
+  for (const p of [[0, 1.66, 0.12], [0.05, 1.66, 0.08], [0.07, 1.66, 0.06], [0.075, 1.66, -0.06], [0.06, 1.5, 0], [0.08, 1.76, 0]]) assert.deepEqual(earOffset(other, ...p), { dx: 0, dy: 0 });
+});
+
+test('ears: they move, grow and stand out as measured, the same on both sides, within limits', () => {
+  const up = planEars({ top: -0.36, bottom: 0.47, out: 0.18 }), close = planEars({ top: -0.1, bottom: 0.85, out: 0.06 });
+  const r = earOffset(up, 0.088, 1.66, 0), l = earOffset(up, -0.088, 1.66, 0);
+  assert.ok(r.dy > 0.01 && r.dx > 0 && l.dx === -r.dx && l.dy === r.dy);
+  assert.ok(earOffset(close, 0.088, 1.66, 0).dx < -0.005);
+  const wild = planEars({ top: -3, bottom: 9, out: 5 });
+  assert.ok(wild.tall <= 1.2 && wild.out <= 1.7 && Math.abs(wild.shift) <= 0.25);
+});
+
+test('ears that could not be read lie close to the head', () => {
+  for (const none of [null, undefined, {}, { top: 1, bottom: 0, out: 0.1 }, { top: NaN, bottom: 1, out: 0.1 }]) assert.deepEqual(planEars(none), planEars(PLAIN_EARS));
+  assert.ok(planEars(null).out < 1);
 });

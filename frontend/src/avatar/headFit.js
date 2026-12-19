@@ -72,13 +72,40 @@ export function fitOffset(plan, x, y, z) {
   return { dx: Math.sign(x) * dx + 0, dy: -plan.chin * EYE * lower + 0 }; // + 0: no negative zero
 }
 
+// The shipped ears: rows of top and lobe (eye distances below the eye line), how far they stand off the head, and where they grow out of it (metres).
+export const MODEL_EARS = { top: -0.1, bottom: 0.85, out: 0.14, from: 0.074 };
+export const PLAIN_EARS = { top: -0.1, bottom: 0.8, out: 0.085 }; // a photo in which the ears cannot be read (hair over them): they hardly show, so they lie close
+const EAR_SHIFT = 0.25; // most the ears move up or down: a head held a little down or up in the photo moves them too, and that is not their place
+
+/** What to do with the ears for what the backend measured (ears.py); anything unusable gives the plain ears. */
+export function planEars(ears) {
+  const e = ears && ['top', 'bottom', 'out'].every((k) => Number.isFinite(ears[k])) && ears.bottom > ears.top ? ears : PLAIN_EARS;
+  const tall = MODEL_EARS.bottom - MODEL_EARS.top;
+  return {
+    tall: clamp((e.bottom - e.top) / tall, 0.75, 1.2), out: clamp(e.out / MODEL_EARS.out, 0.45, 1.7),
+    shift: clamp((e.top + e.bottom - MODEL_EARS.top - MODEL_EARS.bottom) / 2, -EAR_SHIFT, EAR_SHIFT),
+  };
+}
+
+/** How far a vertex moves for the ears (metres): nothing outside them, fading out over the skin around them. */
+export function earOffset(plan, x, y, z) {
+  const ax = Math.abs(x), r = (EYE_Y - y) / EYE, mid = (MODEL_EARS.top + MODEL_EARS.bottom) / 2, half = (MODEL_EARS.bottom - MODEL_EARS.top) / 2;
+  const beyond = Math.max(Math.abs(r - mid) - half, 0), near = (1 - smooth(0, 0.45, beyond)) * smooth(-0.05, -0.025, z) * (1 - smooth(0.03, 0.055, z));
+  if (near <= 0) return { dx: 0, dy: 0 };
+  const inside = clamp(r - mid, -half, half);
+  const row = smooth(0, 0.12, half + 0.06 - Math.abs(r - mid)); // the head above and below the ear is as wide as the ear is out: it must stay
+  return {
+    dx: Math.sign(x) * Math.max(ax - MODEL_EARS.from, 0) * (plan.out - 1) * near * row + 0,
+    dy: -(plan.shift + inside * (plan.tall - 1)) * EYE * near * smooth(0.064, 0.074, ax) + 0,
+  };
+}
+
 /** Per-vertex offsets of the fit morph at weight 1, as a flat xyz array. */
-export function fitDeltas(positions, plan) {
+export function fitDeltas(positions, plan, ears = null) {
   const out = new Float32Array(positions.length);
-  if (!plan) return out;
   for (let i = 0; i < positions.length; i += 3) {
-    const { dx, dy } = fitOffset(plan, positions[i], positions[i + 1], positions[i + 2]);
-    out[i] = dx; out[i + 1] = dy;
+    const p = [positions[i], positions[i + 1], positions[i + 2]];
+    for (const d of [plan && fitOffset(plan, ...p), ears && earOffset(ears, ...p)]) if (d) { out[i] += d.dx; out[i + 1] += d.dy; }
   }
   return out;
 }
@@ -110,14 +137,14 @@ export function addFitMorph(mesh, THREE) {
   mesh.morphTargetInfluences.push(0);
 }
 /** Fills the fit morph from a plan (or empties it for null) and sets its weight. Offsets come from the shipped positions, not the photo-fitted ones. */
-export function setFit(mesh, plan, shipped) {
+export function setFit(mesh, plan, shipped, ears = null) {
   const i = mesh.morphTargetDictionary?.[FIT_MORPH];
   if (i === undefined) return;
   const target = mesh.geometry.morphAttributes.position[i];
-  target.array.set(fitDeltas(shipped ?? mesh.geometry.attributes.position.array, plan));
+  target.array.set(fitDeltas(shipped ?? mesh.geometry.attributes.position.array, plan, ears));
   target.needsUpdate = true;
   // three.js copies morph targets to the graphics card only once, so a shape set after the first frame would never show. Dropping the copies
   // (the data itself stays) makes it send them again; geometries that share vertex data with this one have to let go of theirs too.
   for (const g of [mesh.geometry, ...(mesh.geometry.userData?.sharedWith ?? [])]) g.dispose?.();
-  mesh.morphTargetInfluences[i] = plan ? 1 : 0;
+  mesh.morphTargetInfluences[i] = plan || ears ? 1 : 0;
 }

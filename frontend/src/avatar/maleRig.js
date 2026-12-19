@@ -20,8 +20,8 @@ import { morphWeights } from './faceMorphs.js';
 import { BIPED, createRetarget, proxyJoints } from './retarget.js';
 import { DEFAULT_SPEC, SHAPE_REACH, normalizeSpec, shapeWeights } from './spec.js';
 import { LENGTH_REACH, addShapeMorphs } from './headShape.js';
-import { addFitMorph, chinRow, planFit, setFit } from './headFit.js';
-import { fitAffineRobust, invertAffine, measureLips } from './mouthMap.js';
+import { addFitMorph, chinRow, planEars, planFit, setFit } from './headFit.js';
+import { fitAffineRobust, invertAffine, measureLips, placeLips } from './mouthMap.js';
 import { tintHex, validGains } from './colourCast.js';
 import { buildHair, buildScalp, curveOf, hairHigher, hairTint, capGrow, scalpDarkness, fuzzOf, fuzzOnly, setPhotoStyle, PROCEDURAL_STYLES } from './hairStyles.js';
 import { BEARD_GLSL, HAIR_BLEND, buildFuzz } from './hairFuzz.js';
@@ -149,6 +149,8 @@ const fragmentShader = /* glsl */`
   vec3 skinAt(vec2 p) {
     vec3 c = toTone(texture2D(skin, p).rgb, tone, shipped, texture2D(mask, p).r);
     vec2 at = vec2(abs(p.x - 0.5), 1.0 - p.y); // the places below are those of the shipped head picture: from the middle, from the top
+    float ear = 1.0 - smoothstep(0.8, 1.15, length((at - vec2(0.262, 0.36)) / vec2(0.036, 0.066)));
+    c = mix(c, tone * dot(c, vec3(0.33)) / max(dot(tone, vec3(0.33)), 1e-4), 0.75 * ear); // the shipped ears are much redder than the rest of the head
     float scalp = max(smoothstep(bald ? 0.132 : 0.155, bald ? 0.15 : 0.17, at.x), 1.0 - smoothstep(0.15, 0.165, at.y)) * (1.0 - smoothstep(0.52, 0.55, at.y));
     scalp *= smoothstep(0.85, 1.15, length((at - vec2(0.262, 0.36)) / vec2(0.036, 0.066))); // not the ears
     float hair = scalp * (1.0 - smoothstep(bald ? 0.5 : 0.24, bald ? 0.93 : 0.62, dot(texture2D(skin, p, bald ? 4.5 : 3.0).rgb, vec3(0.33)) / dot(shipped, vec3(0.33))));
@@ -411,7 +413,7 @@ const MOUTH_GLSL = /* glsl */`
   if (mouthOn > 0.5 && mouthOpen > 0.002) {
     vec3 hom = vec3(vMapUv, 1.0);
     vec2 pp = vec2(dot(uvToPx, hom), dot(uvToPy, hom));
-    float a = (pp.x - mouthM.x) / mouthW / mouthWide, b = (pp.y - mouthM.y) / mouthW - mouthTilt * a * mouthWide; // b follows the slope of the line between the mouth corners // in mouth widths: from the middle, down from the mouth line
+    float a = (pp.x - mouthM.x) / mouthW / mouthWide, b = (pp.y - mouthM.y) / mouthW - mouthTilt * a * mouthWide - mouthBend * min(a * a * mouthWide * mouthWide, 0.3); // b = 0 is the line where the lips meet, with its slope and its curve; in mouth widths: from the middle, down from the mouth line
     float H = mouthOpen * 0.21;                                           // how far the lower lip drops (wide open)
     float lowerEnd = lips.y + 0.2;
     float fallB = 1.0 - smoothstep(lowerEnd, lowerEnd + 0.38, b);        // the lower lip and chin move, the cheeks and neck do not
@@ -443,7 +445,7 @@ function addEyes(material, painter, eyes) {
   material.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, eyes, { closedMap: { value: painter.closed } });
     s.vertexShader = `attribute vec2 photoUv; varying vec2 vPhotoUv; varying float vUnder, vLocalY;\n${s.vertexShader}`.replace('#include <uv_vertex>', '#include <uv_vertex>\n vPhotoUv = photoUv;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vUnder = -objectNormal.y; vLocalY = transformed.y;');
-    s.fragmentShader = `uniform sampler2D closedMap, eyePhoto; uniform vec3 eyeGain, uvToPx, uvToPy; uniform vec2 mouthM, uvOff, lips; uniform float eyesOn, shut, blink, mouthOn, mouthOpen, mouthW, mouthWide, mouthTilt; varying vec2 vPhotoUv; varying float vUnder, vLocalY; uniform float underY; bool isEye = false;\n${RELIEF_GLSL}\n${s.fragmentShader}`.replace('#include <map_fragment>', `${MOUTH_GLSL}
+    s.fragmentShader = `uniform sampler2D closedMap, eyePhoto; uniform vec3 eyeGain, uvToPx, uvToPy; uniform vec2 mouthM, uvOff, lips; uniform float eyesOn, shut, blink, mouthOn, mouthOpen, mouthW, mouthWide, mouthTilt, mouthBend; varying vec2 vPhotoUv; varying float vUnder, vLocalY; uniform float underY; bool isEye = false;\n${RELIEF_GLSL}\n${s.fragmentShader}`.replace('#include <map_fragment>', `${MOUTH_GLSL}
       isEye = vMapUv.x > 0.19 && vMapUv.x < 0.36 && vMapUv.y < 0.17;
       if (eyesOn > 0.5) {
         if (vMapUv.x > 0.19 && vMapUv.x < 0.36 && vMapUv.y < 0.17) { // the eyeball's place in the texture
@@ -513,7 +515,7 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
   if (follow.missing.length) throw new Error(`The body is missing bones: ${follow.missing.join(', ')}`);
 
   const eyes = { eyePhoto: { value: null }, eyeGain: { value: new THREE.Vector3(1, 1, 1) }, eyesOn: { value: 0 }, shut: { value: 0 }, blink: { value: 0 },
-    underY: { value: FACE_POINTS.left_eye[1] - 0.8 * 2 * FACE_POINTS.left_eye[0] }, mouthOn: { value: 0 }, mouthOpen: { value: 0 }, mouthWide: { value: 1 }, mouthTilt: { value: 0 }, mouthM: { value: new THREE.Vector2() }, mouthW: { value: 0.3 }, uvToPx: { value: new THREE.Vector3() }, uvToPy: { value: new THREE.Vector3() }, uvOff: { value: new THREE.Vector2() }, lips: { value: new THREE.Vector2(0.16, 0.2) } };
+    underY: { value: FACE_POINTS.left_eye[1] - 0.8 * 2 * FACE_POINTS.left_eye[0] }, mouthOn: { value: 0 }, mouthOpen: { value: 0 }, mouthWide: { value: 1 }, mouthTilt: { value: 0 }, mouthBend: { value: 0 }, mouthM: { value: new THREE.Vector2() }, mouthW: { value: 0.3 }, uvToPx: { value: new THREE.Vector3() }, uvToPy: { value: new THREE.Vector3() }, uvOff: { value: new THREE.Vector2() }, lips: { value: new THREE.Vector2(0.16, 0.2) } };
   const shippedHead = head.geometry.attributes.position.array.slice();
   addShapeMorphs(head, THREE);
   addShapeMorphs(hair, THREE, ['shape_width']);
@@ -661,10 +663,10 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
     repaint();
   }
   /** Finds the photo's mouth in head-texture coordinates (a local affine map from the vertices around it) and hands it to the shader. */
-  function mouthFromPhoto(lm, lips) {
+  function mouthFromPhoto(lm, lips, placed) {
     eyes.mouthOn.value = 0;
     const photoUv = head.geometry.attributes.photoUv, uv = head.geometry.attributes.uv, pos = head.geometry.attributes.position;
-    const mid = [(lm.mouth_right[0] + lm.mouth_left[0]) / 2, (lm.mouth_right[1] + lm.mouth_left[1]) / 2], W = Math.hypot(lm.mouth_left[0] - lm.mouth_right[0], lm.mouth_left[1] - lm.mouth_right[1]);
+    const mid = placed?.mid ?? [(lm.mouth_right[0] + lm.mouth_left[0]) / 2, (lm.mouth_right[1] + lm.mouth_left[1]) / 2], W = placed?.width ?? Math.hypot(lm.mouth_left[0] - lm.mouth_right[0], lm.mouth_left[1] - lm.mouth_right[1]);
     if (!(W > 0.03)) return;
     const pairs = [];
     for (let i = 0; i < photoUv.count; i++) {
@@ -674,9 +676,10 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
     }
     const A = fitAffineRobust(pairs), B = A && invertAffine(A);
     if (!B) return;
-    const L = lips ?? { upper: 0.16, lower: 0.2 };
+    const L = placed ?? lips ?? { upper: 0.16, lower: 0.2 };
     eyes.mouthM.value.set(mid[0], mid[1]); eyes.mouthW.value = W;
-    eyes.mouthTilt.value = Math.max(-0.35, Math.min(0.35, (lm.mouth_left[1] - lm.mouth_right[1]) / Math.max(lm.mouth_left[0] - lm.mouth_right[0], 1e-3)));
+    eyes.mouthBend.value = placed?.bend ?? 0;
+    eyes.mouthTilt.value = placed?.tilt ?? Math.max(-0.35, Math.min(0.35, (lm.mouth_left[1] - lm.mouth_right[1]) / Math.max(lm.mouth_left[0] - lm.mouth_right[0], 1e-3)));
     eyes.uvToPx.value.set(B[0], B[1], B[2]); eyes.uvToPy.value.set(B[3], B[4], B[5]);
     eyes.uvOff.value.set(A[1], A[4]); // uv shift for one photo unit down
     eyes.lips.value.set(L.upper, L.lower);
@@ -689,7 +692,8 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
     fit = null; // no usable outline: the head keeps the estimate from the landmarks
     if (photo) {
       try {
-        const landmarks = refineEyesIn(photo.texture.image, photo.landmarks);
+        const placed = placeLips(opts.lips, photo.landmarks); // the detector's mouth corners sit on a moustache as often as on the lips
+        const landmarks = { ...refineEyesIn(photo.texture.image, photo.landmarks), ...(placed && { mouth_right: placed.right, mouth_left: placed.left }) };
         points = faceShape(landmarks);
         const warp = thinPlateWarp(LANDMARK_NAMES.map((n) => points[n]), LANDMARK_NAMES.map((n) => landmarks[n]));
         reshape(position.array, shippedHead, points);
@@ -704,12 +708,13 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
             lips = measureLips(pixels, size, landmarks, skin);
           }
           painter.aim({ ...fitOutline(warp, outline, { between: EYES_BETWEEN, y: EYE_Y }, landmarks, photoHair ? (curveOf('photo')[0][0] - EYE_Y) / EYES_BETWEEN : undefined), eyeCentres: [landmarks.right_eye, landmarks.left_eye] });
-          mouthFromPhoto(landmarks, lips);
+          mouthFromPhoto(landmarks, lips, placed);
         }
       } catch { photo = points = fit = null; } // unusable landmarks: stay with the shipped face
     }
     if (!points) { reshape(position.array, shippedHead, null); eyes.mouthOn.value = 0; }
-    setFit(head, fit, shippedHead); setFit(hair, fit, shippedHair);
+    const ears = points && planEars(opts.ears);
+    setFit(head, fit, shippedHead, ears); setFit(hair, fit, shippedHair);
     position.needsUpdate = true;
     applySpec(lastSpec); // the mouth morph is relative to what the photo fit already gave
   }
