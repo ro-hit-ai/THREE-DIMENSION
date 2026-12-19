@@ -23,7 +23,7 @@ import { LENGTH_REACH, addShapeMorphs } from './headShape.js';
 import { addFitMorph, chinRow, planFit, setFit } from './headFit.js';
 import { fitAffineRobust, invertAffine, measureLips } from './mouthMap.js';
 import { tintHex, validGains } from './colourCast.js';
-import { buildHair, buildScalp, hairHigher, hairTint, capGrow, scalpDarkness, fuzzOf, fuzzOnly, PROCEDURAL_STYLES } from './hairStyles.js';
+import { buildHair, buildScalp, curveOf, hairHigher, hairTint, capGrow, scalpDarkness, fuzzOf, fuzzOnly, setPhotoStyle, PROCEDURAL_STYLES } from './hairStyles.js';
 import { BEARD_GLSL, HAIR_BLEND, buildFuzz } from './hairFuzz.js';
 import { HAIR_LIGHT, RELIEF_GLSL, reliefFragment, skinScatter } from './surface.js';
 import { LANDMARK_NAMES, thinPlateWarp } from './warp.js';
@@ -583,6 +583,25 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
     }
     return (made[style] = { group, strands, scalp, fuzz });
   }
+  /** The hair measured in the photo, for hair style 'photo' (null: a plain short cut). Built when it is shown. */
+  let photoHair = null;
+  function setPhotoHair(m) {
+    if (JSON.stringify(m ?? null) === JSON.stringify(photoHair)) return;
+    photoHair = m ?? null;
+    setPhotoStyle(photoHair);
+    const old = made.photo;
+    if (old) {
+      delete made.photo;
+      old.group.removeFromParent(); old.fuzz?.removeFromParent();
+      for (const mesh of old.group.children) { mesh.geometry.dispose(); mesh.material.dispose(); }
+      if (old.fuzz) { // its vertices are the head's own: only the list of triangles and the material are its own
+        const shared = head.geometry.userData.sharedWith;
+        shared?.splice(shared.indexOf(old.fuzz.geometry), 1);
+        old.fuzz.material.dispose();
+      }
+    }
+    if (lastSpec.hair_style === 'photo') applyHair('photo');
+  }
   let beard = null;
   /** The sides of a full beard, as hair; the front is the photo's own beard or a painted one. */
   function applyBeard(on) {
@@ -600,7 +619,7 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
     if (proc) {
       const m = procedural(style);
       m.group.visible = true;
-      if (m.fuzz) { m.fuzz.visible = true; m.fuzz.material.color.copy(target).multiplyScalar(1.4); }
+      if (m.fuzz) { m.fuzz.visible = true; m.fuzz.material.color.copy(target).multiplyScalar(style === 'photo' ? 0.9 : 1.4); }
       m.strands.color.copy(target).multiplyScalar(hairTint(style));
       m.scalp.color.copy(target).multiplyScalar(scalpDarkness(style) * hairTint(style));
       m.group.matrix.copy(toBone).multiply(new THREE.Matrix4().makeScale(widthScale, 1, 1));
@@ -684,7 +703,7 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
             photo.hardLight = measureHardLight(pixels, size, landmarks);
             lips = measureLips(pixels, size, landmarks, skin);
           }
-          painter.aim({ ...fitOutline(warp, outline, { between: EYES_BETWEEN, y: EYE_Y }, landmarks), eyeCentres: [landmarks.right_eye, landmarks.left_eye] });
+          painter.aim({ ...fitOutline(warp, outline, { between: EYES_BETWEEN, y: EYE_Y }, landmarks, photoHair ? (curveOf('photo')[0] - EYE_Y) / EYES_BETWEEN : undefined), eyeCentres: [landmarks.right_eye, landmarks.left_eye] });
           mouthFromPhoto(landmarks, lips);
         }
       } catch { photo = points = fit = null; } // unusable landmarks: stay with the shipped face
@@ -726,7 +745,7 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
   applySpec(spec);
 
   return {
-    root, joints, rest, kind: 'male', poses: THINK, applySpec, setPhotoFace, setExpression,
+    root, joints, rest, kind: 'male', poses: THINK, applySpec, setPhotoFace, setPhotoHair, setExpression,
     setPhotoMatch(v) { if (photo) { photo.match = v; repaint(); } },
     setPhotoCast(gains) { if (photo) { photo.cast = gains; repaint(); } },
     bones: follow.bones, parts: { head, body, hair }, get hasPhoto() { return !!photo; },

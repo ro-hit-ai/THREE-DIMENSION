@@ -121,6 +121,8 @@ export function createAvatar(rig = buildRig()) {
     kind: rig.kind ?? (rig.applySpec ? 'styled' : 'mannequin'),
     applySpec(spec) { rig.applySpec?.(spec); },
     /** Per-channel linear gains (the colour cast correction at the chosen share) for the photo's face and eyes; null = none. */
+    /** The hair measured in the photo (measurements.hair) for hair style 'photo'; null: none. */
+    setPhotoHair(m) { rig.setPhotoHair?.(m); },
     setPhotoCast(gains) { rig.setPhotoCast?.(gains); },
     setPhotoFace(opts) { rig.setPhotoFace?.(opts); },
     setPhotoMatch(strength) { rig.setPhotoMatch?.(strength); },

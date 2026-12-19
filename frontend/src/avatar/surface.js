@@ -63,7 +63,7 @@ export const HAIR_LIGHT = /* glsl */`
       vec3 t1 = normalize(T + nonPerturbedNormal * (-0.06 + 0.1 * hairRandom)), t2 = normalize(T + nonPerturbedNormal * (0.1 + 0.16 * hairRandom));
       float d1 = dot(t1, H), d2 = dot(t2, H);
       float s1 = pow(sqrt(max(0.0, 1.0 - d1 * d1)), 130.0), s2 = pow(sqrt(max(0.0, 1.0 - d2 * d2)), 26.0);
-      reflectedLight.directSpecular += directionalLights[i].color * lit * hairOpen * (0.05 * s1 + 0.6 * s2 * (diffuseColor.rgb + 0.01));
+      reflectedLight.directSpecular += directionalLights[i].color * lit * hairOpen * (0.025 * s1 + 0.6 * s2 * (diffuseColor.rgb + 0.004));
     }
   }
   #endif`;

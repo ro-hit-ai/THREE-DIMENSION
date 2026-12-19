@@ -52,7 +52,7 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
     if (key === 'skin_tone') controls.append($('#skin-note'));
   }
   const select = document.createElement('select');
-  const HAIR_LABELS = { wavy: 'Medium wavy', quiff: 'Swept up', swept: 'Swept back', cropped: 'Cropped, receding' };
+  const HAIR_LABELS = { wavy: 'Medium wavy', quiff: 'Swept up', swept: 'Swept back', cropped: 'Cropped, receding', photo: 'From the photo' };
   for (const s of HAIR_STYLES) select.add(new Option(HAIR_LABELS[s] ?? s[0].toUpperCase() + s.slice(1), s));
   inputs.hair_style = select;
   row('Hair style', select);
@@ -97,7 +97,7 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
     onInput(spec); onCommit(spec);
   });
 
-  let kindNow = 'male', castOn = false;
+  let kindNow = 'male', castOn = false, hairMeasured = false;
   function setKind(kind) {
     kindNow = kind;
     for (const [k, b] of Object.entries(kindButtons)) b.setAttribute('aria-pressed', String(k === kind));
@@ -106,7 +106,7 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
       el.closest('label').hidden = kind === 'male' && el.disabled; // nothing to show for what this body cannot change
     }
     // hair and facial hair choices: the realistic body has fewer styles; the stylised one has no facial hair
-    for (const o of select.options) o.hidden = o.disabled = kind === 'male' && !MALE_HAIR_STYLES.includes(o.value);
+    for (const o of select.options) o.hidden = o.disabled = o.value === 'photo' ? !(kind === 'male' && hairMeasured) && select.value !== 'photo' : kind === 'male' && !MALE_HAIR_STYLES.includes(o.value);
     if (kind === 'male' && !MALE_HAIR_STYLES.includes(select.value)) { select.value = 'short'; spec = read(); write(spec); onInput(spec); }
     for (const [i, k] of FINE_TUNE.entries()) {
       const label = fineLabels[i];
@@ -152,6 +152,8 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
     setNotes(list) { notes.replaceChildren(...list.map((t) => Object.assign(document.createElement('li'), { textContent: t }))); },
     /** The raw numbers behind the proportions (from the backend), shown small for debugging. */
     setMeasurements(m) {
+      hairMeasured = m?.hair?.kind === 'hair';
+      for (const o of select.options) if (o.value === 'photo') o.hidden = o.disabled = !(kindNow === 'male' && hairMeasured) && select.value !== 'photo';
       measure.hidden = !m || !Object.keys(m).length;
       if (measure.hidden) return;
       measure.textContent = `Measured: face width/height ${m.face_ratio_raw} (from landmarks; the detector box alone gave ${m.box_ratio}), `

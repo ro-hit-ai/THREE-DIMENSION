@@ -350,6 +350,7 @@ export function buildStyledRig(initialSpec = DEFAULT_SPEC) {
   let currentHalfWidth = null;
   function applySpec(input) {
     const spec = normalizeSpec(input);
+    if (spec.hair_style === 'photo') spec.hair_style = 'short'; // this body has no hair made from measurements
     const c = specToColors(spec);
     const p = specToProportions(spec);
     m.skin.color.set(c.skin);

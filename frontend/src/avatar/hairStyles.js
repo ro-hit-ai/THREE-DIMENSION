@@ -10,7 +10,7 @@ export const HEAD_TOP = { c: [0, 1.7, 0.025], r: [0.084, 0.111, 0.109] };
 /** The fuzz of a style (hairFuzz.js), or null. Lengths in metres. */
 export const fuzzOf = (style) => (STYLES[style]?.fuzz ? { higher: 0, width: 1, ...STYLES[style].fuzz } : null);
 /** Only fuzz, no strands on top. */
-export const fuzzOnly = (style) => style === 'cropped';
+export const fuzzOnly = (style) => style === 'cropped' || !!STYLES[style]?.only;
 export const skullOf = (style) => STYLES[style]?.skull ?? SKULL;
 
 // a small seeded random generator (mulberry32), so hair never changes between runs
@@ -87,7 +87,94 @@ export const hairRise = (style, d) => {
   const c = STYLES[style] ?? {}, x = Math.abs(d[0]);
   return (c.sideRise ?? 0) * smooth(0.45, 0.95, x) + (c.recede ?? 0) * smooth(0.25, 0.5, x) * (1 - smooth(0.7, 0.95, x)) * smooth(0.1, 0.5, d[2]); // recede: the corners of the forehead
 };
+/** Metres per eye distance on the model, and the height of its eyes. */
+const EYE = 0.065, EYE_Y = 1.6845;
+// What the outline of a head without hair gives in hair.py: half its width 1.25 and 0.7 eye distances above the eyes
+// (checked against close-cropped heads). Everything further out is hair.
+const BARE = { volume: 0.9, side: 1.1 };
+/** Where the curve of the photo's hairline counts: from this depth (metres) to the front. Behind it the sides have the style's own line. */
+const CURVE = { from: 0.035, to: 0.07 };
+
+/**
+ * A hair style from the hair measured in the photo (backend app/hair.py; unit there: eye distances).
+ * The hairline follows the measured curve; length and stand follow how far the hair's outline is from the head; thin or faded hair gets a softer edge.
+ */
+export function planPhotoHair(m) {
+  const num = (v, d) => (Number.isFinite(v) ? v : d), lim = (v, a, b) => Math.max(a, Math.min(b, v));
+  const raw = (Array.isArray(m?.line) ? m.line : []).map((v) => num(v, 1.08)), line = raw.length === 4 ? raw : [1.08, 1.06, 1.0, 0.8];
+  const middle = lim(line[0], 0.88, 1.2);
+  const curve = line.map((v) => EYE_Y + EYE * lim(middle + (v - line[0]), 0.45, 1.25));
+  const corner = num(m?.volume, 1.0), beside = num(m?.side, 1.14);
+  const thick = lim((corner - BARE.volume) * EYE, 0.002, 0.04), sides = lim((beside - BARE.side) * EYE, 0.002, 0.005); // metres
+  const soft = lim(num(m?.soft, 0.12) * EYE * 1.5, 0.006, 0.028), streaks = lim((num(m?.light, 10) - 13) / 60, 0, 0.12);
+  const base = { skull: HEAD_TOP, start: 1.01, capGrow: 1.015, offset: 1.03, waveLength: 0.05, curve, streaks };
+  const sideRise = lim(EYE_Y - EYE * num(m?.low, -0.4) - 1.69, -0.004, 0.016); // how far down the sides the hair reaches
+  if (thick < 0.0052) { // close-cut: every hair stands by itself, and the skin shows between them
+    const top = Math.max(0.0035, 1.5 * thick);
+    return { ...base, only: true, strands: 1, segments: 2, width: 0.003, length: () => 0.004, lift: 0.1, gravity: 0.1, wave: 0, comb: () => [0, 0, 1],
+      fuzz: { top, sides: Math.min(sides, 0.6 * top), front: 0, recede: 0, sideRise, soft, comb: [0, -0.15, 0.5], full: 0.8 } };
+  }
+  const back = line[3] - line[0] > -0.2, fringe = line[0] < 0.85; // corners as high as the middle: combed back; hair low on the forehead: combed forward
+  const fuzz = { top: 0.0065, sides, front: 0, recede: 0, sideRise, soft, comb: fringe ? [0, 0.1, 0.4] : back ? [0, -0.1, -0.9] : [0, 0.2, -0.8] };
+  const long = thick / 0.017; // 1: hair that stands 1.7 cm off the corners of the head
+  // full hair lies in tufts: neighbours lean the same way, the next tuft another
+  const tuft = (d) => Math.sin(13 * d[0] + 5 * Math.sin(6 * d[2])) * Math.cos(11 * d[2] - 7 * d[0]), loose = Math.min(1, long);
+  return { ...base, fuzz, tint: 0.6, strands: 9000, segments: 8, width: 0.0042, fade: 0.005, crown: 0.05, sideRise: Math.min(0.03, sideRise + 0.014), wave: 0.15 + 0.35 * loose, tuft,
+    // how far the hair stands off the head in a direction: as measured at the upper corners, thin at the sides, less at the back
+    stand: (d) => (sides + (0.85 * thick - sides) * smooth(0.2, 0.6, d[1])) * (1 - 0.55 * smooth(0.2, 0.9, -d[2])),
+    length: (t) => (0.026 + 0.018 * t.top) * (0.7 + 0.4 * loose) * (0.75 + 0.5 * t.rand),
+    comb: fringe ? (t, d) => [0.6 * tuft(d) + 0.4 * d[0], -0.1, 0.9]
+      : back ? (t, d) => [0.3 * tuft(d) + 0.2 * d[0], 0.1, -0.95]
+        : (t, d) => [0.75 * tuft(d) + 0.5 * d[0], 0.1, -0.7] };
+}
+/** Sets what style 'photo' looks like. */
+export function setPhotoStyle(m) { STYLES.photo = planPhotoHair(m); }
+setPhotoStyle(null);
+/** Height of the hairline at the front for |x| metres from the middle, or null; its heights at 0, 1/4, 1/2 and 3/4 eye distance are `curve`. */
+export const curveOf = (style) => STYLES[style]?.curve ?? null;
+export const CURVE_GLSL = /* glsl */`
+  uniform vec4 fuzzCurve; // x = 0: the style's own hairline
+  float curved(float line, vec3 p) {
+    if (fuzzCurve.x <= 0.0) return line;
+    float a = abs(p.x) / ${(EYE / 4).toFixed(5)};
+    float y = mix(mix(fuzzCurve.x, fuzzCurve.y, smoothstep(0.0, 1.0, a)), mix(fuzzCurve.z, fuzzCurve.w, clamp(a - 2.0, 0.0, 1.4)), smoothstep(1.0, 2.0, a));
+    return mix(line, y, smoothstep(${CURVE.from}, ${CURVE.to}, p.z));
+  }`;
+/** The hairline of a style for a direction, with everything that raises it: the same as the shader's. */
+export function lineOf(style, d) {
+  const own = hairlineY(d) + hairHigher(style) + hairRise(style, d), curve = curveOf(style);
+  if (!curve) return own;
+  const { c, r } = skullOf(style), x = Math.abs(c[0] + d[0] * r[0]), z = c[2] + d[2] * r[2], a = x / (EYE / 4);
+  const mix = (p, q, t) => p + (q - p) * t;
+  const y = mix(mix(curve[0], curve[1], smooth(0, 1, a)), mix(curve[2], curve[3], Math.max(0, Math.min(1.4, a - 2))), smooth(1, 2, a));
+  return mix(own, y, smooth(CURVE.from, CURVE.to, z));
+}
 export const PROCEDURAL_STYLES = Object.keys(STYLES);
+
+/**
+ * One strand of hair with a given thickness (stand): it rises from the scalp to its own height in the hair and then lies along the head,
+ * so the outline of the hair is the measured one whatever the length and combing. `height` 0..1: at the bottom or on top of the hair.
+ */
+function lyingStrand(style, d, rand) {
+  const cfg = STYLES[style], { c, r } = skullOf(style), n = cfg.segments;
+  const top = smooth(0.15, 0.85, d[1]), front = smooth(0.1, 0.8, d[2]) * smooth(0.0, 0.5, d[1] + 0.2);
+  const t = { top, front, rand: rand() }, h = cfg.length(t) / n, height = Math.sqrt(rand()), phase = rand() * 6.283;
+  const normalOf = (u) => norm([u[0] / r[0], u[1] / r[1], u[2] / r[2]]);
+  const behind = smooth(-0.1, 0.55, -d[2]), low = (1 - smooth(0.15, 0.45, d[1])) * (1 - smooth(0.1, 0.5, d[2])), down = Math.max(behind, low); // at the back and the sides hair falls down, at the temples it goes back
+  const way = cfg.comb(t, d, 1).map((v, i) => v * (1 - 0.8 * down) + [0, -0.9, -0.3][i] * down);
+  const lock = 0.85 + 0.3 * cfg.tuft([d[0] * 0.8, d[1], d[2] * 0.8]); // some tufts stand higher than others
+  let u = d;
+  const pts = [];
+  for (let i = 0; i <= n; i++) {
+    const s = i / n, up = normalOf(u), stand = 0.001 + cfg.stand(u) * height * lock * smooth(-0.15, 0.4, s) * (1 + 0.25 * s * (t.rand - 0.5));
+    pts.push([0, 1, 2].map((k) => c[k] + u[k] * r[k] * 1.005 + up[k] * stand));
+    const across = cross(up, way), w = cfg.wave * Math.sin(phase * 0.25 + 5 * s + 4 * cfg.tuft(d));
+    const go = [0, 1, 2].map((k) => way[k] + across[k] * w), off = go[0] * up[0] + go[1] * up[1] + go[2] * up[2];
+    const along = norm(go.map((v, k) => v - up[k] * off));
+    u = norm([0, 1, 2].map((k) => u[k] + (along[k] * h) / r[k]));
+  }
+  return { pts, height };
+}
 
 /** One strand from a scalp point in direction d: starts along the comb direction, falls with gravity, stays outside the skull. */
 function strand(style, d, rand) {
@@ -136,11 +223,11 @@ export function buildHair(style, { seed = 7 } = {}) {
     const az = rand() * Math.PI * 2, y = rand() * 1.1 - 0.12; // y: -0.12 (nape/ear height) to 0.98 (crown)
     const rad = Math.sqrt(Math.max(0, 1 - y * y)), d = [Math.sin(az) * rad, y, Math.cos(az) * rad];
     const sk = skullOf(style), worldY = sk.c[1] + d[1] * sk.r[1];
-    if (worldY < hairlineY(d) + (cfg.higher ?? 0) + hairRise(style, d) + (cfg.fade ?? 0) * rand()) continue; // fade: fewer strands just above the hairline, so it is not a hard edge
+    if (worldY < lineOf(style, d) + (cfg.fade ?? 0) * rand()) continue; // fade: fewer strands just above the hairline, so it is not a hard edge
     if (!cfg.skull && cfg.higher && Math.abs(d[0]) > 0.6 && d[2] > 0.1 && d[1] < 0.5) continue; // no flaps at the temples
     if (cfg.crown && d[1] < cfg.crown + 0.4 * rand()) continue;
-    const pts = strand(style, d, rand);
-    const base = (0.72 + 0.4 * rand()) * (cfg.streaks && rand() < cfg.streaks ? 2.4 : 1), n = pts.length;
+    const lying = cfg.stand ? lyingStrand(style, d, rand) : null, pts = lying ? lying.pts : strand(style, d, rand);
+    const base = (lying ? (0.45 + 0.75 * lying.height ** 2) * (0.8 + 0.3 * rand()) * (1 + 0.25 * cfg.tuft(d)) : 0.72 + 0.4 * rand()) * (cfg.streaks && rand() < cfg.streaks ? 2.4 : 1), n = pts.length;
     const normalAt = (p) => norm([(p[0] - sk.c[0]) / sk.r[0] ** 2, (p[1] - sk.c[1]) / sk.r[1] ** 2, (p[2] - sk.c[2]) / sk.r[2] ** 2]);
     const first = pos.length / 3, id = rand();
     for (let i = 0; i < n; i++) {

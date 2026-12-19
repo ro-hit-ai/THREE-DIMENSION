@@ -134,3 +134,16 @@ A photo with one strong lamp in front has skin that falls into deep shade at the
 Cost with the beard: 10 to 14 ms a frame in headless Chrome, same machine and size as above.
 
 Limits: a photo lit from one side keeps its darker side; the shape of the beard at the sides is a typical one, not the person's; the head keeps the shipped head's facets on a bald outline; ears and neck can be a little lighter than in the photo.
+
+## Hair from the photo (2026-12-19)
+
+Hair style `photo` ("From the photo" in the menu) is chosen by itself when the hair can be read. It is built from measurements, not from a list of cuts.
+
+- **Reading it** (`backend/app/hair.py`). Two cuts with OpenCV's grabCut, no model: the person from the wall, then the hair from the skin. Measured in eye distances: the height of the hairline at four places, how far the hair stands off the head at the upper corners and the sides, how far down the sides it reaches, how gradual the hairline is, and its colour (from all of the hair, not one patch). About 0.3 s a photo. It travels in `measurements.hair`.
+- **Nothing is guessed.** A top of the head with the colour of skin gives `bald`. When the top of the head is not in the photo or the hair cannot be told from the skin, the avatar gets the plain short cut and a note says so.
+- **Building it** (`planPhotoHair` in `hairStyles.js`). Close-cut hair is fuzz only, with skin showing at a gradual hairline. Fuller hair is strands that rise to the measured thickness and then lie along the head, in tufts. The forehead of the photo is fitted to the same hairline.
+- The other styles can still be picked by hand. API schema 5.
+
+Checked on four photos of different cuts (cropped, combed back, two full). A bald head was only tested with drawn heads.
+
+Limits: a front photo does not show the back, so that is a guess from the front; curls are drawn as loose waves; long hair ends at the ears; hair of the same colour as the wall can be read wrongly; the two sides are drawn alike, so a side parting is lost; how the hair is combed is guessed from the hairline.

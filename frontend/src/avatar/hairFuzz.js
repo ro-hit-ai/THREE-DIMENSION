@@ -2,7 +2,7 @@
 // where a hair passes through. It grows on the head's own surface (it shares the head's vertices, bones and shape changes), so it can neither
 // float nor overhang, and its edge is single hairs instead of a cut-out. Built in code, one draw call.
 import * as THREE from 'three';
-import { HEAD_TOP, fuzzOf, hairHigher } from './hairStyles.js';
+import { CURVE_GLSL, HEAD_TOP, curveOf, fuzzOf, hairHigher } from './hairStyles.js';
 import { HAIR_LIGHT } from './surface.js';
 
 export const LAYERS = 18;
@@ -62,13 +62,14 @@ const HAIRLINE_GLSL = /* glsl */`
     float line = 1.69 + 0.067 * pow(front, 1.3) - 0.06 * back * smoothstep(0.3, 1.0, back) + fuzzLine.x + fuzzLine.y * smoothstep(0.45, 0.95, x)
       + 0.032 * smoothstep(0.03, 0.08, p.z) * smoothstep(0.5, 0.85, x) // in front of the ear the hairline climbs steeply to the corner of the forehead
       + fuzzLine.z * smoothstep(0.25, 0.5, x) * (1.0 - smoothstep(0.7, 0.95, x)) * smoothstep(0.1, 0.5, d.z);
+    line = curved(line, p); // the hairline of the person in the photo
     // a hairline is never a ruled line
     line += 0.0012 * sin(p.x * 140.0 + 2.5 * sin(p.x * 61.0 + p.z * 90.0)) + 0.0007 * sin(p.x * 530.0 + p.z * 390.0);
     return p.y - line;
   }`;
 
 export function buildFuzz(head, style) {
-  const beard = style === 'beard', PLACE = beard ? BEARD_GLSL + BEARD_PLACE : HAIRLINE_GLSL;
+  const beard = style === 'beard', PLACE = beard ? BEARD_GLSL + BEARD_PLACE : CURVE_GLSL + HAIRLINE_GLSL;
   const src = head.geometry, geo = new THREE.InstancedBufferGeometry();
   for (const n of ['position', 'normal', 'skinIndex', 'skinWeight']) geo.setAttribute(n, src.attributes[n]);
   geo.morphAttributes = src.morphAttributes; geo.morphTargetsRelative = src.morphTargetsRelative;
@@ -80,6 +81,7 @@ export function buildFuzz(head, style) {
   const uniforms = {
     fuzzLine: { value: new THREE.Vector4((beard ? 0 : hairHigher(style)) + f.higher, f.sideRise, f.recede, f.soft) },
     fuzzLength: { value: new THREE.Vector4(f.sides, f.top, f.front, f.width) },
+    fuzzCurve: { value: new THREE.Vector4(...(curveOf(style) ?? [0, 0, 0, 0])) },
     fuzzComb: { value: new THREE.Vector3(...f.comb) },
     fuzzGrey: { value: f.grey ?? 0 }, fuzzFull: { value: f.full ?? 1 },
   };

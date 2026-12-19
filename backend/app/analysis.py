@@ -16,6 +16,7 @@ import cv2
 import numpy as np
 
 from .faces import Face
+from .hair import measure_hair
 
 
 class AnalysisError(ValueError):
@@ -528,11 +529,14 @@ def analyze_face(image: np.ndarray, face: Face) -> Analysis:
     jaw, jaw_info = measure_jaw(window, raw_skin_lab)
     facial_hair, hair_info = detect_facial_hair(window, to_window, face, raw_skin_lab)
 
-    # --- hair: a patch above the forehead ---
+    # --- hair: its shape from the outline, its colour from all of it; when that cannot be read, a patch above the forehead gives the colour ---
     hair_hex = None
+    hair = measure_hair(image, re, le)
     hc = mid + up * 1.5 * e
     px, inside = _patch(image, hc[0], hc[1], 0.25 * e)
-    if inside < 0.7 or len(px) < 25:
+    if hair and hair["kind"] == "hair":
+        hair_hex = lab_to_hex(np.array(hair["color"], np.float32))
+    elif inside < 0.7 or len(px) < 25:
         notes.append("There is no room above the head to read the hair colour. Pick it yourself.")
     else:
         hair_lab, busy = _trimmed_median_lab(px, 10, 90)
@@ -565,6 +569,7 @@ def analyze_face(image: np.ndarray, face: Face) -> Analysis:
         "head_height_px": round(height, 1), "box_width_px": round(bw, 1), "box_height_px": round(bh, 1),
         "skin_before_exposure": lab_to_hex(raw_skin_lab), "exposure_gain": round(gain, 2), "skin_before_cast": lab_to_hex(skin_before_cast),
         "cast_gains": None if cast is None else [round(float(v), 4) for v in cast], **{f"cast_{k}": v for k, v in cast_info.items()}, **exposure, **jaw_info, **hair_info,
+        "hair": hair,
     }
     return Analysis(
         skin_hex=lab_to_hex(skin_lab),

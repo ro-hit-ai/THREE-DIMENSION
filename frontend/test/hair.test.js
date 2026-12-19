@@ -82,3 +82,54 @@ test('cropped: close-cut on the measured head top, receding at the corners of th
   const corner = hairRise('cropped', [0.45, 0.3, 0.84]), middle = hairRise('cropped', [0, 0.3, 0.95]);
   assert.ok(corner > middle + 0.02);
 });
+
+// the hair measured in a photo (backend app/hair.py); made-up numbers
+const FULL = { line: [1.1, 1.1, 1.0, 0.85], top: 1.82, volume: 1.15, side: 1.14, low: -0.5, soft: 0.08, light: 15 };
+const CLOSE = { line: [1.2, 1.17, 1.03, 0.72], top: 1.84, volume: 0.94, side: 1.16, low: -0.6, soft: 0.26, light: 12 };
+/** How far the points of a style stand off the head, in metres, at the upper corners of the head. */
+function standing(h, HEAD_TOP) {
+  const out = [], { c, r } = HEAD_TOP;
+  for (let i = 0; i < h.positions.length; i += 3) {
+    const q = [0, 1, 2].map((k) => (h.positions[i + k] - c[k]) / r[k]), m = Math.hypot(...q);
+    if (Math.abs(q[0] / m) > 0.5 && q[1] / m > 0.5) out.push((m - 1) * 0.1);
+  }
+  return out.sort((a, b) => a - b)[Math.floor(out.length * 0.95)];
+}
+
+test('hair from the photo: fuller hair in the photo stands further off the head, close-cut hair is fuzz only', async () => {
+  const { HEAD_TOP, buildHair, fuzzOf, fuzzOnly, setPhotoStyle } = await import('../src/avatar/hairStyles.js');
+  const at = (volume) => { setPhotoStyle({ ...FULL, volume }); return standing(buildHair('photo'), HEAD_TOP); };
+  const flat = at(1.0), full = at(1.15);
+  assert.ok(full > flat + 0.004, `${full} against ${flat}`);
+  assert.ok(full < 0.03, 'a haircut, not a hedgehog');
+  assert.equal(fuzzOnly('photo'), false);
+  setPhotoStyle(CLOSE);
+  assert.equal(fuzzOnly('photo'), true);
+  assert.ok(fuzzOf('photo').top < 0.01 && fuzzOf('photo').soft > 0.02, 'short, with a gradual hairline');
+  setPhotoStyle(null);
+});
+
+test('hair from the photo: the hairline follows the measured one, and no strand starts on the forehead', async () => {
+  const { HEAD_TOP, buildHair, curveOf, lineOf, setPhotoStyle } = await import('../src/avatar/hairStyles.js');
+  setPhotoStyle(CLOSE);
+  const curve = curveOf('photo');
+  assert.ok(Math.abs((curve[0] - curve[3]) / 0.065 - 0.48) < 0.01, 'the corners are as much lower as measured');
+  const high = curve[0];
+  setPhotoStyle(FULL);
+  assert.ok(Math.abs((high - curveOf('photo')[0]) / 0.065 - 0.1) < 0.01);
+  assert.ok(Math.abs(lineOf('photo', [0, 0.5, 0.866]) - curveOf('photo')[0]) < 1e-6);
+  assert.equal(curveOf('short'), null, 'the other styles keep their own');
+  const h = buildHair('photo'), per = h.positions.length / h.strands;
+  for (let i = 0; i < h.positions.length; i += per) if (Math.abs(h.positions[i]) < 0.015 && h.positions[i + 2] > HEAD_TOP.c[2] + 0.08) assert.ok(h.positions[i + 1] > curveOf('photo')[0] - 0.012);
+  assert.ok(h.positions.every(Number.isFinite));
+  setPhotoStyle(null);
+});
+
+test('hair from the photo: missing or odd numbers still give hair', async () => {
+  const { buildHair, setPhotoStyle } = await import('../src/avatar/hairStyles.js');
+  for (const m of [null, {}, { line: [null, 1, 1, 1], volume: null }, { line: 'x', volume: 99, side: -5, soft: NaN }]) {
+    setPhotoStyle(m);
+    assert.ok(buildHair('photo').positions.every(Number.isFinite));
+  }
+  setPhotoStyle(null);
+});

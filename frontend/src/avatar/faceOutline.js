@@ -129,13 +129,14 @@ export const AVERAGE_OUTLINE = { left: modelHalfWidth, right: modelHalfWidth, ha
  * @param warp (x, y) metres -> picture fractions
  * @param eyes { between, y } of the model in metres
  * @returns { look(x, y) -> [u, v, edge], top }: edge is 1 on the outline of the face; top = how far up the photo's forehead reaches
+ * @param goalLine where the avatar's hair starts, in eye distances above the eyes
  */
-export function fitOutline(warp, outline, eyes, landmarks) {
+export function fitOutline(warp, outline, eyes, landmarks, goalLine = MODEL_HAIRLINE) {
   const { right_eye: re, left_eye: le } = landmarks, e = Math.hypot(le[0] - re[0], le[1] - re[1]);
   const midU = (re[0] + le[0]) / 2, midV = (re[1] + le[1]) / 2;
   // forehead: stretched up to the model's hairline, but a low fringe is not drawn out into streaks
-  const room = Math.max(0.05, outline.hairline - 0.06 - BROW_TOP), want = room / (MODEL_HAIRLINE - BROW_TOP);
-  const squeeze = Math.max(0.5, Math.min(1.1, want)), top = Math.min(MODEL_HAIRLINE, BROW_TOP + room / squeeze);
+  const room = Math.max(0.05, outline.hairline - 0.06 - BROW_TOP), want = room / (goalLine - BROW_TOP);
+  const squeeze = Math.max(0.5, Math.min(1.1, want)), top = Math.min(goalLine, BROW_TOP + room / squeeze);
   const browY = eyes.y + BROW_TOP * eyes.between;
   const base = (x, y) => {
     if (y <= browY) return warp(x, y);

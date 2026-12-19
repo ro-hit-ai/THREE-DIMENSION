@@ -13,8 +13,8 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from .analysis import Analysis
 from .ovals import FaceOval
 
-HAIR_STYLES = ("short", "buzz", "long", "bun", "bald", "wavy", "quiff", "swept", "cropped")
-HairStyle = Literal["short", "buzz", "long", "bun", "bald", "wavy", "quiff", "swept", "cropped"]
+HAIR_STYLES = ("short", "buzz", "long", "bun", "bald", "wavy", "quiff", "swept", "cropped", "photo")  # photo: built from measurements["hair"] (hair.py)
+HairStyle = Literal["short", "buzz", "long", "bun", "bald", "wavy", "quiff", "swept", "cropped", "photo"]
 FacialHair = Literal["none", "stubble", "moustache", "beard"]
 
 _HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
@@ -68,7 +68,7 @@ def _clamp(name: str, value: float) -> float:
 
 def spec_from_analysis(a: Analysis, oval: FaceOval | None = None) -> tuple[AvatarSpec, list[str]]:
     """Build a spec from a photo analysis. Values are clamped into range; unknown things keep their defaults
-    (hair style, build, height and clothes cannot be read from a face photo)."""
+    (build, height and clothes cannot be read from a face photo)."""
     notes = list(a.notes)
     fields = {
         "skin_tone": a.skin_hex,
@@ -79,6 +79,13 @@ def spec_from_analysis(a: Analysis, oval: FaceOval | None = None) -> tuple[Avata
     if a.jaw_width is not None:
         fields["jaw_width"] = _clamp("jaw_width", a.jaw_width)
     fields["facial_hair"] = a.facial_hair
+    hair = a.measurements.get("hair")
+    if hair:
+        fields["hair_style"] = "bald" if hair["kind"] == "bald" else "photo"
+        if (hair.get("low") or 0) > 0.9:
+            notes.append("Your hair looks longer than the realistic body can show, so it ends at the ears.")
+    else:
+        notes.append("The hair could not be read in this photo, so a short cut is shown. Pick a style yourself.")
     if a.hair_hex:
         fields["hair_color"] = a.hair_hex
     if oval is not None:
