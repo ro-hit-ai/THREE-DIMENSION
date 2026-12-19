@@ -175,3 +175,14 @@ Limits: the inner shape of the ears is the shipped head's, not the person's; bot
 Checked on four photos: two combed up (drawn so), one wavy and one cropped (both left as they were).
 
 Limits: the single locks are not those of the photo, only their direction; how far the front stands out is not visible from the front, so its height is a typical one; loose strands at the side of the head are not drawn.
+
+## Glasses (2026-12-19)
+
+- **Found and measured** (`backend/app/glasses.py`, `measurements.glasses`). A frame is a thin dark line that closes around each eye, crosses the bare cheek and joins over the nose. Rims (48 points each), thickness, bridge and colour are read with OpenCV, no model, about 0.15 s.
+- **Taken off the face.** The face texture is made without the frame: it is painted over from the skin beside it, brows and eyes left alone.
+- **Worn as an object** (`frontend/src/avatar/glasses.js`). A frame with depth, curved to the face, lenses, and arms that clear the sides of the head and end behind the ears. Both rims get the average shape of the two. It sits on the head bone and comes and goes with the photo face.
+- API schema 8.
+
+Checked on four photos: the one with glasses was measured all the way round, the three without were not touched (the rim below the eye: 100 % covered against at most 54 %).
+
+Limits: only dark full frames. Rimless, half-rim, pale or transparent frames and sunglasses are not found and stay painted on the face as before. What the lenses reflected or distorted in the photo (a blue reflection on an eye) stays on the face. The arms are plain: no front photo shows them.

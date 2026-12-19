@@ -86,7 +86,7 @@ This is a stylised avatar with a photo painted on it, not a scan of a person.
   and the owner's own checks. Anything not stated here as checked has not been checked, including other browsers and other computers.
 - **Depth is guessed.** A front photo says nothing about depth, so depth is the model's own.
 - **Front view works best.** Seen from 3/4 or from the side, the painted photo stretches. The dark streak at the temple in 3/4 and side views (brow tail and eye corner dragged by the turning head) is
-  lifted to skin colour near the edge of the face, at the cost of detail there. Glasses smear in 3/4 views.
+  lifted to skin colour near the edge of the face, at the cost of detail there. Dark full-frame glasses are rebuilt in 3D; rimless, half-rim and pale ones smear in 3/4 views.
 - **The photo decides the quality.** The best photo is sharp, evenly lit, frontal, with a neutral mouth, no glasses and the hair off the forehead. A **soft photo gives soft skin**
   (the app warns, it never blocks). A long or light fringe over the forehead can leave marks. The colour-cast correction only works when the whites of the eyes can be read, which
   is often not the case.

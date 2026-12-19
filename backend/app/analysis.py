@@ -17,6 +17,7 @@ import numpy as np
 
 from .faces import Face
 from .ears import measure_ears
+from .glasses import measure_glasses
 from .hair import cut_out, measure_hair
 
 
@@ -574,7 +575,7 @@ def analyze_face(image: np.ndarray, face: Face) -> Analysis:
         "skin_in_photo": lab_to_hex(skin_in_photo),  # the skin tone as the photo shows it: what the photo on the face is compared with
         "skin_before_exposure": lab_to_hex(raw_skin_lab), "exposure_gain": round(gain, 2), "skin_before_cast": lab_to_hex(skin_before_cast),
         "cast_gains": None if cast is None else [round(float(v), 4) for v in cast], **{f"cast_{k}": v for k, v in cast_info.items()}, **exposure, **jaw_info, **hair_info,
-        "hair": hair, "ears": ears,
+        "hair": hair, "ears": ears, "glasses": measure_glasses(image, re, le),
     }
     return Analysis(
         skin_hex=lab_to_hex(skin_lab),

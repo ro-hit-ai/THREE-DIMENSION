@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 import cv2
 import numpy as np
 
+from .glasses import measure_glasses, remove_glasses
 from .faces import Face
 
 SIDE_FACTOR = 2.9  # crop side / distance between the eyes (a face is about 2.3 eye distances wide)
@@ -180,6 +181,11 @@ def build_face_texture(image: np.ndarray, face: Face, size: int | None = None, m
     interp = cv2.INTER_AREA if side > size else cv2.INTER_CUBIC
     colour = cv2.resize(colour, (size, size), interpolation=interp)
     valid = cv2.resize(valid, (size, size), interpolation=cv2.INTER_LINEAR).astype(np.float32) / 255.0
+
+    glasses = measure_glasses(image, lm["right_eye"], lm["left_eye"])
+    if glasses:  # the avatar wears them as an object (frontend glasses.js), so they must not be painted on the face as well
+        k = size / side
+        colour = remove_glasses(colour, glasses, lambda p: ((mid[0] + p[0] * eye_dist - left) * k - 0.5, (mid[1] + p[1] * eye_dist - top) * k - 0.5), eye_dist * k)
 
     feather = feather_alpha(size)
     alpha = np.clip(valid * feather, 0, 1)

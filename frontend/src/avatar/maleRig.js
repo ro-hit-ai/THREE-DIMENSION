@@ -20,7 +20,8 @@ import { morphWeights } from './faceMorphs.js';
 import { BIPED, createRetarget, proxyJoints } from './retarget.js';
 import { DEFAULT_SPEC, SHAPE_REACH, normalizeSpec, shapeWeights } from './spec.js';
 import { LENGTH_REACH, addShapeMorphs } from './headShape.js';
-import { addFitMorph, chinRow, planEars, planFit, setFit } from './headFit.js';
+import { buildGlasses, planGlasses, sideFinder } from './glasses.js';
+import { addFitMorph, chinRow, earOffset, fitDeltas, planEars, planFit, setFit } from './headFit.js';
 import { fitAffineRobust, invertAffine, measureLips, placeLips } from './mouthMap.js';
 import { tintHex, validGains } from './colourCast.js';
 import { buildHair, buildScalp, curveOf, hairHigher, hairTint, capGrow, scalpDarkness, fuzzOf, fuzzOnly, setPhotoStyle, PROCEDURAL_STYLES } from './hairStyles.js';
@@ -604,6 +605,30 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
     }
     if (lastSpec.hair_style === 'photo') applyHair('photo');
   }
+  // ---- glasses: an object on the head, shaped like the frame in the photo ----
+  let glasses = null;
+  function wearGlasses(measured, ears) {
+    if (glasses) { glasses.removeFromParent(); for (const m of glasses.children) { m.geometry.dispose(); m.material.dispose(); } glasses = null; }
+    const plan = planGlasses(measured);
+    if (!plan) return;
+    const at = Float32Array.from(head.geometry.attributes.position.array), moved = fitDeltas(shippedHead, fit, ears);
+    for (let i = 0; i < at.length; i++) at[i] += moved[i];
+    const wide = fit ? Math.max(1, ...fit.scale.slice(0, 4)) : 1;
+    const sideAt = sideFinder(at, (y, z) => (z < 0.034 ? (y > 1.695 ? 0.084 : 0.0765) * wide : Infinity)); // not the ears
+    let noseZ = 0.136;
+    for (let i = 0; i < at.length; i += 3) if (Math.abs(at[i]) < 0.005 && Math.abs(at[i + 1] - plan.bridge.y) < 0.005) noseZ = Math.max(noseZ, at[i + 2]);
+    const made = buildGlasses(plan, { sideAt, noseZ: Math.min(noseZ, 0.148), ear: { y: 1.689 + (ears ? earOffset(ears, 0.08, 1.689, 0.01).dy : 0), z: 0.012 } });
+    const mesh = ({ position, index }, material) => {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3)); g.setIndex(index); g.computeVertexNormals();
+      const m = new THREE.Mesh(g, material); m.frustumCulled = false; return m;
+    };
+    const frame = mesh(made.frame, new THREE.MeshStandardMaterial({ color: plan.color, roughness: 0.38 }));
+    frame.castShadow = frame.receiveShadow = true;
+    const lenses = mesh(made.lenses, new THREE.MeshStandardMaterial({ color: '#dfe8ee', roughness: 0.08, transparent: true, opacity: 0.07, depthWrite: false, side: THREE.DoubleSide }));
+    glasses = new THREE.Group(); glasses.name = 'glasses'; glasses.matrixAutoUpdate = false; glasses.matrix.copy(toBone);
+    glasses.add(frame, lenses); bone.add(glasses);
+  }
   let beard = null;
   /** The sides of a full beard, as hair; the front is the photo's own beard or a painted one. */
   function applyBeard(on) {
@@ -716,6 +741,7 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
     const ears = points && planEars(opts.ears);
     setFit(head, fit, shippedHead, ears); setFit(hair, fit, shippedHair);
     position.needsUpdate = true;
+    wearGlasses(points ? opts.glasses : null, ears);
     applySpec(lastSpec); // the mouth morph is relative to what the photo fit already gave
   }
 
