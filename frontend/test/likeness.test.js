@@ -79,11 +79,11 @@ test('applying a spec sets the morph influences, widens the head and its hair, a
   assert.equal(influence(head, 'shape_length'), 0);
 });
 
-test('hair styles: short and bald use the shipped mesh, wavy and swept-up are built once and kept on the head bone', async () => {
+test('hair styles are built once and kept on the head bone; the shipped hair mesh is not shown', async () => {
   const r = await rig();
   const group = (n) => r.bones.head.children.find((c) => c.name === `hair-${n}`);
   r.applySpec({ ...DEFAULT_SPEC, hair_style: 'short' });
-  assert.equal(r.parts.hair.visible, true); assert.equal(group('wavy'), undefined);
+  assert.equal(r.parts.hair.visible, false); assert.equal(group('short').visible, true); assert.equal(group('wavy'), undefined);
   r.applySpec({ ...DEFAULT_SPEC, hair_style: 'wavy', hair_color: '#c8a050' });
   assert.equal(r.parts.hair.visible, false); assert.equal(group('wavy').visible, true);
   const first = group('wavy');

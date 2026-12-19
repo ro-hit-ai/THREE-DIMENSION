@@ -31,6 +31,15 @@ export function hairlineY(d) {
 // Each style: how many strands, how long they are, how much they stand off the scalp (lift), and which way they are combed
 // (comb(t, d, side) -> a direction in space; the strand starts along it and gravity bends it down the head).
 const STYLES = {
+  // short: the everyday cut. Faded sides, a textured top of 2 to 3 cm lying forward, its front edge lifted; tufts point a little every way
+  short: {
+    skull: HEAD_TOP, start: 1.01, capGrow: 1.015, recede: 0.008, fade: 0.008, sideRise: 0.06, width: 0.0042, crown: 0.3, tint: 0.8, // strands only on the top; sides and back are fuzz
+    fuzz: { top: 0.009, sides: 0.004, front: 0, recede: 0.008, sideRise: 0.016, soft: 0.01, comb: [0, 0.1, 0.4] },
+    strands: 6500, segments: 6, higher: 0.004,
+    length: (t) => 0.006 + (0.009 + 0.011 * t.rand) * t.top + 0.004 * t.front * t.top,
+    lift: 0.2, gravity: 0.14, wave: 0.006, waveLength: 0.04, offset: 1.03,
+    comb: (t, d, side) => (t.top > 0.3 ? [side * (0.4 * t.rand - 0.15), 0.1 + 0.35 * t.front, 0.8 - 0.3 * t.front] : [d[0] * 0.1, -0.5, -0.3]),
+  },
   // medium wavy: hangs to about ear height, parted so the front falls to the side, a wave across each strand
   wavy: {
     skull: HEAD_TOP, start: 1.01, capGrow: 1.015, width: 0.006,
@@ -90,8 +99,10 @@ function strand(style, d, rand) {
   const start = cfg.start ?? 1.004;
   let p = [c[0] + d[0] * r[0] * start, c[1] + d[1] * r[1] * start, c[2] + d[2] * r[2] * start];
   const side = (d[0] === 0 ? (rand() < 0.5 ? -1 : 1) : Math.sign(d[0])) * (rand() < 0.12 ? -1 : 1); // the part: front strands fall to either side
-  const comb = norm(cfg.comb(t, d, side));
-  let dir = norm(comb.map((v, i) => v * (1 - cfg.lift) + normal[i] * cfg.lift));
+  const behind = smooth(-0.1, 0.55, -d[2]), way = cfg.comb(t, d, side); // on the back of the head hair falls down along it, whichever way the top is combed
+  const comb = norm([way[0] * (1 - 0.6 * behind), way[1] * (1 - behind) - 0.9 * behind, way[2] * (1 - behind)]);
+  const lift = cfg.lift * (1 - 0.7 * behind);
+  let dir = norm(comb.map((v, i) => v * (1 - lift) + normal[i] * lift));
   const phase = rand() * 6.283, handed = rand() < 0.5 ? -1 : 1;
   const across = norm(cross(dir, normal).map((v) => v * handed));
   const pts = [p];
@@ -127,6 +138,7 @@ export function buildHair(style, { seed = 7 } = {}) {
     const sk = skullOf(style), worldY = sk.c[1] + d[1] * sk.r[1];
     if (worldY < hairlineY(d) + (cfg.higher ?? 0) + hairRise(style, d) + (cfg.fade ?? 0) * rand()) continue; // fade: fewer strands just above the hairline, so it is not a hard edge
     if (!cfg.skull && cfg.higher && Math.abs(d[0]) > 0.6 && d[2] > 0.1 && d[1] < 0.5) continue; // no flaps at the temples
+    if (cfg.crown && d[1] < cfg.crown + 0.4 * rand()) continue;
     const pts = strand(style, d, rand);
     const base = (0.72 + 0.4 * rand()) * (cfg.streaks && rand() < cfg.streaks ? 2.4 : 1), n = pts.length;
     const normalAt = (p) => norm([(p[0] - sk.c[0]) / sk.r[0] ** 2, (p[1] - sk.c[1]) / sk.r[1] ** 2, (p[2] - sk.c[2]) / sk.r[2] ** 2]);

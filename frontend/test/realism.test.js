@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createGaze } from '../src/avatar/faceAnim.js';
 import { LAYERS, buildFuzz, scalpIndex } from '../src/avatar/hairFuzz.js';
-import { PROCEDURAL_STYLES, buildHair, fuzzOf } from '../src/avatar/hairStyles.js';
+import { PROCEDURAL_STYLES, buildHair, fuzzOf, skullOf } from '../src/avatar/hairStyles.js';
 import { addFitMorph, setFit } from '../src/avatar/headFit.js';
 import { SOFT_HIGHLIGHTS, useSoftHighlights } from '../src/studio.js';
 
@@ -65,6 +65,17 @@ test('every built-in hair style has fuzz under it and gives the hair shader what
     assert.ok(h.normals.length === n && h.along.length === n && h.card.length === n, s);
     assert.ok(h.along.every(Number.isFinite) && h.normals.every(Number.isFinite), s);
   }
+});
+
+test('short hair: strands on the top only, close to the head, so nothing hangs or stands off at the back', () => {
+  const { positions: p, strands } = buildHair('short'), { c, r } = skullOf('short');
+  assert.ok(strands > 3000);
+  let far = 0, low = 9;
+  for (let i = 0; i < p.length; i += 3) {
+    far = Math.max(far, Math.hypot((p[i] - c[0]) / r[0], (p[i + 1] - c[1]) / r[1], (p[i + 2] - c[2]) / r[2]));
+    low = Math.min(low, p[i + 1]);
+  }
+  assert.ok(far < 1.3, `farthest ${far.toFixed(2)}`); assert.ok(low > 1.7, `lowest ${low.toFixed(3)}`);
 });
 
 test('the tone curve really replaces the empty one of this three.js version', () => {
