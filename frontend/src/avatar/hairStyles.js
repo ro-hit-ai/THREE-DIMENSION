@@ -92,6 +92,8 @@ const EYE = 0.065, EYE_Y = 1.6845;
 // What the outline of a head without hair gives in hair.py: half its width 1.25 and 0.7 eye distances above the eyes
 // (checked against close-cropped heads). Everything further out is hair.
 const BARE = { volume: 0.9, side: 1.1 };
+// The outline of the same bare head from 0.6 eye distances above the eyes: [degrees from straight up, distance]; the directions of hair.py
+const OUTLINE = [-75, -50, -25, 0, 25, 50, 75].map((a) => [a, 1 / Math.hypot(Math.sin(a / 57.296) / 1.1, Math.cos(a / 57.296) / 1.16)]);
 /** Where the curve of the photo's hairline counts: from this depth (metres) to the front. Behind it the sides have the style's own line. */
 const CURVE = { from: 0.035, to: 0.07 };
 
@@ -101,11 +103,11 @@ const CURVE = { from: 0.035, to: 0.07 };
  */
 export function planPhotoHair(m) {
   const num = (v, d) => (Number.isFinite(v) ? v : d), lim = (v, a, b) => Math.max(a, Math.min(b, v));
-  const raw = (Array.isArray(m?.line) ? m.line : []).map((v) => num(v, 1.08)), line = raw.length === 4 ? raw : [1.08, 1.06, 1.0, 0.8];
-  const middle = lim(line[0], 0.88, 1.2);
-  const curve = line.map((v) => EYE_Y + EYE * lim(middle + (v - line[0]), 0.45, 1.25));
-  const corner = num(m?.volume, 1.0), beside = num(m?.side, 1.14);
-  const thick = lim((corner - BARE.volume) * EYE, 0.002, 0.04), sides = lim((beside - BARE.side) * EYE, 0.002, 0.005); // metres
+  const four = (v) => (Array.isArray(v) && v.length === 4 && v.every(Number.isFinite) ? v : null);
+  const line = four(m?.line) ?? [1.08, 1.06, 1.0, 0.8], middle = lim(line[0], 0.88, 1.2);
+  // each side has its own hairline, pulled a little towards the average: shade or a strand on one side is not a hairline
+  const curve = [0, 1].map((s) => line.map((v, i) => EYE_Y + EYE * lim(middle + 0.3 * (v - line[0]) + 0.7 * ((i ? four(m?.line_sides?.[s])?.[i] ?? v : v) - line[0]), 0.45, 1.25)));
+  const thick = lim((num(m?.volume, 1.0) - BARE.volume) * EYE, 0.002, 0.04), sides = lim((num(m?.side, 1.14) - BARE.side) * EYE, 0.002, 0.005); // metres
   const soft = lim(num(m?.soft, 0.12) * EYE * 1.5, 0.006, 0.028), streaks = lim((num(m?.light, 10) - 13) / 60, 0, 0.12);
   const base = { skull: HEAD_TOP, start: 1.01, capGrow: 1.015, offset: 1.03, waveLength: 0.05, curve, streaks };
   const sideRise = lim(EYE_Y - EYE * num(m?.low, -0.4) - 1.69, -0.004, 0.016); // how far down the sides the hair reaches
@@ -116,33 +118,40 @@ export function planPhotoHair(m) {
   }
   const back = line[3] - line[0] > -0.2, fringe = line[0] < 0.85; // corners as high as the middle: combed back; hair low on the forehead: combed forward
   const fuzz = { top: 0.0065, sides, front: 0, recede: 0, sideRise, soft, comb: fringe ? [0, 0.1, 0.4] : back ? [0, -0.1, -0.9] : [0, 0.2, -0.8] };
-  const long = thick / 0.017; // 1: hair that stands 1.7 cm off the corners of the head
-  // full hair lies in tufts: neighbours lean the same way, the next tuft another
-  const tuft = (d) => Math.sin(13 * d[0] + 5 * Math.sin(6 * d[2])) * Math.cos(11 * d[2] - 7 * d[0]), loose = Math.min(1, long);
-  return { ...base, fuzz, tint: 0.6, strands: 9000, segments: 8, width: 0.0042, fade: 0.005, crown: 0.05, sideRise: Math.min(0.03, sideRise + 0.014), wave: 0.15 + 0.35 * loose, tuft,
-    // how far the hair stands off the head in a direction: as measured at the upper corners, thin at the sides, less at the back
-    stand: (d) => (sides + (0.85 * thick - sides) * smooth(0.2, 0.6, d[1])) * (1 - 0.55 * smooth(0.2, 0.9, -d[2])),
-    length: (t) => (0.026 + 0.018 * t.top) * (0.7 + 0.4 * loose) * (0.75 + 0.5 * t.rand),
-    comb: fringe ? (t, d) => [0.6 * tuft(d) + 0.4 * d[0], -0.1, 0.9]
-      : back ? (t, d) => [0.3 * tuft(d) + 0.2 * d[0], 0.1, -0.95]
-        : (t, d) => [0.75 * tuft(d) + 0.5 * d[0], 0.1, -0.7] };
+  const loose = Math.min(1, thick / 0.017); // 1: hair that stands 1.7 cm off the corners of the head
+  // Thickness in metres all round the outline, from the photo. A camera close to the face sees less of the top, so the top is at least in keeping with the corners.
+  const round = OUTLINE.map(([a, bare], i) => { const v = m?.outline?.[i]; return Number.isFinite(v) ? lim((v - bare) * EYE, 0.002, 0.03) : Math.abs(a) > 60 ? sides : thick; });
+  const corners = (round[1] + round[5]) / 2;
+  for (const i of [2, 3, 4]) round[i] = Math.max(round[i], 0.8 * corners, 0.6 * thick);
+  const around = (x, y) => { const a = (Math.atan2(x, Math.max(y, 1e-3)) * 57.3 + 75) / 25, k = lim(Math.floor(a), 0, 5), f = lim(a - k, 0, 1); return round[k] + (round[k + 1] - round[k]) * f; };
+  const sweep = lim((round[4] + round[5] - round[1] - round[2]) / (round[1] + round[2] + round[4] + round[5]) * 2, -0.7, 0.7); // fuller on one side: it is combed there
+  // full hair lies in locks: neighbours lean the same way, the next lock another
+  const tuft = (d) => Math.sin(10 * d[0] + 4 * Math.sin(5 * d[2])) * Math.cos(9 * d[2] - 6 * d[0]);
+  return { ...base, fuzz, tint: 0.6, strands: 11000, segments: 10, width: 0.0038, fade: 0.005, crown: -0.2, sideRise: Math.min(0.026, sideRise + 0.01), wave: 0.2 + 0.75 * loose, tuft,
+    // how far the hair stands off the head in a direction: as measured, thin at the sides, less at the back, and with a lift where it leaves the forehead
+    stand: (d) => (sides + (1.15 * around(d[0], d[1]) - sides) * smooth(0.05, 0.4, d[1])) * (1 - 0.5 * smooth(0.2, 0.9, -d[2])) * (1 + (fringe ? 0 : 0.35) * smooth(0.3, 0.75, d[2]) * smooth(0.25, 0.6, d[1])),
+    length: (t) => (0.03 + 0.02 * t.top) * (0.7 + 0.4 * loose) * (0.75 + 0.5 * t.rand),
+    comb: fringe ? (t, d) => [0.6 * tuft(d) + 0.4 * d[0] + sweep, -0.1, 0.9]
+      : back ? (t, d) => [0.3 * tuft(d) + 0.2 * d[0] + sweep, 0.1, -0.95]
+        : (t, d) => [0.6 * tuft(d) + 0.4 * d[0] + 1.3 * sweep, 0.1, -0.7] };
 }
 /** Sets what style 'photo' looks like. */
 export function setPhotoStyle(m) { STYLES.photo = planPhotoHair(m); }
 setPhotoStyle(null);
-/** Height of the hairline at the front for |x| metres from the middle, or null; its heights at 0, 1/4, 1/2 and 3/4 eye distance are `curve`. */
+/** The hairline at the front, or null: [left of the photo, right], each with the heights at 0, 1/4, 1/2 and 3/4 eye distance from the middle. */
 export const curveOf = (style) => STYLES[style]?.curve ?? null;
 export const CURVE_GLSL = /* glsl */`
-  uniform vec4 fuzzCurve; // x = 0: the style's own hairline
+  uniform vec4 fuzzCurve, fuzzCurveR; // x = 0: the style's own hairline
   float curved(float line, vec3 p) {
     if (fuzzCurve.x <= 0.0) return line;
+    vec4 k = p.x < 0.0 ? fuzzCurve : fuzzCurveR;
     float a = abs(p.x) / ${(EYE / 4).toFixed(5)};
-    float y = mix(mix(fuzzCurve.x, fuzzCurve.y, smoothstep(0.0, 1.0, a)), mix(fuzzCurve.z, fuzzCurve.w, clamp(a - 2.0, 0.0, 1.4)), smoothstep(1.0, 2.0, a));
+    float y = mix(mix(k.x, k.y, smoothstep(0.0, 1.0, a)), mix(k.z, k.w, clamp(a - 2.0, 0.0, 1.4)), smoothstep(1.0, 2.0, a));
     return mix(line, y, smoothstep(${CURVE.from}, ${CURVE.to}, p.z));
   }`;
 /** The hairline of a style for a direction, with everything that raises it: the same as the shader's. */
 export function lineOf(style, d) {
-  const own = hairlineY(d) + hairHigher(style) + hairRise(style, d), curve = curveOf(style);
+  const own = hairlineY(d) + hairHigher(style) + hairRise(style, d), curve = curveOf(style)?.[d[0] < 0 ? 0 : 1];
   if (!curve) return own;
   const { c, r } = skullOf(style), x = Math.abs(c[0] + d[0] * r[0]), z = c[2] + d[2] * r[2], a = x / (EYE / 4);
   const mix = (p, q, t) => p + (q - p) * t;
@@ -162,18 +171,20 @@ function lyingStrand(style, d, rand) {
   const normalOf = (u) => norm([u[0] / r[0], u[1] / r[1], u[2] / r[2]]);
   const behind = smooth(-0.1, 0.55, -d[2]), low = (1 - smooth(0.15, 0.45, d[1])) * (1 - smooth(0.1, 0.5, d[2])), down = Math.max(behind, low); // at the back and the sides hair falls down, at the temples it goes back
   const way = cfg.comb(t, d, 1).map((v, i) => v * (1 - 0.8 * down) + [0, -0.9, -0.3][i] * down);
-  const lock = 0.85 + 0.3 * cfg.tuft([d[0] * 0.8, d[1], d[2] * 0.8]); // some tufts stand higher than others
+  const lock = 0.85 + 0.35 * cfg.tuft([d[0] * 0.8, d[1], d[2] * 0.8]), shift = 3 * cfg.tuft(d); // some locks stand higher than others, and each waves in its own time
   let u = d;
-  const pts = [];
+  const pts = [], bright = [];
   for (let i = 0; i <= n; i++) {
-    const s = i / n, up = normalOf(u), stand = 0.001 + cfg.stand(u) * height * lock * smooth(-0.15, 0.4, s) * (1 + 0.25 * s * (t.rand - 0.5));
+    const s = i / n, up = normalOf(u), crest = Math.sin(7 * s + shift) * cfg.wave; // the wave: a lock rises and falls along its length
+    const stand = 0.001 + cfg.stand(u) * height * lock * smooth(-0.15, 0.4, s) * (1 + 0.16 * crest + 0.2 * s * (t.rand - 0.5));
+    bright.push(1 + 0.3 * crest * s);
     pts.push([0, 1, 2].map((k) => c[k] + u[k] * r[k] * 1.005 + up[k] * stand));
-    const across = cross(up, way), w = cfg.wave * Math.sin(phase * 0.25 + 5 * s + 4 * cfg.tuft(d));
+    const across = cross(up, way), w = cfg.wave * Math.sin(phase * 0.12 + 6 * s + shift);
     const go = [0, 1, 2].map((k) => way[k] + across[k] * w), off = go[0] * up[0] + go[1] * up[1] + go[2] * up[2];
     const along = norm(go.map((v, k) => v - up[k] * off));
     u = norm([0, 1, 2].map((k) => u[k] + (along[k] * h) / r[k]));
   }
-  return { pts, height };
+  return { pts, height, bright };
 }
 
 /** One strand from a scalp point in direction d: starts along the comb direction, falls with gravity, stays outside the skull. */
@@ -236,7 +247,7 @@ export function buildHair(style, { seed = 7 } = {}) {
       const side = norm(cross(tangent, normalAt(pts[i])));
       const w = (cfg.width ?? 0.0055) * (1 - 0.8 * (i / (n - 1))); // half width, tapering to the tip
       pos.push(pts[i][0] - side[0] * w, pts[i][1] - side[1] * w, pts[i][2] - side[2] * w, pts[i][0] + side[0] * w, pts[i][1] + side[1] * w, pts[i][2] + side[2] * w);
-      const g = base * (0.78 + 0.22 * (i / (n - 1)));
+      const g = base * (0.78 + 0.22 * (i / (n - 1))) * (lying?.bright[i] ?? 1);
       shade.push(g, g);
       const nn = normalAt(pts[i]); // the head's own curve: light rolls over the hair as a whole, not over each ribbon
       normals.push(...nn, ...nn); along.push(...tangent, ...tangent); card.push(0, i / (n - 1), id, 1, i / (n - 1), id);

@@ -153,7 +153,7 @@ const fragmentShader = /* glsl */`
     scalp *= smoothstep(0.85, 1.15, length((at - vec2(0.262, 0.36)) / vec2(0.036, 0.066))); // not the ears
     float hair = scalp * (1.0 - smoothstep(bald ? 0.5 : 0.24, bald ? 0.93 : 0.62, dot(texture2D(skin, p, bald ? 4.5 : 3.0).rgb, vec3(0.33)) / dot(shipped, vec3(0.33))));
     if (bald) return mix(c, tone * (0.93 + 0.07 * hash(floor(p * 1500.0))), smoothstep(0.0, 0.25, hair));
-    return c * mix(vec3(1.0), clamp(hairTone / vec3(0.024, 0.0137, 0.0103), 0.12, 6.0), hair);
+    return mix(c, texture2D(skin, p).rgb * clamp(hairTone / vec3(0.024, 0.0137, 0.0103), 0.12, 5.0), hair); // from the picture itself: on light skin the toned colour made this hair pale
   }
   // Where moustache and beard grow, in eye distances from the middle (x) and down from the eyes (y). 0..1, soft edges, the lips left free.
   float moustacheZone(vec2 at) {
@@ -703,7 +703,7 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
             photo.hardLight = measureHardLight(pixels, size, landmarks);
             lips = measureLips(pixels, size, landmarks, skin);
           }
-          painter.aim({ ...fitOutline(warp, outline, { between: EYES_BETWEEN, y: EYE_Y }, landmarks, photoHair ? (curveOf('photo')[0] - EYE_Y) / EYES_BETWEEN : undefined), eyeCentres: [landmarks.right_eye, landmarks.left_eye] });
+          painter.aim({ ...fitOutline(warp, outline, { between: EYES_BETWEEN, y: EYE_Y }, landmarks, photoHair ? (curveOf('photo')[0][0] - EYE_Y) / EYES_BETWEEN : undefined), eyeCentres: [landmarks.right_eye, landmarks.left_eye] });
           mouthFromPhoto(landmarks, lips);
         }
       } catch { photo = points = fit = null; } // unusable landmarks: stay with the shipped face

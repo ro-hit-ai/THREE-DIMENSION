@@ -81,7 +81,7 @@ export function buildFuzz(head, style) {
   const uniforms = {
     fuzzLine: { value: new THREE.Vector4((beard ? 0 : hairHigher(style)) + f.higher, f.sideRise, f.recede, f.soft) },
     fuzzLength: { value: new THREE.Vector4(f.sides, f.top, f.front, f.width) },
-    fuzzCurve: { value: new THREE.Vector4(...(curveOf(style) ?? [0, 0, 0, 0])) },
+    fuzzCurve: { value: new THREE.Vector4(...(curveOf(style)?.[0] ?? [0, 0, 0, 0])) }, fuzzCurveR: { value: new THREE.Vector4(...(curveOf(style)?.[1] ?? [0, 0, 0, 0])) },
     fuzzComb: { value: new THREE.Vector3(...f.comb) },
     fuzzGrey: { value: f.grey ?? 0 }, fuzzFull: { value: f.full ?? 1 },
   };

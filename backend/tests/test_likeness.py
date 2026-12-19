@@ -407,3 +407,16 @@ def test_skin_in_deep_shade_counts_as_skin_and_dark_colourless_hair_does_not():
     grey[:, x > 0.35] = 40
     assert moved[0] < skin[0] - 10, moved
     assert np.array_equal(whole_face_skin(grey, good_face(), skin), skin)
+
+
+def test_a_jaw_as_wide_as_the_cheeks_is_not_a_jaw():
+    window = np.full((440, 440, 3), 235, np.uint8)
+    skin = tuple(int(v) for v in hex_rgb(TRUE_SKIN)[::-1])
+    window[:, 120:320] = skin  # as wide below the mouth as at the cheeks
+    jaw, info = measure_jaw(window, np.array(lab(TRUE_SKIN)))
+    assert jaw is None and info["jaw_half_width"] == info["cheek_half_width"]
+
+
+def test_the_skin_the_photo_shows_is_reported_for_the_photo_face():
+    a = analyze_face(photo(), good_face())
+    assert a.measurements["skin_in_photo"] == a.skin_hex  # an ordinary photo: nothing was corrected

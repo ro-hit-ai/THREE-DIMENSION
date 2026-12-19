@@ -51,7 +51,7 @@ def segment(window: np.ndarray, inside: np.ndarray) -> tuple[np.ndarray, np.ndar
     x, y = _grid(inside.shape)
     ell = lambda cx, cy, rx, ry: ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 < 1
     m = np.full(inside.shape, cv2.GC_PR_BGD, np.uint8)
-    m[ell(0, -0.1, 1.35, 2.0)] = cv2.GC_PR_FGD
+    m[ell(0, -0.35, 1.6, 2.0)] = cv2.GC_PR_FGD  # wide enough for full hair: what starts as wall teaches the cut that its colour is wall
     m[ell(0, 0.25, 0.8, 1.25)] = cv2.GC_FGD
     m[(np.abs(x) > 2.1) & (y < 0.6)] = cv2.GC_BGD
     m[(y < -2.9)] = cv2.GC_BGD
@@ -110,6 +110,8 @@ def _top_rows(person: np.ndarray, x: np.ndarray):
 
 
 LINE_AT = (0.0, 0.25, 0.5, 0.75)  # where the hairline is read, eye distances from the middle (both sides averaged)
+OUTLINE_AT = (-75, -50, -25, 0, 25, 50, 75)  # directions in which the outline of the hair is read, degrees from straight up
+OUTLINE_CENTRE = -0.6  # ... seen from this point of the middle line
 MIN_SKIN_GAP = 11.0  # Lab: hair closer to the skin than this is not told from a shaved head
 
 
@@ -119,6 +121,7 @@ def measure_hair(image: np.ndarray, right_eye, left_eye) -> dict | None:
     line: height of the hairline above the eyes at LINE_AT. volume: how far the outline stands off an average skull at the upper corners of the
     head, side: the same beside the forehead (None when the photo is cut off there). top: height of the hair. low: how far down the hair at the
     sides reaches (below the eyes is positive). cover_top, cover_side: 1 = no skin shows between the hairs. soft: how gradual the hairline is.
+    line_sides: the hairline on the left and the right of the photo. outline: distance from OUTLINE_CENTRE to the edge of the hair at OUTLINE_AT.
     color, light: the hair's colour and how much lighter its bright streaks are (Lab L*)."""
     window, inside = level_window(image, right_eye, left_eye)
     person, hair = segment(window, inside)
@@ -148,24 +151,44 @@ def measure_hair(image: np.ndarray, right_eye, left_eye) -> dict | None:
     top, middle = column_ends(-0.35, 0.35)
     if top is None:
         return None
-    line = []
-    for at in LINE_AT:
-        both = [column_ends(s * at - 0.1, s * at + 0.1)[1] for s in (-1, 1)]
-        both = [v for v in both if v is not None]
-        line.append(-float(np.mean(both)) if both else None)
-    for i, v in enumerate(line):
-        if v is None:
-            line[i] = line[i - 1] if i else -middle
+    sides = []  # the hairline on the left and on the right of the photo
+    for s in (-1, 1):
+        one = []
+        for at in LINE_AT:
+            v = column_ends(s * at - 0.1, s * at + 0.1)[1]
+            one.append(-v if v is not None else one[-1] if one else -middle)
+        sides.append(one)
+    line = [float(np.mean(v)) for v in zip(*sides)]
+
+    solid = np.where(y < -0.9, hair, person)  # high up only hair counts: a piece of wall may have come along with the person
 
     def stands_off(y0, y1):
         """Half the width of the head with its hair over some rows; None when the photo ends there."""
         w = []
         for r in range(row(y0), row(y1)):
-            c = np.flatnonzero(person[r] & (ax[r] < 1.9))
+            c = np.flatnonzero(solid[r] & (ax[r] < 1.9))
             if len(c) and inside[r, max(0, c[0] - 2)] and inside[r, min(inside.shape[1] - 1, c[-1] + 2)]:
                 w.append((c[-1] - c[0] + 1) / 2 / PX)
         return float(np.median(w)) if len(w) > 3 else None
 
+    def outline(angle):
+        """How far from OUTLINE_CENTRE the hair ends in a direction (degrees from straight up, positive to the right); None when the photo ends first."""
+        a, far = np.radians(angle), None
+        for step in np.arange(0.5, 2.2, 0.5 / PX):
+            c, r = col(step * np.sin(a)), row(OUTLINE_CENTRE - step * np.cos(a))
+            if not (0 <= r < inside.shape[0] and 0 <= c < inside.shape[1]) or not inside[r, c]:
+                return None
+            if solid[r, c]:
+                far = step
+            elif far is not None and step - far > 0.15:
+                break
+        return far
+
+    round_head = []
+    for a in OUTLINE_AT:  # medians over neighbouring directions: a tuft or a bit of wall does not count
+        v = [outline(a + da) for da in (-8, -4, 0, 4, 8)]
+        v = [w for w in v if w is not None]
+        round_head.append(float(np.median(v)) if len(v) > 2 else None)
     whole = bool(inside[max(0, row(top) - 3), col(0)])  # there is room above the hair
     high, beside = stands_off(-1.35, -1.15), stands_off(-0.8, -0.6)
     lows = []
@@ -191,7 +214,7 @@ def measure_hair(image: np.ndarray, right_eye, left_eye) -> dict | None:
     lit = float(np.percentile(lab[..., 0][upper], 92) - main[0])
     r2 = lambda v: None if v is None else round(float(v), 3)
     return {
-        "kind": "hair", "line": [r2(v) for v in line], "top": r2(-top) if whole else None, "volume": r2(high), "side": r2(beside),
+        "kind": "hair", "line": [r2(v) for v in line], "line_sides": [[r2(v) for v in one] for one in sides], "outline": [r2(v) for v in round_head], "top": r2(-top) if whole else None, "volume": r2(high), "side": r2(beside),
         "low": r2(max(lows)) if lows else None, "cover_top": r2(cover((ax < 0.7) & (y < (top + middle) / 2))),
         "cover_side": r2(cover((ax > 0.75) & (y > -0.9) & (y < -0.1))), "soft": r2(soft),
         "color": [round(float(v), 1) for v in main], "light": r2(lit),

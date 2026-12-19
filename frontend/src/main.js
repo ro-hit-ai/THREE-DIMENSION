@@ -23,6 +23,7 @@ let linkedAvatarId = null; // id of the uploaded photo whose spec is being edite
 
 // Photo face state: the texture is loaded once per uploaded photo; `on` is the toggle.
 let faceOval = null; // the outline of the face from the optional landmark model (null: not available, the head keeps the landmark estimate)
+let skinInPhoto = null; // the skin tone as the photo shows it, measured the same way as the avatar's tone (measurements.skin_in_photo)
 let hairMeasured = null; // the shape of the hair in the photo (measurements.hair)
 let measured = null; // the spec measured from the photo (skin tone corrected for exposure, mouth width, ...)
 let cast = null; // the colour cast read from the whites of the eyes: { gains (full strength, linear RGB), skinBefore (hex, before the correction) }; null = not found
@@ -96,7 +97,7 @@ async function loadPhotoFace(id) {
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = stage.renderer.capabilities.getMaxAnisotropy();
   clearPhotoTexture();
-  Object.assign(photo, { id, texture: tex, landmarks: r.body.landmarks, skinMedian: r.body.skin_median, on: true });
+  Object.assign(photo, { id, texture: tex, landmarks: r.body.landmarks, skinMedian: skinInPhoto ?? r.body.skin_median, on: true });
   console.info('photo patch colour', { patchMedian: r.body.skin_median, cheekBoxMean: r.body.skin_cheek_mean, avatarSkinTone: editor.getSpec().skin_tone });
   editor.setPhotoFace(true, true, r.body.notes.length ? r.body.notes.join(' ') : undefined);
   applyPhotoFace();
@@ -191,6 +192,7 @@ function showPhotoSpec({ id, spec, notes = [], measurements = {} }) {
   const s = normalizeSpec(spec);
   measured = s;
   faceOval = measurements.face_oval ?? null;
+  skinInPhoto = /^#[0-9a-f]{6}$/i.test(measurements.skin_in_photo ?? '') ? measurements.skin_in_photo : null;
   hairMeasured = measurements.hair?.kind === 'hair' ? measurements.hair : null;
   editor.setOutline(outlineStatus(measurements));
   cast = validGains(measurements.cast_gains) && /^#[0-9a-f]{6}$/i.test(measurements.skin_before_cast ?? '') ? { gains: measurements.cast_gains, skinBefore: measurements.skin_before_cast } : null;

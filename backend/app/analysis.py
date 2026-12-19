@@ -366,6 +366,8 @@ def measure_jaw(window: np.ndarray, skin_lab: np.ndarray) -> tuple[float | None,
         return None, info
     c, j = float(np.median(cheek)), float(np.median(jaw))
     info.update(cheek_half_width=round(c, 3), jaw_half_width=round(j, 3))
+    if j > 0.97 * c:  # no jaw is as wide as the cheeks: a beard, a collar or the wall was read along with it
+        return None, info
     return round(min(1.2, max(0.8, (j / c) / MODEL_JAW_RATIO)), 3), info
 
 
@@ -505,7 +507,7 @@ def analyze_face(image: np.ndarray, face: Face) -> Analysis:
     if usable >= 2 and max(delta_e(m, skin_lab) for m in meds) > 18:
         notes.append("The skin looks unevenly lit, so the skin tone is approximate. You can adjust it.")
     raw_skin_lab = skin_lab  # the lit spots: what hair, beard and eye whites are compared with
-    skin_lab = whole_face_skin(image, face, raw_skin_lab)
+    skin_lab = skin_in_photo = whole_face_skin(image, face, raw_skin_lab)
 
     # --- exposure: the whites of the eyes say how far the photo is from a normal exposure ---
     gain, exposure = exposure_gain(image, face, raw_skin_lab)
@@ -567,6 +569,7 @@ def analyze_face(image: np.ndarray, face: Face) -> Analysis:
         "face_ratio_raw": round(FACE_RATIO_CAL * raw_ratio, 3),  # what goes into the spec, before clamping to its range
         "eye_distance_px": round(e, 1), "eye_to_mouth_px": round(v, 1), "head_width_px": round(width, 1),
         "head_height_px": round(height, 1), "box_width_px": round(bw, 1), "box_height_px": round(bh, 1),
+        "skin_in_photo": lab_to_hex(skin_in_photo),  # the skin tone as the photo shows it: what the photo on the face is compared with
         "skin_before_exposure": lab_to_hex(raw_skin_lab), "exposure_gain": round(gain, 2), "skin_before_cast": lab_to_hex(skin_before_cast),
         "cast_gains": None if cast is None else [round(float(v), 4) for v in cast], **{f"cast_{k}": v for k, v in cast_info.items()}, **exposure, **jaw_info, **hair_info,
         "hair": hair,

@@ -146,4 +146,12 @@ Hair style `photo` ("From the photo" in the menu) is chosen by itself when the h
 
 Checked on four photos of different cuts (cropped, combed back, two full). A bald head was only tested with drawn heads.
 
-Limits: a front photo does not show the back, so that is a guess from the front; curls are drawn as loose waves; long hair ends at the ears; hair of the same colour as the wall can be read wrongly; the two sides are drawn alike, so a side parting is lost; how the hair is combed is guessed from the hairline.
+Limits: a front photo does not show the back, so that is a guess from the front; curls are drawn as loose waves; long hair ends at the ears; hair of the same colour as the wall can be read wrongly; a side parting is not drawn as a line; how the hair is combed is guessed from the hairline.
+
+### Left and right, locks, one skin measurement (2026-12-19, later)
+
+- **Each side on its own.** `line_sides` is the hairline left and right, `outline` the distance to the edge of the hair in seven directions. The strands take their height from that outline, so hair swept to one side is fuller there and is combed that way. A camera close to the face sees little of the top, so the top is never thinner than the corners suggest.
+- **Locks.** Strands wave along their length and rise and fall together with their neighbours.
+- **Skin.** The photo on the face is now compared with `skin_in_photo`, measured the same way as the avatar's skin tone. Before, it was compared with a median of the face texture that stubble and shade from glasses pull down, and the whole face was brightened to make up for it.
+- **Hair painted on the shipped head** (behind and above the ears) takes the hair colour from the picture itself; on light skin it used to turn pale.
+- **Jaw.** Without the face outline, a jaw that reads as wide as the cheeks (beard, collar, wall) is no longer used.

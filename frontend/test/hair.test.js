@@ -112,15 +112,15 @@ test('hair from the photo: fuller hair in the photo stands further off the head,
 test('hair from the photo: the hairline follows the measured one, and no strand starts on the forehead', async () => {
   const { HEAD_TOP, buildHair, curveOf, lineOf, setPhotoStyle } = await import('../src/avatar/hairStyles.js');
   setPhotoStyle(CLOSE);
-  const curve = curveOf('photo');
+  const [curve] = curveOf('photo');
   assert.ok(Math.abs((curve[0] - curve[3]) / 0.065 - 0.48) < 0.01, 'the corners are as much lower as measured');
   const high = curve[0];
   setPhotoStyle(FULL);
-  assert.ok(Math.abs((high - curveOf('photo')[0]) / 0.065 - 0.1) < 0.01);
-  assert.ok(Math.abs(lineOf('photo', [0, 0.5, 0.866]) - curveOf('photo')[0]) < 1e-6);
+  assert.ok(Math.abs((high - curveOf('photo')[0][0]) / 0.065 - 0.1) < 0.01);
+  assert.ok(Math.abs(lineOf('photo', [0, 0.5, 0.866]) - curveOf('photo')[0][0]) < 1e-6);
   assert.equal(curveOf('short'), null, 'the other styles keep their own');
   const h = buildHair('photo'), per = h.positions.length / h.strands;
-  for (let i = 0; i < h.positions.length; i += per) if (Math.abs(h.positions[i]) < 0.015 && h.positions[i + 2] > HEAD_TOP.c[2] + 0.08) assert.ok(h.positions[i + 1] > curveOf('photo')[0] - 0.012);
+  for (let i = 0; i < h.positions.length; i += per) if (Math.abs(h.positions[i]) < 0.015 && h.positions[i + 2] > HEAD_TOP.c[2] + 0.08) assert.ok(h.positions[i + 1] > curveOf('photo')[0][0] - 0.012);
   assert.ok(h.positions.every(Number.isFinite));
   setPhotoStyle(null);
 });
@@ -131,5 +131,18 @@ test('hair from the photo: missing or odd numbers still give hair', async () => 
     setPhotoStyle(m);
     assert.ok(buildHair('photo').positions.every(Number.isFinite));
   }
+  setPhotoStyle(null);
+});
+
+
+test('hair from the photo: fuller on one side in the photo, fuller on that side of the head; each side has its own hairline', async () => {
+  const { buildHair, curveOf, setPhotoStyle } = await import('../src/avatar/hairStyles.js');
+  setPhotoStyle({ ...FULL, outline: [1.36, 1.6, 1.33, 1.24, 1.15, 1.1, 1.05], line_sides: [[1.1, 1.1, 1.05, 0.95], [1.1, 1.1, 0.95, 0.75]] });
+  const [left, right] = curveOf('photo');
+  assert.equal(left[0], right[0]);
+  assert.ok(left[3] > right[3] + 0.005);
+  const p = buildHair('photo').positions, reach = [0, 0];
+  for (let i = 0; i < p.length; i += 3) if (p[i + 1] > 1.75) reach[p[i] < 0 ? 0 : 1] = Math.max(reach[p[i] < 0 ? 0 : 1], Math.abs(p[i]));
+  assert.ok(reach[0] > reach[1] + 0.004, `${reach}`);
   setPhotoStyle(null);
 });

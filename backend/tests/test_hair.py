@@ -73,3 +73,14 @@ def test_the_same_photo_gives_the_same_numbers_and_a_tilted_head_nearly_the_same
     turned = cv2.warpAffine(img, m, (600, 800), borderValue=WALL)
     b = measure_hair(turned, *(tuple(m @ np.array([x, y, 1.0])) for x, y in EYES))
     assert b["line"][0] == pytest.approx(a["line"][0], abs=0.06)
+
+
+def test_hair_that_is_fuller_on_one_side_measures_fuller_there():
+    img = head(volume=0.05)
+    y, x = np.indices(img.shape[:2])
+    u, v = (x - 300) / E, (y - 400) / E
+    img[((u + 0.75) ** 2 + (v + 1.35) ** 2 < 0.45 ** 2) & (v < -1.1)] = HAIR  # a swept side on the left of the photo
+    out = measure_hair(img, *EYES)["outline"]
+    assert out[1] > out[5] + 0.12, out
+    even = measure_hair(head(volume=0.05), *EYES)["outline"]
+    assert abs(even[1] - even[5]) < 0.06 and abs(even[0] - even[6]) < 0.06
