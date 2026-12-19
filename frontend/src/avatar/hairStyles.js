@@ -125,15 +125,29 @@ export function planPhotoHair(m) {
   for (const i of [2, 3, 4]) round[i] = Math.max(round[i], 0.8 * corners, 0.6 * thick);
   const around = (x, y) => { const a = (Math.atan2(x, Math.max(y, 1e-3)) * 57.3 + 75) / 25, k = lim(Math.floor(a), 0, 5), f = lim(a - k, 0, 1); return round[k] + (round[k + 1] - round[k]) * f; };
   const sweep = lim((round[4] + round[5] - round[1] - round[2]) / (round[1] + round[2] + round[4] + round[5]) * 2, -0.7, 0.7); // fuller on one side: it is combed there
+  // Which way the strands run above the hairline (degrees from upright, five places from left to right): hair that shows its strands going up is combed up and back
+  const runs = !fringe && Array.isArray(m?.comb) && m.comb.length === 5 ? m.comb.map((v) => (Number.isFinite(v) ? lim(v, -90, 90) : null)) : null;
+  const known = runs?.map((v, i) => [v, i]).filter(([v]) => v !== null) ?? [];
+  // as directions (to the right, up); a strand that lies nearly flat falls outwards, so it is read from the middle to the side
+  const flow = known.map(([v, i]) => { const a = v / 57.296, out = i - 2; let f = [Math.sin(a), Math.cos(a)]; if (Math.abs(v) > 55 && out * v < 0) f = [-f[0], -f[1]]; return [(out * 0.35 * EYE) / 1, f]; });
+  const up = flow.length >= 3 ? lim(flow.reduce((s, [, f]) => s + Math.max(0, f[1]), 0) / flow.length, 0, 1) : 0; // 1: straight up everywhere
+  const flowAt = (x) => {
+    if (x <= flow[0][0]) return flow[0][1];
+    for (let i = 1; i < flow.length; i++) if (x <= flow[i][0]) { const t = (x - flow[i - 1][0]) / (flow[i][0] - flow[i - 1][0]); return flow[i][1].map((v, k) => flow[i - 1][1][k] * (1 - t) + v * t); }
+    return flow.at(-1)[1];
+  };
+  const rooted = (d) => smooth(0.35, 0.7, d[2]) * (1 - smooth(0.8, 0.95, d[1])); // the front, from the hairline to the top of the head
+  const combed = (way) => (up > 0 ? (t, d) => { const k = rooted(d), f = flowAt(HEAD_TOP.c[0] + d[0] * HEAD_TOP.r[0]), w = way(t, d); return [w[0] * (1 - k) + (f[0] + 0.25 * tuft(d)) * k, w[1] * (1 - k) + f[1] * k, w[2] * (1 - k) - 0.45 * k]; } : way);
   // full hair lies in locks: neighbours lean the same way, the next lock another
   const tuft = (d) => Math.sin(10 * d[0] + 4 * Math.sin(5 * d[2])) * Math.cos(9 * d[2] - 6 * d[0]);
-  return { ...base, fuzz, tint: 0.6, strands: 11000, segments: 10, width: 0.0038, fade: 0.005, crown: -0.2, sideRise: Math.min(0.026, sideRise + 0.01), wave: 0.2 + 0.75 * loose, tuft,
+  return { ...base, fuzz, tint: 0.6, strands: 11000, segments: 10, width: 0.0038, fade: 0.005, crown: -0.2, sideRise: Math.min(0.026, sideRise + 0.01), wave: (0.2 + 0.75 * loose) * (1 - 0.5 * up), tuft,
+    rise: (d) => 0.85 * Math.min(1, 1.5 * up) * rooted(d), vary: lim((num(m?.contrast, 3) - 3) / 5.5, 0, 0.8),
     // how far the hair stands off the head in a direction: as measured, thin at the sides, less at the back, and with a lift where it leaves the forehead
-    stand: (d) => (sides + (1.15 * around(d[0], d[1]) - sides) * smooth(0.05, 0.4, d[1])) * (1 - 0.5 * smooth(0.2, 0.9, -d[2])) * (1 + (fringe ? 0 : 0.35) * smooth(0.3, 0.75, d[2]) * smooth(0.25, 0.6, d[1])),
+    stand: (d) => Math.max(0.013 * up * rooted(d), (sides + (1.15 * around(d[0], d[1]) - sides) * smooth(0.05, 0.4, d[1])) * (1 - 0.5 * smooth(0.2, 0.9, -d[2])) * (1 + (fringe ? 0 : 0.35 + 0.45 * up) * smooth(0.3, 0.75, d[2]) * smooth(0.25, 0.6, d[1]))), // hair whose strands can be seen going up stands at least a centimetre there
     length: (t) => (0.03 + 0.02 * t.top) * (0.7 + 0.4 * loose) * (0.75 + 0.5 * t.rand),
     comb: fringe ? (t, d) => [0.6 * tuft(d) + 0.4 * d[0] + sweep, -0.1, 0.9]
-      : back ? (t, d) => [0.3 * tuft(d) + 0.2 * d[0] + sweep, 0.1, -0.95]
-        : (t, d) => [0.6 * tuft(d) + 0.4 * d[0] + 1.3 * sweep, 0.1, -0.7] };
+      : combed(back ? (t, d) => [0.3 * tuft(d) + 0.2 * d[0] + sweep, 0.1, -0.95]
+        : (t, d) => [0.6 * tuft(d) + 0.4 * d[0] + 1.3 * sweep, 0.1, -0.7]) };
 }
 /** Sets what style 'photo' looks like. */
 export function setPhotoStyle(m) { STYLES.photo = planPhotoHair(m); }
@@ -167,24 +181,26 @@ export const PROCEDURAL_STYLES = Object.keys(STYLES);
 function lyingStrand(style, d, rand) {
   const cfg = STYLES[style], { c, r } = skullOf(style), n = cfg.segments;
   const top = smooth(0.15, 0.85, d[1]), front = smooth(0.1, 0.8, d[2]) * smooth(0.0, 0.5, d[1] + 0.2);
-  const t = { top, front, rand: rand() }, h = cfg.length(t) / n, height = Math.sqrt(rand()), phase = rand() * 6.283;
+  const t = { top, front, rand: rand() }, root = cfg.rise?.(d) ?? 0, h = (cfg.length(t) * (1 + 0.7 * root)) / n, height = Math.sqrt(rand()), phase = rand() * 6.283;
   const normalOf = (u) => norm([u[0] / r[0], u[1] / r[1], u[2] / r[2]]);
   const behind = smooth(-0.1, 0.55, -d[2]), low = (1 - smooth(0.15, 0.45, d[1])) * (1 - smooth(0.1, 0.5, d[2])), down = Math.max(behind, low); // at the back and the sides hair falls down, at the temples it goes back
-  const way = cfg.comb(t, d, 1).map((v, i) => v * (1 - 0.8 * down) + [0, -0.9, -0.3][i] * down);
-  const lock = 0.85 + 0.35 * cfg.tuft([d[0] * 0.8, d[1], d[2] * 0.8]), shift = 3 * cfg.tuft(d); // some locks stand higher than others, and each waves in its own time
+  // at a lifted front the hair runs in combed locks a few millimetres wide, each a little lighter or darker and higher or lower than the next
+  const lane = (d[0] * r[0]) / 0.0065 + 0.35 * Math.sin(40 * d[1]), laneNo = Math.floor(lane), laneIs = (k) => { const v = Math.sin(laneNo * 127.1 + k) * 43758.5453; return v - Math.floor(v); };
+  const way = cfg.comb(t, d, 1).map((v, i) => v * (1 - 0.8 * down) + [0, -0.9, -0.3][i] * down + (i ? 0 : root * (0.5 * (laneIs(5) - 0.5) - 0.5 * (lane - laneNo - 0.5))));
+  const lock = (0.85 + 0.35 * cfg.tuft([d[0] * 0.8, d[1], d[2] * 0.8])) * (1 + 0.35 * root * (laneIs(1) - 0.5)), tone = 1 + root * (0.35 + 1.6 * (cfg.vary ?? 0) * (laneIs(9) ** 1.5 - 0.35)), shift = 3 * cfg.tuft(d); // some locks stand higher than others, and each waves in its own time
   let u = d;
   const pts = [], bright = [];
   for (let i = 0; i <= n; i++) {
-    const s = i / n, up = normalOf(u), crest = Math.sin(7 * s + shift) * cfg.wave; // the wave: a lock rises and falls along its length
+    const s = i / n, up = normalOf(u), rise = cfg.rise?.(u) ?? 0, away = rise ? norm([up[0] * (1 - 0.5 * rise), up[1] * (1 - rise) + rise, up[2] * (1 - rise)]) : up, crest = Math.sin(7 * s + shift) * cfg.wave; // the wave: a lock rises and falls along its length
     const stand = 0.001 + cfg.stand(u) * height * lock * smooth(-0.15, 0.4, s) * (1 + 0.16 * crest + 0.2 * s * (t.rand - 0.5));
-    bright.push(1 + 0.3 * crest * s);
-    pts.push([0, 1, 2].map((k) => c[k] + u[k] * r[k] * 1.005 + up[k] * stand));
+    bright.push((1 + 0.3 * crest * s) * tone);
+    pts.push([0, 1, 2].map((k) => c[k] + u[k] * r[k] * 1.005 + away[k] * stand)); // combed-up hair stands up from the hairline, not out over the forehead
     const across = cross(up, way), w = cfg.wave * Math.sin(phase * 0.12 + 6 * s + shift);
     const go = [0, 1, 2].map((k) => way[k] + across[k] * w), off = go[0] * up[0] + go[1] * up[1] + go[2] * up[2];
     const along = norm(go.map((v, k) => v - up[k] * off));
     u = norm([0, 1, 2].map((k) => u[k] + (along[k] * h) / r[k]));
   }
-  return { pts, height, bright };
+  return { pts, height, bright, root };
 }
 
 /** One strand from a scalp point in direction d: starts along the comb direction, falls with gravity, stays outside the skull. */
@@ -238,7 +254,7 @@ export function buildHair(style, { seed = 7 } = {}) {
     if (!cfg.skull && cfg.higher && Math.abs(d[0]) > 0.6 && d[2] > 0.1 && d[1] < 0.5) continue; // no flaps at the temples
     if (cfg.crown && d[1] < cfg.crown + 0.4 * rand()) continue;
     const lying = cfg.stand ? lyingStrand(style, d, rand) : null, pts = lying ? lying.pts : strand(style, d, rand);
-    const base = (lying ? (0.45 + 0.75 * lying.height ** 2) * (0.8 + 0.3 * rand()) * (1 + 0.25 * cfg.tuft(d)) : 0.72 + 0.4 * rand()) * (cfg.streaks && rand() < cfg.streaks ? 2.4 : 1), n = pts.length;
+    const base = (lying ? (0.45 + 0.75 * lying.height ** 2) * (0.8 + 0.3 * rand()) * (1 + (cfg.vary ?? 0) * (2 * rand() - 0.7)) * (1 + 0.25 * cfg.tuft(d)) : 0.72 + 0.4 * rand()) * (cfg.streaks && rand() < cfg.streaks ? 2.4 - (lying?.root ?? 0) : 1), n = pts.length;
     const normalAt = (p) => norm([(p[0] - sk.c[0]) / sk.r[0] ** 2, (p[1] - sk.c[1]) / sk.r[1] ** 2, (p[2] - sk.c[2]) / sk.r[2] ** 2]);
     const first = pos.length / 3, id = rand();
     for (let i = 0; i < n; i++) {
@@ -250,7 +266,8 @@ export function buildHair(style, { seed = 7 } = {}) {
       const g = base * (0.78 + 0.22 * (i / (n - 1))) * (lying?.bright[i] ?? 1);
       shade.push(g, g);
       const nn = normalAt(pts[i]); // the head's own curve: light rolls over the hair as a whole, not over each ribbon
-      normals.push(...nn, ...nn); along.push(...tangent, ...tangent); card.push(0, i / (n - 1), id, 1, i / (n - 1), id);
+      normals.push(...nn, ...nn); along.push(...tangent, ...tangent); const open = 0.3 * (lying?.root ?? 0), at = open + (1 - open) * (i / (n - 1)); // a lifted front shows its roots: not as dark there as in the middle of the hair
+      card.push(0, at, id, 1, at, id);
     }
     for (let i = 0; i < n - 1; i++) { const a = first + 2 * i; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
     count++;

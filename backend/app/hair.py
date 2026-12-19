@@ -13,14 +13,14 @@ PX = 50  # pixels per eye distance in the level window
 X0, X1, Y0, Y1 = -2.4, 2.4, -3.4, 2.2  # the window, eye distances
 
 
-def level_window(image: np.ndarray, right_eye, left_eye) -> tuple[np.ndarray, np.ndarray]:
+def level_window(image: np.ndarray, right_eye, left_eye, px: int = PX) -> tuple[np.ndarray, np.ndarray]:
     """(window BGR, mask of the pixels that are inside the photo)."""
     re, le = np.array(right_eye, float), np.array(left_eye, float)
     d, mid = le - re, (re + le) / 2
-    k = PX / float(np.linalg.norm(d))
+    k = px / float(np.linalg.norm(d))
     m = cv2.getRotationMatrix2D((float(mid[0]), float(mid[1])), float(np.degrees(np.arctan2(d[1], d[0]))), k)
-    m[:, 2] += np.array([-X0 * PX, -Y0 * PX]) - mid
-    size = (int((X1 - X0) * PX), int((Y1 - Y0) * PX))
+    m[:, 2] += np.array([-X0 * px, -Y0 * px]) - mid
+    size = (int((X1 - X0) * px), int((Y1 - Y0) * px))
     if k < 0.5:  # shrink first: a warp alone skips pixels
         image = cv2.GaussianBlur(image, (0, 0), 0.4 / k)
     window = cv2.warpAffine(image, m, size, flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
@@ -118,6 +118,37 @@ def cut_out(image: np.ndarray, right_eye, left_eye):
 LINE_AT = (0.0, 0.25, 0.5, 0.75)  # where the hairline is read, eye distances from the middle (both sides averaged)
 OUTLINE_AT = (-75, -50, -25, 0, 25, 50, 75)  # directions in which the outline of the hair is read, degrees from straight up
 OUTLINE_CENTRE = -0.6  # ... seen from this point of the middle line
+COMB_AT = ((-0.95, -0.5), (-0.5, -0.15), (-0.15, 0.15), (0.15, 0.5), (0.5, 0.95))  # where the run of the strands is read (x)
+COMB_PX = 150  # single strands only show at a larger size
+MIN_COMB = 0.5  # how much the strands must agree (0..1) for a direction; curls and waves stay below it
+
+
+def measure_comb(image: np.ndarray, right_eye, left_eye, hair: np.ndarray) -> tuple[list, float | None]:
+    """(which way the strands run above the hairline, how much lighter and darker strands differ in Lab L*).
+
+    For each place of COMB_AT the degrees the strands lean from upright (positive: to the right of the photo going up, -90..90), None where they run every way."""
+    window, _ = level_window(image, right_eye, left_eye, COMB_PX)
+    size = (window.shape[1], window.shape[0])
+    inner = cv2.erode(cv2.resize(hair.astype(np.uint8), size, interpolation=cv2.INTER_NEAREST), np.ones((15, 15), np.uint8)) > 0
+    light = _lab(window)[..., 0]
+    light = light - cv2.GaussianBlur(light, (0, 0), 0.06 * COMB_PX)
+    gx, gy = cv2.Sobel(light, cv2.CV_32F, 1, 0), cv2.Sobel(light, cv2.CV_32F, 0, 1)
+    r, c = np.indices(light.shape)
+    x, y = c / COMB_PX + X0, r / COMB_PX + Y0
+    out, spread = [], []
+    for a, b in COMB_AT:
+        z = inner & (x > a) & (x < b) & (y < -0.9)
+        if z.sum() < 0.03 * COMB_PX**2:
+            out.append(None)
+            continue
+        z &= y > np.percentile(y[z], 45)  # the lower part: just above the hairline, seen from the front
+        xx, yy, xy = float((gx[z] ** 2).sum()), float((gy[z] ** 2).sum()), float((gx[z] * gy[z]).sum())
+        agree = np.hypot(xx - yy, 2 * xy) / max(xx + yy, 1e-6)
+        out.append(round(float(np.degrees(0.5 * np.arctan2(2 * xy, xx - yy)))) if agree > MIN_COMB else None)  # across the strand the light changes most
+        spread.append(float(light[z].std()))
+    return out, round(float(np.median(spread)), 1) if spread else None
+
+
 MIN_SKIN_GAP = 11.0  # Lab: hair closer to the skin than this is not told from a shaved head
 
 
@@ -128,6 +159,7 @@ def measure_hair(image: np.ndarray, right_eye, left_eye, cut=None) -> dict | Non
     head, side: the same beside the forehead (None when the photo is cut off there). top: height of the hair. low: how far down the hair at the
     sides reaches (below the eyes is positive). cover_top, cover_side: 1 = no skin shows between the hairs. soft: how gradual the hairline is.
     line_sides: the hairline on the left and the right of the photo. outline: distance from OUTLINE_CENTRE to the edge of the hair at OUTLINE_AT.
+    comb, contrast: see measure_comb.
     color, light: the hair's colour and how much lighter its bright streaks are (Lab L*)."""
     window, inside, person, hair = cut or cut_out(image, right_eye, left_eye)
     x, y = _grid(inside.shape)
@@ -217,10 +249,12 @@ def measure_hair(image: np.ndarray, right_eye, left_eye, cut=None) -> dict | Non
 
     main = np.median(lab[upper], axis=0)
     lit = float(np.percentile(lab[..., 0][upper], 92) - main[0])
+    comb, contrast = measure_comb(image, right_eye, left_eye, hair)
     r2 = lambda v: None if v is None else round(float(v), 3)
     return {
         "kind": "hair", "line": [r2(v) for v in line], "line_sides": [[r2(v) for v in one] for one in sides], "outline": [r2(v) for v in round_head], "top": r2(-top) if whole else None, "volume": r2(high), "side": r2(beside),
         "low": r2(max(lows)) if lows else None, "cover_top": r2(cover((ax < 0.7) & (y < (top + middle) / 2))),
         "cover_side": r2(cover((ax > 0.75) & (y > -0.9) & (y < -0.1))), "soft": r2(soft),
         "color": [round(float(v), 1) for v in main], "light": r2(lit),
+        "comb": comb, "contrast": contrast,
     }

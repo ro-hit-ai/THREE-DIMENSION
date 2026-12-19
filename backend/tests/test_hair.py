@@ -84,3 +84,30 @@ def test_hair_that_is_fuller_on_one_side_measures_fuller_there():
     assert out[1] > out[5] + 0.12, out
     even = measure_hair(head(volume=0.05), *EYES)["outline"]
     assert abs(even[1] - even[5]) < 0.06 and abs(even[0] - even[6]) < 0.06
+
+
+def combed_head(lean, strength=18):
+    """The drawn head with strands leaning `lean` degrees from upright; None: no strands, only grain."""
+    img = head().astype(float)
+    y, x = np.indices(img.shape[:2])
+    a = np.radians(lean or 0)
+    across = x * np.cos(a) + y * np.sin(a)  # strands run up and, for a positive lean, to the right
+    light = np.sin(across * 0.9) * strength if lean is not None else np.random.default_rng(3).normal(0, strength, x.shape)
+    hair = (y < 290) & (np.abs(img - HAIR).sum(2) < 60)
+    img[hair] += light[hair][:, None]
+    return np.clip(img, 0, 255).astype(np.uint8)
+
+
+@pytest.mark.parametrize("lean", [-40, 0, 35])
+def test_the_run_of_the_strands_is_read(lean):
+    m = measure_hair(combed_head(lean), *EYES)
+    assert m["comb"][1:4] == pytest.approx([lean] * 3, abs=6)
+
+
+def test_hair_without_a_direction_has_none():
+    assert measure_hair(combed_head(None), *EYES)["comb"][1:4] == [None] * 3
+
+
+def test_more_contrast_between_strands_measures_more():
+    low, high = (measure_hair(combed_head(20, s), *EYES)["contrast"] for s in (6, 18))
+    assert high > 1.5 * low

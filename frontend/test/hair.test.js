@@ -146,3 +146,24 @@ test('hair from the photo: fuller on one side in the photo, fuller on that side 
   assert.ok(reach[0] > reach[1] + 0.004, `${reach}`);
   setPhotoStyle(null);
 });
+
+test('hair from the photo: strands seen going up stand up from the hairline and lean as in the photo; curls and unreadable hair stay as they were', async () => {
+  const { HEAD_TOP, buildHair, setPhotoStyle } = await import('../src/avatar/hairStyles.js');
+  const front = (comb) => { // mean run of the strands that start just above the forehead, and how high they get there
+    setPhotoStyle({ ...FULL, volume: 1.0, comb });
+    const h = buildHair('photo'), per = h.positions.length / h.strands, run = [0, 0, 0]; let n = 0;
+    for (let i = 0; i < h.positions.length; i += per) {
+      const p = (k) => [0, 1, 2].map((c) => (h.positions[i + 6 * k + c] + h.positions[i + 6 * k + 3 + c]) / 2), a = p(0), b = p(5);
+      if (Math.abs(a[0]) > 0.02 || a[2] < HEAD_TOP.c[2] + 0.075) continue;
+      n++; for (const c of [0, 1, 2]) run[c] += b[c] - a[c];
+    }
+    assert.ok(n > 20 && h.positions.every(Number.isFinite));
+    return run.map((v) => v / n);
+  };
+  const plain = front(undefined), up = front([0, 0, 0, 0, 0]), left = front([-40, -40, -40, -40, -40]), right = front([40, 40, 40, 40, 40]);
+  assert.ok(up[1] > plain[1] + 0.003, `${up} against ${plain}`);
+  assert.ok(up[2] < 0.004, 'not out over the forehead');
+  assert.ok(left[0] < up[0] - 0.005 && right[0] > up[0] + 0.005, `${left} ${right}`);
+  for (const bad of [[10, null, null, null, 5], 'x', [1, 2], [NaN, NaN, NaN, 3, 4]]) assert.deepEqual(front(bad), plain);
+  setPhotoStyle(null);
+});

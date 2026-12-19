@@ -165,3 +165,13 @@ Limits: a front photo does not show the back, so that is a guess from the front;
 Checked on four photos (three with a moustache or beard). With the landmark model the line lay on the lips in all four; traced from the picture alone it did in three, and the fourth (glasses, smile, heavy moustache) fell back to the corners. The ears could be read in two of the four.
 
 Limits: the inner shape of the ears is the shipped head's, not the person's; both ears get the same shape.
+
+## Combed-up hair: the front lift (2026-12-19)
+
+- **Read from the photo** (`measure_comb` in `hair.py`). Which way the strands run above the hairline, at five places, and how much lighter and darker strands differ. A direction only counts where the strands clearly agree (0.5 of 1); curls, waves and cropped hair do not, and keep their look.
+- **Built** (`planPhotoHair`, `rise`). Where strands are seen going up, the front stands up from the hairline (at least 1.3 cm) instead of bulging out over the forehead, and runs back in locks that lean as in the photo. Their brightness differs as much as measured.
+- API schema 7.
+
+Checked on four photos: two combed up (drawn so), one wavy and one cropped (both left as they were).
+
+Limits: the single locks are not those of the photo, only their direction; how far the front stands out is not visible from the front, so its height is a typical one; loose strands at the side of the head are not drawn.
