@@ -25,13 +25,14 @@ export function useSoftHighlights(renderer) {
 export function studioEnvironment(renderer) {
   const room = new THREE.Scene();
   const glow = (v, tint = 0xffffff) => new THREE.MeshBasicMaterial({ color: new THREE.Color(tint).multiplyScalar(v), side: THREE.DoubleSide });
-  room.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), glow(0.55, 0xf4f6fa)));
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(9.5, 32), glow(0.42, 0xf6f1ec));
+  room.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), glow(0.3, 0xf4f6fa)));
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(9.5, 32), glow(0.32, 0xf6f1ec));
   floor.rotation.x = -Math.PI / 2; floor.position.y = -2; room.add(floor);
   const lamp = (w, h, pos, v, tint) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), glow(v, tint));
     m.position.set(...pos); m.lookAt(0, 0, 0); room.add(m);
   };
+  // The room itself is dimmer, so the lamps shape the face rather than light from everywhere evening it out.
   // the key softbox stands well to the side and above, the fill on the other side is weaker (about 1 to 3), so the face has shape:
   // a soft shadow beside the nose, under the brows and under the chin. Straight from the front the light was even and the face flat.
   lamp(3.6, 3.6, [5.2, 3.8, 2.6], 6.5, 0xfff9f3);
@@ -46,7 +47,7 @@ export function studioEnvironment(renderer) {
 
 export function addStudioLights(scene) {
   scene.add(new THREE.HemisphereLight(0xffffff, 0xc4bfb9, 0.2));
-  const key = new THREE.DirectionalLight(0xfff7f0, 1.55);
+  const key = new THREE.DirectionalLight(0xfff7f0, 2.0);
   key.position.set(3.4, 4.6, 2.4); // from the same side as the key softbox: about 55 degrees round and 50 up
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
