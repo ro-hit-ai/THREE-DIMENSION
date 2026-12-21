@@ -26,7 +26,22 @@ const SHAPES = {
   shape_mouth: (x, y, z) => ({ dx: x * blob(x, y - MOUTH_Y, 0.05, 0.022) * smooth(0.03, 0.07, z), dy: 0, dz: 0 }),
   // nose wings
   shape_nose: (x, y, z) => ({ dx: x * 1.4 * blob(x, y - NOSE_Y, 0.03, 0.017) * smooth(0.06, 0.09, z), dy: 0, dz: 0 }),
+  // fullness: the soft tissue of a round face. The shipped head is a lean face (flat cheeks under the cheekbones, a light jaw, a hollow under
+  // the chin); a fuller face is not wider at the bone but carries more over it. Cheeks and jaw come outwards and forwards, the hollow under
+  // the chin fills; eyes, nose, lips and the back of the head stay. Weight 1 = up to FULL_REACH (metres).
+  shape_full: (x, y, z) => fullOffset(x, y, z),
 };
+export const FULL_REACH = 0.009;
+/** Where fullness moves a vertex at weight 1 (metres), outwards from the middle of the head and a little down under the chin. */
+export function fullOffset(x, y, z) {
+  const ax = Math.abs(x), front = smooth(-0.01, 0.04, z);
+  const cheek = blob(ax - 0.05, y - 1.628, 0.022, 0.026) * smooth(0.025, 0.045, ax); // the cheeks below the cheekbones, beside the mouth
+  const jaw = blob(ax - 0.052, y - 1.585, 0.022, 0.022); // the corners of the jaw and the jowls
+  const under = blob(x, y - 1.555, 0.04, 0.014) * smooth(0.0, 0.05, z); // under the chin
+  const keep = 1 - blob(x, y - MOUTH_Y, 0.03, 0.012) * smooth(0.06, 0.09, z); // the lips keep their place
+  const out = Math.min(1, cheek + 0.8 * jaw) * front * keep, len = Math.hypot(x, z - 0.0) || 1;
+  return { dx: FULL_REACH * out * (x / len), dy: -FULL_REACH * 0.7 * under, dz: FULL_REACH * (out * (z / len) * 0.6 + 0.4 * under) };
+}
 export const LENGTH_REACH = 0.02; // metres at weight 1
 export const SHAPE_NAMES = Object.keys(SHAPES);
 

@@ -19,7 +19,7 @@ import { colorGains, hexToRgb } from './faceCanvas.js';
 import { AVERAGE_OUTLINE, fitOutline, measureHardLight, measureOutline, modelHalfWidth } from './faceOutline.js';
 import { morphWeights } from './faceMorphs.js';
 import { BIPED, createRetarget, proxyJoints } from './retarget.js';
-import { DEFAULT_SPEC, SHAPE_REACH, normalizeSpec, shapeWeights } from './spec.js';
+import { DEFAULT_SPEC, SHAPE_REACH, fullnessOf, normalizeSpec, shapeWeights } from './spec.js';
 import { LENGTH_REACH, addShapeMorphs } from './headShape.js';
 import { buildGlasses, planGlasses, sideFinder } from './glasses.js';
 import { FEATURE_POINTS, featurePairs, placeFeatures, planProfile, profileOffset } from './faceProfile.js';
@@ -732,6 +732,7 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
     bodyTone.value.copy(vec(skinHex));
     root.scale.setScalar(s.height);
     const w = shapeWeights(s, { mouth_width: photo?.baseline?.mouth_width });
+    w.shape_full = photo ? fullnessOf(photo.baseline?.face_ratio) : 0; // a round face in the photo: fuller cheeks and jaw than the lean shipped head
     w.shape_length = s.chin_shorten / (LENGTH_REACH * 100); // centimetres -> morph weight
     for (const m of [head, hair]) for (const n in w) if (n in m.morphTargetDictionary) m.morphTargetInfluences[m.morphTargetDictionary[n]] = w[n];
     widthScale = (1 + w.shape_width * SHAPE_REACH.shape_width) * (fit ? fit.temple : 1); // procedural hair is scaled as a whole: the temples' scale
