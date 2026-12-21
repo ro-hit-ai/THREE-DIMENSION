@@ -310,6 +310,42 @@ function strand(style, d, rand) {
   return pts;
 }
 
+export const FLYAWAYS = 320; // loose single hairs per head of lying hair
+/**
+ * Loose hairs: real hair is never as tidy as its locks. Each one starts inside a lock, lies with it for a while and then leaves the surface in a
+ * slow arc, up to about 1.5 cm out, so the outline of the hair is broken by single hairs instead of being a clean cut. Much thinner than the
+ * ribbons of the locks (one or two hairs, not a tuft), and a little lighter, as hair standing in the light is. Same number of points as a lock's
+ * strand, so every strand of the style keeps the same length of arrays.
+ */
+function addFlyaways(style, cfg, locks, rand, out) {
+  const { c, r } = skullOf(style), n = cfg.segments + 1;
+  let made = 0;
+  for (let tries = 0; made < FLYAWAYS && tries < FLYAWAYS * 4; tries++) {
+    const lock = locks[Math.floor(rand() * locks.length)], from = 0.15 + 0.6 * rand(), span = 0.25 + 0.35 * rand(), out1 = 0.004 + 0.011 * rand() ** 1.5;
+    const drift = [rand() - 0.5, rand() - 0.5, rand() - 0.5].map((v) => v * 0.05), pts = [];
+    for (let i = 0; i < n; i++) {
+      const s = i / (n - 1), g = along(lock.path, Math.min(1, from + span * s)), u = norm([0, 1, 2].map((k) => g[k] + drift[k] * s * s));
+      const up = norm([u[0] / r[0], u[1] / r[1], u[2] / r[2]]), skin = skinAlong(u);
+      const stand = 0.0025 + cfg.stand(u) * 0.9 + out1 * s ** 1.6; // from inside the lock's own height out into the air
+      pts.push([0, 1, 2].map((k) => c[k] + u[k] * r[k] * skin + up[k] * stand));
+    }
+    if (pts.some((p) => p[1] < NAPE_END + 0.02 || (p[2] > 0.06 && p[1] < 1.745))) continue; // not down the neck, not over the face
+    const first = out.pos.length / 3, id = rand(), g0 = (0.95 + 0.3 * rand()) * (1 + 0.25 * (cfg.vary ?? 0));
+    const normalAt = (p) => norm([(p[0] - c[0]) / r[0] ** 2, (p[1] - c[1]) / r[1] ** 2, (p[2] - c[2]) / r[2] ** 2]);
+    for (let i = 0; i < n; i++) {
+      const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)], tangent = norm([b[0] - a[0], b[1] - a[1], b[2] - a[2]]);
+      const nn = normalAt(pts[i]), side = norm(cross(tangent, nn)), w = 0.00032 * (1 - 0.6 * (i / (n - 1)));
+      out.pos.push(pts[i][0] - side[0] * w, pts[i][1] - side[1] * w, pts[i][2] - side[2] * w, pts[i][0] + side[0] * w, pts[i][1] + side[1] * w, pts[i][2] + side[2] * w);
+      out.shade.push(g0, g0); out.normals.push(...nn, ...nn); out.along.push(...tangent, ...tangent);
+      const at = 0.35 + 0.65 * (i / (n - 1)); // never the dark root: it starts inside the lock
+      out.card.push(0.45, at, id, 0.55, at, id); out.silver.push(0, 0); // across only the middle of the card: one hair, not a tuft
+    }
+    for (let i = 0; i < n - 1; i++) { const a = first + 2 * i; out.idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    made++;
+  }
+  return made;
+}
+
 /**
  * @returns {{positions: Float32Array, shade: Float32Array, indices: Uint32Array, strands: number}}
  * normals, along (direction of the strand) and card (across 0..1, root to tip 0..1, a random number per strand) are for the hair shader
@@ -348,6 +384,7 @@ export function buildHair(style, { seed = 7 } = {}) {
     for (let i = 0; i < n - 1; i++) { const a = first + 2 * i; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
     count++;
   }
+  if (locks) count += addFlyaways(style, cfg, locks, rand, { pos, shade, idx, normals, along, card, silver });
   return { positions: new Float32Array(pos), shade: new Float32Array(shade), indices: new Uint32Array(idx), strands: count, normals: new Float32Array(normals), along: new Float32Array(along), card: new Float32Array(card), silver: new Float32Array(silver) };
 }
 
