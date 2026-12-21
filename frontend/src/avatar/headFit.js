@@ -101,12 +101,13 @@ export function earOffset(plan, x, y, z) {
   };
 }
 
-/** Per-vertex offsets of the fit morph at weight 1, as a flat xyz array. */
-export function fitDeltas(positions, plan, ears = null) {
+/** Per-vertex offsets of the fit morph at weight 1, as a flat xyz array. `forward`: how far each vertex comes forward (faceProfile.js), or null. */
+export function fitDeltas(positions, plan, ears = null, forward = null) {
   const out = new Float32Array(positions.length);
   for (let i = 0; i < positions.length; i += 3) {
     const p = [positions[i], positions[i + 1], positions[i + 2]];
     for (const d of [plan && fitOffset(plan, ...p), ears && earOffset(ears, ...p)]) if (d) { out[i] += d.dx; out[i + 1] += d.dy; }
+    if (forward) out[i + 2] = forward[i / 3];
   }
   return out;
 }
@@ -138,14 +139,14 @@ export function addFitMorph(mesh, THREE) {
   mesh.morphTargetInfluences.push(0);
 }
 /** Fills the fit morph from a plan (or empties it for null) and sets its weight. Offsets come from the shipped positions, not the photo-fitted ones. */
-export function setFit(mesh, plan, shipped, ears = null) {
+export function setFit(mesh, plan, shipped, ears = null, forward = null) {
   const i = mesh.morphTargetDictionary?.[FIT_MORPH];
   if (i === undefined) return;
   const target = mesh.geometry.morphAttributes.position[i];
-  target.array.set(fitDeltas(shipped ?? mesh.geometry.attributes.position.array, plan, ears));
+  target.array.set(fitDeltas(shipped ?? mesh.geometry.attributes.position.array, plan, ears, forward));
   target.needsUpdate = true;
   // three.js copies morph targets to the graphics card only once, so a shape set after the first frame would never show. Dropping the copies
   // (the data itself stays) makes it send them again; geometries that share vertex data with this one have to let go of theirs too.
   for (const g of [mesh.geometry, ...(mesh.geometry.userData?.sharedWith ?? [])]) g.dispose?.();
-  mesh.morphTargetInfluences[i] = plan || ears ? 1 : 0;
+  mesh.morphTargetInfluences[i] = plan || ears || forward ? 1 : 0;
 }

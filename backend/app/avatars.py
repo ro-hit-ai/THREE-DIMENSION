@@ -20,6 +20,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from . import db
 from .analysis import AnalysisError, analyze_face
 from .mouth import lips_from_model, trace_lips
+from .profile import features_from_model, heights, measure_profile, not_sideways
 from .ovals import OvalProvider, build_oval_provider
 from .checks import hard_failures, run_checks
 from .config import Settings, get_settings
@@ -235,7 +236,7 @@ def build_spec(avatar_id: str, s: Settings = Depends(get_settings), ovals: OvalP
         analysis = analyze_face(image, face)
     except AnalysisError as e:
         return _error(422, "analysis_failed", str(e))
-    oval, raw_lips, measurements = None, None, dict(analysis.measurements)
+    oval, raw_lips, raw_features, measurements = None, None, None, dict(analysis.measurements)
     if ovals is None:
         measurements["face_oval_reason"] = "not set up (the optional landmark model is not installed)"
     else:
@@ -246,10 +247,12 @@ def build_spec(avatar_id: str, s: Settings = Depends(get_settings), ovals: OvalP
             result = None
         oval = result.oval if result else None
         raw_lips = result.lips if result else None
+        raw_features = result.features if result else None
         measurements["face_oval"] = oval.to_dict() if oval else None
         measurements["face_oval_reason"] = None if oval else (result.reason if result else "the landmark model failed")
         log.info("face outline for %s: %s", avatar_id, "used" if oval else measurements["face_oval_reason"])  # numbers and reasons only
     measurements["lips"] = lips_from_model(raw_lips, face) or trace_lips(image, face)
+    measurements["features"] = features_from_model(raw_features, face, measurements["lips"])
     spec, notes = spec_from_analysis(analysis, oval)
     log.info("measured proportions for %s: %s -> spec face_ratio %s", avatar_id, analysis.measurements, spec.face_ratio)  # numbers only
     return _save_spec(s, avatar_id, spec, "photo", notes, measurements)
@@ -271,6 +274,41 @@ def put_spec(avatar_id: str, spec: AvatarSpec, s: Settings = Depends(get_setting
     if _get_row(s, avatar_id) is None:
         return _error(404, "not_found", "No such avatar.")
     return _save_spec(s, avatar_id, spec, "edited", [])
+
+
+class SideResponse(BaseModel):
+    profile: dict | None  # {"rows", "depth"} in eye distances: how far the face stands out in front of the bridge of the nose
+    reason: str | None  # why there is none
+
+
+@router.post("/{avatar_id}/side-photo", response_model=SideResponse)
+def measure_side_photo(avatar_id: str, file: UploadFile = File(...), consent: str = Form("false"), s: Settings = Depends(get_settings),
+                       detector: FaceDetector = Depends(get_detector)):
+    """The profile of the face from a photo from the side. The photo is measured in memory and not stored."""
+    row = _get_row(s, avatar_id)
+    if row is None:
+        return _error(404, "not_found", "No such avatar.")
+    if consent.strip().lower() not in {"true", "1", "yes", "on"}:
+        return _error(400, "consent_required", "You must confirm consent before uploading a photo.")
+    limit = int(s.max_upload_mb * 1024 * 1024)
+    data = file.file.read(limit + 1)
+    if len(data) > limit:
+        return _error(413, "file_too_large", f"The file is larger than {s.max_upload_mb:g} MB.")
+    if not data:
+        return _error(400, "empty_file", "The file is empty.")
+    try:
+        clean = load_and_clean(data, s)
+    except UploadError as e:
+        return _error(e.status, e.code, e.message)
+    try:
+        faces = detector.detect(clean.bgr)
+    except DetectorUnavailable as e:
+        return _error(503, "detector_unavailable", str(e))
+    if not_sideways(faces):
+        return SideResponse(profile=None, reason="the face is turned towards the camera; turn fully to the side")
+    result = measure_profile(clean.bgr, heights(((row["spec"] or {}).get("measurements") or {}).get("features")))
+    log.info("side photo for %s: %s (fit %s)", avatar_id, "used" if result.profile else result.reason, result.fit)  # numbers and reasons only
+    return SideResponse(profile=result.profile, reason=result.reason)
 
 
 # ---------- face texture (derived file, private like the photo) ----------

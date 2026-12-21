@@ -81,10 +81,10 @@ The backend tests use a fake face detector and generated images. The repository 
 This is a stylised avatar with a photo painted on it, not a scan of a person.
 
 - **A photo patch on a fixed base head.** The head is one model (Rocketbox Male_Adult_08). The photo is projected onto its face. Width and length can follow the photo
-  (with the optional face outline), but the shape of the nose, cheekbones, brow ridge, forehead and the back of the head are the model's.
+  (with the optional face outline), and nose, lips and chin can follow a side photo, but cheekbones, brow ridge, forehead and the back of the head are the model's.
 - **No exact likeness.** Expect "reminds you of the person", not "is the person". It was tuned and checked on only a few photos, mostly through screenshots of a headless browser
   and the owner's own checks. Anything not stated here as checked has not been checked, including other browsers and other computers.
-- **Depth is guessed.** A front photo says nothing about depth, so depth is the model's own.
+- **Depth needs a side photo.** A front photo says nothing about depth. With the optional side photo (upload panel, measured and not stored) nose, lips and chin follow it in profile; without it the profile is the model's. Tried only on renders, not on a real side photo.
 - **Front view works best.** Seen from 3/4 or from the side, the painted photo stretches. The dark streak at the temple in 3/4 and side views (brow tail and eye corner dragged by the turning head) is
   lifted to skin colour near the edge of the face, at the cost of detail there. Dark full-frame glasses are rebuilt in 3D; rimless, half-rim and pale ones smear in 3/4 views.
 - **The photo decides the quality.** The best photo is sharp, evenly lit, frontal, with a neutral mouth, no glasses and the hair off the forehead. A **soft photo gives soft skin**
@@ -112,7 +112,7 @@ Copy `.env.example` to `.env` (git-ignored) if you want to change settings. No k
 ## Layout
 
 - `backend/` FastAPI app (`app/`), tests (`tests/`), the optional face-outline helper (`tools/`, `scripts/`); `backend/models/` holds the YuNet model
-- `backend/app/` `avatars.py` (routes), `faces.py` (detector interface), `checks.py`, `analysis.py`, `spec.py`, `texture.py`, `ovals.py` (optional outline), `speech.py`, `imaging.py`, `db.py`
-- `frontend/src/stage.js` scene, lights, camera and OrbitControls; `frontend/src/avatar/` the avatar module (`index.js` interface and animator, `maleRig.js` realistic body, `headFit.js` outline fit, gestures)
+- `backend/app/` `avatars.py` (routes), `faces.py` (detector interface), `checks.py`, `analysis.py`, `spec.py`, `texture.py`, `ovals.py` (optional outline), `profile.py` (nose, lips and chin, side photo), `speech.py`, `imaging.py`, `db.py`
+- `frontend/src/stage.js` scene, lights, camera and OrbitControls; `frontend/src/avatar/` the avatar module (`index.js` interface and animator, `maleRig.js` realistic body, `headFit.js` outline fit, `faceProfile.js` nose, lips and chin, gestures)
 - `frontend/src/upload.js` upload panel, `specEditor.js` character panel, `main.js` wiring
 - `docs/` design notes. Project rules for Claude are in `CLAUDE.md`.

@@ -22,6 +22,7 @@ import { BIPED, createRetarget, proxyJoints } from './retarget.js';
 import { DEFAULT_SPEC, SHAPE_REACH, normalizeSpec, shapeWeights } from './spec.js';
 import { LENGTH_REACH, addShapeMorphs } from './headShape.js';
 import { buildGlasses, planGlasses, sideFinder } from './glasses.js';
+import { FEATURE_POINTS, featurePairs, placeFeatures, planProfile, profileOffset } from './faceProfile.js';
 import { addFitMorph, chinRow, earOffset, fitDeltas, planEars, planFit, setFit } from './headFit.js';
 import { fitAffineRobust, invertAffine, measureLips, placeLips } from './mouthMap.js';
 import { tintHex, validGains } from './colourCast.js';
@@ -125,7 +126,8 @@ export const mouthWidth = (f) => 1 + (Math.max(0.6, Math.min(1.25, f)) - 1) * (f
 const ramp = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** Moves the front of the face from the shipped proportions to `points`, fading to nothing towards ears, neck and skull. */
 export function reshape(positions, original, points) {
-  const move = points && thinPlateWarp(LANDMARK_NAMES.map((n) => FACE_POINTS[n]), LANDMARK_NAMES.map((n) => points[n]));
+  const names = points && [...LANDMARK_NAMES, ...Object.keys(FEATURE_POINTS).filter((n) => points[n])];
+  const move = points && thinPlateWarp(names.map((n) => FACE_POINTS[n] ?? FEATURE_POINTS[n]), names.map((n) => points[n]));
   for (let i = 0; i < original.length; i += 3) {
     const x = original[i], y = original[i + 1], z = original[i + 2];
     let dx = 0, dy = 0;
@@ -574,7 +576,7 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
   addShapeMorphs(hair, THREE, ['shape_width']);
   addFitMorph(head, THREE); addFitMorph(hair, THREE); // the measured outline of the face (headFit.js); empty until setPhotoFace gets one
   const shippedHair = hair.geometry.attributes.position.array.slice();
-  let fit = null;
+  let fit = null, forward = null; // the outline from the front, and how far each vertex comes forward for the profile in the side photo
   const hairShipped = new THREE.Color(DEFAULT_SPEC.hair_color); // the colour the shipped hair texture stands for
   const bodyTone = { value: vec(BODY_SKIN) };
   for (const m of [head, body, hair]) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; }
@@ -664,7 +666,7 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
     if (glasses) { glasses.removeFromParent(); for (const m of glasses.children) { m.geometry.dispose(); m.material.dispose(); } glasses = null; }
     const plan = planGlasses(measured);
     if (!plan) return;
-    const at = Float32Array.from(head.geometry.attributes.position.array), moved = fitDeltas(shippedHead, fit, ears);
+    const at = Float32Array.from(head.geometry.attributes.position.array), moved = fitDeltas(shippedHead, fit, ears, forward);
     for (let i = 0; i < at.length; i++) at[i] += moved[i];
     const wide = fit ? Math.max(1, ...fit.scale.slice(0, 4)) : 1;
     const sideAt = sideFinder(at, (y, z) => (z < 0.034 ? (y > 1.695 ? 0.084 : 0.0765) * wide : Infinity)); // not the ears
@@ -768,7 +770,7 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
     photo = opts?.texture && opts?.landmarks ? { ...opts } : null;
     const position = head.geometry.attributes.position;
     let points = null;
-    fit = null; // no usable outline: the head keeps the estimate from the landmarks
+    fit = forward = null; // no usable outline: the head keeps the estimate from the landmarks
     if (photo) {
       try {
         const placed = placeLips(opts.lips, photo.landmarks); // the detector's mouth corners sit on a moustache as often as on the lips
@@ -777,10 +779,17 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
         const apart = Math.hypot(landmarks.left_eye[0] - landmarks.right_eye[0], landmarks.left_eye[1] - landmarks.right_eye[1]);
         const lift = landmarks.iris && eyes.eyeRadius.value ? apart * irisLift(landmarks.iris * (1 + EYE_MAGNIFY), eyes.eyeRadius.value / EYES_BETWEEN) : 0;
         const aimed = { ...landmarks, right_eye: [landmarks.right_eye[0], landmarks.right_eye[1] + lift], left_eye: [landmarks.left_eye[0], landmarks.left_eye[1] + lift] };
-        const warp = thinPlateWarp(LANDMARK_NAMES.map((n) => points[n]), LANDMARK_NAMES.map((n) => aimed[n]));
+        const features = placeFeatures(opts.features, points, photo.landmarks), names = [...LANDMARK_NAMES, ...Object.keys(features?.head ?? {})];
+        if (features) { Object.assign(points, features.head); Object.assign(aimed, features.photo); } // nose and lips of the head get the size of those in the photo, so the photo's lie on them
+        const warp = thinPlateWarp(names.map((n) => points[n]), names.map((n) => aimed[n]));
         reshape(position.array, shippedHead, points);
         // the fit plans the chin from where the photo fit left it
         if (opts.fit) fit = planFit(opts.fit, (chinRow(position.array) ?? 0) - (chinRow(shippedHead) ?? 0));
+        if (opts.profile) {
+          const planned = fitDeltas(shippedHead, fit), now = position.array.map((v, i) => v + planned[i]);
+          const plan = planProfile(opts.profile, now, head.geometry.index.array, featurePairs(opts.features, points, features, shippedHead, now));
+          if (plan) forward = Float32Array.from({ length: position.count }, (_, i) => profileOffset(plan, now[3 * i], now[3 * i + 1], now[3 * i + 2]));
+        }
         if (painter) {
           let outline = AVERAGE_OUTLINE, lips = null;
           if (photo.skinMedian) {
@@ -795,11 +804,11 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
           eyes.irisSize.value = landmarks.iris ?? IRIS_RADIUS;
           eyes.irisUnit.value = apart;
         }
-      } catch { photo = points = fit = null; } // unusable landmarks: stay with the shipped face
+      } catch { photo = points = fit = forward = null; } // unusable landmarks: stay with the shipped face
     }
     if (!points) { reshape(position.array, shippedHead, null); eyes.mouthOn.value = 0; eyes.irisUnit.value = 0; }
     const ears = points && planEars(opts.ears);
-    setFit(head, fit, shippedHead, ears); setFit(hair, fit, shippedHair);
+    setFit(head, fit, shippedHead, ears, forward); setFit(hair, fit, shippedHair);
     position.needsUpdate = true;
     wearGlasses(points ? opts.glasses : null, ears);
     applySpec(lastSpec); // the mouth morph is relative to what the photo fit already gave

@@ -1,8 +1,8 @@
 // Photo upload panel: drop zone / picker, consent, preview with face box, checks list, delete.
-import { buildSpec } from './api.js';
+import { buildSpec, measureSide } from './api.js';
 import { boxToPercent, containRect, cropSquare, pointToPercent, checkView, precheckFile, errorMessage } from './photoview.js';
 
-export function initUploadPanel(root, { onSpec = () => {}, onDeleted = () => {} } = {}) {
+export function initUploadPanel(root, { onSpec = () => {}, onDeleted = () => {}, onSide = () => {} } = {}) {
   const $ = (sel) => root.querySelector(sel);
   const dropzone = $('#dropzone');
   const input = $('#photo-input');
@@ -17,6 +17,7 @@ export function initUploadPanel(root, { onSpec = () => {}, onDeleted = () => {} 
   const del = $('#delete-avatar');
   const build = $('#build-avatar');
   const thumb = $('#face-thumb'), thumbFig = $('#face-thumb-fig'), thumbCap = $('#face-thumb-cap');
+  const sideRow = $('#side-row'), side = $('#side-input'), sideStatus = $('#side-status'), sideClear = $('#side-clear');
   let lastFaces = null, lastImage = null;
 
   let file = null;
@@ -26,6 +27,10 @@ export function initUploadPanel(root, { onSpec = () => {}, onDeleted = () => {} 
   function setStatus(text, kind = '') {
     status.textContent = text;
     status.dataset.kind = kind;
+  }
+  function setSide(text, kind = '') {
+    sideStatus.textContent = text;
+    sideStatus.dataset.kind = kind;
   }
   function refresh() {
     submit.disabled = !(file && consent.checked) || !!avatarId;
@@ -47,6 +52,9 @@ export function initUploadPanel(root, { onSpec = () => {}, onDeleted = () => {} 
     result.hidden = true;
     del.hidden = true;
     build.hidden = true;
+    sideRow.hidden = sideClear.hidden = true;
+    side.value = '';
+    setSide('');
     setStatus('');
     refresh();
   }
@@ -189,11 +197,31 @@ export function initUploadPanel(root, { onSpec = () => {}, onDeleted = () => {} 
     if (r.ok) {
       setStatus('Avatar built from your photo. You can fine-tune it in the Character panel.', 'ok');
       onSpec({ id: avatarId, ...r.body });
+      sideRow.hidden = false;
     } else {
       setStatus(errorMessage(r.body, r.status), 'error');
     }
   }
 
+  async function addSide() {
+    const f = side.files[0], id = avatarId;
+    if (!f || !id) return;
+    const problem = !consent.checked ? 'Tick the consent box first: it covers this photo too.' : precheckFile(f);
+    if (problem) { side.value = ''; setSide(problem, 'error'); return; }
+    side.disabled = true;
+    setSide('Measuring the profile...');
+    const r = await measureSide(id, f);
+    side.disabled = false;
+    side.value = '';
+    if (avatarId !== id) return; // the photo was deleted or replaced meanwhile
+    if (!r.ok) { setSide(errorMessage(r.body, r.status), 'error'); return; }
+    if (!r.body.profile) { setSide(`The profile could not be used: ${r.body.reason}.`, 'error'); return; } // an earlier side photo stays in use
+    onSide(id, r.body.profile);
+    sideClear.hidden = false;
+    setSide('Profile used: nose, lips and chin follow your side photo.', 'ok');
+  }
+  side.addEventListener('change', addSide);
+  sideClear.addEventListener('click', () => { onSide(avatarId, null); sideClear.hidden = true; setSide('Side photo removed.'); });
   input.addEventListener('change', () => pick(input.files[0]));
   consent.addEventListener('change', refresh);
   submit.addEventListener('click', upload);

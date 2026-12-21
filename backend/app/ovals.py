@@ -44,6 +44,7 @@ class OvalResult:
     oval: FaceOval | None = None
     reason: str | None = None  # why there is no outline (shown to the user, never contains image data)
     lips: dict | None = None  # raw points of the lips in photo pixels (mouth.py); there even when the outline was refused
+    features: dict | None = None  # raw points of nose, lips and chin in photo pixels (profile.py); like lips
     info: dict = field(default_factory=dict)  # numbers behind it, for the log and the measurements panel
 
 
@@ -123,6 +124,7 @@ class MediaPipeOvalProvider:
             return OvalResult(reason=f"the landmark model found no usable face ({out.get('reason', 'unknown')})")
         result = check_oval(out)
         result.lips = out.get("lips")
+        result.features = out.get("features")
         return result
 
 

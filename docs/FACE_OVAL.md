@@ -15,6 +15,7 @@ so photo and head are read alike.
   The per-row scale is clamped to +-20 %, the chin to +-0.25 eye distances (about 1.6 cm), smoothed along the face, and symmetric (it depends on |x|).
   The eyes, the middle of the face and the neck do not move; ears and hair follow the side of the face.
 - The same run also gives the points where the lips meet (`measurements.lips`, see `PHOTO_FACE.md`); they are used even when the outline is refused.
+- It also gives the size and place of nose, lips and chin (`measurements.features`).
 - When the outline is used, the measured `face_ratio` and `jaw_width` step aside (set to the defaults); their sliders stay as manual changes on top.
 
 ## Setup (once, by hand)

@@ -87,6 +87,13 @@
           <button id="build-avatar" type="button" hidden>Build avatar from photo</button>
           <button id="delete-avatar" type="button" hidden>Delete photo</button>
         </div>
+        <div id="side-row" hidden>
+          <label for="side-input"><strong>Side photo (optional)</strong></label>
+          <input id="side-input" type="file" accept="image/jpeg,image/png,image/webp" />
+          <small>Gives the avatar your own nose, lips and chin from the side. Turn fully sideways, look straight ahead, mouth closed, in front of a plain wall. It is measured and not kept.</small>
+          <button id="side-clear" type="button" hidden>Remove side photo</button>
+          <p id="side-status" role="status" aria-live="polite"></p>
+        </div>
       </div>
     </aside>
 

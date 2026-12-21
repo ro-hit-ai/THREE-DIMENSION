@@ -156,3 +156,8 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 #fine-tune summary { cursor: pointer; font-weight: 600; }
 #fine-tune-rows { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
 #fine-tune[hidden] { display: none; }
+#side-row { display: grid; gap: 4px; }
+#side-row[hidden] { display: none; }
+#side-status { margin: 0; min-height: 1.2em; }
+#side-status[data-kind='error'] { color: #b42318; }
+#side-status[data-kind='ok'] { color: #1a7f43; }

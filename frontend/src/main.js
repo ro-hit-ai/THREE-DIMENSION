@@ -26,6 +26,7 @@ let linkedAvatarId = null; // id of the uploaded photo whose spec is being edite
 let faceOval = null; // the outline of the face from the optional landmark model (null: not available, the head keeps the landmark estimate)
 let glassesMeasured = null; // the frame of the glasses in the photo (measurements.glasses); null: none
 let lipsMeasured = null, earsMeasured = null; // where the lips meet and where the ears are in the photo (measurements.lips, .ears)
+let featuresMeasured = null, sideProfile = null; // nose, lips and chin in the front photo (measurements.features); the profile from the optional side photo
 let skinInPhoto = null; // the skin tone as the photo shows it, measured the same way as the avatar's tone (measurements.skin_in_photo)
 let hairMeasured = null; // the shape of the hair in the photo (measurements.hair)
 let measured = null; // the spec measured from the photo (skin tone corrected for exposure, mouth width, ...)
@@ -47,7 +48,7 @@ function applyPhotoFace() {
   if (avatar.kind === 'mannequin') { editor.setSkinNote(false); return; }
   avatar.setPhotoHair(hairMeasured);
   avatar.applySpec(shown(editor.getSpec()));
-  avatar.setPhotoFace(photo.on && photo.texture ? { texture: photo.texture, landmarks: photo.landmarks, skinMedian: photo.skinMedian, fit: faceOval, lips: lipsMeasured, ears: earsMeasured, glasses: glassesMeasured, cast: castGainsNow(), baseline: { mouth_width: measured?.mouth_width, facial_hair: measured?.facial_hair }, match: editor.getMatch(), lighting: photoLighting, emissive: photoEmissive } : null);
+  avatar.setPhotoFace(photo.on && photo.texture ? { texture: photo.texture, landmarks: photo.landmarks, skinMedian: photo.skinMedian, fit: faceOval, features: featuresMeasured, profile: sideProfile, lips: lipsMeasured, ears: earsMeasured, glasses: glassesMeasured, cast: castGainsNow(), baseline: { mouth_width: measured?.mouth_width, facial_hair: measured?.facial_hair }, match: editor.getMatch(), lighting: photoLighting, emissive: photoEmissive } : null);
 }
 function clearPhotoTexture() {
   photo.texture?.dispose();
@@ -191,11 +192,13 @@ const editor = initSpecEditor(document.getElementById('spec-panel'), {
 });
 
 function showPhotoSpec({ id, spec, notes = [], measurements = {} }) {
+  if (id !== linkedAvatarId) sideProfile = null; // another person
   linkedAvatarId = id;
   const s = normalizeSpec(spec);
   measured = s;
   faceOval = measurements.face_oval ?? null;
   lipsMeasured = measurements.lips ?? null;
+  featuresMeasured = measurements.features ?? null;
   earsMeasured = measurements.ears ?? null;
   glassesMeasured = measurements.glasses ?? null;
   skinInPhoto = /^#[0-9a-f]{6}$/i.test(measurements.skin_in_photo ?? '') ? measurements.skin_in_photo : null;
@@ -216,12 +219,17 @@ function showPhotoSpec({ id, spec, notes = [], measurements = {} }) {
 
 initUploadPanel(document.getElementById('upload-panel'), {
   onSpec: showPhotoSpec,
+  onSide(id, profile) {
+    if (id !== linkedAvatarId) return;
+    sideProfile = profile;
+    applyPhotoFace();
+  },
   onDeleted(id) {
     if (id !== linkedAvatarId) return;
     linkedAvatarId = null;
     clearPhotoTexture();
     measured = null;
-    faceOval = lipsMeasured = earsMeasured = glassesMeasured = null;
+    faceOval = lipsMeasured = earsMeasured = glassesMeasured = featuresMeasured = sideProfile = null;
     hairMeasured = null;
     avatar.setPhotoHair(null);
     editor.setOutline(null);

@@ -14,6 +14,12 @@ async function call(url, opts) {
 export const buildSpec = (id) => call(`/api/avatars/${id}/spec`, { method: 'POST' });
 export const saveSpec = (id, spec) =>
   call(`/api/avatars/${id}/spec`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(spec) });
+export const measureSide = (id, file) => {
+  const form = new FormData();
+  form.append('consent', 'true'); // only called with the consent box ticked
+  form.append('file', file);
+  return call(`/api/avatars/${id}/side-photo`, { method: 'POST', body: form });
+};
 export const buildFaceTexture = (id) => call(`/api/avatars/${id}/face-texture`, { method: 'POST' });
 
 export const getVoices = () => call('/api/speech/voices');
