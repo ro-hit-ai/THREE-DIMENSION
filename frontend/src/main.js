@@ -6,6 +6,7 @@ import { DEFAULT_SPEC, normalizeSpec, skinNearPhoto } from './avatar/spec.js';
 import { castSkin, gainsAt, validGains } from './avatar/colourCast.js';
 import { checkSchema } from './apiSchema.js';
 import { outlineStatus } from './avatar/headFit.js';
+import { shapeStatus } from './avatar/faceModel.js';
 import { initUploadPanel } from './upload.js';
 import { initSpecEditor } from './specEditor.js';
 import { initSpeechPanel } from './speech/panel.js';
@@ -26,6 +27,7 @@ let linkedAvatarId = null; // id of the uploaded photo whose spec is being edite
 
 // Photo face state: the texture is loaded once per uploaded photo; `on` is the toggle.
 let faceRatioRaw = null; // width / height of the face in the photo, from the landmarks (measurements.face_ratio_raw)
+let faceMesh = null, outlineNow = null; // the 468 points of the face in 3D from the same landmark model (measurements.face_mesh), and the panel's line about the outline
 let faceOval = null; // the outline of the face from the optional landmark model (null: not available, the head keeps the landmark estimate)
 let glassesMeasured = null; // the frame of the glasses in the photo (measurements.glasses); null: none
 let lipsMeasured = null, earsMeasured = null; // where the lips meet and where the ears are in the photo (measurements.lips, .ears)
@@ -51,7 +53,8 @@ function applyPhotoFace() {
   if (avatar.kind === 'mannequin') { editor.setSkinNote(false); return; }
   avatar.setPhotoHair(hairMeasured);
   avatar.applySpec(shown(editor.getSpec()));
-  avatar.setPhotoFace(photo.on && photo.texture ? { texture: photo.texture, landmarks: photo.landmarks, skinMedian: photo.skinMedian, fit: faceOval, features: featuresMeasured, profile: sideProfile, lips: lipsMeasured, ears: earsMeasured, glasses: glassesMeasured, cast: castGainsNow(), baseline: { mouth_width: measured?.mouth_width, facial_hair: measured?.facial_hair, face_ratio: faceRatioRaw }, match: editor.getMatch(), lighting: photoLighting, emissive: photoEmissive } : null);
+  avatar.setPhotoFace(photo.on && photo.texture ? { texture: photo.texture, landmarks: photo.landmarks, skinMedian: photo.skinMedian, fit: faceOval, faceMesh, features: featuresMeasured, profile: sideProfile, lips: lipsMeasured, ears: earsMeasured, glasses: glassesMeasured, cast: castGainsNow(), baseline: { mouth_width: measured?.mouth_width, facial_hair: measured?.facial_hair, face_ratio: faceRatioRaw }, match: editor.getMatch(), lighting: photoLighting, emissive: photoEmissive } : null);
+  if (outlineNow) editor.setOutline(shapeStatus(outlineNow, avatar.faceShape?.() ?? null)); // the realistic body says whether the 3D face model shaped the head
 }
 function clearPhotoTexture() {
   photo.texture?.dispose();
@@ -202,6 +205,7 @@ function showPhotoSpec({ id, spec, notes = [], measurements = {} }) {
   const s = normalizeSpec(spec);
   measured = s;
   faceOval = measurements.face_oval ?? null;
+  faceMesh = measurements.face_mesh ?? null;
   faceRatioRaw = measurements.face_ratio_raw ?? null; // how round the face is in the photo: sets how full the head is
   lipsMeasured = measurements.lips ?? null;
   featuresMeasured = measurements.features ?? null;
@@ -209,7 +213,7 @@ function showPhotoSpec({ id, spec, notes = [], measurements = {} }) {
   glassesMeasured = measurements.glasses ?? null;
   skinInPhoto = /^#[0-9a-f]{6}$/i.test(measurements.skin_in_photo ?? '') ? measurements.skin_in_photo : null;
   hairMeasured = measurements.hair?.kind === 'hair' ? measurements.hair : null;
-  editor.setOutline(outlineStatus(measurements));
+  editor.setOutline(outlineNow = outlineStatus(measurements));
   cast = validGains(measurements.cast_gains) && /^#[0-9a-f]{6}$/i.test(measurements.skin_before_cast ?? '') ? { gains: measurements.cast_gains, skinBefore: measurements.skin_before_cast } : null;
   castShare = s.colour_cast;
   editor.setCastAvailable(!!cast, measurements.cast_reason);
@@ -235,7 +239,7 @@ initUploadPanel(document.getElementById('upload-panel'), {
     linkedAvatarId = null;
     clearPhotoTexture();
     measured = null;
-    faceOval = faceRatioRaw = lipsMeasured = earsMeasured = glassesMeasured = featuresMeasured = sideProfile = null;
+    faceOval = faceMesh = outlineNow = faceRatioRaw = lipsMeasured = earsMeasured = glassesMeasured = featuresMeasured = sideProfile = null;
     hairMeasured = null;
     avatar.setPhotoHair(null);
     editor.setOutline(null);

@@ -1,0 +1,204 @@
+{
+ "version": 1,
+ "identities": 50,
+ "expressions": [
+  "jawOpen",
+  "mouthClose",
+  "mouthSmile_L",
+  "mouthSmile_R",
+  "mouthStretch_L",
+  "mouthStretch_R",
+  "mouthFunnel",
+  "mouthPucker",
+  "mouthLowerDown_L",
+  "mouthLowerDown_R",
+  "mouthUpperUp_L",
+  "mouthUpperUp_R",
+  "mouthFrown_L",
+  "mouthFrown_R",
+  "mouthPress_L",
+  "mouthPress_R",
+  "eyeBlink_L",
+  "eyeBlink_R",
+  "eyeSquint_L",
+  "eyeSquint_R",
+  "eyeWide_L",
+  "eyeWide_R",
+  "browDown_L",
+  "browDown_R",
+  "browInnerUp_L",
+  "browInnerUp_R",
+  "browOuterUp_L",
+  "browOuterUp_R",
+  "cheekSquint_L",
+  "cheekSquint_R"
+ ],
+ "landmarks": 468,
+ "head": 1677,
+ "hair": 334,
+ "c0": [
+  0.46236,
+  -0.53447,
+  0.9592,
+  2.18326,
+  1.37386,
+  0.12574,
+  0.73545,
+  0.64815,
+  -0.78373,
+  -0.00704,
+  -2.25487,
+  1.36131,
+  -1.3806,
+  0.85011,
+  0.31052,
+  0.56234,
+  0.59853,
+  0.13069,
+  1.12884,
+  -0.3015,
+  -0.03945,
+  -1.79277,
+  -0.02668,
+  0.37641,
+  -1.05426,
+  -0.01267,
+  1.27893,
+  0.24317,
+  0.03878,
+  -0.29711,
+  0.80231,
+  -1.84609,
+  0.46933,
+  -0.06356,
+  -0.33931,
+  -1.0936,
+  -0.14593,
+  0.05112,
+  1.50192,
+  -1.16552,
+  -2.0527,
+  -1.09812,
+  -0.35235,
+  0.10434,
+  0.32324,
+  0.07846,
+  0.87701,
+  -0.67398,
+  0.47085,
+  0.52237
+ ],
+ "units": {
+  "landmarks": "cm (ICT model space, y up, +z forward, +x subject left)",
+  "head": "metres (head model space)"
+ },
+ "headEyes": [
+  [
+   -0.0319,
+   1.686,
+   0.094
+  ],
+  [
+   0.0319,
+   1.686,
+   0.094
+  ]
+ ],
+ "blocks": [
+  {
+   "name": "lmMean",
+   "type": "f32",
+   "offset": 0,
+   "length": 5616,
+   "scale": 1,
+   "shape": [
+    468,
+    3
+   ]
+  },
+  {
+   "name": "lmId",
+   "type": "i16",
+   "offset": 5616,
+   "length": 140400,
+   "scale": 1.7297092202924282e-05,
+   "shape": [
+    50,
+    468,
+    3
+   ]
+  },
+  {
+   "name": "lmEx",
+   "type": "i16",
+   "offset": 146016,
+   "length": 84240,
+   "scale": 0.00011542863077730377,
+   "shape": [
+    30,
+    468,
+    3
+   ]
+  },
+  {
+   "name": "eyes",
+   "type": "f32",
+   "offset": 230256,
+   "length": 1200,
+   "scale": 1,
+   "shape": [
+    50,
+    2,
+    3
+   ]
+  },
+  {
+   "name": "headId",
+   "type": "i16",
+   "offset": 231456,
+   "length": 503100,
+   "scale": 3.303507176610902e-07,
+   "shape": [
+    50,
+    1677,
+    3
+   ]
+  },
+  {
+   "name": "hairId",
+   "type": "i16",
+   "offset": 734556,
+   "length": 100200,
+   "scale": 2.0806424779230665e-07,
+   "shape": [
+    50,
+    334,
+    3
+   ]
+  },
+  {
+   "name": "headMirror",
+   "type": "u16",
+   "offset": 834756,
+   "length": 3354,
+   "scale": 1,
+   "shape": [
+    1677
+   ]
+  },
+  {
+   "name": "hairMirror",
+   "type": "u16",
+   "offset": 838112,
+   "length": 668,
+   "scale": 1,
+   "shape": [
+    334
+   ]
+  }
+ ],
+ "source": {
+  "ict": "ICT-FaceKit (MIT), github.com/ICT-VGL/ICT-FaceKit",
+  "canonical": "MediaPipe canonical_face_model.obj (Apache-2.0)"
+ }
+}

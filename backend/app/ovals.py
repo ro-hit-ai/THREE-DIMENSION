@@ -26,6 +26,9 @@ log = logging.getLogger("avatar-studio")
 ROWS = [round(-0.2 + 0.2 * i, 1) for i in range(9)]  # eye distances below the eye line; must match tools/oval_worker.py and the frontend headFit.js
 MAX_SPREAD = 0.06  # the outline of the same face at two sizes may differ by this much (eye distances) at most
 MAX_OFF_CENTRE = 0.15  # head turned: the middle of the face's outline is this far (as a share of its half width) from the eye midpoint
+MESH_POINTS = 468  # the face points in 3D (without the irises); must match tools/oval_worker.py and frontend/src/avatar/faceModel.js
+MAX_MESH_SPREAD = 0.04  # the 3D points of the same face at two sizes may differ by this much (median, eye distances) at most
+MAX_MESH_TURN = 0.25  # head turned: the nose tip is this far (as a share of the half width at the cheekbones) from the middle of the face
 
 
 @dataclass
@@ -45,6 +48,8 @@ class OvalResult:
     reason: str | None = None  # why there is no outline (shown to the user, never contains image data)
     lips: dict | None = None  # raw points of the lips in photo pixels (mouth.py); there even when the outline was refused
     features: dict | None = None  # raw points of nose, lips and chin in photo pixels (profile.py); like lips
+    mesh: list | None = None  # the face's 468 points in 3D (eye distances, see tools/oval_worker.py) for the 3D face model; like lips
+    mesh_reason: str | None = None  # why there are no 3D points
     info: dict = field(default_factory=dict)  # numbers behind it, for the log and the measurements panel
 
 
@@ -80,6 +85,28 @@ def check_oval(raw: dict) -> OvalResult:
         return OvalResult(oval=FaceOval(list(ROWS), [None if h is None else round(float(h), 4) for h in half], round(chin, 4), round(top, 4)), info=info)
     except (KeyError, TypeError, ValueError):
         return OvalResult(reason="the landmark model returned something unreadable")
+
+
+def check_mesh(raw, spread) -> tuple[list | None, str | None]:
+    """Accept the 3D points only when there are all of them, they are numbers, stable at two sizes, and the head faces the camera."""
+    try:
+        if not isinstance(raw, list) or len(raw) != MESH_POINTS:
+            return None, "the landmark model gave no 3D points"
+        pts = np.array(raw, float)
+        if pts.shape != (MESH_POINTS, 3) or not np.isfinite(pts).all():
+            return None, "the 3D points are unreadable"
+        if spread is None:
+            return None, "the 3D points could not be checked for stability"
+        if float(spread) > MAX_MESH_SPREAD:
+            return None, f"the 3D points are not stable (they changed by {float(spread):.3f} eye distances when the photo was resized)"
+        half = (pts[454, 0] - pts[234, 0]) / 2  # the sides of the face at the cheekbones
+        if not half > 0.5:
+            return None, "the 3D points do not look like a face"
+        if abs(pts[1, 0] - (pts[454, 0] + pts[234, 0]) / 2) > MAX_MESH_TURN * half:
+            return None, "the head is turned, so its shape cannot be read from the front"
+        return [[round(float(v), 4) for v in p] for p in pts], None
+    except (TypeError, ValueError):
+        return None, "the 3D points are unreadable"
 
 
 @dataclass
@@ -125,6 +152,7 @@ class MediaPipeOvalProvider:
         result = check_oval(out)
         result.lips = out.get("lips")
         result.features = out.get("features")
+        result.mesh, result.mesh_reason = check_mesh(out.get("mesh"), out.get("mesh_spread"))
         return result
 
 

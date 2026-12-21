@@ -9,6 +9,7 @@
 //   avatar.update(dtSeconds)               // call every frame
 //   avatar.applySpec(spec)                 // styled rigs only: live-update colours and proportions
 //   avatar.setPhotoFace({texture, landmarks} | null)  // styled rigs only: project the photo face
+//   avatar.faceShape()                     // realistic body: { used, reason } of the 3D face model fitted to the photo, or null
 //   avatar.setSpeaking(on)                 // talking: small head movement (eased in/out)
 //   avatar.setMouth({open, widthFactor, shape})  // 0..1 mouth opening from the audio; the face follows (styled rigs)
 //   avatar.play(name, {strength, quiet})   // talking beats: 'beat_r' | 'beat_l' | 'beat_both'; quiet = never interrupt
@@ -128,6 +129,8 @@ export function createAvatar(rig = buildRig()) {
     setPhotoHair(m) { rig.setPhotoHair?.(m); },
     setPhotoCast(gains) { rig.setPhotoCast?.(gains); },
     setPhotoFace(opts) { rig.setPhotoFace?.(opts); },
+    /** Whether the 3D face model shapes the head ({ used, reason }), or null when there is no photo face (realistic body only). */
+    faceShape() { return rig.faceShape?.() ?? null; },
     setPhotoMatch(strength) { rig.setPhotoMatch?.(strength); },
     setSpeaking(on) { talk.target = on ? 1 : 0; },
     setMouth(m) { talk.mouth = { open: m.open ?? 0, widthFactor: m.widthFactor ?? 1, shape: m.shape ?? 0, exact: !!m.exact }; },

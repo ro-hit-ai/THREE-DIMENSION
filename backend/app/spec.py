@@ -66,7 +66,7 @@ def _clamp(name: str, value: float) -> float:
     return round(min(hi, max(lo, value)), 3)
 
 
-def spec_from_analysis(a: Analysis, oval: FaceOval | None = None) -> tuple[AvatarSpec, list[str]]:
+def spec_from_analysis(a: Analysis, oval: FaceOval | None = None, mesh: bool = False) -> tuple[AvatarSpec, list[str]]:
     """Build a spec from a photo analysis. Values are clamped into range; unknown things keep their defaults
     (build, height and clothes cannot be read from a face photo)."""
     notes = list(a.notes)
@@ -88,10 +88,10 @@ def spec_from_analysis(a: Analysis, oval: FaceOval | None = None) -> tuple[Avata
         notes.append("The hair could not be read in this photo, so a short cut is shown. Pick a style yourself.")
     if a.hair_hex:
         fields["hair_color"] = a.hair_hex
-    if oval is not None:
-        # the measured outline of the face makes the head as wide and as long as the person's: the estimates from the landmarks step aside
-        # (width and jaw go back to the base head; the sliders stay as manual changes on top)
+    if oval is not None or mesh:
+        # the measured outline of the face (or the 3D face model fitted to the photo's 3D points) makes the head as wide and as long as the
+        # person's: the estimates from the landmarks step aside (width and jaw go back to the base head; the sliders stay as manual changes on top)
         fields["face_ratio"] = AvatarSpec.model_fields["face_ratio"].default
         fields["jaw_width"] = AvatarSpec.model_fields["jaw_width"].default
-        notes.append("The head width and length follow the outline of the face in your photo.")
+        notes.append("The shape of the head comes from a 3D face model fitted to your photo." if mesh else "The head width and length follow the outline of the face in your photo.")
     return AvatarSpec(**fields), notes
