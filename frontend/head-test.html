@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>3D head test</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; display: grid; grid-template-columns: 1fr 320px; font: 14px/1.45 system-ui, sans-serif; color: #1c2430; background: #e9eef5; }
+  #stage { position: relative; min-width: 0; height: 100vh; overflow: hidden; } #stage canvas { display: block; }
+  #fps { position: absolute; left: 12px; top: 12px; padding: 8px 12px; border-radius: 8px; background: #10151ddd; color: #fff; font-variant-numeric: tabular-nums; pointer-events: none; }
+  #message { position: absolute; inset: 0; display: grid; place-items: center; font-size: 16px; pointer-events: none; }
+  aside { height: 100vh; overflow-y: auto; padding: 14px; background: #fff; border-left: 1px solid #d5dce6; }
+  h1 { font-size: 17px; margin: 0; } h2 { font-size: 14px; margin: 16px 0 6px; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; } button { font: inherit; padding: 5px 10px; border: 1px solid #aab5c4; border-radius: 6px; background: #f6f8fb; cursor: pointer; }
+  label { display: flex; gap: 7px; align-items: center; margin: 5px 0; } input[type=range] { flex: 1; min-width: 0; }
+  p { margin: 6px 0; } small { color: #56606e; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="fps">- fps</div>
+  <div id="message" role="status">Making the test head...</div>
+</div>
+<aside>
+  <h1>3D head test</h1>
+  <p><small>Shows the drawn test head, or a head file (.gshead) you choose. Nothing is uploaded: a chosen file stays in this browser.</small></p>
+  <label>Head file <input type="file" id="file" accept=".gshead" /></label>
+  <p id="info"></p>
+  <h2>View</h2><div class="row" id="views"></div>
+  <label><input type="checkbox" id="spin"> Turn slowly</label>
+  <h2>Face</h2>
+  <label>Jaw <input type="range" id="open" min="0" max="1" step="0.01" value="0"></label>
+  <label>Lips round &harr; wide <input type="range" id="width" min="0.68" max="1.18" step="0.01" value="1"></label>
+  <label>Blink <input type="range" id="blink" min="0" max="1" step="0.01" value="0"></label>
+  <div class="row"><button id="talk">Talk demo</button></div>
+  <h2>Gestures</h2><div class="row" id="gestures"></div>
+</aside>
+<script type="module" src="/src/heads/testPage.js"></script>
+</body>
+</html>
