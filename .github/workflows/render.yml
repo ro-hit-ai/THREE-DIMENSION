@@ -1,5 +1,6 @@
 # Renders the realistic body in headless Chrome (software WebGL) and keeps the screenshots as a run artifact, so the look can be
 # checked without a computer with a screen. Drawn test faces only: this repository is public, and so are its run artifacts.
+# The pictures are also put on the branch render-shots (one commit, replaced on every run), where the GitHub API can read them.
 name: Render screenshots
 
 on:
@@ -9,7 +10,7 @@ on:
     paths: ['frontend/**', '.github/workflows/render.yml']
 
 permissions:
-  contents: read
+  contents: write # only to replace the render-shots branch
 
 jobs:
   render:
@@ -43,3 +44,14 @@ jobs:
             frontend/shots
             frontend/vite.log
           retention-days: 14
+      - name: Put the pictures on the render-shots branch
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          cd shots
+          git init -q -b render-shots
+          echo "Screenshots of ${GITHUB_SHA} (${GITHUB_REF_NAME}), made by .github/workflows/render.yml. Drawn test faces only." > README.md
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Screenshots of ${GITHUB_SHA}"
+          git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" render-shots
