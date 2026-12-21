@@ -10,8 +10,7 @@
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 
 /** Linear interpolation of the envelope at time t (seconds). 0 outside the audio. */
-export function sampleEnvelope(track, t) {
-  const env = track.envelope;
+export function sampleEnvelope(track, t, env = track.envelope) {
   if (!env.length || !(t >= 0)) return 0;
   const x = t / (track.frame_ms / 1000) - 0.5; // frame i is centred on (i + 0.5) * frame
   if (x <= 0) return env[0];
@@ -57,12 +56,14 @@ export class BeatTracker {
 }
 
 /**
- * @param track the /api/speech response: { frame_ms, envelope, shapes, beats }
+ * @param track the /api/speech response: { frame_ms, envelope, shapes, beats, mouth_open?, mouth_width? }. With the last two (the voice reported its
+ *   mouth shapes) the lips follow them exactly; without them the loudness and a guessed shape have to do.
  * @param clock { time(), playing() }
- * @returns { update(dt) -> { open, widthFactor, shape, time, active, beats } }
+ * @returns { update(dt) -> { open, widthFactor, shape, exact, time, active, beats } }
  */
 export function createLipSync(track, clock, { release = 0.08 } = {}) {
   const tracker = new BeatTracker(track.beats ?? []);
+  const exact = track.mouth_open?.length > 0 && track.mouth_width?.length === track.mouth_open.length;
   let open = 0, width = 1, prevTime = null;
   return {
     update(dt) {
@@ -74,19 +75,20 @@ export function createLipSync(track, clock, { release = 0.08 } = {}) {
       if (playing) {
         if (prevTime === null || t < prevTime - 0.05 || t - prevTime > 0.5) tracker.reset(t); // first frame, restart, big jump
         prevTime = t;
-        target = sampleEnvelope(track, t);
+        target = sampleEnvelope(track, t, exact ? track.mouth_open : undefined);
         shape = shapeAt(track, t);
         beats = tracker.poll(t);
       } else {
         prevTime = null; // when it plays again we re-arm from wherever it is
       }
       // the envelope is already smooth; this only closes the mouth gently when the audio stops or stalls
-      const k = target >= open ? 1 : 1 - Math.exp(-Math.max(dt, 0) / release);
+      const k = target >= open || (exact && playing) ? 1 : 1 - Math.exp(-Math.max(dt, 0) / release);
       open += (target - open) * k;
       if (open < 0.004) open = 0;
-      if (target > 0.1) width += (SHAPE_WIDTH[shape] - width) * (1 - Math.exp(-Math.max(dt, 0) / 0.05));
+      if (exact && playing) width = sampleEnvelope(track, t, track.mouth_width) || 1;
+      else if (target > 0.1) width += (SHAPE_WIDTH[shape] - width) * (1 - Math.exp(-Math.max(dt, 0) / 0.05));
       else width += (1 - width) * (1 - Math.exp(-Math.max(dt, 0) / 0.1));
-      return { open: clamp01(open), widthFactor: width, shape, time: t, active: playing, beats };
+      return { open: clamp01(open), widthFactor: width, shape, exact, time: t, active: playing, beats };
     },
   };
 }

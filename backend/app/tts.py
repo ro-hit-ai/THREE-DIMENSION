@@ -51,6 +51,16 @@ class SpeechEngine(Protocol):
         ...
 
 
+def parse_visemes(report: str) -> list[tuple[float, int]]:
+    """Lines "milliseconds:viseme" -> [(seconds, viseme)].
+
+    Windows works these times out as if every file had 16000 samples a second, whatever its real rate (measured with files
+    from 8 to 44.1 kHz, both voices, several speeds), so they are brought to the rate of our files.
+    """
+    scale = 16000 / SAMPLE_RATE / 1000
+    return [(int(a) * scale, int(b)) for a, b in re.findall(r"^(\d+):(\d+)\s*$", report, re.MULTILINE)]
+
+
 # ---------- Windows SAPI ----------
 
 _LIST_SCRIPT = r"""
@@ -73,9 +83,12 @@ if ($env:AVATAR_TTS_VOICE) { $s.SelectVoice($env:AVATAR_TTS_VOICE) }
 $s.Rate = [int]$env:AVATAR_TTS_RATE
 $fmt = New-Object System.Speech.AudioFormat.SpeechAudioFormatInfo(22050, [System.Speech.AudioFormat.AudioBitsPerSample]::Sixteen, [System.Speech.AudioFormat.AudioChannel]::Mono)
 $s.SetOutputToWaveFile($env:AVATAR_TTS_OUT, $fmt)
+$marks = New-Object System.Collections.ArrayList
+$s.add_VisemeReached({ param($o, $e) [void]$marks.Add(('{0}:{1}' -f [int]$e.AudioPosition.TotalMilliseconds, $e.Viseme)) })
 $text = [System.IO.File]::ReadAllText($env:AVATAR_TTS_TEXT, [System.Text.Encoding]::UTF8)
 $s.Speak($text)
 $s.Dispose()
+$marks -join "`n"
 """
 
 
@@ -122,6 +135,10 @@ class SapiEngine:
         return self._voices
 
     def synthesize(self, text: str, voice: str | None = None, rate: int = 0) -> bytes:
+        return self.synthesize_timed(text, voice, rate)[0]
+
+    def synthesize_timed(self, text: str, voice: str | None = None, rate: int = 0) -> tuple[bytes, list[tuple[float, int]]]:
+        """The WAV file, and when each mouth shape (SAPI viseme number) starts in it."""
         if voice is not None and voice not in {v.id for v in self.voices()}:
             raise ValueError("unknown voice")
         self.work_dir.mkdir(parents=True, exist_ok=True)
@@ -131,14 +148,14 @@ class SapiEngine:
         try:
             with os.fdopen(fd_t, "w", encoding="utf-8") as f:
                 f.write(text)
-            self._run(_SPEAK_SCRIPT, {
+            report = self._run(_SPEAK_SCRIPT, {
                 "AVATAR_TTS_TEXT": text_path, "AVATAR_TTS_OUT": wav_path,
                 "AVATAR_TTS_VOICE": voice or "", "AVATAR_TTS_RATE": str(int(max(-10, min(10, rate)))),
             })
             data = Path(wav_path).read_bytes()
             if len(data) < 100:
                 raise SpeechUnavailable("The speech engine produced no audio.")
-            return data
+            return data, parse_visemes(report)
         finally:
             for p in (text_path, wav_path):
                 try:

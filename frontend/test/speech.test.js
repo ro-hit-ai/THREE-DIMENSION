@@ -177,3 +177,13 @@ test('estimateOutputDelay uses the browser latency, stays in range and is null w
   assert.equal(estimateOutputDelay(class { constructor() { this.outputLatency = 0; this.baseLatency = 0; } close() {} }), null);
   assert.equal(estimateOutputDelay(class { constructor() { throw new Error('no'); } }), null);
 });
+
+test('mouth shapes reported by the voice are followed exactly: shut on time, no slow closing, the reported width', () => {
+  let t = 0;
+  const lip = createLipSync({ frame_ms: 25, envelope: [1, 1, 1, 1], shapes: [1, 1, 1, 1], beats: [], mouth_open: [0.8, 0.8, 0, 0.8], mouth_width: [1, 0.7, 0.7, 1.1] }, { time: () => t, playing: () => true });
+  const at = (x) => { t = x; return lip.update(1 / 60); };
+  assert.ok(Math.abs(at(0.0375).open - 0.8) < 1e-9);
+  const shut = at(0.0625);
+  assert.equal(shut.open, 0); assert.ok(shut.exact && Math.abs(shut.widthFactor - 0.7) < 1e-9);
+  assert.ok(Math.abs(at(0.0875).widthFactor - 1.1) < 1e-9);
+});

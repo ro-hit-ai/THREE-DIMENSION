@@ -10,12 +10,19 @@ Text reaches PowerShell through a temporary file inside `storage/speech_work/` (
 ## API
 - `GET /api/speech/voices` -> installed voices.
 - `POST /api/speech` `{text (max 1000 chars), voice?, rate? (-5..5), avatar_id?}` -> `{id, audio_url, duration, frame_ms (25),
-  envelope[], shapes[], shape_names, beats[]}`. `*word*` marks a stressed word (not spoken).
+  envelope[], shapes[], shape_names, beats[], mouth_open[]?, mouth_width[]?}`. `*word*` marks a stressed word (not spoken).
 - `GET /api/speech/{id}/audio` (WAV, private, no-store). `DELETE /api/speech/{id}`, `DELETE /api/speech` (cleanup all).
 - With `avatar_id` the WAV lives in `storage/avatars/<id>/speech/`, so deleting the avatar deletes it. The page also deletes
   each file when playback ends or is stopped. Text and audio are never logged.
 
 ## Lip sync
+The voice itself says which mouth shape starts when (SAPI visemes, 22 of them). `backend/app/visemes.py` turns that into how far
+the lips are apart and how wide the mouth is, every 25 ms: they really meet for p, b and m, nearly for f and v, are round for "oo"
+and wide for "ee", and a louder syllable opens wider. Windows works the times out as if every file had 16000 samples a second;
+`parse_visemes` in `tts.py` corrects that. Checked against the sound on David and Zira at three speeds: no scale or offset error left.
+
+When a voice reports no shapes, or times that do not fit its sound, the older way below is used: loudness and a guessed shape.
+
 `backend/app/lipsync.py`: RMS per 25 ms, noise gate, normalised by the 95th percentile of voiced frames, fast-attack /
 slower-release smoothing, clamped 0..1. Rough 3-shape guess (aa / oo / ee) from the spectral centroid; it only changes
 the mouth width a little. The browser (`frontend/src/speech/sync.js`) looks the envelope up at `audio.currentTime` every frame.
@@ -31,6 +38,9 @@ while talking. `prefers-reduced-motion` shrinks the beats and removes the head w
 When Photo face is on, the texture is a canvas (`faceCanvas.js`) redrawn only when blink/mouth change: skin-coloured eyelids
 sampled from the photo above/below each eye, and a mouth gap (dark interior, hint of teeth, tongue) with the lower face
 shifted down. When it is off, the modelled eyes squash shut and the modelled mouth opens.
+
+On the realistic body the photo's mouth opens in a shader (`MOUTH_GLSL` in `maleRig.js`): the lower lip slides down and the upper lip up a
+little, by a lens that is nothing at the corners, so the lips stay joined there; for "oo" and "ee" the lips themselves get narrower or wider.
 
 ## Not verified
 - How it sounds and whether the mouth looks in sync *by ear/eye* (headless Chrome, muted). The numbers agree: with playback

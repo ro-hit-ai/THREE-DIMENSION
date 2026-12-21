@@ -119,6 +119,8 @@ export function magnifyEyes(u, v, centres, unit, gain = EYE_MAGNIFY) {
 }
 /** Speech opens the mouth only a little most of the time (the envelope sits around 0.2-0.5): a curve so that it still shows as a gap with teeth. */
 export const mouthSpeech = (open) => { const o = Math.max(0, Math.min(1, open)); return Math.min(1, 1.5 * o ** 0.6); };
+/** How much of the asked width the photo's lips take on: the whole of it would pull the skin round them out of shape. */
+export const mouthWidth = (f) => 1 + (Math.max(0.6, Math.min(1.25, f)) - 1) * (f < 1 ? 0.85 : 0.5);
 const ramp = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** Moves the front of the face from the shipped proportions to `points`, fading to nothing towards ears, neck and skull. */
 export function reshape(positions, original, points) {
@@ -406,38 +408,42 @@ function createHeadPainter(renderer, head, textures) {
 }
 
 /** Adds to the head's material: the photo's eyes on the eyeballs, and plain lids while the eyes close. */
-// The photo's mouth opens in the texture, not in the geometry: below the mouth line the picture slides down (lower lip and chin), the gap
-// that opens is a dark cavity with a faint line of teeth. All in photo coordinates (x right, y down, in fractions of the face picture) around
-// the photo's own mouth landmarks, found from the head texture coordinates through a local affine map (mouthMap.js). Closed = the texture untouched.
+// The photo's mouth opens in the texture, not in the geometry. Each point of the skin asks which point of the photo it shows: the lower lip
+// slides down and the upper lip up a little, both by the same lens (nothing at the corners, so the lips stay joined there); further down the
+// chin follows more broadly. For "oo" both lips are drawn together sideways, for "ee" apart. Between the lips: a dark cavity, the edge of the
+// upper teeth, a hint of tongue. All in mouth widths around the photo's own line between the lips (x right, y down), found from the head
+// texture coordinates through a local affine map (mouthMap.js). Closed = the texture untouched.
 const MOUTH_GLSL = /* glsl */`
   vec2 uvM = vMapUv; vec3 cavity = vec3(0.0); float cavityMask = 0.0, rimMask = 0.0;
-  if (mouthOn > 0.5 && mouthOpen > 0.002) {
+  if (mouthOn > 0.5 && (mouthOpen > 0.002 || abs(mouthWide - 1.0) > 0.002)) {
     vec3 hom = vec3(vMapUv, 1.0);
-    vec2 pp = vec2(dot(uvToPx, hom), dot(uvToPy, hom));
-    float a = (pp.x - mouthM.x) / mouthW / mouthWide, b = (pp.y - mouthM.y) / mouthW - mouthTilt * a * mouthWide - mouthBend * min(a * a * mouthWide * mouthWide, 0.3); // b = 0 is the line where the lips meet, with its slope and its curve; in mouth widths: from the middle, down from the mouth line
-    float H = mouthOpen * 0.21;                                           // how far the lower lip drops (wide open)
-    float lowerEnd = lips.y + 0.2;
-    float fallB = 1.0 - smoothstep(lowerEnd, lowerEnd + 0.38, b);        // the lower lip and chin move, the cheeks and neck do not
-    float fallA = 1.0 - smoothstep(0.30, 0.80, abs(a));                  // less towards the corners
-    float drop = H * fallA * fallB;
-    float below = smoothstep(0.0, 0.012, b);
-    uvM = vMapUv - uvOff * drop * mouthW * below;
-    // the gap: between the upper lip's edge (b = 0) and the dropped lower lip; narrow near the corners
-    float shape = sqrt(clamp(1.0 - a * a / 0.1764, 0.0, 1.0));              // a lens: tallest in the middle, closing smoothly at the corners (0.42 mouth widths from the middle)
-    float gapH = drop * shape;
-    float inGap = smoothstep(0.0, 0.012, b) * (1.0 - smoothstep(gapH - 0.025, gapH, b)) * smoothstep(0.012, 0.03, gapH);
-    rimMask = (1.0 - smoothstep(0.0, 0.05, b - gapH)) * smoothstep(gapH - 0.025, gapH, b) * smoothstep(0.012, 0.03, gapH); // the lip's edge round the opening
-    float depth = clamp(b / max(gapH, 0.001), 0.0, 1.0);
-    float across = 1.0 - smoothstep(0.22, 0.36, abs(a));
-    float teeth = (1.0 - smoothstep(0.18, 0.38, depth)) * across * 0.85; // the upper teeth, just under the upper lip
-    float tongue = smoothstep(0.55, 0.9, depth) * (1.0 - smoothstep(0.12, 0.34, abs(a))) * 0.8;     // a hint of tongue in the lower part
-    cavity = mix(vec3(0.06, 0.018, 0.016), vec3(0.24, 0.07, 0.06), smoothstep(0.15, 1.0, depth)); // dark brown-red, warmer towards the lower lip
-    cavity = mix(cavity, vec3(0.5, 0.2, 0.18), tongue);
-    cavity = mix(cavity, vec3(0.5, 0.43, 0.34) * mix(1.0, 0.5, smoothstep(0.0, 0.38, depth)) * mix(0.55, 1.0, across) * (1.0 - 0.3 * (1.0 - smoothstep(0.0, 0.1, abs(fract(a * 11.0 + 0.5) - 0.5)))), teeth); // the last factor: the gaps between the front teeth
-    cavityMask = inGap;
+    vec2 q = (vec2(dot(uvToPx, hom), dot(uvToPy, hom)) - mouthM) / mouthW;
+    if (abs(q.x) < 1.1 && q.y > -0.8 && q.y < 1.3) {
+      float near = (1.0 - smoothstep(0.35, 1.1, abs(q.x))) * smoothstep(-0.5, -lips.x, q.y) * (1.0 - smoothstep(lips.y + 0.15, lips.y + 0.75, q.y));
+      float a = q.x * mix(1.0, 1.0 / mouthWide, near);                    // sideways: the lips themselves get narrower or wider
+      float line = mouthTilt * a + mouthBend * min(a * a, 0.3), b = q.y - line; // b = 0: where the lips meet, with its slope and its curve
+      float lens = pow(max(1.0 - a * a / 0.19, 0.0), 0.8);                // 1 in the middle, 0 at the corners (0.44 from the middle)
+      float down = mouthOpen * 0.2, up = mouthOpen * 0.045 * lens, low = down * lens;
+      float jaw = 1.0 - smoothstep(0.25, 0.95, abs(a));                   // the chin moves as one piece, wider than the lips
+      float under = b - low, source;                                      // under: below the lower lip's edge
+      if (under > 0.0) source = b - down * mix(lens, jaw, smoothstep(0.0, lips.y + 0.25, under)) * (1.0 - smoothstep(lips.y + 0.2, lips.y + 0.75, b));
+      else source = b < -up ? b + up * smoothstep(-lips.x - 0.3, -lips.x * 0.5, b) : 0.0;
+      uvM = vMapUv + (uvAcross * (a - q.x) + uvOff * (source - b)) * mouthW;
+      float gap = low + up, shown = smoothstep(0.012, 0.035, gap);
+      cavityMask = smoothstep(-up - 0.004, -up + 0.01, b) * (1.0 - smoothstep(-0.016, 0.004, under)) * shown;
+      rimMask = (1.0 - smoothstep(0.0, 0.045, under)) * step(0.0, under) * shown; // the lower lip turns inwards at its edge
+      float depth = clamp((b + up) / max(gap, 0.001), 0.0, 1.0);
+      cavity = mix(vec3(0.045, 0.012, 0.011), vec3(0.17, 0.045, 0.04), smoothstep(0.3, 1.0, depth));
+      cavity = mix(cavity, vec3(0.36, 0.13, 0.12), smoothstep(0.5, 0.95, depth) * (1.0 - smoothstep(0.1, 0.3, abs(a))) * smoothstep(0.08, 0.2, gap) * 0.75); // tongue
+      // the upper teeth belong to the skull: their edge keeps its place, just below the resting upper lip; more of them when the mouth is wide
+      float edge = (0.018 + 0.12 * clamp(mouthWide - 1.0, 0.0, 0.25)) * (1.0 - a * a / 0.14) - 0.4 * mouthBend * min(a * a, 0.3);
+      float teeth = (1.0 - smoothstep(edge - 0.008, edge + 0.008, b)) * (1.0 - smoothstep(0.2, 0.36, abs(a)));
+      float lit = smoothstep(0.03, 0.16, gap) * mix(0.55, 1.0, smoothstep(0.0, 0.05, b + up)) * mix(1.0, 0.45, smoothstep(0.05, 0.34, abs(a))); // in the shade of the lip, darker to the sides
+      cavity = mix(cavity, vec3(0.38, 0.32, 0.255) * lit * (1.0 - 0.18 * (1.0 - smoothstep(0.0, 0.06, abs(fract(a * 11.0 + 0.5) - 0.5)))), teeth);
+    }
   }
   vec4 sampledDiffuseColor = texture2D(map, uvM);
-  sampledDiffuseColor.rgb = mix(sampledDiffuseColor.rgb, sampledDiffuseColor.rgb * vec3(0.62, 0.42, 0.42), rimMask * 0.45);
+  sampledDiffuseColor.rgb = mix(sampledDiffuseColor.rgb, sampledDiffuseColor.rgb * vec3(0.62, 0.42, 0.42), rimMask * 0.5);
   sampledDiffuseColor.rgb = mix(sampledDiffuseColor.rgb, cavity, cavityMask);
   diffuseColor *= sampledDiffuseColor;`;
 
@@ -446,7 +452,7 @@ function addEyes(material, painter, eyes) {
   material.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, eyes, { closedMap: { value: painter.closed } });
     s.vertexShader = `attribute vec2 photoUv; varying vec2 vPhotoUv; varying float vUnder, vLocalY;\n${s.vertexShader}`.replace('#include <uv_vertex>', '#include <uv_vertex>\n vPhotoUv = photoUv;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vUnder = -objectNormal.y; vLocalY = transformed.y;');
-    s.fragmentShader = `uniform sampler2D closedMap, eyePhoto; uniform vec3 eyeGain, uvToPx, uvToPy; uniform vec2 mouthM, uvOff, lips; uniform float eyesOn, shut, blink, mouthOn, mouthOpen, mouthW, mouthWide, mouthTilt, mouthBend; varying vec2 vPhotoUv; varying float vUnder, vLocalY; uniform float underY; bool isEye = false;\n${RELIEF_GLSL}\n${s.fragmentShader}`.replace('#include <map_fragment>', `${MOUTH_GLSL}
+    s.fragmentShader = `uniform sampler2D closedMap, eyePhoto; uniform vec3 eyeGain, uvToPx, uvToPy; uniform vec2 mouthM, uvOff, uvAcross, lips; uniform float eyesOn, shut, blink, mouthOn, mouthOpen, mouthW, mouthWide, mouthTilt, mouthBend; varying vec2 vPhotoUv; varying float vUnder, vLocalY; uniform float underY; bool isEye = false;\n${RELIEF_GLSL}\n${s.fragmentShader}`.replace('#include <map_fragment>', `${MOUTH_GLSL}
       isEye = vMapUv.x > 0.19 && vMapUv.x < 0.36 && vMapUv.y < 0.17;
       if (eyesOn > 0.5) {
         if (vMapUv.x > 0.19 && vMapUv.x < 0.36 && vMapUv.y < 0.17) { // the eyeball's place in the texture
@@ -516,7 +522,7 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
   if (follow.missing.length) throw new Error(`The body is missing bones: ${follow.missing.join(', ')}`);
 
   const eyes = { eyePhoto: { value: null }, eyeGain: { value: new THREE.Vector3(1, 1, 1) }, eyesOn: { value: 0 }, shut: { value: 0 }, blink: { value: 0 },
-    underY: { value: FACE_POINTS.left_eye[1] - 0.8 * 2 * FACE_POINTS.left_eye[0] }, mouthOn: { value: 0 }, mouthOpen: { value: 0 }, mouthWide: { value: 1 }, mouthTilt: { value: 0 }, mouthBend: { value: 0 }, mouthM: { value: new THREE.Vector2() }, mouthW: { value: 0.3 }, uvToPx: { value: new THREE.Vector3() }, uvToPy: { value: new THREE.Vector3() }, uvOff: { value: new THREE.Vector2() }, lips: { value: new THREE.Vector2(0.16, 0.2) } };
+    underY: { value: FACE_POINTS.left_eye[1] - 0.8 * 2 * FACE_POINTS.left_eye[0] }, mouthOn: { value: 0 }, mouthOpen: { value: 0 }, mouthWide: { value: 1 }, mouthTilt: { value: 0 }, mouthBend: { value: 0 }, mouthM: { value: new THREE.Vector2() }, mouthW: { value: 0.3 }, uvToPx: { value: new THREE.Vector3() }, uvToPy: { value: new THREE.Vector3() }, uvOff: { value: new THREE.Vector2() }, uvAcross: { value: new THREE.Vector2() }, lips: { value: new THREE.Vector2(0.16, 0.2) } };
   const shippedHead = head.geometry.attributes.position.array.slice();
   addShapeMorphs(head, THREE);
   addShapeMorphs(hair, THREE, ['shape_width']);
@@ -707,6 +713,7 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
     eyes.mouthTilt.value = placed?.tilt ?? Math.max(-0.35, Math.min(0.35, (lm.mouth_left[1] - lm.mouth_right[1]) / Math.max(lm.mouth_left[0] - lm.mouth_right[0], 1e-3)));
     eyes.uvToPx.value.set(B[0], B[1], B[2]); eyes.uvToPy.value.set(B[3], B[4], B[5]);
     eyes.uvOff.value.set(A[1], A[4]); // uv shift for one photo unit down
+    eyes.uvAcross.value.set(A[0], A[3]); // and to the right
     eyes.lips.value.set(L.upper, L.lower);
     eyes.mouthOn.value = 1;
   }
@@ -765,8 +772,8 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
     const w = morphWeights(e, JAW);
     // the photo's mouth opens in the texture; the lip geometry stays (only a trace of jaw), and puckers would only bend the photo
     const drawn = eyes.mouthOn.value > 0.5;
-    eyes.mouthOpen.value = drawn ? mouthSpeech(e.open ?? 0) : 0;
-    eyes.mouthWide.value = Math.max(0.6, Math.min(1.25, e.widthFactor ?? 1)); // "oo" narrower, "ee" wider
+    eyes.mouthOpen.value = drawn ? (e.exact ? Math.max(0, Math.min(1, e.open ?? 0)) : mouthSpeech(e.open ?? 0)) : 0;
+    eyes.mouthWide.value = mouthWidth(e.widthFactor ?? 1); // "oo" narrower, "ee" wider
     if (drawn) { w.jawOpen *= 0.1; w.mouthPucker = w.mouthFunnel = w.mouthStretchLeft = w.mouthStretchRight = 0; }
     eyes.shut.value = ramp(0.1, 0.5, w.eyeBlinkLeft);
     eyes.blink.value = w.eyeBlinkLeft;

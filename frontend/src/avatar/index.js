@@ -127,7 +127,7 @@ export function createAvatar(rig = buildRig()) {
     setPhotoFace(opts) { rig.setPhotoFace?.(opts); },
     setPhotoMatch(strength) { rig.setPhotoMatch?.(strength); },
     setSpeaking(on) { talk.target = on ? 1 : 0; },
-    setMouth(m) { talk.mouth = { open: m.open ?? 0, widthFactor: m.widthFactor ?? 1, shape: m.shape ?? 0 }; },
+    setMouth(m) { talk.mouth = { open: m.open ?? 0, widthFactor: m.widthFactor ?? 1, shape: m.shape ?? 0, exact: !!m.exact }; },
     get isPlaying() { return layers.some((l) => !l.quiet); },
   };
 }

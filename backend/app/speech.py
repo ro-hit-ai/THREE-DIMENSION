@@ -20,6 +20,7 @@ from .avatars import ID_RE, _avatar_dir, _error
 from .beats import clean_text, compute_beats
 from .config import Settings, get_settings
 from .lipsync import WavError, analyse_wav
+from .visemes import mouth_track
 from .tts import SapiEngine, SpeechEngine, SpeechUnavailable
 
 router = APIRouter(prefix="/api/speech", tags=["speech"])
@@ -84,7 +85,8 @@ def create_speech(req: SpeechRequest, s: Settings = Depends(get_settings), engin
     if not re.search(r"\w", spoken):
         return _error(422, "invalid_request", "There is nothing to say in that text.")
     try:
-        wav = engine.synthesize(spoken, req.voice, req.rate)
+        timed = getattr(engine, "synthesize_timed", None)  # an engine that also knows when each mouth shape starts
+        wav, visemes = timed(spoken, req.voice, req.rate) if timed else (engine.synthesize(spoken, req.voice, req.rate), [])
     except ValueError:
         return _error(422, "unknown_voice", "That voice is not installed.")
     except SpeechUnavailable as e:
@@ -101,11 +103,12 @@ def create_speech(req: SpeechRequest, s: Settings = Depends(get_settings), engin
     folder.mkdir(parents=True, exist_ok=True)
     (folder / f"{speech_id}.wav").write_bytes(wav)
 
+    mouth = mouth_track(visemes, info["duration"], info["frame_ms"], info["envelope"]) or {}
     beats = compute_beats(req.text, info["envelope"], info["frame_ms"])
     return JSONResponse(
         headers={"Cache-Control": "private, no-store"},
         content={"id": speech_id, "audio_url": f"/api/speech/{speech_id}/audio", "engine": engine.name,
-                 "voice": req.voice, "beats": beats, **info},
+                 "voice": req.voice, "beats": beats, **info, **mouth},
     )
 
 
