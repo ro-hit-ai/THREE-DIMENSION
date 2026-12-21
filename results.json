@@ -1,0 +1,42 @@
+{
+  "info": "Drawn test head: 59,975 splats, 5888 triangles, 29.9 cm tall. Shapes: jawOpen, lipsWide, lipsRound, lipsSmile, blink, gazeYaw, gazePitch.",
+  "results": {
+    "front": {
+      "coverage": 0.7491512345679012,
+      "ms": 1.8000000000029104
+    },
+    "three-quarter": {
+      "coverage": 0.797716049382716,
+      "ms": 1.3000000000029104
+    },
+    "side": {
+      "coverage": 0.8666203703703703,
+      "ms": 4.19999999999709
+    },
+    "back": {
+      "coverage": 0.6657921810699589,
+      "ms": 1
+    },
+    "close": {
+      "coverage": 0.997037037037037,
+      "ms": 1.0999999999912689
+    },
+    "jaw-open": {
+      "coverage": 0.7360648148148148,
+      "ms": 1.8999999999941792
+    },
+    "lips-round": {
+      "coverage": 0.7347942386831275,
+      "ms": 1.1000000000058208
+    },
+    "lips-wide": {
+      "coverage": 0.734783950617284,
+      "ms": 1
+    },
+    "blink": {
+      "coverage": 0.9998508230452675,
+      "ms": 1
+    }
+  },
+  "appStatus": "Showing the head (59,975 splats). Drag to turn it; Speak works as usual."
+}
