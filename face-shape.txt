@@ -1,0 +1,4 @@
+round-outline: {"used":false,"reason":"the photo has no 3D points: measure it again with the face outline set up","rms":null,"yaw":null}
+round-model: {"used":true,"reason":null,"rms":0.010761956215429207,"yaw":0.002318106542268924}
+long-outline: {"used":false,"reason":"the photo has no 3D points: measure it again with the face outline set up","rms":null,"yaw":null}
+long-model: {"used":true,"reason":null,"rms":0.00954754415102851,"yaw":0.003813839434482987}

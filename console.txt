@@ -1,0 +1,1 @@
+warning: [.WebGL-0xb4c0070a200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
