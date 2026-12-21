@@ -67,3 +67,11 @@ Mean absolute width error over the nine rows (eye distances; the head's geometry
 Chin length (the bottom of the chin on the middle line of the head's geometry, on the landmark model's scale; 1 eye distance is about 6.5 cm in the model): error before +0.012, +0.077, -0.185; after
 -0.015, -0.013, -0.018 (mean 0.091 before, 0.015 after). The fit plans the chin from where the photo fit left it. Three photos only; real-Chrome behaviour is unchecked.
 The panel shows one line saying whether the outline was used ("Face outline: used" or "not available" with the reason), so a fallback is never silent.
+
+## The photo follows the fit
+
+The photo is laid on the head by its eyes, nose and mouth, so its chin already sits as far below the eyes as in the photo. The fit then
+moves the chin (and the jaw) to the measured length. Each vertex looks the photo up at the place the fit moves it to (`photoLift` in
+`headFit.js`), so the painted chin stays where the photo has it. Before, the photo was looked up at the vertex's place before the fit,
+and the fit carried the painted chin with it a second time: an outline read with a chin of 1.55 eye distances drew the photo's chin
+about 0.16 eye distances (about 11 %) too high.
