@@ -35,13 +35,14 @@ EXPRESSIONS = [
 REGION = 11248  # ICT vertices of face (0..9408) and head and neck (9409..11247)
 FACE = 9409
 EYEBALLS = ((21451, 23021), (23021, 24591))
+IRISES = ((22221, 23021), (23791, 24591))  # the front of each eye
 # Multi-PIE 68 points on the ICT mesh (from the ICT-FaceKit README)
 IB = [1225, 1888, 1052, 367, 1719, 1722, 2199, 1447, 966, 3661, 4390, 3927, 3924, 2608, 3272, 4088, 3443, 268, 493, 1914, 2044, 1401, 3615, 4240,
       4114, 2734, 2509, 978, 4527, 4942, 4857, 1140, 2075, 1147, 4269, 3360, 1507, 1542, 1537, 1528, 1518, 1511, 3742, 3751, 3756, 3721, 3725,
       3732, 5708, 5695, 2081, 0, 4275, 6200, 6213, 6346, 6461, 5518, 5957, 5841, 5702, 5711, 5533, 6216, 6207, 6470, 5517, 5966]
 # MediaPipe point -> Multi-PIE point, for the first rough alignment only (eye corners, mouth corners, nose, chin, lips, brows)
 MP_IB = {33: 36, 133: 39, 362: 42, 263: 45, 61: 48, 291: 54, 1: 30, 2: 33, 152: 8, 0: 51, 17: 57, 168: 27, 70: 17, 300: 26, 107: 21, 336: 22}
-# the shipped head (metres, y up, face towards +z): eye bones, nose tip, mouth corners, chin, below the nose, upper and lower lip
+# the shipped head (metres, y up, face towards +z): eye bones (the eyeballs turn about them)
 HEAD_EYES = ((-0.0319, 1.686, 0.094), (0.0319, 1.686, 0.094))
 
 
@@ -222,9 +223,20 @@ def skin_of(P, T):
     return np.array([r == big for r in roots])
 
 
-def eye_centres(X):
-    a, b = (X[i:j].mean(0) for i, j in EYEBALLS)
-    return (a, b) if a[0] < b[0] else (b, a)  # right eye (x < 0) first, as the head
+def eye_fronts(X):
+    """The front of each eye (the middle of the 40 most forward iris points). The shipped head's eye bones sit deeper in the head than the
+    ICT eyeballs' centres, so the eyes are matched at their fronts, which both have where the lids are."""
+    a, b = (X[i:j][np.argsort(-X[i:j, 2])[:40]].mean(0) for i, j in IRISES)
+    return (a, b) if a[0] < b[0] else (b, a)
+
+
+def head_eye_fronts(P, skin):
+    """The front of each visible eye of the shipped head (its most forward points, the two small parts beside the skin)."""
+    out = []
+    for side in (-1, 1):
+        part = np.nonzero(~skin & (np.sign(P[:, 0]) == side))[0]
+        out.append(P[part][np.argsort(-P[part, 2])[:3]].mean(0))
+    return np.array(out)
 
 
 def mirror_map(P, tol=0.0015):
@@ -258,9 +270,10 @@ def main():
     skin = skin_of(P, PT)
     ST = PT[skin[PT].all(1)]
     pt = lambda x, y: [x, y, surface_z(P, ST, x, y)]
-    head_anchors = np.array([*HEAD_EYES, [0, 1.6517, P[:, 2].max()], pt(-0.0246, 1.6173), pt(0.0246, 1.6173), [0, 1.5706, 0.1177],
+    fronts = head_eye_fronts(P, skin)
+    head_anchors = np.array([*fronts, [0, 1.6517, P[:, 2].max()], pt(-0.0246, 1.6173), pt(0.0246, 1.6173), [0, 1.5706, 0.1177],
                              pt(0, 1.6387), pt(0, 1.6239), pt(0, 1.6079)])
-    ict_anchors = lambda X: np.array([*eye_centres(X), X[IB[30]], X[IB[48]], X[IB[54]], X[IB[8]], X[IB[33]], X[IB[51]], X[IB[57]]])
+    ict_anchors = lambda X: np.array([*eye_fronts(X), X[IB[30]], X[IB[48]], X[IB[54]], X[IB[8]], X[IB[33]], X[IB[51]], X[IB[57]]])
     c0, s, R, t, X = fit_ict(P[skin & (P[:, 1] > 1.52)], head_anchors, ict_anchors, V, ID)
     Xw = s * X[:REGION] @ R.T + t
     print(f'shipped head in the model: |c0| = {np.linalg.norm(c0):.2f}, largest {np.abs(c0).max():.2f}')
@@ -285,7 +298,7 @@ def main():
     print(f'head skin: {ok.mean() * 100:.0f} % matched within 8 mm (median {np.median(dist) * 1000:.1f} mm)')
     hair_D, hdist, hok = transfer(H, T, 0.03)
     print(f'hair: {hok.mean() * 100:.0f} % within 3 cm')
-    eyes_D = np.stack([np.stack(eye_centres(V + ID[k])) - np.stack(eye_centres(V)) for k in range(K)]) * s @ R.T  # K x 2 x 3
+    eyes_D = np.stack([np.stack(eye_fronts(V + ID[k])) - np.stack(eye_fronts(V)) for k in range(K)]) * s @ R.T  # K x 2 x 3
 
     # 3. the 468 points of the landmark model on the ICT face
     C = read_obj(args.canonical)
@@ -304,7 +317,7 @@ def main():
     blocks, header = [], {
         'version': 1, 'identities': K, 'expressions': EXPRESSIONS, 'landmarks': len(C), 'head': len(P), 'hair': len(H),
         'c0': [round(float(v), 5) for v in c0[:K]], 'units': {'landmarks': 'cm (ICT model space, y up, +z forward, +x subject left)', 'head': 'metres (head model space)'},
-        'headEyes': HEAD_EYES, 'blocks': [],
+        'headEyes': HEAD_EYES, 'eyeFronts': [[round(float(v), 5) for v in f] for f in fronts], 'blocks': [],
         'source': {'ict': 'ICT-FaceKit (MIT), github.com/ICT-VGL/ICT-FaceKit', 'canonical': 'MediaPipe canonical_face_model.obj (Apache-2.0)'},
     }
 

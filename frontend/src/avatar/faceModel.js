@@ -40,7 +40,7 @@ export function parseFaceModel(header, buffer) {
   }));
   const K = header.identities, E = header.expressions.length, L = header.landmarks;
   if (blocks.lmMean.length !== L * 3 || blocks.lmId.length !== K * L * 3 || blocks.headId.length !== K * header.head * 3) throw new Error('the face model file does not match its header');
-  return { K, E, L, head: header.head, hair: header.hair, c0: Float64Array.from(header.c0), headEyes: header.headEyes, expressions: header.expressions, ...blocks };
+  return { K, E, L, head: header.head, hair: header.hair, c0: Float64Array.from(header.c0), headEyes: header.headEyes, eyeFronts: header.eyeFronts, expressions: header.expressions, ...blocks };
 }
 
 /** Fetches and reads the model (browser). Resolves to null when it cannot be had: the head then keeps the older fit. */
@@ -198,16 +198,17 @@ export function checkFit(fit, o = FIT) {
 /** Identity weights as used on the head: clamped, so a stray fit cannot make a monster. */
 export const usedWeights = (fit, o = FIT) => Float64Array.from(fit.id, (v) => Math.max(-o.maxWeight, Math.min(o.maxWeight, v)));
 
-const HEAD = { eyeRigid: [0.02, 0.042], neck: [1.49, 1.55], front: [-0.05, 0.03], backNeck: [1.53, 1.6] };
+const HEAD = { eyeRigid: [0.02, 0.042], chinNeck: [1.49, 1.55], sideNeck: [1.53, 1.58], front: [-0.05, 0.03], backNeck: [1.53, 1.6] };
 /**
  * How much of the model's change a point takes, per axis. A front photo shows the face; the back of the head and of the neck it does not
  * show, and there the model only guesses (and its guesses there are large: a whole neck tipped back). So behind the ears the head only
  * follows the width of the face (as the outline fit did) and keeps its own height and depth; the back of the neck keeps its place.
- * Around the eyes nothing moves (the lids must stay round the eyeballs), and the end of the neck stays joined to the body.
+ * Around the eyes nothing moves (the lids must stay round the eyeballs), and the neck keeps its width and stays joined to the body.
  */
 export function reach([x, y, z], eyes = null) {
   const front = smooth(HEAD.front[0], HEAD.front[1], z);
-  let all = smooth(HEAD.neck[0], HEAD.neck[1], y);
+  const chin = smooth(0.04, 0.08, z); // under the chin the throat follows the chin; beside and behind it the neck keeps its width
+  let all = smooth(HEAD.sideNeck[0] + (HEAD.chinNeck[0] - HEAD.sideNeck[0]) * chin, HEAD.sideNeck[1] + (HEAD.chinNeck[1] - HEAD.sideNeck[1]) * chin, y);
   if (eyes) all *= smooth(HEAD.eyeRigid[0], HEAD.eyeRigid[1], Math.min(...eyes.map((q) => Math.hypot(x - q[0], y - q[1], z - q[2]))));
   const across = front + (1 - front) * smooth(HEAD.backNeck[0], HEAD.backNeck[1], y);
   return [all * across, all * front, all * front];
@@ -222,19 +223,19 @@ export function reach([x, y, z], eyes = null) {
  *  - it is made symmetric (a slightly turned head or uneven light in the photo must not bend the face).
  */
 export function shapeDeltas(model, id, part, positions, { symmetric = true } = {}) {
-  const { K, c0, eyes, headEyes } = model;
+  const { K, c0, eyes, headEyes, eyeFronts } = model;
   const basis = part === 'hair' ? model.hairId : model.headId, mirror = part === 'hair' ? model.hairMirror : model.headMirror;
   const N = positions.length / 3;
   const dc = Float64Array.from({ length: K }, (_, k) => id[k] - c0[k]);
-  // the eyes of the reshaped head, and the scale and shift that put them back
-  const e = [0, 1].map((side) => [0, 1, 2].map((a) => { let v = headEyes[side][a]; for (let k = 0; k < K; k++) v += dc[k] * eyes[(k * 2 + side) * 3 + a]; return v; }));
-  const want = headEyes, apart = (p) => Math.hypot(p[1][0] - p[0][0], p[1][1] - p[0][1], p[1][2] - p[0][2]);
+  // the fronts of the eyes of the reshaped head, and the scale and shift that put them back
+  const e = [0, 1].map((side) => [0, 1, 2].map((a) => { let v = eyeFronts[side][a]; for (let k = 0; k < K; k++) v += dc[k] * eyes[(k * 2 + side) * 3 + a]; return v; }));
+  const want = eyeFronts, apart = (p) => Math.hypot(p[1][0] - p[0][0], p[1][1] - p[0][1], p[1][2] - p[0][2]);
   const k = apart(want) / apart(e), mid = [0, 1, 2].map((a) => (e[0][a] + e[1][a]) / 2), wantMid = [0, 1, 2].map((a) => (want[0][a] + want[1][a]) / 2);
   const out = new Float32Array(positions.length);
   for (let i = 0; i < N; i++) {
     const p = [positions[3 * i], positions[3 * i + 1], positions[3 * i + 2]];
     const f = [0, 1, 2].map((a) => { let v = p[a]; for (let c = 0; c < K; c++) v += dc[c] * basis[(c * N + i) * 3 + a]; return v; });
-    const w = reach(p, part === 'hair' ? null : want);
+    const w = reach(p, part === 'hair' ? null : headEyes);
     for (let a = 0; a < 3; a++) out[3 * i + a] = (wantMid[a] + k * (f[a] - mid[a]) - p[a]) * w[a];
   }
   if (!symmetric) return out;
