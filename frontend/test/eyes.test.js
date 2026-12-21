@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { EYE_VERGENCE, eyeAngles, eyeballRadius, lidFollow, lidShade } from '../src/avatar/eyes.js';
+import { fitIris, refineEyes } from '../src/avatar/findEyes.js';
+import { EYE_GLSL, EYE_VERGENCE, corneaNormal, irisLift, eyeAngles, eyeballRadius, lidFollow, lidShade } from '../src/avatar/eyes.js';
 import { createGaze } from '../src/avatar/faceAnim.js';
 import { buildMaleRig } from '../src/avatar/maleRig.js';
 
@@ -80,4 +81,55 @@ test('a glance away is reported once, when it starts, and never with reduced mot
   assert.ok(jumps > 3 && jumps < 40, `${jumps} glances in a minute`);
   const q = createGaze({ rng: seeded() });
   for (let i = 0; i < 60 * 60; i++) { q.update(1 / 60, [0, 0], true); assert.equal(q.jumped, false); }
+});
+
+/** Two drawn eyes, 350 px apart: a brown iris, its top under the lid, and a large reflection of a lamp in a different place in each. */
+function drawnEyes({ glints = true } = {}) {
+  const W = 700, H = 300, lum = new Float32Array(W * H).fill(0.62), eyes = [[175, 140], [525, 150]], R = 30;
+  const put = (x, y, rx, ry, v, top = 0) => { for (let j = Math.max(0, top); j < H; j++) for (let i = 0; i < W; i++) if (((i - x) / rx) ** 2 + ((j - y) / ry) ** 2 < 1) lum[j * W + i] = v; };
+  eyes.forEach(([x, y], k) => {
+    put(x, y + 4, 62, 28, 0.8, y - 18); put(x, y, R, R, 0.17, y - 18); put(x, y, 11, 11, 0.04, y - 18);
+    if (glints) put(x + (k ? 6 : -10), y + (k ? 12 : -9), 12, 9, 0.8);
+  });
+  const lm = { right_eye: [(eyes[0][0] - 9) / W, (eyes[0][1] + 6) / H], left_eye: [(eyes[1][0] + 8) / W, (eyes[1][1] - 7) / H], nose: [0.5, 0.9] };
+  return { W, H, lum, eyes, R, lm };
+}
+
+test('the middle and the size of the iris are found whatever lamp is reflected in it', () => {
+  for (const glints of [false, true]) {
+    const { W, H, lum, eyes, R, lm } = drawnEyes({ glints }), out = refineEyes(lum, W, H, lm);
+    [out.right_eye, out.left_eye].forEach(([u, v], k) => assert.ok(Math.hypot(u * W - eyes[k][0], v * H - eyes[k][1]) < 3, `glints ${glints}, eye ${k}: ${u * W}, ${v * H}`));
+    assert.ok(Math.abs(out.iris * 350 - R) < 2.5, `radius ${out.iris * 350}`);
+  }
+});
+
+test('no edge of an iris on plain skin', () => {
+  assert.equal(fitIris(new Float32Array(400 * 400).fill(0.6), 400, 400, [200, 200], 140), null);
+});
+
+test('the iris is lifted just enough to end at the lower lid, never pushed down', () => {
+  const ball = 0.0181 / 0.065;
+  assert.ok(Math.abs(0.098 - irisLift(0.098, ball) - 0.29 * ball) < 1e-9);
+  assert.equal(irisLift(0.06, ball), 0);
+  assert.ok(irisLift(0.5, ball) <= 0.04);
+});
+
+test('the cornea brings the lamp reflection out from under the upper lid, onto the iris', () => {
+  const lamp = new THREE.Vector3(3.6, 3.4, 5).normalize(), wanted = lamp.add(new THREE.Vector3(0, 0, 1)).normalize(); // facing half-way between lamp and viewer
+  const at = (bulge) => { // the point of the eyeball that mirrors the lamp
+    let best = [9];
+    for (let x = -0.4; x < 0.5; x += 0.01) for (let y = -0.3; y < 0.5; y += 0.01) {
+      const p = [x, y, Math.sqrt(1 - x * x - y * y)], n = new THREE.Vector3(...(bulge ? corneaNormal(p, [x / 0.32, y / 0.32]) : p)).normalize(), d = n.distanceTo(wanted);
+      if (d < best[0]) best = [d, x, y];
+    }
+    return best;
+  };
+  assert.ok(at(false)[2] > 0.16, 'on a plain ball it is hidden by the lid');
+  const [, x, y] = at(true);
+  assert.ok(y > 0.03 && y < 0.14 && Math.hypot(x, y) < 0.3, `${x}, ${y}`);
+  assert.deepEqual(corneaNormal([0.5, 0, 0.8], [1.6, 0]), [0.5, 0, 0.8], 'the white stays a ball');
+});
+
+test('the shader never samples the photo in a loop without explicit derivatives', () => {
+  for (const [, body] of EYE_GLSL.matchAll(/for \([^{]*\{([^}]*)\}/g)) assert.ok(!/texture2D|eyePhotoAt/.test(body));
 });

@@ -1,8 +1,39 @@
 // The face detector's eye points can be some pixels off, and then lid or eye white lands where the iris belongs.
 // This looks for the iris near each point: a dark round spot with something brighter to its left and right (a brow or a
 // lash line is dark sideways too, so it does not qualify). No clear spot: the detector's point stays.
+// The spot alone is not the middle of the iris: a lamp reflected in the eye pushes it away from the reflection, by up to half an iris and
+// differently in each eye. So the edge of the iris is then fitted with a circle, which no reflection inside it can move.
 
-/** @param lum brightness 0..1, row by row @returns landmarks with better eye points, or the same object if nothing was found */
+const ARC = []; // directions to the sides and below (y down); above, the lid and lashes hide the edge
+for (let a = -20; a <= 200; a += 10) ARC.push([Math.cos((a * Math.PI) / 180), Math.sin((a * Math.PI) / 180), a <= 40 ? 0 : a >= 140 ? 1 : 2]);
+
+/** The circle where the iris ends: dark inside, brighter outside, to the left, to the right and below. In pixels; null when there is no clear edge. */
+export function fitIris(lum, width, height, [px, py], apart) {
+  const at = (x, y) => lum[Math.max(0, Math.min(height - 1, Math.round(y))) * width + Math.max(0, Math.min(width - 1, Math.round(x)))];
+  const score = (x, y, r, band) => { // band: how far inside and outside the edge is looked at, as a share of r
+    const sum = [0, 0, 0], n = [0, 0, 0];
+    for (const [dx, dy, part] of ARC) {
+      const step = at(x + dx * r * (1 + band), y + dy * r * (1 + band)) - at(x + dx * r * (1 - band), y + dy * r * (1 - band));
+      sum[part] += Math.max(-0.1, Math.min(0.35, step)); n[part]++;
+    }
+    const right = sum[0] / n[0], left = sum[1] / n[1], below = sum[2] / n[2];
+    return Math.min(left, right) + 0.5 * (left + right) / 2 + 0.7 * below;
+  };
+  let best = null;
+  const search = (cx, cy, cr, reach, reachR, step, stepR, band) => {
+    best = null;
+    for (let r = cr - reachR; r <= cr + reachR + 1e-6; r += stepR) for (let y = cy - reach; y <= cy + reach + 1e-6; y += step) for (let x = cx - reach; x <= cx + reach + 1e-6; x += step) {
+      const s = score(x, y, r, band) - 0.1 * Math.hypot(x - px, y - py) / apart; // between equals, the nearer one
+      if (!best || s > best.s) best = { s, x, y, r };
+    }
+  };
+  const coarse = Math.max(1, apart / 120);
+  search(px, py, apart * 0.085, apart * 0.075, apart * 0.02, coarse, apart * 0.005, 0.12);
+  search(best.x, best.y, best.r, apart * 0.018, apart * 0.008, coarse / 2, apart * 0.002, 0.05); // the wide band leaves some pixels of doubt
+  return best.s > 0.2 ? { x: best.x, y: best.y, r: best.r } : null;
+}
+
+/** @param lum brightness 0..1, row by row @returns landmarks with better eye points (and `iris`, its radius in eye distances, when the edge was found), or the same object if nothing was found */
 export function refineEyes(lum, width, height, landmarks) {
   const re = landmarks.right_eye, le = landmarks.left_eye;
   const apart = Math.hypot((le[0] - re[0]) * width, (le[1] - re[1]) * height);
@@ -25,10 +56,15 @@ export function refineEyes(lum, width, height, landmarks) {
     }
     return best && best.contrast > 0.08 ? best.at : null;
   };
-  const a = find(re), b = find(le);
+  let a = find(re), b = find(le), iris;
   if (!a || !b) return landmarks;
+  const [ra, rb] = [a, b].map(([u, v]) => fitIris(lum, width, height, [u * width, v * height], apart));
+  if (ra && rb && Math.abs(ra.r / rb.r - 1) < 0.25) { // both or none, and of one size: moving a single eye would tilt the face
+    a = [ra.x / width, ra.y / height]; b = [rb.x / width, rb.y / height];
+    iris = (ra.r + rb.r) / 2 / Math.hypot(rb.x - ra.x, rb.y - ra.y);
+  }
   const now = Math.hypot((b[0] - a[0]) * width, (b[1] - a[1]) * height);
-  return Math.abs(now / apart - 1) < 0.2 ? { ...landmarks, right_eye: a, left_eye: b } : landmarks;
+  return Math.abs(now / apart - 1) < 0.2 ? { ...landmarks, right_eye: a, left_eye: b, ...(iris && { iris }) } : landmarks;
 }
 
 /** The same for a loaded picture. Any problem (no canvas, picture not ready): the landmarks come back unchanged. */

@@ -13,7 +13,7 @@
 // Hair: the shipped short hair (tinted to the wanted colour), medium wavy and swept-up built in code (hairStyles.js), or none.
 // Facial hair (moustache, beard) is painted into the head texture. Clothes and body build are fixed as shipped.
 import { refineEyesIn } from './findEyes.js';
-import { EYE_GLSL, eyeAngles, eyeballRadius, lidFollow } from './eyes.js';
+import { EYE_GLSL, IRIS_RADIUS, eyeAngles, eyeballRadius, irisLift, lidFollow } from './eyes.js';
 import * as THREE from 'three';
 import { colorGains, hexToRgb } from './faceCanvas.js';
 import { AVERAGE_OUTLINE, fitOutline, measureHardLight, measureOutline, modelHalfWidth } from './faceOutline.js';
@@ -452,16 +452,18 @@ const UNDER_LIGHT = 0.4; // extra light on down-facing head surfaces (the jaw's 
 function addEyes(material, painter, eyes) {
   material.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, eyes, { closedMap: { value: painter.closed } });
-    s.vertexShader = `attribute vec2 photoUv; varying vec2 vPhotoUv; varying float vUnder, vLocalY; uniform vec3 eyeCentreR, eyeCentreL; uniform float eyeRadius; varying vec3 vEyeP;\n${s.vertexShader}`.replace('#include <uv_vertex>', '#include <uv_vertex>\n vPhotoUv = photoUv;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vUnder = -objectNormal.y; vLocalY = transformed.y;\n vEyeP = (position - (position.x > 0.0 ? eyeCentreL : eyeCentreR)) / max(eyeRadius, 1e-4); // on the eyeball, in its radii (rest pose: it turns with the eye)');
-    s.fragmentShader = `uniform sampler2D closedMap, eyePhoto; uniform vec3 eyeGain, uvToPx, uvToPy; uniform vec2 mouthM, uvOff, uvAcross, lips; uniform float eyesOn, shut, blink, mouthOn, mouthOpen, mouthW, mouthWide, mouthTilt, mouthBend; varying vec2 vPhotoUv; varying float vUnder, vLocalY; uniform float underY; bool isEye = false;\n uniform vec2 irisR, irisL; uniform float irisUnit, eyeRadius; varying vec3 vEyeP; float eyeShade = 1.0, irisAt = 1.0;\n${RELIEF_GLSL}\n${EYE_GLSL}\n${s.fragmentShader}`.replace('#include <map_fragment>', `${MOUTH_GLSL}
+    s.vertexShader = `attribute vec2 photoUv; varying vec2 vPhotoUv; varying float vUnder, vLocalY; uniform vec3 eyeCentreR, eyeCentreL; uniform float eyeRadius; varying vec3 vEyeP, vEyeX, vEyeY, vEyeZ;\n${s.vertexShader}`.replace('#include <skinnormal_vertex>', '#include <skinnormal_vertex>\n mat3 eyeTurn = normalMatrix;\n #ifdef USE_SKINNING\n eyeTurn = normalMatrix * mat3(skinMatrix);\n #endif\n vEyeX = eyeTurn[0]; vEyeY = eyeTurn[1]; vEyeZ = eyeTurn[2]; // the axes of the rest pose, as they lie now').replace('#include <uv_vertex>', '#include <uv_vertex>\n vPhotoUv = photoUv;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vUnder = -objectNormal.y; vLocalY = transformed.y;\n vEyeP = (position - (position.x > 0.0 ? eyeCentreL : eyeCentreR)) / max(eyeRadius, 1e-4); // on the eyeball, in its radii (rest pose: it turns with the eye)');
+    s.fragmentShader = `uniform sampler2D closedMap, eyePhoto; uniform vec3 eyeGain, uvToPx, uvToPy; uniform vec2 mouthM, uvOff, uvAcross, lips; uniform float eyesOn, shut, blink, mouthOn, mouthOpen, mouthW, mouthWide, mouthTilt, mouthBend; varying vec2 vPhotoUv; varying float vUnder, vLocalY; uniform float underY; bool isEye = false;\n uniform vec2 irisR, irisL; uniform float irisUnit, irisSize, eyeRadius; varying vec3 vEyeP, vEyeX, vEyeY, vEyeZ; vec2 irisFrom = vec2(9.0); float eyeShade = 1.0, irisAt = 2.0;\n${RELIEF_GLSL}\n${EYE_GLSL}\n${s.fragmentShader}`.replace('#include <map_fragment>', `${MOUTH_GLSL}
       isEye = vMapUv.x > 0.19 && vMapUv.x < 0.36 && vMapUv.y < 0.17;
+      vec2 eyeDx = dFdx(vPhotoUv), eyeDy = dFdy(vPhotoUv); // before any branch: inside one they are undefined
       if (eyesOn > 0.5) {
         if (vMapUv.x > 0.19 && vMapUv.x < 0.36 && vMapUv.y < 0.17) { // the eyeball's place in the texture
           vec3 eyeRaw = eyePhotoAt(eyePhoto, vPhotoUv);
           if (irisUnit > 0.0) { // the photo's iris (where findEyes put it), in eye distances
-            vec2 q = (vPhotoUv - (distance(vPhotoUv, irisR) < distance(vPhotoUv, irisL) ? irisR : irisL)) / irisUnit;
-            irisAt = length(q);
-            eyeRaw = eyeIris(eyeNoGlint(eyePhoto, vPhotoUv, eyeRaw, irisAt, irisUnit), q, irisAt);
+            vec2 centre = distance(vPhotoUv, irisR) < distance(vPhotoUv, irisL) ? irisR : irisL, q = (vPhotoUv - centre) / irisUnit;
+            irisAt = length(q) / irisSize; // 1 at the edge of the iris
+            irisFrom = vec2(q.x, -q.y) / irisSize;
+            eyeRaw = eyeIris(eyeNoGlint(eyePhoto, centre, eyeRaw, q, irisAt, irisUnit, eyeDx, eyeDy), q, irisAt);
           }
           diffuseColor.rgb = clamp(eyeRaw * eyeGain, 0.0, 1.0);
           diffuseColor.rgb = clamp((diffuseColor.rgb - 0.5) * ${EYE_CONTRAST.toFixed(2)} + 0.5, 0.0, 1.0);
@@ -476,6 +478,8 @@ function addEyes(material, painter, eyes) {
           diffuseColor.rgb = mix(diffuseColor.rgb, texture2D(closedMap, vMapUv).rgb, lids * shut);
         }
       }
+      float rim = !isEye && eyeRadius > 0.0 ? eyeRim(vEyeP) : 0.0;
+      diffuseColor.rgb *= mix(vec3(1.0), vEyeP.y < 0.0 ? vec3(0.62, 0.45, 0.42) : vec3(0.32, 0.26, 0.24), rim);
       // the lids shade the eyeball; a photo already carries some of that shade, so it gets half
       if (isEye && eyeRadius > 0.0) { eyeShade = eyeLidShade(vEyeP); diffuseColor.rgb *= mix(1.0, eyeShade, eyesOn > 0.5 ? 0.5 : 1.0); }`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       // a photo brings its own shadows; lit like plain skin it gets them twice and turns muddy
@@ -484,12 +488,19 @@ function addEyes(material, painter, eyes) {
       // the underside of the jaw faces down and the lights are above: it came out darker than the neck right below it
       totalEmissiveRadiance += diffuseColor.rgb * ${UNDER_LIGHT.toFixed(2)} * smoothstep(0.2, 0.8, vUnder) * (1.0 - smoothstep(underY - 0.012, underY + 0.012, vLocalY));`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-      if (isEye) roughnessFactor = mix(0.045, 0.08, smoothstep(0.08, 0.11, irisAt)); // wet; the cornea over the iris smoother still
+      if (isEye) roughnessFactor = eyesOn > 0.5 ? 0.2 : 0.08; // wet; with the cornea's bulge (photo eyes) any smoother and the lamp shows as a hard-edged square
       else roughnessFactor = clamp(roughnessFactor + 0.12 * (reliefNoise(vMapUv * 90.0) - 0.5) - 0.5 * reliefDetail(map, vMapUv), 0.3, 1.0); // skin is not evenly oily`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      if (isEye && eyeRadius > 0.0) normal = normalize(mat3(normalize(vEyeX), normalize(vEyeY), normalize(vEyeZ)) * eyeCornea(vEyeP, irisFrom));
       if (!isEye) ${reliefFragment({ map: 'map', uv: 'vMapUv', pores: 520, poreDepth: 0.00004, detailDepth: 0.0006, amount: '(1.0 - cavityMask)' })}`)
-      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularColor *= mix(isEye ? 1.0 : 0.7, 0.1, cavityMask);\n if (isEye) { float hidden = eyeShade * eyeShade; material.specularColor *= hidden; material.specularF90 *= hidden; } // the lids hide the room from the eye')
-      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${skinScatter('isEye ? 0.0 : 1.0')}`);
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularColor *= mix(isEye ? 1.0 : 0.7, 0.1, cavityMask);\n material.specularColor *= 1.0 - 0.8 * rim; material.specularF90 *= 1.0 - 0.8 * rim;')
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+      if (isEye) { // the lids hide the room from the eye
+        float flatness = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 5.0);
+        reflectedLight.indirectSpecular *= eyeShade * (eyesOn > 0.5 ? eyeSheen(eyeLum(reflectedLight.indirectSpecular), 0.04 + 0.96 * flatness, irisAt) : eyeShade);
+        if (eyesOn > 0.5) reflectedLight.directSpecular = vec3(0.0); else reflectedLight.directSpecular *= eyeShade * eyeShade; // the lamp is already in the room's reflection: no second dot
+      }
+${skinScatter('isEye ? 0.0 : 1.0')}`);
   };
 }
 
@@ -532,7 +543,7 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
 
   const eyes = { eyePhoto: { value: null }, eyeGain: { value: new THREE.Vector3(1, 1, 1) }, eyesOn: { value: 0 }, shut: { value: 0 }, blink: { value: 0 },
     underY: { value: FACE_POINTS.left_eye[1] - 0.8 * 2 * FACE_POINTS.left_eye[0] }, mouthOn: { value: 0 }, mouthOpen: { value: 0 }, mouthWide: { value: 1 }, mouthTilt: { value: 0 }, mouthBend: { value: 0 }, mouthM: { value: new THREE.Vector2() }, mouthW: { value: 0.3 }, uvToPx: { value: new THREE.Vector3() }, uvToPy: { value: new THREE.Vector3() }, uvOff: { value: new THREE.Vector2() }, uvAcross: { value: new THREE.Vector2() }, lips: { value: new THREE.Vector2(0.16, 0.2) },
-    irisR: { value: new THREE.Vector2() }, irisL: { value: new THREE.Vector2() }, irisUnit: { value: 0 }, eyeCentreR: { value: new THREE.Vector3() }, eyeCentreL: { value: new THREE.Vector3() }, eyeRadius: { value: 0 } };
+    irisR: { value: new THREE.Vector2() }, irisL: { value: new THREE.Vector2() }, irisUnit: { value: 0 }, irisSize: { value: IRIS_RADIUS }, eyeCentreR: { value: new THREE.Vector3() }, eyeCentreL: { value: new THREE.Vector3() }, eyeRadius: { value: 0 } };
   const shippedHead = head.geometry.attributes.position.array.slice();
   { // where the eyeballs are (their bones, in the head's own space) and how big, for the lids' shade in the shader
     model.updateMatrixWorld(true);
@@ -746,7 +757,10 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
         const placed = placeLips(opts.lips, photo.landmarks); // the detector's mouth corners sit on a moustache as often as on the lips
         const landmarks = { ...refineEyesIn(photo.texture.image, photo.landmarks), ...(placed && { mouth_right: placed.right, mouth_left: placed.left }) };
         points = faceShape(landmarks);
-        const warp = thinPlateWarp(LANDMARK_NAMES.map((n) => points[n]), LANDMARK_NAMES.map((n) => landmarks[n]));
+        const apart = Math.hypot(landmarks.left_eye[0] - landmarks.right_eye[0], landmarks.left_eye[1] - landmarks.right_eye[1]);
+        const lift = landmarks.iris && eyes.eyeRadius.value ? apart * irisLift(landmarks.iris * (1 + EYE_MAGNIFY), eyes.eyeRadius.value / EYES_BETWEEN) : 0;
+        const aimed = { ...landmarks, right_eye: [landmarks.right_eye[0], landmarks.right_eye[1] + lift], left_eye: [landmarks.left_eye[0], landmarks.left_eye[1] + lift] };
+        const warp = thinPlateWarp(LANDMARK_NAMES.map((n) => points[n]), LANDMARK_NAMES.map((n) => aimed[n]));
         reshape(position.array, shippedHead, points);
         // the fit plans the chin from where the photo fit left it
         if (opts.fit) fit = planFit(opts.fit, (chinRow(position.array) ?? 0) - (chinRow(shippedHead) ?? 0));
@@ -758,10 +772,11 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
             photo.hardLight = measureHardLight(pixels, size, landmarks);
             lips = measureLips(pixels, size, landmarks, skin);
           }
-          painter.aim({ ...fitOutline(warp, outline, { between: EYES_BETWEEN, y: EYE_Y }, landmarks, photoHair ? (curveOf('photo')[0][0] - EYE_Y) / EYES_BETWEEN : undefined), eyeCentres: [landmarks.right_eye, landmarks.left_eye] });
+          painter.aim({ ...fitOutline(warp, outline, { between: EYES_BETWEEN, y: EYE_Y }, landmarks, photoHair ? (curveOf('photo')[0][0] - EYE_Y) / EYES_BETWEEN : undefined), eyeCentres: [aimed.right_eye, aimed.left_eye] });
           mouthFromPhoto(landmarks, lips, placed);
           eyes.irisR.value.set(...landmarks.right_eye); eyes.irisL.value.set(...landmarks.left_eye); // the irises, for the eye shading
-          eyes.irisUnit.value = Math.hypot(landmarks.left_eye[0] - landmarks.right_eye[0], landmarks.left_eye[1] - landmarks.right_eye[1]);
+          eyes.irisSize.value = landmarks.iris ?? IRIS_RADIUS;
+          eyes.irisUnit.value = apart;
         }
       } catch { photo = points = fit = null; } // unusable landmarks: stay with the shipped face
     }
