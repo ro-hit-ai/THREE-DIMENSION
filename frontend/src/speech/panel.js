@@ -129,7 +129,7 @@ export function initSpeechPanel(root, { getAvatar, getAvatarId }) {
       current = c; beatCount = 0;
       speak.disabled = true;
       say('');
-      return { url: made.audio_url, duration: made.duration, moveTo(t) { at = t; }, end() { finish(c); speak.disabled = false; } };
+      return { id: made.id, url: made.audio_url, duration: made.duration, moveTo(t) { at = t; }, end() { finish(c); speak.disabled = false; } };
     },
     get speaking() { return !!current; },
     stop() { if (current) finish(current); },
