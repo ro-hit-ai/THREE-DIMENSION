@@ -96,7 +96,7 @@ This is a stylised avatar with a photo painted on it, not a scan of a person.
 - **Hair and facial hair are approximate.** Hair styles are a few shipped or generated shapes tinted to the measured colour; facial hair is painted on.
 - **Speech is Windows only** (SAPI voices, as installed on the machine).
 - **Recording** needs Chrome or Edge (it uses the browser's own H.264 and AAC encoders). Spoken text is drawn frame by frame, so it is smooth at every size; live recording of gestures can stutter at the large sizes. See [docs/RECORDING.md](docs/RECORDING.md).
-- **Talking photo** (optional) has not been run with the real model yet: speed and look on a real face are unknown. See [docs/TALKING_PHOTO.md](docs/TALKING_PHOTO.md).
+- **Talking photo** (optional) is slow on a CPU: about 2 minutes per second of speech on 4 cloud CPU cores. It was tested with a computer-generated face, not yet on Windows or with a real photo. See [docs/TALKING_PHOTO.md](docs/TALKING_PHOTO.md).
 - **Not built yet:** the rest of M5. Speed was only looked at in a headless browser and on the owner's laptop; no frame rate is promised.
 - **The face outline model's licence is unconfirmed.** `face_landmarker.task` (MediaPipe Face Landmarker) carries no licence text and its model card could not be fetched. The `mediapipe`
   package is Apache-2.0, but that does not settle the model. **Check the model's licence before making this repository public** or distributing anything built with it. The model file is not in the repository.
