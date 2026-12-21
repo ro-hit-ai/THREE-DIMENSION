@@ -139,13 +139,13 @@ export const SKIN_DETAIL_GLSL = /* glsl */`
     skinBlur = 1.0 - 0.5 * (seeP + seeL); // how much of it is too small to see: it still roughens the skin
     vec3 slope = vec3(0.0);
     skinPit = 0.0; skinLine = 0.0;
-    if (seeP > 0.001) {
+    if (seeP > 0.03) { // (below that it would change nothing that shows: the work is skipped)
       vec4 pore = skinPore(p / gap);
       float R = 0.16 + 0.12 * pore.w * (0.5 + big), k = exp(-dot(pore.xyz, pore.xyz) / (R * R)), depth = mix(${SKIN_DETAIL.poreDepth[0]}, ${SKIN_DETAIL.poreDepth[1]}, big) * (0.6 + 0.8 * pore.w) * seeP;
       skinPit = k * seeP;
       slope += depth * 2.0 / (R * R) * k * pore.xyz / gap; // the height is -depth * k
     }
-    if (seeL > 0.001) {
+    if (seeL > 0.03) {
       vec3 v1, v2;
       vec3 q = p / ${SKIN_DETAIL.lineGap} * vec3(1.0, 1.35, 1.0); // a little longer across than up and down, as the lines of a face run
       skinNet(q, v1, v2);

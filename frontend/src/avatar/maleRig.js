@@ -519,7 +519,7 @@ function addEyes(material, painter, eyes) {
         normal = normalize(normal - (skinSlope - normal * dot(skinSlope, normal)));
         // the inside of a pore or a line is in its own shade and rougher; tiny ones that cannot be seen still take some shine off
         diffuseColor.rgb *= mix(vec3(1.0), skinBlotch(vHeadP), skinK) * (1.0 - skinK * (0.2 * skinPit + 0.07 * skinLine) * vec3(1.0, 1.08, 1.1));
-        roughnessFactor = clamp(roughnessFactor + skinK * (0.2 * skinPit + 0.1 * skinLine + 0.05 * skinBlur), 0.25, 1.0);
+        roughnessFactor = clamp(roughnessFactor + skinK * (0.12 * skinPit + 0.08 * skinLine + 0.04 * skinBlur), 0.25, 1.0);
       }`)
       .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${SKIN_LIGHT_GLSL}`)
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularColor *= mix(isEye ? 1.0 : 0.7, 0.1, cavityMask);\n material.specularColor *= 1.0 - 0.8 * rim; material.specularF90 *= 1.0 - 0.8 * rim;\n material.specularColor *= 1.0 + 0.5 * oil;')
