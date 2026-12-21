@@ -49,6 +49,23 @@ Set up by `backend/scripts/setup_talking.py` in its own environment; see [docs/T
 | PyTorch 2.1.2, torchvision 0.16.2 | BSD-3-Clause | |
 | librosa, numba, scipy, scikit-image, kornia, imageio, imageio-ffmpeg, pydub, safetensors, opencv-python and others | permissive (ISC, BSD, MIT, Apache-2.0) | Not checked one by one. imageio-ffmpeg brings an ffmpeg program built with GPL parts; it is run as a separate program. |
 
+## Optional 3D head build (`gpu/`, not in the repository; downloaded on the GPU computer)
+
+Used only by `gpu/setup_env.sh` and `gpu/build_head.sh`, which run on a separate Linux computer with an NVIDIA GPU (or Google Colab). Nothing from
+these is copied into this repository. See [docs/HEAD_3D.md](docs/HEAD_3D.md). **Together they allow personal, non-commercial use only.**
+
+| What | Licence | Notes |
+|---|---|---|
+| VHAP (head tracking), commit `6e1e770` | CC BY-NC-SA 4.0, plus Toyota Motor Europe's notice against commercial use | Read from its LICENSE and README |
+| GaussianAvatars, commit `29b0021` | CC BY-NC-SA 4.0, plus the same notice | Read from its LICENSE.md and README |
+| diff-gaussian-rasterization and simple-knn (Inria, GaussianAvatars' submodules) | Gaussian-Splatting licence: research and evaluation, non-commercial | Read from GaussianAvatars' LICENSE_GS.md |
+| FLAME 2023 head model (`flame2023.pkl`, `FLAME_masks.pkl`), downloaded by the user after signing up | Non-commercial research, education and artistic projects; single user; no sharing | Read on flame.is.tue.mpg.de (model licence page). FLAME 2023 Open is CC BY 4.0 (same page); untested here |
+| STAR face landmarks (`ShenhanQian/STAR`, with dlib's 68-point predictor, downloaded from Google Drive at first use) | **Not checked** | The 68-point predictor is trained on iBUG 300-W, whose terms restrict commercial use (not re-read here) |
+| face-alignment (optional instead of STAR) | BSD-3-Clause (not re-read here) | |
+| RobustVideoMatting (person masks, downloaded through torch.hub at first use) | GPL-3.0 (not re-read here) | Used as a tool on the GPU computer, not distributed |
+| PyTorch 2.2.0, torchvision 0.17.0, PyTorch3D 0.7.x, nvdiffrast (VHAP's fork) | BSD-3-Clause; BSD-3-Clause; BSD-3-Clause; NVIDIA Source Code License (non-commercial) | nvdiffrast's licence is from memory, not re-read |
+| micromamba, CUDA toolkit 12.1 (conda), dlib, ffmpeg | BSD-3-Clause; NVIDIA EULA; Boost; LGPL/GPL | Installed into the build's own folder |
+
 ## Not distributed, used from the machine
 
 - **Windows SAPI voices** (Microsoft David and Zira Desktop): installed with Windows and called through the system; no voice data is copied into the repository. See [docs/SPEECH.md](docs/SPEECH.md).

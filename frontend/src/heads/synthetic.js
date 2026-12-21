@@ -23,7 +23,7 @@ const MOUTH_Y = 0.045, EYE_Y = 0.105, EYE_X = 0.031;
 
 /** The painted colour (sRGB 0..1) at a point on the surface. */
 export function paint(x, y, z) {
-  const n = 0.03 * Math.sin(x * 900) * Math.sin(y * 700); // a little variation, so it is not flat
+  const n = 0.015 * Math.sin(x * 900) * Math.sin(y * 700); // a little variation, so it is not flat
   let c = [0.86 + n, 0.67 + n, 0.56 + n]; // skin
   const front = z > 0.035;
   if (y > 0.155 - 0.03 * Math.max(0, z / HEAD.rz) || (z < -0.01 && y > 0.06)) c = [0.2, 0.14, 0.1]; // hair on top and at the back
@@ -146,7 +146,7 @@ export function syntheticHead({ splats: target = 40000, seed = 7 } = {}) {
     const o = 12 * f, s2 = frames[o] ** 2 + frames[o + 1] ** 2 + frames[o + 2] ** 2; // s^2 (column 0 of M has length s)
     if (!(s2 > 0)) continue;
     const s = Math.sqrt(s2);
-    const size = Math.sqrt(area[f] / n) * 0.7 / s; // in units of the triangle's size
+    const size = Math.sqrt(area[f] / n) * 1.3 / s; // in units of the triangle's size; neighbours overlap, so the far side never shows through
     for (let k = 0; k < n; k++) {
       let u = random(), v = random();
       if (u + v > 1) { u = 1 - u; v = 1 - v; }
@@ -157,7 +157,7 @@ export function syntheticHead({ splats: target = 40000, seed = 7 } = {}) {
       scale.push(size, size * 0.15, size); // flat along the normal (the frame's second axis)
       rotation.push(1, 0, 0, 0);
       const rgb = paint(p[0], p[1], p[2]);
-      color.push(...rgb.map((x) => Math.round(Math.max(0, Math.min(1, x)) * 255)), 245);
+      color.push(...rgb.map((x) => Math.round(Math.max(0, Math.min(1, x)) * 255)), 250);
       binding.push(f);
     }
   }

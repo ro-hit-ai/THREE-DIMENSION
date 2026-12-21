@@ -192,3 +192,44 @@ test('small changes in the face do not move the mesh again', () => {
   assert.equal(weightsDiffer({ jawOpen: 0.5 }, { jawOpen: 0.51 }), true);
   assert.equal(weightsDiffer({}, { blink: 1 }), true);
 });
+
+// ---- the panel's wording, and the head on the avatar (these two import three.js: they run where it is installed) ----
+
+test('the head list says what each head is waiting for', async () => {
+  const { describeHead, checkLines } = await import('../src/heads/panel.js');
+  const now = new Date('2026-12-21T12:00:00Z');
+  const video = describeHead({ created_at: '2026-12-21T11:00:00Z', capture: { video: { duration_s: 31.4 } }, model: null }, now);
+  assert.match(video, /Video from .*\(31 s\): waiting for the built head file/);
+  const ready = describeHead({ created_at: '2026-12-20T11:00:00Z', model: { splats: 123456, size_mb: 6.1 } }, now);
+  assert.match(ready, /ready, 123.456 splats, 6.1 MB/);
+  assert.deepEqual(checkLines([{ status: 'warn', label: 'Turning', message: 'Turn more.' }]), [{ status: 'warn', badge: 'Advice', text: 'Turning: Turn more.' }]);
+});
+
+let three = true;
+try { await import('three'); } catch { three = false; }
+
+test('the speech, blinks and gestures drive the 3D head', { skip: !three && 'three.js is not installed here' }, async () => {
+  const { buildSplatHeadRig } = await import('../src/heads/headRig.js');
+  const { createAvatar } = await import('../src/avatar/index.js');
+  const rig = buildSplatHeadRig(syntheticHead({ splats: 2000 }));
+  const avatar = createAvatar(rig);
+  assert.equal(avatar.kind, 'head3d');
+  let hidden = 0, shown = 0;
+  avatar.object3d.traverse((o) => { if (o.isMesh) (o.visible ? shown++ : hidden++); });
+  assert.equal(shown, 1, 'only the splat head is drawn');
+  assert.ok(hidden > 5, 'the stand-in body is hidden');
+  avatar.setSpeaking(true);
+  avatar.setMouth({ open: 0.7, widthFactor: 0.7, shape: 2 });
+  avatar.update(0.05);
+  const w = rig.splat.weights;
+  close(w.jawOpen, 0.7, 1e-6);
+  assert.ok(w.lipsRound > 0.9);
+  avatar.setMouth({ open: 0 });
+  avatar.update(0.05);
+  assert.equal(rig.splat.weights.jawOpen, 0);
+  const before = rig.joints.head.rotation.x + rig.joints.neck.rotation.x;
+  avatar.play('nod');
+  for (let i = 0; i < 12; i++) avatar.update(0.05);
+  assert.notEqual(rig.joints.head.rotation.x + rig.joints.neck.rotation.x, before, 'a nod turns the head');
+  rig.dispose();
+});

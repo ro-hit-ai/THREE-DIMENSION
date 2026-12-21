@@ -29,6 +29,10 @@ class Settings(BaseSettings):
     min_side_px: int = 480  # shortest side of the photo
     jpeg_quality: int = 92
 
+    # --- photo-real 3D heads from a video (docs/HEAD_3D.md) ---
+    max_capture_mb: float = 300.0  # the video of the head turning
+    max_head_mb: float = 400.0  # the built head file (.gshead); a head is usually 5 to 30 MB
+
     # --- face detector ---
     yunet_model_path: Path = BACKEND_ROOT / "models" / "face_detection_yunet_2023mar.onnx"
     face_score_threshold: float = 0.75  # a detection below this score is "found a face but not confident"

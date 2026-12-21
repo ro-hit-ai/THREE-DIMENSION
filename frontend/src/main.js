@@ -12,6 +12,8 @@ import { initSpeechPanel } from './speech/panel.js';
 import { initRecordPanel } from './record/panel.js';
 import { createFpsMeter, graphicsName } from './stats.js';
 import { buildFaceTexture, buildSpec, saveSpec } from './api.js';
+import { initHeadPanel } from './heads/panel.js';
+import { buildSplatHeadRig } from './heads/headRig.js';
 
 const stage = createStage(document.getElementById('stage'));
 const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -55,8 +57,10 @@ function clearPhotoTexture() {
   Object.assign(photo, { id: null, texture: null, landmarks: null, skinMedian: null, on: false });
 }
 
+let headRig = null, headId = null; // the photo-real 3D head on the stage, if any (heads/)
 function useAvatar(next) {
   stage.scene.remove(avatar.object3d);
+  if (headRig && avatar.kind === 'head3d') { headRig.dispose(); headRig = null; headId = null; } // a head is only kept while it is shown
   avatar = next;
   avatar.setReducedMotion(mq.matches);
   stage.scene.add(avatar.object3d);
@@ -247,6 +251,27 @@ initUploadPanel(document.getElementById('upload-panel'), {
 });
 
 showKind('male');
+
+// ---- photo-real 3D head from a video (heads/, docs/HEAD_3D.md) ----
+/** Shows a parsed head file instead of the body, close up. */
+function showHead(head, id) {
+  const rig = buildSplatHeadRig(head);
+  useAvatar(createAvatar(rig));
+  headRig = rig; headId = id;
+  stage.setView('face', { scale: 1, instant: true });
+  const b = rig.splat.bounds; // centre the view on the face: a little above the middle of the head
+  avatar.object3d.updateMatrixWorld(true);
+  const centre = rig.joints.head.localToWorld(new THREE.Vector3(0, b.min[1] + 0.62 * (b.max[1] - b.min[1]), 0));
+  const dy = centre.y - stage.controls.target.y;
+  stage.controls.target.y += dy; stage.camera.position.y += dy;
+  stage.controls.update();
+  faceBtn.setAttribute('aria-pressed', 'true'); faceBtn.textContent = 'Full body';
+}
+initHeadPanel(document.getElementById('head-panel'), {
+  onShow: showHead,
+  onHide() { showKind(wanted); setFaceView(false); },
+  showing: () => (avatar.kind === 'head3d' ? headId : null),
+});
 
 // ---- speech ----
 const speech = initSpeechPanel(document.getElementById('speech-panel'), { getAvatar: () => avatar, getAvatarId: () => linkedAvatarId });

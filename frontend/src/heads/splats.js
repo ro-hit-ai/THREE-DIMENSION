@@ -217,6 +217,8 @@ export function createSplatHead(head) {
       rebuild(current);
       dirty = true;
     },
+    /** The shape strengths in use. */
+    get weights() { return { ...current }; },
     /** For checking: draw every splat this much bigger or smaller (1 = as trained). */
     setSizeScale(s) { material.uniforms.uSizeScale.value = s; },
     dispose() {

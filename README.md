@@ -20,6 +20,9 @@ speech with lip sync) and M4 (recording to video) are built. M5 (trying open-sou
 - **Speech:** typed text is spoken with the Windows voices already installed (SAPI) and the mouth follows the audio. See [docs/SPEECH.md](docs/SPEECH.md).
 - **Optional face outline:** makes the head as wide and as long as the face in the photo. Off unless you set it up (below). See [docs/FACE_OVAL.md](docs/FACE_OVAL.md).
 - **Optional talking photo:** a video of the uploaded photo itself speaking the text, made by a neural model (SadTalker, Apache-2.0) on this computer. Realistic, but slow without an NVIDIA graphics card, and the head cannot turn around. Off unless you set it up. See [docs/TALKING_PHOTO.md](docs/TALKING_PHOTO.md).
+- **3D head from a video (beta, optional):** a photo-real head that turns all the way round, talks and blinks, built from a short video of you turning your head.
+  The video is checked in the app; the head is built on a computer with an NVIDIA graphics card (free in Google Colab, nothing on yours) and added as a file.
+  Personal, non-commercial use only (FLAME, VHAP and GaussianAvatars licences). See [docs/HEAD_3D.md](docs/HEAD_3D.md).
 
 ## Requirements
 
@@ -98,6 +101,7 @@ This is a stylised avatar with a photo painted on it, not a scan of a person.
 - **Recording** needs Chrome or Edge (it uses the browser's own H.264 and AAC encoders). Spoken text is drawn frame by frame, so it is smooth at every size; live recording of gestures can stutter at the large sizes. See [docs/RECORDING.md](docs/RECORDING.md).
 - **Talking photo** (optional) has not been run with the real model yet: speed and look on a real face are unknown. See [docs/TALKING_PHOTO.md](docs/TALKING_PHOTO.md).
 - **Not built yet:** the rest of M5. Speed was only looked at in a headless browser and on the owner's laptop; no frame rate is promised.
+- **The 3D head build has not been run yet.** The viewer was checked on a head drawn in code only; the GPU build scripts are untested. See [docs/HEAD_3D.md](docs/HEAD_3D.md).
 - **The face outline model's licence is unconfirmed.** `face_landmarker.task` (MediaPipe Face Landmarker) carries no licence text and its model card could not be fetched. The `mediapipe`
   package is Apache-2.0, but that does not settle the model. **Check the model's licence before making this repository public** or distributing anything built with it. The model file is not in the repository.
 - **Privacy.** Photos and everything generated from them (face textures, speech audio) are private: they stay under `storage/`, which is git-ignored. No photo, no screenshot of a real
@@ -117,4 +121,5 @@ Copy `.env.example` to `.env` (git-ignored) if you want to change settings. No k
 - `backend/app/` `avatars.py` (routes), `faces.py` (detector interface), `checks.py`, `analysis.py`, `spec.py`, `texture.py`, `ovals.py` (optional outline), `profile.py` (nose, lips and chin, side photo), `speech.py`, `imaging.py`, `db.py`
 - `frontend/src/stage.js` scene, lights, camera and OrbitControls; `frontend/src/avatar/` the avatar module (`index.js` interface and animator, `maleRig.js` realistic body, `headFit.js` outline fit, `faceProfile.js` nose, lips and chin, gestures)
 - `frontend/src/upload.js` upload panel, `specEditor.js` character panel, `main.js` wiring
+- `frontend/src/heads/` the photo-real 3D head: file format, splat renderer, rig, panel; `backend/app/heads.py` its routes; `gpu/` the build (needs an NVIDIA GPU)
 - `docs/` design notes. Project rules for Claude are in `CLAUDE.md`.

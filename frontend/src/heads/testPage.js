@@ -45,7 +45,7 @@ function show(head, label) {
   $('info').textContent = `${label}: ${rig.splat.splatCount.toLocaleString()} splats, ${head.faces.length / 3} triangles, `
     + `${((b.max[1] - b.min[1]) * 100).toFixed(1)} cm tall. Shapes: ${head.header.shapes.join(', ') || 'none'}.`;
   setView(VIEWS.Front);
-  message.hidden = true;
+  message.style.display = 'none';
   if (!$('gestures').children.length) {
     for (const name of avatar.gestureNames) {
       const b = document.createElement('button');
@@ -74,7 +74,7 @@ $('talk').addEventListener('click', () => {
 $('file').addEventListener('change', async (e) => {
   const f = e.target.files?.[0];
   if (!f) return;
-  message.hidden = false; message.textContent = 'Reading the head file...';
+  message.style.display = ''; message.textContent = 'Reading the head file...';
   try {
     show(parseHead(await f.arrayBuffer()), f.name);
   } catch (err) {
