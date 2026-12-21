@@ -250,7 +250,7 @@ showKind('male');
 
 // ---- speech ----
 const speech = initSpeechPanel(document.getElementById('speech-panel'), { getAvatar: () => avatar, getAvatarId: () => linkedAvatarId });
-const recording = initRecordPanel({ stage, speech, advance });
+const recording = initRecordPanel({ stage, speech, advance, getAvatarId: () => linkedAvatarId });
 
 // ---- backend health badge ----
 const badge = document.getElementById('health');

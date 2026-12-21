@@ -114,8 +114,10 @@
         </div>
         <div class="record-controls" role="group" aria-label="Recording">
           <button id="record" type="button" aria-pressed="false">Record video</button>
-          <label>Size <select id="record-size"></select></label>
-          <label title="On: the text is made into a smooth video, frame by frame, without sound while it is made. Off: the stage is recorded live, with your gestures and camera moves, until you press Stop recording."><input id="record-speak" type="checkbox" checked /> Speak the text</label>
+          <label title="3D avatar: the avatar on the stage, made in this browser. Photo: your uploaded photo itself speaks the text, moved by a neural model on this computer (realistic, but slow without an NVIDIA graphics card, and it cannot turn the head around).">Of <select id="record-mode"><option value="avatar">3D avatar</option><option value="photo">Photo (realistic, slow)</option></select></label>
+          <label id="record-size-row">Size <select id="record-size"></select></label>
+          <label id="record-speak-row" title="On: the text is made into a smooth video, frame by frame, without sound while it is made. Off: the stage is recorded live, with your gestures and camera moves, until you press Stop recording."><input id="record-speak" type="checkbox" checked /> Speak the text</label>
+          <label id="record-sharpen-row" hidden title="Runs a face enhancer over every frame: sharper eyes and teeth, but about twice as long to make."><input id="record-sharpen" type="checkbox" /> Sharper face (slower)</label>
           <p id="record-status" role="status" aria-live="off"></p>
         </div>
       </div>

@@ -26,3 +26,15 @@ export const getVoices = () => call('/api/speech/voices');
 export const createSpeech = (body) =>
   call('/api/speech', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 export const deleteSpeech = (id) => call(`/api/speech/${id}`, { method: 'DELETE' });
+
+// The talking photo (optional; docs/TALKING_PHOTO.md).
+export const getTalkingStatus = () => call('/api/talking/status');
+export const createTalkingJob = (body) =>
+  call('/api/talking/jobs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+export const getTalkingJob = (id) => call(`/api/talking/jobs/${id}`, { cache: 'no-store' });
+export const deleteTalkingJob = (id) => call(`/api/talking/jobs/${id}`, { method: 'DELETE' });
+export async function fetchBlob(url) {
+  const res = await fetch(url, { cache: 'no-store' });
+  if (!res.ok) throw new Error('the finished video could not be fetched');
+  return res.blob();
+}

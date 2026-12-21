@@ -1,13 +1,19 @@
 // The recording controls in the dock, and the finished video with Save and Discard. Two ways to record:
 // "Speak the text" makes the spoken text into a video frame by frame; without it, what happens on the stage is recorded live until Stop.
+// A third way, "Photo", has the backend make the video from the uploaded photo itself with a neural model (talking.js).
 import { FORMATS, FPS, MAX_SECONDS, canRecord, clockText, fileName, sizeText, startRecording } from './recorder.js';
+import { Cancelled as TalkingCancelled, progressText, runTalkingJob, talkingChoice } from './talking.js';
+import { createTalkingJob, deleteTalkingJob, fetchBlob, getTalkingJob, getTalkingStatus } from '../api.js';
 
 const LEAD = 0.5, TAIL = 0.9; // seconds of the silent avatar before and after the speech
 class Cancelled extends Error {}
 
-export function initRecordPanel({ stage, speech, advance }) {
+export function initRecordPanel({ stage, speech, advance, getAvatarId = () => null }) {
   const $ = (id) => document.getElementById(id);
   const button = $('record'), size = $('record-size'), speak = $('record-speak'), status = $('record-status'), box = $('record-result'), video = $('record-video'), info = $('record-info'), save = $('record-save');
+  const mode = $('record-mode'), sharpen = $('record-sharpen');
+  let talkingStatus = null; // the backend's answer to /api/talking/status, once it has come
+  const photoMode = () => mode.value === 'photo';
   for (const [k, f] of Object.entries(FORMATS)) size.add(new Option(f.label, k));
   let rec = null, result = null, ticking = null, hidden = false, state = 'idle'; // idle, preparing, recording (live) or making (frame by frame), stopping
   let drives = false, cancelled = false;
@@ -18,9 +24,24 @@ export function initRecordPanel({ stage, speech, advance }) {
   function show(next) {
     state = next;
     button.textContent = next === 'recording' ? 'Stop recording' : next === 'making' ? 'Cancel' : next === 'preparing' ? 'Preparing...' : next === 'stopping' ? 'Making the file...' : 'Record video';
-    button.disabled = !can || next === 'preparing' || next === 'stopping';
+    button.disabled = (!can && !photoMode()) || next === 'preparing' || next === 'stopping'; // the photo video is made by the backend
     button.setAttribute('aria-pressed', String(next === 'recording' || next === 'making'));
-    size.disabled = speak.disabled = next !== 'idle';
+    size.disabled = speak.disabled = mode.disabled = sharpen.disabled = next !== 'idle';
+  }
+  async function refreshTalking() {
+    const r = await getTalkingStatus();
+    talkingStatus = r.ok ? r.body : { available: false, reason: r.status === 404 ? 'the backend is older than this page (restart it)' : (r.body?.error?.message ?? 'the backend did not answer') };
+    if (state === 'idle') explainMode();
+  }
+  function explainMode() {
+    const photo = photoMode();
+    $('record-size-row').hidden = $('record-speak-row').hidden = photo;
+    $('record-sharpen-row').hidden = !photo;
+    if (state !== 'idle') return;
+    const choice = talkingChoice(talkingStatus, getAvatarId());
+    if (photo) say(choice.why, choice.ok || !talkingStatus ? '' : 'error');
+    else if (!can) say('This browser cannot record video. Use a current Chrome or Edge.', 'error');
+    else say('');
   }
   function discard() {
     if (result) URL.revokeObjectURL(result.url);
@@ -96,14 +117,43 @@ export function initRecordPanel({ stage, speech, advance }) {
     } finally { drives = false; said.end(); pause.port1.close(); }
   }
 
+  /** The text as a video of the photo itself, made by the backend's neural model. */
+  async function makePhoto() {
+    const said = await speech.prepare();
+    if (!said) { show('idle'); say($('speech-text').value.trim() ? 'No video: the speech could not be made.' : 'Type something to say first.', 'error'); return; }
+    cancelled = false;
+    show('making');
+    say('Starting the photo video...');
+    let job;
+    try {
+      job = await runTalkingJob({
+        api: { createTalkingJob, getTalkingJob, deleteTalkingJob, fetchBlob }, avatarId: getAvatarId(), speechId: said.id, sharpen: sharpen.checked,
+        onProgress: (j) => { said.end(); say(progressText(j)); }, // the backend has its own copy of the speech once the job exists
+        isCancelled: () => cancelled,
+      });
+    } catch (e) {
+      said.end();
+      throw e instanceof TalkingCancelled ? new Cancelled() : new Error(`the photo video failed: ${e.message}`);
+    }
+    show('stopping');
+    finished({ blob: job.blob, seconds: job.job.speech_seconds, missed: 0 });
+  }
+
   button.addEventListener('click', async () => {
     if (state === 'recording') { stop(); return; }
     if (state === 'making') { cancelled = true; return; }
     if (state !== 'idle') return;
+    if (photoMode()) { // the photo or the backend's setup may have changed since the last look
+      if (!talkingChoice(talkingStatus, getAvatarId()).ok) await refreshTalking();
+      const choice = talkingChoice(talkingStatus, getAvatarId());
+      if (!choice.ok) { say(choice.why, 'error'); return; }
+    }
     discard();
     show('preparing'); say('');
-    try { await (speak.checked ? make() : begin()); } catch (e) { broke(e); }
+    try { await (photoMode() ? makePhoto() : speak.checked ? make() : begin()); } catch (e) { broke(e); }
   });
+  mode.addEventListener('change', () => { show('idle'); explainMode(); if (photoMode()) refreshTalking(); });
+  mode.addEventListener('focus', () => refreshTalking()); // the backend may have been set up or restarted meanwhile
   document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'recording') hidden = true; });
 
   save.addEventListener('click', async () => {
@@ -124,6 +174,8 @@ export function initRecordPanel({ stage, speech, advance }) {
   window.addEventListener('beforeunload', (e) => { if (state === 'recording' || state === 'making') e.preventDefault(); });
   speech.onPlay = (audio, delaySeconds) => { if (state === 'recording') rec.addAudio(audio, delaySeconds); }; // also what is spoken with the Speak button during a recording
   show('idle');
+  explainMode();
+  refreshTalking();
   return {
     /** Call right after every drawing of the stage. */
     frame() { if (state === 'recording') rec?.frame(); },

@@ -10,7 +10,7 @@ BACKEND_ROOT = REPO_ROOT / "backend"
 
 # The API contract the page depends on (spec fields, response fields). Bump it here AND in frontend/src/apiSchema.js whenever one changes, so a backend
 # that was started before the change is noticed (it reports an older number, or none) instead of failing in odd ways. Not a setting: it describes the code.
-API_SCHEMA = 10  # 10: side photo, and the measurements carry features; 9: speech carries mouth_open and mouth_width; 8: the measurements carry glasses; 7: measurements.hair carries comb and contrast; 6: the measurements carry lips and ears; 5: hair style 'photo', built from measurements.hair; 4: the spec has hair style 'cropped'; 3: the spec has hair style 'swept' and facial hair 'stubble'; 2: measurements may carry face_oval (the outline of the face from the optional landmark model)
+API_SCHEMA = 11  # 11: /api/talking (the talking photo); 10: side photo, and the measurements carry features; 9: speech carries mouth_open and mouth_width; 8: the measurements carry glasses; 7: measurements.hair carries comb and contrast; 6: the measurements carry lips and ears; 5: hair style 'photo', built from measurements.hair; 4: the spec has hair style 'cropped'; 3: the spec has hair style 'swept' and facial hair 'stubble'; 2: measurements may carry face_oval (the outline of the face from the optional landmark model)
 
 
 class Settings(BaseSettings):
@@ -39,6 +39,14 @@ class Settings(BaseSettings):
     oval_model: Path = BACKEND_ROOT / "models" / "face_landmarker.task"  # git-ignored, downloaded by the setup step (3.76 MB, licence not confirmed)
     oval_worker: Path = BACKEND_ROOT / "tools" / "oval_worker.py"
     oval_timeout_s: float = 30.0
+
+    # --- talking photo (optional; see docs/TALKING_PHOTO.md). Off unless both paths are set (scripts/setup_talking.py prints them) ---
+    talking_python: Path | None = None  # python(.exe) of the separate SadTalker environment (never the project's own)
+    talking_sadtalker_dir: Path | None = None  # the SadTalker folder, with checkpoints/ and gfpgan/weights/
+    talking_worker: Path = BACKEND_ROOT / "tools" / "talking_worker.py"
+    talking_device: str = "auto"  # auto (an NVIDIA graphics card when there is one, else the CPU), cpu or cuda
+    talking_size: int = 256  # the model's face size: 256, or 512 (needs SadTalker_V0.0.2_512.safetensors; sharper, about 4x slower)
+    talking_max_side: int = 1024  # the photo is scaled down to this before the video is made (the video has the photo's size)
 
     # --- photo checks ---
     min_face_width_px: int = 120  # narrower than this: rejected ("too small")

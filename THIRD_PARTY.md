@@ -36,6 +36,19 @@ Their own dependencies are not listed one by one.
 | `mediapipe` 1.4.0 (installed by `backend/scripts/setup_oval.ps1` into its own environment, with its dependencies such as opencv-contrib-python, which is Apache-2.0) | Apache-2.0 | See [docs/FACE_OVAL.md](docs/FACE_OVAL.md). Its further dependencies were not checked one by one. |
 | `face_landmarker.task` (MediaPipe Face Landmarker, 3.76 MB, downloaded by the same script; git-ignored) | **Unconfirmed** | The file carries no licence text and the model card could not be fetched. Check it before making this repository public or distributing anything built with it. |
 
+## Optional talking photo (not in the repository, not installed by default)
+
+Set up by `backend/scripts/setup_talking.py` in its own environment; see [docs/TALKING_PHOTO.md](docs/TALKING_PHOTO.md). Licences as stated by each project on 2026-12-21.
+
+| What | Licence | Notes |
+|---|---|---|
+| SadTalker code (OpenTalker/SadTalker, commit `cd4c046`) and its released models (`SadTalker_V0.0.2_256/512.safetensors`, `mapping_00109-model.pth.tar`) | Apache-2.0 | Its 3D face fitting builds on Deep3DFaceReconstruction and the Basel Face Model, which is licensed for non-commercial research only: check before any commercial use. |
+| GFPGAN 1.3.8 and `GFPGANv1.4.pth` (face enhancer, only with "Sharper face") | Apache-2.0 | |
+| facexlib 0.3.0 and its models `alignment_WFLW_4HG.pth`, `detection_Resnet50_Final.pth`, `parsing_parsenet.pth` | MIT | The models' training data have their own terms; not checked. |
+| basicsr 1.4.2 | Apache-2.0 | |
+| PyTorch 2.1.2, torchvision 0.16.2 | BSD-3-Clause | |
+| librosa, numba, scipy, scikit-image, kornia, imageio, imageio-ffmpeg, pydub, safetensors, opencv-python and others | permissive (ISC, BSD, MIT, Apache-2.0) | Not checked one by one. imageio-ffmpeg brings an ffmpeg program built with GPL parts; it is run as a separate program. |
+
 ## Not distributed, used from the machine
 
 - **Windows SAPI voices** (Microsoft David and Zira Desktop): installed with Windows and called through the system; no voice data is copied into the repository. See [docs/SPEECH.md](docs/SPEECH.md).
