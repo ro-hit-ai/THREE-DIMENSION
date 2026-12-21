@@ -556,7 +556,7 @@ function strandMaterial() {
         diffuseColor.a = clamp((hairShape - 0.5) / max(fwidth(hairShape), 0.05) + 0.5, 0.0, 1.0) * tip; // sharp edges: ribbons on top of each other cover the same samples, so half-covered ones would let the background through
         if (diffuseColor.a < 0.05) discard;
         hairOpen = smoothstep(0.0, 0.35, vCard.y);
-        diffuseColor.rgb *= (1.0 + (r1 - 0.5) * 0.7 * alone) * mix(0.6, 1.1, hairOpen);
+        diffuseColor.rgb *= (1.0 + (r1 - 0.5) * 0.7 * alone) * mix(0.7, 1.06, hairOpen); // the root is in the shade of the hair above it, but a strong step from root to tip shows every ribbon as a scale
         // the shine of a hair is broken along it: kinks and twists turn it away from the light here and there
         hairGlint = mix(1.0, 0.3 + 1.4 * smoothstep(0.25, 0.85, reliefNoise(vec2(hairNo * 1.7 + vCard.z * 313.0, vCard.y * (6.0 + 6.0 * r2)))), alone);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.15, 0.14) * (0.6 + 0.7 * r1) * mix(0.6, 1.0, hairOpen), mix(vSilver, step(r2, vSilver), alone)); // that share of the hairs is grey: single ones between the dark`)
