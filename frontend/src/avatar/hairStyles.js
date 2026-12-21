@@ -310,6 +310,8 @@ function strand(style, d, rand) {
   return pts;
 }
 
+/** Metres between the hairs drawn across a ribbon (a ribbon stands for a layer of hairs side by side; real ones are about 0.07 mm thick). */
+export const HAIR_GAP = 0.00012;
 export const FLYAWAYS = 320; // loose single hairs per head of lying hair
 /**
  * Loose hairs: real hair is never as tidy as its locks. Each one starts inside a lock, lies with it for a while and then leaves the surface in a
@@ -338,7 +340,7 @@ function addFlyaways(style, cfg, locks, rand, out) {
       out.pos.push(pts[i][0] - side[0] * w, pts[i][1] - side[1] * w, pts[i][2] - side[2] * w, pts[i][0] + side[0] * w, pts[i][1] + side[1] * w, pts[i][2] + side[2] * w);
       out.shade.push(g0, g0); out.normals.push(...nn, ...nn); out.along.push(...tangent, ...tangent);
       const at = 0.35 + 0.65 * (i / (n - 1)); // never the dark root: it starts inside the lock
-      out.card.push(0.45, at, id, 0.55, at, id); out.silver.push(0, 0); // across only the middle of the card: one hair, not a tuft
+      out.card.push(0.45, at, id, 0.55, at, id); out.silver.push(0, 0); out.hairs.push(1, 1); // across only the middle of the card: one hair, not a tuft
     }
     for (let i = 0; i < n - 1; i++) { const a = first + 2 * i; out.idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
     made++;
@@ -348,13 +350,13 @@ function addFlyaways(style, cfg, locks, rand, out) {
 
 /**
  * @returns {{positions: Float32Array, shade: Float32Array, indices: Uint32Array, strands: number}}
- * normals, along (direction of the strand) and card (across 0..1, root to tip 0..1, a random number per strand) are for the hair shader
+ * normals, along (direction of the strand), card (across 0..1, root to tip 0..1, a random number per strand) and hairs (how many hairs across the ribbon there) are for the hair shader
  * shade = per-vertex grey (0.6..1.1): multiply by the hair colour (material colour times vertex colour)
  */
 export function buildHair(style, { seed = 7 } = {}) {
   if (!STYLES[style]) throw new Error(`no procedural hair style ${style}`);
   const cfg = STYLES[style], rand = rng(seed + style.length * 101);
-  const pos = [], shade = [], idx = [], normals = [], along = [], card = [], silver = [], locks = cfg.locks ? growLocks(style, rand) : null;
+  const pos = [], shade = [], idx = [], normals = [], along = [], card = [], silver = [], hairs = [], locks = cfg.locks ? growLocks(style, rand) : null;
   let count = 0, tries = 0;
   while (count < cfg.strands && tries < cfg.strands * 6) {
     tries++;
@@ -379,13 +381,13 @@ export function buildHair(style, { seed = 7 } = {}) {
       shade.push(g, g);
       const nn = normalAt(pts[i]); // the head's own curve: light rolls over the hair as a whole, not over each ribbon
       normals.push(...nn, ...nn); along.push(...tangent, ...tangent); const open = 0.3 * (lying?.root ?? 0), at = open + (1 - open) * (i / (n - 1)); // a lifted front shows its roots: not as dark there as in the middle of the hair
-      card.push(0, at, id, 1, at, id); silver.push(lying?.silver ?? 0, lying?.silver ?? 0);
+      card.push(0, at, id, 1, at, id); silver.push(lying?.silver ?? 0, lying?.silver ?? 0); hairs.push((2 * w) / HAIR_GAP, (2 * w) / HAIR_GAP);
     }
     for (let i = 0; i < n - 1; i++) { const a = first + 2 * i; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
     count++;
   }
-  if (locks) count += addFlyaways(style, cfg, locks, rand, { pos, shade, idx, normals, along, card, silver });
-  return { positions: new Float32Array(pos), shade: new Float32Array(shade), indices: new Uint32Array(idx), strands: count, normals: new Float32Array(normals), along: new Float32Array(along), card: new Float32Array(card), silver: new Float32Array(silver) };
+  if (locks) count += addFlyaways(style, cfg, locks, rand, { pos, shade, idx, normals, along, card, silver, hairs });
+  return { positions: new Float32Array(pos), shade: new Float32Array(shade), indices: new Uint32Array(idx), strands: count, normals: new Float32Array(normals), along: new Float32Array(along), card: new Float32Array(card), silver: new Float32Array(silver), hairs: new Float32Array(hairs) };
 }
 
 /** A thin dark cap over the scalp above the hairline, so no skin shows between strands. */

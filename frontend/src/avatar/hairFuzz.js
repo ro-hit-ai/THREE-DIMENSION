@@ -107,7 +107,7 @@ export function buildFuzz(head, style) {
           along = (skinMatrix * vec4(along, 0.0)).xyz;
         #endif
         vHairAlong = normalMatrix * along;`);
-    s.fragmentShader = `varying vec3 vRoot, vHairAlong; varying float vLayer; float hairRandom = 0.5, hairOpen = 1.0;
+    s.fragmentShader = `varying vec3 vRoot, vHairAlong; varying float vLayer; float hairRandom = 0.5, hairOpen = 1.0, hairGlint = 1.0;
       vec3 hash3(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
       uniform float fuzzGrey, fuzzFull;\n${PLACE}\n${s.fragmentShader}`
       .replace('#include <map_fragment>', /* glsl */`
@@ -116,6 +116,7 @@ export function buildFuzz(head, style) {
         cell *= exp2(ceil(max(0.0, log2(px * 1.4 / cell))));
         vec3 q = vRoot / cell, id = floor(q), rnd = hash3(id + 61.0);
         hairRandom = rnd.z;
+        hairGlint = 0.4 + 1.2 * fract(rnd.z * 13.7); // some hairs catch the light, some do not
         float edge = smoothstep(-softness(vRoot), softness(vRoot), aboveLine(vRoot)); // towards the hairline: fewer hairs, and shorter
         float own = (0.5 + 0.5 * rnd.x) * step(rnd.y + 0.03, edge * 1.2 * fuzzFull), away = length(fract(q) - (0.35 + 0.3 * rnd));
         if (vLayer < 0.001) diffuseColor.a = smoothstep(0.1, 0.8, edge) + 0.5 * (rnd.x - 0.5) * smoothstep(0.02, 0.25, edge) * (1.0 - smoothstep(0.6, 0.85, edge)), diffuseColor.a *= fuzzFull; // uneven, or the few steps a pixel can be covered in show as bands // the skin between the hairs is in shade and tinted
