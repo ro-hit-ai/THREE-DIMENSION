@@ -53,7 +53,7 @@ export function addStudioLights(scene) {
   key.shadow.mapSize.set(2048, 2048);
   key.shadow.radius = 6;
   key.shadow.bias = -0.0005;
-  key.shadow.normalBias = 0.02;
+  key.shadow.normalBias = 0.005; // 0.02 (2 cm) moved the shadow test so far out that nose and brows cast no shadow on the face
   Object.assign(key.shadow.camera, { left: -1.6, right: 1.6, top: 2, bottom: -2, near: 0.5, far: 14 }); // just the avatar: finer shadows on the face
   scene.add(key, key.target);
   key.target.position.set(0, 1, 0);
