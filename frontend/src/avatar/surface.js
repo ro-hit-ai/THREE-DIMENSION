@@ -93,7 +93,7 @@ export const EAR_LIGHT = /* glsl */`
     float ear = skinEar(vHeadP);
     if (ear > 0.0) for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
       float back = max(0.0, dot(-nonPerturbedNormal, directionalLights[i].direction));
-      reflectedLight.directDiffuse += back * ear * directionalLights[i].color * vec3(1.0, 0.3, 0.17) * diffuseColor.rgb * 0.7;
+      reflectedLight.directDiffuse += back * ear * directionalLights[i].color * vec3(1.0, 0.42, 0.3) * diffuseColor.rgb * 0.35;
     }
   }
   #endif`;

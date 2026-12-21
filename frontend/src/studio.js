@@ -32,8 +32,10 @@ export function studioEnvironment(renderer) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), glow(v, tint));
     m.position.set(...pos); m.lookAt(0, 0, 0); room.add(m);
   };
-  lamp(3.6, 3.6, [3.6, 3.4, 5], 6.5, 0xfff9f3);
-  lamp(3, 4, [-5.5, 1.5, 3.5], 2.2, 0xf1f5ff);
+  // the key softbox stands well to the side and above, the fill on the other side is weaker (about 1 to 3), so the face has shape:
+  // a soft shadow beside the nose, under the brows and under the chin. Straight from the front the light was even and the face flat.
+  lamp(3.6, 3.6, [5.2, 3.8, 2.6], 6.5, 0xfff9f3);
+  lamp(3, 4, [-5.5, 1.5, 3.5], 1.2, 0xf1f5ff);
   lamp(1.4, 5, [-4, 2.5, -5], 6, 0xf4f8ff);
   lamp(1.4, 5, [4.5, 2.5, -4.5], 4, 0xffffff);
   const pmrem = new THREE.PMREMGenerator(renderer), env = pmrem.fromScene(room, 0.02, 0.1, 40).texture;
@@ -44,8 +46,8 @@ export function studioEnvironment(renderer) {
 
 export function addStudioLights(scene) {
   scene.add(new THREE.HemisphereLight(0xffffff, 0xc4bfb9, 0.2));
-  const key = new THREE.DirectionalLight(0xfff7f0, 1.3);
-  key.position.set(2.4, 4.2, 4);
+  const key = new THREE.DirectionalLight(0xfff7f0, 1.55);
+  key.position.set(3.4, 4.6, 2.4); // from the same side as the key softbox: about 55 degrees round and 50 up
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
   key.shadow.radius = 6;
