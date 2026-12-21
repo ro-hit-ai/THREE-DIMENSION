@@ -9,9 +9,11 @@ const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 export const OVAL_ROWS = [-0.2, 0, 0.2, 0.4, 0.6, 0.8, 1.0, 1.2, 1.4]; // eye distances below the eye line (the same rows as the backend)
-// The base head's own outline, read by the same landmark model from a render of the head as it is used: with a photo on it, only this fit switched off.
-// (The bare head reads 4 % narrower: the model places the eyes of the shipped texture a little further apart. With that reading every face came out too wide.)
-export const MODEL_OVAL = { half: [1.09, 1.107, 1.103, 1.088, 1.062, 1.027, 0.982, 0.904, 0.785], chin: 1.82 };
+// The base head's own outline as the same landmark model reads it. Two readings were taken: the bare head (half: 0.995, 1.011, 1.009, 0.998, 0.98,
+// 0.948, 0.896, 0.795, 0.607, chin 1.624) and the head with one photo painted on it (1.09, 1.107, 1.103, 1.088, 1.062, 1.027, 0.982, 0.904, 0.785,
+// chin 1.82). With the first every face came out too wide; with the second, faces came out clearly thinner than the photo (a typical face 5 to 8 %
+// narrower, most at the jaw), and that second reading depends on the one photo it was taken with. The reference is the middle of the two.
+export const MODEL_OVAL = { half: [1.043, 1.059, 1.056, 1.043, 1.021, 0.988, 0.939, 0.85, 0.696], chin: 1.722 };
 export const FIT_LIMIT = 0.2; // most a row may be made wider or narrower
 export const CHIN_LIMIT = 0.25; // most the chin may move, in eye distances (about 1.6 cm)
 const EYE = 0.065, EYE_Y = 1.6845; // metres between the eyes, height of the eye line on the model
