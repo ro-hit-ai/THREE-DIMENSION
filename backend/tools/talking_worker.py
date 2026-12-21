@@ -23,6 +23,8 @@ import time
 import traceback
 from pathlib import Path
 
+import numpy as np
+
 
 def _no_network(*_a, **_k):
     raise OSError("the talking-photo worker does not use the network")
@@ -73,17 +75,56 @@ def find_ffmpeg():
     return str(target)
 
 
-def encode(ffmpeg, video, audio, out, crf, size=None):
+def _encode_cmd(ffmpeg, video_input, audio, out, crf, size):
     """The final file: H.264 picture (plays in every browser; SadTalker's own file may be MPEG-4 part 2, which Chrome cannot play),
-    the photo's size (the face enhancer doubles it; scaling back down keeps the sharper detail), the original speech at its full quality
-    (SadTalker's copy is cut to 16 kHz), index at the front so the page can play it at once."""
+    the photo's size (scaling keeps the sharper detail), the original speech at its full quality (SadTalker's copy is cut to 16 kHz),
+    index at the front so the page can play it at once."""
     scale = f"scale={size[0] // 2 * 2}:{size[1] // 2 * 2}:flags=lanczos" if size else "scale=trunc(iw/2)*2:trunc(ih/2)*2"
-    cmd = [ffmpeg, "-y", "-hide_banner", "-loglevel", "error", "-i", str(video), "-i", str(audio), "-map", "0:v:0", "-map", "1:a:0",
-           "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", str(crf), "-preset", "medium", "-vf", scale,
-           "-c:a", "aac", "-b:a", "160k", "-shortest", "-movflags", "+faststart", str(out)]
-    proc = subprocess.run(cmd, capture_output=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    return [ffmpeg, "-y", "-hide_banner", "-loglevel", "error", *video_input, "-i", str(audio), "-map", "0:v:0", "-map", "1:a:0",
+            "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", str(crf), "-preset", "medium", "-vf", scale,
+            "-c:a", "aac", "-b:a", "160k", "-shortest", "-movflags", "+faststart", str(out)]
+
+
+def _check(proc, out, err=b""):
     if proc.returncode != 0 or not Path(out).is_file():
-        raise RuntimeError("ffmpeg could not write the video: " + proc.stderr.decode("utf-8", "replace")[-300:])
+        raise RuntimeError("ffmpeg could not write the video: " + (err or b"").decode("utf-8", "replace")[-300:])
+
+
+def encode(ffmpeg, video, audio, out, crf, size=None):
+    proc = subprocess.run(_encode_cmd(ffmpeg, ["-i", str(video)], audio, out, crf, size), capture_output=True,
+                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    _check(proc, out, proc.stderr)
+
+
+def encode_frames(ffmpeg, frames, width, height, fps, audio, out, crf, size=None):
+    """Like encode, but the pictures come one by one (RGB arrays of width x height) instead of from a file: nothing in between is
+    compressed or kept in memory."""
+    raw = ["-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{width}x{height}", "-r", str(fps), "-i", "-"]
+    proc = subprocess.Popen(_encode_cmd(ffmpeg, raw, audio, out, crf, size), stdin=subprocess.PIPE, stderr=subprocess.PIPE,
+                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    try:
+        for frame in frames:
+            proc.stdin.write(np.ascontiguousarray(frame, dtype=np.uint8).tobytes())
+    finally:
+        proc.stdin.close()
+        err = proc.stderr.read()
+        proc.wait()
+    _check(proc, out, err)
+
+
+def read_frames(path):
+    """The frames of a video as RGB arrays, one at a time."""
+    import cv2
+
+    cap = cv2.VideoCapture(str(path))
+    try:
+        while True:
+            ok, frame = cap.read()
+            if not ok:
+                return
+            yield cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+    finally:
+        cap.release()
 
 
 def run(task):
@@ -105,21 +146,35 @@ def run(task):
         return {"ok": False, "reason": "the model is not set up completely (missing: " + (", ".join(missing) or "the SadTalker code") + "). Run backend/scripts/setup_talking.py again."}
 
     ffmpeg = find_ffmpeg()
+    timings = {}
+    mark = [time.monotonic()]
+
+    def lap(name):
+        now = time.monotonic()
+        timings[name] = round(timings.get(name, 0.0) + now - mark[0], 1)
+        mark[0] = now
+
     import torch
 
-    device = task.get("device", "auto")
-    if device == "auto":
-        device = "cuda" if torch.cuda.is_available() else "cpu"
-    elif device == "cuda" and not torch.cuda.is_available():
-        return {"ok": False, "reason": "TALKING_DEVICE is cuda, but this environment has no working NVIDIA GPU"}
-    if device == "cpu":
-        torch.set_num_threads(max(1, os.cpu_count() or 1))
+    device = pick_device(task.get("device", "auto"), torch)
+    if device is None:
+        return {"ok": False, "reason": "TALKING_DEVICE is cuda, but this environment has no working NVIDIA GPU (see docs/TALKING_PHOTO.md)"}
+    threads = int(task.get("threads") or 0)
+    if device == "cpu" and threads > 0:
+        torch.set_num_threads(threads)  # otherwise PyTorch's own choice: one per physical core, which beats one per logical core
+    if device == "cuda":
+        torch.backends.cudnn.benchmark = True  # every frame has the same size, so the fastest method is worth looking for once
+    fast = bool(task.get("fast", True))  # False runs SadTalker's own (slower) steps, kept to compare against
+    step = 2 if task.get("speed") == "quick" else 1
+    batch = int(task.get("batch_size") or (8 if device == "cuda" else 4))
 
     os.chdir(root)  # SadTalker finds gfpgan/weights relative to its own folder, and writes some temporary files there
     sys.path.insert(0, str(root))
+    sys.path.insert(0, str(Path(__file__).resolve().parent))  # talking_fast.py, next to this file
     from pydub import AudioSegment
 
     AudioSegment.converter = ffmpeg
+    import src.facerender.animate as animate
     import src.facerender.modules.make_animation as make_animation
     import src.generate_batch as generate_batch
     import src.utils.paste_pic as paste_pic
@@ -144,6 +199,7 @@ def run(task):
     audio_to_coeff = Audio2Coeff(paths, device)
     animate_from_coeff = AnimateFromCoeff(paths, device)
     emit(event="progress", stage="load", done=1, total=1)
+    lap("load")
 
     first_frame_dir = work / "first_frame"
     first_frame_dir.mkdir(parents=True, exist_ok=True)
@@ -152,22 +208,116 @@ def run(task):
     if first_coeff_path is None:
         return {"ok": False, "reason": "the model found no face it could use in this photo"}
     emit(event="progress", stage="face", done=1, total=1)
+    lap("face")
 
     still = bool(task.get("still", True))
-    batch = get_data(first_coeff_path, str(audio), device, None, still=still)
-    coeff_path = audio_to_coeff.generate(batch, str(work), int(task.get("pose_style", 0)), None)
-    data = get_facerender_data(coeff_path, crop_pic_path, first_coeff_path, str(audio), int(task.get("batch_size", 2)), None, None, None,
+    data_batch = get_data(first_coeff_path, str(audio), device, None, still=still)
+    coeff_path = audio_to_coeff.generate(data_batch, str(work), int(task.get("pose_style", 0)), None)
+    data = get_facerender_data(coeff_path, crop_pic_path, first_coeff_path, str(audio), 2 if fast else int(task.get("batch_size") or 2), None, None, None,
                                expression_scale=float(task.get("expression_scale", 1.0)), still_mode=still, preprocess=preprocess, size=size)
-    result = animate_from_coeff.generate(data, str(work), str(photo), crop_info, enhancer=enhancer, background_enhancer=None,
-                                         preprocess=preprocess, img_size=size)
+    lap("motion")
 
-    emit(event="progress", stage="encode", done=0, total=1)
+    if fast:
+        import talking_fast
+
+        original = original_of(animate, "make_animation")
+
+        def drawn(source_image, source_semantics, target_semantics, generator, kp_detector, he_estimator, mapping,
+                  yaw_c_seq=None, pitch_c_seq=None, roll_c_seq=None, **kw):
+            if yaw_c_seq is not None or pitch_c_seq is not None or roll_c_seq is not None:  # head turns asked for: SadTalker's own way
+                return original(source_image, source_semantics, target_semantics, generator, kp_detector, he_estimator, mapping,
+                                yaw_c_seq, pitch_c_seq, roll_c_seq, **kw)
+            return talking_fast.make_animation_fast(
+                source_image, source_semantics, target_semantics, generator, kp_detector, mapping, make_animation.keypoint_transformation,
+                frame_count=int(data["frame_num"]), batch=batch, step=step,
+                progress=lambda done, total: emit(event="progress", stage="render", done=done, total=total))
+
+        animate.make_animation = drawn
+    else:
+        animate.make_animation = original_of(animate, "make_animation")
+    # The renderer's own steps, then the face put back into the photo. Sharpening is done below, straight into the final file.
+    timed = TimedPaste(paste_pic, animate, lap)
+    result = animate_from_coeff.generate(data, str(work), str(photo), crop_info, enhancer=None if fast else enhancer, background_enhancer=None,
+                                         preprocess=preprocess, img_size=size)
+    timed.finish()
+
     import cv2
 
     picture = cv2.imread(str(photo))
-    encode(ffmpeg, result, audio, out, int(task.get("crf", 18)), (picture.shape[1], picture.shape[0]) if picture is not None else None)
-    emit(event="progress", stage="encode", done=1, total=1)
-    return {"ok": True, "device": device, "seconds": round(time.monotonic() - started, 1)}
+    photo_size = (picture.shape[1], picture.shape[0]) if picture is not None else None
+    crf = int(task.get("crf", 18))
+    if fast and enhancer:
+        sharpener = talking_fast.Sharpener(str(root / "gfpgan" / "weights" / "GFPGANv1.4.pth"), device, still)
+        cap = cv2.VideoCapture(str(result))
+        count, width, height = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)), int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+        cap.release()
+        lap("other")
+
+        def sharpened():
+            emit(event="progress", stage="sharpen", done=0, total=count)
+            for i, frame in enumerate(read_frames(result), 1):
+                yield sharpener(frame)
+                if i % max(1, count // 100) == 0 or i == count:
+                    emit(event="progress", stage="sharpen", done=i, total=count)
+
+        encode_frames(ffmpeg, sharpened(), width, height, 25, audio, out, crf, photo_size)
+        lap("sharpen")
+        emit(event="progress", stage="encode", done=1, total=1)
+    else:
+        emit(event="progress", stage="encode", done=0, total=1)
+        encode(ffmpeg, result, audio, out, crf, photo_size)
+        emit(event="progress", stage="encode", done=1, total=1)
+        lap("encode")
+    return {"ok": True, "device": device, "seconds": round(time.monotonic() - started, 1), "fast": fast, "speed": "quick" if step == 2 else "normal",
+            "timings": timings}
+
+
+def pick_device(wanted, torch):
+    """cuda when asked for or (auto) when PyTorch sees an NVIDIA GPU, else cpu; None when cuda is asked for and there is none."""
+    has_cuda = bool(torch.cuda.is_available())
+    if wanted == "cuda":
+        return "cuda" if has_cuda else None
+    if wanted == "cpu":
+        return "cpu"
+    return "cuda" if has_cuda else "cpu"
+
+
+def original_of(module, name):
+    """SadTalker's own function, also when an earlier run in this process (the retry on the CPU) has put a wrapper in its place."""
+    key = "_sadtalker_" + name
+    if not hasattr(module, key):
+        setattr(module, key, getattr(module, name))
+    return getattr(module, key)
+
+
+def out_of_gpu_memory(e: BaseException) -> bool:
+    return "out of memory" in str(e).lower() and ("cuda" in str(e).lower() or type(e).__name__ == "OutOfMemoryError")
+
+
+class TimedPaste:
+    """Splits the time SadTalker's generate() takes into drawing the frames and putting the face back (and, the slow way, sharpening),
+    by noting when its paste and enhancer steps start."""
+
+    def __init__(self, paste_pic, animate, lap):
+        self.lap = lap
+        original_paste, original_list = original_of(animate, "paste_pic"), original_of(animate, "enhancer_list")
+
+        def paste(*a, **k):
+            lap("render")
+            outcome = original_paste(*a, **k)
+            lap("paste")
+            return outcome
+
+        def enhance(*a, **k):
+            lap("other")
+            outcome = original_list(*a, **k)
+            lap("sharpen")
+            return outcome
+
+        animate.paste_pic, animate.enhancer_list = paste, enhance
+
+    def finish(self):
+        self.lap("other")
 
 
 def main():
@@ -177,7 +327,18 @@ def main():
     sys.stdout = sys.stderr
     try:
         task = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
-        outcome = run(task)
+        try:
+            outcome = run(task)
+        except Exception as e:  # noqa: BLE001
+            if not (out_of_gpu_memory(e) and task.get("device", "auto") == "auto"):
+                raise
+            traceback.print_exc()  # the graphics card has too little memory for this: start again on the CPU
+            import torch
+
+            torch.cuda.empty_cache()
+            shutil.rmtree(Path(task["work_dir"]), ignore_errors=True)
+            outcome = run({**task, "device": "cpu"})
+            outcome["note"] = "the graphics card ran out of memory, so this video was made on the CPU (lower TALKING_BATCH, or set TALKING_DEVICE=cpu)"
     except Exception as e:  # noqa: BLE001 - every failure becomes a reason for the backend
         traceback.print_exc()
         outcome = {"ok": False, "reason": f"the model stopped with an error ({type(e).__name__}: {str(e)[:200]})"}

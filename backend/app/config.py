@@ -50,6 +50,8 @@ class Settings(BaseSettings):
     talking_worker: Path = BACKEND_ROOT / "tools" / "talking_worker.py"
     talking_device: str = "auto"  # auto (an NVIDIA graphics card when there is one, else the CPU), cpu or cuda
     talking_size: int = 256  # the model's face size: 256, or 512 (needs SadTalker_V0.0.2_512.safetensors; sharper, about 4x slower)
+    talking_threads: int = 0  # CPU threads for the model; 0 = PyTorch's choice (one per physical core, usually the fastest)
+    talking_batch: int = 0  # frames drawn together; 0 = 4 on the CPU, 8 on an NVIDIA card (lower it if the card runs out of memory)
     talking_max_side: int = 1024  # the photo is scaled down to this before the video is made (the video has the photo's size)
 
     # --- photo checks ---

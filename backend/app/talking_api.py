@@ -1,7 +1,7 @@
 """/api/talking: the talking photo (optional; see talking.py and docs/TALKING_PHOTO.md).
 
     GET    /api/talking/status            is the model set up?
-    POST   /api/talking/jobs              {avatar_id, speech_id, sharpen} -> a job that makes the video in the background
+    POST   /api/talking/jobs              {avatar_id, speech_id, sharpen, speed} -> a job that makes the video in the background
     GET    /api/talking/jobs/{id}         how far it has got
     GET    /api/talking/jobs/{id}/video   the finished MP4
     DELETE /api/talking/jobs/{id}         cancel it and delete its files
@@ -17,6 +17,7 @@ import shutil
 import threading
 import uuid
 from pathlib import Path
+from typing import Literal
 
 import cv2
 import numpy as np
@@ -50,7 +51,8 @@ def get_jobs(s: Settings = Depends(get_settings)) -> JobQueue:
 class JobRequest(BaseModel):
     avatar_id: str
     speech_id: str
-    sharpen: bool = Field(default=False, description="Run the face enhancer over every frame: sharper, about twice as slow")
+    sharpen: bool = Field(default=False, description="Run the face enhancer over every frame: sharper, slower")
+    speed: Literal["normal", "quick"] = Field(default="normal", description="quick: every second frame is drawn and the ones between are blended (about half the time)")
 
 
 def prepare_photo(src: Path, dst: Path, max_side: int) -> tuple[int, int] | None:
@@ -106,7 +108,8 @@ def create_job(req: JobRequest, s: Settings = Depends(get_settings), jobs: JobQu
         return _error(500, "photo_unreadable", "The stored photo could not be read.")
     shutil.copyfile(wav, job_dir / "speech.wav")
     task = RenderTask(photo=job_dir / "photo.png", audio=job_dir / "speech.wav", out=job_dir / "video.mp4", work=job_dir / "work",
-                      sharpen=req.sharpen, seconds=seconds, size=s.talking_size, device=s.talking_device)
+                      sharpen=req.sharpen, seconds=seconds, size=s.talking_size, device=s.talking_device,
+                      speed=req.speed, threads=s.talking_threads, batch_size=s.talking_batch)
     job = jobs.submit(req.avatar_id, job_dir, task, job_id=job_id)
     return JSONResponse(status_code=202, headers={"Cache-Control": "no-store"}, content=job.to_dict())
 

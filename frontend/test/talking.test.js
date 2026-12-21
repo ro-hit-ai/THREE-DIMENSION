@@ -36,11 +36,11 @@ test('progress text', () => {
 test('a job is followed until its video is fetched, then deleted on the backend', async () => {
   const seen = [];
   const api = fakeApi([ok(job({ percent: 40 })), ok(job({ state: 'done', percent: 100, video_url: '/api/talking/jobs/j1/video' }))]);
-  const r = await runTalkingJob({ api, avatarId: 'a', speechId: 's', sharpen: true, onProgress: (j) => seen.push(j.percent), ...fast });
+  const r = await runTalkingJob({ api, avatarId: 'a', speechId: 's', sharpen: true, speed: 'quick', onProgress: (j) => seen.push(j.percent), ...fast });
   assert.equal(r.blob.url, '/api/talking/jobs/j1/video');
   assert.equal(r.job.speech_seconds, 2.5);
   assert.deepEqual(seen, [0, 40, 100]);
-  assert.deepEqual(api.calls[0], ['create', { avatar_id: 'a', speech_id: 's', sharpen: true }]);
+  assert.deepEqual(api.calls[0], ['create', { avatar_id: 'a', speech_id: 's', sharpen: true, speed: 'quick' }]);
   assert.deepEqual(api.calls.at(-1), ['delete', 'j1']);
 });
 

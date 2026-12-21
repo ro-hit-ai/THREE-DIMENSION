@@ -6,7 +6,10 @@ Use Python 3.10 or 3.11 (the model's libraries do not support newer ones yet):
     py -3.10 backend\\scripts\\setup_talking.py                     (Windows; or .\\backend\\scripts\\setup_talking.ps1, which keeps temp files on D:)
     python3.10 backend/scripts/setup_talking.py --root ~/avatar_tools  (Linux, macOS)
 
-    --gpu        PyTorch for an NVIDIA graphics card (CUDA 12.1) instead of the CPU-only one: much faster, much larger download
+    (no flag)    looks for an NVIDIA graphics card (with nvidia-smi): with one whose driver is new enough, PyTorch for NVIDIA (CUDA 12.1),
+                 otherwise the small CPU-only PyTorch. It says which before it asks.
+    --gpu        PyTorch for an NVIDIA graphics card even when none is found (for example to move the folder to another computer)
+    --cpu        the CPU-only PyTorch even when a card is found (about 2.5 GB less to download)
     --sharpen    also the face enhancer (GFPGAN), for the "Sharper face" option
     --size512    also the 512-pixel model (sharper, about four times slower)
     --yes        do not ask
@@ -64,6 +67,47 @@ PACKAGES = [  # tested together on 2026-12-21 (Python 3.11, Linux, CPU). SadTalk
     "facexlib==0.3.0", "gfpgan==1.3.8", "opencv-python==4.8.1.78", "joblib",
 ]
 PIP_ESTIMATE_MB = {"cpu": 450, "gpu": 2900}  # rough download of the packages (PyTorch is most of it)
+# PyTorch's CUDA 12.1 build needs at least this NVIDIA driver (NVIDIA's CUDA 12 release notes, minor version compatibility)
+MIN_DRIVER = {"nt": (527, 41), "posix": (525, 60)}
+
+
+def find_nvidia(run=subprocess.run) -> tuple[str, str] | None:
+    """The first NVIDIA graphics card's name and driver version, from nvidia-smi (installed with NVIDIA's driver), or None."""
+    exe = shutil.which("nvidia-smi")
+    if not exe:
+        return None
+    try:
+        out = run([exe, "--query-gpu=name,driver_version", "--format=csv,noheader"], capture_output=True, text=True, timeout=20)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    lines = [ln.strip() for ln in (out.stdout or "").splitlines() if ln.strip()] if out.returncode == 0 else []
+    if not lines or "," not in lines[0]:
+        return None
+    name, driver = (p.strip() for p in lines[0].rsplit(",", 1))
+    return name, driver
+
+
+def driver_ok(driver: str, system: str = os.name) -> bool:
+    try:
+        have = tuple(int(x) for x in driver.split(".")[:2])
+    except ValueError:
+        return False
+    return have >= MIN_DRIVER.get(system, MIN_DRIVER["posix"])
+
+
+def choose_torch(gpu_flag: bool, cpu_flag: bool, card: tuple[str, str] | None) -> tuple[bool, str]:
+    """(use the NVIDIA build?, why) from the flags and the card found."""
+    if cpu_flag:
+        return False, "CPU only, as asked (--cpu)"
+    if gpu_flag:
+        return True, "NVIDIA build, as asked (--gpu)"
+    if card is None:
+        return False, "CPU only: no NVIDIA graphics card found"
+    name, driver = card
+    if not driver_ok(driver):
+        need = ".".join(map(str, MIN_DRIVER.get(os.name, MIN_DRIVER["posix"])))
+        return False, f"CPU only: found {name}, but its driver {driver} is older than {need}. Update the NVIDIA driver and run this again for the much faster NVIDIA build"
+    return True, f"NVIDIA build: found {name} (driver {driver})"
 
 
 def mb(n: int) -> str:
@@ -106,6 +150,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--root", type=Path, default=home, help=f"folder for the environment and the model (default {home})")
     ap.add_argument("--gpu", action="store_true")
+    ap.add_argument("--cpu", action="store_true")
     ap.add_argument("--sharpen", action="store_true")
     ap.add_argument("--size512", action="store_true")
     ap.add_argument("--yes", action="store_true")
@@ -117,9 +162,13 @@ def main() -> None:
     venv, sadtalker = root / "talking-venv", root / "SadTalker"
     files = MODELS["base"] + (MODELS["sharpen"] if args.sharpen else []) + (MODELS["size512"] if args.size512 else [])
     model_bytes = sum(f[2] for f in files)
-    pip_mb = PIP_ESTIMATE_MB["gpu" if args.gpu else "cpu"]
-    print(f"""This sets up the talking photo in {root}:
-  - a Python environment ({venv}) with PyTorch ({'NVIDIA CUDA 12.1' if args.gpu else 'CPU only'}) and SadTalker's libraries:
+    if args.gpu and args.cpu:
+        raise SystemExit("Use --gpu or --cpu, not both.")
+    gpu, why = choose_torch(args.gpu, args.cpu, find_nvidia())
+    pip_mb = PIP_ESTIMATE_MB["gpu" if gpu else "cpu"]
+    print(f"""PyTorch: {why}.
+This sets up the talking photo in {root}:
+  - a Python environment ({venv}) with PyTorch ({'NVIDIA CUDA 12.1' if gpu else 'CPU only'}) and SadTalker's libraries:
     about {pip_mb:,} MB to download, about {pip_mb * 2.5:,.0f} MB on disk
   - the SadTalker code (OpenTalker/SadTalker at {SADTALKER_COMMIT[:7]}, Apache-2.0): about 40 MB
   - the model files: {mb(model_bytes)} ({len(files)} files, each checked against its SHA-256)
@@ -133,7 +182,7 @@ Nothing is changed outside that folder.""")
         print("Creating the environment...")
         subprocess.run([sys.executable, "-m", "venv", str(venv)], check=True)
     pip(py, "--upgrade", "pip", "wheel", "setuptools<70")
-    pip(py, *TORCH, "--index-url", "https://download.pytorch.org/whl/" + ("cu121" if args.gpu else "cpu"))
+    pip(py, *TORCH, "--index-url", "https://download.pytorch.org/whl/" + ("cu121" if gpu else "cpu"))
     pip(py, "--no-build-isolation", "basicsr==1.4.2")  # its setup imports torch, so it must see the one installed above
     pip(py, *PACKAGES)
 
@@ -158,7 +207,9 @@ Nothing is changed outside that folder.""")
         print(check.stderr[-1500:])
         raise SystemExit("The environment was made, but its libraries do not load (see above).")
     torch_version, cuda = check.stdout.split()
-    print(f"\nReady. PyTorch {torch_version}, NVIDIA GPU {'found' if cuda == 'True' else 'not found (the CPU will be used)'}.")
+    print(f"\nReady. PyTorch {torch_version}, NVIDIA GPU {'found: videos are made on it' if cuda == 'True' else 'not found (the CPU will be used)'}.")
+    if gpu and cuda != "True":
+        print("The NVIDIA build is installed, but PyTorch cannot use the card (an old driver?). Videos are made on the CPU until that is fixed.")
     print("Add these lines to the git-ignored .env at the top of the project, then restart the backend:")
     print(f"TALKING_PYTHON={py}")
     print(f"TALKING_SADTALKER_DIR={sadtalker}")

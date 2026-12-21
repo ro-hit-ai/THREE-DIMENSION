@@ -31,12 +31,12 @@ Nothing in this note is legal advice.
 Needs Python 3.10 or 3.11 (python.org). In PowerShell, at the top of the project:
 
 ```powershell
-.\backend\scripts\setup_talking.ps1            # CPU only (works on any computer)
+.\backend\scripts\setup_talking.ps1            # finds an NVIDIA graphics card by itself (see below)
 .\backend\scripts\setup_talking.ps1 -Sharpen   # plus the face enhancer for "Sharper face"
-.\backend\scripts\setup_talking.ps1 -Gpu       # PyTorch for an NVIDIA graphics card instead (much faster, much bigger download)
+.\backend\scripts\setup_talking.ps1 -Cpu       # the small CPU-only PyTorch even if there is an NVIDIA card
 ```
 
-It lists what it will download and asks before it starts. Everything goes in `D:\avatar_tools` (change it with `-Root`); temporary files in `D:\avatar_tmp`.
+It first says which PyTorch it picked and why, then lists what it will download and asks before it starts. Everything goes in `D:\avatar_tools` (change it with `-Root`); temporary files in `D:\avatar_tmp`.
 
 | | Download | On disk |
 |---|---|---|
@@ -55,6 +55,22 @@ TALKING_PYTHON=D:\avatar_tools\talking-venv\Scripts\python.exe
 TALKING_SADTALKER_DIR=D:\avatar_tools\SadTalker
 ```
 
+### With an NVIDIA graphics card
+
+An NVIDIA card makes the video many times faster. You do not need to choose anything:
+
+1. Check that the card's driver is current: open **NVIDIA App** (or GeForce Experience) and install any driver update, or get it from nvidia.com/drivers.
+   PyTorch's NVIDIA build needs driver 527.41 or newer on Windows.
+2. Run the setup script as above. It asks Windows' `nvidia-smi` (installed with the driver) for the card. It says, for example,
+   `PyTorch: NVIDIA build: found NVIDIA GeForce RTX 3060 (driver 551.86)` and downloads the NVIDIA build (about 2.9 GB instead of 450 MB).
+   With no card, or a driver that is too old, it says so and takes the CPU-only build.
+3. At the end it prints `NVIDIA GPU found: videos are made on it`. The backend's `TALKING_DEVICE=auto` (the default) then uses the card,
+   and the CPU when there is none.
+
+If you already set it up for the CPU and then get a card: delete `D:\avatar_tools\talking-venv` and run the script again (the model files stay).
+If the card runs out of memory, the video is made again on the CPU by itself; set `TALKING_BATCH=2` in `.env` to make that less likely.
+Laptops with Intel graphics only (like this project's) have no NVIDIA card and use the CPU; nothing to do there.
+
 To remove it: delete `D:\avatar_tools\talking-venv` and `D:\avatar_tools\SadTalker`, and the two lines.
 
 ## Use it
@@ -62,6 +78,8 @@ To remove it: delete `D:\avatar_tools\talking-venv` and `D:\avatar_tools\SadTalk
 1. Upload a photo (the photo video moves the face in that photo).
 2. Type the text in the Speak panel, choose a voice.
 3. Under **Record video**, set **Of** to **Photo (realistic, slow)**. Tick **Sharper face** if you set up the enhancer.
+   **Speed**: **Normal** draws every frame. **Quick** draws every second frame and blends the ones in between: about half the drawing time,
+   but the mouth moves a little less crisply. Use it to try out a text, then make the final one with Normal.
 4. Press **Record video**. The status line shows how far it has got. **Cancel** stops it. When it is done the video opens in the same box as
    the other recordings, with **Save video** and **Discard**.
 
@@ -83,6 +101,9 @@ small details, though: on the test face it made the grey-green eyes darker. A la
 graphics card should be many times faster, but that was not measured. The time limit is 15 minutes plus 5 minutes per second of speech;
 after that the job is stopped.
 
+**Not yet timed:** the faster drawing, the faster "Sharper face", **Quick** and the NVIDIA path (December 2026) have not been run with the real
+model yet. The times above are from before them.
+
 ## How it works
 
 - `backend/app/talking.py`: the job queue (one video at a time, on a background thread) and the engine that runs the worker.
@@ -93,7 +114,22 @@ after that the job is stopped.
   never a download.
 - `frontend/src/record/talking.js`: starts the job, asks for progress every second, fetches the video and deletes the job.
 
-Settings (in `.env`): `TALKING_DEVICE` = `auto` (NVIDIA when there is one), `cpu` or `cuda`; `TALKING_SIZE` = `256` or `512`; `TALKING_MAX_SIDE` = `1024`.
+Settings (in `.env`): `TALKING_DEVICE` = `auto` (NVIDIA when there is one), `cpu` or `cuda`; `TALKING_SIZE` = `256` or `512`; `TALKING_MAX_SIDE` = `1024`;
+`TALKING_THREADS` = CPU threads (0, the default, lets PyTorch choose one per physical core); `TALKING_BATCH` = frames drawn together (0 = 4 on the
+CPU, 8 on an NVIDIA card).
+
+### Why it is faster than SadTalker on its own (`backend/tools/talking_fast.py`)
+
+- **Drawing the frames.** SadTalker's face renderer first turns the photo into a 3D block of features (an encoder and six 3D layers), then moves
+  that block for the frame and draws it. It did the first part again for every frame, although the photo never changes. Now it runs once
+  and is reused, and the frames go through in batches. The pictures are the same (up to rounding).
+- **Sharper face.** SadTalker's enhancer searched the whole picture for the face with a large detector in every frame, then doubled every
+  frame's size before pasting the sharpened face in (and the video was scaled back down at the end). The head keeps still in the talking photo,
+  so the face is now found once, and the face is pasted at the video's own size, straight into the final file. The sharpening model itself still
+  runs on every frame.
+- **Quick** speed halves the frames that are drawn (see above).
+- **Threads.** It used to ask PyTorch for one thread per logical core; with Hyper-Threading that is often slower than PyTorch's own choice of
+  one per physical core, which is now the default.
 
 ## Privacy
 
@@ -109,6 +145,9 @@ Checked on 2026-12-21, in a cloud computer (Linux, Python 3.11, CPU only):
   backend's own job queue with its progress reports.
 - The full backend test suite (including `tests/test_talking.py`, with a stand-in model for the API) and the page's job handling (`frontend/test/talking.test.js`).
 - The model files' sizes and SHA-256.
+
+**Not checked** for the faster version (`backend/tools/talking_fast.py`, the new worker steps, **Quick**, the setup's NVIDIA detection): a run
+with the real model, its speed, and whether its pictures match SadTalker's. Only its helpers and the setup's choice were tested.
 
 **Not checked:** Windows (the setup script's PowerShell wrapper and the CPU-only PyTorch download, which that cloud computer could not reach, so
 PyTorch came from PyPI there), an NVIDIA graphics card, how it looks on a real person's photo, and the new controls in a browser.
