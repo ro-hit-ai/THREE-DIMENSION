@@ -25,6 +25,7 @@ let wanted = 'male'; // what the user asked for last, in case they change their 
 let linkedAvatarId = null; // id of the uploaded photo whose spec is being edited, if any
 
 // Photo face state: the texture is loaded once per uploaded photo; `on` is the toggle.
+let faceRatioRaw = null; // width / height of the face in the photo, from the landmarks (measurements.face_ratio_raw)
 let faceOval = null; // the outline of the face from the optional landmark model (null: not available, the head keeps the landmark estimate)
 let glassesMeasured = null; // the frame of the glasses in the photo (measurements.glasses); null: none
 let lipsMeasured = null, earsMeasured = null; // where the lips meet and where the ears are in the photo (measurements.lips, .ears)
@@ -50,7 +51,7 @@ function applyPhotoFace() {
   if (avatar.kind === 'mannequin') { editor.setSkinNote(false); return; }
   avatar.setPhotoHair(hairMeasured);
   avatar.applySpec(shown(editor.getSpec()));
-  avatar.setPhotoFace(photo.on && photo.texture ? { texture: photo.texture, landmarks: photo.landmarks, skinMedian: photo.skinMedian, fit: faceOval, features: featuresMeasured, profile: sideProfile, lips: lipsMeasured, ears: earsMeasured, glasses: glassesMeasured, cast: castGainsNow(), baseline: { mouth_width: measured?.mouth_width, facial_hair: measured?.facial_hair }, match: editor.getMatch(), lighting: photoLighting, emissive: photoEmissive } : null);
+  avatar.setPhotoFace(photo.on && photo.texture ? { texture: photo.texture, landmarks: photo.landmarks, skinMedian: photo.skinMedian, fit: faceOval, features: featuresMeasured, profile: sideProfile, lips: lipsMeasured, ears: earsMeasured, glasses: glassesMeasured, cast: castGainsNow(), baseline: { mouth_width: measured?.mouth_width, facial_hair: measured?.facial_hair, face_ratio: faceRatioRaw }, match: editor.getMatch(), lighting: photoLighting, emissive: photoEmissive } : null);
 }
 function clearPhotoTexture() {
   photo.texture?.dispose();
@@ -201,6 +202,7 @@ function showPhotoSpec({ id, spec, notes = [], measurements = {} }) {
   const s = normalizeSpec(spec);
   measured = s;
   faceOval = measurements.face_oval ?? null;
+  faceRatioRaw = measurements.face_ratio_raw ?? null; // how round the face is in the photo: sets how full the head is
   lipsMeasured = measurements.lips ?? null;
   featuresMeasured = measurements.features ?? null;
   earsMeasured = measurements.ears ?? null;
@@ -233,7 +235,7 @@ initUploadPanel(document.getElementById('upload-panel'), {
     linkedAvatarId = null;
     clearPhotoTexture();
     measured = null;
-    faceOval = lipsMeasured = earsMeasured = glassesMeasured = featuresMeasured = sideProfile = null;
+    faceOval = faceRatioRaw = lipsMeasured = earsMeasured = glassesMeasured = featuresMeasured = sideProfile = null;
     hairMeasured = null;
     avatar.setPhotoHair(null);
     editor.setOutline(null);

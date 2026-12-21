@@ -217,3 +217,12 @@ Limits: **no real side photo has been tried**, there was none. A head held up or
 ## Face width: middle reference (2026-12-21)
 
 With the head-with-a-photo reference (above), faces came out clearly thinner than the photo. A typical face outline (the one in `test/headfit.test.js`) was made 5 to 8 % narrower on every row, most at the jaw; on a drawn face in headless Chrome the head was visibly pinched. That reference was read with one photo on the head, so it carries that photo's painting. `MODEL_OVAL` is now the middle of the bare-head and the photo readings: the same typical face comes out 1 to 3 % narrower at the cheeks and about as wide as the head at the jaw. Checked: the tests, and renders of a drawn face with that outline (headless Chrome, GitHub Actions). Not checked: a real photo; if a face now looks too wide or still too thin, the reference in `headFit.js` is the one number set to move.
+
+## Fullness
+
+The shipped head is a lean face: flat cheeks under the cheekbones, a light jaw and a hollow under the chin. Matching the width of the
+face oval is not enough for a round face, which carries more over the same bones, so it still looked thin. How round the face is in
+the photo (`measurements.face_ratio_raw`, width / height from the landmarks) sets the `shape_full` morph (`headShape.js`,
+`fullnessOf` in `spec.js`): a long face (0.74) gets none, a typical one (0.82) about half, a round one (0.86 and up) the most, up to
+about 9 mm at the jaw corners and cheeks. Eyes, nose and lips stay where they are. Without a photo, or without the measurement,
+the head stays as shipped. `test/fullness.test.js` checks it with synthetic ratios, and the render workflow's `round` scene shows it.

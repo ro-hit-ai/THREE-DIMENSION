@@ -55,7 +55,7 @@ async function start() {
     if (!$('face').checked) { rig.setPhotoFace(null); return; }
     const texture = new THREE.CanvasTexture($('hard').checked ? drawHardFace(1024, $('beard').checked ? { hairline: 0.08, beard: true } : {}) : drawTestFace(1024, { grid: $('grid').checked }));
     texture.colorSpace = THREE.SRGBColorSpace;
-    rig.setPhotoFace({ texture, landmarks: $('hard').checked ? HARD_FACE_LANDMARKS : TEST_FACE_LANDMARKS, skinMedian: $('hard').checked ? '#c98d66' : '#b97f5c', match: $('reach').checked ? 0 : 0.9, fit: window.bodyTest?.fit ?? null });
+    rig.setPhotoFace({ texture, landmarks: $('hard').checked ? HARD_FACE_LANDMARKS : TEST_FACE_LANDMARKS, skinMedian: $('hard').checked ? '#c98d66' : '#b97f5c', match: $('reach').checked ? 0 : 0.9, fit: window.bodyTest?.fit ?? null, baseline: window.bodyTest?.baseline ?? null });
   };
   for (const id of ['skin', 'face', 'hard', 'beard', 'reach', 'grid']) $(id).oninput = look;
 

@@ -78,7 +78,12 @@ export function shapeWeights(spec, base = {}) {
   };
 }
 /** How much each morph target changes its feature at weight 1 (a share of the feature's size). */
-export const SHAPE_REACH = { shape_width: 0.15, shape_jaw: 0.2, shape_chin: 0.2, shape_eyes: 0.12, shape_mouth: 0.25, shape_nose: 0.2 };
+export const SHAPE_REACH = { shape_width: 0.15, shape_jaw: 0.2, shape_chin: 0.2, shape_eyes: 0.12, shape_mouth: 0.25, shape_nose: 0.2, shape_full: 1 };
+/**
+ * How full the face is, from how round it is in the photo: width / height of the face from the landmarks (measurements.face_ratio_raw).
+ * The shipped head is a lean face; a typical face (0.82) gets some fullness, a round one (0.86 and up) a lot, a long narrow one none.
+ */
+export const fullnessOf = (ratio) => (Number.isFinite(ratio) ? Math.max(0, Math.min(1.2, 0.45 + (ratio - 0.82) * 12)) : 0);
 
 export const SKIN_ROOM = 60; // how far (0..255 colour distance) the body's skin may go from the skin in the photo
 /**
