@@ -58,9 +58,9 @@ MODELS = {
 }
 
 TORCH = ["torch==2.1.2", "torchvision==0.16.2"]  # torchvision 0.17 removed a module that basicsr (under gfpgan) still imports
-PACKAGES = [  # versions that SadTalker's code works with (newer numpy removed names it uses)
+PACKAGES = [  # tested together on 2026-12-21 (Python 3.11, Linux, CPU). SadTalker needs numpy below 1.24; scikit-image 0.21 needs imageio 2.27 or newer
     "numpy==1.23.5", "scipy==1.10.1", "scikit-image==0.21.0", "librosa==0.9.2", "resampy==0.4.2", "numba==0.57.1",
-    "kornia==0.6.8", "yacs==0.1.8", "pyyaml", "tqdm", "imageio==2.19.3", "imageio-ffmpeg==0.4.7", "pydub==0.25.1", "safetensors",
+    "kornia==0.6.8", "yacs==0.1.8", "pyyaml", "tqdm", "imageio==2.31.6", "imageio-ffmpeg==0.4.9", "pydub==0.25.1", "safetensors",
     "facexlib==0.3.0", "gfpgan==1.3.8", "opencv-python==4.8.1.78", "joblib",
 ]
 PIP_ESTIMATE_MB = {"cpu": 450, "gpu": 2900}  # rough download of the packages (PyTorch is most of it)

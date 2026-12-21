@@ -27,9 +27,9 @@ from typing import Callable, Protocol
 
 log = logging.getLogger("avatar-studio")
 
-# Stages the worker reports, in order, with their share of the time it takes (measured shares are not known yet: these are estimates,
-# rendering the frames is by far the largest part). "sharpen" only happens when the face enhancer is on.
-STAGES = {"start": 1, "load": 4, "face": 3, "motion": 4, "render": 60, "paste": 10, "sharpen": 25, "encode": 3}
+# Stages the worker reports, in order, with their share of the time it takes, measured on a 4-core CPU (2026-12-21, 7 s of speech:
+# drawing the frames about 800 s, the face enhancer about 950 s, everything else under a minute). "sharpen" only with the face enhancer.
+STAGES = {"start": 1, "load": 2, "face": 1, "motion": 1, "render": 50, "paste": 3, "sharpen": 55, "encode": 1}
 STAGE_TEXT = {"start": "starting", "load": "loading the model", "face": "finding the face", "motion": "working out the movement",
               "render": "drawing the frames", "paste": "putting the face back into the photo", "sharpen": "sharpening the face",
               "encode": "writing the video"}

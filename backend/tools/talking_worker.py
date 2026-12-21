@@ -55,20 +55,6 @@ def reporter(stage):
     return tq
 
 
-def counted(stage, frames):
-    """Wraps the face enhancer's frames so that its progress is reported too."""
-    count = len(frames) if hasattr(frames, "__len__") else 0
-
-    class Counted:
-        def __len__(self):
-            return count
-
-        def __iter__(self):
-            return iter(reporter(stage)(frames, total=count))
-
-    return Counted()
-
-
 def find_ffmpeg():
     """ffmpeg on PATH, or the copy that comes with imageio-ffmpeg. SadTalker calls it as "ffmpeg" through the shell, so a copy with that
     name is put in a folder inside the worker's environment and that folder goes first on PATH."""
@@ -87,11 +73,13 @@ def find_ffmpeg():
     return str(target)
 
 
-def encode(ffmpeg, video, audio, out, crf):
+def encode(ffmpeg, video, audio, out, crf, size=None):
     """The final file: H.264 picture (plays in every browser; SadTalker's own file may be MPEG-4 part 2, which Chrome cannot play),
-    the original speech at its full quality (SadTalker's copy is cut to 16 kHz), index at the front so the page can play it at once."""
+    the photo's size (the face enhancer doubles it; scaling back down keeps the sharper detail), the original speech at its full quality
+    (SadTalker's copy is cut to 16 kHz), index at the front so the page can play it at once."""
+    scale = f"scale={size[0] // 2 * 2}:{size[1] // 2 * 2}:flags=lanczos" if size else "scale=trunc(iw/2)*2:trunc(ih/2)*2"
     cmd = [ffmpeg, "-y", "-hide_banner", "-loglevel", "error", "-i", str(video), "-i", str(audio), "-map", "0:v:0", "-map", "1:a:0",
-           "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", str(crf), "-preset", "medium", "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2",
+           "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", str(crf), "-preset", "medium", "-vf", scale,
            "-c:a", "aac", "-b:a", "160k", "-shortest", "-movflags", "+faststart", str(out)]
     proc = subprocess.run(cmd, capture_output=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     if proc.returncode != 0 or not Path(out).is_file():
@@ -132,10 +120,10 @@ def run(task):
     from pydub import AudioSegment
 
     AudioSegment.converter = ffmpeg
-    import src.facerender.animate as animate
     import src.facerender.modules.make_animation as make_animation
     import src.generate_batch as generate_batch
     import src.utils.paste_pic as paste_pic
+    import src.utils.face_enhancer as face_enhancer
     import src.utils.preprocess as preprocess_mod
     from src.facerender.animate import AnimateFromCoeff
     from src.generate_batch import get_data
@@ -148,9 +136,7 @@ def run(task):
     generate_batch.tqdm = reporter("motion")
     make_animation.tqdm = reporter("render")
     paste_pic.tqdm = reporter("paste")
-    with_len, as_list = animate.enhancer_generator_with_len, animate.enhancer_list
-    animate.enhancer_generator_with_len = lambda images, **k: counted("sharpen", with_len(images, **k))
-    animate.enhancer_list = lambda images, **k: list(counted("sharpen", as_list(images, **k)))
+    face_enhancer.tqdm = reporter("sharpen")  # its loop over the frames (SadTalker's streaming version fails with this imageio and falls back to it)
 
     emit(event="progress", stage="load", done=0, total=1)
     paths = init_path(str(checkpoints), str(root / "src" / "config"), size, False, preprocess)
@@ -176,7 +162,10 @@ def run(task):
                                          preprocess=preprocess, img_size=size)
 
     emit(event="progress", stage="encode", done=0, total=1)
-    encode(ffmpeg, result, audio, out, int(task.get("crf", 18)))
+    import cv2
+
+    picture = cv2.imread(str(photo))
+    encode(ffmpeg, result, audio, out, int(task.get("crf", 18)), (picture.shape[1], picture.shape[0]) if picture is not None else None)
     emit(event="progress", stage="encode", done=1, total=1)
     return {"ok": True, "device": device, "seconds": round(time.monotonic() - started, 1)}
 

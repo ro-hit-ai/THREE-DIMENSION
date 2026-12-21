@@ -65,13 +65,23 @@ To remove it: delete `D:\avatar_tools\talking-venv` and `D:\avatar_tools\SadTalk
 4. Press **Record video**. The status line shows how far it has got. **Cancel** stops it. When it is done the video opens in the same box as
    the other recordings, with **Save video** and **Discard**.
 
-The video has the size of the photo (scaled down to 1024 pixels on its long side), 25 pictures a second, H.264 and AAC, so it plays in any browser.
+The video has the size of the photo (scaled down to 1024 pixels on its long side; the face enhancer works at twice that size, then the video is scaled back), 25 pictures a second, H.264 and AAC, so it plays in any browser.
 
 ## How long it takes
 
-**Not measured yet.** No run of the real model has been made for this project so far (the computer this was built on has no copy of the model).
-Expect, roughly, for 10 seconds of speech: a few minutes with an NVIDIA graphics card, and tens of minutes on a laptop CPU. "Sharper face" about doubles it.
-The time limit is 15 minutes plus 5 minutes per second of speech; after that the job is stopped.
+Measured on 2026-12-21 in a cloud computer with 4 CPU cores and no graphics card, with a computer-generated test face (a render of this
+project's 3D head), 7 seconds of speech, an 800 x 872 photo, the 256 model:
+
+| | Time | Per second of speech |
+|---|---|---|
+| Plain | 849 s (about 14 minutes) | about 2 minutes |
+| Sharper face | 1,788 s (about 30 minutes) | about 4 minutes |
+
+Almost all of it is "drawing the frames" (about 5 seconds a frame, 25 frames a second) and, with "Sharper face", the face enhancer (about
+5 more seconds a frame). "Sharper face" makes a large difference: eyes, lips and teeth look like a photo instead of a soft video. It can change
+small details, though: on the test face it made the grey-green eyes darker. A laptop CPU may be slower or faster than this; an NVIDIA
+graphics card should be many times faster, but that was not measured. The time limit is 15 minutes plus 5 minutes per second of speech;
+after that the job is stopped.
 
 ## How it works
 
@@ -93,8 +103,12 @@ backend starts again. The text, the audio and the pictures are never logged.
 
 ## What was and was not checked
 
-Checked: the job queue, the API and the worker's process handling, with a stand-in model (backend tests in `tests/test_talking.py`); the page's job
-handling (`frontend/test/talking.test.js`); the model files' sizes and SHA-256.
+Checked on 2026-12-21, in a cloud computer (Linux, Python 3.11, CPU only):
+- The real model, with the package versions pinned in `setup_talking.py`, made videos from a computer-generated test face: the mouth follows the
+  speech, the head and eyes move a little, the file is H.264 + AAC with the full-quality speech. Both plain and "Sharper face", the second through the
+  backend's own job queue with its progress reports.
+- The full backend test suite (including `tests/test_talking.py`, with a stand-in model for the API) and the page's job handling (`frontend/test/talking.test.js`).
+- The model files' sizes and SHA-256.
 
-**Not checked:** the real model has not been run for this project, so the pinned package versions in `setup_talking.py`, the speed, and how it looks
-on a real face are untested. The controls have not been seen in a browser.
+**Not checked:** Windows (the setup script's PowerShell wrapper and the CPU-only PyTorch download, which that cloud computer could not reach, so
+PyTorch came from PyPI there), an NVIDIA graphics card, how it looks on a real person's photo, and the new controls in a browser.
