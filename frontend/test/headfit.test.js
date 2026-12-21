@@ -130,3 +130,9 @@ test('ears that could not be read lie close to the head', () => {
   for (const none of [null, undefined, {}, { top: 1, bottom: 0, out: 0.1 }, { top: NaN, bottom: 1, out: 0.1 }]) assert.deepEqual(planEars(none), planEars(PLAIN_EARS));
   assert.ok(planEars(null).out < 1);
 });
+
+test('a typical narrow face makes the head narrower: the reference is the head as it is seen with a photo on it', () => {
+  // read by the landmark model from a photo; with the old reference (the bare head) this face came out wider than the head, not narrower
+  const plan = planFit({ half: [1.01, 1.03, 1.04, 1.03, 1.01, 0.98, 0.93, 0.85, 0.72], chin: 1.81 });
+  assert.ok(plan.scale.every((s) => s < 0.98 && s > 0.88) && Math.abs(plan.chin) < 0.05, JSON.stringify(plan));
+});

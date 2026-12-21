@@ -2,7 +2,7 @@
 // where a hair passes through. It grows on the head's own surface (it shares the head's vertices, bones and shape changes), so it can neither
 // float nor overhang, and its edge is single hairs instead of a cut-out. Built in code, one draw call.
 import * as THREE from 'three';
-import { CURVE_GLSL, HEAD_TOP, curveOf, fuzzOf, hairHigher } from './hairStyles.js';
+import { CURVE_GLSL, HEAD_TOP, curveOf, edgesOf, fuzzOf, hairHigher } from './hairStyles.js';
 import { HAIR_LIGHT } from './surface.js';
 
 export const LAYERS = 18;
@@ -17,7 +17,7 @@ const CELL = 0.0006; // metres between hairs
 export function scalpIndex(position, index) {
   const out = [], ok = (i) => {
     const x = Math.abs(position.getX(i)), y = position.getY(i), z = position.getZ(i);
-    return y > 1.6 && !(z > 0.07 && y < 1.7) && !(x > 0.086 && y < 1.7);
+    return y > 1.585 && !(z > 0.07 && y < 1.7) && !(x > 0.086 && y < 1.7);
   };
   for (let i = 0; i < index.count; i += 3) {
     const t = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
@@ -51,21 +51,26 @@ const BEARD_PLACE = /* glsl */`
   float aboveLine(vec3 p) { return min(beardInside(p), max((0.114 - p.z) * 0.5, 1.592 - p.y)); } // in front the photo (or the painted beard) takes over, but no front photo shows the underside of the chin`;
 
 const HAIRLINE_GLSL = /* glsl */`
+  uniform vec4 fuzzEdges; // nape, sideburn, softness at the sides, grey at the temples (hairStyles.js, edgesOf)
   uniform vec4 fuzzLine; uniform vec4 fuzzLength; // line: higher, side rise, recede, softness; length: sides, top, front, strand width
   const vec3 HC = vec3(${HEAD_TOP.c.map((v) => v.toFixed(4)).join(', ')}), HR = vec3(${HEAD_TOP.r.map((v) => v.toFixed(4)).join(', ')});
   vec3 headDir(vec3 p) { return normalize((p - HC) / HR); }
-  // the sides and back are faded: the change from skin to hair takes three times as long as at the forehead
-  float softness(vec3 p) { return fuzzLine.w * mix(3.0, 1.0, smoothstep(0.35, 0.7, headDir(p).z)); }
+  // the sides and back are faded: the change from skin to hair takes longer than at the forehead (three times, for short hair)
+  float softness(vec3 p) { return fuzzLine.w * mix(fuzzEdges.z, 1.0, smoothstep(0.35, 0.7, headDir(p).z)); }
   float aboveLine(vec3 p) {
     vec3 d = headDir(p);
     float front = max(0.0, d.z), back = max(0.0, -d.z), x = abs(d.x);
     float line = 1.69 + 0.067 * pow(front, 1.3) - 0.06 * back * smoothstep(0.3, 1.0, back) + fuzzLine.x + fuzzLine.y * smoothstep(0.45, 0.95, x)
+      - fuzzEdges.x * smoothstep(0.3, 0.7, back)
       + 0.032 * smoothstep(0.03, 0.08, p.z) * smoothstep(0.5, 0.85, x) // in front of the ear the hairline climbs steeply to the corner of the forehead
       + fuzzLine.z * smoothstep(0.25, 0.5, x) * (1.0 - smoothstep(0.7, 0.95, x)) * smoothstep(0.1, 0.5, d.z);
     line = curved(line, p); // the hairline of the person in the photo
     // a hairline is never a ruled line
     line += 0.0012 * sin(p.x * 140.0 + 2.5 * sin(p.x * 61.0 + p.z * 90.0)) + 0.0007 * sin(p.x * 530.0 + p.z * 390.0);
-    return p.y - line;
+    if (fuzzEdges.y <= 0.0) return p.y - line;
+    // a sideburn: a strip in front of the ear, narrower towards its end, as far down as the hair in the photo reaches
+    float strip = min(min(p.y - fuzzEdges.y, p.z - 0.02), mix(0.036, 0.056, smoothstep(fuzzEdges.y, 1.735, p.y)) - p.z) + 0.0012 * sin(p.y * 900.0 + 3.0 * sin(p.z * 700.0));
+    return max(p.y - line, step(0.05, abs(p.x)) * strip * softness(p) / 0.008 - step(abs(p.x), 0.05));
   }`;
 
 export function buildFuzz(head, style) {
@@ -82,6 +87,7 @@ export function buildFuzz(head, style) {
     fuzzLine: { value: new THREE.Vector4((beard ? 0 : hairHigher(style)) + f.higher, f.sideRise, f.recede, f.soft) },
     fuzzLength: { value: new THREE.Vector4(f.sides, f.top, f.front, f.width) },
     fuzzCurve: { value: new THREE.Vector4(...(curveOf(style)?.[0] ?? [0, 0, 0, 0])) }, fuzzCurveR: { value: new THREE.Vector4(...(curveOf(style)?.[1] ?? [0, 0, 0, 0])) },
+    fuzzEdges: { value: new THREE.Vector4(...(beard ? [0, 0, 3, 0] : edgesOf(style))) },
     fuzzComb: { value: new THREE.Vector3(...f.comb) },
     fuzzGrey: { value: f.grey ?? 0 }, fuzzFull: { value: f.full ?? 1 },
   };
@@ -122,7 +128,8 @@ export function buildFuzz(head, style) {
         if (diffuseColor.a < 0.04) discard;
         hairOpen = smoothstep(0.1, 0.9, vLayer);
         diffuseColor.rgb *= mix(0.55, 1.25, hairOpen) * (0.7 + 0.6 * rnd.y);
-        if (fract(rnd.z * 7.31) < fuzzGrey * (1.0 + 1.5 * smoothstep(0.08, 0.115, vRoot.z))) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.3, 0.28, 0.26) * mix(0.5, 1.0, hairOpen), 0.8); // a grey hair: more of them at the chin`)
+        if (fract(rnd.z * 7.31) < fuzzGrey * (1.0 + 1.5 * smoothstep(0.08, 0.115, vRoot.z))) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.3, 0.28, 0.26) * mix(0.5, 1.0, hairOpen), 0.8); // a grey hair: more of them at the chin
+        ${beard ? '' : `if (fract(rnd.z * 5.17) < 0.7 * fuzzEdges.w * smoothstep(0.05, 0.075, abs(vRoot.x)) * smoothstep(-0.03, 0.02, vRoot.z) * (1.0 - smoothstep(1.73, 1.77, vRoot.y))) diffuseColor.rgb = vec3(0.13, 0.12, 0.11) * mix(0.4, 1.0, hairOpen); // and at the temples`}`)
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularColor *= 0.15; material.specularF90 = 0.1;')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${HAIR_LIGHT}`);
   };

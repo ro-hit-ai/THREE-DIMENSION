@@ -9,8 +9,9 @@ const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 export const OVAL_ROWS = [-0.2, 0, 0.2, 0.4, 0.6, 0.8, 1.0, 1.2, 1.4]; // eye distances below the eye line (the same rows as the backend)
-// The base head's own outline, measured with the same landmark model on a render of the unchanged head (so photo and head are read alike).
-export const MODEL_OVAL = { half: [0.995, 1.011, 1.009, 0.998, 0.98, 0.948, 0.896, 0.795, 0.607], chin: 1.624 };
+// The base head's own outline, read by the same landmark model from a render of the head as it is used: with a photo on it, only this fit switched off.
+// (The bare head reads 4 % narrower: the model places the eyes of the shipped texture a little further apart. With that reading every face came out too wide.)
+export const MODEL_OVAL = { half: [1.09, 1.107, 1.103, 1.088, 1.062, 1.027, 0.982, 0.904, 0.785], chin: 1.82 };
 export const FIT_LIMIT = 0.2; // most a row may be made wider or narrower
 export const CHIN_LIMIT = 0.25; // most the chin may move, in eye distances (about 1.6 cm)
 const EYE = 0.065, EYE_Y = 1.6845; // metres between the eyes, height of the eye line on the model

@@ -101,7 +101,7 @@ Checked by tests: the numbers above, the direction of the eyes' turn on the ship
 ## What is not perfect
 
 - Face width, jaw width and eye spacing are measured from the photo; mouth and nose height and mouth width follow the landmarks. Chin shape and nose width cannot be measured from five landmarks (manual sliders only). Eye openings and ears stay the model's.
-- From the side the cheek is stretched: a front photo shows little of it. Ears, neck and the sides of the head are the model's, in your skin tone.
+- From the side the cheek is plain skin in your tone: a front photo shows little of it. Ears, neck and the sides of the head are the model's, in your skin tone.
 - With glasses, a strongly turned head or one-sided light in the photo, the result will be worse. Not tried.
 - Very light skin tones look a little flat, because the texture's contrast is reduced to keep them from turning green.
 - From behind and the side a few bluish flecks show in the hair at the crown.

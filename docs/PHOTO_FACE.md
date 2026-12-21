@@ -186,3 +186,17 @@ Limits: the single locks are not those of the photo, only their direction; how f
 Checked on four photos: the one with glasses was measured all the way round, the three without were not touched (the rim below the eye: 100 % covered against at most 54 %).
 
 Limits: only dark full frames. Rimless, half-rim, pale or transparent frames and sunglasses are not found and stay painted on the face as before. What the lenses reflected or distorted in the photo (a blue reflection on an eye) stays on the face. The arms are plain: no front photo shows them.
+
+## Face shape, side of the face and long hair (2026-12-21)
+
+Found on a photo of a man with dark hair combed back: the head was wider than the face, the shipped head's own man showed at the sides, and the hair was a flat cap.
+
+- **Outline** (`MODEL_OVAL` in `headFit.js`). The reference the face is compared with was read from the bare head. With a photo on it the same landmark model reads the head about 4 % wider and the chin lower, so the fit made faces wider and longer that should have become narrower. The reference is now the head with a photo on it. Test photo, widest at the cheeks / jaw / chin (eye distances): photo 1.04 / 0.72 / 1.81, before 1.12 / 0.85 / 1.95, now 1.05 / 0.71 / 1.80.
+- **Side of the face** (`cleanAt` in the painter of `maleRig.js`). With a photo and the hair from the photo, the sides, nape and neck of the shipped texture are plain skin in one tone with the pores of a clean piece of cheek: no sideburn, cropped hair, neck hair or beard shade of the shipped man. The photo fades out over a longer stretch of cheek (`CHEEK_END`), and its blurred colour is carried on less, which had left a grey block.
+- **Hair in locks** (`growLocks`, `lyingStrand` in `hairStyles.js`). Strands belong to one of 440 locks and close in on its middle towards the tip. Hair that is combed back in the photo is up to about 10 cm long, shorter towards the nape, and runs over the crown and the ears and down to the nape. It lies on the real surface of the head (`HEAD_SKIN`, a table baked from the model): the ellipsoid used before buried strands at the back corners, which left bare patches.
+- **Edges** (`edgesOf`, `hairFuzz.js`). A nape line, and a sideburn in front of the ear as far down as the hair reaches in the photo.
+- **Grey.** In dark hair, strands much lighter than the rest (`light`) are taken for grey hair. The photo analysis does not say where they are; they are put mostly at the temples, where hair usually greys first.
+
+Tests: the reference narrows a typical face, the table matches the shipped head, no bare patch at the back, combed-back hair is long and ends above the collar, grey only in dark hair with light strands. Looked at in headless Chrome (Intel graphics) from the front, 40 degrees, both sides, back and above: one real photo, one drawn face, close-cut hair set by hand, and the plain head. The strands add about 1 to 3 ms a frame at 900 x 1000.
+
+Limits: length and shape at the back and the nape are typical ones, a front photo does not show them; the profile of nose, lips and chin is the model's; the reference was read with one real photo on the head, a drawn face reads about 5 % wider still; a parting and single loose strands are not drawn. Not checked: other real photos, women's hair, other graphics cards, the hair in fast head movement.
