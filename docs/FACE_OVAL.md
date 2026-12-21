@@ -6,7 +6,7 @@
 
 MediaPipe Face Landmarker (478 points) measures the outline of the face in the photo: half widths in eye distances at nine rows from
 0.2 above to 1.4 below the eye line, and the chin. The realistic head is then made that wide and that long (`frontend/src/avatar/headFit.js`,
-one morph target, `shape_fit`, on head and hair). The head's own outline was measured with the same model on a render of the head with a photo on it and only this fit switched off (until 2026-12-21: of the bare head, see PHOTO_FACE.md),
+one morph target, `shape_fit`, on head and hair). The head's own outline is the middle of two readings with the same model: a render of the bare head and one of the head with a photo on it and only this fit switched off (see PHOTO_FACE.md),
 so photo and head are read alike.
 
 - **Known from a front photo:** width at each height, length to the chin. **Guessed:** depth (nose, cheekbones, brow ridge, back of the head) - left as the model has it.
@@ -56,8 +56,8 @@ Not tested here (needs administrator rights).
 ## Calibration
 
 The photo's outline comes from the landmark model's face oval, which sits a little inside the true skin edge. The fit does not use the raw number: it divides it by the
-same model's reading of a render of the head with a photo on it, without the fit (`MODEL_OVAL` in `headFit.js`), so the inside bias is in both and cancels. (The bare head reads about 4 %
-narrower than that, which made every fitted face too wide.) What is not calibrated: the bias may differ between a photograph and a stylised render, and there is no
+same model's readings of the head (`MODEL_OVAL` in `headFit.js`), so the inside bias is in both and cancels. (The bare head reads narrower than the head with a photo on it;
+the bare reading made fitted faces too wide, the photo reading too thin, so the middle of the two is used.) What is not calibrated: the bias may differ between a photograph and a stylised render, and there is no
 independent ground truth for a real face here, so a few per cent of residual error is possible.
 
 ## Measured (benchmark, photo 2, new photo)

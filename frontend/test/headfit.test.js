@@ -131,8 +131,11 @@ test('ears that could not be read lie close to the head', () => {
   assert.ok(planEars(null).out < 1);
 });
 
-test('a typical narrow face makes the head narrower: the reference is the head as it is seen with a photo on it', () => {
-  // read by the landmark model from a photo; with the old reference (the bare head) this face came out wider than the head, not narrower
+test('a typical narrow face keeps about the width of the head: a little narrower at the cheeks, not pinched at the jaw', () => {
+  // read by the landmark model from a photo. With the bare head as the reference this face came out too wide; with the head-with-a-photo reference
+  // it came out 5 to 8 % narrower on every row, which looked thinner than the photo
   const plan = planFit({ half: [1.01, 1.03, 1.04, 1.03, 1.01, 0.98, 0.93, 0.85, 0.72], chin: 1.81 });
-  assert.ok(plan.scale.every((s) => s < 0.98 && s > 0.88) && Math.abs(plan.chin) < 0.05, JSON.stringify(plan));
+  assert.ok(plan.scale.slice(0, 4).every((s) => s < 0.995 && s > 0.96), `cheeks ${plan.scale}`);
+  assert.ok(plan.scale.every((s) => s > 0.96 && s < 1.05), `no row pinched or blown up: ${plan.scale}`);
+  assert.ok(Math.abs(plan.chin) < 0.1, `chin ${plan.chin}`);
 });
