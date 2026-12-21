@@ -28,7 +28,7 @@ import { fitAffineRobust, invertAffine, measureLips, placeLips } from './mouthMa
 import { tintHex, validGains } from './colourCast.js';
 import { buildHair, buildScalp, curveOf, hairHigher, hairTint, capGrow, scalpDarkness, fuzzOf, fuzzOnly, setPhotoStyle, PROCEDURAL_STYLES } from './hairStyles.js';
 import { BEARD_GLSL, HAIR_BLEND, buildFuzz } from './hairFuzz.js';
-import { EAR_LIGHT, HAIR_LIGHT, RELIEF_GLSL, SKIN_OIL_GLSL, reliefFragment, skinScatter } from './surface.js';
+import { HAIR_LIGHT, RELIEF_GLSL, SKIN_OIL_GLSL, reliefFragment, skinScatter } from './surface.js';
 import { LANDMARK_NAMES, thinPlateWarp } from './warp.js';
 
 export const MODEL_URL = '/models/male08/';
@@ -517,8 +517,7 @@ function addEyes(material, painter, eyes) {
         reflectedLight.indirectSpecular *= eyeShade * (eyesOn > 0.5 ? eyeSheen(eyeLum(reflectedLight.indirectSpecular), 0.04 + 0.96 * flatness, irisAt) : eyeShade);
         if (eyesOn > 0.5) reflectedLight.directSpecular = vec3(0.0); else reflectedLight.directSpecular *= eyeShade * eyeShade; // the lamp is already in the room's reflection: no second dot
       }
-${skinScatter('isEye ? 0.0 : 1.0')}
-${EAR_LIGHT}`);
+${skinScatter('isEye ? 0.0 : 1.0')}`);
   };
 }
 

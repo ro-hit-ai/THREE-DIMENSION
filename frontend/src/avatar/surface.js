@@ -80,20 +80,4 @@ export const SKIN_OIL_GLSL = /* glsl */`
     float nose = (1.0 - smoothstep(0.008, 0.02, x)) * smoothstep(1.635, 1.645, p.y) * (1.0 - smoothstep(1.69, 1.705, p.y)) * smoothstep(0.11, 0.13, p.z);
     float chin = (1.0 - smoothstep(0.015, 0.03, x)) * smoothstep(1.57, 1.58, p.y) * (1.0 - smoothstep(1.595, 1.605, p.y)) * smoothstep(0.08, 0.1, p.z);
     return clamp(forehead + nose + 0.6 * chin, 0.0, 1.0) * front;
-  }
-  // the ears are thin: light from behind shines through them, red (blood under thin skin)
-  float skinEar(vec3 p) {
-    return smoothstep(0.066, 0.075, abs(p.x)) * smoothstep(1.625, 1.64, p.y) * (1.0 - smoothstep(1.70, 1.715, p.y)) * (1.0 - smoothstep(0.03, 0.05, p.z));
   }`;
-
-/** Light from behind coming through the ears. Needs skinEar and vHeadP. */
-export const EAR_LIGHT = /* glsl */`
-  #if NUM_DIR_LIGHTS > 0
-  {
-    float ear = skinEar(vHeadP);
-    if (ear > 0.0) for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
-      float back = max(0.0, dot(-nonPerturbedNormal, directionalLights[i].direction));
-      reflectedLight.directDiffuse += back * ear * directionalLights[i].color * vec3(1.0, 0.42, 0.3) * diffuseColor.rgb * 0.35;
-    }
-  }
-  #endif`;
