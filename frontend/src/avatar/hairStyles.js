@@ -329,7 +329,7 @@ function addFlyaways(style, cfg, locks, rand, out) {
       const stand = 0.0025 + cfg.stand(u) * 0.9 + out1 * s ** 1.6; // from inside the lock's own height out into the air
       pts.push([0, 1, 2].map((k) => c[k] + u[k] * r[k] * skin + up[k] * stand));
     }
-    if (pts.some((p) => p[1] < NAPE_END + 0.02 || (p[2] > 0.06 && p[1] < 1.745))) continue; // not down the neck, not over the face
+    if (pts.some((p) => p[1] < NAPE_END + 0.02 || (p[2] > 0.06 && p[1] < 1.745) || (Math.abs(p[0]) > 0.055 && p[1] < 1.71))) continue; // not down the neck, over the face or across the ears
     const first = out.pos.length / 3, id = rand(), g0 = (0.95 + 0.3 * rand()) * (1 + 0.25 * (cfg.vary ?? 0));
     const normalAt = (p) => norm([(p[0] - c[0]) / r[0] ** 2, (p[1] - c[1]) / r[1] ** 2, (p[2] - c[2]) / r[2] ** 2]);
     for (let i = 0; i < n; i++) {

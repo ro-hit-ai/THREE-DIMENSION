@@ -108,7 +108,7 @@ export function createAvatar(rig = buildRig()) {
     const turned = (i) => ['spine', 'neck', 'head'].reduce((sum, n) => sum + rot[n][i], 0);
     const look = gaze.update(dt, [turned(1), turned(0)], ctx.reduced);
     if (gaze.jumped && Math.random() < GLANCE_BLINK) blinker.trigger(); // a glance away often comes with a blink
-    rig.setExpression?.({ blink: blinker.update(dt), gaze: look, ...talk.mouth });
+    rig.setExpression?.({ blink: blinker.update(dt), gaze: look, ...talk.mouth, talk: talk.k * (0.5 + 0.5 * Math.sin(time * 1.7) * Math.sin(time * 0.6)) });
   }
 
   update(0);
