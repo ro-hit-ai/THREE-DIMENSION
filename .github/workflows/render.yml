@@ -1,0 +1,45 @@
+# Renders the realistic body in headless Chrome (software WebGL) and keeps the screenshots as a run artifact, so the look can be
+# checked without a computer with a screen. Drawn test faces only: this repository is public, and so are its run artifacts.
+name: Render screenshots
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [eyes-realism]
+    paths: ['frontend/**', '.github/workflows/render.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm test
+      - name: Install Playwright (outside the project's dependencies)
+        run: |
+          npm install --no-save --no-package-lock playwright@1.49.1
+          npx playwright install --with-deps chromium
+      - name: Start the test page server
+        run: |
+          npx vite --config vite.meshtest.config.js --port 5190 --strictPort > vite.log 2>&1 &
+          for i in $(seq 60); do curl -sf -o /dev/null http://localhost:5190/body-test.html && break; sleep 1; done
+      - name: Render
+        run: node tools/render-shots.mjs http://localhost:5190 shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots
+          path: |
+            frontend/shots
+            frontend/vite.log
+          retention-days: 14
