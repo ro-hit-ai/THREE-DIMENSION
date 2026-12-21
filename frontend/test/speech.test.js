@@ -111,7 +111,7 @@ test('beat gestures: sentences alternate hands, emphasis and "!" use both', () =
 const seeded = (seed) => () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32);
 
 test('blinks happen every 3-6 seconds, are brief, and go 0 -> 1 -> 0', () => {
-  const b = createBlinker({ rng: seeded(7), doubleChance: 0 });
+  const b = createBlinker({ rng: seeded(7), doubleChance: 0, partialChance: 0 });
   const starts = [];
   let prev = 0, peak = 0, dur = 0, durs = [];
   const dt = 1 / 60;
@@ -128,7 +128,41 @@ test('blinks happen every 3-6 seconds, are brief, and go 0 -> 1 -> 0', () => {
     const gap = starts[i] - starts[i - 1];
     assert.ok(gap >= 3 && gap <= 6.4, `gap ${gap}`); // 3..6 s of waiting plus the blink itself
   }
-  for (const [d, p] of durs) { assert.ok(d > 0.1 && d < 0.25, `blink lasts ${d}`); assert.ok(p > 0.9, 'fully closes'); }
+  for (const [d, p] of durs) { assert.ok(d > 0.15 && d < 0.3, `blink lasts ${d}`); assert.ok(p > 0.9, 'fully closes'); }
+});
+
+test('a blink closes faster than it opens and rests shut for a moment', () => {
+  const b = createBlinker({ rng: () => 0, min: 0.01, max: 0.01, doubleChance: 0, partialChance: 0 });
+  const dt = 1 / 1000, v = [];
+  for (let i = 0; i < 400; i++) v.push(b.update(dt));
+  const first = v.findIndex((x) => x > 0), shut = v.findIndex((x) => x >= 1), opening = v.findIndex((x, i) => i > shut && x < 1), end = v.findIndex((x, i) => i > first && x === 0);
+  assert.ok(shut - first < end - opening, `closing ${shut - first} ms, opening ${end - opening} ms`);
+  assert.ok(opening - shut >= 15, `shut for ${opening - shut} ms`);
+  assert.ok(v[first + 35] < 0.5, 'the lid speeds up while closing (half the time, less than half way)');
+});
+
+test('some blinks stop short of closing', () => {
+  const b = createBlinker({ rng: seeded(5), doubleChance: 0, partialChance: 0.5 });
+  const peaks = [];
+  let peak = 0;
+  for (let i = 0; i < 60 * 120; i++) {
+    const v = b.update(1 / 60);
+    if (v > 0) peak = Math.max(peak, v); else if (peak > 0) { peaks.push(peak); peak = 0; }
+  }
+  assert.ok(peaks.some((p) => p > 0.95) && peaks.some((p) => p > 0.5 && p < 0.85), peaks.map((p) => p.toFixed(2)).join(' '));
+});
+
+test('a blink can be started at once, but not during one or straight after one', () => {
+  const b = createBlinker({ rng: () => 0.99, min: 100, max: 100, doubleChance: 0, partialChance: 0 });
+  b.update(1 / 60);
+  assert.equal(b.trigger(), true);
+  assert.equal(b.trigger(), false, 'already blinking');
+  let peak = 0;
+  for (let i = 0; i < 30; i++) peak = Math.max(peak, b.update(1 / 60));
+  assert.ok(peak > 0.95 && !b.blinking);
+  assert.equal(b.trigger(), false, 'too soon after the last one');
+  for (let i = 0; i < 70; i++) b.update(1 / 60);
+  assert.equal(b.trigger(), true);
 });
 
 test('double blinks happen sometimes and the blink amount stays in range', () => {

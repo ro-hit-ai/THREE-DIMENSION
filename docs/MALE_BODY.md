@@ -83,6 +83,19 @@ Rocketbox hangs the thighs on the spine and the collar bones on the neck, so a n
 
 Only the eye points change. Nose and mouth points stay as detected. Tests cover closed eyes, sunglasses, one hidden eye, brows only, and eyes that were already right.
 
+## What makes the eyes read as real
+
+`frontend/src/avatar/eyes.js`, used by `maleRig.js`. Numbers measured on the shipped head: eyeball radius 1.81 cm around the eye bones; the upper lid meets the eye 0.16 radii above its centre, the lower lid 0.30 below, the corners 0.55 to 0.8 to the side.
+
+- **Lid shade:** the eyeball is darker under the upper lid (up to 38%), in the corners (22%) and along the lower lid (10%). With the photo on, it gets half of that, because the photo already has some. The reflection of the room on the eye is dimmed by the same amount squared, because the lids hide the room from that part of the eye.
+- **One live catchlight:** the photo's own highlight (the lamp the photo was taken under) is taken out of the iris, so the only highlight is the studio lamp reflected on the eyeball, which moves with the head and the eyes as a real one does. A spot counts as the photo's highlight only if all eight points on a ring around it (0.04 eye distances away) are clearly darker, so a white of the eye next to the iris is never touched.
+- **Iris:** fine radial fibres between the pupil and the edge, and a darker ring at the edge (the limbus). Both only change the dark of the iris, never a white, so an iris point a little off does not paint on the white. The cornea over the iris is smoother (roughness 0.045) than the white (0.08).
+- **Eyes turn in** 0.02 radians each, towards someone about 1.6 m in front. Parallel eyes look past the viewer.
+- **Lids follow the gaze down:** looking down adds up to 0.15 to the blink shape (not the plain closed lids).
+- **Blinks:** the lid speeds up as it closes (70 ms), stays shut for 20 ms and opens more slowly (160 ms), easing out. About one blink in eight stops short of closing. A glance away comes with a blink about 4 times in 10.
+
+Checked by tests: the numbers above, the direction of the eyes' turn on the shipped model, the lids following the gaze, the blink timing. **Not checked:** how the shader looks. The shader parts (lid shade, catchlight removal, iris detail, roughness) have not been compiled or seen in a browser; check them in Chrome on a real photo, front and 3/4.
+
 ## What is not perfect
 
 - Face width, jaw width and eye spacing are measured from the photo; mouth and nose height and mouth width follow the landmarks. Chin shape and nose width cannot be measured from five landmarks (manual sliders only). Eye openings and ears stay the model's.

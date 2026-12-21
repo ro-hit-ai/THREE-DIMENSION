@@ -1,26 +1,47 @@
 // Life for the face: blink scheduling and talking head movement. Pure logic (no DOM, no three.js).
 
-/** Random blinks every 3-6 seconds. Each blink is 0 -> 1 -> 0 (closing fast, opening a bit slower). */
-export function createBlinker({ rng = Math.random, min = 3, max = 6, close = 0.07, open = 0.11, doubleChance = 0.15 } = {}) {
+/**
+ * Random blinks every 3-6 seconds, shaped like real ones: the lid speeds up as it closes, rests shut for a moment, and opens more
+ * slowly, easing out at the end. Now and then a blink stops short of closing (people do that too), and now and then a second one
+ * follows. `trigger()` starts one at once, for a glance away (blinks tend to come with a shift of gaze).
+ */
+export function createBlinker({ rng = Math.random, min = 3, max = 6, close = 0.07, hold = 0.02, open = 0.16, doubleChance = 0.15, partialChance = 0.12 } = {}) {
   const gap = () => min + rng() * (max - min);
   let wait = gap(); // time until the next blink starts
   let t = -1; // < 0: not blinking; otherwise seconds into the blink
-  let queued = 0; // a second blink right after the first (people do that now and then)
+  let queued = 0; // a second blink right after the first
+  let peak = 1; // how far this blink closes
+  let since = Infinity; // seconds since the last blink ended
+  const begin = () => { t = 0; queued = rng() < doubleChance ? 1 : 0; peak = rng() < partialChance ? 0.6 + 0.2 * rng() : 1; };
+  const shape = (s) => {
+    if (s < close) return peak * (s / close) ** 1.5; // speeding up until the lids meet
+    if (s < close + hold) return peak;
+    const x = (s - close - hold) / open;
+    return peak * (1 - x) * (1 - x); // fast at first, easing out
+  };
   return {
     /** @returns blink amount 0 (open) .. 1 (closed) */
     update(dt) {
       if (t < 0) {
+        since += dt;
         wait -= dt;
-        if (wait <= 0) { t = 0; queued = rng() < doubleChance ? 1 : 0; }
+        if (wait <= 0) begin();
         else return 0;
       } else {
         t += dt;
       }
-      if (t >= close + open) {
-        if (queued) { queued = 0; t = 0; } // second blink straight away
-        else { t = -1; wait = gap(); return 0; }
+      if (t >= close + hold + open) {
+        if (queued) { queued = 0; t = 0; peak = 1; } // second blink straight away, a full one
+        else { t = -1; wait = gap(); since = 0; return 0; }
       }
-      return t < close ? t / close : 1 - (t - close) / open;
+      return Math.max(0, Math.min(1, shape(t)));
+    },
+    /** Blink now, unless one is under way or the last ended less than a second ago. */
+    trigger() {
+      if (t >= 0 || since < 1) return false;
+      begin();
+      queued = 0;
+      return true;
     },
     get blinking() { return t >= 0; },
     get wait() { return wait; },
@@ -33,13 +54,15 @@ const GAZE_LIMIT = [0.1, 0.07]; // radians, sideways and up/down: more would sho
  * jump, and make tiny jumps in between. Returns [yaw, pitch] of the eyes against the head, in radians; `head` = the head's own [yaw, pitch].
  */
 export function createGaze({ rng = Math.random } = {}) {
-  let wait = 1 + rng(), away = false, aim = [0, 0], now = [0, 0];
+  let wait = 1 + rng(), away = false, aim = [0, 0], now = [0, 0], jumped = false;
   const limit = (v, i) => Math.max(-GAZE_LIMIT[i], Math.min(GAZE_LIMIT[i], v));
   return {
     update(dt, head = [0, 0], reduced = false) {
       wait -= dt;
+      jumped = false;
       if (wait <= 0) {
         away = !away && rng() < 0.3;
+        jumped = away && !reduced;
         aim = away ? [(rng() < 0.5 ? -1 : 1) * (0.04 + 0.05 * rng()), -0.02 + 0.05 * rng()] : [(rng() - 0.5) * 0.02, (rng() - 0.5) * 0.014];
         wait = away ? 0.4 + 0.7 * rng() : 0.7 + 2.2 * rng();
       }
@@ -48,6 +71,8 @@ export function createGaze({ rng = Math.random } = {}) {
       now = now.map((v, i) => v + (want[i] - v) * k);
       return now.map((v, i) => limit(v - head[i], i));
     },
+    /** True right after an update in which the eyes started a glance away (a moment when people often blink). */
+    get jumped() { return jumped; },
   };
 }
 

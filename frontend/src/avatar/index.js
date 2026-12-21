@@ -27,6 +27,7 @@ import { createBlinker, createGaze, talkingHead } from './faceAnim.js';
 export const createStyledAvatar = (spec) => createAvatar(buildStyledRig(spec));
 
 const INTERRUPT_FADE = 0.3;
+const GLANCE_BLINK = 0.4; // share of glances away that come with a blink
 
 export function createAvatar(rig = buildRig()) {
   const { root, joints, rest } = rig;
@@ -105,7 +106,9 @@ export function createAvatar(rig = buildRig()) {
     }
     root.position.y = rootY;
     const turned = (i) => ['spine', 'neck', 'head'].reduce((sum, n) => sum + rot[n][i], 0);
-    rig.setExpression?.({ blink: blinker.update(dt), gaze: gaze.update(dt, [turned(1), turned(0)], ctx.reduced), ...talk.mouth });
+    const look = gaze.update(dt, [turned(1), turned(0)], ctx.reduced);
+    if (gaze.jumped && Math.random() < GLANCE_BLINK) blinker.trigger(); // a glance away often comes with a blink
+    rig.setExpression?.({ blink: blinker.update(dt), gaze: look, ...talk.mouth });
   }
 
   update(0);

@@ -13,6 +13,7 @@
 // Hair: the shipped short hair (tinted to the wanted colour), medium wavy and swept-up built in code (hairStyles.js), or none.
 // Facial hair (moustache, beard) is painted into the head texture. Clothes and body build are fixed as shipped.
 import { refineEyesIn } from './findEyes.js';
+import { EYE_GLSL, eyeAngles, eyeballRadius, lidFollow } from './eyes.js';
 import * as THREE from 'three';
 import { colorGains, hexToRgb } from './faceCanvas.js';
 import { AVERAGE_OUTLINE, fitOutline, measureHardLight, measureOutline, modelHalfWidth } from './faceOutline.js';
@@ -451,12 +452,18 @@ const UNDER_LIGHT = 0.4; // extra light on down-facing head surfaces (the jaw's 
 function addEyes(material, painter, eyes) {
   material.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, eyes, { closedMap: { value: painter.closed } });
-    s.vertexShader = `attribute vec2 photoUv; varying vec2 vPhotoUv; varying float vUnder, vLocalY;\n${s.vertexShader}`.replace('#include <uv_vertex>', '#include <uv_vertex>\n vPhotoUv = photoUv;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vUnder = -objectNormal.y; vLocalY = transformed.y;');
-    s.fragmentShader = `uniform sampler2D closedMap, eyePhoto; uniform vec3 eyeGain, uvToPx, uvToPy; uniform vec2 mouthM, uvOff, uvAcross, lips; uniform float eyesOn, shut, blink, mouthOn, mouthOpen, mouthW, mouthWide, mouthTilt, mouthBend; varying vec2 vPhotoUv; varying float vUnder, vLocalY; uniform float underY; bool isEye = false;\n${RELIEF_GLSL}\n${s.fragmentShader}`.replace('#include <map_fragment>', `${MOUTH_GLSL}
+    s.vertexShader = `attribute vec2 photoUv; varying vec2 vPhotoUv; varying float vUnder, vLocalY; uniform vec3 eyeCentreR, eyeCentreL; uniform float eyeRadius; varying vec3 vEyeP;\n${s.vertexShader}`.replace('#include <uv_vertex>', '#include <uv_vertex>\n vPhotoUv = photoUv;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vUnder = -objectNormal.y; vLocalY = transformed.y;\n vEyeP = (position - (position.x > 0.0 ? eyeCentreL : eyeCentreR)) / max(eyeRadius, 1e-4); // on the eyeball, in its radii (rest pose: it turns with the eye)');
+    s.fragmentShader = `uniform sampler2D closedMap, eyePhoto; uniform vec3 eyeGain, uvToPx, uvToPy; uniform vec2 mouthM, uvOff, uvAcross, lips; uniform float eyesOn, shut, blink, mouthOn, mouthOpen, mouthW, mouthWide, mouthTilt, mouthBend; varying vec2 vPhotoUv; varying float vUnder, vLocalY; uniform float underY; bool isEye = false;\n uniform vec2 irisR, irisL; uniform float irisUnit, eyeRadius; varying vec3 vEyeP; float eyeShade = 1.0, irisAt = 1.0;\n${RELIEF_GLSL}\n${EYE_GLSL}\n${s.fragmentShader}`.replace('#include <map_fragment>', `${MOUTH_GLSL}
       isEye = vMapUv.x > 0.19 && vMapUv.x < 0.36 && vMapUv.y < 0.17;
       if (eyesOn > 0.5) {
         if (vMapUv.x > 0.19 && vMapUv.x < 0.36 && vMapUv.y < 0.17) { // the eyeball's place in the texture
-          diffuseColor.rgb = clamp(texture2D(eyePhoto, vec2(vPhotoUv.x, 1.0 - vPhotoUv.y)).rgb * eyeGain, 0.0, 1.0);
+          vec3 eyeRaw = eyePhotoAt(eyePhoto, vPhotoUv);
+          if (irisUnit > 0.0) { // the photo's iris (where findEyes put it), in eye distances
+            vec2 q = (vPhotoUv - (distance(vPhotoUv, irisR) < distance(vPhotoUv, irisL) ? irisR : irisL)) / irisUnit;
+            irisAt = length(q);
+            eyeRaw = eyeIris(eyeNoGlint(eyePhoto, vPhotoUv, eyeRaw, irisAt, irisUnit), q, irisAt);
+          }
+          diffuseColor.rgb = clamp(eyeRaw * eyeGain, 0.0, 1.0);
           diffuseColor.rgb = clamp((diffuseColor.rgb - 0.5) * ${EYE_CONTRAST.toFixed(2)} + 0.5, 0.0, 1.0);
           // whites are never as bright as paper: they lie in the shade of the lids, the upper one most of all
           float glare = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b));
@@ -468,18 +475,20 @@ function addEyes(material, painter, eyes) {
           float lids = 1.0 - smoothstep(0.7, 1.0, length((vec2(abs(vMapUv.x - 0.5), vMapUv.y) - vec2(0.07, 0.727)) / vec2(0.07, 0.045)));
           diffuseColor.rgb = mix(diffuseColor.rgb, texture2D(closedMap, vMapUv).rgb, lids * shut);
         }
-      }`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      }
+      // the lids shade the eyeball; a photo already carries some of that shade, so it gets half
+      if (isEye && eyeRadius > 0.0) { eyeShade = eyeLidShade(vEyeP); diffuseColor.rgb *= mix(1.0, eyeShade, eyesOn > 0.5 ? 0.5 : 1.0); }`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       // a photo brings its own shadows; lit like plain skin it gets them twice and turns muddy
       if (eyesOn > 0.5) totalEmissiveRadiance += diffuseColor.rgb * sampledDiffuseColor.a * ${PHOTO_LIGHT.toFixed(2)};
       if (eyesOn > 0.5 && vMapUv.x > 0.19 && vMapUv.x < 0.36 && vMapUv.y < 0.17) totalEmissiveRadiance += diffuseColor.rgb * ${EYE_LIGHT.toFixed(2)};
       // the underside of the jaw faces down and the lights are above: it came out darker than the neck right below it
       totalEmissiveRadiance += diffuseColor.rgb * ${UNDER_LIGHT.toFixed(2)} * smoothstep(0.2, 0.8, vUnder) * (1.0 - smoothstep(underY - 0.012, underY + 0.012, vLocalY));`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-      if (isEye) roughnessFactor = 0.08; // wet
+      if (isEye) roughnessFactor = mix(0.045, 0.08, smoothstep(0.08, 0.11, irisAt)); // wet; the cornea over the iris smoother still
       else roughnessFactor = clamp(roughnessFactor + 0.12 * (reliefNoise(vMapUv * 90.0) - 0.5) - 0.5 * reliefDetail(map, vMapUv), 0.3, 1.0); // skin is not evenly oily`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       if (!isEye) ${reliefFragment({ map: 'map', uv: 'vMapUv', pores: 520, poreDepth: 0.00004, detailDepth: 0.0006, amount: '(1.0 - cavityMask)' })}`)
-      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularColor *= mix(isEye ? 1.0 : 0.7, 0.1, cavityMask);')
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularColor *= mix(isEye ? 1.0 : 0.7, 0.1, cavityMask);\n if (isEye) { float hidden = eyeShade * eyeShade; material.specularColor *= hidden; material.specularF90 *= hidden; } // the lids hide the room from the eye')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${skinScatter('isEye ? 0.0 : 1.0')}`);
   };
 }
@@ -522,8 +531,18 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
   if (follow.missing.length) throw new Error(`The body is missing bones: ${follow.missing.join(', ')}`);
 
   const eyes = { eyePhoto: { value: null }, eyeGain: { value: new THREE.Vector3(1, 1, 1) }, eyesOn: { value: 0 }, shut: { value: 0 }, blink: { value: 0 },
-    underY: { value: FACE_POINTS.left_eye[1] - 0.8 * 2 * FACE_POINTS.left_eye[0] }, mouthOn: { value: 0 }, mouthOpen: { value: 0 }, mouthWide: { value: 1 }, mouthTilt: { value: 0 }, mouthBend: { value: 0 }, mouthM: { value: new THREE.Vector2() }, mouthW: { value: 0.3 }, uvToPx: { value: new THREE.Vector3() }, uvToPy: { value: new THREE.Vector3() }, uvOff: { value: new THREE.Vector2() }, uvAcross: { value: new THREE.Vector2() }, lips: { value: new THREE.Vector2(0.16, 0.2) } };
+    underY: { value: FACE_POINTS.left_eye[1] - 0.8 * 2 * FACE_POINTS.left_eye[0] }, mouthOn: { value: 0 }, mouthOpen: { value: 0 }, mouthWide: { value: 1 }, mouthTilt: { value: 0 }, mouthBend: { value: 0 }, mouthM: { value: new THREE.Vector2() }, mouthW: { value: 0.3 }, uvToPx: { value: new THREE.Vector3() }, uvToPy: { value: new THREE.Vector3() }, uvOff: { value: new THREE.Vector2() }, uvAcross: { value: new THREE.Vector2() }, lips: { value: new THREE.Vector2(0.16, 0.2) },
+    irisR: { value: new THREE.Vector2() }, irisL: { value: new THREE.Vector2() }, irisUnit: { value: 0 }, eyeCentreR: { value: new THREE.Vector3() }, eyeCentreL: { value: new THREE.Vector3() }, eyeRadius: { value: 0 } };
   const shippedHead = head.geometry.attributes.position.array.slice();
+  { // where the eyeballs are (their bones, in the head's own space) and how big, for the lids' shade in the shader
+    model.updateMatrixWorld(true);
+    for (const [bone, key] of [['Bip01_REye', 'eyeCentreR'], ['Bip01_LEye', 'eyeCentreL']]) {
+      const b = model.getObjectByName(bone);
+      if (b) eyes[key].value.copy(head.worldToLocal(b.getWorldPosition(new THREE.Vector3())));
+    }
+    const radii = [eyes.eyeCentreR.value, eyes.eyeCentreL.value].map((c) => eyeballRadius(shippedHead, head.geometry.attributes.uv.array, c.toArray()));
+    eyes.eyeRadius.value = Math.min(...radii) > 0 ? (radii[0] + radii[1]) / 2 : 0;
+  }
   addShapeMorphs(head, THREE);
   addShapeMorphs(hair, THREE, ['shape_width']);
   addFitMorph(head, THREE); addFitMorph(hair, THREE); // the measured outline of the face (headFit.js); empty until setPhotoFace gets one
@@ -741,10 +760,12 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
           }
           painter.aim({ ...fitOutline(warp, outline, { between: EYES_BETWEEN, y: EYE_Y }, landmarks, photoHair ? (curveOf('photo')[0][0] - EYE_Y) / EYES_BETWEEN : undefined), eyeCentres: [landmarks.right_eye, landmarks.left_eye] });
           mouthFromPhoto(landmarks, lips, placed);
+          eyes.irisR.value.set(...landmarks.right_eye); eyes.irisL.value.set(...landmarks.left_eye); // the irises, for the eye shading
+          eyes.irisUnit.value = Math.hypot(landmarks.left_eye[0] - landmarks.right_eye[0], landmarks.left_eye[1] - landmarks.right_eye[1]);
         }
       } catch { photo = points = fit = null; } // unusable landmarks: stay with the shipped face
     }
-    if (!points) { reshape(position.array, shippedHead, null); eyes.mouthOn.value = 0; }
+    if (!points) { reshape(position.array, shippedHead, null); eyes.mouthOn.value = 0; eyes.irisUnit.value = 0; }
     const ears = points && planEars(opts.ears);
     setFit(head, fit, shippedHead, ears); setFit(hair, fit, shippedHair);
     position.needsUpdate = true;
@@ -759,11 +780,14 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
   // the eyeballs turn on their own bones; the axes are the head's, worked out once from the rest pose
   const balls = ['Bip01_LEye', 'Bip01_REye'].map((n) => model.getObjectByName(n)).filter(Boolean).map((b) => {
     const parent = b.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(model.getWorldQuaternion(new THREE.Quaternion()));
-    return { b, rest: b.quaternion.clone(), up: new THREE.Vector3(0, 1, 0).applyQuaternion(parent), across: new THREE.Vector3(1, 0, 0).applyQuaternion(parent) };
+    return { b, side: b.name === 'Bip01_LEye' ? 1 : -1, rest: b.quaternion.clone(), up: new THREE.Vector3(0, 1, 0).applyQuaternion(parent), across: new THREE.Vector3(1, 0, 0).applyQuaternion(parent) };
   });
   const yawQ = new THREE.Quaternion(), pitchQ = new THREE.Quaternion();
-  function look([yaw, pitch]) {
-    for (const { b, rest, up, across } of balls) b.quaternion.copy(yawQ.setFromAxisAngle(up, yaw)).multiply(pitchQ.setFromAxisAngle(across, pitch)).multiply(rest);
+  function look(gaze) { // both eyes turn in a little towards the viewer (eyes.js)
+    for (const { b, side, rest, up, across } of balls) {
+      const [yaw, pitch] = eyeAngles(gaze, side);
+      b.quaternion.copy(yawQ.setFromAxisAngle(up, yaw)).multiply(pitchQ.setFromAxisAngle(across, pitch)).multiply(rest);
+    }
   }
 
   const shapes = [head, hair].filter((m) => m.morphTargetDictionary);
@@ -777,6 +801,8 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
     if (drawn) { w.jawOpen *= 0.1; w.mouthPucker = w.mouthFunnel = w.mouthStretchLeft = w.mouthStretchRight = 0; }
     eyes.shut.value = ramp(0.1, 0.5, w.eyeBlinkLeft);
     eyes.blink.value = w.eyeBlinkLeft;
+    const lowered = lidFollow(e.gaze?.[1] ?? 0); // the upper lids follow the eyes down (the shape only: the plain closed lids stay away)
+    w.eyeBlinkLeft = Math.min(1, w.eyeBlinkLeft + lowered); w.eyeBlinkRight = Math.min(1, w.eyeBlinkRight + lowered);
     for (const m of shapes) for (const n in w) if (n in m.morphTargetDictionary) m.morphTargetInfluences[m.morphTargetDictionary[n]] = w[n];
     look(e.gaze ?? [0, 0]);
   }
