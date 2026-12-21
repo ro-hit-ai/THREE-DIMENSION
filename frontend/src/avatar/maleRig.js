@@ -29,7 +29,7 @@ import { fitAffineRobust, invertAffine, measureLips, placeLips } from './mouthMa
 import { tintHex, validGains } from './colourCast.js';
 import { buildHair, buildScalp, curveOf, hairHigher, hairTint, capGrow, scalpDarkness, fuzzOf, fuzzOnly, setPhotoStyle, PROCEDURAL_STYLES } from './hairStyles.js';
 import { BEARD_GLSL, HAIR_BLEND, buildFuzz } from './hairFuzz.js';
-import { HAIR_LIGHT, RELIEF_GLSL, SKIN_OIL_GLSL, reliefFragment, skinScatter } from './surface.js';
+import { HAIR_LIGHT, RELIEF_GLSL, SKIN_DETAIL_GLSL, SKIN_LIGHT_GLSL, SKIN_OIL_GLSL, reliefFragment, skinScatter } from './surface.js';
 import { LANDMARK_NAMES, thinPlateWarp } from './warp.js';
 
 export const MODEL_URL = '/models/male08/';
@@ -473,7 +473,7 @@ function addEyes(material, painter, eyes) {
   material.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, eyes, { closedMap: { value: painter.closed } });
     s.vertexShader = `attribute vec2 photoUv; varying vec2 vPhotoUv; varying float vUnder, vLocalY; uniform vec3 eyeCentreR, eyeCentreL; uniform float eyeRadius; varying vec3 vEyeP, vEyeX, vEyeY, vEyeZ, vHeadP;\n${s.vertexShader}`.replace('#include <skinnormal_vertex>', '#include <skinnormal_vertex>\n mat3 eyeTurn = normalMatrix;\n #ifdef USE_SKINNING\n eyeTurn = normalMatrix * mat3(skinMatrix);\n #endif\n vEyeX = eyeTurn[0]; vEyeY = eyeTurn[1]; vEyeZ = eyeTurn[2]; // the axes of the rest pose, as they lie now').replace('#include <uv_vertex>', '#include <uv_vertex>\n vPhotoUv = photoUv;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vUnder = -objectNormal.y; vLocalY = transformed.y; vHeadP = position;\n vEyeP = (position - (position.x > 0.0 ? eyeCentreL : eyeCentreR)) / max(eyeRadius, 1e-4); // on the eyeball, in its radii (rest pose: it turns with the eye)');
-    s.fragmentShader = `uniform sampler2D closedMap, eyePhoto; uniform vec3 eyeGain, uvToPx, uvToPy; uniform vec2 mouthM, uvOff, uvAcross, lips; uniform float eyesOn, shut, blink, mouthOn, mouthOpen, mouthW, mouthWide, mouthTilt, mouthBend; varying vec2 vPhotoUv; varying float vUnder, vLocalY; uniform float underY; bool isEye = false;\n uniform vec2 irisR, irisL; uniform float irisUnit, irisSize, eyeRadius; varying vec3 vEyeP, vEyeX, vEyeY, vEyeZ, vHeadP; vec2 irisFrom = vec2(9.0); float eyeShade = 1.0, irisAt = 2.0, oil = 0.0;\n${RELIEF_GLSL}\n${EYE_GLSL}\n${SKIN_OIL_GLSL}\n${s.fragmentShader}`.replace('#include <map_fragment>', `${MOUTH_GLSL}
+    s.fragmentShader = `uniform sampler2D closedMap, eyePhoto; uniform vec3 eyeGain, uvToPx, uvToPy; uniform vec2 mouthM, uvOff, uvAcross, lips; uniform float eyesOn, shut, blink, mouthOn, mouthOpen, mouthW, mouthWide, mouthTilt, mouthBend; varying vec2 vPhotoUv; varying float vUnder, vLocalY; uniform float underY; bool isEye = false;\n uniform vec2 irisR, irisL; uniform float irisUnit, irisSize, eyeRadius; varying vec3 vEyeP, vEyeX, vEyeY, vEyeZ, vHeadP; vec2 irisFrom = vec2(9.0); float eyeShade = 1.0, irisAt = 2.0, oil = 0.0;\n vec3 skinFlatN = vec3(0.0); float skinSoft = 0.0;\n${RELIEF_GLSL}\n${EYE_GLSL}\n${SKIN_OIL_GLSL}\n${SKIN_DETAIL_GLSL}\n${s.fragmentShader}`.replace('#include <map_fragment>', `${MOUTH_GLSL}
       isEye = vMapUv.x > 0.19 && vMapUv.x < 0.36 && vMapUv.y < 0.17;
       vec2 eyeDx = dFdx(vPhotoUv), eyeDy = dFdy(vPhotoUv); // before any branch: inside one they are undefined
       if (eyesOn > 0.5) {
@@ -510,9 +510,21 @@ function addEyes(material, painter, eyes) {
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
       if (isEye) roughnessFactor = eyesOn > 0.5 ? 0.2 : 0.08; // wet; with the cornea's bulge (photo eyes) any smoother and the lamp shows as a hard-edged square
       else roughnessFactor = clamp(roughnessFactor + 0.12 * (reliefNoise(vMapUv * 90.0) - 0.5) - 0.5 * reliefDetail(map, vMapUv), 0.3, 1.0); // skin is not evenly oily\n      if (!isEye) { oil = skinOil(vHeadP); roughnessFactor = mix(roughnessFactor, 0.3, 0.65 * oil); } // forehead, nose and chin are oilier: smoother, they shine`)
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      .replace('#include <normal_fragment_maps>', `float skinPx = max(length(dFdx(vHeadP)), length(dFdy(vHeadP))); // metres per pixel on the skin, before any branch
+      #include <normal_fragment_maps>
       if (isEye && eyeRadius > 0.0) normal = normalize(mat3(normalize(vEyeX), normalize(vEyeY), normalize(vEyeZ)) * eyeCornea(vEyeP, irisFrom));
-      if (!isEye) ${reliefFragment({ map: 'map', uv: 'vMapUv', pores: 520, poreDepth: 0.00004, detailDepth: 0.0006, amount: '(1.0 - cavityMask)' })}`)
+      if (!isEye) {
+        ${reliefFragment({ map: 'map', uv: 'vMapUv', pores: 520, poreDepth: 0, detailDepth: 0.0006, amount: '(1.0 - cavityMask)' })}
+        // pores, fine lines and lip lines (surface.js): their slope is in the head's own space, the rest axes as they lie now take it to the view
+        float skinK = 1.0 - cavityMask;
+        vec3 skinSlope = mat3(vEyeX, vEyeY, vEyeZ) * skinDetail(vHeadP, skinPx) * skinK;
+        skinFlatN = normal; skinSoft = skinK;
+        normal = normalize(normal - (skinSlope - normal * dot(skinSlope, normal)));
+        // the inside of a pore or a line is in its own shade and rougher; tiny ones that cannot be seen still take some shine off
+        diffuseColor.rgb *= mix(vec3(1.0), skinBlotch(vHeadP), skinK) * (1.0 - skinK * (0.2 * skinPit + 0.07 * skinLine) * vec3(1.0, 1.08, 1.1));
+        roughnessFactor = clamp(roughnessFactor + skinK * (0.12 * skinPit + 0.08 * skinLine + 0.04 * skinBlur), 0.25, 1.0);
+      }`)
+      .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${SKIN_LIGHT_GLSL}`)
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularColor *= mix(isEye ? 1.0 : 0.7, 0.1, cavityMask);\n material.specularColor *= 1.0 - 0.8 * rim; material.specularF90 *= 1.0 - 0.8 * rim;\n material.specularColor *= 1.0 + 0.5 * oil;')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
       if (isEye) { // the lids hide the room from the eye
@@ -524,25 +536,33 @@ ${skinScatter('isEye ? 0.0 : 1.0')}`);
   };
 }
 
-/** Ribbons of hair: each one is drawn as a tuft of fine hairs with gaps between them and uneven tips, lit as hair. */
+/**
+ * Ribbons of hair: each one is drawn as the fine hairs it stands for (\`hairs\` across it, from its width in metres), with gaps between them, uneven
+ * tips, each hair a little lighter or darker than the next and gently curved by itself. Where single hairs would be thinner than about two
+ * pixels, neighbours are drawn together as one, so the hair always shows lines along the strands and never shimmers.
+ */
 function strandMaterial() {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide, ...HAIR_BLEND });
   m.onBeforeCompile = (s) => {
-    s.vertexShader = `attribute vec3 along, card; attribute float silver; varying vec3 vHairAlong, vCard; varying float vSilver;\n${s.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\n vHairAlong = normalMatrix * along; vCard = card; vSilver = silver;');
-    s.fragmentShader = `varying vec3 vHairAlong, vCard; varying float vSilver; float hairRandom = 0.5, hairOpen = 1.0;\n${RELIEF_GLSL}\n${s.fragmentShader}`
+    s.vertexShader = `attribute vec3 along, card; attribute float silver, hairs; varying vec3 vHairAlong, vCard; varying float vSilver, vHairs;\n${s.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\n vHairAlong = normalMatrix * along; vCard = card; vSilver = silver; vHairs = hairs;');
+    s.fragmentShader = `varying vec3 vHairAlong, vCard; varying float vSilver, vHairs; float hairRandom = 0.5, hairOpen = 1.0, hairGlint = 1.0;\n${RELIEF_GLSL}\n${s.fragmentShader}`
       .replace('#include <map_fragment>', `
-        float lane = vCard.x * 7.0, hairNo = floor(lane);
+        float across = vCard.x * vHairs, perPx = fwidth(across); // hairs across the ribbon, and how many of them one pixel holds
+        float group = min(exp2(ceil(max(0.0, log2(perPx * 1.8)))), max(1.0, exp2(floor(log2(max(vHairs, 1.0)))))); // hairs drawn as one line, so a line is about two pixels wide
+        float bend = 0.16 * smoothstep(1.5, 3.0, vHairs) * sin(vCard.y * 7.0 + vCard.x * 23.0 + vCard.z * 50.0) / sqrt(group); // a single hair is not straight
+        float lane = across / group + bend, hairNo = floor(lane) * group, alone = inversesqrt(group);
         float r1 = reliefHash(vec2(hairNo + 3.0, vCard.z * 971.0)), r2 = reliefHash(vec2(hairNo + 17.0, vCard.z * 577.0));
         hairRandom = r1;
-        float near = 1.0 - smoothstep(0.35, 0.9, fwidth(lane)); // far away single hairs are smaller than a pixel: show the tuft
         float rim = 1.0 - abs(vCard.x - 0.5) * 2.0;
         float tip = 1.0 - smoothstep(-0.12, 0.0, vCard.y - (0.45 + 0.35 * r2 + 0.25 * rim));
         float hairShape = 1.0 - smoothstep(0.38, 0.56, abs(fract(lane) - 0.5) + 0.12 * vCard.y);
-        diffuseColor.a = mix(1.0, clamp((hairShape - 0.5) / max(fwidth(hairShape), 0.05) + 0.5, 0.0, 1.0), near) * tip; // sharp edges: ribbons on top of each other cover the same samples, so half-covered ones would let the background through
+        diffuseColor.a = clamp((hairShape - 0.5) / max(fwidth(hairShape), 0.05) + 0.5, 0.0, 1.0) * tip; // sharp edges: ribbons on top of each other cover the same samples, so half-covered ones would let the background through
         if (diffuseColor.a < 0.05) discard;
         hairOpen = smoothstep(0.0, 0.35, vCard.y);
-        diffuseColor.rgb *= mix(1.0, 0.65 + 0.7 * r1, near) * mix(0.6, 1.1, hairOpen);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.15, 0.14) * (0.6 + 0.7 * r1) * mix(0.6, 1.0, hairOpen), mix(vSilver, step(r2, vSilver), near)); // that share of the hairs is grey: single ones between the dark`)
+        diffuseColor.rgb *= (1.0 + (r1 - 0.5) * 0.7 * alone) * mix(0.7, 1.06, hairOpen); // the root is in the shade of the hair above it, but a strong step from root to tip shows every ribbon as a scale
+        // the shine of a hair is broken along it: kinks and twists turn it away from the light here and there
+        hairGlint = mix(1.0, 0.3 + 1.4 * smoothstep(0.25, 0.85, reliefNoise(vec2(hairNo * 1.7 + vCard.z * 313.0, vCard.y * (6.0 + 6.0 * r2)))), alone);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.15, 0.14) * (0.6 + 0.7 * r1) * mix(0.6, 1.0, hairOpen), mix(vSilver, step(r2, vSilver), alone)); // that share of the hairs is grey: single ones between the dark`)
       // ribbons seen from behind keep the normal of the head's curve
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal *= faceDirection; nonPerturbedNormal = normal;')
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularColor *= 0.15; material.specularF90 = 0.1;')
@@ -636,6 +656,7 @@ export function buildMaleRig({ model, textures, faceModel = null }, { renderer =
     g.setAttribute('along', new THREE.BufferAttribute(h.along, 3));
     g.setAttribute('card', new THREE.BufferAttribute(h.card, 3));
     g.setAttribute('silver', new THREE.BufferAttribute(h.silver, 1));
+    g.setAttribute('hairs', new THREE.BufferAttribute(h.hairs, 1));
     const cg = new THREE.BufferGeometry();
     cg.setAttribute('position', new THREE.BufferAttribute(cap.positions, 3));
     cg.setIndex(new THREE.BufferAttribute(cap.indices, 1));
