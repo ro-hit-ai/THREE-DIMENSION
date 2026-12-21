@@ -95,6 +95,26 @@
           <p id="side-status" role="status" aria-live="polite"></p>
         </div>
       </div>
+      <details id="head-panel">
+        <summary>3D head from a video (beta)</summary>
+        <p class="hint">A head that looks like a real person and turns all the way round, built from a short video of you turning your head.
+          Film 20 to 40 s: start facing the camera, turn slowly to one shoulder, then the other, and back; keep the mouth relaxed and the light even.
+          The video is checked here. The head is then built on a computer with an NVIDIA graphics card (free in Google Colab, see docs/HEAD_3D.md),
+          and you add the file it makes. For personal use only.</p>
+        <label class="consent">
+          <input id="head-consent" type="checkbox" />
+          <span>This is me, or I have the person's permission. I agree the video and the head are stored on this computer.</span>
+        </label>
+        <label class="file-row">Video of the head turning <input id="head-video" type="file" accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.m4v,.webm,.mkv" /></label>
+        <input id="head-file" type="file" accept=".gshead" hidden />
+        <div class="row">
+          <button id="head-import" type="button">Add a head file (.gshead)</button>
+          <button id="head-back" type="button" hidden>Back to the body</button>
+        </div>
+        <p id="head-status" role="status" aria-live="polite"></p>
+        <ul id="head-checks" class="check-list"></ul>
+        <ul id="head-list"></ul>
+      </details>
     </aside>
 
     <aside id="speech-panel" aria-label="Speech" data-collapsed="false">

@@ -38,3 +38,15 @@ export async function fetchBlob(url) {
   if (!res.ok) throw new Error('the finished video could not be fetched');
   return res.blob();
 }
+// ---- photo-real 3D heads (docs/HEAD_3D.md) ----
+export const listHeads = () => call('/api/heads');
+const fileForm = (file, consent = true) => {
+  const form = new FormData();
+  if (consent) form.append('consent', 'true'); // only called with the consent box ticked
+  form.append('file', file);
+  return form;
+};
+export const uploadHeadVideo = (file) => call('/api/heads', { method: 'POST', body: fileForm(file) });
+export const importHead = (file) => call('/api/heads/import', { method: 'POST', body: fileForm(file) });
+export const putHeadModel = (id, file) => call(`/api/heads/${id}/model`, { method: 'PUT', body: fileForm(file, false) });
+export const deleteHead = (id) => call(`/api/heads/${id}`, { method: 'DELETE' });
