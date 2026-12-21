@@ -198,7 +198,7 @@ export function checkFit(fit, o = FIT) {
 /** Identity weights as used on the head: clamped, so a stray fit cannot make a monster. */
 export const usedWeights = (fit, o = FIT) => Float64Array.from(fit.id, (v) => Math.max(-o.maxWeight, Math.min(o.maxWeight, v)));
 
-const HEAD = { eyeRigid: [0.02, 0.042], chinNeck: [1.49, 1.55], sideNeck: [1.53, 1.58], front: [-0.05, 0.03], backNeck: [1.53, 1.6] };
+const HEAD = { eyeRigid: [0.02, 0.042], chinNeck: [1.49, 1.55], sideNeck: [1.565, 1.605], front: [-0.05, 0.03], backNeck: [1.53, 1.6] };
 /**
  * How much of the model's change a point takes, per axis. A front photo shows the face; the back of the head and of the neck it does not
  * show, and there the model only guesses (and its guesses there are large: a whole neck tipped back). So behind the ears the head only
