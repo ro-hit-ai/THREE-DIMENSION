@@ -2,21 +2,33 @@ import { smoothstep } from './ease.js';
 
 const TAU = Math.PI * 2;
 
+/**
+ * A breath, 0 (out) .. 1 (in), period 4.2 s: the chest fills in about 40% of the cycle, empties more slowly, and rests a moment before the
+ * next breath. A plain sine reads as a machine.
+ */
+export function breath(time, period = 4.2) {
+  const t = ((time / period) % 1 + 1) % 1;
+  if (t < 0.4) { const x = t / 0.4; return x * x * (3 - 2 * x); }
+  if (t < 0.9) { const x = (t - 0.4) / 0.5; return 1 - x * x * (3 - 2 * x); }
+  return 0;
+}
+/** Slow wander that never repeats exactly: three sines at unrelated speeds, -1..1. */
+export const wander = (time, seed = 0) => (Math.sin(0.53 * time + seed) * 0.5 + Math.sin(0.31 * time + 1.7 * seed + 1.3) * 0.33 + Math.sin(0.87 * time + 2.9 * seed + 0.4) * 0.17);
+
 /** Always-on layer: breathing and a slight sway. */
 export function idle(time, ctx) {
   const m = ctx.reduced ? 0.25 : 1;
   const sway = ctx.reduced ? 0 : 1;
-  const breath = Math.sin((TAU * time) / 4.2);
-  const slow = Math.sin((TAU * time) / 7.3);
-  const drift = Math.sin((TAU * time) / 11.1);
+  const b = breath(time) * 2 - 1; // -1 out .. 1 in
+  const slow = wander(time, 0), drift = wander(time, 2.1), tilt = wander(time, 4.7);
   return {
     rot: {
       hips: [0, 0, 0.012 * slow * sway],
-      spine: [0.018 * breath * m, 0, -0.01 * slow * sway],
-      neck: [-0.008 * breath * m, 0.03 * drift * sway, 0],
-      head: [-0.01 * breath * m, 0.04 * drift * sway, 0],
-      shoulder_l: [0, 0, 0.012 * breath * m],
-      shoulder_r: [0, 0, -0.012 * breath * m],
+      spine: [0.018 * b * m, 0, -0.01 * slow * sway],
+      neck: [-0.008 * b * m, 0.03 * drift * sway, 0.008 * tilt * sway],
+      head: [-0.01 * b * m + 0.012 * wander(time, 6.3) * sway, 0.04 * drift * sway, 0.018 * tilt * sway], // a slight nod and tilt now and then, as a head at rest is never still
+      shoulder_l: [0, 0, 0.014 * b * m],
+      shoulder_r: [0, 0, -0.014 * b * m],
       elbow_l: [-0.1, 0, 0],
       elbow_r: [-0.1, 0, 0],
     },

@@ -17,20 +17,30 @@ await page.waitForFunction(() => window.bodyTest, null, { timeout: 120000 });
 await page.addStyleTag({ content: '#fps, aside { display: none !important; } body { grid-template-columns: 1fr !important; }' });
 await page.evaluate(() => { window.bodyTest.pause(); window.bodyTest.avatar.setReducedMotion(true); window.dispatchEvent(new Event('resize')); });
 
-const FACES = { shipped: null, test: { hard: false }, hard: { hard: true } };
-const VIEWS = { front: 'Face front', three: 'Face three-quarter', side: 'Face side', body: 'Front' };
+// what hair.py reads from a photo of dark hair combed back with grey in it (the sample in test/hair.test.js; numbers only, no photo)
+const COMBED = { line: [1.11, 1.15, 1.13, 0.98], outline: [1.15, 1.19, 1.2, null, 1.1, 1.22, 1.19], volume: 1, side: 1.15, low: 0.18, soft: 0.1, color: [21, 3.6, 5.7], light: 18.6, comb: [72, -37, -40, 12, null], contrast: 6.4 };
+const FACES = { shipped: null, combed: { hair: COMBED }, test: { hard: false }, hard: { hard: true } };
+const VIEWS = { front: 'Face front', three: 'Face three-quarter', side: 'Face side', body: 'Front', close: [0, 0.3], 'close-three': [35, 0.3], back: [150, 0.45] };
 for (const [face, opts] of Object.entries(FACES)) {
   await page.evaluate((o) => {
-    document.getElementById('face').checked = !!o;
+    document.getElementById('face').checked = !!o && !o.hair;
     document.getElementById('hard').checked = !!o?.hard;
-    window.bodyTest.look();
+    const t = window.bodyTest;
+    t.rig.setPhotoHair?.(o?.hair ?? null);
+    t.look();
+    if (o?.hair) t.rig.applySpec({ skin_tone: document.getElementById('skin').value, hair_style: 'photo', hair_color: '#2b211c' });
   }, opts);
   for (const [name, view] of Object.entries(VIEWS)) {
-    if (name === 'body' && face !== 'shipped') continue;
+    if (['body', 'back', 'close-three'].includes(name) && !['shipped', 'combed'].includes(face)) continue;
+    if (face === 'combed' && ['close', 'body'].includes(name)) continue;
     for (const side of name === 'side' ? [1, -1] : [1]) {
       await page.evaluate(([v, s]) => {
-        const t = window.bodyTest, [az, close] = t.VIEWS[v];
-        t.setView([az * s, close]);
+        const t = window.bodyTest;
+        if (Array.isArray(v)) { // a closer look: [azimuth in degrees, distance in metres] around the middle of the face
+          const [az, d] = v, a = az * s * Math.PI / 180, c = t.stage.camera, o = t.stage.controls;
+          c.near = 0.01; c.updateProjectionMatrix();
+          o.target.set(0, 1.665, 0.06); c.position.set(d * Math.sin(a), 1.675, 0.06 + d * Math.cos(a)); o.update();
+        } else { const [az, close] = t.VIEWS[v]; t.setView([az * s, close]); }
         for (let i = 0; i < 6; i++) t.step(1 / 30);
         t.draw();
       }, [view, side]);

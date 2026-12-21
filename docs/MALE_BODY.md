@@ -98,6 +98,16 @@ Only the eye points change. Nose and mouth points stay as detected. Tests cover 
 
 Checked by tests: the numbers above, the direction of the eyes' turn on the shipped model, the lids following the gaze, the blink timing. Looked at in Chrome (Intel graphics) against the version before: one real photo and one drawn face, front, 35 degrees to both sides, from above, glances, half-closed and closed; brown eyes only. Drawing time did not change (26 ms for a 1800x700 close-up). **Not checked:** light eyes, glasses, a photo with the iris half hidden, and the blink as it moves (only still pictures of it).
 
+## Skin, light, hair and movement (render round on GitHub)
+
+- **Oily skin:** the middle of the forehead, the ridge and tip of the nose and a little of the chin are smoother (roughness down to 0.3) and shine a little more (`SKIN_OIL_GLSL` in `surface.js`, in the head's own space). Light through the ears was tried and dropped: without the head's own shadow it lit the far ear orange.
+- **Studio light:** the key softbox and the key light stand about 55 degrees to the side and 50 up, the fill is weaker (about 1 to 3) and the room itself dimmer, so the face has a light and a shadow side (`studio.js`). The key light's shadow normal bias is 0.005 (it was 0.02, which stopped nose and brows from casting shadows on the face). The overall brightness the app was tuned to has moved a little: check the skin match on a real photo.
+- **Loose hairs:** combed-back photo hair gets about 320 single loose hairs that leave their lock in a slow arc up to 1.5 cm out (`addFlyaways` in `hairStyles.js`), never over the face, the ears or down the neck.
+- **At rest:** breathing fills in 40% of a 4.2 s breath and empties more slowly with a pause; sway, nod and a slight head tilt wander without repeating (`breath`, `wander` in `gestures.js`). The eyes move between the viewer's two eyes (about 1.2 degrees) and now and then to the mouth (`faceAnim.js`).
+- **Talking:** the mouth corners carry a trace of uneven smile that comes and goes (shipped face only; with the photo face the mouth is drawn in the texture and the smile shape would bend the photo).
+
+**Render check:** `.github/workflows/render.yml` renders the body test page in headless Chrome on every push to `eyes-realism` (shipped face, combed-back photo hair, the two drawn test faces; front, three-quarter, both profiles, back and close-ups) and puts the pictures on the `render-shots` branch. Drawn test faces only: the repository is public. The movements were checked by tests only; stills do not show them.
+
 ## What is not perfect
 
 - Face width, jaw width and eye spacing are measured from the photo; mouth and nose height and mouth width follow the landmarks. Chin shape and nose width cannot be measured from five landmarks (manual sliders only). Eye openings and ears stay the model's.

@@ -67,3 +67,17 @@ export const HAIR_LIGHT = /* glsl */`
     }
   }
   #endif`;
+
+/**
+ * Where skin is oily, in the head's own space (metres, rest pose; the shipped head): the middle of the forehead, the ridge and tip of
+ * the nose, and a little on the chin. Oily skin is smoother and shines more. 0..1. \`p\` = the head's rest position.
+ */
+export const SKIN_OIL_GLSL = /* glsl */`
+  float skinOil(vec3 p) {
+    float x = abs(p.x);
+    float front = smoothstep(0.05, 0.08, p.z);
+    float forehead = (1.0 - smoothstep(0.025, 0.05, x)) * smoothstep(1.70, 1.715, p.y) * (1.0 - smoothstep(1.75, 1.77, p.y));
+    float nose = (1.0 - smoothstep(0.008, 0.02, x)) * smoothstep(1.635, 1.645, p.y) * (1.0 - smoothstep(1.69, 1.705, p.y)) * smoothstep(0.11, 0.13, p.z);
+    float chin = (1.0 - smoothstep(0.015, 0.03, x)) * smoothstep(1.57, 1.58, p.y) * (1.0 - smoothstep(1.595, 1.605, p.y)) * smoothstep(0.08, 0.1, p.z);
+    return clamp(forehead + nose + 0.6 * chin, 0.0, 1.0) * front;
+  }`;

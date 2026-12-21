@@ -54,7 +54,7 @@ const GAZE_LIMIT = [0.1, 0.07]; // radians, sideways and up/down: more would sho
  * jump, and make tiny jumps in between. Returns [yaw, pitch] of the eyes against the head, in radians; `head` = the head's own [yaw, pitch].
  */
 export function createGaze({ rng = Math.random } = {}) {
-  let wait = 1 + rng(), away = false, aim = [0, 0], now = [0, 0], jumped = false;
+  let wait = 1 + rng(), away = false, aim = [0, 0], now = [0, 0], jumped = false, side = 1;
   const limit = (v, i) => Math.max(-GAZE_LIMIT[i], Math.min(GAZE_LIMIT[i], v));
   return {
     update(dt, head = [0, 0], reduced = false) {
@@ -63,8 +63,12 @@ export function createGaze({ rng = Math.random } = {}) {
       if (wait <= 0) {
         away = !away && rng() < 0.3;
         jumped = away && !reduced;
-        aim = away ? [(rng() < 0.5 ? -1 : 1) * (0.04 + 0.05 * rng()), -0.02 + 0.05 * rng()] : [(rng() - 0.5) * 0.02, (rng() - 0.5) * 0.014];
-        wait = away ? 0.4 + 0.7 * rng() : 0.7 + 2.2 * rng();
+        // holding the viewer, the eyes move between the viewer's two eyes (about 1.2 degrees apart at 1.5 m) and now and then down to the mouth
+        const mouth = !away && rng() < 0.15;
+        side = -side;
+        aim = away ? [(rng() < 0.5 ? -1 : 1) * (0.04 + 0.05 * rng()), -0.02 + 0.05 * rng()]
+          : mouth ? [(rng() - 0.5) * 0.008, 0.03 + 0.01 * rng()] : [side * 0.011 + (rng() - 0.5) * 0.006, (rng() - 0.5) * 0.008];
+        wait = away ? 0.4 + 0.7 * rng() : mouth ? 0.3 + 0.3 * rng() : 0.6 + 1.6 * rng();
       }
       const k = 1 - Math.exp(-dt / 0.018); // a jump takes about 50 ms
       const want = reduced ? [0, 0] : aim;

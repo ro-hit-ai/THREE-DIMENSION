@@ -25,15 +25,18 @@ export function useSoftHighlights(renderer) {
 export function studioEnvironment(renderer) {
   const room = new THREE.Scene();
   const glow = (v, tint = 0xffffff) => new THREE.MeshBasicMaterial({ color: new THREE.Color(tint).multiplyScalar(v), side: THREE.DoubleSide });
-  room.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), glow(0.55, 0xf4f6fa)));
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(9.5, 32), glow(0.42, 0xf6f1ec));
+  room.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), glow(0.3, 0xf4f6fa)));
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(9.5, 32), glow(0.32, 0xf6f1ec));
   floor.rotation.x = -Math.PI / 2; floor.position.y = -2; room.add(floor);
   const lamp = (w, h, pos, v, tint) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), glow(v, tint));
     m.position.set(...pos); m.lookAt(0, 0, 0); room.add(m);
   };
-  lamp(3.6, 3.6, [3.6, 3.4, 5], 6.5, 0xfff9f3);
-  lamp(3, 4, [-5.5, 1.5, 3.5], 2.2, 0xf1f5ff);
+  // The room itself is dimmer, so the lamps shape the face rather than light from everywhere evening it out.
+  // the key softbox stands well to the side and above, the fill on the other side is weaker (about 1 to 3), so the face has shape:
+  // a soft shadow beside the nose, under the brows and under the chin. Straight from the front the light was even and the face flat.
+  lamp(3.6, 3.6, [5.2, 3.8, 2.6], 6.5, 0xfff9f3);
+  lamp(3, 4, [-5.5, 1.5, 3.5], 1.2, 0xf1f5ff);
   lamp(1.4, 5, [-4, 2.5, -5], 6, 0xf4f8ff);
   lamp(1.4, 5, [4.5, 2.5, -4.5], 4, 0xffffff);
   const pmrem = new THREE.PMREMGenerator(renderer), env = pmrem.fromScene(room, 0.02, 0.1, 40).texture;
@@ -44,13 +47,13 @@ export function studioEnvironment(renderer) {
 
 export function addStudioLights(scene) {
   scene.add(new THREE.HemisphereLight(0xffffff, 0xc4bfb9, 0.2));
-  const key = new THREE.DirectionalLight(0xfff7f0, 1.3);
-  key.position.set(2.4, 4.2, 4);
+  const key = new THREE.DirectionalLight(0xfff7f0, 2.0);
+  key.position.set(3.4, 4.6, 2.4); // from the same side as the key softbox: about 55 degrees round and 50 up
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
   key.shadow.radius = 6;
   key.shadow.bias = -0.0005;
-  key.shadow.normalBias = 0.02;
+  key.shadow.normalBias = 0.005; // 0.02 (2 cm) moved the shadow test so far out that nose and brows cast no shadow on the face
   Object.assign(key.shadow.camera, { left: -1.6, right: 1.6, top: 2, bottom: -2, near: 0.5, far: 14 }); // just the avatar: finer shadows on the face
   scene.add(key, key.target);
   key.target.position.set(0, 1, 0);
