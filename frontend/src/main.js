@@ -269,7 +269,7 @@ function showHead(head, id) {
 }
 initHeadPanel(document.getElementById('head-panel'), {
   onShow: showHead,
-  onHide() { showKind(wanted); setFaceView(false); },
+  onHide() { headId = null; showKind(wanted); setFaceView(false); }, // the body may take a moment to load: the panel already counts the head as gone
   showing: () => (avatar.kind === 'head3d' ? headId : null),
 });
 
