@@ -36,7 +36,7 @@ test('every ribbon of hair says how many hairs it stands for: from its width, fe
     const h = buildHair(s), points = h.positions.length / 3;
     assert.equal(h.hairs.length, points, s);
     assert.ok(h.hairs.every((v) => Number.isFinite(v) && v >= 1 - 1e-6), `${s}: at least one hair`);
-    const most = Math.max(...h.hairs);
+    const most = h.hairs.reduce((a, v) => Math.max(a, v), 0);
     assert.ok(most > 5 && most < 0.02 / HAIR_GAP, `${s}: ${most.toFixed(1)} hairs across the widest ribbon`);
     // along one ribbon (two points per step) the count falls from root to tip
     const n = h.hairs.length / 2 / h.strands;
