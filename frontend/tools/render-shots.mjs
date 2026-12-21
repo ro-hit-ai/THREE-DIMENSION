@@ -18,7 +18,7 @@ await page.addStyleTag({ content: '#fps, aside { display: none !important; } bod
 await page.evaluate(() => { window.bodyTest.pause(); window.bodyTest.avatar.setReducedMotion(true); window.dispatchEvent(new Event('resize')); });
 
 const FACES = { shipped: null, test: { hard: false }, hard: { hard: true } };
-const VIEWS = { front: 'Face front', three: 'Face three-quarter', side: 'Face side', body: 'Front' };
+const VIEWS = { front: 'Face front', three: 'Face three-quarter', side: 'Face side', body: 'Front', close: [0, 0.3], 'close-three': [35, 0.3], back: [150, 0.45] };
 for (const [face, opts] of Object.entries(FACES)) {
   await page.evaluate((o) => {
     document.getElementById('face').checked = !!o;
@@ -26,11 +26,15 @@ for (const [face, opts] of Object.entries(FACES)) {
     window.bodyTest.look();
   }, opts);
   for (const [name, view] of Object.entries(VIEWS)) {
-    if (name === 'body' && face !== 'shipped') continue;
+    if (['body', 'back', 'close-three'].includes(name) && face !== 'shipped') continue;
     for (const side of name === 'side' ? [1, -1] : [1]) {
       await page.evaluate(([v, s]) => {
-        const t = window.bodyTest, [az, close] = t.VIEWS[v];
-        t.setView([az * s, close]);
+        const t = window.bodyTest;
+        if (Array.isArray(v)) { // a closer look: [azimuth in degrees, distance in metres] around the middle of the face
+          const [az, d] = v, a = az * s * Math.PI / 180, c = t.stage.camera, o = t.stage.controls;
+          c.near = 0.01; c.updateProjectionMatrix();
+          o.target.set(0, 1.665, 0.06); c.position.set(d * Math.sin(a), 1.675, 0.06 + d * Math.cos(a)); o.update();
+        } else { const [az, close] = t.VIEWS[v]; t.setView([az * s, close]); }
         for (let i = 0; i < 6; i++) t.step(1 / 30);
         t.draw();
       }, [view, side]);
