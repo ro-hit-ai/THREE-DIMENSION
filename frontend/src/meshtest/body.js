@@ -8,6 +8,7 @@ import { createLipSync, pickBeatGesture } from '../speech/sync.js';
 import { createFpsMeter, graphicsName, modelReport } from '../stats.js';
 import { drawHardFace, drawTestFace, HARD_FACE_LANDMARKS, TEST_FACE_LANDMARKS } from './testFace.js';
 import { demoTrack } from './demoTrack.js';
+import { syntheticMesh } from '../avatar/faceModel.js';
 
 const $ = (id) => document.getElementById(id);
 const stage = createStage($('stage'));
@@ -55,7 +56,7 @@ async function start() {
     if (!$('face').checked) { rig.setPhotoFace(null); return; }
     const texture = new THREE.CanvasTexture($('hard').checked ? drawHardFace(1024, $('beard').checked ? { hairline: 0.08, beard: true } : {}) : drawTestFace(1024, { grid: $('grid').checked }));
     texture.colorSpace = THREE.SRGBColorSpace;
-    rig.setPhotoFace({ texture, landmarks: $('hard').checked ? HARD_FACE_LANDMARKS : TEST_FACE_LANDMARKS, skinMedian: $('hard').checked ? '#c98d66' : '#b97f5c', match: $('reach').checked ? 0 : 0.9, fit: window.bodyTest?.fit ?? null, baseline: window.bodyTest?.baseline ?? null });
+    rig.setPhotoFace({ texture, landmarks: $('hard').checked ? HARD_FACE_LANDMARKS : TEST_FACE_LANDMARKS, skinMedian: $('hard').checked ? '#c98d66' : '#b97f5c', match: $('reach').checked ? 0 : 0.9, fit: window.bodyTest?.fit ?? null, faceMesh: window.bodyTest?.faceMesh ?? null, baseline: window.bodyTest?.baseline ?? null });
   };
   for (const id of ['skin', 'face', 'hard', 'beard', 'reach', 'grid']) $(id).oninput = look;
 
@@ -81,6 +82,8 @@ async function start() {
     if (f && now - shown > 500) { shown = now; $('fps-now').textContent = f.now.toFixed(0); $('fps-more').textContent = `last 5 s: ${f.average.toFixed(1)} average, ${f.slow.toFixed(1)} in the slow moments`; }
   });
   document.addEventListener('visibilitychange', () => meter.reset());
-  window.bodyTest = { stage, rig, avatar, manual, report, setView, VIEWS, look, step, pause() { running = false; }, draw() { stage.render(); } };
+  // meshOf(weights): the 3D points of a face the face model makes itself (computer-made, for renders and checks), for window.bodyTest.faceMesh
+  const meshOf = (id, ex) => (assets.faceModel ? syntheticMesh(assets.faceModel, id, ex) : null);
+  window.bodyTest = { stage, rig, avatar, manual, report, setView, VIEWS, look, step, meshOf, faceShape: () => rig.faceShape(), pause() { running = false; }, draw() { stage.render(); } };
 }
 start().catch((e) => { $('message').textContent = `Could not load the body: ${e.message}`; console.error(e); });

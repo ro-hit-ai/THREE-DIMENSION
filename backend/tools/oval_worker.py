@@ -3,7 +3,7 @@
     <that venv>\\Scripts\\python backend\\tools\\oval_worker.py <face_landmarker.task>   (JPEG bytes on stdin, one JSON line on stdout)
 
 Measures the outline of the face (MediaPipe Face Landmarker, 478 points) as half widths in eye distances, on the face turned level,
-at fixed rows below the eye line. It reads the photo from stdin, writes nothing to disk, and refuses every network connection.
+at fixed rows below the eye line. Also gives the 468 points of the face in 3D, in eye distances (the 3D face model is fitted to them). It reads the photo from stdin, writes nothing to disk, and refuses every network connection.
 It imports nothing from the app, so the app and MediaPipe never share a Python environment (opencv-python-headless vs opencv-contrib).
 """
 import json
@@ -24,9 +24,27 @@ FEATURES = {"nose_right": 64, "nose_left": 294, "nose_base": 2, "lip_top": 0, "l
 ROWS = [round(-0.2 + 0.2 * i, 1) for i in range(9)]  # -0.2 .. 1.4 eye distances below the eye line
 
 
+def frame(P):
+    """Eye distance, middle between the irises, direction of the eye line and up, from points in pixels (x, y)."""
+    import numpy as np
+
+    re, le = P[468, :2], P[473, :2]  # iris centres
+    e = float(np.linalg.norm(le - re))
+    d = (le - re) / e
+    return e, (re + le) / 2, d, np.array([d[1], -d[0]])
+
+
+def mesh(P3):
+    """The 468 face points as [x, y, z] in eye distances from the middle between the irises: x along the eye line (to the right of the
+    picture), y down, z away from the camera (MediaPipe's depth, which is on the scale of x)."""
+    e, mid, d, up = frame(P3)
+    return [[round(float((p[:2] - mid) @ d / e), 4), round(float(-((p[:2] - mid) @ up) / e), 4), round(float(p[2] / e), 4)] for p in P3[:468]]
+
+
 def measure(P):
     import numpy as np
 
+    P = P[:, :2]
     re, le = P[468], P[473]  # iris centres
     e = float(np.linalg.norm(le - re))
     mid = (re + le) / 2
@@ -67,7 +85,7 @@ def main():
     def run(bgr):
         h, w = bgr.shape[:2]
         r = lm.detect(mp.Image(image_format=mp.ImageFormat.SRGB, data=np.ascontiguousarray(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB))))
-        return None if not r.face_landmarks else np.array([[p.x * w, p.y * h] for p in r.face_landmarks[0]])
+        return None if not r.face_landmarks else np.array([[p.x * w, p.y * h, p.z * w] for p in r.face_landmarks[0]])  # z: on the scale of x
 
     P = run(img)
     if P is None:
@@ -77,15 +95,17 @@ def main():
     # stability: the same face at 0.75 size must give the same outline (a landmark model that wobbles is not to be trusted)
     small = cv2.resize(img, None, fx=0.75, fy=0.75, interpolation=cv2.INTER_AREA)
     P2 = run(small)
-    spread = None
+    spread = mesh_spread = None
+    points = mesh(P)
     if P2 is not None:
         m2 = measure(P2)
         diffs = [abs(a - b) for a, b in zip(main_m["half"], m2["half"]) if a is not None and b is not None]
         diffs.append(abs(main_m["chin"] - m2["chin"]))
         spread = round(max(diffs), 4) if diffs else None
-    at = lambda i: [round(float(v), 2) for v in P[i]]
+        mesh_spread = round(float(np.median(np.linalg.norm(np.array(points) - np.array(mesh(P2)), axis=1))), 4)  # the same face at 0.75 size
+    at = lambda i: [round(float(v), 2) for v in P[i, :2]]
     lips = {**{k: [at(i) for i in v] for k, v in LIPS.items()}, "upper_outer": at(0), "lower_outer": at(17)}
-    print(json.dumps({"ok": True, **main_m, "spread": spread, "lips": lips, "features": {k: at(i) for k, i in FEATURES.items()}}))
+    print(json.dumps({"ok": True, **main_m, "spread": spread, "lips": lips, "features": {k: at(i) for k, i in FEATURES.items()}, "mesh": points, "mesh_spread": mesh_spread}))
 
 
 if __name__ == "__main__":

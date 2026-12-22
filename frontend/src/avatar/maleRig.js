@@ -23,7 +23,8 @@ import { DEFAULT_SPEC, SHAPE_REACH, fullnessOf, normalizeSpec, shapeWeights } fr
 import { LENGTH_REACH, addShapeMorphs } from './headShape.js';
 import { buildGlasses, planGlasses, sideFinder } from './glasses.js';
 import { FEATURE_POINTS, featurePairs, placeFeatures, planProfile, profileOffset } from './faceProfile.js';
-import { addFitMorph, chinRow, earOffset, fitDeltas, photoLift, planEars, planFit, setFit } from './headFit.js';
+import { addFitMorph, chinRow, chinZone, earOffset, fitDeltas, photoLift, planEars, planFit, setFit, setFitDeltas } from './headFit.js';
+import { checkFit, fitFace, loadFaceModel, meshPoints, shapeDeltas, templeHalf, usedWeights } from './faceModel.js';
 import { fitAffineRobust, invertAffine, measureLips, placeLips } from './mouthMap.js';
 import { tintHex, validGains } from './colourCast.js';
 import { buildHair, buildScalp, curveOf, hairHigher, hairTint, capGrow, scalpDarkness, fuzzOf, fuzzOnly, setPhotoStyle, PROCEDURAL_STYLES } from './hairStyles.js';
@@ -32,6 +33,7 @@ import { HAIR_LIGHT, RELIEF_GLSL, SKIN_DETAIL_GLSL, SKIN_LIGHT_GLSL, SKIN_OIL_GL
 import { LANDMARK_NAMES, thinPlateWarp } from './warp.js';
 
 export const MODEL_URL = '/models/male08/';
+export const FACE_MODEL_URL = '/models/face-model/'; // the 3D face model fitted to the photo (faceModel.js)
 // Average skin colour in the shipped textures (printed by tools/convert-rocketbox-textures.py).
 const HEAD_SKIN = '#b27c5d', BODY_SKIN = '#ba846d';
 // The five points on this face, from the front, in metres (measured on the model; its right is -x).
@@ -77,7 +79,7 @@ const THINK = {
   },
 };
 
-export async function loadMaleBody(url = MODEL_URL) {
+export async function loadMaleBody(url = MODEL_URL, faceUrl = FACE_MODEL_URL) {
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
   const loader = new THREE.TextureLoader();
   const texture = async (name, color = true) => {
@@ -87,10 +89,11 @@ export async function loadMaleBody(url = MODEL_URL) {
     t.anisotropy = 4;
     return t;
   };
-  const [gltf, head, body, hair, mask] = await Promise.all([
+  const [gltf, head, body, hair, mask, faceModel] = await Promise.all([
     new GLTFLoader().loadAsync(`${url}male08.glb`), texture('head.jpg'), texture('body.jpg'), texture('hair.png'), texture('skin-mask.png', false),
+    loadFaceModel(faceUrl), // null when it cannot be had: the head keeps the outline fit
   ]);
-  return { model: gltf.scene, textures: { head, body, hair, mask } };
+  return { model: gltf.scene, textures: { head, body, hair, mask }, faceModel };
 }
 
 /**
@@ -569,7 +572,7 @@ function strandMaterial() {
 }
 
 /** @param renderer needed for skin tone and photo face on the head; without it (tests) the shipped head texture stays */
-export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFAULT_SPEC } = {}) {
+export function buildMaleRig({ model, textures, faceModel = null }, { renderer = null, spec = DEFAULT_SPEC } = {}) {
   const root = new THREE.Group();
   root.name = 'avatar-root';
   root.add(model);
@@ -597,6 +600,18 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
   addFitMorph(head, THREE); addFitMorph(hair, THREE); // the measured outline of the face (headFit.js); empty until setPhotoFace gets one
   const shippedHair = hair.geometry.attributes.position.array.slice();
   let fit = null, forward = null; // the outline from the front, and how far each vertex comes forward for the profile in the side photo
+  let shaped = null, shapeState = null; // the face model fitted to the photo ({ head, hair, temple } offsets), and why it is or is not used
+  let headMoved = null; // what the fit morph moves each head vertex by, as set last
+  /** Fits the 3D face model to the photo's points (measurements.face_mesh). The offsets are from the shipped head, before the photo fit. */
+  function fitModel(faceMesh) {
+    if (!faceModel) return { reason: 'the face model file could not be loaded' };
+    const points = meshPoints(faceMesh);
+    if (!points) return { reason: faceMesh ? 'the 3D points from the photo could not be read' : 'the photo has no 3D points: measure it again with the face outline set up' };
+    const f = fitFace(faceModel, points), check = checkFit(f);
+    if (!check.ok) return { reason: check.reason };
+    const w = usedWeights(f), head = shapeDeltas(faceModel, w, 'head', shippedHead);
+    return { head, hair: shapeDeltas(faceModel, w, 'hair', shippedHair), temple: templeHalf(shippedHead, head) / templeHalf(shippedHead), fit: f };
+  }
   const hairShipped = new THREE.Color(DEFAULT_SPEC.hair_color); // the colour the shipped hair texture stands for
   const bodyTone = { value: vec(BODY_SKIN) };
   for (const m of [head, body, hair]) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; }
@@ -687,9 +702,9 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
     if (glasses) { glasses.removeFromParent(); for (const m of glasses.children) { m.geometry.dispose(); m.material.dispose(); } glasses = null; }
     const plan = planGlasses(measured);
     if (!plan) return;
-    const at = Float32Array.from(head.geometry.attributes.position.array), moved = fitDeltas(shippedHead, fit, ears, forward);
+    const at = Float32Array.from(head.geometry.attributes.position.array), moved = headMoved ?? fitDeltas(shippedHead, fit, ears, forward);
     for (let i = 0; i < at.length; i++) at[i] += moved[i];
-    const wide = fit ? Math.max(1, ...fit.scale.slice(0, 4)) : 1;
+    const wide = fit ? Math.max(1, ...fit.scale.slice(0, 4)) : shaped ? Math.max(1, shaped.temple) : 1;
     const sideAt = sideFinder(at, (y, z) => (z < 0.034 ? (y > 1.695 ? 0.084 : 0.0765) * wide : Infinity)); // not the ears
     let noseZ = 0.136;
     for (let i = 0; i < at.length; i += 3) if (Math.abs(at[i]) < 0.005 && Math.abs(at[i + 1] - plan.bridge.y) < 0.005) noseZ = Math.max(noseZ, at[i + 2]);
@@ -753,10 +768,10 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
     bodyTone.value.copy(vec(skinHex));
     root.scale.setScalar(s.height);
     const w = shapeWeights(s, { mouth_width: photo?.baseline?.mouth_width });
-    w.shape_full = photo ? fullnessOf(photo.baseline?.face_ratio) : 0; // a round face in the photo: fuller cheeks and jaw than the lean shipped head
+    w.shape_full = photo && !shaped ? fullnessOf(photo.baseline?.face_ratio) : 0; // a round face in the photo: fuller cheeks and jaw than the lean shipped head (the face model has its own)
     w.shape_length = s.chin_shorten / (LENGTH_REACH * 100); // centimetres -> morph weight
     for (const m of [head, hair]) for (const n in w) if (n in m.morphTargetDictionary) m.morphTargetInfluences[m.morphTargetDictionary[n]] = w[n];
-    widthScale = (1 + w.shape_width * SHAPE_REACH.shape_width) * (fit ? fit.temple : 1); // procedural hair is scaled as a whole: the temples' scale
+    widthScale = (1 + w.shape_width * SHAPE_REACH.shape_width) * (fit ? fit.temple : shaped ? shaped.temple : 1); // procedural hair is scaled as a whole: the temples' scale
     const facialNow = { none: 0, stubble: 0.6, moustache: 1, beard: 2 }[s.facial_hair];
     hairHex = s.hair_color;
     facial = facialNow;
@@ -792,7 +807,8 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
     photo = opts?.texture && opts?.landmarks ? { ...opts } : null;
     const position = head.geometry.attributes.position;
     let points = null;
-    fit = forward = null; // no usable outline: the head keeps the estimate from the landmarks
+    fit = forward = shaped = headMoved = null; // no usable outline: the head keeps the estimate from the landmarks
+    shapeState = null;
     if (photo) {
       try {
         const placed = placeLips(opts.lips, photo.landmarks); // the detector's mouth corners sit on a moustache as often as on the lips
@@ -805,15 +821,22 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
         if (features) { Object.assign(points, features.head); Object.assign(aimed, features.photo); } // nose and lips of the head get the size of those in the photo, so the photo's lie on them
         const warp = thinPlateWarp(names.map((n) => points[n]), names.map((n) => aimed[n]));
         reshape(position.array, shippedHead, points);
+        // the 3D face model, fitted to the photo's points, shapes the whole face; without it the outline fit does what it can
+        const model = fitModel(opts.faceMesh);
+        shapeState = model.head ? { used: true, fit: model.fit } : { used: false, reason: model.reason };
+        if (model.head) shaped = model;
         // the fit plans the chin from where the photo fit left it
-        if (opts.fit) fit = planFit(opts.fit, (chinRow(position.array) ?? 0) - (chinRow(shippedHead) ?? 0));
+        else if (opts.fit) fit = planFit(opts.fit, (chinRow(position.array) ?? 0) - (chinRow(shippedHead) ?? 0));
+        // the face model's offsets from where the photo fit left each vertex: the head ends up exactly in the model's shape
+        const modelMove = shaped && Float32Array.from(position.array, (v, i) => shippedHead[i] + shaped.head[i] - v);
         if (opts.profile) {
-          const planned = fitDeltas(shippedHead, fit), now = position.array.map((v, i) => v + planned[i]);
+          const planned = modelMove ?? fitDeltas(shippedHead, fit), now = position.array.map((v, i) => v + planned[i]);
           const plan = planProfile(opts.profile, now, head.geometry.index.array, featurePairs(opts.features, points, features, shippedHead, now));
           if (plan) forward = Float32Array.from({ length: position.count }, (_, i) => profileOffset(plan, now[3 * i], now[3 * i + 1], now[3 * i + 2]));
         }
         if (painter) {
-          const shown = photoLift(shippedHead, fit); // the photo is looked up where each vertex is shown, after the fit's chin move
+          // the photo is looked up where each vertex is shown, after the fit's chin move
+          const shown = modelMove ? Float32Array.from({ length: position.count }, (_, i) => modelMove[3 * i + 1] * chinZone(shippedHead[3 * i], shippedHead[3 * i + 1], shippedHead[3 * i + 2])) : photoLift(shippedHead, fit);
           let outline = AVERAGE_OUTLINE, lips = null;
           if (photo.skinMedian) {
             const { pixels, size } = readPhoto(renderer, photo.texture), skin = hexToRgb(photo.skinMedian);
@@ -827,11 +850,15 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
           eyes.irisSize.value = landmarks.iris ?? IRIS_RADIUS;
           eyes.irisUnit.value = apart;
         }
-      } catch { photo = points = fit = forward = null; } // unusable landmarks: stay with the shipped face
+      } catch { photo = points = fit = forward = shaped = shapeState = null; } // unusable landmarks: stay with the shipped face
     }
     if (!points) { reshape(position.array, shippedHead, null); eyes.mouthOn.value = 0; eyes.irisUnit.value = 0; }
     const ears = points && planEars(opts.ears);
-    setFit(head, fit, shippedHead, ears, forward); setFit(hair, fit, shippedHair);
+    if (shaped) {
+      headMoved = fitDeltas(shippedHead, null, ears, forward); // the ears and the side photo's profile, as with the outline
+      for (let i = 0; i < headMoved.length; i++) headMoved[i] += shippedHead[i] + shaped.head[i] - position.array[i];
+      setFitDeltas(head, headMoved); setFitDeltas(hair, shaped.hair);
+    } else { setFit(head, fit, shippedHead, ears, forward); setFit(hair, fit, shippedHair); }
     position.needsUpdate = true;
     wearGlasses(points ? opts.glasses : null, ears);
     applySpec(lastSpec); // the mouth morph is relative to what the photo fit already gave
@@ -873,7 +900,7 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
   applySpec(spec);
 
   return {
-    root, joints, rest, kind: 'male', poses: THINK, applySpec, setPhotoFace, setPhotoHair, setExpression,
+    root, joints, rest, kind: 'male', poses: THINK, applySpec, setPhotoFace, setPhotoHair, setExpression, faceShape: () => shapeState,
     setPhotoMatch(v) { if (photo) { photo.match = v; repaint(); } },
     setPhotoCast(gains) { if (photo) { photo.cast = gains; repaint(); } },
     bones: follow.bones, parts: { head, body, hair }, get hasPhoto() { return !!photo; },

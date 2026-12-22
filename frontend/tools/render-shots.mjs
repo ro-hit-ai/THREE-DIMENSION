@@ -21,24 +21,49 @@ await page.evaluate(() => { window.bodyTest.pause(); window.bodyTest.avatar.setR
 const COMBED = { line: [1.11, 1.15, 1.13, 0.98], outline: [1.15, 1.19, 1.2, null, 1.1, 1.22, 1.19], volume: 1, side: 1.15, low: 0.18, soft: 0.1, color: [21, 3.6, 5.7], light: 18.6, comb: [72, -37, -40, 12, null], contrast: 6.4 };
 // the outline of a typical narrow face as the landmark model reads it (the sample in test/headfit.test.js; numbers only, no photo)
 const OVAL = { rows: [-0.2, 0, 0.2, 0.4, 0.6, 0.8, 1.0, 1.2, 1.4], half: [1.01, 1.03, 1.04, 1.03, 1.01, 0.98, 0.93, 0.85, 0.72], chin: 1.81, top: 0.75 };
-const FACES = { shipped: null, combed: { hair: COMBED }, test: { hard: false }, hard: { hard: true }, fitted: { hard: true, fit: OVAL }, round: { hard: true, fit: OVAL, baseline: { face_ratio: 0.86 } }, short: { hard: true, fit: { ...OVAL, chin: 1.55 } } }; // short: the same face read with a short chin // round: the same face measured as round (width / height 0.86) in the photo
+// two faces made by the 3D face model itself (identity weights; computer-made, not real people): a round one and a long one. Each is rendered with the
+// outline fit alone (its outline read off its own 3D points, as the backend reads a photo) and with the face model fitted to its 3D points.
+const PERSONS = {"round":[0.77,0.96,0.2,-1.06,-1.15,-1.08,-2,-0.59,-0.52,0.79,1.51,1.95,-0.87,-1.84,-0.02,0.46,-0.81,0.32,1.12,-0.56,-0.16,0,-0.55,2,1.34,0.04,0.61,-1.11,-0.97,-0.27,0.6,-0.27,0.85,-0.25,-0.73,0.45,-0.46,0.45,1.05,0.67,-1.2,1.36,-0.11,1.47,0.22,-0.29,1.91,-0.79,1.68,-0.33],"long":[0.44,1.73,-0.51,1.83,-0.57,0.92,1.2,0.1,-0.21,-0.92,-1.19,-1,-1.43,0.26,-0.91,-0.79,0.8,0.47,-1.51,-0.19,1.07,-0.89,1.64,-0.96,-1.83,0.8,0.03,-0.42,-0.48,1.34,-0.63,0,0.33,-1.21,0.04,-1.52,-1.16,-0.43,-0.46,0.61,0.52,-0.13,0.81,-0.4,-0.87,-0.87,0.16,-0.67,0.05,0.43]};
+const OVAL_POINTS = [10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378, 400, 377, 152, 148, 176, 149, 150, 136, 172, 58, 132, 93, 234, 127, 162, 21, 54, 103, 67, 109];
+/** The face outline as backend/tools/oval_worker.py measures it, from 3D points in eye distances (x right, y down). */
+function ovalOf(mesh) {
+  const rows = OVAL.rows, poly = OVAL_POINTS.map((i) => mesh[i]), half = [];
+  for (const y of rows) {
+    const xs = [];
+    for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length]; if ((a[1] - y) * (b[1] - y) < 0) xs.push(a[0] + (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1])); }
+    half.push(xs.length >= 2 ? (Math.max(...xs) - Math.min(...xs)) / 2 : null);
+  }
+  return { rows, half, chin: mesh[152][1], top: -mesh[10][1] };
+}
+const FACES = { shipped: null, combed: { hair: COMBED }, test: { hard: false }, hard: { hard: true }, fitted: { hard: true, fit: OVAL }, round: { hard: true, fit: OVAL, baseline: { face_ratio: 0.86 } }, short: { hard: true, fit: { ...OVAL, chin: 1.55 } }, ...Object.fromEntries(Object.keys(PERSONS).flatMap((p) => [[`${p}-outline`, { hard: true, person: p }], [`${p}-model`, { hard: true, person: p, model: true }]])) }; // short: the same face read with a short chin // round: the same face measured as round (width / height 0.86) in the photo
 const VIEWS = { front: 'Face front', three: 'Face three-quarter', side: 'Face side', body: 'Front', close: [0, 0.3], 'close-three': [35, 0.3], back: [150, 0.45] };
 FACES.wavy = { hard: true, style: 'wavy' }; // a built-in style with long ribbons
 Object.assign(VIEWS, { pores: [28, 0.17], 'hair-close': [65, 0.3, 0.07] }); // pores: the cheek and nose up close; hair-close: the side of the hair from above the ear
-for (const [face, opts] of Object.entries(FACES)) {
+const shapes = [];
+for (const [face, given] of Object.entries(FACES)) {
+  let opts = given;
+  if (given?.person) { // the made-up face's 3D points, and its outline read from them
+    const mesh = await page.evaluate((id) => window.bodyTest.meshOf(id), PERSONS[given.person]);
+    opts = { hard: true, fit: ovalOf(mesh), faceMesh: given.model ? mesh : null };
+  }
   await page.evaluate((o) => {
     document.getElementById('face').checked = !!o && !o.hair;
     document.getElementById('hard').checked = !!o?.hard;
     const t = window.bodyTest;
     t.fit = o?.fit ?? null;
+    t.faceMesh = o?.faceMesh ?? null;
     t.baseline = o?.baseline ?? null;
     t.rig.setPhotoHair?.(o?.hair ?? null);
     t.look();
     if (o?.hair || o?.style) t.rig.applySpec({ skin_tone: document.getElementById('skin').value, hair_style: o.style ?? 'photo', hair_color: '#2b211c' });
   }, opts);
+  if (given?.person) { // whether the face model shaped the head, for the record next to the pictures
+    const state = await page.evaluate(() => { const s = window.bodyTest.faceShape(); return s && { used: s.used, reason: s.reason ?? null, rms: s.fit?.rms ?? null, yaw: s.fit?.yaw ?? null }; });
+    shapes.push(`${face}: ${JSON.stringify(state)}`);
+  }
   for (const [name, view] of Object.entries(VIEWS)) {
     if (['body', 'back', 'close-three'].includes(name) && !['shipped', 'combed'].includes(face)) continue;
-    if (['fitted', 'round', 'short'].includes(face) && !['front', 'three', 'side', 'close'].includes(name)) continue;
+    if ((['fitted', 'round', 'short'].includes(face) || FACES[face]?.person) && !['front', 'three', 'side', 'close'].includes(name)) continue;
     if (face === 'combed' && ['close', 'body'].includes(name)) continue;
     if (name === 'pores' && !['shipped', 'hard'].includes(face)) continue;
     if (name === 'hair-close' && !['shipped', 'combed', 'wavy'].includes(face)) continue;
@@ -62,5 +87,6 @@ for (const [face, opts] of Object.entries(FACES)) {
   }
 }
 fs.writeFileSync(`${out}/console.txt`, log.join('\n') || 'no errors or warnings');
+fs.writeFileSync(`${out}/face-shape.txt`, shapes.join('\n'));
 console.log(log.length ? log.join('\n') : 'no console errors');
 await browser.close();
