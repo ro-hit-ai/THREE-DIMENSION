@@ -119,6 +119,17 @@ All built in code: no new files to download, no packages.
 
 Cost, measured in headless Chrome on the owner's Intel UHD Graphics at 1440 x 900: about 10 ms a frame against 7 to 8 ms before. The frame rate in a normal window was not measured.
 
+## Fine skin and single hairs (2026-12-21)
+
+Built in code: no texture files, no packages, nothing downloaded.
+
+- **Pores and lines** (`SKIN_DETAIL_GLSL` in `surface.js`). Pores are small pits at real size, 0.55 mm apart on the forehead and 0.8 mm on the nose and cheeks, where they are wider and deeper; between them runs the network of fine lines skin has, some lines deep and most faint; the lips have fine upright lines instead of pores. They sit in the head's own space, so they stay on the skin when the face moves, and there are no seams. Each gives its slope directly, without extra samples. Once they are smaller than a pixel they are not worked out any more and only make the skin a little less shiny, as tiny pits do. Inside a pore or a line the skin is darker and rougher; the oily nose keeps shine between its pores. The face's old relief made of noise is gone; the photo's own fine detail stays. Neck and hands keep the old relief.
+- **Colour.** Faint blotches a few per centimetre, a little redder or paler.
+- **Light under the skin** (`SKIN_LIGHT_GLSL`). Red light comes out of skin a little further on and does not show small bumps, so their shading is softer and slightly red. It wraps three.js's own direct light (`RE_Direct`), so shadows count; a test fails if a new three.js version changes that text.
+- **Single hairs** (`strandMaterial` in `maleRig.js`, `HAIR_GAP` in `hairStyles.js`). A ribbon knows how many hairs it stands for (its width over 0.12 mm) and is drawn as those hairs, each slightly lighter or darker, gently bent by itself, ending at its own length, with a highlight broken along it. Where single hairs would be thinner than about two pixels, neighbours are drawn together as one line, so hair always shows lines along the strands and does not shimmer. Neighbouring ribbons are closer in tone than before, so the texture is in the hairs and not in patches. Loose hairs are single hairs. Short-hair fuzz has the broken highlight too.
+
+Checked on drawn faces only, in headless Chrome with software graphics (GitHub Actions, `render.yml`, views `pores` and `hair-close`). Not checked: the look on a real photo, the frame rate on the owner's laptop, the built-in `wavy` style seen from above (still shows short chips of ribbon, as before).
+
 Limits: the hairline can look a little drawn-on up close; clothes are one fixed set.
 
 ## Skin in patches on a photo with hard light (2026-12-19)
