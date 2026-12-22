@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import { chromium } from 'playwright';
 
-const [base = 'http://localhost:5190', out = 'shots'] = process.argv.slice(2);
+const [base = 'http://localhost:5190', out = 'shots', only = ''] = process.argv.slice(2); // only: a comma list of the faces to render (default all)
 fs.mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 1320, height: 900 }, deviceScaleFactor: 1 });
@@ -38,9 +38,14 @@ function ovalOf(mesh) {
 const FACES = { shipped: null, combed: { hair: COMBED }, test: { hard: false }, hard: { hard: true }, fitted: { hard: true, fit: OVAL }, round: { hard: true, fit: OVAL, baseline: { face_ratio: 0.86 } }, short: { hard: true, fit: { ...OVAL, chin: 1.55 } }, ...Object.fromEntries(Object.keys(PERSONS).flatMap((p) => [[`${p}-outline`, { hard: true, person: p }], [`${p}-model`, { hard: true, person: p, model: true }]])) }; // short: the same face read with a short chin // round: the same face measured as round (width / height 0.86) in the photo
 const VIEWS = { front: 'Face front', three: 'Face three-quarter', side: 'Face side', body: 'Front', close: [0, 0.3], 'close-three': [35, 0.3], back: [150, 0.45] };
 FACES.wavy = { hard: true, style: 'wavy' }; // a built-in style with long ribbons
+// hair lying close to the head and hair that is full at the sides, as hair.py would read them (drawn numbers, the same as in test/hairvolume.test.js)
+const HAIR_BASE = { line: [1.1, 1.1, 1.0, 0.85], top: 1.82, low: -0.5, soft: 0.08, light: 15, color: [24, 4, 6] };
+FACES['flat-hair'] = { hair: { ...HAIR_BASE, volume: 1.0, side: 1.14, outline: [1.2, 1.25, 1.25, 1.25, 1.25, 1.25, 1.2] } };
+FACES['full-hair'] = { hair: { ...HAIR_BASE, volume: 1.35, side: 1.45, outline: [1.55, 1.58, 1.5, 1.45, 1.5, 1.58, 1.55] } };
 Object.assign(VIEWS, { pores: [28, 0.17], 'hair-close': [65, 0.3, 0.07] }); // pores: the cheek and nose up close; hair-close: the side of the hair from above the ear
 const shapes = [];
 for (const [face, given] of Object.entries(FACES)) {
+  if (only && !only.split(',').includes(face)) continue;
   let opts = given;
   if (given?.person) { // the made-up face's 3D points, and its outline read from them
     const mesh = await page.evaluate((id) => window.bodyTest.meshOf(id), PERSONS[given.person]);
@@ -62,11 +67,11 @@ for (const [face, given] of Object.entries(FACES)) {
     shapes.push(`${face}: ${JSON.stringify(state)}`);
   }
   for (const [name, view] of Object.entries(VIEWS)) {
-    if (['body', 'back', 'close-three'].includes(name) && !['shipped', 'combed'].includes(face)) continue;
+    if (['body', 'back', 'close-three'].includes(name) && !['shipped', 'combed'].includes(face) && !face.endsWith('-hair')) continue;
     if ((['fitted', 'round', 'short'].includes(face) || FACES[face]?.person) && !['front', 'three', 'side', 'close'].includes(name)) continue;
-    if (face === 'combed' && ['close', 'body'].includes(name)) continue;
+    if ((face === 'combed' || face.endsWith('-hair')) && ['close', 'body'].includes(name)) continue;
     if (name === 'pores' && !['shipped', 'hard'].includes(face)) continue;
-    if (name === 'hair-close' && !['shipped', 'combed', 'wavy'].includes(face)) continue;
+    if (name === 'hair-close' && !['shipped', 'combed', 'wavy'].includes(face) && !face.endsWith('-hair')) continue;
     if (face === 'wavy' && !['three', 'hair-close', 'back'].includes(name)) continue;
     for (const side of name === 'side' ? [1, -1] : [1]) {
       await page.evaluate(([v, s]) => {
