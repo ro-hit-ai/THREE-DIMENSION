@@ -154,7 +154,8 @@ export function planPhotoHair(m) {
       fuzz: { top, sides: Math.min(sides, 0.6 * top), front: 0, recede: 0, sideRise, soft, comb: [0, -0.15, 0.5], full: 0.8 } };
   }
   const back = line[3] - line[0] > -0.2, fringe = line[0] < 0.85; // corners as high as the middle: combed back; hair low on the forehead: combed forward
-  const fuzz = { top: back && !fringe ? 0.0015 : 0.0065, sides: back && !fringe ? 0.0015 : sides, front: 0, recede: 0, sideRise, soft, comb: fringe ? [0, 0.1, 0.4] : back ? [0, -0.1, -0.9] : [0, 0.2, -0.8] };
+  const fuzz = { top: back && !fringe ? 0.0015 : 0.0065, sides: back && !fringe ? 0.0015 : sides, front: 0, recede: 0, sideRise: sideRise - 0.016, soft: Math.max(soft, 0.011), comb: fringe ? [0, 0.1, 0.4] : back ? [0, -0.1, -0.9] : [0, 0.2, -0.8] };
+  // (the short hair under the strands goes 1.6 cm further down at the sides, thinning out: a taper, not a bare step above the ear)
   const loose = Math.min(1, thick / 0.017); // 1: hair that stands 1.7 cm off the corners of the head
   // Thickness in metres all round the outline that puts the edge of the hair where the photo has it (standFor); beside the forehead, the measured width there.
   // A camera close to the face sees less of the top, so the top is at least in keeping with the corners.
@@ -185,7 +186,7 @@ export function planPhotoHair(m) {
   // full hair lies in locks: neighbours lean the same way, the next lock another
   const tuft = (d) => Math.sin(10 * d[0] + 4 * Math.sin(5 * d[2])) * Math.cos(9 * d[2] - 6 * d[0]);
   return { ...base, fuzz, tint: 1, strands: 16000, segments: 11, width: 0.0015, fade: 0.002, crown: -0.9, sideRise: Math.min(0.026, sideRise + 0.01), wave: (0.2 + 0.75 * loose) * (1 - 0.5 * up), tuft, long,
-    nape: long ? 0.062 : 0.03, sideburn, sideSoft: 1.4, locks: 440,
+    nape: long ? 0.062 : 0.03, sideburn, sideSoft: 2, locks: 440,
     rise: (d) => 0.85 * Math.min(1, 1.5 * up) * rooted(d), vary: lim((num(m?.contrast, 3) - 3) / 5.5, 0, 0.8),
     // how far the hair stands off the head in a direction: as measured all round the outline and beside the forehead, less at the back (no front photo shows it), and with a lift where it leaves the forehead
     stand: (d) => settle(Math.max(0.013 * up * rooted(d), long * (0.0045 + (0.001 + 0.0025 * smooth(0.2, 0.6, Math.abs(d[0]))) * smooth(0.1, 0.6, d[1])), beside(d) * (1 - 0.35 * smooth(0.2, 0.9, -d[2])) * (1 + (fringe ? 0 : 0.35 + 0.45 * up) * smooth(0.3, 0.75, d[2]) * smooth(0.25, 0.6, d[1]) * (1 - smooth(0.65, 0.9, d[1]))))), // hair whose strands can be seen going up stands at least a centimetre there
@@ -235,6 +236,13 @@ function rooted(style, d, margin = 0) {
   const { c, r } = skullOf(style), burn = STYLES[style].sideburn, k = STYLES[style].locks ? skinAlong(d) : 1, y = c[1] + d[1] * r[1] * k, z = c[2] + d[2] * r[2] * k;
   if (y > lineOf(style, d) - margin) return true;
   return burn > 0 && Math.abs(d[0]) > 0.6 && y > burn + 0.012 && z > 0.02 && z < 0.036 + 0.02 * smooth(burn, 1.735, y) + margin;
+}
+/** Metres above the hairline, on the head's own surface. */
+function aboveEdge(style, d) { const { c, r } = skullOf(style); return c[1] + d[1] * r[1] * skinAlong(d) - lineOf(style, d); }
+/** Over how many metres lying hair thins out towards its edge: a finger's width at the faded sides, less at the forehead, and uneven, as no hairline is ruled. */
+function edgeFade(d) {
+  const side = smooth(0.5, 0.8, Math.abs(d[0])) * (1 - smooth(0.4, 0.7, d[1]));
+  return (0.012 + 0.008 * side) * (1 + 0.45 * Math.sin(23 * d[0] + 3 * Math.sin(11 * d[0])));
 }
 const NAPE_END = 1.602; // metres: hair ends above the collar
 /** Which way hair lies at a place on the head (a direction in space; the part along the head counts). */
@@ -329,7 +337,7 @@ export const HAIR_GAP = 0.00012;
 export const FLYAWAYS = 320; // loose single hairs per head of lying hair
 /**
  * Loose hairs: real hair is never as tidy as its locks. Each one starts inside a lock, lies with it for a while and then leaves the surface in a
- * slow arc, up to about 1.5 cm out, so the outline of the hair is broken by single hairs instead of being a clean cut. Much thinner than the
+ * slow arc, up to about 7 mm out, and bends back towards it, so the outline of the hair is broken by single hairs instead of being a clean cut. Much thinner than the
  * ribbons of the locks (one or two hairs, not a tuft), and a little lighter, as hair standing in the light is. Same number of points as a lock's
  * strand, so every strand of the style keeps the same length of arrays.
  */
@@ -337,26 +345,51 @@ function addFlyaways(style, cfg, locks, rand, out) {
   const { c, r } = skullOf(style), n = cfg.segments + 1;
   let made = 0;
   for (let tries = 0; made < FLYAWAYS && tries < FLYAWAYS * 4; tries++) {
-    const lock = locks[Math.floor(rand() * locks.length)], from = 0.15 + 0.6 * rand(), span = 0.25 + 0.35 * rand(), out1 = 0.004 + 0.011 * rand() ** 1.5;
+    const lock = locks[Math.floor(rand() * locks.length)], from = 0.1 + 0.5 * rand(), span = 0.35 + 0.35 * rand(), out1 = 0.0015 + 0.0055 * rand() ** 2;
     const drift = [rand() - 0.5, rand() - 0.5, rand() - 0.5].map((v) => v * 0.05), pts = [];
     for (let i = 0; i < n; i++) {
       const s = i / (n - 1), g = along(lock.path, Math.min(1, from + span * s)), u = norm([0, 1, 2].map((k) => g[k] + drift[k] * s * s));
       const up = norm([u[0] / r[0], u[1] / r[1], u[2] / r[2]]), skin = skinAlong(u);
-      const stand = 0.0025 + cfg.stand(u) * 0.9 + out1 * s ** 1.6; // from inside the lock's own height out into the air
+      const stand = 0.0022 + cfg.stand(u) * 0.9 + out1 * Math.sin(2.5 * s); // out of the lock and back towards it: a hair bends over, one that ends pointing away looks like a bristle
       pts.push([0, 1, 2].map((k) => c[k] + u[k] * r[k] * skin + up[k] * stand));
     }
     if (pts.some((p) => p[1] < NAPE_END + 0.02 || (p[2] > 0.06 && p[1] < 1.745) || (Math.abs(p[0]) > 0.055 && p[1] < 1.71))) continue; // not down the neck, over the face or across the ears
     const first = out.pos.length / 3, id = rand(), g0 = (0.95 + 0.3 * rand()) * (1 + 0.25 * (cfg.vary ?? 0));
-    const normalAt = (p) => norm([(p[0] - c[0]) / r[0] ** 2, (p[1] - c[1]) / r[1] ** 2, (p[2] - c[2]) / r[2] ** 2]);
+    singleHair(style, pts, first, id, g0, 0.00032, out);
+    made++;
+  }
+  return made;
+}
+/** Adds one hair along the points: a ribbon as thin as one hair can be drawn, `w` its half width at the root (metres). */
+function singleHair(style, pts, first, id, g0, w0, out) {
+  const { c, r } = skullOf(style), n = pts.length, normalAt = (p) => norm([(p[0] - c[0]) / r[0] ** 2, (p[1] - c[1]) / r[1] ** 2, (p[2] - c[2]) / r[2] ** 2]);
+  for (let i = 0; i < n; i++) {
+    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)], tangent = norm([b[0] - a[0], b[1] - a[1], b[2] - a[2]]);
+    const nn = normalAt(pts[i]), side = norm(cross(tangent, nn)), w = w0 * (1 - 0.6 * (i / (n - 1)));
+    out.pos.push(pts[i][0] - side[0] * w, pts[i][1] - side[1] * w, pts[i][2] - side[2] * w, pts[i][0] + side[0] * w, pts[i][1] + side[1] * w, pts[i][2] + side[2] * w);
+    out.shade.push(g0, g0); out.normals.push(...nn, ...nn); out.along.push(...tangent, ...tangent);
+    const at = 0.35 + 0.65 * (i / (n - 1)); // never the dark root: it starts inside the lock, or stands alone at the hairline
+    out.card.push(0.45, at, id, 0.55, at, id); out.silver.push(0, 0); out.hairs.push(1, 1); // across only the middle of the card: one hair, not a tuft
+  }
+  for (let i = 0; i < n - 1; i++) { const a = first + 2 * i; out.idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+}
+export const EDGE_HAIRS = 1400; // short fine hairs along the front hairline
+/** The fine hairs at the forehead: short, close to the skin, from just below the hairline to where the hair is full, lying the way the hair is combed but less orderly. */
+function addEdgeHairs(style, cfg, rand, out) {
+  const { c, r } = skullOf(style), n = cfg.segments + 1;
+  let made = 0;
+  for (let tries = 0; made < EDGE_HAIRS && tries < EDGE_HAIRS * 40; tries++) {
+    const az = (rand() - 0.5) * 1.7, y = 0.25 + 0.55 * rand(), rad = Math.sqrt(1 - y * y), d = [Math.sin(az) * rad, y, Math.cos(az) * rad], over = aboveEdge(style, d);
+    if (Math.abs(d[0] * r[0]) > 0.052 || over < -0.0025 || over > 0.009 || rand() > smooth(-0.004, 0.003, over)) continue;
+    const t = { top: smooth(0.15, 0.85, d[1]), front: 1, rand: rand() }, h = ((0.006 + 0.01 * rand()) * (0.7 + 0.6 * smooth(-0.002, 0.008, over))) / (n - 1), turn = (rand() - 0.5) * 1.1, bend = (rand() - 0.5) * 0.12, off = 0.0005 + 0.0025 * rand();
+    let u = d; const pts = [];
     for (let i = 0; i < n; i++) {
-      const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)], tangent = norm([b[0] - a[0], b[1] - a[1], b[2] - a[2]]);
-      const nn = normalAt(pts[i]), side = norm(cross(tangent, nn)), w = 0.00032 * (1 - 0.6 * (i / (n - 1)));
-      out.pos.push(pts[i][0] - side[0] * w, pts[i][1] - side[1] * w, pts[i][2] - side[2] * w, pts[i][0] + side[0] * w, pts[i][1] + side[1] * w, pts[i][2] + side[2] * w);
-      out.shade.push(g0, g0); out.normals.push(...nn, ...nn); out.along.push(...tangent, ...tangent);
-      const at = 0.35 + 0.65 * (i / (n - 1)); // never the dark root: it starts inside the lock
-      out.card.push(0.45, at, id, 0.55, at, id); out.silver.push(0, 0); out.hairs.push(1, 1); // across only the middle of the card: one hair, not a tuft
+      const skin = skinAlong(u), up = norm([u[0] / r[0], u[1] / r[1], u[2] / r[2]]), stand = 0.0004 + off * Math.sin((1.9 * i) / (n - 1));
+      pts.push([0, 1, 2].map((k) => c[k] + u[k] * r[k] * skin + up[k] * stand));
+      const way = norm(flowOf(cfg, t, u)), across = cross(up, way), go = [0, 1, 2].map((k) => way[k] + across[k] * (turn + bend * i)), away = go[0] * up[0] + go[1] * up[1] + go[2] * up[2], lie = norm(go.map((v, k) => v - up[k] * away));
+      u = norm([0, 1, 2].map((k) => u[k] + (lie[k] * h) / r[k]));
     }
-    for (let i = 0; i < n - 1; i++) { const a = first + 2 * i; out.idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    singleHair(style, pts, out.pos.length / 3, rand(), 0.85 + 0.3 * rand(), 0.00016, out);
     made++;
   }
   return made;
@@ -378,29 +411,32 @@ export function buildHair(style, { seed = 7 } = {}) {
     const az = rand() * Math.PI * 2, y = locks ? rand() * 1.81 - 0.82 : rand() * 1.1 - 0.12; // y: -0.12 (ear height; -0.82: the nape) to 0.98 (crown)
     const rad = Math.sqrt(Math.max(0, 1 - y * y)), d = [Math.sin(az) * rad, y, Math.cos(az) * rad];
     const sk = skullOf(style);
-    if (!rooted(style, d, -(cfg.fade ?? 0) * rand())) continue; // fade: fewer strands just above the hairline, so it is not a hard edge
+    if (!rooted(style, d, -(locks ? edgeFade(d) : cfg.fade ?? 0) * rand())) continue; // fade: fewer strands just above the hairline, so it is not a hard edge
     if (!cfg.skull && cfg.higher && Math.abs(d[0]) > 0.6 && d[2] > 0.1 && d[1] < 0.5) continue; // no flaps at the temples
     if (cfg.crown && d[1] < cfg.crown + 0.4 * rand()) continue;
     const lying = locks ? lyingStrand(style, d, rand, locks) : null, pts = lying ? lying.pts : strand(style, d, rand);
     const base = (lying ? (0.62 + 0.5 * lying.height ** 2) * (0.85 + 0.25 * rand()) * (1 + 0.3 * (cfg.vary ?? 0) * (2 * rand() - 0.7)) : 0.8 + 0.24 * rand()) * (cfg.streaks && rand() < cfg.streaks ? (locks ? 1.6 : 2.4) - (locks ? 0 : lying?.root ?? 0) : 1), n = pts.length;
     const normalAt = (p) => norm([(p[0] - sk.c[0]) / sk.r[0] ** 2, (p[1] - sk.c[1]) / sk.r[1] ** 2, (p[2] - sk.c[2]) / sk.r[2] ** 2]);
-    const first = pos.length / 3, id = rand();
+    const first = pos.length / 3, id = rand(), fine = locks ? 0.35 + 0.65 * smooth(0, 1.3 * edgeFade(d), aboveEdge(style, d)) : 1; // the hair at the edge is finer
     for (let i = 0; i < n; i++) {
       const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)];
       const tangent = norm([b[0] - a[0], b[1] - a[1], b[2] - a[2]]);
       const side = norm(cross(tangent, normalAt(pts[i])));
-      const w = (cfg.width ?? 0.0055) * (lying ? (0.7 + 0.3 * smooth(0, 0.25, i / (n - 1))) * (1 - 0.85 * (i / (n - 1)) ** 1.6) : 1 - 0.8 * (i / (n - 1))); // half width, tapering to the tip
+      const w = (cfg.width ?? 0.0055) * fine * (lying ? (0.7 + 0.3 * smooth(0, 0.25, i / (n - 1))) * (1 - 0.85 * (i / (n - 1)) ** 1.6) : 1 - 0.8 * (i / (n - 1))); // half width, tapering to the tip
       pos.push(pts[i][0] - side[0] * w, pts[i][1] - side[1] * w, pts[i][2] - side[2] * w, pts[i][0] + side[0] * w, pts[i][1] + side[1] * w, pts[i][2] + side[2] * w);
-      const g = base * (0.78 + 0.22 * (i / (n - 1))) * (lying?.bright[i] ?? 1);
+      const g = base * (0.78 + 0.22 * (i / (n - 1))) * (lying?.bright[i] ?? 1) * (1 + 0.5 * (1 - fine)); // thin hair at the edge lets the light through
       shade.push(g, g);
       const nn = normalAt(pts[i]); // the head's own curve: light rolls over the hair as a whole, not over each ribbon
-      normals.push(...nn, ...nn); along.push(...tangent, ...tangent); const open = 0.3 * (lying?.root ?? 0), at = open + (1 - open) * (i / (n - 1)); // a lifted front shows its roots: not as dark there as in the middle of the hair
+      normals.push(...nn, ...nn); along.push(...tangent, ...tangent); const open = Math.max(0.3 * (lying?.root ?? 0), 0.5 * (1 - fine)), at = open + (1 - open) * (i / (n - 1)); // a lifted front and the thin hair at the edge show their roots: not as dark there as in the middle of the hair
       card.push(0, at, id, 1, at, id); silver.push(lying?.silver ?? 0, lying?.silver ?? 0); hairs.push((2 * w) / HAIR_GAP, (2 * w) / HAIR_GAP);
     }
     for (let i = 0; i < n - 1; i++) { const a = first + 2 * i; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
     count++;
   }
-  if (locks) count += addFlyaways(style, cfg, locks, rand, { pos, shade, idx, normals, along, card, silver, hairs });
+  if (locks) {
+    const out = { pos, shade, idx, normals, along, card, silver, hairs };
+    count += addFlyaways(style, cfg, locks, rand, out) + addEdgeHairs(style, cfg, rand, out);
+  }
   return { positions: new Float32Array(pos), shade: new Float32Array(shade), indices: new Uint32Array(idx), strands: count, normals: new Float32Array(normals), along: new Float32Array(along), card: new Float32Array(card), silver: new Float32Array(silver), hairs: new Float32Array(hairs) };
 }
 

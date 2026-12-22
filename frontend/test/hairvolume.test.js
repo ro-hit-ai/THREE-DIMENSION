@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { buildHair, setPhotoStyle, SEEN } from '../src/avatar/hairStyles.js';
+import { EDGE_HAIRS, FLYAWAYS, HEAD_TOP, SEEN, buildHair, curveOf, fuzzOf, hairRise, setPhotoStyle, skinAlong } from '../src/avatar/hairStyles.js';
 
 const EYE = 0.065, EYE_Y = 1.6845, EYE_Z = 0.11, CAMERA = 0.65; // metres; the camera this far in front of the eyes
 const view = (p) => { const k = CAMERA / (EYE_Z + CAMERA - p[2]); return [p[0] * k, EYE_Y + (p[1] - EYE_Y) * k]; };
@@ -96,4 +96,38 @@ test('hair volume: hair combed back close to the head stays close to it', () => 
   assert.ok(got.side < back.side + 0.1, JSON.stringify(got));
   // (where the photo's outline is inside that of a head without hair, the hair cannot follow it: it starts on the skin)
   back.outline.forEach((v, i) => v !== null && assert.ok(got.outline[i] < Math.max(v, 1.15) + 0.1, `${JSON.stringify(got)} (direction ${i})`));
+});
+
+/** Strands as { root, pts, hairs }: the middle line of every ribbon and how many hairs it stands for at the root. */
+const strandsOf = (h) => {
+  const n = h.positions.length / 6 / h.strands, p = h.positions;
+  return Array.from({ length: h.strands }, (_, i) => ({ hairs: h.hairs[2 * i * n], pts: Array.from({ length: n }, (_, k) => [0, 1, 2].map((c) => (p[6 * (i * n + k) + c] + p[6 * (i * n + k) + 3 + c]) / 2)) }));
+};
+/** Metres off the skin (HEAD_SKIN's surface), along the line from the middle of the head. */
+const offSkin = (p) => { const { c, r } = HEAD_TOP, q = p.map((v, k) => (v - c[k]) / r[k]), l = Math.hypot(...q), d = q.map((v) => v / l); return (l - skinAlong(d)) * Math.hypot(...d.map((v, k) => v * r[k])); };
+
+test('hair edges: loose hairs bend back to the hair instead of standing out like bristles', () => {
+  const all = strandsOf(hairOf(HEADS[0])), loose = all.slice(-(FLYAWAYS + EDGE_HAIRS), -EDGE_HAIRS); // built last: the loose hairs, then the hairline's
+  assert.ok(loose.length === FLYAWAYS && loose.every((s) => s.hairs === 1));
+  const thick = all.slice(0, -(FLYAWAYS + EDGE_HAIRS)).reduce((m, s) => Math.max(m, ...s.pts.map(offSkin)), 0);
+  for (const s of loose) assert.ok(Math.max(...s.pts.map(offSkin)) < thick + 0.008, `${Math.max(...s.pts.map(offSkin))} against ${thick}`);
+  const falls = loose.filter((s) => { const o = s.pts.map(offSkin); return o.at(-1) < Math.max(...o) + 1e-6 && o.indexOf(Math.max(...o)) < o.length - 1; }).length;
+  assert.ok(falls > 0.6 * loose.length, `${falls} of ${loose.length} bend back`);
+});
+
+test('hair edges: at the forehead the hair starts thin and fine and gets full further up', () => {
+  setPhotoStyle(HEADS[0]);
+  const line = curveOf('photo')[0][0], front = strandsOf(buildHair('photo')).filter((s) => Math.abs(s.pts[0][0]) < 0.015 && s.pts[0][2] > 0.08);
+  setPhotoStyle(null);
+  const between = (a, b) => front.filter((s) => s.pts[0][1] - line >= a && s.pts[0][1] - line < b), tufts = (l) => l.filter((s) => s.hairs > 1);
+  const low = tufts(between(0, 0.007)), high = tufts(between(0.014, 0.021)), mean = (l) => l.reduce((n, s) => n + s.hairs, 0) / l.length;
+  assert.ok(low.length > 0 && low.length < 0.5 * high.length, `${low.length} tufts at the edge, ${high.length} above it`);
+  assert.ok(mean(low) < 0.75 * mean(high), `${mean(low)} hairs in a tuft at the edge, ${mean(high)} above it`);
+  const single = between(-0.004, 0.004).filter((s) => s.hairs === 1).length;
+  assert.ok(single > 40, `${single} single short hairs at the edge`);
+});
+
+test('hair edges: the short hair at the sides goes further down than the long hair, so it ends in a taper', () => {
+  for (const m of HEADS) { setPhotoStyle(m); assert.ok(fuzzOf('photo').sideRise < hairRise('photo', [1, 0, 0]) - 0.01); }
+  setPhotoStyle(null);
 });
