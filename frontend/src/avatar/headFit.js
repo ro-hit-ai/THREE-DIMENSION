@@ -115,6 +115,19 @@ export function fitDeltas(positions, plan, ears = null, forward = null) {
 }
 
 /**
+ * How far up or down each vertex ends up through the fit (metres, one per vertex), so the photo can be looked up where the vertex is shown.
+ * The photo is laid on the head by its eyes, nose and mouth, so its chin already sits as far below the eyes as in the photo. Looked up at the
+ * vertex's place before the fit, the fit's chin move would then carry the photo's chin with it a second time: a short chin came out shorter
+ * still, a long one longer.
+ */
+export function photoLift(positions, plan) {
+  const out = new Float32Array(positions.length / 3);
+  if (!plan) return out;
+  for (let i = 0; i < out.length; i++) out[i] = fitOffset(plan, positions[3 * i], positions[3 * i + 1], positions[3 * i + 2]).dy;
+  return out;
+}
+
+/**
  * The line the panel shows, so a silent fallback is obvious. `measurements` is what the backend sent with the spec.
  * @returns {{used: boolean, text: string}}
  */

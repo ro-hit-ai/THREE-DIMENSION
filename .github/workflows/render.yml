@@ -6,7 +6,7 @@ name: Render screenshots
 on:
   workflow_dispatch:
   push:
-    branches: [eyes-realism, face-width, face-fullness]
+    branches: [eyes-realism, face-width, face-fullness, chin-fit]
     paths: ['frontend/**', '.github/workflows/render.yml']
 
 permissions:

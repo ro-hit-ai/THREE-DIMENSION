@@ -23,7 +23,7 @@ import { DEFAULT_SPEC, SHAPE_REACH, fullnessOf, normalizeSpec, shapeWeights } fr
 import { LENGTH_REACH, addShapeMorphs } from './headShape.js';
 import { buildGlasses, planGlasses, sideFinder } from './glasses.js';
 import { FEATURE_POINTS, featurePairs, placeFeatures, planProfile, profileOffset } from './faceProfile.js';
-import { addFitMorph, chinRow, earOffset, fitDeltas, planEars, planFit, setFit } from './headFit.js';
+import { addFitMorph, chinRow, earOffset, fitDeltas, photoLift, planEars, planFit, setFit } from './headFit.js';
 import { fitAffineRobust, invertAffine, measureLips, placeLips } from './mouthMap.js';
 import { tintHex, validGains } from './colourCast.js';
 import { buildHair, buildScalp, curveOf, hairHigher, hairTint, capGrow, scalpDarkness, fuzzOf, fuzzOnly, setPhotoStyle, PROCEDURAL_STYLES } from './hairStyles.js';
@@ -392,7 +392,7 @@ function createHeadPainter(renderer, head, textures) {
       uniforms.eyeV.value = photoEyes.v; uniforms.eyeUnit.value = photoEyes.unit; uniforms.chin.value = chin;
       const p = src.attributes.position;
       for (let i = 0; i < p.count; i++) {
-        const [u, v, edge] = look(p.getX(i), p.getY(i) + lift(p.getX(i), p.getY(i), p.getZ(i)));
+        const [u, v, edge] = look(p.getX(i), p.getY(i) + lift(p.getX(i), p.getY(i), p.getZ(i), i));
         const [mu, mv] = magnifyEyes(u, v, eyeCentres, photoEyes.unit);
         photoUv.setXY(i, mu, mv);
         photoEdge.setX(i, edge);
@@ -792,6 +792,7 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
           if (plan) forward = Float32Array.from({ length: position.count }, (_, i) => profileOffset(plan, now[3 * i], now[3 * i + 1], now[3 * i + 2]));
         }
         if (painter) {
+          const shown = photoLift(shippedHead, fit); // the photo is looked up where each vertex is shown, after the fit's chin move
           let outline = AVERAGE_OUTLINE, lips = null;
           if (photo.skinMedian) {
             const { pixels, size } = readPhoto(renderer, photo.texture), skin = hexToRgb(photo.skinMedian);
@@ -799,7 +800,7 @@ export function buildMaleRig({ model, textures }, { renderer = null, spec = DEFA
             photo.hardLight = measureHardLight(pixels, size, landmarks);
             lips = measureLips(pixels, size, landmarks, skin);
           }
-          painter.aim({ ...fitOutline(warp, outline, { between: EYES_BETWEEN, y: EYE_Y }, landmarks, photoHair ? (curveOf('photo')[0][0] - EYE_Y) / EYES_BETWEEN : undefined), eyeCentres: [aimed.right_eye, aimed.left_eye] });
+          painter.aim({ ...fitOutline(warp, outline, { between: EYES_BETWEEN, y: EYE_Y }, landmarks, photoHair ? (curveOf('photo')[0][0] - EYE_Y) / EYES_BETWEEN : undefined), eyeCentres: [aimed.right_eye, aimed.left_eye] }, (x, y, z, i) => shown[i]);
           mouthFromPhoto(landmarks, lips, placed);
           eyes.irisR.value.set(...landmarks.right_eye); eyes.irisL.value.set(...landmarks.left_eye); // the irises, for the eye shading
           eyes.irisSize.value = landmarks.iris ?? IRIS_RADIUS;
