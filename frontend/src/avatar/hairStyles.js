@@ -156,10 +156,12 @@ export function planPhotoHair(m) {
   const back = line[3] - line[0] > -0.2, fringe = line[0] < 0.85; // corners as high as the middle: combed back; hair low on the forehead: combed forward
   const fuzz = { top: back && !fringe ? 0.0015 : 0.0065, sides: back && !fringe ? 0.0015 : sides, front: 0, recede: 0, sideRise, soft, comb: fringe ? [0, 0.1, 0.4] : back ? [0, -0.1, -0.9] : [0, 0.2, -0.8] };
   const loose = Math.min(1, thick / 0.017); // 1: hair that stands 1.7 cm off the corners of the head
-  // Thickness in metres all round the outline, from the photo. A camera close to the face sees less of the top, so the top is at least in keeping with the corners.
-  const round = OUTLINE.map(([a, bare], i) => { const v = m?.outline?.[i]; return Number.isFinite(v) ? lim((v - bare) * EYE, 0.002, 0.03) : Math.abs(a) > 60 ? sides : thick; });
+  // Thickness in metres all round the outline that puts the edge of the hair where the photo has it (standFor); beside the forehead, the measured width there.
+  // A camera close to the face sees less of the top, so the top is at least in keeping with the corners.
+  const full = Number.isFinite(m?.side) ? lim(standFor(m.side, BARE.side), sides, 0.03) : sides, high = Number.isFinite(m?.volume) ? lim(standFor(m.volume, BARE.volume), 0.002, 0.035) : thick;
+  const round = OUTLINE.map(([a, bare], i) => { const v = m?.outline?.[i]; return Number.isFinite(v) ? lim(standFor(v, bare), 0.002, 0.035) : Math.abs(a) > 60 ? full : high; });
   const corners = (round[1] + round[5]) / 2;
-  for (const i of [2, 3, 4]) round[i] = Math.max(round[i], 0.8 * corners, 0.6 * thick);
+  for (const i of [2, 3, 4]) round[i] = Math.max(round[i], 0.55 * corners, 0.5 * high);
   const around = (x, y) => { const a = (Math.atan2(x, Math.max(y, 1e-3)) * 57.3 + 75) / 25, k = lim(Math.floor(a), 0, 5), f = lim(a - k, 0, 1); return round[k] + (round[k + 1] - round[k]) * f; };
   const sweep = lim((round[4] + round[5] - round[1] - round[2]) / (round[1] + round[2] + round[4] + round[5]) * 2, -0.7, 0.7); // fuller on one side: it is combed there
   // Which way the strands run above the hairline (degrees from upright, five places from left to right): hair that shows its strands going up is combed up and back
@@ -177,20 +179,32 @@ export function planPhotoHair(m) {
   const combed = (way) => (up > 0 ? (t, d) => { const k = rooted(d), f = flowAt(HEAD_TOP.c[0] + d[0] * HEAD_TOP.r[0]), w = way(t, d); return [w[0] * (1 - k) + (f[0] + 0.25 * tuft(d)) * k, w[1] * (1 - k) + f[1] * k, w[2] * (1 - k) - 0.45 * k]; } : way);
   // Hair combed back with its strands to be seen is long enough to lie over the crown and the ears; how long at the back no front photo shows
   const long = back && !fringe ? 0.7 + 0.3 * Math.max(loose, up) : 0;
+  // the sides: as wide as the photo beside the forehead, down to where the side hair ends (low), where it lies close to the head; above that the outline
+  const lowest = (EYE_Y - EYE * num(m?.low, -0.4) - HEAD_TOP.c[1]) / HEAD_TOP.r[1]; // where the hair at the sides ends, as a height on HEAD_TOP
+  const sideAt = (d) => sides + (full - sides) * smooth(Math.max(-0.12, Math.min(0.1, lowest - 0.15)), 0.22, d[1]), beside = (d) => { const s = sideAt(d); return s + (around(d[0], d[1]) - s) * smooth(0.3, 0.5, d[1]); };
   // full hair lies in locks: neighbours lean the same way, the next lock another
   const tuft = (d) => Math.sin(10 * d[0] + 4 * Math.sin(5 * d[2])) * Math.cos(9 * d[2] - 6 * d[0]);
   return { ...base, fuzz, tint: 1, strands: 16000, segments: 11, width: 0.0015, fade: 0.002, crown: -0.9, sideRise: Math.min(0.026, sideRise + 0.01), wave: (0.2 + 0.75 * loose) * (1 - 0.5 * up), tuft, long,
     nape: long ? 0.062 : 0.03, sideburn, sideSoft: 1.4, locks: 440,
     rise: (d) => 0.85 * Math.min(1, 1.5 * up) * rooted(d), vary: lim((num(m?.contrast, 3) - 3) / 5.5, 0, 0.8),
-    // how far the hair stands off the head in a direction: as measured, thin at the sides, less at the back, and with a lift where it leaves the forehead
-    stand: (d) => settle(Math.max(0.013 * up * rooted(d), long * (0.0095 + (0.002 + 0.004 * smooth(0.2, 0.6, Math.abs(d[0]))) * smooth(0.1, 0.6, d[1])), (sides + (1.15 * around(d[0], d[1]) - sides) * smooth(0.05, 0.4, d[1])) * (1 - 0.5 * smooth(0.2, 0.9, -d[2])) * (1 + (fringe ? 0 : 0.35 + 0.45 * up) * smooth(0.3, 0.75, d[2]) * smooth(0.25, 0.6, d[1])))), // hair whose strands can be seen going up stands at least a centimetre there
+    // how far the hair stands off the head in a direction: as measured all round the outline and beside the forehead, less at the back (no front photo shows it), and with a lift where it leaves the forehead
+    stand: (d) => settle(Math.max(0.013 * up * rooted(d), long * (0.0045 + (0.001 + 0.0025 * smooth(0.2, 0.6, Math.abs(d[0]))) * smooth(0.1, 0.6, d[1])), beside(d) * (1 - 0.35 * smooth(0.2, 0.9, -d[2])) * (1 + (fringe ? 0 : 0.35 + 0.45 * up) * smooth(0.3, 0.75, d[2]) * smooth(0.25, 0.6, d[1]) * (1 - smooth(0.65, 0.9, d[1]))))), // hair whose strands can be seen going up stands at least a centimetre there
     length: (t) => (long ? (0.05 + 0.045 * t.top) * long : (0.03 + 0.02 * t.top) * (0.7 + 0.4 * loose)) * (0.75 + 0.5 * t.rand),
     comb: fringe ? (t, d) => [0.6 * tuft(d) + 0.4 * d[0] + sweep, -0.1, 0.9]
       : combed(back ? (t, d) => [0.3 * tuft(d) + 0.2 * d[0] + sweep, 0.1, -0.95]
         : (t, d) => [0.6 * tuft(d) + 0.4 * d[0] + 1.3 * sweep, 0.1, -0.7]) };
 }
-// Hair more than 1.6 cm off the head sinks under its own weight: beyond that only a third counts, so one full spot in the outline does not stick out as a flap
-const settle = (v) => (v > 0.016 ? 0.016 + 0.35 * (v - 0.016) : v);
+// one full spot in the outline does not stick out as a flap: hair far off the head sinks (SINK)
+const settle = (v) => (v > SINK ? SINK + 0.5 * (v - SINK) : v);
+/**
+ * How far the hair has to stand off the head (metres) so that its edge, seen from the photo's camera, is where hair.py found it (eye distances):
+ * `v` is the measured distance, `bare` what a head without hair gives there. A photo taken at arm's length (about 65 cm) shows the sides of the head,
+ * 11 cm behind the eyes, smaller than the eyes (SEEN); the outermost strands stand a little further out than the stand (ENVELOPE) and every strand
+ * starts ROOT off the skin. Checked by measuring the built hair the way hair.py measures a photo (test/hairvolume.test.js).
+ */
+export const SEEN = 0.855;
+const ENVELOPE = 0.9, ROOT = 0.0045, SINK = 0.03; // Hair more than SINK off the head sinks under its own weight: beyond it half counts
+function standFor(v, bare) { return Math.max(0, ((v - bare) * EYE / SEEN - ROOT) / ENVELOPE); }
 /** Sets what style 'photo' looks like. */
 export function setPhotoStyle(m) { STYLES.photo = planPhotoHair(m); }
 setPhotoStyle(null);
