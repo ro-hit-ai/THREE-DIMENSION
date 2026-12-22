@@ -9,7 +9,7 @@ import pytest
 
 from app.avatars import get_oval_provider
 from app.main import app
-from app.ovals import FakeOvalProvider, MediaPipeOvalProvider, OvalResult, ROWS, build_oval_provider, check_oval
+from app.ovals import MESH_POINTS, FakeOvalProvider, MediaPipeOvalProvider, OvalResult, ROWS, build_oval_provider, check_mesh, check_oval
 from app.spec import AvatarSpec
 from conftest import make_image, to_bytes
 
@@ -139,3 +139,53 @@ def test_the_lip_points_travel_even_when_the_outline_is_refused(tmp_path):
     body = {"ok": True, **GOOD, "spread": 9.0, "lips": {"upper_inner": [[1, 2]]}}
     r = MediaPipeOvalProvider(sys.executable, __file__, _worker(tmp_path, f"import json\nprint(json.dumps({body!r}))\n"), 20).measure(np.zeros((8, 8, 3), np.uint8))
     assert r.oval is None and r.lips == {"upper_inner": [[1, 2]]}
+
+
+# ---------- the 3D points (for the 3D face model) ----------
+
+def face_mesh(turn=0.0):
+    """468 made-up points: the sides of the face at the cheekbones (234, 454) and the nose tip (1) where a face facing the camera has them."""
+    pts = [[0.01 * (i % 7) - 0.03, 0.01 * (i % 11), 0.0] for i in range(MESH_POINTS)]
+    pts[234], pts[454], pts[1] = [-1.1, 0.5, 0.3], [1.1, 0.5, 0.3], [turn, 0.9, -0.6]
+    return pts
+
+
+def test_good_3d_points_are_kept():
+    mesh, why = check_mesh(face_mesh(), 0.01)
+    assert why is None and len(mesh) == MESH_POINTS and mesh[454] == [1.1, 0.5, 0.3]
+
+
+@pytest.mark.parametrize("pts,spread,why", [
+    (None, 0.01, "no 3D points"),
+    (face_mesh()[:400], 0.01, "no 3D points"),
+    ([[0, 0]] * MESH_POINTS, 0.01, "unreadable"),
+    ([[float("nan"), 0, 0]] * MESH_POINTS, 0.01, "unreadable"),
+    (face_mesh(), None, "stability"),
+    (face_mesh(), 0.2, "not stable"),
+    (face_mesh(turn=0.5), 0.01, "turned"),
+    ([[0, 0, 0]] * MESH_POINTS, 0.01, "do not look like a face"),
+])
+def test_doubtful_3d_points_are_refused_with_a_reason(pts, spread, why):
+    mesh, reason = check_mesh(pts, spread)
+    assert mesh is None and why in reason
+
+
+def test_the_3d_points_travel_even_when_the_outline_is_refused(tmp_path):
+    body = {"ok": True, **GOOD, "spread": 9.0, "mesh": face_mesh(), "mesh_spread": 0.01}
+    r = MediaPipeOvalProvider(sys.executable, __file__, _worker(tmp_path, f"import json\nprint(json.dumps({body!r}))\n"), 20).measure(np.zeros((8, 8, 3), np.uint8))
+    assert r.oval is None and len(r.mesh) == MESH_POINTS and r.mesh_reason is None
+
+
+def test_3d_points_go_into_the_measurements_and_hand_width_over(built):
+    mesh, _ = check_mesh(face_mesh(), 0.01)
+    body = built(FakeOvalProvider(result=OvalResult(reason="the outline is not smooth", mesh=mesh)))
+    m = body["measurements"]
+    assert m["face_oval"] is None and len(m["face_mesh"]) == MESH_POINTS and m["face_mesh_reason"] is None
+    assert body["spec"]["face_ratio"] == AvatarSpec.model_fields["face_ratio"].default
+    assert any("3D face model" in n for n in body["notes"])
+
+
+def test_without_3d_points_the_reason_is_given(built):
+    assert "not set up" in built(None)["measurements"]["face_mesh_reason"]
+    m = built(FakeOvalProvider(raw=GOOD))["measurements"]
+    assert m["face_mesh"] is None and m["face_mesh_reason"]

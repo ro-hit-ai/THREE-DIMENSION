@@ -58,6 +58,12 @@ const lerpRows = (arr, r) => {
 /** The scale at a row (eye distances below the eye line); it fades to nothing under the chin, so the neck keeps its width. */
 export const scaleAt = (plan, r) => 1 + (lerpRows(plan.scale, r) - 1) * (1 - smooth(1.7, 2.4, r));
 
+/** How much a vertex belongs to the chin and jaw (front of the head only): where the photo is looked up where the vertex is shown (photoLift). */
+export function chinZone(x, y, z) {
+  const r = (EYE_Y - y) / EYE;
+  return smooth(1.15, 1.6, r) * (1 - smooth(2.15, 2.5, r)) * smooth(-0.02, 0.04, z);
+}
+
 /** How far a vertex of the shipped head moves (metres). x is mirrored, so the result is symmetric. */
 export function fitOffset(plan, x, y, z) {
   const r = (EYE_Y - y) / EYE, ax = Math.abs(x);
@@ -71,7 +77,7 @@ export function fitOffset(plan, x, y, z) {
     const most = Math.abs(s - 1) * half; // ears and hair do not move further than the side of the face itself
     dx = clamp(dx, -most, most);
   }
-  const lower = smooth(1.15, 1.6, r) * (1 - smooth(2.15, 2.5, r)) * smooth(-0.02, 0.04, z); // chin and jaw, front of the head only
+  const lower = chinZone(x, y, z); // chin and jaw, front of the head only
   return { dx: Math.sign(x) * dx + 0, dy: -plan.chin * EYE * lower + 0 }; // + 0: no negative zero
 }
 
@@ -115,6 +121,19 @@ export function fitDeltas(positions, plan, ears = null, forward = null) {
 }
 
 /**
+ * How far up or down each vertex ends up through the fit (metres, one per vertex), so the photo can be looked up where the vertex is shown.
+ * The photo is laid on the head by its eyes, nose and mouth, so its chin already sits as far below the eyes as in the photo. Looked up at the
+ * vertex's place before the fit, the fit's chin move would then carry the photo's chin with it a second time: a short chin came out shorter
+ * still, a long one longer.
+ */
+export function photoLift(positions, plan) {
+  const out = new Float32Array(positions.length / 3);
+  if (!plan) return out;
+  for (let i = 0; i < out.length; i++) out[i] = fitOffset(plan, positions[3 * i], positions[3 * i + 1], positions[3 * i + 2]).dy;
+  return out;
+}
+
+/**
  * The line the panel shows, so a silent fallback is obvious. `measurements` is what the backend sent with the spec.
  * @returns {{used: boolean, text: string}}
  */
@@ -142,13 +161,17 @@ export function addFitMorph(mesh, THREE) {
 }
 /** Fills the fit morph from a plan (or empties it for null) and sets its weight. Offsets come from the shipped positions, not the photo-fitted ones. */
 export function setFit(mesh, plan, shipped, ears = null, forward = null) {
+  setFitDeltas(mesh, plan || ears || forward ? fitDeltas(shipped ?? mesh.geometry.attributes.position.array, plan, ears, forward) : null);
+}
+/** Fills the fit morph with given offsets (metres, flat xyz, one per vertex), or empties it for null. The face model (faceModel.js) uses this. */
+export function setFitDeltas(mesh, deltas) {
   const i = mesh.morphTargetDictionary?.[FIT_MORPH];
   if (i === undefined) return;
   const target = mesh.geometry.morphAttributes.position[i];
-  target.array.set(fitDeltas(shipped ?? mesh.geometry.attributes.position.array, plan, ears, forward));
+  if (deltas) target.array.set(deltas); else target.array.fill(0);
   target.needsUpdate = true;
   // three.js copies morph targets to the graphics card only once, so a shape set after the first frame would never show. Dropping the copies
   // (the data itself stays) makes it send them again; geometries that share vertex data with this one have to let go of theirs too.
   for (const g of [mesh.geometry, ...(mesh.geometry.userData?.sharedWith ?? [])]) g.dispose?.();
-  mesh.morphTargetInfluences[i] = plan || ears || forward ? 1 : 0;
+  mesh.morphTargetInfluences[i] = deltas ? 1 : 0;
 }

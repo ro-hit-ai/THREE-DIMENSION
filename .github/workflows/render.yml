@@ -6,7 +6,7 @@ name: Render screenshots
 on:
   workflow_dispatch:
   push:
-    branches: [eyes-realism, face-width, face-fullness]
+    branches: [eyes-realism, face-width, face-fullness, chin-fit, face-model]
     paths: ['frontend/**', '.github/workflows/render.yml']
 
 permissions:
@@ -50,8 +50,10 @@ jobs:
           TOKEN: ${{ github.token }}
         run: |
           cd shots
-          git init -q -b render-shots
+          TARGET=render-shots
+          case "$GITHUB_REF_NAME" in skin-hair-detail) TARGET=render-shots-skin-hair ;; esac # its own branch, so runs of other branches do not replace its pictures
+          git init -q -b "$TARGET"
           echo "Screenshots of ${GITHUB_SHA} (${GITHUB_REF_NAME}), made by .github/workflows/render.yml. Drawn test faces only." > README.md
           git add -A
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Screenshots of ${GITHUB_SHA}"
-          git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" render-shots
+          git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$TARGET"

@@ -19,6 +19,7 @@ speech with lip sync) and M4 (recording to video) are built. M5 (trying open-sou
   See [docs/PHOTO_FACE.md](docs/PHOTO_FACE.md).
 - **Speech:** typed text is spoken with the Windows voices already installed (SAPI) and the mouth follows the audio. See [docs/SPEECH.md](docs/SPEECH.md).
 - **Optional face outline:** makes the head as wide and as long as the face in the photo. Off unless you set it up (below). See [docs/FACE_OVAL.md](docs/FACE_OVAL.md).
+- **Face shape from a 3D face model:** with the face outline set up, a 3D face model (ICT-FaceKit, MIT) is fitted to the photo's 3D points and the realistic head takes its shape. See [docs/FACE_MODEL.md](docs/FACE_MODEL.md).
 - **Optional talking photo:** a video of the uploaded photo itself speaking the text, made by a neural model (SadTalker, Apache-2.0) on this computer. Realistic, but slow without an NVIDIA graphics card, and the head cannot turn around. Off unless you set it up. See [docs/TALKING_PHOTO.md](docs/TALKING_PHOTO.md).
 - **3D head from a video (beta, optional):** a photo-real head that turns all the way round, talks and blinks, built from a short video of you turning your head.
   The video is checked in the app; the head is built on a computer with an NVIDIA graphics card (free in Google Colab, nothing on yours) and added as a file.

@@ -237,8 +237,10 @@ def build_spec(avatar_id: str, s: Settings = Depends(get_settings), ovals: OvalP
     except AnalysisError as e:
         return _error(422, "analysis_failed", str(e))
     oval, raw_lips, raw_features, measurements = None, None, None, dict(analysis.measurements)
+    mesh = None
     if ovals is None:
         measurements["face_oval_reason"] = "not set up (the optional landmark model is not installed)"
+        measurements["face_mesh_reason"] = measurements["face_oval_reason"]
     else:
         try:
             result = ovals.measure(image)
@@ -251,9 +253,12 @@ def build_spec(avatar_id: str, s: Settings = Depends(get_settings), ovals: OvalP
         measurements["face_oval"] = oval.to_dict() if oval else None
         measurements["face_oval_reason"] = None if oval else (result.reason if result else "the landmark model failed")
         log.info("face outline for %s: %s", avatar_id, "used" if oval else measurements["face_oval_reason"])  # numbers and reasons only
+        mesh = result.mesh if result else None
+        measurements["face_mesh"] = mesh
+        measurements["face_mesh_reason"] = None if mesh else ((result.mesh_reason or result.reason) if result else "the landmark model failed")
     measurements["lips"] = lips_from_model(raw_lips, face) or trace_lips(image, face)
     measurements["features"] = features_from_model(raw_features, face, measurements["lips"])
-    spec, notes = spec_from_analysis(analysis, oval)
+    spec, notes = spec_from_analysis(analysis, oval, mesh=mesh is not None)
     log.info("measured proportions for %s: %s -> spec face_ratio %s", avatar_id, analysis.measurements, spec.face_ratio)  # numbers only
     return _save_spec(s, avatar_id, spec, "photo", notes, measurements)
 

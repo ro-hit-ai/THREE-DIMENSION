@@ -139,3 +139,22 @@ test('a typical narrow face keeps about the width of the head: a little narrower
   assert.ok(plan.scale.every((s) => s > 0.96 && s < 1.05), `no row pinched or blown up: ${plan.scale}`);
   assert.ok(Math.abs(plan.chin) < 0.1, `chin ${plan.chin}`);
 });
+
+test('the photo is looked up where each vertex is shown after the fit, so its chin is not moved twice', async () => {
+  const { photoLift } = await import('../src/avatar/headFit.js');
+  const head = (await import('node:fs')).readFileSync(new URL('../public/models/male08/male08.glb', import.meta.url));
+  const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+  const { buildMaleRig } = await import('../src/avatar/maleRig.js');
+  const r = buildMaleRig({ model: (await new GLTFLoader().parseAsync(head.buffer.slice(head.byteOffset, head.byteOffset + head.length), '')).scene });
+  const shipped = r.parts.head.geometry.attributes.position.array;
+  assert.ok(photoLift(shipped, null).every((v) => v === 0), 'no fit: the photo is looked up where it always was');
+  // synthetic outlines, numbers only: the same face read with a short and with a long chin
+  for (const chin of [1.5, 1.95]) {
+    const plan = planFit(oval(1, chin));
+    const lift = photoLift(shipped, plan), moved = fitDeltas(shipped, plan);
+    let most = 0;
+    for (let i = 0; i < lift.length; i++) { assert.ok(Math.abs(lift[i] - moved[3 * i + 1]) < 1e-9); most = Math.max(most, Math.abs(lift[i])); }
+    // a photo chin at a given row below the eyes is drawn at that row: the vertex shown there looks the photo up there
+    assert.ok(Math.abs(plan.chin) > 0.1 && most > 0.005, `the chin moves (${most} m)`);
+  }
+});
