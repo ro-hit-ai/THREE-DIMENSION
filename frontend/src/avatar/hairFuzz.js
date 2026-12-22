@@ -118,8 +118,8 @@ export function buildFuzz(head, style) {
         hairRandom = rnd.z;
         hairGlint = 0.4 + 1.2 * fract(rnd.z * 13.7); // some hairs catch the light, some do not
         float edge = smoothstep(-softness(vRoot), softness(vRoot), aboveLine(vRoot)); // towards the hairline: fewer hairs, and shorter
-        float own = (0.5 + 0.5 * rnd.x) * step(rnd.y + 0.03, edge * 1.2 * fuzzFull), away = length(fract(q) - (0.35 + 0.3 * rnd));
-        if (vLayer < 0.001) diffuseColor.a = smoothstep(0.1, 0.8, edge) + 0.5 * (rnd.x - 0.5) * smoothstep(0.02, 0.25, edge) * (1.0 - smoothstep(0.6, 0.85, edge)), diffuseColor.a *= fuzzFull; // uneven, or the few steps a pixel can be covered in show as bands // the skin between the hairs is in shade and tinted
+        float own = (0.5 + 0.5 * rnd.x) * step(rnd.y + 0.03, edge * mix(0.75, 1.2, edge) * fuzzFull), away = length(fract(q) - (0.35 + 0.3 * rnd));
+        if (vLayer < 0.001) diffuseColor.a = smoothstep(0.2, 1.0, edge) + 0.5 * (rnd.x - 0.5) * smoothstep(0.02, 0.25, edge) * (1.0 - smoothstep(0.6, 0.85, edge)), diffuseColor.a *= fuzzFull; // uneven, or the few steps a pixel can be covered in show as bands // the skin between the hairs is in shade and tinted
         else {
           float thick = mix(0.42, 0.6, edge) * (1.0 - 0.6 * vLayer / max(own, 0.01));
           diffuseColor.a = own > vLayer ? 1.0 - smoothstep(thick * 0.75, thick, away) : 0.0;
@@ -128,7 +128,8 @@ export function buildFuzz(head, style) {
         if (vLayer > 0.001) diffuseColor.a *= mix(0.3, 1.0, smoothstep(0.25, 0.85, edge));
         if (diffuseColor.a < 0.04) discard;
         hairOpen = smoothstep(0.1, 0.9, vLayer);
-        diffuseColor.rgb *= mix(0.55, 1.25, hairOpen) * (0.7 + 0.6 * rnd.y);
+        diffuseColor.rgb *= mix(mix(1.1, 0.55, smoothstep(0.3, 0.95, edge)), 1.25, hairOpen) * // where the hair is thin nothing shades its roots
+           (0.7 + 0.6 * rnd.y);
         if (fract(rnd.z * 7.31) < fuzzGrey * (1.0 + 1.5 * smoothstep(0.08, 0.115, vRoot.z))) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.3, 0.28, 0.26) * mix(0.5, 1.0, hairOpen), 0.8); // a grey hair: more of them at the chin
         ${beard ? '' : `if (fract(rnd.z * 5.17) < 0.7 * fuzzEdges.w * smoothstep(0.05, 0.075, abs(vRoot.x)) * smoothstep(-0.03, 0.02, vRoot.z) * (1.0 - smoothstep(1.73, 1.77, vRoot.y))) diffuseColor.rgb = vec3(0.13, 0.12, 0.11) * mix(0.4, 1.0, hairOpen); // and at the temples`}`)
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularColor *= 0.15; material.specularF90 = 0.1;')
