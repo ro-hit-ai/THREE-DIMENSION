@@ -166,7 +166,7 @@ def run(task):
         torch.backends.cudnn.benchmark = True  # every frame has the same size, so the fastest method is worth looking for once
     fast = bool(task.get("fast", True))  # False runs SadTalker's own (slower) steps, kept to compare against
     step = 2 if task.get("speed") == "quick" else 1
-    batch = int(task.get("batch_size") or (8 if device == "cuda" else 4))
+    batch = int(task.get("batch_size") or (8 if device == "cuda" else 1))  # on a CPU, batches are no faster (measured)
 
     os.chdir(root)  # SadTalker finds gfpgan/weights relative to its own folder, and writes some temporary files there
     sys.path.insert(0, str(root))
@@ -217,9 +217,11 @@ def run(task):
                                expression_scale=float(task.get("expression_scale", 1.0)), still_mode=still, preprocess=preprocess, size=size)
     lap("motion")
 
+    parts = None
     if fast:
         import talking_fast
 
+        parts = openvino_parts(talking_fast, animate_from_coeff.generator, checkpoints / "openvino", task.get("openvino", "auto"), device, size)
         original = original_of(animate, "make_animation")
 
         def drawn(source_image, source_semantics, target_semantics, generator, kp_detector, he_estimator, mapping,
@@ -229,7 +231,7 @@ def run(task):
                                 yaw_c_seq, pitch_c_seq, roll_c_seq, **kw)
             return talking_fast.make_animation_fast(
                 source_image, source_semantics, target_semantics, generator, kp_detector, mapping, make_animation.keypoint_transformation,
-                frame_count=int(data["frame_num"]), batch=batch, step=step,
+                frame_count=int(data["frame_num"]), batch=batch, step=step, parts=parts,
                 progress=lambda done, total: emit(event="progress", stage="render", done=done, total=total))
 
         animate.make_animation = drawn
@@ -268,8 +270,35 @@ def run(task):
         encode(ffmpeg, result, audio, out, crf, photo_size)
         emit(event="progress", stage="encode", done=1, total=1)
         lap("encode")
-    return {"ok": True, "device": device, "seconds": round(time.monotonic() - started, 1), "fast": fast, "speed": "quick" if step == 2 else "normal",
-            "timings": timings}
+    return {"ok": True, "device": device + (f" + OpenVINO {parts.device}" if parts else ""), "seconds": round(time.monotonic() - started, 1),
+            "fast": fast, "speed": "quick" if step == 2 else "normal", "timings": timings}
+
+
+def openvino_parts(talking_fast, generator, cache, mode, device, size):
+    """Intel's OpenVINO for the renderer's heaviest parts, when it is installed (setup_talking.py --openvino) and the video is made on the CPU.
+    mode: auto (use it when installed), off, gpu (on Intel graphics; not tested). Anything going wrong means PyTorch, as before."""
+    if mode == "off" or device != "cpu":
+        return None
+    try:
+        import openvino  # noqa: F401
+    except ImportError:
+        return None
+    try:
+        parts = talking_fast.OpenVinoParts(generator, cache, "GPU" if mode == "gpu" else "CPU")
+        s = size // 4
+        dm = generator.dense_motion_network
+        parts.compiled("decoder", torch_zeros(1, generator.fourth.out_channels, s, s))
+        parts.compiled("motion", torch_zeros(1, (dm.num_kp + 1) * (dm.compress.out_channels + 1), generator.reshape_depth, s, s))
+        return parts
+    except Exception:  # noqa: BLE001 - an OpenVINO problem must not stop the video
+        traceback.print_exc()
+        return None
+
+
+def torch_zeros(*shape):
+    import torch
+
+    return torch.zeros(*shape)
 
 
 def pick_device(wanted, torch):

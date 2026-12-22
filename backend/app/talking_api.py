@@ -109,7 +109,8 @@ def create_job(req: JobRequest, s: Settings = Depends(get_settings), jobs: JobQu
     shutil.copyfile(wav, job_dir / "speech.wav")
     task = RenderTask(photo=job_dir / "photo.png", audio=job_dir / "speech.wav", out=job_dir / "video.mp4", work=job_dir / "work",
                       sharpen=req.sharpen, seconds=seconds, size=s.talking_size, device=s.talking_device,
-                      speed=req.speed, threads=s.talking_threads, batch_size=s.talking_batch)
+                      speed=req.speed, threads=s.talking_threads, batch_size=s.talking_batch,
+                      openvino=s.talking_openvino)
     job = jobs.submit(req.avatar_id, job_dir, task, job_id=job_id)
     return JSONResponse(status_code=202, headers={"Cache-Control": "no-store"}, content=job.to_dict())
 

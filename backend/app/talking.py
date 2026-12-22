@@ -27,9 +27,9 @@ from typing import Callable, Protocol
 
 log = logging.getLogger("avatar-studio")
 
-# Stages the worker reports, in order, with their share of the time it takes, measured on a 4-core CPU (2026-12-21, 7 s of speech:
-# drawing the frames about 800 s, the face enhancer about 950 s, everything else under a minute). "sharpen" only with the face enhancer.
-STAGES = {"start": 1, "load": 2, "face": 1, "motion": 1, "render": 50, "paste": 3, "sharpen": 55, "encode": 1}
+# Stages the worker reports, in order, with their share of the time it takes, measured on a 4-core CPU (2026-12-22, 7 s of speech:
+# drawing the frames about 520 s, the face enhancer about 290 s, everything else under a minute). "sharpen" only with the face enhancer.
+STAGES = {"start": 1, "load": 2, "face": 1, "motion": 1, "render": 50, "paste": 3, "sharpen": 28, "encode": 1}
 STAGE_TEXT = {"start": "starting", "load": "loading the model", "face": "finding the face", "motion": "working out the movement",
               "render": "drawing the frames", "paste": "putting the face back into the photo", "sharpen": "sharpening the face",
               "encode": "writing the video"}
@@ -66,12 +66,13 @@ class RenderTask:
     device: str = "auto"  # auto (NVIDIA when there is one), cpu or cuda
     speed: str = "normal"  # normal (every frame drawn) or quick (every second frame drawn, the ones between blended: about half the time)
     threads: int = 0  # CPU threads for the model; 0 = PyTorch's own choice (one per physical core)
-    batch_size: int = 0  # frames drawn together; 0 = the worker's choice (4 on the CPU, 8 on an NVIDIA card)
+    batch_size: int = 0  # frames drawn together; 0 = the worker's choice (1 on the CPU, 8 on an NVIDIA card)
+    openvino: str = "auto"  # auto (Intel's OpenVINO for the heaviest parts on the CPU, when it is installed), off, or gpu (Intel graphics, not tested)
 
     def to_worker(self, sadtalker_dir: Path) -> dict:
         return {"sadtalker_dir": str(sadtalker_dir), "photo": str(self.photo), "audio": str(self.audio), "out": str(self.out),
                 "work_dir": str(self.work), "sharpen": self.sharpen, "size": self.size, "device": self.device, "speed": self.speed,
-                "threads": self.threads, "batch_size": self.batch_size, "fast": True,
+                "threads": self.threads, "batch_size": self.batch_size, "openvino": self.openvino, "fast": True,
                 "preprocess": "full", "still": True, "pose_style": 0, "expression_scale": 1.0}
 
 
