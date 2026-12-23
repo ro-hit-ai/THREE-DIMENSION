@@ -8,7 +8,7 @@ const TARGET = new THREE.Vector3(0, 0.95, 0);
 const HOME = new THREE.Vector3(0, 1.3, 3.25); // the whole body, shoes included, fits the stage at its default size
 
 // Two avatars side by side, from the knees up
-const PAIR_TARGET = new THREE.Vector3(0, 1.32, 0), PAIR_HOME = new THREE.Vector3(0, 1.5, 2.75);
+const PAIR_TARGET = new THREE.Vector3(0, 1.38, 0), PAIR_HOME = new THREE.Vector3(0, 1.55, 2.65);
 
 // Face view: head and shoulders, turning around the head. Heights are for a body of standard height and scale with it.
 const FACE_Y = 1.64, FACE_DISTANCE = 0.9, MOVE_SECONDS = 0.5;

@@ -8,8 +8,8 @@ export const PAIR = {
   turn: 0.5, // radians each body is turned toward the other
 };
 export const LOOK = {
-  listener: 0.8, // share of the way to the speaker that the listener's head turns
-  speaker: 0.6, // the same for the speaker, toward the listener
+  listener: 0.75, // share of the way to the speaker that the listener's head turns
+  speaker: 0.45, // the same for the speaker, toward the listener
   maxYaw: 0.85, maxPitch: 0.3, // radians, the most the head (with neck and spine) turns
   nod: 0.07, // radians: the small nod of the listener now and then
 };

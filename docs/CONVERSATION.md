@@ -27,7 +27,7 @@ with another voice and the panel says so. Nothing is downloaded for this.
 - Each line is made by the backend (`POST /api/speech`) with that person's voice. The next line is made while one plays, so the pauses stay short.
   Every audio file is deleted again when its line is over (or skipped).
 - The lips follow each line's own audio clock (speech/sync.js), with the same lip timing as the speech box. Talking beats move the speaker's hands.
-- The listener turns the head (spine, neck and head together) 80% of the way to the speaker's head, the eyes the rest; the speaker turns 60% of
+- The listener turns the head (spine, neck and head together) 75% of the way to the speaker's head, the eyes the rest; the speaker turns 45% of
   the way to the listener. Neither turns fully, so the faces stay three-quarter to the camera. In a line longer than 2.2 s the listener nods once, softly.
 - Stop, picking another body, or the end of the script puts one avatar back in the middle.
 
