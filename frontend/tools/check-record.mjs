@@ -193,7 +193,7 @@ check('part 2: the conversation line is in, for about its length', r2.line.first
 check('part 2: the other person\'s voice in a live room is in, for about its length', r2.remote.first !== null && Math.abs(r2.remote.last - r2.remote.first - 0.4) < 0.08, JSON.stringify(r2.remote));
 const gap2 = r2.remote.first - r2.line.first;
 check('part 2: their voice comes where it was heard, after the line', r2.line.first !== null && r2.remote.first !== null && Math.abs(gap2 - r2.gap) < 0.12, `${gap2?.toFixed(3)} s in the file, ${r2.gap.toFixed(3)} s in the page`);
-check('part 2: the microphone is in the video too', micOk === 'on' && r2.placed?.filter((p) => p.kind === 'stream').length === 2, `${micOk}; ${JSON.stringify(r2.placed)}`);
+check('part 2: the microphone is in the video too (three live streams: part 1\'s, still playing, their voice and the microphone)', micOk === 'on' && r2.placed?.filter((p) => p.kind === 'stream').length === 3, `${micOk}; ${JSON.stringify(r2.placed)}`);
 check('part 2: their voice and the microphone are let go when the call ends', !r2.playingAfter.some((l) => /^(voice of|microphone)/.test(l)) && r2.playingBefore.some((l) => l.startsWith('voice of')), `${r2.playingBefore.join(', ')} -> ${r2.playingAfter.join(', ') || 'nothing'}`);
 
 log.unshift(JSON.stringify({ ...r, beforeNow }, null, 1));
