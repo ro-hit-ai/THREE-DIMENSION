@@ -20,7 +20,7 @@ socket.getaddrinfo = _no_network
 
 OVAL = [10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378, 400, 377, 152, 148, 176, 149, 150, 136, 172, 58, 132, 93, 234, 127, 162, 21, 54, 103, 67, 109]
 LIPS = {"upper_inner": [78, 191, 80, 81, 82, 13, 312, 311, 310, 415, 308], "lower_inner": [78, 95, 88, 178, 87, 14, 317, 402, 318, 324, 308]}  # from the right corner to the left
-FEATURES = {"nose_right": 64, "nose_left": 294, "nose_base": 2, "lip_top": 0, "lip_bottom": 17, "chin": 152}  # sides of the nose, where it meets the lip, outer edges of the lips
+FEATURES = {"nose_right": 64, "nose_left": 294, "nose_base": 2, "lip_top": 0, "lip_bottom": 17, "chin": 152, "iris_right": 468, "iris_left": 473}  # sides of the nose, where it meets the lip, outer edges of the lips; middle of each iris
 ROWS = [round(-0.2 + 0.2 * i, 1) for i in range(9)]  # -0.2 .. 1.4 eye distances below the eye line
 
 

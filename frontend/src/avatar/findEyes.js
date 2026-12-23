@@ -33,8 +33,18 @@ export function fitIris(lum, width, height, [px, py], apart) {
   return best.s > 0.2 ? { x: best.x, y: best.y, r: best.r } : null;
 }
 
-/** @param lum brightness 0..1, row by row @returns landmarks with better eye points (and `iris`, its radius in eye distances, when the edge was found), or the same object if nothing was found */
-export function refineEyes(lum, width, height, landmarks) {
+const SURE = 0.07; // eye distances: how far a dark spot without the edge of an iris may move an eye. Further away it is as often the shadow under the brow
+
+/** The landmark model's irises (measurements.features, in eye distances from the middle of the detector's eyes) as points of the photo; null when there are none. */
+export function irisesOf(features, { right_eye: re, left_eye: le }) {
+  const pts = [features?.iris_right, features?.iris_left];
+  if (!pts.every((p) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite))) return null;
+  const apart = Math.hypot(le[0] - re[0], le[1] - re[1]), mid = [(re[0] + le[0]) / 2, (re[1] + le[1]) / 2];
+  return pts.map(([x, y]) => [mid[0] + x * apart, mid[1] + y * apart]);
+}
+
+/** @param lum brightness 0..1, row by row @param irises from irisesOf: then only the edge of the iris may move them @returns landmarks with better eye points (and `iris`, its radius in eye distances, when the edge was found), or the same object if nothing was found */
+export function refineEyes(lum, width, height, landmarks, irises = null) {
   const re = landmarks.right_eye, le = landmarks.left_eye;
   const apart = Math.hypot((le[0] - re[0]) * width, (le[1] - re[1]) * height);
   if (!(apart > 20)) return landmarks;
@@ -56,19 +66,20 @@ export function refineEyes(lum, width, height, landmarks) {
     }
     return best && best.contrast > 0.08 ? best.at : null;
   };
-  let a = find(re), b = find(le), iris;
+  let [a, b] = irises ?? [find(re), find(le)], iris;
   if (!a || !b) return landmarks;
+  const moved = ([u, v], [x, y]) => Math.hypot((u - x) * width, (v - y) * height) / apart;
   const [ra, rb] = [a, b].map(([u, v]) => fitIris(lum, width, height, [u * width, v * height], apart));
   if (ra && rb && Math.abs(ra.r / rb.r - 1) < 0.25) { // both or none, and of one size: moving a single eye would tilt the face
     a = [ra.x / width, ra.y / height]; b = [rb.x / width, rb.y / height];
     iris = (ra.r + rb.r) / 2 / Math.hypot(rb.x - ra.x, rb.y - ra.y);
-  }
+  } else if (!irises && Math.max(moved(a, re), moved(b, le)) > SURE) return landmarks;
   const now = Math.hypot((b[0] - a[0]) * width, (b[1] - a[1]) * height);
   return Math.abs(now / apart - 1) < 0.2 ? { ...landmarks, right_eye: a, left_eye: b, ...(iris && { iris }) } : landmarks;
 }
 
 /** The same for a loaded picture. Any problem (no canvas, picture not ready): the landmarks come back unchanged. */
-export function refineEyesIn(image, landmarks) {
+export function refineEyesIn(image, landmarks, features = null) {
   try {
     const w = image.naturalWidth || image.width, h = image.naturalHeight || image.height;
     const c = document.createElement('canvas');
@@ -77,6 +88,6 @@ export function refineEyesIn(image, landmarks) {
     g.drawImage(image, 0, 0);
     const d = g.getImageData(0, 0, w, h).data, lum = new Float32Array(w * h);
     for (let i = 0; i < lum.length; i++) lum[i] = d[4 * i + 3] ? (0.299 * d[4 * i] + 0.587 * d[4 * i + 1] + 0.114 * d[4 * i + 2]) / 255 : 1;
-    return refineEyes(lum, w, h, landmarks);
+    return refineEyes(lum, w, h, landmarks, irisesOf(features, landmarks));
   } catch { return landmarks; }
 }

@@ -63,7 +63,19 @@ def features_from_model(raw: dict | None, face: Face, lips: dict | None = None) 
     out = {k: [round(float(a), 4) for a in v] for k, v in f.items()}
     if lips:
         out["mouth"] = lips["line"][len(lips["line"]) // 2]
+    out.update(_irises(raw, face))
     return out
+
+
+def _irises(raw: dict, face: Face) -> dict:
+    """The middle of each iris, nearer the truth than the face detector's eye points. Both or none, and only when they are near those points."""
+    try:
+        eyes = np.array(level([raw["iris_right"], raw["iris_left"]], face), dtype=float)
+    except (KeyError, TypeError, ValueError):
+        return {}
+    if not np.isfinite(eyes).all() or np.linalg.norm(eyes - [[-0.5, 0], [0.5, 0]], axis=1).max() > 0.2:
+        return {}
+    return {k: [round(float(a), 4) for a in v] for k, v in zip(("iris_right", "iris_left"), eyes)}
 
 
 def heights(features: dict | None) -> dict:

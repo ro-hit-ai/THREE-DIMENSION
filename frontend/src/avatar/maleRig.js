@@ -887,7 +887,7 @@ export function buildMaleRig({ model, textures, faceModel = null }, { renderer =
     if (photo) {
       try {
         const placed = placeLips(opts.lips, photo.landmarks); // the detector's mouth corners sit on a moustache as often as on the lips
-        const landmarks = { ...refineEyesIn(photo.texture.image, photo.landmarks), ...(placed && { mouth_right: placed.right, mouth_left: placed.left }) };
+        const landmarks = { ...refineEyesIn(photo.texture.image, photo.landmarks, opts.features), ...(placed && { mouth_right: placed.right, mouth_left: placed.left }) };
         points = faceShape(landmarks);
         const apart = Math.hypot(landmarks.left_eye[0] - landmarks.right_eye[0], landmarks.left_eye[1] - landmarks.right_eye[1]);
         const lift = landmarks.iris && eyes.eyeRadius.value ? apart * irisLift(landmarks.iris * (1 + EYE_MAGNIFY), eyes.eyeRadius.value / EYES_BETWEEN) : 0;
