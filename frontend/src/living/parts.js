@@ -5,7 +5,8 @@ export const PARTS = ['hair', 'face', 'skin', 'top', 'bottom', 'shoes'];
 export const PART_NAMES = { hair: 'Hair', face: 'Face', skin: 'Skin', top: 'Top', bottom: 'Trousers', shoes: 'Shoes' };
 
 /** A point of the head, in the shipped head's measures (metres, face towards +z). The scalp counts as hair, a bald one too. */
-export function headPart([, y, z]) {
+export function headPart([x, y, z]) {
+  if (Math.abs(x) > 0.07 && y < 1.725 && z > -0.035) return 'face'; // the ears
   const line = z > 0.06 ? 1.745 : z > 0 ? 1.745 - (0.06 - z) * 1.1 : 1.66; // forehead, temples, the back of the head
   return y > line ? 'hair' : 'face';
 }

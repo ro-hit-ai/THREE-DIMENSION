@@ -1,7 +1,7 @@
 // The living stage: touch a part of the avatar to change it, a film camera, and light that follows the mood. This file joins the parts to
 // the page; main.js calls update() once for every picture. docs/LIVING_STAGE.md.
 import './living.css';
-import { hairPicture } from '../ui/pictures.js';
+import { hairPicture, wearPicture } from '../ui/pictures.js';
 import { DANCES, createFilmCamera, sceneOf } from './camera.js';
 import { choicesOf } from './choices.js';
 import { createFan } from './fan.js';
@@ -42,7 +42,7 @@ export function initLiving({ stage, container, getAvatar, editor, dressing, spea
     const avatar = getAvatar();
     if (part === fan.part) { fan.close(); return; }
     const groups = choicesOf(part, {
-      kind: avatar.kind, canWear: avatar.canWear, hairStyles: editor.hairStyles(), spec: () => editor.getSpec(), look: () => dressing.getLook(), hairImage: (s) => hairPicture(s, avatar.kind),
+      kind: avatar.kind, canWear: avatar.canWear, hairStyles: editor.hairStyles(), spec: () => editor.getSpec(), look: () => dressing.getLook(), hairImage: (s) => hairPicture(s, avatar.kind), wearImage: (what, v) => wearPicture(what, v, avatar.kind),
     }, {
       spec(patch) { editor.change(patch); if ('hair_style' in patch) getAvatar().wear(dressing.getLook()); dressing.refresh(); }, // a hat sits on the new hair
       look(patch) { dressing.change(patch); },

@@ -1,0 +1,22 @@
+# The living stage
+
+The avatar itself is the menu, the camera follows what happens, and the light follows the mood. Code: `frontend/src/living/`, joined to the page by `index.js`; `main.js` calls `living.update(dt)` once for every picture.
+
+## Touch to change (`touch.js`, `parts.js`)
+- Point at the hair, face, skin, top, trousers or shoes: the part lights up along its edges and shows its name. Click or tap it: its quick choices open. A drag of more than 6 pixels turns the view and picks nothing.
+- The light is an extra thin layer over the part, there only while it is needed. The avatar's own materials and shapes are not changed.
+- Finding the part: some 3,000 points of the avatar are followed, not its triangles, at most 12 times a second and only after the pointer moved. `parts.js` says which part a point belongs to. `body.userData.skinMask` (set by both realistic bodies) tells bare arms from cloth.
+- While choices are open the part does not light up, so its real colours can be judged.
+
+## Quick choices (`fan.js`, `wheel.js`, `choices.js`)
+- Pictures on an arc on the right, colours on the left. The mouse wheel, dragging an arc and the arrow keys turn it. Escape, ×, a click beside the avatar or on the same part closes it. "All choices" opens the drawer at that part (`ui/open.js`).
+- A stage narrower than 620 pixels gets two rows at the bottom instead.
+- The pictures of clothes are made from the avatars: `PICTURES=wear node tools/make-pictures.mjs http://localhost:5173/`.
+
+## Film camera (`camera.js`)
+- What it shows, most important first: the touched part, a dance (further back, swinging slowly), talking (the face), the AI chat's model writing (a little wider), the open section of Dress up. It holds 1.4 seconds over a pause and then goes back to where it was.
+- The person wins: turning, zooming or a view button stops it. A new scene moves it again only when the view was left alone for 6 seconds; a part they click is shown at once.
+- It never moves during a recording, a conversation of two avatars, a live room, mirror mode, auto-rotate or with "reduce motion" on. The button in the view tools switches it off; the browser remembers that.
+
+## Mood light (`light.js`)
+See the table `LIGHTS`: the lamps behind the avatar and the floor carry the colour, the lamp on the face changes little. Dances get the stage light, and so does nothing else; while the chat's model writes, the light is the one for thinking.

@@ -40,7 +40,7 @@ function readMesh(mesh) {
 
 const GLOW = {
   vertex: /* glsl */`
-    attribute float livingPart; varying float vPart, vHigh; varying vec3 vN, vAt;
+    attribute float livingPart; uniform float grow; varying float vPart, vHigh; varying vec3 vN, vAt;
     #include <common>
     #include <morphtarget_pars_vertex>
     #include <skinning_pars_vertex>
@@ -53,19 +53,19 @@ const GLOW = {
       #include <defaultnormal_vertex>
       #include <begin_vertex>
       #include <morphtarget_vertex>
+      transformed += objectNormal * grow;
       #include <skinning_vertex>
       #include <project_vertex>
       vPart = livingPart; vN = transformedNormal; vAt = -mvPosition.xyz; vHigh = (modelMatrix * vec4(transformed, 1.0)).y;
     }`,
   fragment: /* glsl */`
-    uniform vec3 colour; uniform float strength, sweep, soft; varying float vPart, vHigh; varying vec3 vN, vAt;
+    uniform vec3 colour; uniform float strength, sweep, soft, fill; varying float vPart, vHigh; varying vec3 vN, vAt;
     void main() {
       float part = smoothstep(0.35, 0.65, vPart);
       if (part * strength < 0.004) discard;
       float facing = abs(dot(normalize(vN), normalize(vAt))), edge = pow(1.0 - facing, 2.4);
       float band = exp(-pow((vHigh - sweep) / 0.075, 2.0)); // the light that runs up the part once
-      gl_FragColor = vec4(colour * (part * strength * (0.045 + soft * edge + 0.3 * band)), 1.0);
-      #include <colorspace_fragment>
+      gl_FragColor = vec4(colour * (part * strength * (fill + soft * edge + 0.3 * band)), 1.0); // added to the finished picture, so no colour conversion
     }`,
 };
 
@@ -121,11 +121,11 @@ export function createTouch({ canvas, camera, getAvatar, allowed = () => true, r
 
   // ---- the light on a part ----
   const uniforms = { colour: { value: new THREE.Color('#b9a6ff') }, strength: { value: 0 }, sweep: { value: -1 } };
-  const make = (strands) => new THREE.ShaderMaterial({
-    uniforms: { ...uniforms, soft: { value: strands ? 0.34 : 0.9 } }, vertexShader: GLOW.vertex, fragmentShader: GLOW.fragment, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  const make = ({ soft, fill, grow = 0, strands = false }) => new THREE.ShaderMaterial({
+    uniforms: { ...uniforms, soft: { value: soft }, fill: { value: fill }, grow: { value: grow } }, vertexShader: GLOW.vertex, fragmentShader: GLOW.fragment, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneMinusDstColorFactor, blendDst: THREE.OneFactor, // brightens, and never burns out
     side: strands ? THREE.DoubleSide : THREE.FrontSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
   });
-  const materials = { smooth: make(false), strands: make(true) };
+  const materials = { cloth: make({ soft: 0.85, fill: 0.09 }), face: make({ soft: 0.7, fill: 0.03 }), hair: make({ soft: 0.7, fill: 0.1, grow: 0.011 }), strands: make({ soft: 0.05, fill: 0.012, strands: true }) };
   let lit = null, layers = [], target = 0, ran = Infinity;
   const span = { hair: [1.55, 1.9], face: [1.4, 1.85], skin: [0.75, 1.55], top: [0.85, 1.55], bottom: [0.05, 1.08], shoes: [0, 0.14] };
   function unlight() { for (const l of layers) { l.removeFromParent(); l.geometry.dispose(); } layers = []; lit = null; }
@@ -141,7 +141,8 @@ export function createTouch({ canvas, camera, getAvatar, allowed = () => true, r
       for (const k of ['position', 'normal', 'skinIndex', 'skinWeight']) if (from.attributes[k]) g.setAttribute(k, from.attributes[k]);
       g.setIndex(from.index); g.setAttribute('livingPart', new THREE.BufferAttribute(on, 1));
       g.morphAttributes = from.morphAttributes; g.morphTargetsRelative = from.morphTargetsRelative;
-      const layer = mesh.isSkinnedMesh ? new THREE.SkinnedMesh(g, materials[strands ? 'strands' : 'smooth']) : new THREE.Mesh(g, materials[strands ? 'strands' : 'smooth']);
+      const look = materials[strands ? 'strands' : part === 'hair' ? (mesh.name === 'head' ? 'hair' : 'strands') : part === 'face' || part === 'skin' ? 'face' : 'cloth'];
+      const layer = mesh.isSkinnedMesh ? new THREE.SkinnedMesh(g, look) : new THREE.Mesh(g, look);
       if (mesh.isSkinnedMesh) layer.bind(mesh.skeleton, mesh.bindMatrix);
       if (mesh.morphTargetInfluences) { layer.morphTargetInfluences = mesh.morphTargetInfluences; layer.morphTargetDictionary = mesh.morphTargetDictionary; }
       layer.matrixAutoUpdate = false; layer.matrix.copy(mesh.matrix); layer.frustumCulled = false; layer.renderOrder = 5; layer.name = 'living-glow';
@@ -156,7 +157,6 @@ export function createTouch({ canvas, camera, getAvatar, allowed = () => true, r
     if (part === over) return;
     over = part;
     canvas.style.cursor = part ? 'pointer' : '';
-    label.classList.toggle('on', !!part);
     if (part) label.firstElementChild.textContent = PART_NAMES[part] ?? part;
   };
   canvas.addEventListener('pointermove', (e) => {
@@ -171,13 +171,13 @@ export function createTouch({ canvas, camera, getAvatar, allowed = () => true, r
     const d = down; down = null;
     if (!d || d.dragged || d.id !== e.pointerId || performance.now() - d.at > TAP || e.target !== canvas || !allowed()) return;
     const at = place(e), part = partAt(at.x, at.y);
-    if (part) onPick(part, at); else onAway();
+    if (part) { setOver(part); onPick(part, at); } else onAway();
   });
 
   return {
     partAt,
     get over() { return over; },
-    /** The light stays on this part (its choices are open); null: it follows the pointer again. */
+    /** This part's choices are open: it does not light up, so its real colours can be judged. null: none are. */
     hold(part) { held = part; },
     /** Another avatar, or the clothes changed: the layers belong to the old shapes. */
     forget() { signature = ''; unlight(); },
@@ -187,9 +187,10 @@ export function createTouch({ canvas, camera, getAvatar, allowed = () => true, r
       if (!allowed()) { setOver(null); held = null; }
       else if (pointer && moved && !down && wait <= 0) { moved = false; wait = 1 / LOOKS_PER_SECOND; setOver(partAt(pointer.x, pointer.y)); }
       if (over && pointer) label.style.transform = `translate3d(${Math.round(pointer.x + 18)}px, ${Math.round(pointer.y + 16)}px, 0)`;
-      const want = over ?? held, before = signature;
+      label.classList.toggle('on', !!over && over !== held);
+      const want = over === held ? null : over, before = signature;
       if (lit) { gather(); if (before !== signature) { const l = lit; unlight(); if (l === want) light(l); ran = 1; } } // the hair or the clothes changed under it
-      target = want ? (want === held && !over ? 0.55 : 1) : 0;
+      target = want ? 1 : 0;
       if (want && want !== lit) { gather(); light(want); uniforms.strength.value = Math.min(uniforms.strength.value, 0.25); }
       const s = uniforms.strength; s.value += (target - s.value) * (1 - Math.exp(-dt * 9));
       if (lit && !want && s.value < 0.01) unlight();

@@ -7,7 +7,7 @@ export const CLOTH = [['#f4f1ea', 'White'], ['#1b1d22', 'Black'], ['#6f7683', 'G
 const BEARDS = [['none', 'None'], ['stubble', 'Stubble'], ['moustache', 'Moustache'], ['beard', 'Full beard']];
 
 /**
- * @param from { kind, canWear, hairStyles: [[value, name]], spec(), look(), hairImage(style) }
+ * @param from { kind, canWear, hairStyles: [[value, name]], spec(), look(), hairImage(style), wearImage(what, value) }
  * @param to { spec(patch), look(patch) }: makes the change
  * @returns groups for fan.js, or [] when this body has no such choices
  */
@@ -21,8 +21,8 @@ export function choicesOf(part, from, to) {
   if (part === 'skin') return [skin()];
   if (part === 'face') return [...(from.kind === 'male' ? [tiles('Facial hair', BEARDS, ...ofSpec('facial_hair'), (v) => `/ui/beard-${v}.webp`)] : []), skin()];
   if (!from.canWear) return [];
-  if (part === 'top') return [tiles('Over the shirt', WARDROBE.layer.map(([v, l, i]) => (v === 'none' ? [v, 'Just the shirt', '👕'] : [v, l, i])), ...ofLook('layer')), colours(from.look().layer === 'none' ? 'Shirt colour' : 'Colour', CLOTH, () => from.look()[from.look().layer === 'none' ? 'topColor' : 'layerColor'], (v) => to.look({ [from.look().layer === 'none' ? 'topColor' : 'layerColor']: v }))];
-  if (part === 'bottom') return [tiles('Trousers or a skirt', WARDROBE.bottom, ...ofLook('bottom')), colours('Colour', CLOTH, ...ofLook('bottomColor'))];
+  if (part === 'top') return [tiles('Over the shirt', WARDROBE.layer.map(([v, l, i]) => (v === 'none' ? [v, 'Just the shirt', '👕'] : [v, l, i])), ...ofLook('layer'), (v) => from.wearImage('layer', v)), colours(from.look().layer === 'none' ? 'Shirt colour' : 'Colour', CLOTH, () => from.look()[from.look().layer === 'none' ? 'topColor' : 'layerColor'], (v) => to.look({ [from.look().layer === 'none' ? 'topColor' : 'layerColor']: v }))];
+  if (part === 'bottom') return [tiles('Trousers or a skirt', WARDROBE.bottom, ...ofLook('bottom'), (v) => from.wearImage('bottom', v)), colours('Colour', CLOTH, ...ofLook('bottomColor'))];
   if (part === 'shoes') return [colours('Shoe colour', CLOTH, ...ofLook('shoeColor'))];
   return [];
 }
