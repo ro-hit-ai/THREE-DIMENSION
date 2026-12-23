@@ -12,7 +12,7 @@ speech with lip sync) and M4 (recording to video) are built. M5 (trying open-sou
 - **Avatar:** a realistic male body (Microsoft Rocketbox "Male_Adult_08", MIT licence, see [docs/MALE_BODY.md](docs/MALE_BODY.md)), plus a stylised
   character and a mannequin. Gestures work on named joints, so the body can be swapped without changing them.
 - **Female body:** a realistic woman (Microsoft Rocketbox "Female_Adult_01", MIT licence) under Character > Female. She moves, blinks and speaks (with a female voice), and her skin, hair colour, height and
-  face (from a photo) can be changed. Hair styles and dress-up do not fit her yet. See [docs/FEMALE_BODY.md](docs/FEMALE_BODY.md).
+  face (from a photo) can be changed; she has long hair, long wavy hair and a bob besides her own, and Dress up. See [docs/FEMALE_BODY.md](docs/FEMALE_BODY.md).
 - **A woman on the Male body:** Shape: Woman on the Male body gives her shape (narrower shoulders, bust, waist, slimmer neck, softer jaw and brow) and long hair, made
   from the man in code, so photo face, hair from the photo, long hair styles and Dress up all work. See [docs/WOMAN_SHAPE.md](docs/WOMAN_SHAPE.md).
 - **Photo upload:** the photo goes to the local backend, a face detector (OpenCV YuNet) finds the face, and checks tell you if there is not exactly one face, or the face is too small,

@@ -2,7 +2,7 @@
 
 The app is for men and women. There are two ways to show a woman:
 
-- **Character > Female**: a woman's own model (Rocketbox Female_Adult_01, see [FEMALE_BODY.md](FEMALE_BODY.md)). The best body, and it takes the face from the photo; hair styles and Dress up do not fit her yet.
+- **Character > Female**: a woman's own model (Rocketbox Female_Adult_01, see [FEMALE_BODY.md](FEMALE_BODY.md)). The best body; it takes the face from the photo and has long hair, a bob and Dress up, but not hair from the photo.
 - **Character > Male, Shape: Woman** (this page): the man's model given a woman's shape in code. Everything made for the man works on her: photo face, face model, hair from the photo, long hair styles, Dress up.
 
 **Shape: Man / Woman** at the top of the character panel picks it. The choice is kept in this browser
@@ -34,6 +34,6 @@ unchanged: the photo face, the 3D face model, hair from the photo, clothes and j
 
 - **No automatic detection.** The app's face detector (YuNet) finds faces and points, not whether a person is a man or a woman, and guessing it from face
   proportions or hair length would often be wrong. So it is a choice in the panel.
-- A woman's own model looks better than a reshaped man, above all the body from the side: that is Character > Female (photo face yes, long hair and Dress up not yet).
+- A woman's own model looks better than a reshaped man, above all the body from the side: that is Character > Female (photo face, long hair and Dress up yes; hair from the photo not yet).
 - Long hair does not swing or collide while the avatar moves; it bends between head and chest.
 - How long the hair is beyond the chin cannot be read from a face photo.
