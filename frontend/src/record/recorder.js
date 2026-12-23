@@ -1,6 +1,7 @@
 // Records the 3D stage with the avatar's voice into an MP4 file, with the browser's own encoders (WebCodecs) and mp4.js. Nothing leaves the
 // page: the video is kept in memory until it is saved or thrown away.
 // (Not MediaRecorder: in Chrome its MP4 encoder needs 2 to 5 seconds to start and leaves the picture frozen for that long.)
+import { createStreamCapture } from './capture.js';
 import { writeMp4 } from './mp4.js';
 
 /** Sizes to choose from. 720p is the default: an integrated graphics chip has to draw and encode at the same time. */
@@ -52,6 +53,12 @@ export function mix(pieces, at, length, rate = RATE) {
   return out;
 }
 
+/** Keeps the mixed sound within full loudness: louder parts are cut off at the top rather than wrapping round in the encoder. */
+export function limit(data) {
+  for (let i = 0; i < data.length; i++) { const v = data[i]; if (v > 1) data[i] = 1; else if (v < -1) data[i] = -1; }
+  return data;
+}
+
 async function encodeSound(pieces, seconds) {
   const config = { codec: 'mp4a.40.2', sampleRate: RATE, numberOfChannels: 1, bitrate: SOUND_BITRATE };
   if (!(await AudioEncoder.isConfigSupported(config).catch(() => null))?.supported) throw new Error('this browser cannot write AAC sound (use Chrome or Edge)');
@@ -60,7 +67,7 @@ async function encodeSound(pieces, seconds) {
   enc.configure(config);
   const total = Math.ceil(seconds * RATE);
   for (let at = 0; at < total && !failed; at += RATE) {
-    const data = mix(pieces, at, Math.min(RATE, total - at));
+    const data = limit(mix(pieces, at, Math.min(RATE, total - at))); // two voices at once can add up to more than full loudness
     const d = new AudioData({ format: 'f32-planar', sampleRate: RATE, numberOfFrames: data.length, numberOfChannels: 1, timestamp: Math.round((at / RATE) * 1e6), data });
     enc.encode(d); d.close();
     if (enc.encodeQueueSize > 8) await new Promise((r) => setTimeout(r, 5));
@@ -74,9 +81,9 @@ async function encodeSound(pieces, seconds) {
 
 /**
  * One recording. `stage.setOutput(format)` gives the canvas its fixed size. 
- * Live: call frame() right after every drawing of the stage, and addAudio for every sound that starts playing.
+ * Live: call frame() right after every drawing of the stage, and addAudio for every sound that starts playing (addStream for a live sound).
  * Frame by frame: draw, then `await frameAt(seconds)`, at any pace; addSound(url, start) puts a sound at its place; stop(seconds).
- * @returns {Promise<{ frame(), frameAt(time), addAudio(audio, delaySeconds), addSound(url, start), stop(end?): Promise<{blob, seconds, missed}>, fail: Promise, seconds(): number }>}
+ * @returns {Promise<{ frame(), frameAt(time), addAudio(audio, delaySeconds), addStream(stream), remove(target), addSound(url, start), stop(end?): Promise<{blob, seconds, missed, leftOut}>, fail: Promise, seconds(): number }>}
  */
 export async function startRecording({ stage, format }) {
   if (!canRecord()) throw new Error('this browser cannot record video (use a current Chrome or Edge)');
@@ -92,6 +99,7 @@ export async function startRecording({ stage, format }) {
     },
     error: (e) => failure(e),
   });
+  let live = null; // the live sounds (capture.js), made when the first one comes
   const close = () => { if (closed) return; closed = true; if (enc.state !== 'closed') enc.close(); stage.setOutput(null); };
   const encode = (time, keyFrame) => { const f = new VideoFrame(canvas, { timestamp: Math.round(time * 1e6) }); enc.encode(f, { keyFrame }); f.close(); };
   try {
@@ -105,6 +113,8 @@ export async function startRecording({ stage, format }) {
   const seconds = () => (performance.now() - t0) / 1000;
   const load = (url) => fetch(url).then((r) => { if (!r.ok) throw new Error('the voice could not be read'); return r.arrayBuffer(); }).then((b) => new OfflineAudioContext(1, 1, RATE).decodeAudioData(b)).then((b) => b.getChannelData(0));
   const place = []; // sounds with a known place
+  const delayOf = (s) => (typeof s.delay === 'function' ? s.delay() : s.delay) || 0;
+  const addStream = (stream) => { if (!closed) (live ??= createStreamCapture(seconds)).add(stream); };
   return {
     seconds, fail,
     async frameAt(time) {
@@ -118,7 +128,7 @@ export async function startRecording({ stage, format }) {
     frame() {
       if (closed) return;
       const now = seconds();
-      for (const s of sounds) if (!s.audio.paused && !s.audio.ended && s.audio.currentTime > 0) { s.readings.push(now - (s.audio.currentTime - s.delay)); s.to = now; }
+      for (const s of sounds) if (!s.gone && !s.audio.paused && !s.audio.ended && s.audio.currentTime > 0) { s.readings.push(now - (s.audio.currentTime - delayOf(s))); s.to = now; }
       const slot = Math.floor(now * FPS + 0.25); // at most one picture for each 1/30 s
       if (slot <= lastFrame) return;
       if (enc.encodeQueueSize >= MAX_WAITING) { missed++; lastFrame = slot; return; }
@@ -126,24 +136,46 @@ export async function startRecording({ stage, format }) {
       const key = now - lastKey >= KEY_EVERY; if (key) lastKey = now;
       try { encode(now, key); } catch (e) { failure(e); }
     },
-    /** The sound is fetched again as a file, so the recording has it in full quality; delaySeconds: how far the lips are held back on screen. */
+    /**
+     * The sound is fetched again as a file, so the recording has it in full quality; delaySeconds: how far the lips are held back on screen
+     * (a number, or a function read at every picture). An element that plays a live stream (srcObject) is taken in as it is heard instead.
+     */
     addAudio(audio, delaySeconds = 0) {
-      sounds.push({ audio, delay: delaySeconds, readings: [], to: 0, file: load(audio.src) });
+      if (closed || sounds.some((s) => s.audio === audio && !s.gone)) return;
+      const stream = audio.srcObject;
+      if (stream && typeof stream.getAudioTracks === 'function') { addStream(stream); return; }
+      if (!audio.currentSrc && !audio.src) return; // nothing to fetch
+      sounds.push({ audio, delay: delaySeconds, readings: [], to: 0, file: load(audio.currentSrc || audio.src) });
       sounds.at(-1).file.catch(() => {}); // reported by stop()
+    },
+    /** A live sound (MediaStream), taken in from now on as it is heard, until remove(stream) or the end. */
+    addStream,
+    /** An audio element or stream given before is not wanted any more (what was heard of it stays in). */
+    remove(target) {
+      for (const s of sounds) if (s.audio === target) s.gone = true;
+      live?.remove(target);
     },
     /** The finished file. Throws when it could not be made. */
     async stop(end = seconds()) {
       const wait = enc.state === 'configured' ? enc.flush() : Promise.reject(new Error('the video encoder stopped'));
       try {
         await wait;
-      } finally { close(); }
-      if (!samples.length) throw new Error('the browser gave no picture');
+      } catch (e) { live?.close(); throw e; } finally { close(); }
       const pieces = [...place];
-      for (const s of sounds) { const start = startOf(s.readings); if (start !== null) pieces.push({ start, samples: await s.file, to: s.to + 0.15 }); }
+      let leftOut = 0; // sounds that were heard but could not be read again
+      try {
+        if (!samples.length) throw new Error('the browser gave no picture');
+        for (const s of sounds) {
+          const start = startOf(s.readings);
+          if (start === null) continue;
+          try { pieces.push({ start, samples: await s.file, to: s.to + 0.15 }); } catch (e) { leftOut++; console.warn('recording: a sound was left out', e); }
+        }
+        if (live) pieces.push(...await live.pieces());
+      } finally { live?.close(); }
       const codes = { bt709: 1, bt470bg: 5, smpte170m: 6, 'iec61966-2-1': 13, rgb: 0 };
       const c = color && { primaries: codes[color.primaries] ?? 1, transfer: codes[color.transfer] ?? 1, matrix: codes[color.matrix] ?? 1, full: !!color.fullRange };
       const parts = writeMp4({ ...format, config: description, samples, end, color: c }, await encodeSound(pieces, end));
-      return { blob: new Blob(parts, { type: 'video/mp4' }), seconds: end, missed };
+      return { blob: new Blob(parts, { type: 'video/mp4' }), seconds: end, missed, leftOut };
     },
   };
 }

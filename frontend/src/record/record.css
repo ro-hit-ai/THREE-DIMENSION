@@ -1,0 +1,9 @@
+/* The stage's Record button (record/panel.js): bottom middle of the 3D view, above the dock. */
+#stage-record { position: fixed; left: 50%; bottom: calc(var(--dock-h, 0px) + 14px); transform: translateX(-50%); z-index: 8; display: inline-flex; align-items: center; gap: 8px;
+  padding: 8px 16px 8px 12px; border-radius: 999px; font-variant-numeric: tabular-nums; background: rgba(255, 255, 255, 0.94); box-shadow: 0 3px 14px rgba(20, 30, 50, 0.22); }
+#stage-record .dot { width: 14px; height: 14px; border-radius: 50%; background: #c62828; }
+#stage-record[aria-pressed='true'] { background: #c62828; border-color: #c62828; color: #fff; }
+#stage-record[aria-pressed='true'] .dot { border-radius: 3px; background: #fff; animation: stage-record-blink 1s steps(2) infinite; }
+@keyframes stage-record-blink { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { #stage-record[aria-pressed='true'] .dot { animation: none; } }
+#record-share[hidden] { display: none; }

@@ -1,0 +1,122 @@
+// Checks the stage's Record button in the real app page in headless Google Chrome (used by .github/workflows/render-record.yml):
+// it records live while three made-up sounds play (tones, no voices or photos), then reads the finished MP4 back in the page and checks
+// that each tone is in the file at the right moment:
+//   - "before": a sound file that was already playing when Record was pressed (taken in from that moment),
+//   - "file":   a sound file started during the recording and reported to record/hooks.js, as the conversation's lines would be,
+//   - "stream": a live MediaStream played by an element, as a live room's other voice is (taken in as it is heard).
+//   node tools/check-record.mjs http://localhost:5191 shots
+// Needs the `playwright` package and Google Chrome (H.264 and AAC encoders), which the workflow sets up outside the project's dependencies.
+import fs from 'node:fs';
+import { chromium } from 'playwright';
+
+const [base = 'http://localhost:5191', out = 'shots'] = process.argv.slice(2);
+fs.mkdirSync(out, { recursive: true });
+const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+const page = await browser.newPage({ viewport: { width: 1320, height: 900 }, deviceScaleFactor: 1 });
+const log = [], outside = [];
+page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') { log.push(`${m.type()}: ${m.text()}`); console.log(`page ${m.type()}: ${m.text().slice(0, 300)}`); } });
+page.on('pageerror', (e) => { log.push(`pageerror: ${e.message}`); console.log(`pageerror: ${e.message}`); });
+page.on('request', (r) => { const u = new URL(r.url()); if (!['localhost', '127.0.0.1'].includes(u.hostname) && !['blob:', 'data:'].includes(u.protocol)) outside.push(r.url()); });
+
+const checks = [];
+const check = (name, ok, detail = '') => { checks.push({ name, ok: !!ok, detail }); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? `: ${detail}` : ''}`); };
+
+await page.goto(`${base}/`);
+await page.waitForSelector('#stage-record', { timeout: 60000 });
+await page.waitForFunction(() => document.querySelector('#stage canvas'), null, { timeout: 60000 });
+await page.waitForTimeout(8000); // the body loads
+check('the browser can record', await page.evaluate(() => typeof VideoEncoder !== 'undefined' && typeof AudioEncoder !== 'undefined'));
+
+// the tones: a sound file of `seconds` at `hz` (WAV made in the page), and a live stream that is silent except for a beep
+await page.evaluate(async () => {
+  const wav = (hz, seconds, rate = 48000) => {
+    const n = Math.round(seconds * rate), b = new DataView(new ArrayBuffer(44 + n * 2));
+    const text = (at, s) => [...s].forEach((c, i) => b.setUint8(at + i, c.charCodeAt(0)));
+    text(0, 'RIFF'); b.setUint32(4, 36 + n * 2, true); text(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true);
+    b.setUint32(24, rate, true); b.setUint32(28, rate * 2, true); b.setUint16(32, 2, true); b.setUint16(34, 16, true); text(36, 'data'); b.setUint32(40, n * 2, true);
+    for (let i = 0; i < n; i++) b.setInt16(44 + i * 2, Math.round(Math.sin((2 * Math.PI * hz * i) / rate) * 0.3 * 32767), true);
+    return URL.createObjectURL(new Blob([b.buffer], { type: 'audio/wav' }));
+  };
+  const hooks = await import('/src/record/hooks.js');
+  const t = (window.recordCheck = { hooks, times: {} });
+  t.before = new Audio(wav(1300, 6)); // playing before Record is pressed
+  await t.before.play();
+  hooks.recordAudio(t.before, { label: 'before' });
+  t.fileUrl = wav(440, 0.5);
+  const ctx = new AudioContext(), osc = ctx.createOscillator(), gate = ctx.createGain(), dest = ctx.createMediaStreamDestination();
+  osc.frequency.value = 880; gate.gain.value = 0; osc.connect(gate); gate.connect(dest); osc.start();
+  t.ctx = ctx; t.gate = gate;
+  t.streamEl = Object.assign(document.createElement('audio'), { srcObject: dest.stream });
+  document.body.appendChild(t.streamEl);
+  await t.streamEl.play();
+});
+
+await page.click('#stage-record');
+await page.waitForFunction(() => document.querySelector('#stage-record').getAttribute('aria-pressed') === 'true', null, { timeout: 30000 });
+await page.evaluate(() => { const t = window.recordCheck; t.pressed = performance.now(); t.hooks.recordAudio(t.streamEl, { label: 'stream' }); });
+check('the stage button shows that it records', await page.evaluate(() => window.recordCheck.hooks.isRecording()));
+// 0.8 s in: the file; 1.8 s in: the stream beeps for 0.4 s (both measured from the same moment, so only the gap between them is checked)
+await page.evaluate(async () => {
+  const t = window.recordCheck, wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  await wait(800);
+  const a = new Audio(t.fileUrl);
+  t.hooks.recordAudio(a, { label: 'file' });
+  t.times.file = performance.now();
+  await a.play();
+  await wait(1000 - (performance.now() - t.times.file));
+  const now = t.ctx.currentTime;
+  t.gate.gain.setValueAtTime(1, now); t.gate.gain.setValueAtTime(0, now + 0.4);
+  t.times.stream = performance.now();
+});
+await page.screenshot({ path: `${out}/recording.png` });
+await page.waitForTimeout(1800);
+await page.click('#stage-record');
+await page.waitForFunction(() => !document.getElementById('record-result').hidden || document.getElementById('record-status').dataset.kind === 'error', null, { timeout: 60000 });
+const status = await page.evaluate(() => document.getElementById('record-status').textContent);
+check('a video was made', await page.evaluate(() => !document.getElementById('record-result').hidden), status);
+await page.screenshot({ path: `${out}/result.png` });
+
+// read the file back: picture size and length, a picture from the middle, and when each tone starts and ends in its sound
+const r = await page.evaluate(async () => {
+  const t = window.recordCheck, video = document.getElementById('record-video');
+  const bytes = await (await fetch(video.src)).arrayBuffer();
+  const head = new TextDecoder().decode(new Uint8Array(bytes, 4, 8));
+  await new Promise((ok, no) => { if (video.readyState >= 1) ok(); else { video.onloadedmetadata = ok; video.onerror = () => no(new Error('the video does not open')); } });
+  video.currentTime = 1.5; await new Promise((ok) => { video.onseeked = ok; });
+  const c = Object.assign(document.createElement('canvas'), { width: 64, height: 36 }), g = c.getContext('2d');
+  g.drawImage(video, 0, 0, 64, 36);
+  const px = g.getImageData(0, 0, 64, 36).data; let lo = 255, hi = 0;
+  for (let i = 0; i < px.length; i += 4) { const v = (px[i] + px[i + 1] + px[i + 2]) / 3; lo = Math.min(lo, v); hi = Math.max(hi, v); }
+  const sound = await new OfflineAudioContext(1, 1, 48000).decodeAudioData(bytes.slice(0));
+  const s = sound.getChannelData(0), rate = sound.sampleRate, win = Math.round(rate * 0.01);
+  const power = (hz, at) => { // Goertzel over one 10 ms window
+    const k = 2 * Math.cos((2 * Math.PI * hz) / rate); let a = 0, b = 0;
+    for (let i = at; i < at + win; i++) { const x = s[i] + k * a - b; b = a; a = x; }
+    return Math.sqrt(a * a + b * b - k * a * b) / win;
+  };
+  const span = (hz) => { let first = null, last = null; for (let at = 0; at + win <= s.length; at += win) if (power(hz, at) > 0.03) { first ??= at / rate; last = (at + win) / rate; } return { first, last }; };
+  let peak = 0; for (const v of s) peak = Math.max(peak, Math.abs(v));
+  return { head, width: video.videoWidth, height: video.videoHeight, duration: video.duration, soundSeconds: sound.duration, spread: hi - lo, peak,
+    tones: { before: span(1300), file: span(440), stream: span(880) }, gap: (t.times.stream - t.times.file) / 1000, mb: bytes.byteLength / 1e6,
+    share: !!document.getElementById('record-share'), playing: t.hooks.playingNow().map((x) => x.label) };
+});
+console.log(JSON.stringify(r, null, 1));
+check('it is an MP4 file', r.head.startsWith('ftyp'), r.head);
+check('1280 x 720 pictures', r.width === 1280 && r.height === 720, `${r.width} x ${r.height}`);
+check('about as long as the recording', r.duration > 3.6 && r.duration < 6, `${r.duration.toFixed(2)} s`);
+check('a picture from the middle shows the stage (not one colour)', r.spread > 20, `brightness ${r.spread.toFixed(0)} apart`);
+check('the sound that was already playing is in from the start', r.tones.before.first !== null && r.tones.before.first < 0.1 && r.tones.before.last > r.duration - 0.3, JSON.stringify(r.tones.before));
+check('the sound file started during the recording is in, for about its length', r.tones.file.first !== null && Math.abs(r.tones.file.last - r.tones.file.first - 0.5) < 0.08, JSON.stringify(r.tones.file));
+check('the live stream is in, for about its length', r.tones.stream.first !== null && Math.abs(r.tones.stream.last - r.tones.stream.first - 0.4) < 0.08, JSON.stringify(r.tones.stream));
+const gap = r.tones.stream.first - r.tones.file.first;
+check('the stream comes where it was heard, after the file', r.tones.file.first !== null && r.tones.stream.first !== null && Math.abs(gap - r.gap) < 0.1, `${gap?.toFixed(3)} s in the file, ${r.gap.toFixed(3)} s in the page`);
+check('three sounds at once stay within full loudness', r.peak <= 1.0001, r.peak.toFixed(3));
+check('a Share button is made (shown only where the browser can share files)', r.share);
+check('the page asked nothing of any computer but this one', outside.length === 0, outside.slice(0, 3).join(' '));
+check('no errors on the page', !log.some((l) => l.startsWith('pageerror')), log.filter((l) => l.startsWith('pageerror')).join(' | '));
+
+fs.writeFileSync(`${out}/checks.txt`, `${checks.map((c) => `${c.ok ? 'PASS' : 'FAIL'} ${c.name}${c.detail ? `: ${c.detail}` : ''}`).join('\n')}\n\n${JSON.stringify(r, null, 1)}\n\nPage messages:\n${log.join('\n')}\n`);
+await browser.close();
+const failed = checks.filter((c) => !c.ok);
+console.log(`${checks.length - failed.length} of ${checks.length} checks pass`);
+process.exit(failed.length ? 1 : 0);
