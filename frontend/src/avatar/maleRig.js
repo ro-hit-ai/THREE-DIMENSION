@@ -23,8 +23,8 @@ import { DEFAULT_SPEC, SHAPE_REACH, fullnessOf, normalizeSpec, shapeWeights } fr
 import { LENGTH_REACH, addShapeMorphs } from './headShape.js';
 import { buildGlasses, planGlasses, sideFinder } from './glasses.js';
 import { FEATURE_POINTS, featurePairs, placeFeatures, planProfile, profileOffset } from './faceProfile.js';
-import { addFitMorph, chinRow, chinZone, earOffset, fitDeltas, photoLift, planEars, planFit, setFit, setFitDeltas, trimToOutline } from './headFit.js';
-import { checkFit, fitFace, loadFaceModel, meshPoints, shapeDeltas, templeHalf, usedWeights } from './faceModel.js';
+import { addFitMorph, chinRow, chinZone, earOffset, fitDeltas, photoLift, planEars, planFit, setFit, setFitDeltas, moveWithSkin, skinMoves, trimToOutline } from './headFit.js';
+import { SHIPPED_READING, checkFit, fitFace, loadFaceModel, meshPoints, shapeDeltas, usedWeights } from './faceModel.js';
 import { fitAffineRobust, invertAffine, measureLips, placeLips } from './mouthMap.js';
 import { tintHex, validGains } from './colourCast.js';
 import { buildHair, buildScalp, curveOf, hairHigher, hairTint, capGrow, scalpDarkness, fuzzOf, fuzzOnly, setPhotoStyle, PROCEDURAL_STYLES } from './hairStyles.js';
@@ -600,7 +600,7 @@ export function buildMaleRig({ model, textures, faceModel = null }, { renderer =
   addFitMorph(head, THREE); addFitMorph(hair, THREE); // the measured outline of the face (headFit.js); empty until setPhotoFace gets one
   const shippedHair = hair.geometry.attributes.position.array.slice();
   let fit = null, forward = null; // the outline from the front, and how far each vertex comes forward for the profile in the side photo
-  let shaped = null, shapeState = null; // the face model fitted to the photo ({ head, hair, temple } offsets), and why it is or is not used
+  let shaped = null, shapeState = null; // the face model fitted to the photo ({ head, hair } offsets, skin: how the head's surface moves), and why it is or is not used
   let headMoved = null; // what the fit morph moves each head vertex by, as set last
   /** Fits the 3D face model to the photo's points (measurements.face_mesh). The offsets are from the shipped head, before the photo fit. */
   function fitModel(faceMesh, oval) {
@@ -609,9 +609,9 @@ export function buildMaleRig({ model, textures, faceModel = null }, { renderer =
     if (!points) return { reason: faceMesh ? 'the 3D points from the photo could not be read' : 'the photo has no 3D points: measure it again with the face outline set up' };
     const f = fitFace(faceModel, points), check = checkFit(f);
     if (!check.ok) return { reason: check.reason };
-    const w = usedWeights(f), moved = shapeDeltas(faceModel, w, 'head', shippedHead), trim = trimToOutline(shippedHead, moved, head.geometry.index.array, oval); // the edge of the face: as measured in the photo
+    const w = usedWeights(f), from = SHIPPED_READING, moved = shapeDeltas(faceModel, w, 'head', shippedHead, { from }), trim = trimToOutline(shippedHead, moved, head.geometry.index.array, oval); // the edge of the face: as measured in the photo
     if (trim) for (let i = 0; i < moved.length; i++) moved[i] += trim[i];
-    return { head: moved, hair: shapeDeltas(faceModel, w, 'hair', shippedHair), temple: templeHalf(shippedHead, moved) / templeHalf(shippedHead), fit: f };
+    return { head: moved, skin: skinMoves(shippedHead, moved), hair: shapeDeltas(faceModel, w, 'hair', shippedHair, { from }), fit: f };
   }
   const hairShipped = new THREE.Color(DEFAULT_SPEC.hair_color); // the colour the shipped hair texture stands for
   const bodyTone = { value: vec(BODY_SKIN) };
@@ -676,7 +676,7 @@ export function buildMaleRig({ model, textures, faceModel = null }, { renderer =
       group.children[0].visible = false;
       group.children[1].visible = !fuzzOnly(style);
     }
-    return (made[style] = { group, strands, scalp, fuzz });
+    return (made[style] = { group, strands, scalp, fuzz, lying: [cg, g].map((geo) => ({ geo, built: geo.attributes.position.array.slice() })), skin: null });
   }
   /** The hair measured in the photo, for hair style 'photo' (null: a plain short cut). Built when it is shown. */
   let photoHair = null;
@@ -728,6 +728,13 @@ export function buildMaleRig({ model, textures, faceModel = null }, { renderer =
     if (beard) { beard.visible = on; beard.material.color.copy(new THREE.Color(hairHex)).multiplyScalar(1.4); }
   }
   let widthScale = 1;
+  /** Built hair lies on the shipped head: it goes with the skin when the face model reshapes the head. */
+  function layHair(m) {
+    const skin = shaped?.skin ?? null;
+    if (m.skin === skin) return;
+    m.skin = skin;
+    for (const { geo, built } of m.lying) { geo.attributes.position.array.set(skin ? moveWithSkin(built, skin) : built); geo.attributes.position.needsUpdate = true; }
+  }
   function applyHair(style) {
     const target = new THREE.Color(hairHex);
     const proc = PROCEDURAL_STYLES.includes(style);
@@ -738,6 +745,7 @@ export function buildMaleRig({ model, textures, faceModel = null }, { renderer =
     if (proc) {
       const m = procedural(style);
       m.group.visible = true;
+      layHair(m);
       if (m.fuzz) { m.fuzz.visible = true; m.fuzz.material.color.copy(target).multiplyScalar(style === 'photo' ? 2 : 1.4); }
       m.strands.color.copy(target).multiplyScalar(hairTint(style));
       m.scalp.color.copy(target).multiplyScalar(scalpDarkness(style) * hairTint(style));
@@ -772,7 +780,7 @@ export function buildMaleRig({ model, textures, faceModel = null }, { renderer =
     w.shape_full = photo && !shaped ? fullnessOf(photo.baseline?.face_ratio) : 0; // a round face in the photo: fuller cheeks and jaw than the lean shipped head (the face model has its own)
     w.shape_length = s.chin_shorten / (LENGTH_REACH * 100); // centimetres -> morph weight
     for (const m of [head, hair]) for (const n in w) if (n in m.morphTargetDictionary) m.morphTargetInfluences[m.morphTargetDictionary[n]] = w[n];
-    widthScale = (1 + w.shape_width * SHAPE_REACH.shape_width) * (fit ? fit.temple : shaped ? shaped.temple : 1); // procedural hair is scaled as a whole: the temples' scale
+    widthScale = (1 + w.shape_width * SHAPE_REACH.shape_width) * (fit ? fit.temple : 1); // procedural hair is scaled as a whole: the temples' scale (the face model moves it with the skin instead: layHair)
     const facialNow = { none: 0, stubble: 0.6, moustache: 1, beard: 2 }[s.facial_hair];
     hairHex = s.hair_color;
     facial = facialNow;

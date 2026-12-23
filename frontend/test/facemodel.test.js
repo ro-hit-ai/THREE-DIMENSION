@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { FIT, POINTS, checkFit, fitFace, meshPoints, parseFaceModel, reach, shapeDeltas, shapeStatus, similarity, syntheticMesh, templeHalf, usedWeights } from '../src/avatar/faceModel.js';
+import { FIT, POINTS, SHIPPED_READING, checkFit, fitFace, meshPoints, parseFaceModel, reach, shapeDeltas, shapeStatus, similarity, syntheticMesh, templeHalf, usedWeights } from '../src/avatar/faceModel.js';
 import { OVAL_ROWS, seenWidths, trimToOutline } from '../src/avatar/headFit.js';
 
 const DIR = new URL('../public/models/face-model/', import.meta.url);
@@ -150,4 +150,12 @@ test('the edge of the face narrows as the outline in the photo does: no jaw stan
     assert.ok(wide.every((v, i) => Math.abs(v - trim[i]) < 0.0012), 'the shape of the outline counts, not its size');
   }
   assert.equal(trimToOutline(head, new Float32Array(head.length), headIndex, null), null);
+});
+
+test('a picture of the shipped head gives the shipped head back: the error of the landmark model is taken off', () => {
+  const mesh = JSON.parse(fs.readFileSync(new URL('./fixtures/shipped-head-mesh.json', import.meta.url), 'utf8')).face_mesh;
+  const w = usedWeights(fitFace(model, meshPoints(mesh))), worst = (d) => FACE.reduce((m, i) => Math.max(m, Math.hypot(d[3 * i], d[3 * i + 1], d[3 * i + 2]) * 1000), 0);
+  const raw = shapeDeltas(model, w, 'head', head), off = shapeDeltas(model, w, 'head', head, { from: SHIPPED_READING });
+  assert.ok(worst(raw) > 10, `without it the forehead and chin are pushed together (${worst(raw).toFixed(1)} mm)`);
+  assert.ok(worst(off) < 2.5 && meanMm(off) < 1, `at most ${worst(off).toFixed(1)} mm, ${meanMm(off).toFixed(1)} mm on average`);
 });

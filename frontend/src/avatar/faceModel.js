@@ -29,6 +29,19 @@ export const FIT = {
   maxWeight: 3.5, // most any identity weight may be (standard deviations of the people the model was made from)
 };
 
+/**
+ * What the fit reads from pictures of the shipped head itself: the mean identity weights of seven renders of it (camera at 0.6, 0.9 and 1.4 m, turned 7
+ * degrees each way, a little above and below). They are not the head's own weights (c0): the landmark model leans towards an average face and guesses
+ * the depth, so the head came back with the hairline 16 mm lower and the underside of the chin 12 mm higher, nearly the same in every picture. Any
+ * photo is read with the same error, and every avatar got a low forehead and a short, forward jaw. Measured against this reading instead of c0, the
+ * error cancels out: a picture of the shipped head changes nothing. Read again when the landmark model, the head or FIT changes.
+ */
+export const SHIPPED_READING = Float64Array.from([
+  0.03, -0.45, 0.87, 0.03, 0.99, -0.47, -2.03, 2.39, -0.69, 0, -0.48, 0.21, 2.85, 0.05, 0.82, -1.03, -0.45,
+  -1.37, -0.8, 0.58, -0.13, 1.27, -1.2, -0.13, -0.17, -0.03, 0.56, -0.71, 0.04, 1.14, -1.06, 0.29, -0.65, 0.12,
+  0.61, -0.29, 0.07, -0.06, -0.52, 0.43, 0.49, 0.21, 0.36, -0.04, 0.01, 0.04, -0.02, -0.62, 0.3, -0.22,
+]);
+
 /** Reads the model the build tool wrote: header (face-model.json) and data (face-model.bin, an ArrayBuffer). */
 export function parseFaceModel(header, buffer) {
   const blocks = Object.fromEntries(header.blocks.map((b) => {
@@ -216,17 +229,18 @@ export function reach([x, y, z], eyes = null) {
 
 /**
  * How far each vertex of the shipped head (part 'head') or its hair (part 'hair') moves for identity weights `id` (metres, flat xyz).
- * The change is measured against the shipped head's own weights (c0), so weights equal to c0 change nothing. Then:
+ * The change is measured against `from`: the shipped head's own weights (c0), or for weights read from a photo SHIPPED_READING, what the same
+ * reading gives for the shipped head. Weights equal to it change nothing. Then:
  *  - it is scaled and shifted so the eyes stay where they are (the eyeballs are separate and the photo is fitted to them): everything is in
  *    eye distances, as in the rest of the photo fit;
  *  - it is only taken where the photo can tell (reach);
  *  - it is made symmetric (a slightly turned head or uneven light in the photo must not bend the face).
  */
-export function shapeDeltas(model, id, part, positions, { symmetric = true } = {}) {
-  const { K, c0, eyes, headEyes, eyeFronts } = model;
+export function shapeDeltas(model, id, part, positions, { symmetric = true, from = model.c0 } = {}) {
+  const { K, eyes, headEyes, eyeFronts } = model;
   const basis = part === 'hair' ? model.hairId : model.headId, mirror = part === 'hair' ? model.hairMirror : model.headMirror;
   const N = positions.length / 3;
-  const dc = Float64Array.from({ length: K }, (_, k) => id[k] - c0[k]);
+  const dc = Float64Array.from({ length: K }, (_, k) => id[k] - from[k]);
   // the fronts of the eyes of the reshaped head, and the scale and shift that put them back
   const e = [0, 1].map((side) => [0, 1, 2].map((a) => { let v = eyeFronts[side][a]; for (let k = 0; k < K; k++) v += dc[k] * eyes[(k * 2 + side) * 3 + a]; return v; }));
   const want = eyeFronts, apart = (p) => Math.hypot(p[1][0] - p[0][0], p[1][1] - p[0][1], p[1][2] - p[0][2]);
