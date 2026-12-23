@@ -1,0 +1,42 @@
+/* The Dress-up panel, and a livelier look for the whole page. */
+:root { --bg: #f3ecff; --ink: #2a1f45; --accent: #7b3ff2; --fun: linear-gradient(100deg, #7b3ff2, #d6338f); }
+#panel h1 { font-size: 21px; font-weight: 800; letter-spacing: -0.01em; background: var(--fun); -webkit-background-clip: text; background-clip: text; color: transparent; }
+#panel, #spec-panel, #upload-panel, #dress-panel { border-radius: 18px; }
+button { border-radius: 999px; transition: transform 0.12s; }
+button:active:not(:disabled) { transform: scale(0.95); }
+#dress-toggle { background: var(--fun); color: #fff; border: 0; font-weight: 700; font-size: 16px; padding: 11px 16px; box-shadow: 0 4px 14px rgba(150, 50, 190, 0.35); }
+#dress-panel { position: fixed; right: 12px; top: 58px; z-index: 6; width: 340px; max-width: calc(100vw - 24px); height: calc(100vh - var(--dock-h, 0px) - 70px); display: flex; flex-direction: column; gap: 10px; padding: 14px; background: rgba(255, 255, 255, 0.95); box-shadow: 0 6px 28px rgba(70, 30, 130, 0.25); font-size: 13px; }
+#dress-panel[hidden] { display: none; }
+body.dressing #upload-panel { display: none; }
+.dress-head { display: flex; justify-content: space-between; align-items: center; }
+.dress-head h2 { margin: 0; font-size: 18px; }
+.dress-surprise { background: #ffcf33; border-color: #ffcf33; color: #3a2700; font-weight: 700; }
+.dress-surprise { margin-left: auto; }
+.dress-close { width: 32px; height: 32px; padding: 0; margin-left: 8px; font-size: 18px; line-height: 1; }
+.dress-tabs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+.dress-tab { display: flex; flex-direction: column; align-items: center; padding: 6px 0; font-size: 10.5px; border: 0; border-radius: 12px; background: #f1ebfd; }
+.dress-tab .dress-icon { font-size: 19px; }
+.dress-page { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 9px; padding: 2px; }
+.dress-page > * { flex: none; }
+.dress-page h3 { margin: 6px 0 0; font-size: 14px; }
+.dress-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; }
+.dress-tile { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 2px; font-size: 11px; line-height: 1.15; border-radius: 14px; border: 2px solid #e8def9; background: #fff; }
+.dress-tile .dress-icon { font-size: 25px; line-height: 1.2; }
+.dress-tile[aria-pressed='true'] { background: #efe5ff; border-color: var(--accent); color: var(--ink); font-weight: 700; }
+.dress-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.dress-colour { display: flex; align-items: center; gap: 8px; }
+.dress-colour > span { min-width: 74px; }
+.dress-colour input[type='color'] { width: 54px; height: 32px; padding: 2px; border: 2px solid #e0d4f5; border-radius: 10px; background: #fff; cursor: pointer; }
+.dress-colour input[type='text'] { flex: 1; min-width: 0; font: inherit; padding: 7px 10px; border: 2px solid #e0d4f5; border-radius: 10px; }
+.dress-small { font-size: 12px; padding: 5px 10px; }
+.dress-swatches { display: flex; flex-wrap: wrap; gap: 6px; }
+.dress-swatch { width: 30px; height: 30px; padding: 0; border: 2px solid #fff; box-shadow: 0 0 0 1px #cbbce6; }
+.dress-swatch[aria-pressed='true'] { box-shadow: 0 0 0 3px var(--accent); }
+.dress-emoji { font-size: 17px; padding: 3px 8px; }
+.dress-saved { position: relative; display: grid; }
+.dress-remove { position: absolute; right: -4px; top: -4px; width: 24px; height: 24px; padding: 0; line-height: 1; }
+.dress-say { margin: 0; min-height: 1.2em; color: #5a2bb8; }
+@media (max-width: 720px) { #dress-panel { left: 12px; right: 12px; top: auto; bottom: calc(var(--dock-h, 0px) + 8px); width: auto; height: 46vh; } body.dressing #panel, body.dressing #spec-panel { display: none; } }
+/* on a phone or a low window the speech bar makes room while dressing up */
+@media (max-width: 720px), (max-height: 860px) { body.dressing #speech-panel { display: none; } body.dressing { --dock-h: 0px !important; } }
+@media (prefers-reduced-motion: reduce) { button { transition: none; } }

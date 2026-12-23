@@ -110,5 +110,5 @@ test('interrupting a gesture blends instead of snapping, and both promises resol
 });
 
 test('unknown gesture rejects', async () => {
-  await assert.rejects(createAvatar().play('dance'), /Unknown gesture/);
+  await assert.rejects(createAvatar().play('moonwalk'), /Unknown gesture/);
 });

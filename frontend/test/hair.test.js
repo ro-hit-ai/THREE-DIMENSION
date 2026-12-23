@@ -40,7 +40,7 @@ test('wavy hair hangs lower than swept-up hair, which stands up in front', () =>
 test('the hairline is high on the forehead and low at the nape', () => {
   assert.ok(hairlineY([0, 0, 1]) > 1.74);
   assert.ok(hairlineY([0, 0, -1]) < 1.65);
-  assert.throws(() => buildHair('mohawk'));
+  assert.throws(() => buildHair('beehive'));
 });
 
 test('the scalp cap is a closed list of valid triangles', () => {

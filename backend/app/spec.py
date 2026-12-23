@@ -13,8 +13,8 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from .analysis import Analysis
 from .ovals import FaceOval
 
-HAIR_STYLES = ("short", "buzz", "long", "bun", "bald", "wavy", "quiff", "swept", "cropped", "photo")  # photo: built from measurements["hair"] (hair.py)
-HairStyle = Literal["short", "buzz", "long", "bun", "bald", "wavy", "quiff", "swept", "cropped", "photo"]
+HAIR_STYLES = ("short", "buzz", "long", "bun", "bald", "wavy", "quiff", "swept", "cropped", "afro", "curly", "spiky", "mohawk", "bob", "ponytail", "topknot", "photo")  # photo: built from measurements["hair"] (hair.py)
+HairStyle = Literal["short", "buzz", "long", "bun", "bald", "wavy", "quiff", "swept", "cropped", "afro", "curly", "spiky", "mohawk", "bob", "ponytail", "topknot", "photo"]
 FacialHair = Literal["none", "stubble", "moustache", "beard"]
 
 _HEX = re.compile(r"^#[0-9a-fA-F]{6}$")

@@ -14,6 +14,8 @@ import { initRecordPanel } from './record/panel.js';
 import { createFpsMeter, graphicsName } from './stats.js';
 import { buildFaceTexture, buildSpec, saveSpec } from './api.js';
 import { initHeadPanel } from './heads/panel.js';
+import { initDressUp } from './dressUp.js';
+import { createParty } from './party.js';
 import { buildSplatHeadRig } from './heads/headRig.js';
 
 const stage = createStage(document.getElementById('stage'));
@@ -69,6 +71,7 @@ function useAvatar(next) {
   avatar.setReducedMotion(mq.matches);
   stage.scene.add(avatar.object3d);
   applyPhotoFace();
+  avatar.wear(dressing.getLook()); dressing.refresh();
 }
 
 let male = null; // the loaded body, kept so switching back is instant
@@ -279,6 +282,23 @@ initHeadPanel(document.getElementById('head-panel'), {
   showing: () => (avatar.kind === 'head3d' ? headId : null),
 });
 
+// ---- dress-up: hair, clothes, jewellery, backdrops (realistic body) ----
+const party = createParty(stage);
+function takePhoto() { // the picture is gone from the graphics chip after the frame: draw and read it in one go
+  stage.render(0);
+  stage.renderer.domElement.toBlob((blob) => { if (!blob) return; const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'my-avatar.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }, 'image/png');
+}
+const dressing = initDressUp(document.getElementById('dress-panel'), document.getElementById('dress-toggle'), {
+  onWear(look) { if (!avatar.canWear && wanted !== 'male') showKind('male'); avatar.wear(look); party.backdrop(look.backdrop); },
+  onHair(patch) { editor.change(patch); avatar.wear(dressing.getLook()); }, // a hat sits on the new hair
+  onParty() { if (!mq.matches) party.confetti(); },
+  onSnapshot: takePhoto,
+  onPlay(name) { avatar.play(name); },
+  onView(view) { if (view) setFaceView(view === 'face'); },
+  hairStyles: () => editor.hairStyles(), getSpec: () => editor.getSpec(),
+});
+party.backdrop(dressing.getLook().backdrop);
+
 // ---- speech ----
 const speech = initSpeechPanel(document.getElementById('speech-panel'), { getAvatar: () => avatar, getAvatarId: () => linkedAvatarId });
 const recording = initRecordPanel({ stage, speech, advance, getAvatarId: () => linkedAvatarId });
@@ -324,6 +344,7 @@ const timer = new THREE.Timer();
 function advance(dt, step) {
   speech.tick(dt);
   avatar.update(dt);
+  party.update(dt);
   stage.followHeight(avatar.object3d.scale.y);
   stage.render(step);
 }
