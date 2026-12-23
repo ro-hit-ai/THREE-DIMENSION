@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Mirror mode test</title>
+<style>
+  body { margin: 0; padding: 12px; font: 14px/1.4 system-ui, sans-serif; color: #1c2430; background: #e9eef5; }
+  #row { display: flex; gap: 10px; }
+  figure { margin: 0; } figcaption { text-align: center; margin-top: 4px; }
+  .view { width: 380px; height: 380px; position: relative; overflow: hidden; border-radius: 8px; background: #cfd8e3; }
+  #pose { font-weight: 600; margin: 0 0 8px; }
+</style>
+</head>
+<body>
+<p id="pose">Loading...</p>
+<div id="row">
+  <figure><div class="view" id="actor"></div><figcaption>Rendered face, read by the tracker as a webcam picture</figcaption></figure>
+  <figure><div class="view" id="male"></div><figcaption>Male, mirror mode</figcaption></figure>
+  <figure><div class="view" id="female"></div><figcaption>Character &gt; Female, mirror mode</figcaption></figure>
+</div>
+<script type="module" src="/src/meshtest/mirror.js"></script>
+</body>
+</html>

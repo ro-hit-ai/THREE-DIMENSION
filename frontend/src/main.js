@@ -19,6 +19,7 @@ import { initHeadPanel } from './heads/panel.js';
 import { initDressUp, keepFigure, keepHair, keptFigure, keptHair } from './dressUp.js';
 import { createParty } from './party.js';
 import { buildSplatHeadRig } from './heads/headRig.js';
+import { initMirrorPanel } from './mirror/panel.js';
 
 let dressing = null; // the dress-up panel, made further down
 const stage = createStage(document.getElementById('stage'));
@@ -320,6 +321,9 @@ dressing = initDressUp(document.getElementById('dress-panel'), document.getEleme
   hairStyles: () => editor.hairStyles(), getSpec: () => editor.getSpec(),
 });
 party.backdrop(dressing.getLook().backdrop);
+
+// ---- mirror mode: the avatar copies the face in front of the webcam; the face view frames it ----
+initMirrorPanel(document.getElementById('panel'), { getAvatar: () => avatar, onStart: () => { if (stage.view !== 'face') setFaceView(true); } });
 
 // ---- speech ----
 const speech = initSpeechPanel(document.getElementById('speech-panel'), { getAvatar: () => avatar, getAvatarId: () => linkedAvatarId });

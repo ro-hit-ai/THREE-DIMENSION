@@ -1087,9 +1087,9 @@ export function buildMaleRig({ model, textures, faceModel = null }, { renderer =
     const drawn = eyes.mouthOn.value > 0.5;
     eyes.mouthOpen.value = drawn ? (e.exact ? Math.max(0, Math.min(1, e.open ?? 0)) : mouthSpeech(e.open ?? 0)) : 0;
     eyes.mouthWide.value = mouthWidth(e.widthFactor ?? 1); // "oo" narrower, "ee" wider
-    if (drawn) { w.jawOpen *= 0.1; w.mouthPucker = w.mouthFunnel = w.mouthStretchLeft = w.mouthStretchRight = w.mouthSmileLeft = w.mouthSmileRight = 0; }
-    eyes.shut.value = ramp(0.1, 0.5, w.eyeBlinkLeft);
-    eyes.blink.value = w.eyeBlinkLeft;
+    if (drawn) { w.jawOpen *= 0.1; w.mouthPucker = w.mouthFunnel = w.mouthStretchLeft = w.mouthStretchRight = 0; if (!e.face) w.mouthSmileLeft = w.mouthSmileRight = 0; } // a smile from the webcam (mirror mode) stays: the picture moves with the lips
+    eyes.shut.value = ramp(0.1, 0.5, Math.max(w.eyeBlinkLeft, w.eyeBlinkRight)); // the photo's eyes close together (mirror mode can close one lid)
+    eyes.blink.value = Math.max(w.eyeBlinkLeft, w.eyeBlinkRight);
     const lowered = lidFollow(e.gaze?.[1] ?? 0); // the upper lids follow the eyes down (the shape only: the plain closed lids stay away)
     w.eyeBlinkLeft = Math.min(1, w.eyeBlinkLeft + lowered); w.eyeBlinkRight = Math.min(1, w.eyeBlinkRight + lowered);
     for (const m of shapes) for (const n in w) if (n in m.morphTargetDictionary) m.morphTargetInfluences[m.morphTargetDictionary[n]] = w[n];
