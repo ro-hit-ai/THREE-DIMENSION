@@ -11,11 +11,11 @@ export const LIGHTS = {
   surprised: { key: 1.08, keyTint: 0xf2f6ff, rim: 2.1, rimTint: 0x8fd0ff, room: 1.18, floor: 0x9fc0e6 },
   angry: { key: 0.95, keyTint: 0xffdccf, rim: 1.7, rimTint: 0xff5140, room: 0.74, floor: 0xa4564e },
   thinking: { key: 0.88, keyTint: 0xdbe6ff, rim: 1.6, rimTint: 0x6f95ff, room: 0.72, floor: 0x5f74b0 },
-  // dancing: the two lamps behind go slowly round the colours, opposite each other
-  stage: { key: 0.9, keyTint: null, rim: 2.8, rimTint: 0xff3fb4, room: 0.62, floor: 0x7a4fc0, turning: true },
+  // dancing: the two lamps behind swing slowly between pink and cyan, opposite each other, and the floor between blue and magenta
+  stage: { key: 0.88, keyTint: null, rim: 3.6, rimTint: 0xff2fa8, room: 0.5, floor: 0x7a35e8, floorMix: 0.72, turning: true },
 };
 const KEY_TINT = 0.45; // how much of keyTint is used
-const TURN = 18; // seconds for the stage lamps to go once round the colours
+const TURN = 14; // seconds for the stage lamps to swing there and back
 
 /** The light for a mood; one it does not know, or none: the plain studio. */
 export const lightFor = (mood) => (Object.hasOwn(LIGHTS, mood ?? '') ? LIGHTS[mood] : LIGHTS.neutral);
@@ -29,20 +29,21 @@ export function createMoodLight({ stage, reducedMotion = () => false }) {
   const plain = { key: key.intensity, keyColor: key.color.clone(), rims: rims.map((l) => ({ power: l.intensity, color: l.color.clone() })), floor: ground.material.color.clone() };
   const now = { key: 1, keyColor: plain.keyColor.clone(), rim: 1, tints: rims.map(() => new THREE.Color(0xffffff)), rimMix: 0, room: 1, floor: plain.floor.clone() };
   let mood = 'neutral', enabled = true, moving = false, turn = 0, wasOwn = true;
-  const colour = new THREE.Color();
+  const colour = new THREE.Color(), floorNow = new THREE.Color();
 
   function target() {
     const l = enabled ? lightFor(mood) : LIGHTS.neutral;
     return {
-      turning: !!l.turning, key: l.key, rim: l.rim, room: l.room, rimMix: l.rimTint === null ? 0 : 0.85,
+      turning: !!l.turning, key: l.key, rim: l.rim, room: l.room, rimMix: l.rimTint === null ? 0 : l.turning ? 1 : 0.85,
       keyColor: l.keyTint === null ? plain.keyColor : plain.keyColor.clone().lerp(new THREE.Color(l.keyTint), KEY_TINT),
       rimTint: l.rimTint === null ? null : new THREE.Color(l.rimTint),
-      floor: l.floor === null ? plain.floor : plain.floor.clone().lerp(new THREE.Color(l.floor), 0.45),
+      floor: l.floor === null ? plain.floor : plain.floor.clone().lerp(new THREE.Color(l.floor), l.floorMix ?? 0.45),
     };
   }
   let to = target();
   /** The colour lamp i is on its way to; null: none (it only fades out). */
-  const wanted = (i) => (to.rimTint ? colour.copy(to.rimTint).offsetHSL(to.turning ? turn / TURN + 0.45 * i : 0, 0, 0) : null);
+  const wanted = (i) => (to.rimTint ? colour.copy(to.rimTint).offsetHSL(to.turning ? 0.2 * (Math.cos(2 * Math.PI * (turn / TURN + 0.5 * i)) - 1) : 0, 0, 0) : null);
+  const floorWanted = () => (to.turning ? floorNow.copy(to.floor).offsetHSL(0.13 * Math.sin((2 * Math.PI * turn) / TURN), 0, 0) : to.floor);
   function start() {
     to = target();
     if (to.rimTint && now.rimMix < 0.01) now.tints.forEach((t, i) => t.copy(wanted(i))); // from the plain light: straight to the new colour, not through the last one
@@ -72,11 +73,12 @@ export function createMoodLight({ stage, reducedMotion = () => false }) {
       if (turning) turn = (turn + dt) % TURN;
       const k = reducedMotion() ? 1 : 1 - Math.exp((-4 * dt) / SECONDS);
       if (to.rimTint) now.tints.forEach((t, i) => t.lerp(wanted(i), k));
+      now.floor.lerp(floorWanted(), k);
       if (!moving) { show(); return; }
       let far = 0;
       for (const n of ['key', 'rim', 'room', 'rimMix']) { now[n] += (to[n] - now[n]) * k; far = Math.max(far, Math.abs(to[n] - now[n])); }
-      now.keyColor.lerp(to.keyColor, k); now.floor.lerp(to.floor, k);
-      if (far < 0.002 && k < 1) { Object.assign(now, { key: to.key, rim: to.rim, room: to.room, rimMix: to.rimMix }); now.keyColor.copy(to.keyColor); now.floor.copy(to.floor); if (to.rimTint && !to.turning) now.tints.forEach((t, i) => t.copy(wanted(i))); moving = false; }
+      now.keyColor.lerp(to.keyColor, k);
+      if (far < 0.002 && k < 1) { Object.assign(now, { key: to.key, rim: to.rim, room: to.room, rimMix: to.rimMix }); now.keyColor.copy(to.keyColor); now.floor.copy(floorWanted()); if (to.rimTint && !to.turning) now.tints.forEach((t, i) => t.copy(wanted(i))); moving = false; }
       if (k === 1) moving = false;
       show();
     },

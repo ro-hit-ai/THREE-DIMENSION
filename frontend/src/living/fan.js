@@ -81,7 +81,7 @@ export function createFan({ root, camera, reducedMotion = () => false, onClose =
     update(dt, scale = 1) {
       if (!open) return;
       const width = root.clientWidth, height = root.clientHeight, small = width < NARROW;
-      root.classList.toggle('rows', small);
+      root.classList.toggle('rows', small); root.classList.toggle('low', small && height < 420); // low: a phone with the drawer open
       open.age += dt;
       if (small) { for (const w of open.wheels) for (const b of w.buttons) b.style.cssText = b.style.getPropertyValue('--c') ? `--c:${b.style.getPropertyValue('--c')}` : ''; return; }
       const [high, half] = PLACE[open.part], y3 = high * scale;
@@ -90,8 +90,9 @@ export function createFan({ root, camera, reducedMotion = () => false, onClose =
       v.set(0, y3, 0).project(camera);
       const cy = Math.max(190, Math.min(height - 210, ((1 - v.y) / 2) * height)), grown = reducedMotion() ? 1 : 1 - Math.exp(-open.age * 7);
       for (const w of open.wheels) {
-        w.radius = Math.max(130, Math.min(width / 2 - 70, half * perMetre + (w.group.colours ? 34 : 52)));
+        w.radius = Math.max(130, Math.min(width / 2 - (w.group.colours ? 70 : 126), half * perMetre + (w.group.colours ? 34 : 52)));
         w.room = Math.min(250, cy - 40, height - cy - 90);
+        if (!w.group.colours) { const word = Math.round(Math.max(48, width - cx - w.radius - 52)); if (word !== open.word) { open.word = word; root.style.setProperty('--word', `${word}px`); } } // names stay inside the stage
         w.to = clampTurn(w.to, w.buttons.length, size(w));
         w.turn += (w.to - w.turn) * (reducedMotion() ? 1 : 1 - Math.exp(-dt * 11));
         arc(w.buttons.length, w.turn, { ...size(w), side: w.side }).forEach((p, i) => {

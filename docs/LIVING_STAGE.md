@@ -10,7 +10,7 @@ The avatar itself is the menu, the camera follows what happens, and the light fo
 
 ## Quick choices (`fan.js`, `wheel.js`, `choices.js`)
 - Pictures on an arc on the right, colours on the left. The mouse wheel, dragging an arc and the arrow keys turn it. Escape, ×, a click beside the avatar or on the same part closes it. "All choices" opens the drawer at that part (`ui/open.js`).
-- A stage narrower than 620 pixels gets two rows at the bottom instead.
+- A stage narrower than 620 pixels gets two rows at the bottom instead. With the phone's drawer open they are smaller, without names, and the view tools make room until they close.
 - The pictures of clothes are made from the avatars: `PICTURES=wear node tools/make-pictures.mjs http://localhost:5173/`.
 
 ## Film camera (`camera.js`)

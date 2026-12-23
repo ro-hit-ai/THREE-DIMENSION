@@ -55,7 +55,7 @@ body:not([data-panel]) #drawer { display: none; }
 
 /* the view: pictures in a column at the side of the stage, clear of the avatar */
 #view-tools { position: fixed; z-index: 5; right: 14px; top: calc(var(--top) + 14px); display: flex; flex-direction: column; gap: 4px; padding: 5px; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 16px; background: rgba(20, 22, 29, 0.82); }
-#view-tools button { display: grid; place-items: center; width: 40px; height: 40px; min-height: 0; padding: 0; border: 0; border-radius: 11px; background: none; font-size: 0; } /* the words stay for screen readers and as the tooltip */
+#view-tools button { display: grid; place-items: center; place-content: center; width: 40px; height: 40px; min-height: 0; padding: 0; border: 0; border-radius: 11px; background: none; font-size: 0; } /* the words stay for screen readers and as the tooltip */
 #view-tools button:hover { background: var(--softer); }
 #view-tools button[aria-pressed='true'] { background: var(--accent); }
 #view-tools button::before { content: ''; width: 21px; height: 21px; background: var(--ink); mask: var(--icon) center / contain no-repeat; }

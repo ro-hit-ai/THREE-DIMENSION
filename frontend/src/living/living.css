@@ -13,7 +13,7 @@ body:has(#welcome:not([hidden])) #living-hint { display: none; }
 .fan-tile { display: flex; align-items: center; gap: 10px; width: 66px; height: 66px; padding: 0; border: 0; background: none; color: var(--ink); overflow: visible; }
 .fan-face { flex: none; display: grid; place-items: center; width: 66px; height: 66px; border-radius: 20px; overflow: hidden; font-size: 28px; background: linear-gradient(160deg, #343947, #1d2029); border: 1px solid rgba(255, 255, 255, 0.16); box-shadow: 0 8px 20px rgba(0, 0, 0, 0.32); transition: border-color 0.16s, scale 0.22s var(--ease); }
 .fan-face img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.fan-word { flex: none; font-size: 13px; font-weight: 600; white-space: nowrap; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.75); opacity: 0.78; transition: opacity 0.16s; }
+.fan-word { flex: none; width: max-content; max-width: var(--word, 140px); font-size: 13px; line-height: 1.15; font-weight: 600; text-align: left; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.75); opacity: 0.78; transition: opacity 0.16s; }
 .fan-tile:hover, .fan-colour:hover { background: none; }
 .fan-tile:hover .fan-face { border-color: var(--accent-ink); scale: 1.07; }
 .fan-tile:hover .fan-word, .fan-tile[aria-pressed='true'] .fan-word { opacity: 1; }
@@ -30,11 +30,20 @@ body:has(#welcome:not([hidden])) #living-hint { display: none; }
 
 /* a narrow stage: two rows that scroll sideways */
 #living-fan.rows { display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; padding-bottom: 10px; }
+#living-fan.rows::before { content: ''; position: absolute; inset: auto 0 0; height: 270px; background: linear-gradient(transparent, rgba(14, 16, 22, 0.82) 45%); } /* so the names can be read over any clothes */
+#living-fan.rows > * { position: relative; }
 #living-fan.rows .fan-wheel { display: flex; gap: 10px; padding: 4px 16px; overflow-x: auto; scrollbar-width: none; pointer-events: auto; }
 #living-fan.rows .fan-wheel > button { position: static; flex: none; touch-action: pan-x; will-change: auto; }
 #living-fan.rows .fan-tile { flex-direction: column; gap: 3px; width: 66px; height: 84px; }
-#living-fan.rows .fan-word { max-width: 72px; overflow: hidden; text-overflow: ellipsis; font-size: 11px; }
+#living-fan.rows .fan-word { max-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; font-size: 11px; }
 #living-fan.rows .fan-colour { width: 40px; height: 40px; }
-#living-fan.rows .fan-bar { position: static; align-self: center; order: 3; }
+#living-fan.rows .fan-bar { left: auto; bottom: auto; align-self: center; order: 3; }
+body:has(#living-fan.rows.low:not([hidden])) #view-tools { visibility: hidden; } /* they would lie on the choices */
+#living-fan.rows.low { gap: 5px; padding-bottom: 24px; }
+#living-fan.rows.low::before { height: 190px; }
+#living-fan.rows.low .fan-tile, #living-fan.rows.low .fan-face { width: 52px; height: 52px; border-radius: 15px; }
+#living-fan.rows.low .fan-word { display: none; }
+#living-fan.rows.low .fan-colour { width: 34px; height: 34px; }
+#living-fan.rows.low .fan-bar { padding-block: 3px; }
 
 #film-camera { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linejoin='round'%3E%3Crect x='3' y='7' width='12' height='11' rx='2'/%3E%3Cpath d='m15 11 6-3v9l-6-3'/%3E%3C/svg%3E"); }
