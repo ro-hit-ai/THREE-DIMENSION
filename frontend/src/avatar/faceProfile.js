@@ -17,13 +17,13 @@ const isPoint = (p) => Array.isArray(p) && p.length === 2 && p.every(Number.isFi
  * @param lm the detector's points, as fractions of the face picture
  * @returns {{head: object, photo: object}|null} where the points go on the head (the same on both sides) and where they are in the picture
  */
-export function placeFeatures(features, points, { right_eye: re, left_eye: le }) {
+export function placeFeatures(features, points, { right_eye: re, left_eye: le }, own = FEATURE_POINTS) {
   const f = features;
   if (!f || !Object.keys(FEATURE_POINTS).every((n) => isPoint(f[n]))) return null;
   const e = Math.hypot(le[0] - re[0], le[1] - re[1]);
   if (!(e > 0)) return null;
-  const row = (n) => clamp(EYE_Y - f[n][1] * EYE, FEATURE_POINTS[n][1] - REACH, FEATURE_POINTS[n][1] + REACH), mouth = points.mouth_left[1];
-  const half = clamp(((f.nose_left[0] - f.nose_right[0]) / 2) * EYE, FEATURE_POINTS.nose_left[0] - WING, FEATURE_POINTS.nose_left[0] + WING), wing = (row('nose_right') + row('nose_left')) / 2;
+  const row = (n) => clamp(EYE_Y - f[n][1] * EYE, own[n][1] - REACH, own[n][1] + REACH), mouth = points.mouth_left[1];
+  const half = clamp(((f.nose_left[0] - f.nose_right[0]) / 2) * EYE, own.nose_left[0] - WING, own.nose_left[0] + WING), wing = (row('nose_right') + row('nose_left')) / 2;
   const head = { nose_right: [-half, wing], nose_left: [half, wing], nose_base: [0, row('nose_base')], lip_top: [0, row('lip_top')], lip_bottom: [0, row('lip_bottom')] };
   // in order from top to bottom with room between them, or the skin would fold
   const down = [points.nose[1], head.nose_base[1], head.lip_top[1], mouth, head.lip_bottom[1]], room = [0.005, 0.006, 0.002, 0.003];

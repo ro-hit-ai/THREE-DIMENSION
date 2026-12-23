@@ -49,7 +49,7 @@ const photoLighting = qs.get('photoLighting') ?? undefined;
 const photoEmissive = qs.has('photoEmissive') ? Number(qs.get('photoEmissive')) : undefined; // ?photoEmissive=0..1 (soft mode)
 /** The spec as shown: with the photo's face on, the skin stays close to the skin in the photo. The picked colour is kept. */
 function shown(spec) {
-  const limited = photo.on && photo.texture && avatar.kind !== 'female' ? skinNearPhoto(spec.skin_tone, measured?.skin_tone ?? photo.skinMedian) : spec.skin_tone;
+  const limited = photo.on && photo.texture ? skinNearPhoto(spec.skin_tone, measured?.skin_tone ?? photo.skinMedian) : spec.skin_tone;
   editor.setSkinNote(limited !== spec.skin_tone);
   return limited === spec.skin_tone ? spec : { ...spec, skin_tone: limited };
 }
@@ -78,7 +78,7 @@ function useAvatar(next) {
 
 const BODIES = { // the realistic bodies, loaded from files
   male: () => loadMaleBody().then((assets) => createAvatar(buildMaleRig(assets, { renderer: stage.renderer, spec: editor.getSpec() }))),
-  female: () => loadFemaleBody().then((assets) => createAvatar(buildFemaleRig(assets, { spec: editor.getSpec() }))),
+  female: () => loadFemaleBody().then((assets) => createAvatar(buildFemaleRig(assets, { renderer: stage.renderer, spec: editor.getSpec() }))),
 };
 const loaded = {}; // kind -> promise of the avatar, kept so switching back is instant
 const loadBody = (kind) => (loaded[kind] ??= BODIES[kind]().catch((e) => { delete loaded[kind]; throw e; }));
@@ -241,7 +241,7 @@ function showPhotoSpec({ id, spec, notes = [], measurements = {} }) {
   editor.setMeasurements(measurements);
   console.info('measured proportions', measurements);
   editor.showReset(true);
-  editor.setStatus(wanted === 'female' ? 'Using the skin and hair colour from your photo. The face itself only shows on the male and stylised bodies for now.' : 'Using the tones and proportions measured from your photo.', 'ok');
+  editor.setStatus('Using the tones and proportions measured from your photo.', 'ok');
   loadPhotoFace(id);
 }
 

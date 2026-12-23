@@ -72,3 +72,5 @@ points (0.012 eye distances, three times that in depth) and scales the depth by 
 **Not checked**: a real photo. A real photo's points come from MediaPipe, which has its own errors (it leans towards an average face, and its
 depth is a guess), so the shape from a real photo may be closer to average than the person. Perspective (a phone held close makes the nose
 look bigger) is not modelled. How it looks in your browser, with your photo: please try it and send a screenshot.
+
+The female head uses the same model through a map of its own: see "Photo face" in [FEMALE_BODY.md](FEMALE_BODY.md).

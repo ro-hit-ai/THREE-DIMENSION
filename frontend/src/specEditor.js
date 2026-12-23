@@ -5,7 +5,7 @@ import { HAIR_STYLES, MALE_HAIR_STYLES, FACIAL_HAIR, SPEC_RANGES, DEFAULT_SPEC, 
 export const EDITABLE = {
   male: ['skin_tone', 'colour_cast', 'hair_color', 'hair_style', 'facial_hair', 'height'],
   styled: ['skin_tone', 'hair_color', 'hair_style', 'shirt_color', 'trouser_color', 'face_ratio', 'eye_spacing', 'mouth_width', 'build', 'height'],
-  female: ['skin_tone', 'hair_color', 'height'],
+  female: ['skin_tone', 'colour_cast', 'hair_color', 'height'],
   mannequin: [],
 };
 // Sliders that shape the head: on the realistic body they sit under "Fine-tune"; the stylised body keeps them where they were.
@@ -121,7 +121,7 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
     if (kind !== 'male') inputs.facial_hair.disabled = true;
     controls.dataset.disabled = String(kind === 'mannequin');
     $('#spec-fixed').hidden = kind !== 'male' && kind !== 'female';
-    $('#spec-fixed').textContent = kind === 'female' ? 'Skin, hair colour and height can be changed. Photo face and Dress up do not fit the female body yet.'
+    $('#spec-fixed').textContent = kind === 'female' ? 'Skin, hair colour, height and the face from a photo can be changed. Hair styles and Dress up do not fit the female body yet.'
       : 'Clothes are under Dress up; the body build is fixed on this body. Skin, hair, face shape and height can be changed.';
     renderPhotoBtn(photoOn);
   }
@@ -130,12 +130,10 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
   photoBtn.addEventListener('click', () => onPhotoFace(photoBtn.getAttribute('aria-pressed') !== 'true'));
   function renderPhotoBtn(on) {
     photoOn = on;
-    if (kindNow === 'female') on = false; // the photo is kept for the other bodies
     matchRow.hidden = !on;
-    photoHint.hidden = kindNow === 'female';
     photoBtn.setAttribute('aria-pressed', String(on));
     photoBtn.textContent = `Photo face: ${on ? 'on' : 'off'}`;
-    photoBtn.disabled = !photoAvailable || kindNow === 'female';
+    photoBtn.disabled = !photoAvailable;
   }
 
   write(spec);
