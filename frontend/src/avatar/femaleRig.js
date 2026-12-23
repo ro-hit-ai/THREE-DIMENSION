@@ -12,6 +12,7 @@ import { lidFollow } from './eyes.js';
 import { createFemaleFace, loadFaceMap } from './femaleFace.js';
 import { loadFaceModel } from './faceModel.js';
 import { morphWeights } from './faceMorphs.js';
+import { createFaceBones, expressionOffsets, squintLid } from './faceBones.js';
 import { FACE_MODEL_URL, SKIN_GLSL, THINK, mouthSpeech, mouthWidth, strandMaterial } from './maleRig.js';
 import { BIPED, createRetarget, proxyJoints } from './retarget.js';
 import { DEFAULT_SPEC, FEMALE_HAIR, FEMALE_HAIR_STYLES, normalizeSpec } from './spec.js';
@@ -101,6 +102,7 @@ export function buildFemaleRig({ model, textures, faceModel = null, faceMap = nu
   const follow = createRetarget(model, BIPED);
   if (follow.missing.length) throw new Error(`The body is missing bones: ${follow.missing.join(', ')}`);
   const look = createEyeTurner(model);
+  const faceBones = createFaceBones(model, THREE); // moods move the face's own bones (faceBones.js), as on the man
 
   const tone = { value: vec(spec.skin_tone) }, headHair = { value: new THREE.Vector3(1, 1, 1) }, looseHair = { value: new THREE.Vector3(1, 1, 1) };
   for (const m of [head, body, hair]) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; }
@@ -242,7 +244,8 @@ export function buildFemaleRig({ model, textures, faceModel = null, faceMap = nu
   const shapes = [head, hair].filter((m) => m.morphTargetDictionary);
   function setExpression(e) { // called last in avatar.update, when all joints are set
     follow.apply(joints, { collar: 1, palm: Math.PI / 2 });
-    const w = morphWeights(e, JAW), lowered = lidFollow(e.gaze?.[1] ?? 0); // the upper lids follow the eyes down
+    const w = morphWeights(e, JAW), lowered = lidFollow(e.gaze?.[1] ?? 0) + squintLid(e.face, e.blink); // the upper lids follow the eyes down, and narrow in a squint
+    faceBones?.set(expressionOffsets(e.face, { blink: e.blink })); // the mood's face (brows, lids, cheeks, mouth corners)
     // a photo's mouth opens in the picture, as on the man: the lips themselves stay (only a trace of jaw)
     const drawn = eyes.mouthOn.value > 0.5;
     eyes.mouthOpen.value = drawn ? (e.exact ? Math.max(0, Math.min(1, e.open ?? 0)) : mouthSpeech(e.open ?? 0)) : 0;

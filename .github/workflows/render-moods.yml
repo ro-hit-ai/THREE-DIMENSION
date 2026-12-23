@@ -1,0 +1,57 @@
+# Renders the moods and reactions (frontend/src/avatar/moods.js) on both realistic bodies in headless Chrome (software WebGL), so the faces can be
+# checked without a computer with a screen. Drawn test faces only: this repository is public, and so are its run artifacts.
+# The pictures are also put on the branch render-shots-moods (one commit, replaced on every run), where the GitHub API can read them.
+# A workflow of its own, so it does not clash with the other renders (render.yml).
+name: Render moods
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [avatar-moods]
+    paths: ['frontend/**', '.github/workflows/render-moods.yml']
+
+permissions:
+  contents: write # only to replace the render-shots-moods branch
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm test
+      - name: Install Playwright (outside the project's dependencies)
+        run: |
+          npm install --no-save --no-package-lock playwright@1.49.1
+          npx playwright install --with-deps chromium
+      - name: Start the test page server
+        run: |
+          npx vite --config vite.meshtest.config.js --port 5190 --strictPort > vite.log 2>&1 &
+          for i in $(seq 60); do curl -sf -o /dev/null http://localhost:5190/body-test.html && break; sleep 1; done
+      - name: Render
+        run: node tools/render-moods.mjs http://localhost:5190 shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mood-shots
+          path: |
+            frontend/shots
+            frontend/vite.log
+          retention-days: 14
+      - name: Put the pictures on the render-shots-moods branch
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          cd shots
+          git init -q -b render-shots-moods
+          echo "Screenshots of ${GITHUB_SHA} (${GITHUB_REF_NAME}), made by .github/workflows/render-moods.yml. Drawn test faces only." > README.md
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Screenshots of ${GITHUB_SHA}"
+          git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" render-shots-moods

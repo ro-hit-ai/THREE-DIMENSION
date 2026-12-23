@@ -71,6 +71,7 @@ let headRig = null, headId = null; // the photo-real 3D head on the stage, if an
 function useAvatar(next) {
   stage.scene.remove(avatar.object3d);
   if (headRig && avatar.kind === 'head3d') { headRig.dispose(); headRig = null; headId = null; } // a head is only kept while it is shown
+  next.setMood?.(avatar.mood ?? null, { gesture: false }); // the new body keeps the mood
   avatar = next;
   avatar.setReducedMotion(mq.matches);
   stage.scene.add(avatar.object3d);
@@ -177,6 +178,35 @@ for (const name of avatar.gestureNames) {
   });
   gestureRow.appendChild(b);
   buttons.set(name, b);
+}
+
+// ---- mood buttons (stay until another is chosen) and reactions (play once); moods.js ----
+const moodRow = document.getElementById('moods');
+const label = (name) => name[0].toUpperCase() + name.slice(1);
+const moodButtons = new Map();
+const showMood = () => { for (const [name, b] of moodButtons) b.setAttribute('aria-pressed', String((avatar.mood ?? 'neutral') === name)); };
+for (const name of ['neutral', ...avatar.moodNames]) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.textContent = label(name);
+  b.title = name === 'neutral' ? 'No mood: the face at rest' : `A ${name} face and posture, until you choose another`;
+  b.addEventListener('click', () => { avatar.setMood(name === 'neutral' ? null : name); showMood(); });
+  moodRow.appendChild(b);
+  moodButtons.set(name, b);
+}
+showMood();
+for (const name of avatar.reactionNames) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.textContent = label(name);
+  b.title = 'Plays once';
+  b.className = 'reaction';
+  b.addEventListener('click', () => {
+    b.classList.add('playing');
+    const playing = avatar;
+    playing.play(name).then(() => b.classList.remove('playing'));
+  });
+  moodRow.appendChild(b);
 }
 
 // ---- character panel: which body + spec editor ----
