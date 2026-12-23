@@ -11,7 +11,7 @@ import { createMicListener, rmsOf } from './timeline.js';
 import { recordAudio, recordStream } from '../record/hooks.js';
 
 export function createRoomVoice({ spatial = true } = {}) {
-  let micStream = null, micTrack = null, micAnalyser = null, micAsked = 0, listener = null, micTalking = false;
+  let micStream = null, micTrack = null, micAnalyser = null, micAsked = 0, gate = null, listener = null, micTalking = false;
   let speechTrack = null, speechDelay = 0, onTrack = () => {};
   let ctx = null, placeVoices = spatial;
   let near = new Set(); // ids that are windows on this computer
@@ -21,12 +21,25 @@ export function createRoomVoice({ spatial = true } = {}) {
   let voices = null, unrecordMic = () => {}; // unrecordMic: takes the microphone out of a video being recorded
 
   const audioCtx = () => {
-    if (!ctx) { ctx = new AudioContext(); ctx.onstatechange = routeAll; }
+    if (!ctx) { ctx = new AudioContext(); ctx.onstatechange = () => { routeAll(); if (gate) changed(); }; }
     return ctx;
   };
   function routeAll() { for (const [id, h] of heard) route(id, h); }
-  const current = () => speechTrack ?? micTrack ?? null;
+  const current = () => speechTrack ?? (gate && ctx?.state === 'running' ? gate.track : micTrack) ?? null; // sound not running: the microphone as it is
   const changed = () => onTrack(current());
+  /** The microphone through the gate (public/audio/voice-gate.js), so background sounds stay here; null when this browser cannot. */
+  async function makeGate(stream) {
+    try {
+      const c = audioCtx();
+      if (!c.audioWorklet || !c.createMediaStreamDestination) return null;
+      await c.audioWorklet.addModule('/audio/voice-gate.js');
+      const source = c.createMediaStreamSource(stream), low = c.createBiquadFilter(), node = new AudioWorkletNode(c, 'voice-gate', { channelCount: 1, channelCountMode: 'explicit', outputChannelCount: [1] }), dest = c.createMediaStreamDestination();
+      low.type = 'highpass'; low.frequency.value = 100; // rumble and knocks on the table are below a voice
+      source.connect(low).connect(node).connect(dest);
+      await c.resume?.();
+      return { stream: dest.stream, track: dest.stream.getAudioTracks()[0], close() { source.disconnect(); low.disconnect(); node.disconnect(); dest.stream.getTracks().forEach((t) => t.stop()); } };
+    } catch (e) { console.warn('rooms: the microphone goes out without the gate', e); return null; }
+  }
   function analyse(stream) {
     const c = audioCtx(), node = c.createAnalyser();
     node.fftSize = 1024;
@@ -70,14 +83,17 @@ export function createRoomVoice({ spatial = true } = {}) {
     /** The microphone on or off; device: which one ('': the computer's usual one). Throws when the browser or the person refuses it. */
     async setMic(on, device = '') {
       const ask = ++micAsked;
-      if (!on) { unrecordMic(); unrecordMic = () => {}; micStream?.getTracks().forEach((t) => t.stop()); micStream = micTrack = micAnalyser = null; listener = null; micTalking = false; routeAll(); changed(); return; }
+      if (!on) { unrecordMic(); unrecordMic = () => {}; micStream?.getTracks().forEach((t) => t.stop()); micStream = micTrack = micAnalyser = null; gate?.close(); gate = null; listener = null; micTalking = false; routeAll(); changed(); return; }
       if (micStream) return;
       const stream = await navigator.mediaDevices.getUserMedia({ audio: { ...(device && { deviceId: { ideal: device } }), echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
       if (ask !== micAsked) { stream.getTracks().forEach((t) => t.stop()); return; } // turned off, or asked again, while the browser was asking
+      const made = await makeGate(stream);
+      if (ask !== micAsked) { made?.close(); stream.getTracks().forEach((t) => t.stop()); return; }
+      gate = made;
       micStream = stream;
       micTrack = micStream.getAudioTracks()[0] ?? null;
-      unrecordMic = recordStream(micStream, { label: 'microphone' }); // in a video being recorded (record/hooks.js)
-      micAnalyser = analyse(micStream);
+      unrecordMic = recordStream(gate?.stream ?? micStream, { label: 'microphone' }); // in a video being recorded (record/hooks.js)
+      micAnalyser = analyse(gate?.stream ?? micStream); // the mouth moves for what the others hear
       listener = createMicListener();
       routeAll();
       changed();
@@ -170,7 +186,7 @@ export function createRoomVoice({ spatial = true } = {}) {
     },
     /** For checks: the state of the sound parts. */
     debug: () => ({
-      context: ctx?.state ?? null, mic: !!micStream, micTrack: micTrack?.readyState ?? null, speechTrack: speechTrack?.readyState ?? null, spatial: placeVoices,
+      context: ctx?.state ?? null, mic: !!micStream, gate: !!gate, micTrack: micTrack?.readyState ?? null, speechTrack: speechTrack?.readyState ?? null, spatial: placeVoices,
       remote: [...heard].map(([id, h]) => ({ id, paused: h.el.paused, muted: h.el.muted, pan: h.panner ? Math.round(h.panner.pan.value * 100) / 100 : null })),
     }),
     close() { this.setMic(false); for (const id of [...heard.keys()]) forget(id); speechTrack = null; ctx?.close?.(); ctx = null; },

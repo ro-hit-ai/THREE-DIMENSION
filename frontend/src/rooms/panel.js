@@ -108,9 +108,10 @@ export function initRooms({ stage, speech, getAvatar, describe, reducedMotion = 
   let meet = null, view = null;
 
   // other windows on this computer in the same room (near.js)
-  let nearIds = [];
+  let nearIds = [], found = []; // found: by near.js; a private window or another browser only the room server knows
+  const setNear = () => { const ids = [...new Set([...found, ...(view?.here ?? [])])]; if (ids.join() === nearIds.join()) return; nearIds = ids; voice.setNear(ids); showMic(); };
   const near = createNear({
-    near(ids) { nearIds = ids; voice.setNear(ids); showMic(); },
+    near(ids) { found = ids; setNear(); },
     micElsewhere() { voice.setMic(false); showMic(); },
   });
   window.addEventListener('pagehide', (e) => { if (!e.persisted) near.close(); });
@@ -118,7 +119,7 @@ export function initRooms({ stage, speech, getAvatar, describe, reducedMotion = 
     const on = voice.micOn;
     micBtn.setAttribute('aria-pressed', String(on));
     micBtn.textContent = on ? '🎤 Microphone on' : '🎤 Talk with my microphone';
-    const text = nearIds.length ? 'Another window on this computer is in this room too. Its voice is not played here, so the microphone does not echo, and only one window can use the microphone at a time.'
+    const text = nearIds.length ? 'Another window on this computer is in this room too. Its voice is not played here, so you do not hear yourself. Use the microphone in one window only.'
       : on ? 'If you hear an echo, or the other person is in the same room as you, use headphones.' : '';
     micNote.hidden = !text; micNote.textContent = text;
   }
@@ -142,7 +143,7 @@ export function initRooms({ stage, speech, getAvatar, describe, reducedMotion = 
 
   function render(v) {
     view = v;
-    near.set(v.room, v.me);
+    near.set(v.room, v.me); setNear();
     const inRoom = !!v.room;
     codeOut.hidden = !inRoom;
     codeOut.textContent = inRoom ? `Room code: ${showCode(v.room)}` : '';

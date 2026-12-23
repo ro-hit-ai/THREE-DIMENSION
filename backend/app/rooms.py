@@ -22,6 +22,7 @@ import argparse
 import asyncio
 import base64
 import hashlib
+import ipaddress
 import json
 import logging
 import re
@@ -65,6 +66,7 @@ class Hub:
     new_code: object = None  # () -> str, for tests
     rooms: dict[str, list[str]] = field(default_factory=dict)
     where: dict[str, str] = field(default_factory=dict)
+    here: set[str] = field(default_factory=set)  # browsers on the computer this server runs on (they must not play each other's voices)
 
     def _code(self) -> str:
         for _ in range(1000):
@@ -80,12 +82,17 @@ class Hub:
         self.where[cid] = code
         return out + [(cid, {"type": "joined", "room": code, "you": cid, "peers": []})]
 
+    def _joined(self, cid: str, code: str, peers: list[str]) -> dict:
+        msg = {"type": "joined", "room": code, "you": cid, "peers": peers}
+        beside = [p for p in peers if p in self.here] if cid in self.here else []
+        return {**msg, "here": beside} if beside else msg
+
     def join(self, cid: str, room: object) -> list[tuple[str, dict]]:
         code = normalize_code(room)
         if not CODE_RE.match(code):
             return [(cid, error("bad_code", f"A room code is {CODE_LEN} letters and digits, like K7P2QX."))]
         if self.where.get(cid) == code:
-            return [(cid, {"type": "joined", "room": code, "you": cid, "peers": [p for p in self.rooms[code] if p != cid]})]
+            return [(cid, self._joined(cid, code, [p for p in self.rooms[code] if p != cid]))]
         members = self.rooms.get(code)
         if members is None:
             return [(cid, error("no_room", f"There is no room {code}. Check the code, or ask the other person to start the room again."))]
@@ -95,7 +102,8 @@ class Hub:
         peers = list(members)
         members.append(cid)
         self.where[cid] = code
-        return out + [(cid, {"type": "joined", "room": code, "you": cid, "peers": peers})] + [(p, {"type": "peer-joined", "id": cid}) for p in peers]
+        beside = {p for p in peers if p in self.here} if cid in self.here else set()
+        return out + [(cid, self._joined(cid, code, peers))] + [(p, {"type": "peer-joined", "id": cid, **({"here": True} if p in beside else {})}) for p in peers]
 
     def leave(self, cid: str) -> list[tuple[str, dict]]:
         code = self.where.pop(cid, None)
@@ -202,6 +210,16 @@ def origin_allowed(origin: str | None, host: str | None) -> bool:
     if parts.hostname in ("localhost", "127.0.0.1", "::1"):
         return True
     return bool(host) and parts.netloc.lower() == host.strip().lower()
+
+
+def on_this_computer(address: object, host: str | None) -> bool:
+    """Whether a browser runs on the computer of this server: it came from the loopback address and asked for it by a local name.
+    (Through a tunnel or proxy everyone comes from the loopback address, but asks for another name.)"""
+    try:
+        name = urlsplit(f"//{(host or '').strip()}").hostname
+        return ipaddress.ip_address(str(address)).is_loopback and name in ("localhost", "127.0.0.1", "::1")
+    except ValueError:
+        return False
 
 
 def lan_addresses() -> list[str]:
@@ -325,11 +343,14 @@ class RoomServer:
         cid = f"p{self._n}"
         client = Client(cid, writer)
         self.clients[cid] = client
+        if on_this_computer((writer.get_extra_info("peername") or ("",))[0], headers.get("host")):
+            self.hub.here.add(cid)
         pump = asyncio.create_task(client.pump())
         try:
             await self._session(reader, writer, client)
         finally:
             self._deliver(self.hub.leave(cid))
+            self.hub.here.discard(cid)
             self.clients.pop(cid, None)
             client.raw(None)
             try:
