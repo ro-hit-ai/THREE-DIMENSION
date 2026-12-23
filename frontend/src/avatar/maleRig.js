@@ -21,6 +21,9 @@ import { morphWeights } from './faceMorphs.js';
 import { BIPED, createRetarget, proxyJoints } from './retarget.js';
 import { DEFAULT_SPEC, SHAPE_REACH, fullnessOf, normalizeSpec, shapeWeights } from './spec.js';
 import { LENGTH_REACH, addShapeMorphs } from './headShape.js';
+import { bodyDress } from './cloth.js';
+import { createOutfit, planShades, printTexture } from './outfit.js';
+import { DEFAULT_LOOK, WARDROBE, normalizeLook } from './wardrobe.js';
 import { buildGlasses, planGlasses, sideFinder } from './glasses.js';
 import { FEATURE_POINTS, featurePairs, placeFeatures, planProfile, profileOffset } from './faceProfile.js';
 import { addFitMorph, chinRow, chinZone, earOffset, fitDeltas, photoLift, planEars, planFit, setFit, setFitDeltas, moveWithSkin, skinMoves, trimToOutline } from './headFit.js';
@@ -541,11 +544,12 @@ ${skinScatter('isEye ? 0.0 : 1.0')}`);
  * tips, each hair a little lighter or darker than the next and gently curved by itself. Where single hairs would be thinner than about two
  * pixels, neighbours are drawn together as one, so the hair always shows lines along the strands and never shimmers.
  */
-function strandMaterial() {
+function strandMaterial(fx) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide, ...HAIR_BLEND });
   m.onBeforeCompile = (s) => {
-    s.vertexShader = `attribute vec3 along, card; attribute float silver, hairs; varying vec3 vHairAlong, vCard; varying float vSilver, vHairs;\n${s.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\n vHairAlong = normalMatrix * along; vCard = card; vSilver = silver; vHairs = hairs;');
-    s.fragmentShader = `varying vec3 vHairAlong, vCard; varying float vSilver, vHairs; float hairRandom = 0.5, hairOpen = 1.0, hairGlint = 1.0;\n${RELIEF_GLSL}\n${s.fragmentShader}`
+    Object.assign(s.uniforms, fx);
+    s.vertexShader = `varying vec3 vHairAt; attribute vec3 along, card; attribute float silver, hairs; varying vec3 vHairAlong, vCard; varying float vSilver, vHairs;\n${s.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\n vHairAt = position; vHairAlong = normalMatrix * along; vCard = card; vSilver = silver; vHairs = hairs;');
+    s.fragmentShader = `varying vec3 vHairAt; uniform vec4 hatPlane; uniform int hairFx; uniform vec3 hairFxColor; varying vec3 vHairAlong, vCard; varying float vSilver, vHairs; float hairRandom = 0.5, hairOpen = 1.0, hairGlint = 1.0;\n${RELIEF_GLSL}\n${s.fragmentShader}`
       .replace('#include <map_fragment>', `
         float across = vCard.x * vHairs, perPx = fwidth(across); // hairs across the ribbon, and how many of them one pixel holds
         float group = min(exp2(ceil(max(0.0, log2(perPx * 1.8)))), max(1.0, exp2(floor(log2(max(vHairs, 1.0)))))); // hairs drawn as one line, so a line is about two pixels wide
@@ -562,7 +566,15 @@ function strandMaterial() {
         diffuseColor.rgb *= (1.0 + (r1 - 0.5) * 0.7 * alone) * mix(0.7, 1.06, hairOpen); // the root is in the shade of the hair above it, but a strong step from root to tip shows every ribbon as a scale
         // the shine of a hair is broken along it: kinks and twists turn it away from the light here and there
         hairGlint = mix(1.0, 0.3 + 1.4 * smoothstep(0.25, 0.85, reliefNoise(vec2(hairNo * 1.7 + vCard.z * 313.0, vCard.y * (6.0 + 6.0 * r2)))), alone);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.15, 0.14) * (0.6 + 0.7 * r1) * mix(0.6, 1.0, hairOpen), mix(vSilver, step(r2, vSilver), alone)); // that share of the hairs is grey: single ones between the dark`)
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.15, 0.14) * (0.6 + 0.7 * r1) * mix(0.6, 1.0, hairOpen), mix(vSilver, step(r2, vSilver), alone)); // that share of the hairs is grey: single ones between the dark
+        if (dot(vHairAt, hatPlane.xyz) > hatPlane.w) discard; // under a hat
+        if (hairFx > 0) { // dyed (dress-up): the strands keep their own light and shade
+          vec3 dye = hairFxColor, own = diffuseColor.rgb / max(diffuse, vec3(0.004)); float much = 1.0;
+          if (hairFx == 1) much = smoothstep(0.35, 0.8, vCard.y);
+          if (hairFx == 2) much = step(0.72, fract(vCard.z * 7.7));
+          if (hairFx == 3) { float h = fract(atan(vHairAt.x, vHairAt.y - 1.66) / 3.0 + 0.5 + 0.8 * vHairAt.z); dye = clamp(abs(fract(h + vec3(0.0, 0.667, 0.333)) * 6.0 - 3.0) - 1.0, 0.0, 1.0); dye = dye * dye * 0.8 + 0.02; }
+          diffuseColor.rgb = mix(diffuseColor.rgb, dye * clamp(own, 0.25, 1.6), much);
+        }`)
       // ribbons seen from behind keep the normal of the head's curve
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal *= faceDirection; nonPerturbedNormal = normal;')
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularColor *= 0.15; material.specularF90 = 0.1;')
@@ -614,17 +626,18 @@ export function buildMaleRig({ model, textures, faceModel = null }, { renderer =
     return { head: moved, skin: skinMoves(shippedHead, moved), hair: shapeDeltas(faceModel, w, 'hair', shippedHair, { from }), fit: f };
   }
   const hairShipped = new THREE.Color(DEFAULT_SPEC.hair_color); // the colour the shipped hair texture stands for
-  const bodyTone = { value: vec(BODY_SKIN) };
+  const bodyTone = { value: vec(BODY_SKIN) }, dress = bodyDress();
   for (const m of [head, body, hair]) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; }
   if (textures) {
     const painter = renderer && createHeadPainter(renderer, head, textures);
     head.material = new THREE.MeshStandardMaterial({ name: 'head', map: painter ? painter.texture : textures.head, roughness: 0.52 });
     body.material = new THREE.MeshStandardMaterial({ name: 'body', map: textures.body, roughness: 0.85 });
     body.material.onBeforeCompile = (s) => {
+      Object.assign(s.uniforms, dress.uniforms); s.vertexShader = dress.vertex(s.vertexShader);
       s.uniforms.skinTone = bodyTone; s.uniforms.skinShipped = { value: vec(BODY_SKIN) }; s.uniforms.skinMask = { value: textures.mask };
-      s.fragmentShader = `uniform vec3 skinTone, skinShipped; uniform sampler2D skinMask; float skinPart = 0.0;\n${SKIN_GLSL}\n${RELIEF_GLSL}\n${s.fragmentShader}`.replace('#include <map_fragment>',
-        '#include <map_fragment>\n diffuseColor.rgb = toTone(diffuseColor.rgb, skinTone, skinShipped, texture2D(skinMask, vMapUv).g); skinPart = texture2D(skinMask, vMapUv).g;').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * skinPart * ${NECK_LIGHT.toFixed(2)};`)
-        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, 0.55, skinPart);')
+      s.fragmentShader = `uniform vec3 skinTone, skinShipped; uniform sampler2D skinMask; float skinPart = 0.0;\n${dress.head}\n${SKIN_GLSL}\n${RELIEF_GLSL}\n${s.fragmentShader}`.replace('#include <map_fragment>',
+        '#include <map_fragment>\n diffuseColor.rgb = toTone(diffuseColor.rgb, skinTone, skinShipped, texture2D(skinMask, vMapUv).g); skinPart = texture2D(skinMask, vMapUv).g; diffuseColor.rgb = dress(diffuseColor.rgb, vMapUv, skinPart);').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * skinPart * ${NECK_LIGHT.toFixed(2)};`)
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(mix(roughnessFactor, 0.3, clothShine), 0.55, skinPart);').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = 0.6 * clothShine;')
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${reliefFragment({ map: 'map', uv: 'vMapUv', pores: 900, poreDepth: 0.00005, detailDepth: 0.0016 })}`)
         .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularColor *= mix(0.5, 0.7, skinPart);')
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${skinScatter('skinPart')}`);
@@ -640,6 +653,7 @@ export function buildMaleRig({ model, textures, faceModel = null }, { renderer =
   let facial = 0, hairHex = DEFAULT_SPEC.hair_color;
 
   // ---- hair: the shipped mesh tinted, built-in styles in code, or none ----
+  const hairDye = { hairFx: { value: 0 }, hairFxColor: { value: new THREE.Color() }, hatPlane: { value: new THREE.Vector4(0, 0, 0, 9) } }; // dress-up: dyed hair, and the hat that hides the hair under it
   const made = {}; // style -> { group, strands: material, scalp: material }
   const bone = follow.bones.head;
   model.updateMatrixWorld(true);
@@ -662,7 +676,7 @@ export function buildMaleRig({ model, textures, faceModel = null }, { renderer =
     cg.setAttribute('position', new THREE.BufferAttribute(cap.positions, 3));
     cg.setIndex(new THREE.BufferAttribute(cap.indices, 1));
     cg.computeVertexNormals();
-    const strands = strandMaterial();
+    const strands = strandMaterial(hairDye);
     const scalp = new THREE.MeshStandardMaterial({ roughness: 0.8, side: THREE.DoubleSide });
     const group = new THREE.Group();
     group.name = `hair-${style}`;
@@ -698,10 +712,11 @@ export function buildMaleRig({ model, textures, faceModel = null }, { renderer =
     if (lastSpec.hair_style === 'photo') applyHair('photo');
   }
   // ---- glasses: an object on the head, shaped like the frame in the photo ----
-  let glasses = null;
+  let glasses = null, glassesMeasured = null, earsNow = null;
   function wearGlasses(measured, ears) {
+    glassesMeasured = measured; earsNow = ears;
     if (glasses) { glasses.removeFromParent(); for (const m of glasses.children) { m.geometry.dispose(); m.material.dispose(); } glasses = null; }
-    const plan = planGlasses(measured);
+    const plan = worn.eyewear === 'photo' ? planGlasses(measured) : worn.eyewear === 'none' ? null : planShades(worn.eyewear, worn.eyeColor);
     if (!plan) return;
     const at = Float32Array.from(head.geometry.attributes.position.array), moved = headMoved ?? fitDeltas(shippedHead, fit, ears, forward);
     for (let i = 0; i < at.length; i++) at[i] += moved[i];
@@ -717,10 +732,38 @@ export function buildMaleRig({ model, textures, faceModel = null }, { renderer =
     };
     const frame = mesh(made.frame, new THREE.MeshStandardMaterial({ color: plan.color, roughness: 0.38 }));
     frame.castShadow = frame.receiveShadow = true;
-    const lenses = mesh(made.lenses, new THREE.MeshStandardMaterial({ color: '#dfe8ee', roughness: 0.08, transparent: true, opacity: 0.07, depthWrite: false, side: THREE.DoubleSide }));
+    const lenses = mesh(made.lenses, new THREE.MeshStandardMaterial({ color: plan.lens?.color ?? '#dfe8ee', roughness: 0.08, transparent: true, opacity: plan.lens?.opacity ?? 0.07, depthWrite: false, side: THREE.DoubleSide }));
     glasses = new THREE.Group(); glasses.name = 'glasses'; glasses.matrixAutoUpdate = false; glasses.matrix.copy(toBone);
     glasses.add(frame, lenses); bone.add(glasses);
   }
+  // ---- dress-up: clothes, hats and jewellery (outfit.js), chosen in the browser, not read from the photo ----
+  let worn = { ...DEFAULT_LOOK }, printed = null, hairShape = null;
+  const outfit = createOutfit({ body, head, bones: follow.bones, model });
+  head.userData.shippedPosition = shippedHead;
+  /** How far the hair stands off the skull, for hats: { top, wide } in metres. */
+  function hairSize() {
+    const style = lastSpec?.hair_style, m = made[style];
+    if (!m) return style === 'bald' ? { top: 0, wide: 0 } : { top: 0.012, wide: 0.01 };
+    if (hairShape?.style === style && hairShape.skin === m.skin) return hairShape;
+    const p = m.group.children[1].geometry.attributes.position.array, high = [], wide = [];
+    for (let i = 0; i < p.length; i += 3 * 37) { if (Math.hypot(p[i], p[i + 2] - 0.025) < 0.05) high.push(p[i + 1]); if (Math.abs(p[i + 1] - 1.768) < 0.012 && Math.abs(p[i + 2] - 0.025) < 0.05) wide.push(Math.abs(p[i])); }
+    const at = (a, q, none) => (a.length ? a.sort((x, y) => x - y)[Math.floor(q * (a.length - 1))] : none);
+    return (hairShape = { style, skin: m.skin, top: Math.max(0, at(high, 0.97, 1.811) - 1.811), wide: Math.max(0, at(wide, 0.95, 0.067) - 0.067) });
+  }
+  function dressUp() {
+    const u = dress.uniforms, kinds = WARDROBE.pattern.map(([v]) => v), at = Float32Array.from(head.geometry.attributes.position.array);
+    u.dressOn.value.set(worn.topColor || worn.topPattern !== 'plain' ? 1 : 0, worn.bottomColor || worn.bottomPattern !== 'plain' ? 1 : 0, worn.shoeColor ? 1 : 0);
+    u.topA.value.set(worn.topColor ?? '#a0b8cc'); u.topB.value.set(worn.topColor2); u.legA.value.set(worn.bottomColor ?? '#2a2d33'); u.legB.value.set(worn.bottomColor2); if (worn.shoeColor) u.shoeA.value.set(worn.shoeColor);
+    u.topKind.value = kinds.indexOf(worn.topPattern); u.legKind.value = kinds.indexOf(worn.bottomPattern);
+    if (headMoved) for (let i = 0; i < at.length; i++) at[i] += headMoved[i];
+    hairDye.hairFx.value = WARDROBE.hairFx.findIndex(([v]) => v === worn.hairFx); hairDye.hairFxColor.value.set(worn.hairFxColor);
+    const c = new THREE.Color(worn.layer === 'hoodie' || worn.layer === 'kurta' || worn.layer === 'sherwani' ? worn.layerColor : worn.topColor ?? '#a0b8cc'), ink = 0.3 * c.r + 0.59 * c.g + 0.11 * c.b > 0.3 ? '#1b1d24' : '#ffffff';
+    if (printed?.text !== worn.print || printed?.ink !== ink) { printed?.map?.dispose(); printed = { text: worn.print, ink, map: printTexture(worn.print, ink) }; }
+    const { hatPlane } = outfit.wear(worn, { at, hair: hairSize(), print: printed.map });
+    hairDye.hatPlane.value.copy(hatPlane); u.printMap.value = printed.map; u.printOn.value = printed.map ? 1 : 0;
+  }
+  /** @param next a look from wardrobe.js; missing values are the default ones */
+  function wear(next) { worn = normalizeLook(next); dressUp(); wearGlasses(glassesMeasured, earsNow); }
   let beard = null;
   /** The sides of a full beard, as hair; the front is the photo's own beard or a painted one. */
   function applyBeard(on) {
@@ -871,6 +914,7 @@ export function buildMaleRig({ model, textures, faceModel = null }, { renderer =
     position.needsUpdate = true;
     wearGlasses(points ? opts.glasses : null, ears);
     applySpec(lastSpec); // the mouth morph is relative to what the photo fit already gave
+    dressUp(); // earrings and hats go with the reshaped head
   }
 
   // The browser may drop all graphics memory (driver reset, laptop waking up). three.js reloads normal textures by itself,
@@ -909,7 +953,7 @@ export function buildMaleRig({ model, textures, faceModel = null }, { renderer =
   applySpec(spec);
 
   return {
-    root, joints, rest, kind: 'male', poses: THINK, applySpec, setPhotoFace, setPhotoHair, setExpression, faceShape: () => shapeState,
+    root, joints, rest, kind: 'male', poses: THINK, applySpec, setPhotoFace, setPhotoHair, setExpression, wear, faceShape: () => shapeState,
     setPhotoMatch(v) { if (photo) { photo.match = v; repaint(); } },
     setPhotoCast(gains) { if (photo) { photo.cast = gains; repaint(); } },
     bones: follow.bones, parts: { head, body, hair }, get hasPhoto() { return !!photo; },
