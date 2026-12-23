@@ -80,6 +80,7 @@ const listed = { id: 'a'.repeat(32), created_at: '2026-12-21T10:00:00+00:00', st
 await app.route('**/api/heads', (r) => r.fulfill({ json: { heads: [listed] } }));
 await app.route(`**/api/heads/${'a'.repeat(32)}/model`, (r) => r.fulfill({ body: headBytes, contentType: 'application/octet-stream' }));
 await app.goto(`${base}/index.html`);
+await app.click('#nav-photo'); // the head panel is in Photo
 await app.click('#head-panel summary');
 await app.waitForSelector('#head-list button');
 await app.getByRole('button', { name: 'Show', exact: true }).click();
