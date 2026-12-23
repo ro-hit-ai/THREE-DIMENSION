@@ -49,6 +49,27 @@ It first says which PyTorch it picked and why, then lists what it will download 
 | `-Size512`: the 512-pixel model | 725 MB | 725 MB |
 | `-OpenVino`: Intel's OpenVINO 2026.5.1 (Apache-2.0) | 61 MB | about 200 MB (estimate) |
 
+### On Linux
+
+Needs Python 3.10 or 3.11 with its `venv` module (`python3.11 --version`). Ubuntu 22.04 has 3.10 (`sudo apt install python3.10-venv`);
+newer Ubuntu releases come with 3.12, so install 3.11 next to it first (for example from the deadsnakes PPA: `sudo apt install python3.11 python3.11-venv`).
+At the top of the project:
+
+```bash
+python3.11 backend/scripts/setup_talking.py --root ~/avatar_tools --sharpen --openvino
+```
+
+The same flags as above, written in lower case with two dashes (`--sharpen`, `--openvino`, `--cpu`, `--gpu`, `--size512`). Without `--root` it
+uses `~/avatar_tools`. It finds an NVIDIA card the same way (with `nvidia-smi`; the driver needs to be 525.60 or newer). At the end it prints the
+two lines for `.env`, here with `bin/python`:
+
+```
+TALKING_PYTHON=/home/<you>/avatar_tools/talking-venv/bin/python
+TALKING_SADTALKER_DIR=/home/<you>/avatar_tools/SadTalker
+```
+
+The timings below were measured on Linux with Python 3.11, so this is the tested way.
+
 Every model file is checked against its SHA-256 (listed in `backend/scripts/setup_talking.py`); a file that does not match is deleted, never used.
 At the end the script prints two lines; add them to the git-ignored `.env` and restart the backend:
 
