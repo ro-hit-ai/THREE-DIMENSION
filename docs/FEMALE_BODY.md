@@ -9,7 +9,7 @@ no jewellery, plain shirt and jeans, so that photo face and dress-up have the be
 |---|---|
 | All gestures and dances, blinking, gaze, lip sync, recording | Photo face, face shape sliders |
 | Skin tone, hair colour, height | Hair styles, facial hair |
-| A female voice when she is on the stage (see [SPEECH.md](SPEECH.md)) | Dress up (its button is off while she is shown) |
+| A female voice when she is on the stage; a natural one (Kristin) when it is installed (see [SPEECH.md](SPEECH.md)) | Dress up (its button is off while she is shown) |
 
 With a photo loaded she takes its skin and hair colour, not the face. Untouched standard hair is her own blonde; a colour picked on the man stays when switching.
 

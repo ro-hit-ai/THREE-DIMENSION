@@ -73,5 +73,5 @@ these is copied into this repository. See [docs/HEAD_3D.md](docs/HEAD_3D.md). **
 
 - **Windows SAPI voices** (Microsoft David and Zira Desktop): installed with Windows and called through the system; no voice data is copied into the repository. See [docs/SPEECH.md](docs/SPEECH.md).
 - **eSpeak NG** (GPL-3.0-or-later): on Linux, the system's own library, loaded by a separate helper process; nothing of it is copied into the repository. See [docs/SPEECH.md](docs/SPEECH.md).
-- **Piper** (piper-tts 1.9.2, GPL-3.0-or-later; onnxruntime, MIT) with the voice en_US-joe-medium (dataset CC0, per its model card): optional, installed into its own environment and run as a separate process; not in the repository.
+- **Piper** (piper-tts 1.9.2, GPL-3.0-or-later; onnxruntime, MIT) with the voices en_US-joe-medium (dataset CC0) and en_US-kristin-medium (public domain), per their model cards: optional, installed into its own environment and run as a separate process; not in the repository.
 - **Google Chrome** (headless, for screenshots during development): not part of the project.

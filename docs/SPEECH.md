@@ -21,11 +21,14 @@ python3 -m venv .venv-piper && .venv-piper/bin/python -m pip install piper-tts o
 mkdir -p models/piper && cd models/piper
 URL=https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/joe/medium/en_US-joe-medium.onnx
 curl -LO "$URL" && curl -LO "$URL.json"
+URL=https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/kristin/medium/en_US-kristin-medium.onnx   # for the female body
+curl -LO "$URL" && curl -LO "$URL.json"
 ```
 
 Without `python3-venv` (Ubuntu): `python3 -m venv --without-pip .venv-piper`, then `.venv/bin/python -m pip --python .venv-piper/bin/python install piper-tts onnx`.
-Other voices work the same way (both files of each). **Check a voice's MODEL_CARD first:** Joe is CC0 and Norman public domain, but several
+Other voices work the same way (both files of each). **Check a voice's MODEL_CARD first:** Joe is CC0, Kristin and Norman are public domain, but several
 others (Ryan, HFC) are for non-commercial use only. `onnx` is needed for the times of the sounds, which the lips follow.
+Kristin reports her sounds about 40 ms late, which `PiperEngine` corrects; her times are less exact than Joe's.
 
 ### Voice and body
 The male body speaks with a male voice and the female body with a female one: switching the body changes the voice only when the chosen one does not fit.

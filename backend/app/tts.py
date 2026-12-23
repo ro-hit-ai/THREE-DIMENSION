@@ -257,11 +257,19 @@ class EspeakEngine:
 _PIPER_WORKER = _WORKER.with_name("piper_worker.py")
 
 
+def earlier(marks: list[tuple[float, int]], seconds: float) -> list[tuple[float, int]]:
+    """The marks moved forward in time; of those that would start before the sound does, only the last is kept, at 0."""
+    moved = [(t - seconds, v) for t, v in marks]
+    before = [v for t, v in moved if t <= 0]
+    return [(0.0, v) for v in before[-1:]] + [(t, v) for t, v in moved if t > 0]
+
+
 class PiperEngine:
     """Natural-sounding neural voices, offline on the CPU. Piper lives in an environment of its own; see docs/SPEECH.md."""
 
     name = "piper"
-    _GENDER = {"joe": "Male", "norman": "Male"}
+    _GENDER = {"joe": "Male", "norman": "Male", "kristin": "Female"}
+    _LATE = {"kristin": 0.04}  # seconds her sounds are reported after they are heard: measured on 18 clips (30 to 50 ms); Joe's fit
 
     def __init__(self, python: Path, folder: Path, timeout: float = 120.0):
         self.python, self.folder, self.timeout = Path(python), Path(folder), timeout
@@ -272,11 +280,17 @@ class PiperEngine:
             return {}
         return {f"piper:{p.stem}": p for p in sorted(self.folder.glob("*.onnx")) if p.with_name(p.name + ".json").is_file()}
 
+    @staticmethod
+    def _person(model: Path) -> str:
+        """en_US-joe-medium -> joe"""
+        culture, _, rest = model.stem.partition("-")
+        return rest.rpartition("-")[0] or rest or culture
+
     def voices(self) -> list[Voice]:
         found = []
         for id_, p in self._files().items():  # en_US-joe-medium
-            culture, _, rest = p.stem.partition("-")
-            person = rest.rpartition("-")[0] or rest or culture
+            culture = p.stem.partition("-")[0]
+            person = self._person(p)
             found.append(Voice(id_, f"{person.replace('_', ' ').title()}, natural", culture.replace("_", "-"), self._GENDER.get(person, "Unknown")))
         return found
 
@@ -289,8 +303,9 @@ class PiperEngine:
             raise ValueError("unknown voice")
         model = files[voice or next(iter(files))]
         slower = 1.1 ** -max(-10, min(10, rate))
-        return _read_worker(_run_worker([str(self.python), str(_PIPER_WORKER), str(model), f"{slower:.3f}"], text, self.timeout,
-                                        "The Piper voice could not be loaded. See docs/SPEECH.md."))
+        wav, marks = _read_worker(_run_worker([str(self.python), str(_PIPER_WORKER), str(model), f"{slower:.3f}"], text, self.timeout,
+                                              "The Piper voice could not be loaded. See docs/SPEECH.md."))
+        return wav, earlier(marks, self._LATE.get(self._person(model), 0.0))
 
 
 class Voices:
