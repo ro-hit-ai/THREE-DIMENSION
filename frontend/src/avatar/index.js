@@ -22,11 +22,11 @@
 // To swap the stand-in for a photo-based avatar, return the same shape from another
 // factory (object3d + joints for JOINT_NAMES + rest). The gestures and animator stay as is.
 import { buildRig, JOINT_NAMES } from './rig.js';
+import { mirrorJoints } from './mirror.js';
 import { GESTURES, GESTURE_NAMES, idle } from './gestures.js';
 import { easeInOutCubic, lerp } from './ease.js';
 import { buildStyledRig } from './styledRig.js';
 import { createBlinker, createGaze, talkingHead } from './faceAnim.js';
-import { mirrorJoints } from './mirror.js';
 
 /** Convenience: an avatar with the stylised rig built from a spec. */
 export const createStyledAvatar = (spec) => createAvatar(buildStyledRig(spec));
@@ -39,10 +39,21 @@ export function createAvatar(rig = buildRig()) {
   const ctx = { reduced: false };
   let time = 0;
   let layers = [];
+  // mirror mode (setMirror): the face from the webcam, and how far it has taken over (0..1, eased in and out by the mirror itself)
+  let mirror = null, mk = 0;
+  if (rig.setExpression) { // the lids, eyes and mouth follow the webcam instead of the blinker, the gaze and the lip sync
+    const own = rig.setExpression;
+    rig.setExpression = (e) => {
+      if (!(mk > 0)) return own(e);
+      const mix = (a, b) => a + (b - a) * mk, m = mirror;
+      return own({ ...e, blink: mix(e.blink ?? 0, Math.max(m.face?.eyeBlinkLeft ?? 0, m.face?.eyeBlinkRight ?? 0)),
+        gaze: [mix(e.gaze?.[0] ?? 0, m.gaze?.[0] ?? 0), mix(e.gaze?.[1] ?? 0, m.gaze?.[1] ?? 0)],
+        open: mix(e.open ?? 0, m.open ?? 0), widthFactor: mix(e.widthFactor ?? 1, m.widthFactor ?? 1), exact: true, mirror: { weights: m.face ?? {}, k: mk } });
+    };
+  }
 
   const talk = { target: 0, k: 0, mouth: { open: 0, widthFactor: 1, shape: 0 } };
   const blinker = createBlinker(), gaze = createGaze();
-  let mirror = null; // the face from the webcam (mirror mode), or null
 
   function play(name, opts = {}) {
     const gesture = GESTURES[name];
@@ -79,18 +90,17 @@ export function createAvatar(rig = buildRig()) {
     const rot = {};
     for (const n of JOINT_NAMES) rot[n] = base.rot[n] ? [...base.rot[n]] : [0, 0, 0];
     let rootY = 0;
-    // mirror mode: the person's head turn takes the place of the head's own small movements (the body keeps breathing)
-    const mk = mirror ? Math.max(0, Math.min(1, mirror.strength ?? 0)) : 0;
-    if (mk > 0) {
-      for (const n of ['neck', 'head']) rot[n] = rot[n].map((v) => v * (1 - mk));
-      const mj = mirrorJoints(mirror.head, mk);
-      for (const n in mj) for (let i = 0; i < 3; i++) rot[n][i] += mj[n][i];
-    }
 
     // talking: head movement, eased in and out
     talk.k += (talk.target - talk.k) * (1 - Math.exp(-dt / 0.25));
     const th = talkingHead(time, talk.k < 0.01 ? 0 : talk.k, talk.mouth.open, ctx.reduced);
-    if (th) for (const n in th) for (let i = 0; i < 3; i++) rot[n][i] += th[n][i] * (1 - mk);
+    if (th) for (const n in th) for (let i = 0; i < 3; i++) rot[n][i] += th[n][i];
+    // mirror mode: the person's head turn takes the place of the head's own movements (gestures still play over it; the body keeps breathing)
+    mk = mirror ? Math.max(0, Math.min(1, mirror.strength ?? 0)) : 0;
+    if (mk > 0) {
+      const mj = mirrorJoints(mirror.head, mk);
+      for (const n in mj) for (let i = 0; i < 3; i++) rot[n][i] = rot[n][i] * (1 - mk) + mj[n][i];
+    }
 
     for (const layer of layers) {
       advance(layer, dt);
@@ -121,15 +131,7 @@ export function createAvatar(rig = buildRig()) {
     const turned = (i) => ['spine', 'neck', 'head'].reduce((sum, n) => sum + rot[n][i], 0);
     const look = gaze.update(dt, [turned(1), turned(0)], ctx.reduced);
     if (gaze.jumped && Math.random() < GLANCE_BLINK) blinker.trigger(); // a glance away often comes with a blink
-    const expr = { blink: blinker.update(dt), gaze: look, ...talk.mouth, talk: talk.k * (0.5 + 0.5 * Math.sin(time * 1.7) * Math.sin(time * 0.6)) };
-    if (mk > 0) { // the webcam's face, eased in and out by its strength
-      const f = mirror.face ?? {}, mix = (a, b) => a + (b - a) * mk;
-      expr.blink = mix(expr.blink, Math.max(f.eyeBlinkLeft ?? 0, f.eyeBlinkRight ?? 0));
-      expr.gaze = [mix(look[0], mirror.gaze?.[0] ?? 0), mix(look[1], mirror.gaze?.[1] ?? 0)];
-      expr.open = mix(expr.open ?? 0, mirror.open ?? 0); expr.widthFactor = mix(expr.widthFactor ?? 1, mirror.widthFactor ?? 1); expr.exact = true;
-      expr.face = f; expr.faceK = mk;
-    }
-    rig.setExpression?.(expr);
+    rig.setExpression?.({ blink: blinker.update(dt), gaze: look, ...talk.mouth, talk: talk.k * (0.5 + 0.5 * Math.sin(time * 1.7) * Math.sin(time * 0.6)) });
   }
 
   update(0);
@@ -158,7 +160,7 @@ export function createAvatar(rig = buildRig()) {
     setPhotoMatch(strength) { rig.setPhotoMatch?.(strength); },
     setSpeaking(on) { talk.target = on ? 1 : 0; },
     /** Mirror mode (mirror.js): the head, eyes, lids and mouth follow the webcam's face; null gives the avatar its own life back. */
-    setMirror(state) { mirror = state ?? null; },
+    setMirror(state) { mirror = state ?? null; if (!mirror) mk = 0; },
     setMouth(m) { talk.mouth = { open: m.open ?? 0, widthFactor: m.widthFactor ?? 1, shape: m.shape ?? 0, exact: !!m.exact }; },
     get isPlaying() { return layers.some((l) => !l.quiet); },
   };

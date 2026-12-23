@@ -7,6 +7,7 @@
 // the face from a photo (femaleFace.js), long hair and a bob (hairStyles.js) and Dress up (outfit.js, cloth.js). Built hair and clothes are made
 // in the man's measures and hung on her bones as his (womanFit.js). A mask (tools/make-female-mask.py) says where skin and hair are.
 import * as THREE from 'three';
+import { applyMirror } from './faceMorphs.js';
 import { createEyeTurner } from './eyeBones.js';
 import { lidFollow } from './eyes.js';
 import { createFemaleFace, loadFaceMap } from './femaleFace.js';
@@ -247,10 +248,11 @@ export function buildFemaleRig({ model, textures, faceModel = null, faceMap = nu
     const drawn = eyes.mouthOn.value > 0.5;
     eyes.mouthOpen.value = drawn ? (e.exact ? Math.max(0, Math.min(1, e.open ?? 0)) : mouthSpeech(e.open ?? 0)) : 0;
     eyes.mouthWide.value = mouthWidth(e.widthFactor ?? 1);
-    if (drawn) { w.jawOpen *= 0.1; w.mouthPucker = w.mouthFunnel = w.mouthStretchLeft = w.mouthStretchRight = 0; if (!e.face) w.mouthSmileLeft = w.mouthSmileRight = 0; } // a smile from the webcam (mirror mode) stays: the picture moves with the lips
-    eyes.shut.value = THREE.MathUtils.smoothstep(Math.max(w.eyeBlinkLeft, w.eyeBlinkRight), 0.1, 0.5); // the photo's eyes close together (mirror mode can close one lid)
-    eyes.blink.value = Math.max(w.eyeBlinkLeft, w.eyeBlinkRight);
+    if (drawn) { w.jawOpen *= 0.1; w.mouthPucker = w.mouthFunnel = w.mouthStretchLeft = w.mouthStretchRight = w.mouthSmileLeft = w.mouthSmileRight = 0; }
+    eyes.shut.value = THREE.MathUtils.smoothstep(w.eyeBlinkLeft, 0.1, 0.5);
+    eyes.blink.value = w.eyeBlinkLeft;
     w.eyeBlinkLeft = Math.min(1, w.eyeBlinkLeft + lowered); w.eyeBlinkRight = Math.min(1, w.eyeBlinkRight + lowered);
+    applyMirror(w, e.mirror, JAW, { drawn }); // mirror mode: the webcam's lids, smile and mouth (a smile stays on a photo face: the picture moves with the lips)
     for (const m of shapes) for (const n in w) if (n in m.morphTargetDictionary) m.morphTargetInfluences[m.morphTargetDictionary[n]] = w[n];
     look(e.gaze ?? [0, 0]);
   }

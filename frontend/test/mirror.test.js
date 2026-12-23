@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createMirror, faceFromScores, gazeFromScores, headAngles, mirrorJoints, oneEuro, scoresOf } from '../src/avatar/mirror.js';
-import { morphWeights, JAW_MAX } from '../src/avatar/faceMorphs.js';
+import { applyMirror, morphWeights, JAW_MAX } from '../src/avatar/faceMorphs.js';
 import { createAvatar } from '../src/avatar/index.js';
 import { buildRig } from '../src/avatar/rig.js';
 
@@ -146,14 +146,16 @@ test('the turn is shared between the neck and the head', () => {
 
 test('morph weights take each eye and each side of the mouth from the webcam', () => {
   const plain = morphWeights({ blink: 0, open: 0.5, talk: 1 });
-  const face = { eyeBlinkLeft: 1, eyeBlinkRight: 0, mouthSmileLeft: 0, mouthSmileRight: 0.8, jawOpen: 0.5, mouthPucker: 0 };
-  const w = morphWeights({ blink: 0, open: 0.5, talk: 1, face, faceK: 1 });
+  const weights = { eyeBlinkLeft: 1, eyeBlinkRight: 0, mouthSmileLeft: 0, mouthSmileRight: 0.8, jawOpen: 0.5, mouthPucker: 0 };
+  const w = applyMirror(morphWeights({ blink: 0, open: 0.5, talk: 1 }), { weights, k: 1 });
   assert.equal(w.eyeBlinkLeft, 1); assert.equal(w.eyeBlinkRight, 0);
   assert.ok(near(w.mouthSmileRight, 0.8) && near(w.mouthSmileLeft, 0));
   assert.ok(near(w.jawOpen, 0.5 * JAW_MAX * 1.5));
-  const half = morphWeights({ blink: 0, open: 0.5, talk: 1, face, faceK: 0.5 });
+  const half = applyMirror(morphWeights({ blink: 0, open: 0.5, talk: 1 }), { weights, k: 0.5 });
   assert.ok(near(half.eyeBlinkLeft, 0.5) && near(half.jawOpen, (plain.jawOpen + w.jawOpen) / 2), 'eased in and out');
-  assert.deepEqual(morphWeights({ blink: 0.3, open: 0.2 }), morphWeights({ blink: 0.3, open: 0.2, face: null }), 'without mirror mode nothing changes');
+  const drawn = applyMirror({ ...plain, jawOpen: 0.01, mouthSmileRight: 0 }, { weights, k: 1 }, JAW_MAX, { drawn: true });
+  assert.ok(near(drawn.mouthSmileRight, 0.8) && drawn.jawOpen === 0.01, 'a mouth drawn on the photo opens in the picture: only the lids and the smile move');
+  assert.deepEqual(applyMirror({ ...plain }, null), plain, 'without mirror mode nothing changes');
 });
 
 test('setMirror turns the avatar\'s head and gives it back its own movement when cleared', () => {
@@ -170,6 +172,18 @@ test('setMirror turns the avatar\'s head and gives it back its own movement when
   avatar.setMirror(null);
   avatar.update(1 / 30);
   assert.ok(Math.abs(avatar.joints.head.rotation.y - restYaw) < 0.05, 'back to its own pose');
+  // the rig is handed the webcam's lids and mouth
+  const seen = [];
+  const rig = buildRig();
+  rig.setExpression = (e) => seen.push(e);
+  const withRig = createAvatar(rig);
+  const m2 = createMirror({ mirrored: false });
+  let st;
+  for (let i = 0; i < 70; i++) { st = m2.update({ scores: i < 30 ? OPEN : { ...OPEN, eyeBlinkLeft: 0.6, jawOpen: 0.5 }, matrix: transform() }, 1 / 30); withRig.setMirror(st); withRig.update(1 / 30); }
+  const last = seen[seen.length - 1];
+  assert.ok(last.mirror && last.mirror.k === 1 && last.mirror.weights.eyeBlinkLeft > 0.9 && last.blink > 0.9 && last.open > 0.8 && last.exact, JSON.stringify(last));
+  withRig.setMirror(null); withRig.update(1 / 30);
+  assert.equal(seen[seen.length - 1].mirror, undefined, 'cleared: no webcam face');
   const gestureAfter = avatar.play('nod'); // gestures still play while mirroring
   avatar.setMirror(s);
   for (let i = 0; i < 80; i++) avatar.update(1 / 30);
