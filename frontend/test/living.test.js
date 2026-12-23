@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { PARTS, bodyPart, garmentPart, headPart, nearest, spread } from '../src/living/parts.js';
 import { SHOTS, createFilmCamera, readView, sceneOf, shotPose, springTo, writeView } from '../src/living/camera.js';
 import { arc, clampTurn, turnRange } from '../src/living/wheel.js';
+import { cloud, createReveal, layPhoto, links } from '../src/living/reveal.js';
 import { choicesOf } from '../src/living/choices.js';
 
 test('the head is hair above the hairline and at the back, face in front; ears belong to the face', () => {
@@ -130,4 +131,64 @@ test('points are spread by area, not by triangle, and lie on the surface', () =>
   let big = 0;
   for (let i = 0; i < 500; i++) { let x = 0, w = 0; for (let k = 0; k < 3; k++) { x += weights[3 * i + k] * position[3 * vertices[corners[3 * i + k]]]; w += weights[3 * i + k]; } assert.ok(Math.abs(w - 1) < 1e-6); if (x < 2) big++; }
   assert.ok(big > 485 && big < 500, String(big));
+});
+
+// ---- the photo reveal ----
+const eyes = [[400, 500], [600, 500]], size = { width: 1000, height: 1400 };
+
+test('the photo is laid with its eyes on the avatar\'s, and the card never shows more than the photo has', () => {
+  const p = layPhoto(eyes, size, 0.07);
+  assert.deepEqual(p.mid, [500, 500]); assert.ok(Math.abs(p.metres * 200 - 0.07) < 1e-12); assert.equal(p.turn, 0);
+  const [l, b, r, t] = p.rect; assert.ok(l < 0 && b < 0 && r > 0 && t > 0);
+  assert.ok(-l <= 500 * p.metres + 1e-12 && t <= 500 * p.metres + 1e-12 && -b <= 900 * p.metres + 1e-12);
+  assert.ok(Math.abs(layPhoto([[400, 480], [600, 520]], size, 0.07).turn - Math.atan2(40, 200)) < 1e-12, 'a tilted head is levelled');
+  for (const bad of [undefined, [], [[1, 1], [1, 1]], [[NaN, 1], [5, 5]]]) assert.equal(layPhoto(bad, size, 0.07), null);
+  assert.equal(layPhoto(eyes, null, 0.07), null);
+});
+
+test('the measured points: y up, near ones towards the camera; unusable ones are refused', () => {
+  const mesh = Array.from({ length: 468 }, () => [0, 0, 0.2]); mesh[1] = [0.1, 0.5, -0.8];
+  const p = cloud(mesh, 0.07);
+  assert.ok(Math.abs(p[3] - 0.007) < 1e-6 && Math.abs(p[4] + 0.035) < 1e-6 && Math.abs(p[5] - 0.07) < 1e-6, String(p.slice(3, 6)));
+  assert.equal(cloud(null, 0.07), null); assert.equal(cloud([[0, 0, 0]], 0.07), null); mesh[7] = [0, NaN, 0]; assert.equal(cloud(mesh, 0.07), null);
+});
+
+test('lines go to the nearest points, each once', () => {
+  const l = links(Float32Array.from([0, 0, 0, 1, 0, 0, 2, 0, 0, 9, 0, 0]), 1);
+  assert.deepEqual([...l], [0, 1, 2, 1, 3, 2]);
+});
+
+function reveal(own = {}) {
+  const el = () => ({ hidden: true, textContent: '', firstElementChild: { textContent: '' }, lastElementChild: { addEventListener(_, fn) { this.press = fn; } }, append() {} });
+  const words = el(); globalThis.document ??= {}; const before = document.createElement; document.createElement = () => words;
+  const moods = [], avatar = { object3d: new THREE.Group(), viewScale: 1, mood: 'angry', setMood(m) { this.mood = m; moods.push(m); } }, scene = new THREE.Scene();
+  const r = createReveal({ stage: { scene, renderer: { getPixelRatio: () => 1 } }, root: el(), getAvatar: () => avatar, reducedMotion: () => !!own.calm, allowed: () => !own.busy });
+  document.createElement = before;
+  const photo = { image: { naturalWidth: 1000, width: 1000, height: 1400 }, landmarks: { right_eye: eyes[0], left_eye: eyes[1] }, size };
+  return { r, scene, words, avatar, moods, own, photo, run: (s) => { const seen = []; for (let i = 0; i < s * 30; i++) { r.update(1 / 30); if (r.phase !== seen.at(-1)) seen.push(r.phase); } return seen; } };
+}
+const mesh = Array.from({ length: 468 }, (_, i) => [Math.sin(i), Math.cos(i), 0]);
+
+test('the reveal waits for the real measuring and building, goes through its steps and leaves nothing behind', () => {
+  const x = reveal(); assert.equal(x.r.begin(x.photo), true); assert.equal(x.r.scene, 'reveal');
+  x.run(8); assert.equal(x.r.phase, 'read', 'as long as it takes');
+  x.r.measured(mesh); x.run(6); assert.equal(x.r.phase, 'shape'); assert.equal(x.words.hidden, false);
+  x.r.ready(); const seen = x.run(8);
+  assert.deepEqual(seen.filter(Boolean), ['settle', 'sweep', 'after']); assert.equal(x.r.scene, null);
+  assert.deepEqual(x.moods, ['happy', 'angry'], 'it smiles, and then has its own mood again'); assert.equal(x.scene.children.length, 0); assert.equal(x.words.hidden, true);
+});
+
+test('without points it goes straight on; skipping, a recording and reduced motion end or prevent it', () => {
+  const x = reveal(); x.r.begin(x.photo); x.r.measured(null); x.r.ready(); assert.ok(!x.run(9).includes('points')); assert.equal(x.r.scene, null);
+  x.r.begin(x.photo); x.run(1); x.words.lastElementChild.press(); assert.equal(x.r.scene, null); assert.equal(x.scene.children.length, 0); x.r.ready(); x.run(1);
+  x.r.begin(x.photo); x.own.busy = true; x.run(0.1); assert.equal(x.r.scene, null); assert.equal(x.r.begin(x.photo), false);
+  const calm = reveal({ calm: true }); assert.equal(calm.r.begin(calm.photo), false);
+  const blind = reveal(); assert.equal(blind.r.begin({ ...blind.photo, landmarks: null }), false);
+});
+
+test('the camera goes to the face for a reveal and back, also when the film camera is off', () => {
+  const s = stand(), from = s.camera.position.clone(); s.film.setOn(false);
+  s.run(3, 'reveal'); assert.ok(s.far() < 1.4); s.run(2, 'revealed'); s.run(6, null);
+  assert.ok(s.camera.position.distanceTo(from) < 0.03, String(s.camera.position.toArray()));
+  s.run(2, 'talk'); assert.ok(s.camera.position.distanceTo(from) < 0.03, 'and it is still off');
 });

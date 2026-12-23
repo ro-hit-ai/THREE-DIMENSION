@@ -47,3 +47,8 @@ body:has(#living-fan.rows.low:not([hidden])) #view-tools { visibility: hidden; }
 #living-fan.rows.low .fan-bar { padding-block: 3px; }
 
 #film-camera { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linejoin='round'%3E%3Crect x='3' y='7' width='12' height='11' rx='2'/%3E%3Cpath d='m15 11 6-3v9l-6-3'/%3E%3C/svg%3E"); }
+
+/* the photo reveal: what is happening, and a way out */
+#living-reveal { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100% - 24px); padding: 6px 6px 6px 18px; border-radius: 99px; background: rgba(20, 22, 29, 0.92); border: 1px solid rgba(255, 255, 255, 0.14); font-weight: 600; pointer-events: auto; animation: living-in 0.35s var(--ease); }
+#living-reveal button { min-height: 34px; padding: 0 14px; border-radius: 99px; }
+#living:has(#living-reveal:not([hidden])) #living-hint { display: none; }
