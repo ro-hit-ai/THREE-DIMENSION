@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { buildMaleRig } from '../src/avatar/maleRig.js';
-import { parseFaceModel, shapeDeltas, syntheticMesh } from '../src/avatar/faceModel.js';
+import { SHIPPED_READING, parseFaceModel, shapeDeltas, syntheticMesh } from '../src/avatar/faceModel.js';
 import { FIT_MORPH, trimToOutline } from '../src/avatar/headFit.js';
 
 const file = fs.readFileSync(new URL('../public/models/male08/male08.glb', import.meta.url));
@@ -26,7 +26,7 @@ for (const [outline, fit] of [['no measured outline: exactly that', null], ['a m
   r.setPhotoFace({ texture: new THREE.Texture(), landmarks: LM, fit, faceMesh: syntheticMesh(faceModel, round), baseline: { face_ratio: 0.9 } });
   const state = r.faceShape();
   assert.equal(state.used, true, JSON.stringify(state));
-  const want = shapeDeltas(faceModel, state.fit.id.map((v) => Math.max(-3.5, Math.min(3.5, v))), 'head', shipped), now = shown(head), trim = trimToOutline(shipped, want, head.geometry.index.array, fit);
+  const want = shapeDeltas(faceModel, state.fit.id.map((v) => Math.max(-3.5, Math.min(3.5, v))), 'head', shipped, { from: SHIPPED_READING }), now = shown(head), trim = trimToOutline(shipped, want, head.geometry.index.array, fit);
   assert.equal(trim !== null, fit !== null);
   trim?.forEach((v, i) => { want[i] += v; });
   let off = 0, moved = 0;
@@ -54,4 +54,18 @@ test('without 3D points, or with a turned head, the outline fit is used and the 
   const none = buildMaleRig({ model: await load() }); // the model file could not be loaded
   none.setPhotoFace({ texture: new THREE.Texture(), landmarks: LM, faceMesh: syntheticMesh(faceModel, round) });
   assert.match(none.faceShape().reason, /could not be loaded/);
+});
+
+test('the hair goes with the head the face model makes: it lies on the reshaped skin, and back on the shipped one without a photo', async () => {
+  const r = buildMaleRig({ model: await load(), faceModel, textures: null });
+  r.setPhotoHair({ line: [1.1, 1.1, 1.0, 0.85], volume: 1.1, side: 1.2, low: -0.4, soft: 0.1, light: 12 });
+  r.applySpec({ hair_style: 'photo' });
+  let strands = null; r.root.traverse((o) => { if (o.parent?.name === 'hair-photo' && o.geometry.attributes.along) strands = o.geometry.attributes.position; });
+  const before = strands.array.slice(), head = r.parts.head, shipped = head.geometry.attributes.position.array.slice();
+  r.setPhotoFace({ texture: new THREE.Texture(), landmarks: LM, fit: OVAL, faceMesh: syntheticMesh(faceModel, round) });
+  const now = shown(head), side = (p, q) => { let most = 0; for (let i = 0; i < p.length; i += 3) if (q[i + 1] > 1.74 && q[i + 1] < 1.77 && Math.abs(q[i + 2]) < 0.02) most = Math.max(most, Math.abs(p[i])); return most; };
+  const skin = side(now, shipped) - side(shipped, shipped), hair = side(strands.array, before) - side(before, before);
+  assert.ok(Math.abs(skin) > 0.001 && Math.abs(hair - skin) < 0.002, `the skin moved ${skin} m, the hair ${hair} m`);
+  r.setPhotoFace(null);
+  assert.deepEqual(strands.array, before);
 });

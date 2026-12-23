@@ -17,6 +17,10 @@ Now a statistical 3D face model is fitted to the photo's 3D points and the head 
 2. **Expression is read, not kept**: a smile or an open mouth in the photo is explained by the expression shapes, so it does not end up as wide cheeks or a long chin. The avatar gets the identity only.
 3. **Shape** (`shapeDeltas`): the identity weights, measured against the shipped head's own weights, move every vertex of the head and its hair.
    Then, as in the rest of the photo fit, everything is in eye distances: the head is scaled and shifted so the eyes stay where they are (the eyeballs are separate and the photo is fitted to them).
+   - The weights are not measured against the head's own (`c0`) but against what the same reading gives for pictures of the shipped head itself (`SHIPPED_READING`).
+     The landmark model leans towards an average face: without this the shipped head came back from its own picture with the hairline 16 mm lower and the underside of the
+     chin 12 mm higher, and so did every person. Read it again when the landmark model, the head or `FIT` changes.
+   - Hair built in code (`hairStyles.js`) is moved with the skin (`skinMoves`, `headFit.js`).
    - Known from a front photo: the face (width and height of everything, and some depth). Not known: the back of the head and neck. Behind
      the ears the head only follows the width of the face and keeps its own height and depth; the back of the neck keeps its place.
    - Around the eyes nothing moves (the lids stay round the eyeballs); the end of the neck stays joined to the body.
