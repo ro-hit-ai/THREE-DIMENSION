@@ -4,10 +4,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { fitIris, refineEyes } from '../src/avatar/findEyes.js';
+import { fitIris, irisesOf, refineEyes } from '../src/avatar/findEyes.js';
 import { EYE_GLSL, EYE_VERGENCE, corneaNormal, irisLift, eyeAngles, eyeballRadius, lidFollow, lidShade } from '../src/avatar/eyes.js';
 import { createGaze } from '../src/avatar/faceAnim.js';
-import { buildMaleRig } from '../src/avatar/maleRig.js';
+import { browsOf, buildMaleRig } from '../src/avatar/maleRig.js';
 
 const file = fs.readFileSync(new URL('../public/models/male08/male08.glb', import.meta.url));
 const load = async () => (await new GLTFLoader().parseAsync(file.buffer.slice(file.byteOffset, file.byteOffset + file.length), '')).scene;
@@ -103,6 +103,35 @@ test('the middle and the size of the iris are found whatever lamp is reflected i
   }
 });
 
+/** Pale irises (hardly darker than the white) under a brow whose shadow is darkest beside the nose of one eye, as in a photo with light from above. */
+function paleEyes() {
+  const W = 700, H = 400, lum = new Float32Array(W * H).fill(0.62), eyes = [[175, 220], [525, 220]];
+  const put = (x, y, rx, ry, v) => { for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) if (((i - x) / rx) ** 2 + ((j - y) / ry) ** 2 < 1) lum[j * W + i] = v; };
+  for (const [x, y] of eyes) { put(x, y, 60, 22, 0.66); put(x, y, 30, 22, 0.6); }
+  put(485, 178, 22, 18, 0.08); // the shadow
+  return { W, H, lum, eyes, lm: { right_eye: [180 / W, 224 / H], left_eye: [520 / W, 224 / H], nose: [0.5, 0.9] } };
+}
+
+test('a dark shadow under the brow does not pull one eye away', () => {
+  const { W, H, lum, lm } = paleEyes();
+  assert.equal(refineEyes(lum, W, H, lm), lm);
+});
+
+test('the landmark model\'s irises are the start when it has them, and the edge of the iris may still correct them', () => {
+  const near = (out, eyes, W, H, by) => [out.right_eye, out.left_eye].forEach(([u, v], k) => assert.ok(Math.hypot(u * W - eyes[k][0], v * H - eyes[k][1]) < by, `${u * W}, ${v * H}`));
+  const p = paleEyes(), exact = p.eyes.map(([x, y]) => [x / p.W, y / p.H]);
+  near(refineEyes(p.lum, p.W, p.H, p.lm, exact), p.eyes, p.W, p.H, 10);
+  const d = drawnEyes(), off = d.eyes.map(([x, y]) => [(x + 9) / d.W, (y - 8) / d.H]);
+  near(refineEyes(d.lum, d.W, d.H, d.lm, off), d.eyes, d.W, d.H, 3);
+});
+
+test('the irises from the backend land in the photo; anything incomplete is ignored', () => {
+  const lm = { right_eye: [0.3, 0.4], left_eye: [0.7, 0.4] };
+  const [r, l] = irisesOf({ iris_right: [-0.55, 0.1], iris_left: [0.45, -0.05] }, lm);
+  [[r, [0.28, 0.44]], [l, [0.68, 0.38]]].forEach(([a, b]) => assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-9));
+  for (const f of [null, {}, { iris_right: [0, 0] }, { iris_right: [NaN, 0], iris_left: [0.5, 0] }]) assert.equal(irisesOf(f, lm), null);
+});
+
 test('no edge of an iris on plain skin', () => {
   assert.equal(fitIris(new Float32Array(400 * 400).fill(0.6), 400, 400, [200, 200], 140), null);
 });
@@ -132,4 +161,20 @@ test('the cornea brings the lamp reflection out from under the upper lid, onto t
 
 test('the shader never samples the photo in a loop without explicit derivatives', () => {
   for (const [, body] of EYE_GLSL.matchAll(/for \([^{]*\{([^}]*)\}/g)) assert.ok(!/texture2D|eyePhotoAt/.test(body));
+});
+
+test('the brows are found in the photo from the face points, left to right, also with the head tilted; nothing without the points', () => {
+  const mesh = Array.from({ length: 468 }, () => [0, 0, 0]);
+  [[70, 46], [63, 53], [105, 52], [66, 65], [107, 55], [336, 285], [296, 295], [334, 282], [293, 283], [300, 276]].forEach(([up, low], i) => {
+    const x = [-0.9, -0.7, -0.5, -0.3, -0.15, 0.15, 0.3, 0.5, 0.7, 0.9][i];
+    mesh[up] = [x, -0.4, 0]; mesh[low] = [x, -0.3, 0];
+  });
+  const level = browsOf(mesh, { right_eye: [0.3, 0.4], left_eye: [0.7, 0.4] });
+  assert.equal(level.length, 10);
+  level.forEach(([x, y, half], i) => { assert.ok(!i || x > level[i - 1][0]); assert.ok(Math.abs(y - 0.26) < 1e-9 && Math.abs(half - 0.02) < 1e-9); });
+  assert.ok(Math.abs(level[0][0] - 0.14) < 1e-9);
+  const tilted = browsOf(mesh, { right_eye: [0.5, 0.2], left_eye: [0.5, 0.6] }); // a quarter turn
+  assert.ok(Math.abs(tilted[0][0] - 0.64) < 1e-9 && Math.abs(tilted[0][1] - 0.04) < 1e-9);
+  assert.equal(browsOf(null, { right_eye: [0.3, 0.4], left_eye: [0.7, 0.4] }), null);
+  assert.equal(browsOf(mesh.map(() => [NaN, 0, 0]), { right_eye: [0.3, 0.4], left_eye: [0.7, 0.4] }), null);
 });

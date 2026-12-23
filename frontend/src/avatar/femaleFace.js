@@ -13,7 +13,7 @@ import { addFitMorph, chinRow, chinZone, fitDeltas, moveWithSkin, photoLift, pla
 import { checkFit, fitFace, meshPoints, shapeDeltas, usedWeights } from './faceModel.js';
 import { tintHex, validGains } from './colourCast.js';
 import { measureLips, placeLips } from './mouthMap.js';
-import { EYE_MAGNIFY, FACE_POINTS, addEyes, createHeadPainter, eyeUniforms, faceShape, mouthFromPhoto, readPhoto, reshape } from './maleRig.js';
+import { EYE_MAGNIFY, FACE_POINTS, addEyes, browsOf, createHeadPainter, eyeUniforms, faceShape, mouthFromPhoto, readPhoto, reshape } from './maleRig.js';
 import { LANDMARK_NAMES, thinPlateWarp } from './warp.js';
 
 const EYES_BETWEEN = FACE_POINTS.left_eye[0] * 2, EYE_Y = FACE_POINTS.left_eye[1];
@@ -151,7 +151,7 @@ export function createFemaleFace({ head, hair, model, textures, renderer, faceMo
   }
   function wear(opts) {
     const placed = placeLips(opts.lips, photo.landmarks);
-    const landmarks = { ...refineEyesIn(photo.texture.image, photo.landmarks), ...(placed && { mouth_right: placed.right, mouth_left: placed.left }) };
+    const landmarks = { ...refineEyesIn(photo.texture.image, photo.landmarks, opts.features), ...(placed && { mouth_right: placed.right, mouth_left: placed.left }) };
     const points = faceShape(landmarks, HER_POINTS), apart = Math.hypot(landmarks.left_eye[0] - landmarks.right_eye[0], landmarks.left_eye[1] - landmarks.right_eye[1]);
     const lift = landmarks.iris && eyes.eyeRadius.value ? apart * irisLift(landmarks.iris * (1 + EYE_MAGNIFY), (eyes.eyeRadius.value * K) / EYES_BETWEEN) : 0;
     const aimed = { ...landmarks, right_eye: [landmarks.right_eye[0], landmarks.right_eye[1] + lift], left_eye: [landmarks.left_eye[0], landmarks.left_eye[1] + lift] };
@@ -178,7 +178,7 @@ export function createFemaleFace({ head, hair, model, textures, renderer, faceMo
       photo.hardLight = measureHardLight(pixels, size, landmarks);
       lips = measureLips(pixels, size, landmarks, skin);
     }
-    painter.aim({ ...fitOutline(warp, outline, { between: EYES_BETWEEN, y: EYE_Y }, landmarks, HAIRLINE, herHalfWidth), eyeCentres: [aimed.right_eye, aimed.left_eye] }, (x, y, z, i) => shown[i]);
+    painter.aim({ ...fitOutline(warp, outline, { between: EYES_BETWEEN, y: EYE_Y }, landmarks, HAIRLINE, herHalfWidth), eyeCentres: [aimed.right_eye, aimed.left_eye], brows: browsOf(opts.faceMesh, landmarks) }, (x, y, z, i) => shown[i]);
     mouthFromPhoto(eyes, geometry, at, landmarks, lips, placed);
     eyes.irisR.value.set(...landmarks.right_eye); eyes.irisL.value.set(...landmarks.left_eye);
     eyes.irisSize.value = landmarks.iris ?? IRIS_RADIUS;

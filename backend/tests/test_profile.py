@@ -150,3 +150,14 @@ def test_a_side_photo_needs_consent_an_avatar_and_a_picture(side, avatar):
     assert side(avatar, b"").status_code == 400
     assert side(avatar, b"not a picture").status_code in (400, 415, 422)
     assert side(avatar, b"x" * (30 * 1024 * 1024)).status_code == 413
+
+
+def test_irises_are_passed_on_only_when_both_are_near_the_eyes():
+    (rx, ry), (lx, ly) = FRONT.landmarks["right_eye"], FRONT.landmarks["left_eye"]
+    good = {**RAW, "iris_right": [rx + 2, ry - 3], "iris_left": [lx + 1, ly]}
+    f = features_from_model(good, FRONT)
+    apart = lx - rx
+    assert np.allclose(f["iris_right"], [-0.5 + 2 / apart, -3 / apart], atol=1e-3) and np.allclose(f["iris_left"], [0.5 + 1 / apart, 0], atol=1e-3)
+    for bad in ({"iris_left": [lx, ly + apart]}, {"iris_left": [float("nan"), ly]}, {"iris_left": None}):
+        f = features_from_model({**good, **bad}, FRONT)
+        assert f and "iris_right" not in f and "iris_left" not in f, "the rest of the face is kept"
