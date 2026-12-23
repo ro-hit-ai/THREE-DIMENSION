@@ -39,12 +39,12 @@ await page.evaluate(async () => {
   };
   const hooks = await import('/src/record/hooks.js');
   const t = (window.recordCheck = { hooks, times: {} });
-  t.before = new Audio(wav(1300, 6)); // playing before Record is pressed
+  t.before = new Audio(wav(1700, 40)); // playing before Record is pressed (long enough to last past the encoder's start)
   await t.before.play();
   hooks.recordAudio(t.before, { label: 'before' });
-  t.fileUrl = wav(440, 0.5);
+  t.fileUrl = wav(500, 0.5);
   const ctx = new AudioContext(), osc = ctx.createOscillator(), gate = ctx.createGain(), dest = ctx.createMediaStreamDestination();
-  osc.frequency.value = 880; gate.gain.value = 0; osc.connect(gate); gate.connect(dest); osc.start();
+  osc.frequency.value = 1000; gate.gain.value = 0; osc.connect(gate); gate.connect(dest); osc.start();
   t.ctx = ctx; t.gate = gate;
   t.streamEl = Object.assign(document.createElement('audio'), { srcObject: dest.stream });
   document.body.appendChild(t.streamEl);
@@ -65,7 +65,7 @@ await page.evaluate(async () => {
   await a.play();
   await wait(1000 - (performance.now() - t.times.file));
   const now = t.ctx.currentTime;
-  t.gate.gain.setValueAtTime(1, now); t.gate.gain.setValueAtTime(0, now + 0.4);
+  t.gate.gain.setValueAtTime(0.9, now); t.gate.gain.setValueAtTime(0, now + 0.4); // with the 0.3 of the first sound: more than full loudness
   t.times.stream = performance.now();
 });
 await page.screenshot({ path: `${out}/recording.png` });
@@ -98,12 +98,19 @@ const r = await page.evaluate(async () => {
   for (let i = 0; i < px.length; i += 4) { const v = (px[i] + px[i + 1] + px[i + 2]) / 3; lo = Math.min(lo, v); hi = Math.max(hi, v); }
   const sound = await new OfflineAudioContext(1, 1, 48000).decodeAudioData(bytes.slice(0));
   const s = sound.getChannelData(0), rate = sound.sampleRate, win = Math.round(rate * 0.01);
-  const power = (hz, at) => { // Goertzel over one 10 ms window
+  const hann = Float32Array.from({ length: win }, (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (win - 1)));
+  const power = (hz, at) => { // Goertzel over one 10 ms window, Hann-weighted so other tones do not leak in
     const k = 2 * Math.cos((2 * Math.PI * hz) / rate); let a = 0, b = 0;
-    for (let i = at; i < at + win; i++) { const x = s[i] + k * a - b; b = a; a = x; }
-    return Math.sqrt(a * a + b * b - k * a * b) / win;
+    for (let i = 0; i < win; i++) { const x = s[at + i] * hann[i] + k * a - b; b = a; a = x; }
+    return (2 * Math.sqrt(Math.max(0, a * a + b * b - k * a * b))) / win; // a full-scale tone reads about 0.5
   };
-  const span = (hz) => { let first = null, last = null; for (let at = 0; at + win <= s.length; at += win) if (power(hz, at) > 0.03) { first ??= at / rate; last = (at + win) / rate; } return { first, last }; };
+  const span = (hz) => { // the first stretch where the tone is heard (gaps of one window allowed)
+    let first = null, last = null;
+    for (let at = 0; at + win <= s.length; at += win) {
+      if (power(hz, at) > 0.03) { first ??= at / rate; last = (at + win) / rate; } else if (first !== null && at / rate - last > 0.02) break;
+    }
+    return { first, last };
+  };
   let peak = 0; for (const v of s) peak = Math.max(peak, Math.abs(v));
   return { head, codec, width: video.videoWidth, height: video.videoHeight, duration: video.duration, soundSeconds: sound.duration, spread: hi - lo, peak,
     tones: { before: span(1300), file: span(440), stream: span(880) }, gap: (t.times.stream - t.times.file) / 1000, mb: bytes.byteLength / 1e6,
@@ -119,7 +126,7 @@ check('the sound file started during the recording is in, for about its length',
 check('the live stream is in, for about its length', r.tones.stream.first !== null && Math.abs(r.tones.stream.last - r.tones.stream.first - 0.4) < 0.08, JSON.stringify(r.tones.stream));
 const gap = r.tones.stream.first - r.tones.file.first;
 check('the stream comes where it was heard, after the file', r.tones.file.first !== null && r.tones.stream.first !== null && Math.abs(gap - r.gap) < 0.1, `${gap?.toFixed(3)} s in the file, ${r.gap.toFixed(3)} s in the page`);
-check('three sounds at once stay within full loudness', r.peak <= 1.0001, r.peak.toFixed(3));
+check('two sounds louder together than full loudness are cut at the top (the encoder may ring a little past it)', r.peak <= 1.05, r.peak.toFixed(3));
 check('a Share button is made (shown only where the browser can share files)', r.share);
 check('the page asked nothing of any computer but this one', outside.length === 0, outside.slice(0, 3).join(' '));
 check('no errors on the page', !log.some((l) => l.startsWith('pageerror')), log.filter((l) => l.startsWith('pageerror')).join(' | '));
