@@ -14,8 +14,12 @@ export const SHOTS = {
   skin: { at: 1.2, far: 2.0, up: 0.04, round: 0, sway: 0.03, push: 0 },
   top: { at: 1.24, far: 1.85, up: 0.05, round: 0, sway: 0.04, push: 0 },
   bottom: { at: 0.62, far: 2.3, up: 0.08, round: 0, sway: 0.04, push: 0 },
+  outfit: { at: 0.98, far: 2.85, up: 0.05, round: 0.1, sway: 0.08, push: 0 },
+  jewels: { at: 1.5, far: 1.35, up: 0.05, round: 0.1, sway: 0.05, push: 0 },
   shoes: { at: 0.2, far: 1.5, up: 0.32, round: 0.2, sway: 0.03, push: 0 },
 };
+/** What the open section of Dress up is about. */
+const SECTIONS = { looks: 'outfit', clothes: 'outfit', hair: 'hair', extras: 'face', jewels: 'jewels' };
 export const DANCES = new Set(['dance', 'disco', 'robot']);
 
 /** Shots the person asked for by touching a part: they are followed even right after turning the view. */
@@ -25,11 +29,11 @@ const REST = 6; // seconds after the person moved the view before a new scene ma
 const SPEED = 2.6; // of the spring: about 1.5 s for a move
 
 /** What the camera should show, most important first. */
-export function sceneOf({ part = null, gesture = null, speaking = false, writing = false } = {}) {
+export function sceneOf({ part = null, section = null, gesture = null, speaking = false, writing = false } = {}) {
   if (part) return part;
   if (DANCES.has(gesture)) return 'dance';
   if (speaking) return 'talk';
-  return writing ? 'listen' : null;
+  return writing ? 'listen' : SECTIONS[section] ?? null;
 }
 
 /** A spring without overshoot; [value, velocity] is changed in place. Exact for any step, so a slow computer gets the same move. */
@@ -76,6 +80,8 @@ export function createFilmCamera(stage, { allowed = () => true, enabled = true }
   }
   return {
     get on() { return on; },
+    /** On, and nothing else owns the view. */
+    get working() { return on && allowed(); },
     /** The shot being held, or null. */
     get scene() { return scene; },
     setOn(v) { on = !!v; ignored = null; touchedAgo = Infinity; if (!on) drop(); },

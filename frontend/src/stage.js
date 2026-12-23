@@ -66,12 +66,12 @@ export function createStage(container) {
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  scene.background = studioBackdrop();
+  const backdrop = scene.background = studioBackdrop();
   scene.fog = new THREE.Fog(FOG, 8, 20);
 
   scene.environment = studioEnvironment(renderer);
   scene.environmentIntensity = 0.45; // with the lamps: skin facing the camera comes out as bright as its own colour (measured), not lighter
-  addStudioLights(scene);
+  const lamps = addStudioLights(scene);
 
   const ground = new THREE.Mesh(
     new THREE.CircleGeometry(12, 64),
@@ -142,6 +142,7 @@ export function createStage(container) {
 
   return {
     scene, camera, controls, renderer,
+    lights: { ...lamps, ground, backdrop }, // for living/light.js
     /** Gives the picture a fixed size, shown whole inside the stage (for recording); null: as large as the stage again. */
     setOutput(size) {
       output = size ? { width: size.width, height: size.height } : null;

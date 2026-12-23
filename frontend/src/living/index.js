@@ -14,9 +14,9 @@ const keep = (key, v) => { try { localStorage.setItem(key, v); } catch { /* a pr
 
 /**
  * @param from getAvatar(), editor (specEditor.js), dressing (dressUp.js), speaking(), writing(), busy(): something else owns the stage
- * @param light { setMood(name), update(dt) } or null; openAt(part): opens the drawer there; reducedMotion()
+ * @param light { setMood(name), update(dt) } or null (light.js); opener { openAt(part), canOpen(part) } (ui/open.js); reducedMotion()
  */
-export function initLiving({ stage, container, getAvatar, editor, dressing, speaking, writing, busy, turning, light = null, openAt, reducedMotion = () => false }) {
+export function initLiving({ stage, container, getAvatar, editor, dressing, speaking, writing, busy, turning, light = null, opener, reducedMotion = () => false }) {
   const layer = Object.assign(document.createElement('div'), { id: 'living' });
   layer.innerHTML = '<div id="living-name" aria-hidden="true"><span></span> <i>· click to change</i></div><div id="living-fan" role="dialog"></div>';
   container.append(layer);
@@ -36,7 +36,7 @@ export function initLiving({ stage, container, getAvatar, editor, dressing, spea
     canvas: stage.renderer.domElement, camera: stage.camera, getAvatar, label, reducedMotion, allowed: () => !busy() && getAvatar().object3d.parent !== null,
     onPick: pick, onDrag: () => film.release(), onAway: () => fan.close(),
   });
-  const fan = createFan({ root: fanRoot, camera: stage.camera, reducedMotion, onClose: () => touch.hold(null), onAll(part) { fan.close(); openAt(part); } });
+  const fan = createFan({ root: fanRoot, camera: stage.camera, reducedMotion, onClose: () => touch.hold(null), onAll(part) { fan.close(); opener.openAt(part); } });
 
   function pick(part) {
     const avatar = getAvatar();
@@ -49,7 +49,7 @@ export function initLiving({ stage, container, getAvatar, editor, dressing, spea
     });
     if (!groups.length) return;
     if (hint) { hint.remove(); hint = null; keep(SEEN, 'yes'); }
-    fan.show(part, part === 'bottom' && dressing.getLook().bottom !== 'trousers' ? 'Skirt' : PART_NAMES[part], groups, { all: part !== 'skin' });
+    fan.show(part, part === 'bottom' && dressing.getLook().bottom !== 'trousers' ? 'Skirt' : PART_NAMES[part], groups, { all: opener.canOpen(part) });
     touch.hold(part);
   }
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && fan.part && !e.defaultPrevented) { e.preventDefault(); fan.close(); } }, true);
@@ -64,7 +64,7 @@ export function initLiving({ stage, container, getAvatar, editor, dressing, spea
     update(dt) {
       const avatar = getAvatar(), gesture = avatar.gesture ?? null, scale = avatar.viewScale ?? 1;
       if (busy() && fan.part) fan.close();
-      film.update(dt, sceneOf({ part: fan.part, gesture, speaking: speaking(), writing: writing() }), { scale });
+      film.update(dt, sceneOf({ part: fan.part, section: dressing.section, gesture, speaking: speaking(), writing: writing() }), { scale });
       stage.camera.lookAt(stage.controls.target); stage.camera.updateMatrixWorld(); // the choices stand where the picture will show the part
       touch.update(dt); fan.update(dt, scale);
       light?.setMood(DANCES.has(gesture) ? 'stage' : writing() ? 'thinking' : avatar.mood ?? null); light?.update(dt);

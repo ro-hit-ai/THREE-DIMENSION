@@ -26,6 +26,8 @@ import { createParty } from './party.js';
 import { buildSplatHeadRig } from './heads/headRig.js';
 import { initMirrorPanel } from './mirror/panel.js';
 import { initLiving } from './living/index.js';
+import { createMoodLight } from './living/light.js';
+import { createOpener } from './ui/open.js';
 
 let dressing = null; // the dress-up panel, made further down
 let conversation = null; // the two avatars talking (conversation/), made further down
@@ -359,7 +361,7 @@ dressing = initDressUp(document.getElementById('dress-panel'), document.getEleme
   onParty() { if (!mq.matches) party.confetti(); },
   onSnapshot: takePhoto,
   onPlay(name) { avatar.play(name); },
-  onView(view) { if (view) setFaceView(view === 'face'); },
+  onView(view) { if (view && !living?.film.working) setFaceView(view === 'face'); },
   hairStyles: () => editor.hairStyles(), getSpec: () => editor.getSpec(),
 });
 party.backdrop(dressing.getLook().backdrop);
@@ -455,7 +457,7 @@ living = initLiving({
   stage, container: document.getElementById('stage'), getAvatar: () => avatar, editor, dressing, reducedMotion: () => mq.matches,
   speaking: () => speech.speaking, writing: () => !!chat?.writing, turning: () => stage.controls.autoRotate,
   busy: () => isRecording() || recording.drives || mirror.running || !!conversation?.playing || !!rooms.view?.peers.length || avatar.kind === 'head3d' || avatar.kind === 'mannequin',
-  openAt: () => false,
+  light: createMoodLight({ stage, reducedMotion: () => mq.matches }), opener: createOpener({ dressing }),
 });
 function frame(now = performance.now()) {
   if (!pacer.due(now, framesPerSecond({ writing: !!chat?.writing, talking: speech.speaking, smooth: smooth(now) }))) { requestAnimationFrame(frame); return; }

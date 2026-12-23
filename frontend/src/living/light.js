@@ -1,0 +1,84 @@
+// The studio's light follows the mood: a warm edge when happy, cool and dim when thinking, stage lamps when
+// dancing. The coloured part is mostly the light from behind
+// and the pool on the floor; the lamp on the face changes little, so skin and a photo face keep their colours. No avatar material is touched.
+import * as THREE from 'three';
+
+const SECONDS = 1.1; // about how long a change takes
+/** key: strength and colour of the lamp in front; rim: of the two behind; room: the backdrop's brightness; floor: its colour (mixed in). */
+export const LIGHTS = {
+  neutral: { key: 1, keyTint: null, rim: 1, rimTint: null, room: 1, floor: null },
+  happy: { key: 1.05, keyTint: 0xffe2bd, rim: 1.9, rimTint: 0xffb45e, room: 1.12, floor: 0xe0a766 },
+  surprised: { key: 1.08, keyTint: 0xf2f6ff, rim: 2.1, rimTint: 0x8fd0ff, room: 1.18, floor: 0x9fc0e6 },
+  angry: { key: 0.95, keyTint: 0xffdccf, rim: 1.7, rimTint: 0xff5140, room: 0.74, floor: 0xa4564e },
+  thinking: { key: 0.88, keyTint: 0xdbe6ff, rim: 1.6, rimTint: 0x6f95ff, room: 0.72, floor: 0x5f74b0 },
+  // dancing: the two lamps behind go slowly round the colours, opposite each other
+  stage: { key: 0.9, keyTint: null, rim: 2.8, rimTint: 0xff3fb4, room: 0.62, floor: 0x7a4fc0, turning: true },
+};
+const KEY_TINT = 0.45; // how much of keyTint is used
+const TURN = 18; // seconds for the stage lamps to go once round the colours
+
+/** The light for a mood; one it does not know, or none: the plain studio. */
+export const lightFor = (mood) => (Object.hasOwn(LIGHTS, mood ?? '') ? LIGHTS[mood] : LIGHTS.neutral);
+
+/**
+ * @param stage what createStage returns; its `lights`: { key, rims: [], ground, backdrop }
+ * @param reducedMotion () -> boolean: change at once
+ */
+export function createMoodLight({ stage, reducedMotion = () => false }) {
+  const { key, rims, ground, backdrop } = stage.lights;
+  const plain = { key: key.intensity, keyColor: key.color.clone(), rims: rims.map((l) => ({ power: l.intensity, color: l.color.clone() })), floor: ground.material.color.clone() };
+  const now = { key: 1, keyColor: plain.keyColor.clone(), rim: 1, tints: rims.map(() => new THREE.Color(0xffffff)), rimMix: 0, room: 1, floor: plain.floor.clone() };
+  let mood = 'neutral', enabled = true, moving = false, turn = 0, wasOwn = true;
+  const colour = new THREE.Color();
+
+  function target() {
+    const l = enabled ? lightFor(mood) : LIGHTS.neutral;
+    return {
+      turning: !!l.turning, key: l.key, rim: l.rim, room: l.room, rimMix: l.rimTint === null ? 0 : 0.85,
+      keyColor: l.keyTint === null ? plain.keyColor : plain.keyColor.clone().lerp(new THREE.Color(l.keyTint), KEY_TINT),
+      rimTint: l.rimTint === null ? null : new THREE.Color(l.rimTint),
+      floor: l.floor === null ? plain.floor : plain.floor.clone().lerp(new THREE.Color(l.floor), 0.45),
+    };
+  }
+  let to = target();
+  /** The colour lamp i is on its way to; null: none (it only fades out). */
+  const wanted = (i) => (to.rimTint ? colour.copy(to.rimTint).offsetHSL(to.turning ? turn / TURN + 0.45 * i : 0, 0, 0) : null);
+  function start() {
+    to = target();
+    if (to.rimTint && now.rimMix < 0.01) now.tints.forEach((t, i) => t.copy(wanted(i))); // from the plain light: straight to the new colour, not through the last one
+    moving = true;
+  }
+  const ownBackdrop = () => stage.scene.background === backdrop; // a Dress up backdrop keeps its own brightness and floor
+  function show() {
+    key.intensity = plain.key * now.key; key.color.copy(now.keyColor);
+    rims.forEach((l, i) => {
+      l.intensity = plain.rims[i].power * now.rim; l.color.copy(plain.rims[i].color).lerp(now.tints[i], now.rimMix);
+    });
+    wasOwn = ownBackdrop();
+    stage.scene.backgroundIntensity = wasOwn ? now.room : 1;
+    if (wasOwn) ground.material.color.copy(now.floor);
+  }
+
+  return {
+    get mood() { return mood; },
+    /** Whether it is still changing (the stage may draw less often when nothing moves). */
+    get moving() { return moving || (to.turning && !reducedMotion()); },
+    setMood(name) { const next = name ?? 'neutral'; if (next === mood) return; mood = next; start(); },
+    setEnabled(on) { if (enabled === !!on) return; enabled = !!on; start(); },
+    /** Every frame, before the picture is drawn; does nothing while the light stands still. */
+    update(dt) {
+      const turning = to.turning && !reducedMotion();
+      if (!moving && !turning) { if (ownBackdrop() !== wasOwn) show(); return; } // another backdrop was chosen
+      if (turning) turn = (turn + dt) % TURN;
+      const k = reducedMotion() ? 1 : 1 - Math.exp((-4 * dt) / SECONDS);
+      if (to.rimTint) now.tints.forEach((t, i) => t.lerp(wanted(i), k));
+      if (!moving) { show(); return; }
+      let far = 0;
+      for (const n of ['key', 'rim', 'room', 'rimMix']) { now[n] += (to[n] - now[n]) * k; far = Math.max(far, Math.abs(to[n] - now[n])); }
+      now.keyColor.lerp(to.keyColor, k); now.floor.lerp(to.floor, k);
+      if (far < 0.002 && k < 1) { Object.assign(now, { key: to.key, rim: to.rim, room: to.room, rimMix: to.rimMix }); now.keyColor.copy(to.keyColor); now.floor.copy(to.floor); if (to.rimTint && !to.turning) now.tints.forEach((t, i) => t.copy(wanted(i))); moving = false; }
+      if (k === 1) moving = false;
+      show();
+    },
+  };
+}

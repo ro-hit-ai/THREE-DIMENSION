@@ -126,8 +126,20 @@ export function initDressUp(root, toggle, { onWear, onHair, onParty, onSnapshot,
   root.hidden = true; toggle.setAttribute('aria-expanded', 'false');
   /** Off for a body the clothes do not fit. */
   function setAvailable(on) { toggle.disabled = !on; toggle.title = on ? '' : 'Dress up does not fit this body'; if (!on && !root.hidden) open(false); }
-  return { getLook: () => look, open,
+  /** Opens a section (looks, hair, clothes, extras, jewels, scene), at one of its titles. */
+  function show(id, title) {
+    if (TABS.some(([t]) => t === id)) tab = id;
+    page.scrollTop = 0; open(true);
+    const at = title && [...page.querySelectorAll('h3')].find((h) => h.textContent === title);
+    if (at) page.scrollTop += at.getBoundingClientRect().top - page.getBoundingClientRect().top;
+  }
+  return {
+    getLook: () => look, open, show, setAvailable,
+    get available() { return !toggle.disabled; },
+    /** The section that is open, or null: the film camera shows what it is about. */
+    get section() { return root.hidden ? null : tab; },
     /** Changes some of what is worn, as pressing the tiles does (living/). */
     change(patch) { set(patch, !root.hidden); },
-    setAvailable, refresh() { if (!root.hidden) render(); } };
+    refresh() { if (!root.hidden) render(); },
+  };
 }
