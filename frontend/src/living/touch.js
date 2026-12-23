@@ -30,6 +30,9 @@ function readMesh(mesh) {
     return { points: POINTS.body, tag: (i) => bodyPart([place.getX(i), place.getY(i), place.getZ(i)], { uv: uv ? [uv.getX(i), uv.getY(i)] : null, limb: clothPart ? Math.round(clothPart.getX(i)) : null, skin: skin?.[i] ?? 0 }) };
   }
   if (name === 'hair' || name.startsWith('fuzz-') || under(mesh, (p) => p.name.startsWith('hair-'))) return { points: POINTS.hair, tag: () => 'hair', strands: position.count > 20000, fuzz: name.startsWith('fuzz-') };
+  // the stylised figure: its parts have no names of their own, but its hair and its head do
+  if (under(mesh, (p) => p.isGroup && p.name === 'hair')) return { points: 250, tag: () => 'hair' };
+  if (!mesh.isSkinnedMesh && under(mesh, (p) => p.isGroup && p.name === 'head')) return { points: 250, tag: () => 'face' };
   if (name === 'wardrobe' && mesh.isSkinnedMesh) { // jackets, skirts; jewellery and hats hang on a bone and are left alone
     if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
     const part = garmentPart(mesh.geometry.boundingBox.max.y);
@@ -143,7 +146,7 @@ export function createTouch({ canvas, camera, getAvatar, allowed = () => true, r
       for (const k of ['position', 'normal', 'skinIndex', 'skinWeight']) if (from.attributes[k]) g.setAttribute(k, from.attributes[k]);
       g.setIndex(from.index); g.setAttribute('livingPart', new THREE.BufferAttribute(on, 1));
       g.morphAttributes = from.morphAttributes; g.morphTargetsRelative = from.morphTargetsRelative;
-      const look = materials[strands ? 'strands' : part === 'hair' ? (mesh.name === 'head' ? 'hair' : 'strands') : part === 'face' || part === 'skin' ? 'face' : 'cloth'];
+      const look = materials[strands ? 'strands' : part === 'hair' ? (mesh.name === 'head' ? 'hair' : mesh.name === '' && !mesh.geometry.attributes.card ? 'cloth' : 'strands') : part === 'face' || part === 'skin' ? 'face' : 'cloth'];
       const layer = mesh.isSkinnedMesh ? new THREE.SkinnedMesh(g, look) : new THREE.Mesh(g, look);
       if (mesh.isSkinnedMesh) layer.bind(mesh.skeleton, mesh.bindMatrix);
       if (mesh.morphTargetInfluences) { layer.morphTargetInfluences = mesh.morphTargetInfluences; layer.morphTargetDictionary = mesh.morphTargetDictionary; }
