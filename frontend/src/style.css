@@ -79,6 +79,7 @@ body:not([data-panel]) #drawer { display: none; }
 @media (max-width: 560px), (max-width: 760px) and (orientation: portrait) {
   :root { --top: 50px; --nav-h: calc(62px + env(safe-area-inset-bottom)); --sheet: 47vh; --sheet: 47dvh; --stage-left: 0px; --stage-bottom: var(--nav-h); }
   body[data-panel] { --stage-left: 0px; --stage-bottom: calc(var(--nav-h) + var(--sheet) - 18px); } /* the sheet's round corners lie on the picture */
+  body[data-panel='chat-panel'] { --sheet: max(54dvh, min(390px, 62dvh)); } /* room for the answers */
   body[data-panel='speech-panel']:not(:has(#speech-options[open])) { --sheet: 272px; }
   #topbar { padding: 0 12px; gap: 8px; }
   #topbar h1 { font-size: 15px; }
