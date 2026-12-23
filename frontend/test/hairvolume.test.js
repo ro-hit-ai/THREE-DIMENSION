@@ -131,3 +131,9 @@ test('hair edges: the short hair at the sides goes further down than the long ha
   for (const m of HEADS) { setPhotoStyle(m); assert.ok(fuzzOf('photo').sideRise < hairRise('photo', [1, 0, 0]) - 0.01); }
   setPhotoStyle(null);
 });
+
+test('hair combed back: the short hair under the strands starts behind the hairline, so the strands make the edge; hair combed forward keeps it at the line', () => {
+  setPhotoStyle({ ...HEADS[0], line: [1.1, 1.1, 1.05, 1.0] }); assert.ok(fuzzOf('photo').behind >= 0.003 && fuzzOf('photo').behind <= 0.008);
+  setPhotoStyle({ ...BASE, line: [0.7, 0.7, 0.7, 0.6], volume: 1.1, side: 1.2 }); assert.equal(fuzzOf('photo').behind, 0);
+  setPhotoStyle(null);
+});

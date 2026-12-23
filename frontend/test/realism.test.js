@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createGaze } from '../src/avatar/faceAnim.js';
-import { LAYERS, buildFuzz, jawIndex, scalpIndex } from '../src/avatar/hairFuzz.js';
+import { LAYERS, buildFuzz, jawIndex, onEar, scalpIndex } from '../src/avatar/hairFuzz.js';
 import { PROCEDURAL_STYLES, buildHair, fuzzOf, skullOf } from '../src/avatar/hairStyles.js';
 import { addFitMorph, setFit } from '../src/avatar/headFit.js';
 import { SOFT_HIGHLIGHTS, useSoftHighlights } from '../src/studio.js';
@@ -91,4 +91,10 @@ test('short hair: strands on the top only, close to the head, so nothing hangs o
 test('the tone curve really replaces the empty one of this three.js version', () => {
   useSoftHighlights({});
   assert.ok(THREE.ShaderChunk.tonemapping_pars_fragment.includes(SOFT_HIGHLIGHTS), 'three.js changed its text: update useSoftHighlights');
+});
+
+test('hair fuzz: none grows on the ear, and the skin just above, before and behind it still carries hair', () => {
+  // points of the shipped head, metres: ear canal, the bowl, the rim, the top of the ear
+  for (const p of [[0.071, 1.664, 0.011], [0.077, 1.673, 0.008], [0.091, 1.683, -0.008], [0.087, 1.691, 0.005]]) assert.ok(onEar(...p) && onEar(-p[0], p[1], p[2]), `${p}`);
+  for (const p of [[0.083, 1.713, 0.012], [0.078, 1.69, 0.032], [0.076, 1.695, -0.032], [0, 1.8, 0]]) assert.ok(!onEar(...p), `${p}`);
 });
