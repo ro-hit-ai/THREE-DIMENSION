@@ -2,10 +2,10 @@
 // The light is a thin layer of its own over the part, there only while it is needed: the avatar's own materials are not touched.
 // To stay cheap no triangles are searched: a few thousand points of the avatar are followed instead, and only when the pointer moved.
 import * as THREE from 'three';
-import { PARTS, PART_NAMES, bodyPart, garmentPart, headPart, nearest } from './parts.js';
+import { PARTS, PART_NAMES, bodyPart, garmentPart, headPart, nearest, spread } from './parts.js';
 
 const LOOKS_PER_SECOND = 12, STILL = 6 /* px a finger may move and still tap */, TAP = 450; // ms
-const POINTS = { head: 500, body: 1700, hair: 500, garment: 260 };
+const POINTS = { head: 350, body: 1500, hair: 400, garment: 500 };
 
 /** 0..1 for every vertex: how much bare skin the mask shows there. null: no mask to read. */
 function readSkin(mask, uv) {
@@ -24,7 +24,7 @@ const shown = (o) => !under(o, (p) => !p.visible);
 function readMesh(mesh) {
   const { position, uv, clothAt, clothPart } = mesh.geometry.attributes, name = mesh.name;
   if (name === 'living-glow' || mesh.userData.living || !position) return null;
-  if (name === 'head') return { points: POINTS.head, tag: (i) => headPart([position.getX(i), position.getY(i), position.getZ(i)]) };
+  if (name === 'head') { const at = mesh.userData.place ?? position.array; return { points: POINTS.head, tag: (i) => headPart([at[3 * i], at[3 * i + 1], at[3 * i + 2]]) }; } // place: hers in the man's measures
   if (name === 'body') {
     const skin = readSkin(mesh.userData.skinMask, uv), place = clothAt ?? position;
     return { points: POINTS.body, tag: (i) => bodyPart([place.getX(i), place.getY(i), place.getZ(i)], { uv: uv ? [uv.getX(i), uv.getY(i)] : null, limb: clothPart ? Math.round(clothPart.getX(i)) : null, skin: skin?.[i] ?? 0 }) };
@@ -77,7 +77,7 @@ const GLOW = {
  */
 export function createTouch({ canvas, camera, getAvatar, allowed = () => true, reducedMotion = () => false, onPick, onDrag = () => {}, onAway = () => {}, label }) {
   let meshes = [], signature = '', count = 0, flat = new Float32Array(0), owner = new Int32Array(0); // owner: mesh number * 8 + part number
-  const v = new THREE.Vector3(), sources = new Map(); // geometry -> { tags, picked } kept as long as the mesh is the same
+  const v = new THREE.Vector3(), sources = new Map(); // geometry -> its points and their parts, kept as long as the mesh is the same
 
   // ---- which points to follow ----
   function gather() {
@@ -91,16 +91,16 @@ export function createTouch({ canvas, camera, getAvatar, allowed = () => true, r
       if (!sources.has(key)) {
         const what = readMesh(mesh), total = g.index?.count ?? g.attributes.position.count;
         if (what && total > 0) {
-          const n = Math.min(what.points, total), picked = new Uint32Array(n), parts = new Uint8Array(n);
-          for (let k = 0; k < n; k++) { const at = Math.floor(((k * 0.6180339887) % 1) * total), i = g.index ? g.index.getX(at) : at; picked[k] = i; parts[k] = PARTS.indexOf(what.tag(i)); }
-          sources.set(key, { ...what, picked, parts });
+          const index = g.index ? g.index.array.subarray(0, total) : Uint32Array.from({ length: total }, (_, i) => i), s = spread(g.attributes.position.array, index, what.points), parts = new Uint8Array(what.points);
+          for (let k = 0; k < parts.length; k++) { const w = s.weights.subarray(3 * k, 3 * k + 3), most = w.indexOf(Math.max(...w)); parts[k] = PARTS.indexOf(what.tag(s.vertices[s.corners[3 * k + most]])); }
+          sources.set(key, { ...what, ...s, parts, seen: new Float32Array(3 * s.vertices.length) });
         } else sources.set(key, null);
       }
       const s = sources.get(key);
       if (s) meshes.push({ mesh, ...s });
     }
     if (sources.size > 60) for (const k of [...sources.keys()].slice(0, 30)) sources.delete(k);
-    count = meshes.reduce((n, m) => n + m.picked.length, 0);
+    count = meshes.reduce((n, m) => n + m.parts.length, 0);
     flat = new Float32Array(4 * count); owner = new Int32Array(count);
   }
   /** The part at a place in the picture (pixels in the canvas), or null. */
@@ -108,9 +108,11 @@ export function createTouch({ canvas, camera, getAvatar, allowed = () => true, r
     gather();
     const w = canvas.clientWidth, h = canvas.clientHeight, focal = h / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     let n = 0;
-    meshes.forEach(({ mesh, picked, parts }) => {
-      for (let k = 0; k < picked.length; k++, n++) {
-        mesh.getVertexPosition(picked[k], v).applyMatrix4(mesh.matrixWorld).applyMatrix4(camera.matrixWorldInverse);
+    meshes.forEach(({ mesh, vertices, corners, weights, seen, parts }) => {
+      for (let k = 0; k < vertices.length; k++) mesh.getVertexPosition(vertices[k], v).applyMatrix4(mesh.matrixWorld).applyMatrix4(camera.matrixWorldInverse).toArray(seen, 3 * k);
+      for (let k = 0; k < parts.length; k++, n++) {
+        v.set(0, 0, 0);
+        for (let j = 3 * k; j < 3 * k + 3; j++) { const c = 3 * corners[j], w = weights[j]; v.x += w * seen[c]; v.y += w * seen[c + 1]; v.z += w * seen[c + 2]; }
         const depth = -v.z;
         flat[4 * n] = w / 2 + (v.x * focal) / depth; flat[4 * n + 1] = h / 2 - (v.y * focal) / depth; flat[4 * n + 2] = depth; owner[n] = parts[k];
       }
@@ -151,7 +153,7 @@ export function createTouch({ canvas, camera, getAvatar, allowed = () => true, r
   }
 
   // ---- the pointer ----
-  let pointer = null, moved = false, down = null, over = null, wait = 0, held = null;
+  let pointer = null, moved = false, down = null, over = null, wait = 0, held = null, early = 1; // early: seconds until the points are chosen, before anyone needs them
   const place = (e) => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
   const setOver = (part) => {
     if (part === over) return;
@@ -180,10 +182,11 @@ export function createTouch({ canvas, camera, getAvatar, allowed = () => true, r
     /** This part's choices are open: it does not light up, so its real colours can be judged. null: none are. */
     hold(part) { held = part; },
     /** Another avatar, or the clothes changed: the layers belong to the old shapes. */
-    forget() { signature = ''; unlight(); },
+    forget() { signature = ''; unlight(); early = 1; },
     /** Before the picture is drawn. */
     update(dt) {
       wait -= dt;
+      if (early > 0 && (early -= dt) <= 0) { if (getAvatar().object3d.parent) gather(); else early = 1; }
       if (!allowed()) { setOver(null); held = null; }
       else if (pointer && moved && !down && wait <= 0) { moved = false; wait = 1 / LOOKS_PER_SECOND; setOver(partAt(pointer.x, pointer.y)); }
       if (over && pointer) label.style.transform = `translate3d(${Math.round(pointer.x + 18)}px, ${Math.round(pointer.y + 16)}px, 0)`;

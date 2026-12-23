@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { PARTS, bodyPart, garmentPart, headPart, nearest } from '../src/living/parts.js';
+import { PARTS, bodyPart, garmentPart, headPart, nearest, spread } from '../src/living/parts.js';
 import { SHOTS, createFilmCamera, readView, sceneOf, shotPose, springTo, writeView } from '../src/living/camera.js';
 import { arc, clampTurn, turnRange } from '../src/living/wheel.js';
 import { choicesOf } from '../src/living/choices.js';
@@ -91,7 +91,7 @@ test('it leaves the view alone when switched off, when something else owns it, a
 test('it goes round the avatar the short way and never through it', () => {
   const s = stand(); s.camera.position.set(-0.3, 1.3, -3.2); let least = 9;
   for (let i = 0; i < 120; i++) { s.film.update(1 / 30, 'talk'); least = Math.min(least, Math.hypot(s.camera.position.x, s.camera.position.z)); }
-  assert.ok(least > 1.2, String(least));
+  assert.ok(least > 1, String(least));
 });
 
 test('shots follow the body height and stay above the ground', () => {
@@ -123,4 +123,11 @@ test('the quick choices make the change they name, and are only there when the b
   assert.equal(choicesOf('face', from, to).length, 2);
   assert.equal(choicesOf('face', { ...from, kind: 'female' }, to).length, 1, 'no beards for her');
   assert.deepEqual(choicesOf('top', { ...from, canWear: false }, to), []);
+});
+
+test('points are spread by area, not by triangle, and lie on the surface', () => {
+  const position = [0, 0, 0, 1, 0, 0, 0, 1, 0, 5, 0, 0, 5.1, 0, 0, 5, 0.1, 0], { vertices, corners, weights } = spread(position, [0, 1, 2, 3, 4, 5], 500);
+  let big = 0;
+  for (let i = 0; i < 500; i++) { let x = 0, w = 0; for (let k = 0; k < 3; k++) { x += weights[3 * i + k] * position[3 * vertices[corners[3 * i + k]]]; w += weights[3 * i + k]; } assert.ok(Math.abs(w - 1) < 1e-6); if (x < 2) big++; }
+  assert.ok(big > 485 && big < 500, String(big));
 });

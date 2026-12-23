@@ -6,8 +6,8 @@ import { PARTS } from './parts.js';
 
 /** at: height looked at, far: distance, up and round: angles in radians, all for a body of standard height. sway and push: the slow drift. */
 export const SHOTS = {
-  talk: { at: 1.55, far: 1.45, up: 0.03, round: 0.16, sway: 0.1, push: 0.06 },
-  listen: { at: 1.5, far: 1.7, up: 0.03, round: -0.12, sway: 0.05, push: 0.03 },
+  talk: { at: 1.58, far: 1.22, up: 0.03, round: 0.16, sway: 0.1, push: 0.06 },
+  listen: { at: 1.55, far: 1.45, up: 0.03, round: -0.12, sway: 0.05, push: 0.03 },
   dance: { at: 1.0, far: 3.9, up: 0.02, round: 0, sway: 0.42, push: 0.05 },
   hair: { at: 1.66, far: 1.3, up: 0.05, round: 0, sway: 0.03, push: 0 },
   face: { at: 1.64, far: 1.15, up: 0.03, round: 0, sway: 0.03, push: 0 },

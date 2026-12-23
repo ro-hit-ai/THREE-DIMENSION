@@ -29,6 +29,29 @@ export function bodyPart([, y], { uv = null, limb = null, skin = 0 } = {}) {
 export const garmentPart = (highest) => (highest < 1.05 ? 'bottom' : 'top');
 
 /**
+ * Points spread evenly over a surface, however big its triangles are. position: flat [x, y, z], index: three vertices for each triangle.
+ * @returns { vertices: the ones needed, corners: 3 places in `vertices` for each point, weights: 3 for each point }
+ */
+export function spread(position, index, count) {
+  const n = index.length / 3, sums = new Float64Array(n), p = (i, k) => position[3 * i + k];
+  let sum = 0;
+  for (let t = 0; t < n; t++) {
+    const [a, b, c] = [index[3 * t], index[3 * t + 1], index[3 * t + 2]], u = [0, 1, 2].map((k) => p(b, k) - p(a, k)), v = [0, 1, 2].map((k) => p(c, k) - p(a, k));
+    sums[t] = sum += Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]);
+  }
+  const corners = new Uint32Array(3 * count), weights = new Float32Array(3 * count), places = new Map();
+  for (let i = 0, t = 0; i < count; i++) {
+    const at = ((i + 0.5) / count) * sum;
+    while (t < n - 1 && sums[t] < at) t++;
+    let r = ((i + 1) * 0.7548776662) % 1, s = ((i + 1) * 0.5698402910) % 1;
+    if (r + s > 1) { r = 1 - r; s = 1 - s; }
+    weights.set([1 - r - s, r, s], 3 * i);
+    for (let k = 0; k < 3; k++) { const v = index[3 * t + k]; if (!places.has(v)) places.set(v, places.size); corners[3 * i + k] = places.get(v); }
+  }
+  return { vertices: Uint32Array.from(places.keys()), corners, weights };
+}
+
+/**
  * The part under the pointer. points: flat [x, y, depth, part number] of points on the avatar, x and y in pixels, depth in metres from the camera.
  * A point counts within `reach` metres of the pointer; perMetre(depth) gives pixels per metre there. The nearest surface wins, not the
  * nearest point: the back of the shirt must not win over the arm in front of it.
