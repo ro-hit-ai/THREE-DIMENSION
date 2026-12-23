@@ -192,7 +192,7 @@ const MALE_SKIN_GLSL = /* glsl */`
   float ownHair(vec2 p) { return 0.0; } // where the photo must not go: his hair is an object of its own
 `;
 const fragmentShader = (ownSkin) => /* glsl */`
-  uniform sampler2D skin, mask, photo; uniform vec3 tone, shipped, gain, photoSkin, hairTone; uniform vec4 box; uniform vec2 eye; uniform float top, facial, facialPhoto, eyeV, eyeUnit, chin; uniform bool usePhoto, plainLids, facePass, bald, clean, female; uniform float hardLight;
+  uniform sampler2D skin, mask, photo; uniform vec3 tone, shipped, gain, photoSkin, hairTone; uniform vec4 box; uniform vec2 eye; uniform float top, facial, facialPhoto, eyeV, eyeUnit, chin; uniform vec3 browLine[10]; uniform bool browsKnown, usePhoto, plainLids, facePass, bald, clean, female; uniform float hardLight;
   varying vec2 vPhoto, vTex, vAt; varying vec3 vN; varying float vEdge, vDepth;
   ${SKIN_GLSL}
   ${BEARD_GLSL}
@@ -263,6 +263,16 @@ const fragmentShader = (ownSkin) => /* glsl */`
       vec4 above = texture2D(photo, vec2(vPhoto.x, 1.0 - (vPhoto.y - 0.07)));
       float brows = smoothstep(0.35, 0.6, dot(above.rgb, vec3(0.33)) / max(dot(photoSkin, vec3(0.33)), 0.01))
         * smoothstep(-0.62, -0.5, at.y - 0.12 * smoothstep(0.6, 1.0, at.x)) * (1.0 - smoothstep(0.85, 0.97, vEdge)); // up to the tail of the brow
+      // The skin above a brow may lie in shade, or hair may hang beside it, and then the brow itself was taken for hair. Where the landmark model found
+      // the brows they always stay, and so does what lies below them: the shade of the eye socket is no hair either (cut out, it looked like a crease).
+      if (browsKnown) for (int i = 0; i < 9; i++) {
+        vec3 A = browLine[i], B = browLine[i + 1];
+        float t = clamp(dot(vPhoto - A.xy, B.xy - A.xy) / max(dot(B.xy - A.xy, B.xy - A.xy), 1e-8), 0.0, 1.0);
+        if (i != 4) brows = max(brows, 1.0 - smoothstep(0.03, 0.09, (distance(vPhoto, mix(A.xy, B.xy, t)) - mix(A.z, B.z, t)) / max(eyeUnit, 0.01))); // 4: between the brows
+        float across = clamp((vPhoto.x - A.x) / max(B.x - A.x, 1e-5), 0.0, 1.0); // straight above this point: the points run from left to right
+        vec2 off = (vPhoto - mix(A.xy, B.xy, across)) / max(eyeUnit, 0.01);
+        brows = max(brows, smoothstep(0.0, 0.05, off.y) * (1.0 - smoothstep(0.03, 0.12, abs(off.x))));
+      }
       float darkWanted = max(1.0 - smoothstep(0.1, 0.2, -at.y), brows);
       // facial hair the photo shows is removed where the choice does not have it
       // the photo is shown as it is; hair is only lifted out where the choice is LESS than what the photo has
@@ -275,6 +285,9 @@ const fragmentShader = (ownSkin) => /* glsl */`
       float edgeNear = smoothstep(0.8, 0.95, vEdge) * (1.0 - hardLight); // near the outline hair and shadow are really there: the strict cut stays
       // (judged on a slightly blurred copy: pore by pore, a shaded temple broke up into light and dark speckles)
       float softLight = dot(texture2D(photo, pq, 3.5).rgb, vec3(0.33)) / max(dot(photoSkin, vec3(0.33)), 0.01);
+      // the edge of a lock of hair: its blur is half skin and passed as skin, which left a thin dark line like a scratch. Beside hair each pixel is judged by itself as well
+      float wideLight = dot(texture2D(photo, pq, 5.0).rgb, vec3(0.33)) / max(dot(photoSkin, vec3(0.33)), 0.01);
+      softLight = min(softLight, mix(softLight, 0.45 * light, 1.0 - smoothstep(0.45, 0.8, wideLight)));
       p.rgb = mix(plain, p.rgb, mix(darkWanted, 1.0, smoothstep(mix(${HAIR_DARK[0].toFixed(2)}, 0.35, edgeNear) * (1.0 - 0.8 * hardLight), mix(${HAIR_DARK[1].toFixed(2)}, 0.65, edgeNear) * (1.0 - 0.75 * hardLight), softLight))); // unwanted hair becomes plain skin
       // facial hair the choice does not have: only what is really dark goes (a shadow under the chin is not hair)
       p.rgb = mix(p.rgb, photoSkin * 0.9, unwantedHere * (1.0 - smoothstep(0.3, 0.55, light)));
@@ -361,6 +374,18 @@ const fragmentShader = (ownSkin) => /* glsl */`
     gl_FragColor = vec4(clamp(base, 0.0, 1.0), shown);
   }`;
 
+const BROW_POINTS = [[70, 46], [63, 53], [105, 52], [66, 65], [107, 55], [336, 285], [296, 295], [334, 282], [293, 283], [300, 276]]; // [upper, lower] edge in the landmark model, from left to right in the photo
+/** The brows in the photo: ten points along their middle, [x, y, half the thickness] in photo units, from the 468 face points (eye distances from the middle of the irises). Null without them. */
+export function browsOf(faceMesh, { right_eye: re, left_eye: le }) {
+  if (!Array.isArray(faceMesh) || faceMesh.length < 468) return null;
+  const dx = le[0] - re[0], dy = le[1] - re[1], apart = Math.hypot(dx, dy), mx = (re[0] + le[0]) / 2, my = (re[1] + le[1]) / 2;
+  const out = BROW_POINTS.map(([a, b]) => {
+    const p = faceMesh[a], q = faceMesh[b], x = (p[0] + q[0]) / 2, y = (p[1] + q[1]) / 2;
+    return [mx + x * dx - y * dy, my + x * dy + y * dx, (Math.hypot(p[0] - q[0], p[1] - q[1]) / 2) * apart];
+  });
+  return out.flat().every(Number.isFinite) ? out : null;
+}
+
 /** The photo's pixels, also under its transparent border (a 2D canvas would lose those). First row = top. */
 export function readPhoto(renderer, texture, size = 256) {
   const target = new THREE.WebGLRenderTarget(size, size, { depthBuffer: false });
@@ -388,7 +413,7 @@ export function createHeadPainter(renderer, head, textures, own = {}) {
   });
   const target = makeTarget(size), closed = makeTarget(size / 2); // closed: the same face with plain lids
   const uniforms = {
-    skin: { value: textures.head }, mask: { value: textures.mask }, photo: { value: null }, usePhoto: { value: false }, plainLids: { value: false }, facePass: { value: false }, photoSkin: { value: new THREE.Vector3(0.5, 0.3, 0.2) }, bald: { value: false }, clean: { value: false }, female: { value: false }, hardLight: { value: 0 },
+    skin: { value: textures.head }, mask: { value: textures.mask }, photo: { value: null }, usePhoto: { value: false }, plainLids: { value: false }, facePass: { value: false }, photoSkin: { value: new THREE.Vector3(0.5, 0.3, 0.2) }, bald: { value: false }, clean: { value: false }, female: { value: false }, hardLight: { value: 0 }, browsKnown: { value: false }, browLine: { value: Array.from({ length: 10 }, () => new THREE.Vector3()) },
     tone: { value: vec(own.shipped ?? HEAD_SKIN) }, shipped: { value: vec(own.shipped ?? HEAD_SKIN) }, eye: { value: new THREE.Vector2(...FACE_POINTS.left_eye) }, top: { value: 1 }, eyeV: { value: 0.42 }, eyeUnit: { value: 0.345 }, chin: { value: 9 }, facial: { value: 0 }, facialPhoto: { value: 0 }, hairTone: { value: vec('#2b1f1a') }, gain: { value: new THREE.Vector3(1, 1, 1) },
     box: { value: new THREE.Vector4(FACE_BOX.u0, FACE_BOX.u1, FACE_BOX.v0, FACE_BOX.v1) }, ...own.uniforms,
   };
@@ -413,7 +438,9 @@ export function createHeadPainter(renderer, head, textures, own = {}) {
   src.setAttribute('photoUv', photoUv); // the eyeballs look the photo up while drawing
   return {
     texture: target.texture, closed: closed.texture,
-    aim({ look, top, photoEyes, chin, eyeCentres }, lift = () => 0) {
+    aim({ look, top, photoEyes, chin, eyeCentres, brows }, lift = () => 0) {
+      uniforms.browsKnown.value = !!brows;
+      brows?.forEach((b, i) => uniforms.browLine.value[i].set(...b));
       uniforms.eyeV.value = photoEyes.v; uniforms.eyeUnit.value = photoEyes.unit; uniforms.chin.value = chin;
       const p = at;
       for (let i = 0; i < p.count; i++) {
@@ -1005,7 +1032,7 @@ export function buildMaleRig({ model, textures, faceModel = null }, { renderer =
             photo.hardLight = measureHardLight(pixels, size, landmarks);
             lips = measureLips(pixels, size, landmarks, skin);
           }
-          painter.aim({ ...fitOutline(warp, outline, { between: EYES_BETWEEN, y: EYE_Y }, landmarks, photoHair ? (curveOf('photo')[0][0] - EYE_Y) / EYES_BETWEEN : undefined), eyeCentres: [aimed.right_eye, aimed.left_eye] }, (x, y, z, i) => shown[i]);
+          painter.aim({ ...fitOutline(warp, outline, { between: EYES_BETWEEN, y: EYE_Y }, landmarks, photoHair ? (curveOf('photo')[0][0] - EYE_Y) / EYES_BETWEEN : undefined), eyeCentres: [aimed.right_eye, aimed.left_eye], brows: browsOf(opts.faceMesh, landmarks) }, (x, y, z, i) => shown[i]);
           mouthFromPhoto(eyes, head.geometry, position, landmarks, lips, placed);
           eyes.irisR.value.set(...landmarks.right_eye); eyes.irisL.value.set(...landmarks.left_eye); // the irises, for the eye shading
           eyes.irisSize.value = landmarks.iris ?? IRIS_RADIUS;
