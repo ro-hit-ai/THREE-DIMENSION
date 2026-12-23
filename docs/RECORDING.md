@@ -1,7 +1,7 @@
 # Recording to video (M4)
 
 Everything happens in the browser, with Chrome's or Edge's own encoders. No download, no service, and nothing is sent anywhere: the video stays in the page until you save it.
-The file is an MP4 (H.264 picture, AAC sound), 30 pictures a second.
+The file is an MP4 (H.264 picture, AAC sound), 30 pictures a second. Where the browser has no AAC encoder (Chrome on Linux) the sound is Opus, in the same MP4; Chrome, Edge, Firefox and VLC play it, some older players may not. Chrome and Edge on Windows have AAC, so nothing changes there.
 
 ## Using it
 
@@ -15,6 +15,14 @@ The file is an MP4 (H.264 picture, AAC sound), 30 pictures a second.
 
 Sizes: 1280x720 (default), 1920x1080, 720x1280 and 1080x1080. The panels are never in the picture, only the stage.
 
+**The round Record button on the stage** (bottom middle, above the dock) records the stage live, whatever "Speak the text" is set to, and it is
+there when the dock is hidden too. Use it for anything that is not one spoken text: a mood, the two avatars' conversation, a live room call.
+Press it again (it then shows the time) to stop. The video uses the size chosen in the dock. Every sound the page reports goes in (see
+"For other features" below), and a sound that is already playing when you press it goes in from that moment.
+
+**Share...** appears beside Save video where the browser can hand a video file to another app (the Windows share box, a phone's share sheet).
+Where it cannot, save the file and share it from the folder.
+
 ## How it works
 
 - `frontend/src/record/recorder.js` encodes the pictures (WebCodecs) and mixes and encodes the sound.
@@ -23,9 +31,31 @@ Sizes: 1280x720 (default), 1920x1080, 720x1280 and 1080x1080. The panels are nev
 
 **Frame by frame.** Each picture is given its time (n / 30 s), the mouth and body are moved to that time, and the next picture waits for the encoder. A slow computer takes longer but drops nothing. The voice file is put in at its known place, so the "Lip timing" slider, which makes up for a late loudspeaker, plays no part.
 
-**Live.** Pictures get the time at which they were drawn, and are skipped when the encoder is behind. While the voice plays, every frame notes where the voice file is; the middle of those readings is where the voice is put. If many pictures were skipped, or the tab was in the background, the result box says so.
+**Live.** Pictures get the time at which they were drawn, and are skipped when the encoder is behind. The file begins with the first picture, and the sound begins there too (a slow computer draws it a moment after Record is pressed). While the voice plays, every frame notes where the voice file is; the middle of those readings is where the voice is put. If many pictures were skipped, or the tab was in the background, the result box says so.
 
 **Why not the simpler MediaRecorder?** It was tried first: its MP4 encoder froze the picture for 2 to 5 seconds near the start.
+
+## For other features: getting their sound into a recording
+
+`frontend/src/record/hooks.js` is how any part of the page tells the recorder about its sound, without knowing whether a recording is running:
+
+| Call | When |
+|---|---|
+| `recordAudio(audio, { delay, label })` | an audio element begins to play. A file (speech, a conversation line) is read again in full quality and put where it was heard; `delay` is how far the lips are held back (seconds, or a function). An element that plays a live stream (`srcObject`, a call's voice) is taken in as below. |
+| `recordStream(stream, { label })` | a live sound with no file (the microphone, the other person in a call). Its samples are collected as they are heard (an audio worklet made in the page, `capture.js`). |
+| `onRecording(fn)` | `fn(true)` when a live recording starts, `fn(false)` when it ends. |
+| `startLiveRecording({ seconds })`, `stopLiveRecording()` | a feature records the stage itself, for example a few seconds of a mood. |
+
+Each call returns `forget()`; a sound also forgets itself when it ends. Nothing happens outside a recording, so the calls can always be made.
+The Speak panel's voice goes through `recordAudio` already. How the features still being built plug in (one line each):
+
+- **Conversation** (`conversation/panel.js`, `openAudio`): `recordAudio(audio, { delay, label: 'conversation' })` before `audio.play()`.
+- **Live rooms** (`rooms/voice.js`): `recordAudio(remoteEl, { label: 'their voice' })` in `playRemote`, `recordStream(micStream, { label: 'microphone' })` in `setMic`,
+  and `recordAudio(audio, { delay: out })` in `speak` (their speech said here). In `rooms/panel.js`, `onRecording` can tell the other person that the call is being recorded.
+- **Moods**: nothing is needed to record one with the button (a mood has no sound); a "record this mood" button would call `startLiveRecording({ seconds: 4 })`.
+
+When several sounds play at once they are added together, and anything louder than full loudness is cut off at the top. A sound that was heard
+but could not be read again (for example its file was deleted meanwhile) is left out, and the result box says so; the video is still made.
 
 ## Measured
 
@@ -47,4 +77,6 @@ In headless Chrome on the owner's laptop. These are not promises for other compu
 - Chrome or Edge only. Other browsers get a message.
 - There is no sound while a frame-by-frame video is made, and the avatar may move faster or slower than normal during it.
 - The finished video is held in memory until it is saved or discarded.
+- A live stream is held in memory too while it is recorded (about 11 MB a minute for each).
+- A live stream is put where its first sample was heard, from when its chunks came in; over a long recording it may drift from the picture by a few hundredths of a second.
 - The avatar's blinking and small movements differ from one recording to the next.
