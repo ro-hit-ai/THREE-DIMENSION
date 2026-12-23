@@ -25,9 +25,10 @@ class Settings(BaseSettings):
     # Private data (photos, generated avatars, recordings, the SQLite db). Git-ignored.
     storage_dir: Path = REPO_ROOT / "storage"
 
-    # --- live rooms (docs/ROOMS.md): two people see each other's avatar. 127.0.0.1: this computer only; 0.0.0.0: others on the network can join. 0 = off ---
+    # --- live rooms (docs/ROOMS.md): people see each other's avatars. 127.0.0.1: this computer only; 0.0.0.0: others on the network can join. 0 = off ---
     rooms_host: str = "127.0.0.1"
     rooms_port: int = 8001
+    rooms_capacity: int = 6  # people in one room, 2 to 8 (every browser connects to every other one, so more costs each of them more)
 
     # --- upload limits ---
     max_upload_mb: float = 10.0

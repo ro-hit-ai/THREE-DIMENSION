@@ -1,12 +1,13 @@
-# Live rooms (docs/ROOMS.md) in two real browsers: headless Chrome pages meet on the room server, connect directly, and check what arrives
-# from each other (tools/render-rooms.mjs). Drawn test faces only. The screenshots go on the branch render-shots-rooms (one commit, replaced
-# on every run), where the GitHub API can read them; the run fails when a check fails.
+# Live rooms (docs/ROOMS.md) in real browsers: headless Chrome pages meet on the room server, two and then a group of three, connect directly,
+# and check what arrives from each other (tools/render-rooms.mjs). Drawn test faces only. The screenshots go on the branch render-shots-rooms
+# (render-shots-group-rooms for the group-rooms branch; one commit, replaced on every run), where the GitHub API can read them; the run fails
+# when a check fails.
 name: Live rooms in two browsers
 
 on:
   workflow_dispatch:
   push:
-    branches: [avatar-rooms]
+    branches: [avatar-rooms, group-rooms]
     paths: ['frontend/**', 'backend/app/rooms.py', '.github/workflows/render-rooms.yml']
 
 permissions:
@@ -54,10 +55,11 @@ jobs:
         if: always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         env:
           TOKEN: ${{ github.token }}
+          SHOTS: ${{ github.ref_name == 'group-rooms' && 'render-shots-group-rooms' || 'render-shots-rooms' }}
         run: |
           mkdir -p shots && cd shots
-          git init -q -b render-shots-rooms
+          git init -q -b "$SHOTS"
           echo "Screenshots of ${GITHUB_SHA} (${GITHUB_REF_NAME}), made by .github/workflows/render-rooms.yml. Drawn test faces only." > README.md
           git add -A
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Screenshots of ${GITHUB_SHA}"
-          git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" render-shots-rooms
+          git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$SHOTS"

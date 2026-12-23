@@ -1,4 +1,4 @@
-"""Live rooms (app/rooms.py): the room logic, and two (and three) simulated browsers talking to the real server over real sockets.
+"""Live rooms (app/rooms.py): the room logic, and simulated browsers (two, and groups of up to six) talking to the real server over real sockets.
 Standard library only, like the server: these run without FastAPI (python -m pytest --noconftest tests/test_rooms.py)."""
 
 import asyncio
@@ -7,7 +7,7 @@ import json
 import os
 import struct
 
-from app.rooms import CODE_ALPHABET, Hub, RoomServer, accept_key, normalize_code, origin_allowed
+from app.rooms import CAPACITY, CODE_ALPHABET, MAX_CAPACITY, Hub, RoomServer, accept_key, clamp_capacity, normalize_code, origin_allowed
 
 
 def codes(*cs):
@@ -34,7 +34,7 @@ def test_codes_are_unambiguous():
 
 
 def test_full_missing_and_bad_rooms():
-    hub = Hub(new_code=codes("AAAAAA"))
+    hub = Hub(capacity=2, new_code=codes("AAAAAA"))
     hub.create("a")
     hub.join("b", "AAAAAA")
     assert hub.join("c", "AAAAAA")[0][1]["code"] == "room_full"
@@ -61,6 +61,39 @@ def test_relay_reaches_only_the_other_person():
     hub.create("x")  # someone in another room
     assert hub.relay("a", {"sdp": 1}) == [("b", {"type": "relay", "from": "a", "data": {"sdp": 1}})]
     assert hub.relay("q", {}) == [("q", {"type": "error", "code": "not_in_room", "message": "Join a room first."})]
+
+
+def test_a_group_joins_in_order_and_everyone_hears_of_each_newcomer():
+    hub = Hub(new_code=codes("AAAAAA"))
+    assert CAPACITY == 6
+    hub.create("a")
+    for i, who in enumerate("bcdef"):
+        out = hub.join(who, "AAAAAA")
+        joined = [m for to, m in out if to == who][0]
+        assert joined["peers"] == list("abcdef"[: i + 1]), "the ones already there, in the order they came"
+        assert sorted(to for to, m in out if m == {"type": "peer-joined", "id": who}) == list("abcdef"[: i + 1])
+    assert hub.join("g", "AAAAAA")[0][1]["code"] == "room_full"
+    assert hub.leave("c") == [(p, {"type": "peer-left", "id": "c"}) for p in "abdef"]
+    assert hub.join("g", "AAAAAA")[0][1]["peers"] == list("abdef")
+
+
+def test_relay_to_everyone_one_or_some():
+    hub = Hub(new_code=codes("AAAAAA"))
+    hub.create("a")
+    for who in "bcd":
+        hub.join(who, "AAAAAA")
+    msg = lambda p: (p, {"type": "relay", "from": "a", "data": 1})
+    assert hub.relay("a", 1) == [msg(p) for p in "bcd"]
+    assert hub.relay("a", 1, "c") == [msg("c")]
+    assert hub.relay("a", 1, ["d", "b", "a", "zz"]) == [msg("b"), msg("d")], "only people in the room, never back to the sender"
+    assert hub.relay("a", 1, [1, 2])[0][1]["code"] == "bad_message"
+    assert hub.relay("a", 1, ["x"] * 50)[0][1]["code"] == "bad_message"
+    assert hub.handle("a", {"type": "relay", "data": 2, "to": ["c"]}) == [("c", {"type": "relay", "from": "a", "data": 2})]
+
+
+def test_capacity_is_kept_between_two_and_eight():
+    assert [clamp_capacity(n) for n in (0, 1, 2, 4, 8, 9, 100, "x", None)] == [2, 2, 2, 4, 8, 8, 8, CAPACITY, CAPACITY]
+    assert MAX_CAPACITY == 8
 
 
 def test_a_second_create_leaves_the_first_room():
@@ -159,7 +192,7 @@ async def serve(**kw):
 
 def test_two_browsers_meet_and_pass_messages_both_ways():
     async def go():
-        rs, server = await serve()
+        rs, server = await serve(hub=Hub(capacity=2))
         a = await Browser.open(rs.port)
         b = await Browser.open(rs.port)
         a.send({"type": "create"})
@@ -236,7 +269,7 @@ def test_pages_from_elsewhere_and_other_paths_are_refused():
         reply = (await reader.read()).decode()
         assert reply.startswith("HTTP/1.1 200")
         info = json.loads(reply.split("\r\n\r\n", 1)[1])
-        assert info == {"rooms": True, "port": rs.port, "capacity": 2, "open_to_network": False, "addresses": []}
+        assert info == {"rooms": True, "port": rs.port, "capacity": CAPACITY, "open_to_network": False, "addresses": []}
         server.close(); await server.wait_closed()
     run(go())
 
@@ -272,5 +305,75 @@ def test_a_silent_browser_is_dropped():
                 break
         assert "peer-left" in seen
         await a.close(); await b.close()
+        server.close(); await server.wait_closed()
+    run(go())
+
+
+def test_a_group_of_four_over_real_sockets():
+    """Four browsers in one room: each learns who is there, a broadcast reaches the three others, a message for some reaches only
+    them (the WebRTC handshakes go to one person each), someone leaving is told to all, and the room fills at its capacity."""
+    async def go():
+        rs, server = await serve(hub=Hub(capacity=4))
+        people = [await Browser.open(rs.port) for _ in range(4)]
+        a = people[0]
+        a.send({"type": "create"})
+        first = await a.recv()
+        ids = [first["you"]]
+        for i, p in enumerate(people[1:], 1):
+            p.send({"type": "join", "room": first["room"]})
+            j = await p.recv()
+            assert j["peers"] == ids
+            for q in people[:i]:
+                assert await q.recv() == {"type": "peer-joined", "id": j["you"]}
+            ids.append(j["you"])
+        a.send({"type": "relay", "data": {"k": "e", "type": "chat", "text": "hi all"}})
+        for p in people[1:]:
+            assert await p.recv() == {"type": "relay", "from": ids[0], "data": {"k": "e", "type": "chat", "text": "hi all"}}
+        people[2].send({"type": "relay", "to": [ids[0], ids[3]], "data": {"rtc": {"sdp": {"type": "answer"}}}})
+        assert (await people[0].recv())["from"] == ids[2]
+        assert (await people[3].recv())["from"] == ids[2]
+        with_nothing = asyncio.ensure_future(people[1].recv(timeout=0.3))
+        try:
+            await with_nothing
+            assert False, "the one not named got the message"
+        except asyncio.TimeoutError:
+            pass
+        late = await Browser.open(rs.port)
+        late.send({"type": "join", "room": first["room"]})
+        assert (await late.recv())["code"] == "room_full"
+        await people[1].close()
+        for p in (people[0], people[2], people[3]):
+            assert await p.recv() == {"type": "peer-left", "id": ids[1]}
+        late.send({"type": "join", "room": first["room"]})
+        assert (await late.recv())["peers"] == [ids[0], ids[2], ids[3]]
+        for p in (people[0], people[2], people[3], late):
+            await p.close()
+        server.close(); await server.wait_closed()
+    run(go())
+
+
+def test_six_browsers_send_frames_through_the_server_at_once():
+    """The fallback with a full room of six: everyone sends 10 frames a second to the five others for a second. Nothing is refused
+    as a flood and every frame arrives (each browser sends one message per frame, whatever the size of the room)."""
+    async def go():
+        rs, server = await serve()
+        people = [await Browser.open(rs.port) for _ in range(6)]
+        people[0].send({"type": "create"})
+        room = (await people[0].recv())["room"]
+        for i, p in enumerate(people[1:], 1):
+            p.send({"type": "join", "room": room})
+            await p.recv()
+            for q in people[:i]:
+                await q.recv()
+        for t in range(10):
+            for p in people:
+                p.send({"type": "relay", "data": {"k": "f", "t": t}})
+            await asyncio.sleep(0.1)
+        for p in people:
+            got = [await p.recv() for _ in range(50)]
+            assert all(g["type"] == "relay" for g in got)
+            assert len({g["from"] for g in got}) == 5
+        for p in people:
+            await p.close()
         server.close(); await server.wait_closed()
     run(go())

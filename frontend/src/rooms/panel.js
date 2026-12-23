@@ -1,13 +1,13 @@
-// Live rooms: the panel (docs/ROOMS.md). Start a room or join one with its code; then the other person's avatar stands next to yours, and
-// each sees the other move, talk (the Speak button, or the microphone) and type. The panel and its button are made here, so the page
-// itself (index.html) is not changed.
+// Live rooms: the panel (docs/ROOMS.md). Start a room or join one with its code; then everyone else's avatar stands with yours, and each
+// sees the others move, talk (the Speak button, or the microphone) and type. Up to six people in one room. The panel and its button are
+// made here, so the page itself (index.html) is not changed.
 import './rooms.css';
 import { createMeet } from './meet.js';
 import { createRemoteStage } from './remote.js';
 import { createRoomVoice } from './voice.js';
 import { normalizeCode, roomServerUrl, showCode, validCode } from './protocol.js';
 
-const KEEP = { server: 'roomServer', stun: 'roomStun', photo: 'roomSharePhoto' };
+const KEEP = { server: 'roomServer', stun: 'roomStun', photo: 'roomSharePhoto', name: 'roomName', spatial: 'roomPlaceVoices' };
 
 /** A picture (an image element, canvas or bitmap) as base64 JPEG. */
 async function jpegOf(image, quality = 0.9) {
@@ -45,14 +45,17 @@ export function initRooms({ stage, speech, getAvatar, describe, reducedMotion = 
   const codeOut = el('p', { id: 'rooms-code', hidden: true });
   const startBtn = el('button', { type: 'button', textContent: 'Start a room' });
   const codeIn = el('input', { id: 'rooms-code-in', type: 'text', maxLength: 9, placeholder: 'Code', autocomplete: 'off', spellcheck: false });
-  codeIn.setAttribute('aria-label', 'Room code from the other person');
+  codeIn.setAttribute('aria-label', 'Room code you were given');
   const joinBtn = el('button', { type: 'button', textContent: 'Join' });
   const leaveBtn = el('button', { type: 'button', textContent: 'Leave the room', hidden: true });
   const share = el('input', { type: 'checkbox', checked: storage.getItem(KEEP.photo) === 'true' });
+  const nameIn = el('input', { id: 'rooms-name', type: 'text', maxLength: 24, value: storage.getItem(KEEP.name) ?? '', placeholder: 'Guest', autocomplete: 'off', spellcheck: false });
+  const spatial = el('input', { type: 'checkbox', checked: storage.getItem(KEEP.spatial) !== 'false' });
+  const people = el('ul', { id: 'rooms-people', hidden: true });
   const micBtn = el('button', { type: 'button', textContent: '🎤 Talk with my microphone' });
   micBtn.setAttribute('aria-pressed', 'false');
   const log = el('ul', { id: 'rooms-log' }); log.setAttribute('aria-live', 'polite');
-  const chatIn = el('input', { type: 'text', maxLength: 500, placeholder: 'Write to the other person', autocomplete: 'off' });
+  const chatIn = el('input', { type: 'text', maxLength: 500, placeholder: 'Write to everyone in the room', autocomplete: 'off' });
   chatIn.setAttribute('aria-label', 'Message');
   const sendBtn = el('button', { type: 'submit', textContent: 'Send' });
   const server = el('input', { type: 'text', value: storage.getItem(KEEP.server) ?? '', placeholder: 'This computer', spellcheck: false });
@@ -61,17 +64,19 @@ export function initRooms({ stage, speech, getAvatar, describe, reducedMotion = 
 
   const panel = el('aside', { id: 'rooms-panel', hidden: true },
     el('h2', { textContent: 'Live room' }),
-    el('p', { className: 'hint', textContent: 'Meet someone else\u2019s avatar: each of you runs Avatar Studio on your own computer, one starts a room and the other joins with its code. You see each other\u2019s avatar move, talk and react, live.' }),
+    el('p', { className: 'hint', textContent: 'Meet other people\u2019s avatars: each of you runs Avatar Studio on your own computer, one starts a room and the others join with its code (up to six of you). You see each other\u2019s avatars move, talk and react, live.' }),
+    el('label', { className: 'rooms-field' }, el('span', { textContent: 'Your name' }), nameIn),
     el('div', { className: 'row' }, startBtn, codeIn, joinBtn),
-    codeOut, status,
+    codeOut, status, people,
     el('div', { className: 'row' }, micBtn, leaveBtn),
-    el('label', { className: 'consent' }, share, el('span', { textContent: 'Show my photo face to the other person (it is sent to their computer while we are in the room; off: they see the avatar without it)' })),
+    el('label', { className: 'consent' }, share, el('span', { textContent: 'Show my photo face to the others (it is sent to their computers while we are in the room; off: they see the avatar without it)' })),
+    el('label', { className: 'consent' }, spatial, el('span', { textContent: 'Play each voice from the side its avatar stands on (headphones make it clearest)' })),
     log,
     el('form', { className: 'row', id: 'rooms-chat' }, chatIn, sendBtn),
     el('details', {},
       el('summary', { textContent: 'Connection settings' }),
       el('label', { className: 'rooms-field' }, el('span', { textContent: 'Room server' }), server),
-      el('p', { className: 'hint', textContent: 'Empty: the room server of this computer. To join someone else\u2019s room, put the address they give you here, for example 192.168.1.20.' }),
+      el('p', { className: 'hint', textContent: 'Empty: the room server of this computer. To join a room on someone else\u2019s computer, put the address they give you here, for example 192.168.1.20.' }),
       reach,
       el('label', { className: 'rooms-field' }, el('span', { textContent: 'STUN server' }), stun),
       el('p', { className: 'hint', textContent: 'Only for meeting across the internet, rarely needed at home or in an office. Empty: none (nothing outside your network is asked). For example stun:stun.example.org:3478.' })));
@@ -92,7 +97,7 @@ export function initRooms({ stage, speech, getAvatar, describe, reducedMotion = 
   }
 
   // ---- the parts ----
-  const voice = createRoomVoice();
+  const voice = createRoomVoice({ spatial: spatial.checked });
   const remote = createRemoteStage({ stage, reducedMotion });
   let meet = null, view = null;
 
@@ -102,15 +107,26 @@ export function initRooms({ stage, speech, getAvatar, describe, reducedMotion = 
     codeOut.hidden = !inRoom;
     codeOut.textContent = inRoom ? `Room code: ${showCode(v.room)}` : '';
     leaveBtn.hidden = !inRoom; startBtn.disabled = inRoom; joinBtn.disabled = inRoom; codeIn.disabled = inRoom;
+    const n = v.peers.length, one = n === 1;
     const line = v.error ? v.error
       : !inRoom ? (v.server === 'connecting' ? 'Connecting to the room server...' : '')
-        : !v.peer ? 'Waiting for the other person to join with the code.'
-          : v.link === 'direct' ? 'Connected directly: moves, face and voice.'
-            : v.link === 'relay' ? 'Connected through the room server: moves and text, no voice line (their Speak button is said here with your voices).'
-              : 'Connecting to the other person...';
+        : !n ? 'Waiting for others to join with the code.'
+          : v.link === 'direct' ? `Connected directly with ${one ? 'the other person' : `all ${n} others`}: moves, face and voice.`
+            : v.link === 'relay' ? `Connected through the room server: moves and text, no voice line (their Speak button is said here with your voices).`
+              : v.link === 'mixed' ? `Connected: ${v.peers.filter((p) => p.link === 'direct').length} of ${n} directly with voice, the others through the room server (moves and text only).`
+                : one ? 'Connecting to the other person...' : 'Connecting to the others...';
     status.textContent = line; status.dataset.kind = v.error ? 'error' : '';
-    if (log.childElementCount !== v.log.length) {
-      log.replaceChildren(...v.log.map((l) => el('li', { className: `from-${l.who}`, textContent: l.who === 'me' ? `You: ${l.text}` : l.who === 'them' ? `Them: ${l.text}` : l.who === 'them-said' ? `They said: \u201c${l.text}\u201d` : l.text })));
+    people.hidden = !inRoom || n < 2; // a list is for a group; with one other person the line above says it all
+    const linkText = { direct: 'direct, with voice', relay: 'through the room server, no voice', connecting: 'connecting' };
+    const peopleKey = JSON.stringify(v.peers);
+    if (people.dataset.key !== peopleKey) {
+      people.dataset.key = peopleKey;
+      people.replaceChildren(el('li', { textContent: 'You' }), ...v.peers.map((p) => el('li', { textContent: `${p.label} (${linkText[p.link] ?? p.link})` })));
+    }
+    if (log.childElementCount !== v.log.length || log.dataset.last !== String(v.log.at(-1)?.at)) {
+      log.dataset.last = String(v.log.at(-1)?.at);
+      const who = (l) => (l.name && (n > 1 || !/^Guest\b/.test(l.name)) ? l.name : 'Them'); // with one other person and no name: Them, as before
+      log.replaceChildren(...v.log.map((l) => el('li', { className: `from-${l.who}`, textContent: l.who === 'me' ? `You: ${l.text}` : l.who === 'them' ? `${who(l)}: ${l.text}` : l.who === 'them-said' ? `${who(l)} said: \u201c${l.text}\u201d` : l.text })));
       log.scrollTop = log.scrollHeight;
     }
   }
@@ -123,7 +139,7 @@ export function initRooms({ stage, speech, getAvatar, describe, reducedMotion = 
     const stunUrl = stun.value.trim();
     const m = createMeet({
       url, iceServers: /^stuns?:/i.test(stunUrl) ? [{ urls: stunUrl }] : [],
-      getAvatar, remote, voice, onChange: render, isSpeaking: () => speech.speaking,
+      getAvatar, remote, voice, onChange: render, isSpeaking: () => speech.speaking, name: () => nameIn.value,
       describe() { const d = describe(); return d && { ...d, photo: d.photo ? { id: d.photo.id, options: d.photo.options } : null }; },
       sharePhoto: () => share.checked,
       photoData: () => jpegOf(describe()?.photo?.image),
@@ -132,16 +148,19 @@ export function initRooms({ stage, speech, getAvatar, describe, reducedMotion = 
     return (meet = m);
   }
 
-  startBtn.addEventListener('click', () => open()?.create());
+  startBtn.addEventListener('click', () => { voice.unlock(); open()?.create(); });
   const join = () => {
     const code = normalizeCode(codeIn.value);
     if (!validCode(code)) { status.textContent = 'A room code is 6 letters and digits, like K7P 2QX.'; status.dataset.kind = 'error'; return; }
+    voice.unlock();
     open()?.join(code);
   };
   joinBtn.addEventListener('click', join);
   codeIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') join(); });
   leaveBtn.addEventListener('click', () => { meet?.leave(); });
   share.addEventListener('change', () => storage.setItem(KEEP.photo, String(share.checked)));
+  nameIn.addEventListener('change', () => storage.setItem(KEEP.name, nameIn.value.trim()));
+  spatial.addEventListener('change', () => { storage.setItem(KEEP.spatial, String(spatial.checked)); voice.unlock(); voice.setSpatial(spatial.checked); });
   server.addEventListener('change', () => { storage.setItem(KEEP.server, server.value.trim()); refreshReach(); });
   stun.addEventListener('change', () => storage.setItem(KEEP.stun, stun.value.trim()));
   micBtn.addEventListener('click', async () => {

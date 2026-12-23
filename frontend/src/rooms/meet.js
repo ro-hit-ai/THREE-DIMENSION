@@ -1,132 +1,173 @@
-// Live rooms, the heart of it: two pages in a room, each showing the other's avatar (docs/ROOMS.md).
+// Live rooms, the heart of it: the pages in a room, each showing everyone else's avatar (docs/ROOMS.md). Two people, or a group.
 //
-// Ours: the avatar on the stage is listened in on (tap.js); what it does goes to the other page 20 times a second (mouth, talking, mirror
-// mode's face) and as events (gestures, moods). How it looks (body, colours, clothes, and the photo face if the person allows it) goes when
-// it changes. Theirs: built from what they send (the `remote` part, three.js), moved by their frames, played back as late as their voice
-// is heard here (timeline.js), so the lips match the sound.
+// Ours: the avatar on the stage is listened in on (tap.js); what it does goes to every other page 20 times a second (mouth, talking, mirror
+// mode's face) and as events (gestures, moods). How it looks (body, colours, clothes, a name, and the photo face if the person allows it)
+// goes when it changes, and to each newcomer. Theirs: one avatar per person (the `remote` part, three.js), each moved by their own frames,
+// played back as late as their own voice is heard here (timeline.js: one clock and one buffer per person), so the lips match the sound.
 //
-// Lines: the direct one (WebRTC, peer.js) for everything; while it is not up, or cannot be made, the room server carries all but the voice,
-// and the other page's speech (the Speak button) is then said here by our own speech voices instead, from its text.
+// Lines: a full mesh. Every page holds a direct line (WebRTC, peer.js) to every other page; whoever was in the room first makes the offer to
+// a newcomer, so two pages never both offer. While the direct line to someone is not up, or cannot be made, the room server carries all
+// but the voice to them (one message for everyone without a line, `to` naming them), and their speech (the Speak button) is said here by
+// our own speech voices instead, from its text.
 //
-// No DOM and no three.js here: the room server connection, WebRTC, the other avatar and the sound are all passed in, so the tests run two of
-// these against each other in node.
+// No DOM and no three.js here: the room server connection, WebRTC, the other avatars and the sound are all passed in, so the tests run
+// several of these against each other in node.
 import { createSignal } from './signal.js';
 import { createPeer } from './peer.js';
 import { tapAvatar } from './tap.js';
+import { byArrival, cleanName, createFocus, labelFor } from './group.js';
 import { RELAY_HZ, STATE_HZ, checkEvent, createAssembler, decodeFrame, encodeFrame, photoParts } from './protocol.js';
 import { DEFAULT_LAG, createClockSync, createEventQueue, createFrameBuffer, inboundAudio, lagFromStats, playoutDelay } from './timeline.js';
 
 const PROFILE_SECONDS = 1; // how often our look is compared with what was sent
 const RELAY_PROFILE_MAX = 60000; // characters: what the room server takes in one message, with room to spare
 const RETRIES = 2; // new handshakes after a direct connection failed
+export const ME = 'me'; // our own avatar, among the ids handed to the stage
 
 /**
  * @param url room server address (protocol.js roomServerUrl)
  * @param getAvatar () -> our avatar on the stage
  * @param describe () -> { kind, spec, look, hair, photo: { id, options } | null }: how our avatar looks
+ * @param name () -> the name we go by in the room ('': "Guest N")
  * @param photoData async () -> base64 JPEG of our photo face, or null
- * @param sharePhoto () -> whether the person allows their photo face to be shown to the other one
- * @param remote { show(profile, photoBase64|null) -> Promise, hide(), update(dt, ours), avatar }: the other avatar on our stage
- * @param voice { current(), setOnTrack(fn), lipDelay(), micMouth(dt) -> 0..1 | null, playRemote(stream|null), speak(text, gender) -> {tick(dt) -> frame|null, stop()}, outputDelay() }
+ * @param sharePhoto () -> whether the person allows their photo face to be shown to the others
+ * @param remote { show(id, profile, photo|null, label) -> Promise, hide(id), hideAll(), avatarOf(id), update(dt, ours, focus), panOf(id) -> -1..1 }
+ * @param voice { current(), setOnTrack(fn), lipDelay(), micMouth(dt) -> 0..1 | null, playRemote(id, stream|null), place?(id, pan),
+ *   speak(text, gender) -> {tick(dt) -> frame|null, stop()}, outputDelay() }
  * @param onChange (view) -> for the panel
  */
-export function createMeet({ url, iceServers = [], getAvatar, describe, photoData = async () => null, sharePhoto = () => false, remote, voice, onChange = () => {},
+export function createMeet({ url, iceServers = [], getAvatar, describe, name = () => '', photoData = async () => null, sharePhoto = () => false, remote, voice, onChange = () => {},
   now = () => performance.now() / 1000, WebSocketImpl = globalThis.WebSocket, RTCPeerConnectionImpl = globalThis.RTCPeerConnection, isSpeaking = () => false }) {
-  const view = { server: 'off', room: null, peer: null, link: null, error: '', log: [] };
-  const changed = () => onChange({ ...view, log: [...view.log] });
-  const note = (who, text) => { view.log.push({ who, text, at: now() }); if (view.log.length > 100) view.log.shift(); changed(); };
+  const view = { server: 'off', room: null, me: null, peers: [], peer: null, link: null, error: '', log: [] };
+  const members = new Map(); // id -> everything about one other person in the room
+  const focus = createFocus();
+  let signal = null, tapped = null, tappedAvatar = null, myId = null;
+  let sendClock = 0, relayClock = 0, profileClock = PROFILE_SECONDS, lastFrameKey = '', lastDirectAt = -Infinity, lastRelayAt = -Infinity;
+  let photoCache = { id: null, data: null };
+  const counts = { framesIn: 0, framesOut: 0, applied: 0, lastOpenIn: 0, lastOpenOut: 0 }; // for checks, all people together
 
-  let signal = null, peer = null, peerId = null, offerer = false, retries = 0, retryTimer = null;
-  let tapped = null, tappedAvatar = null;
-  let sendClock = 0, profileClock = PROFILE_SECONDS, lastSentKey = null, sentPhotoId = null, statsClock = 0, prevStats = null, lag = null;
-  let theirProfile = null, theirPhoto = null, theirPhotoId = null, building = Promise.resolve();
-  let lastFrameKey = '', lastFrameAt = -Infinity, theirMirror = false, theirSpeech = null;
-  const clock = createClockSync(), frames = createFrameBuffer(), events = createEventQueue(), photos = createAssembler();
-  const counts = { framesIn: 0, framesOut: 0, applied: 0, lastOpenIn: 0, lastOpenOut: 0 }; // for checks
+  const label = (id) => labelFor(id, members.get(id)?.profile?.name);
+  function refreshView() {
+    const ids = [...members.keys()].sort(byArrival);
+    view.peers = ids.map((id) => ({ id, label: label(id), link: members.get(id).link }));
+    view.peer = ids[0] ?? null; // the first other person (in a room of two: the other person)
+    const links = new Set(view.peers.map((p) => p.link));
+    view.link = !ids.length ? null : links.size === 1 ? [...links][0] : links.has('connecting') ? 'connecting' : 'mixed';
+  }
+  const copy = () => ({ ...view, peers: view.peers.map((p) => ({ ...p })), log: [...view.log] });
+  const changed = () => { refreshView(); onChange(copy()); };
+  const note = (who, text, from = null) => {
+    view.log.push({ who, text, at: now(), ...(from && { from, name: label(from) }) });
+    if (view.log.length > 100) view.log.shift();
+    changed();
+  };
 
-  // ---- the line to the other page: direct when it is up, else through the room server ----
-  function post(obj, channel = 'events') {
-    if (peer?.send(channel, obj)) return true;
-    if (!peerId || !signal?.open) return false;
-    signal.relay(obj);
+  // ---- lines to the others: direct where it is up, else through the room server ----
+  /** Sends to everyone (or only to member `only`); false when it could not go to all of them. */
+  function post(obj, channel = 'events', only = null) {
+    const viaServer = [];
+    for (const m of only ? [only] : members.values()) if (!m.peer?.send(channel, obj)) viaServer.push(m.id);
+    if (!viaServer.length) return true;
+    if (!signal?.open) return false;
+    signal.relay(obj, !only && viaServer.length === members.size ? null : viaServer);
     return true;
   }
 
   function onServer(msg) {
     switch (msg.type) {
       case 'joined':
-        view.room = msg.room; view.error = '';
-        if (msg.peers.length) { peerId = msg.peers[0]; offerer = false; meetPeer(); note('note', 'You are in the room with the other person.'); }
-        else note('note', `Room ${msg.room} is open. Give the code to the other person.`);
-        changed(); break;
+        view.room = msg.room; view.error = ''; myId = msg.you ?? myId; view.me = myId;
+        for (const id of [...members.keys()]) if (!msg.peers.includes(id)) partWays(id, true); // back after a dropped connection: whoever left meanwhile
+        for (const id of msg.peers) if (!members.has(id)) meet(id, false);
+        if (msg.peers.length) note('note', msg.peers.length === 1 ? 'You are in the room with one other person.' : `You are in the room with ${msg.peers.length} others.`);
+        else note('note', `Room ${msg.room} is open. Give the code to the others.`);
+        break;
       case 'peer-joined':
-        peerId = msg.id; offerer = true; meetPeer(); note('note', 'The other person joined.'); break;
+        if (msg.id === myId) break;
+        meet(msg.id, true); note('note', `${label(msg.id)} joined.`); break;
       case 'peer-left':
-        if (msg.id === peerId) { partWays(); note('note', 'The other person left. The room stays open for them to come back.'); }
+        if (members.has(msg.id)) { const who = label(msg.id); partWays(msg.id); note('note', members.size ? `${who} left.` : `${who} left. The room stays open for others to come.`); }
         break;
       case 'left': view.room = null; changed(); break;
       case 'error': view.error = msg.message ?? 'Something went wrong.'; changed(); break;
       case 'relay': {
-        const d = msg.data;
-        if (!d || (peerId && msg.from !== peerId)) break;
-        if (d.rtc) onRtc(d.rtc);
-        else onData(d);
+        const d = msg.data, m = members.get(msg.from);
+        if (!d || !m) break;
+        if (d.rtc) { if (!d.rtc.for || d.rtc.for === myId) onRtc(m, d.rtc); }
+        else onData(m, d);
         break;
       }
       default: break;
     }
   }
 
-  function onRtc(data) {
-    if (data.restart && !offerer) { closePeer(); openPeer(); return; } // the other side starts the handshake again
-    if (!peer && data.sdp?.type === 'offer') openPeer();
-    peer?.signal(data);
+  // ---- one other person ----
+  function meet(id, offerer) {
+    partWays(id, true);
+    const m = {
+      id, offerer, peer: null, link: 'connecting', retries: 0, retryTimer: null,
+      clock: createClockSync(), frames: createFrameBuffer(), events: createEventQueue(), photos: createAssembler(),
+      profile: null, photo: null, photoId: null, building: Promise.resolve(), mirror: false, speech: null,
+      lag: null, prevStats: null, statsClock: 0, sentKey: null, sentPhotoId: null,
+    };
+    members.set(id, m);
+    profileClock = PROFILE_SECONDS; // our look goes to them on the next frame
+    openPeer(m);
+    changed();
   }
+  function partWays(id, quiet = false) {
+    const m = members.get(id);
+    if (!m) return;
+    clearTimeout(m.retryTimer); closePeer(m);
+    m.speech?.stop();
+    members.delete(id);
+    remote.hide(id);
+    if (!quiet) changed();
+  }
+  function partWithAll() { for (const id of [...members.keys()]) partWays(id, true); remote.hideAll?.(); focus.reset(); changed(); }
 
-  // ---- WebRTC ----
-  function openPeer() {
-    if (!RTCPeerConnectionImpl) { view.link = 'relay'; changed(); return; }
+  /** A WebRTC handshake message, to that one person only. */
+  function rtcTo(m, rtc) { signal?.relay({ rtc: { ...rtc, for: m.id } }, [m.id]); }
+  function onRtc(m, data) {
+    if (data.none) { closePeer(m); m.link = 'relay'; changed(); return; } // their browser has no WebRTC: through the room server
+    if (!RTCPeerConnectionImpl) { if (data.sdp?.type === 'offer') rtcTo(m, { none: true }); return; }
+    if (data.restart && !m.offerer) { closePeer(m); openPeer(m); return; } // the other side starts the handshake again
+    if (!m.peer && data.sdp?.type === 'offer') openPeer(m);
+    m.peer?.signal(data);
+  }
+  function openPeer(m) {
+    if (!RTCPeerConnectionImpl) { m.link = 'relay'; if (m.offerer) rtcTo(m, { none: true }); changed(); return; } // tell them, so they stop waiting for an offer
     const mine = createPeer({
-      offerer, iceServers, RTCPeerConnectionImpl,
-      send: (rtc) => signal?.relay({ rtc }),
+      offerer: m.offerer, iceServers, RTCPeerConnectionImpl,
+      send: (rtc) => rtcTo(m, rtc),
       on: {
         state(s) {
-          if (peer !== mine) return;
-          view.link = s === 'direct' ? 'direct' : s === 'failed' ? 'relay' : view.link;
+          if (m.peer !== mine || members.get(m.id) !== m) return;
+          m.link = s === 'direct' ? 'direct' : s === 'failed' ? 'relay' : m.link;
           changed();
-          if (s === 'direct') { lastSentKey = null; profileClock = PROFILE_SECONDS; if (theirSpeech) { theirSpeech.stop(); theirSpeech = null; } } // send the look again, now with the photo on the direct line
-          if (s === 'failed' && offerer && retries < RETRIES) { retries++; clearTimeout(retryTimer); retryTimer = setTimeout(() => { if (peer === mine && peerId) { signal?.relay({ rtc: { restart: true } }); closePeer(); openPeer(); } }, 2000); }
+          if (s === 'direct') { m.sentKey = null; m.sentPhotoId = null; profileClock = PROFILE_SECONDS; if (m.speech) { m.speech.stop(); m.speech = null; } } // the look again, now with the photo on the direct line
+          if (s === 'failed' && m.offerer && m.retries < RETRIES) {
+            m.retries++; clearTimeout(m.retryTimer);
+            m.retryTimer = setTimeout(() => { if (m.peer === mine && members.get(m.id) === m) { rtcTo(m, { restart: true }); closePeer(m); openPeer(m); } }, 2000);
+          }
         },
-        message(obj) { if (peer === mine) onData(obj); },
-        track(stream) { if (peer === mine) voice.playRemote(stream); },
+        message(obj) { if (m.peer === mine) onData(m, obj); },
+        track(stream) { if (m.peer === mine) voice.playRemote(m.id, stream); },
       },
     });
-    peer = mine;
-    view.link = view.link ?? 'connecting';
+    m.peer = mine;
     mine.setAudioTrack(voice.current());
     mine.start();
   }
-  function closePeer() { peer?.close(); peer = null; voice.playRemote(null); }
-  function meetPeer() {
-    closePeer(); retries = 0; view.peer = peerId; view.link = 'connecting';
-    clock.reset(); frames.reset(); events.reset(); lastSentKey = null; sentPhotoId = null; profileClock = PROFILE_SECONDS; lag = null; prevStats = null;
-    openPeer(); changed();
-  }
-  function partWays() {
-    clearTimeout(retryTimer); closePeer();
-    peerId = null; view.peer = null; view.link = null; theirProfile = null; theirPhoto = theirPhotoId = null;
-    theirSpeech?.stop(); theirSpeech = null; theirMirror = false;
-    remote.hide();
-    changed();
-  }
+  function closePeer(m) { m.peer?.close(); m.peer = null; voice.playRemote(m.id, null); }
 
-  // ---- what comes from the other page ----
-  function onData(d) {
+  // ---- what comes from the others ----
+  function onData(m, d) {
     if (d.k === 'f') {
       const f = decodeFrame(d);
       if (!f) return;
-      clock.observe(f.t, now());
-      frames.push(f);
+      m.clock.observe(f.t, now());
+      m.frames.push(f);
       counts.framesIn++; counts.lastOpenIn = f.open;
       return;
     }
@@ -134,36 +175,37 @@ export function createMeet({ url, iceServers = [], getAvatar, describe, photoDat
     if (!e) return;
     switch (e.type) {
       case 'profile': {
-        const p = e.profile;
-        theirProfile = p;
-        if (!p.photo) { theirPhoto = theirPhotoId = null; } else if (p.photo.id !== theirPhotoId) theirPhoto = null; // a new photo: wait for its parts
-        show();
+        const p = e.profile, renamed = p.name !== m.profile?.name;
+        m.profile = p;
+        if (!p.photo) { m.photo = m.photoId = null; } else if (p.photo.id !== m.photoId) m.photo = null; // a new photo: wait for its parts
+        show(m);
+        if (renamed) changed();
         break;
       }
       case 'photo-part': {
-        const whole = photos.push(e);
-        if (whole && e.id === theirProfile?.photo?.id) { theirPhoto = whole; theirPhotoId = e.id; show(); }
+        const whole = m.photos.push(e);
+        if (whole && e.id === m.profile?.photo?.id) { m.photo = whole; m.photoId = e.id; show(m); }
         break;
       }
       case 'gesture': case 'mood':
-        if (e.t === null) apply(e); else events.push(e);
+        if (e.t === null) apply(m, e); else m.events.push(e);
         break;
-      case 'chat': note('them', e.text); break;
+      case 'chat': note('them', e.text, m.id); break;
       case 'speech':
-        note('them-said', e.text);
-        if (view.link !== 'direct') { theirSpeech?.stop(); theirSpeech = voice.speak(e.text, e.gender); } // no voice line: say it here
+        note('them-said', e.text, m.id);
+        if (m.link !== 'direct') { m.speech?.stop(); m.speech = voice.speak(e.text, e.gender); } // no voice line from them: say it here
         break;
       default: break;
     }
   }
-  function show() {
-    const p = theirProfile;
+  function show(m) {
+    const p = m.profile;
     if (!p) return;
-    const photo = p.photo && theirPhotoId === p.photo.id ? theirPhoto : null;
-    building = building.then(() => remote.show(p, photo)).catch((err) => console.warn('rooms: the other avatar', err));
+    const photo = p.photo && m.photoId === p.photo.id ? m.photo : null;
+    m.building = m.building.then(() => (members.get(m.id) === m ? remote.show(m.id, p, photo, label(m.id)) : null)).catch((err) => console.warn('rooms: their avatar', err));
   }
-  function apply(e) {
-    const a = remote.avatar;
+  function apply(m, e) {
+    const a = remote.avatarOf(m.id);
     if (!a) return;
     if (e.type === 'gesture') a.play(e.name, { strength: e.strength, quiet: e.quiet })?.catch?.(() => {});
     if (e.type === 'mood') a.setMood?.(e.name, { gesture: e.gesture });
@@ -171,39 +213,53 @@ export function createMeet({ url, iceServers = [], getAvatar, describe, photoDat
 
   // ---- what goes from us ----
   function report(kind, detail) {
-    if (!peerId) return;
+    if (!members.size) return;
     post({ k: 'e', type: kind, t: now(), ...detail });
   }
   function wireProfile(p, share) {
     const photo = share && p.photo ? { id: String(p.photo.id).replace(/[^\w-]/g, '').slice(0, 64), options: p.photo.options } : null;
-    return { kind: p.kind, spec: p.spec, look: p.look, hair: p.hair ?? null, photo };
+    return { kind: p.kind, name: cleanName(name()), spec: p.spec, look: p.look, hair: p.hair ?? null, photo };
+  }
+  function ourPhoto(id) {
+    if (photoCache.id !== id) photoCache = { id, data: Promise.resolve().then(photoData).catch(() => null) }; // read once, sent to each who needs it
+    return photoCache.data;
   }
   async function sendProfile() {
     const p = describe();
     if (!p) return;
-    const share = !!sharePhoto();
-    let wired = wireProfile(p, share);
-    const key = JSON.stringify(wired);
-    if (key === lastSentKey) return;
-    if (!peer?.open && key.length > RELAY_PROFILE_MAX && wired.photo) { // through the room server: the 3D points of the face are left out (the face still shows)
-      const { faceMesh, fit, ...lighter } = wired.photo.options;
-      wired = { ...wired, photo: { ...wired.photo, options: lighter } };
-    }
-    if (!post({ k: 'e', type: 'profile', profile: wired })) return;
-    lastSentKey = key;
-    if (wired.photo && wired.photo.id !== sentPhotoId) {
-      sentPhotoId = wired.photo.id;
-      const b64 = await photoData().catch(() => null);
-      if (!b64 || sentPhotoId !== wired.photo.id) return;
-      for (const part of photoParts(wired.photo.id, b64)) post(part);
+    const wired = wireProfile(p, !!sharePhoto()), key = JSON.stringify(wired);
+    for (const m of [...members.values()]) {
+      if (key === m.sentKey) continue;
+      let w = wired;
+      if (!m.peer?.open && key.length > RELAY_PROFILE_MAX && w.photo) { // through the room server: the 3D points of the face are left out (the face still shows)
+        const { faceMesh, fit, ...lighter } = w.photo.options;
+        w = { ...w, photo: { ...w.photo, options: lighter } };
+      }
+      if (!post({ k: 'e', type: 'profile', profile: w }, 'events', m)) continue;
+      m.sentKey = key;
+      if (w.photo && w.photo.id !== m.sentPhotoId) {
+        m.sentPhotoId = w.photo.id;
+        const b64 = await ourPhoto(w.photo.id);
+        if (!b64 || m.sentPhotoId !== w.photo.id || members.get(m.id) !== m) continue;
+        for (const part of photoParts(w.photo.id, b64)) post(part, 'events', m);
+      }
     }
   }
-  function sendFrame() {
+  /** Our live state: 20 times a second on the direct lines, 10 times through the room server, and now and then when nothing moves. */
+  function sendFrames(direct, relay) {
     const s = tapped.state, t = now(), f = encodeFrame({ t, ...s.mouth, speaking: s.speaking, lipDelay: voice.lipDelay(), mirror: s.mirror });
     const key = JSON.stringify({ ...f, t: 0 }), still = key === lastFrameKey && !s.speaking && !s.mirror && f.m[0] === 0;
     lastFrameKey = key;
-    if (still && t - lastFrameAt < 0.5) return; // nothing moves: a frame now and then keeps the clocks matched
-    if (post(f, 'state')) { lastFrameAt = t; counts.framesOut++; counts.lastOpenOut = f.m[0]; }
+    const sendDirect = direct && !(still && t - lastDirectAt < 0.5), sendRelay = relay && !(still && t - lastRelayAt < 0.5);
+    const viaServer = [];
+    let sent = 0;
+    for (const m of members.values()) {
+      if (m.peer?.open) { if (sendDirect && m.peer.send('state', f)) sent++; }
+      else if (sendRelay) viaServer.push(m.id);
+    }
+    if (sendDirect) lastDirectAt = t;
+    if (viaServer.length && signal?.open) { signal.relay(f, viaServer.length === members.size ? null : viaServer); lastRelayAt = t; sent++; }
+    if (sent) { counts.framesOut++; counts.lastOpenOut = f.m[0]; }
   }
 
   function retap() {
@@ -212,7 +268,7 @@ export function createMeet({ url, iceServers = [], getAvatar, describe, photoDat
     tapped?.untap();
     tappedAvatar = a;
     tapped = a ? tapAvatar(a, report) : null;
-    lastSentKey = null;
+    for (const m of members.values()) m.sentKey = null;
   }
 
   function ensureSignal() {
@@ -221,7 +277,7 @@ export function createMeet({ url, iceServers = [], getAvatar, describe, photoDat
       message: onServer,
       state(s, detail) {
         view.server = s;
-        if (s === 'lost') { view.error = detail ?? ''; partWays(); }
+        if (s === 'lost') { view.error = detail ?? ''; partWithAll(); }
         if (s === 'open') view.error = '';
         changed();
       },
@@ -229,57 +285,80 @@ export function createMeet({ url, iceServers = [], getAvatar, describe, photoDat
     return signal;
   }
 
+  /** One other person's avatar, as it was `delay` seconds ago on their clock. Returns whether they are talking. */
+  function playThem(m, dt) {
+    const a = remote.avatarOf(m.id);
+    if (!a) return false;
+    let talking = false;
+    if (m.speech) { // their speech said here by our voices
+      const fr = m.speech.tick(dt);
+      if (fr) { a.setMouth(fr); a.setSpeaking(fr.active); talking = !!fr.active; } else { m.speech = null; a.setMouth({ open: 0 }); a.setSpeaking(false); }
+    }
+    const off = m.clock.offset;
+    if (off !== null) {
+      const delay = m.link === 'direct' ? playoutDelay(m.lag ?? DEFAULT_LAG, m.frames.last?.lipDelay ?? 0) : DEFAULT_LAG;
+      const t = now() - off - delay, s = m.frames.sample(t);
+      if (s && !m.speech) { a.setMouth(s); a.setSpeaking(s.speaking); talking = s.speaking && !s.stale; counts.applied++; }
+      if (s?.mirror && !s.stale) { a.setMirror?.(s.mirror); m.mirror = true; } else if (m.mirror) { a.setMirror?.(null); m.mirror = false; }
+      for (const e of m.events.due(t)) apply(m, e);
+    }
+    return talking;
+  }
+
   const api = {
     create() { ensureSignal().create(); },
     join(code) { ensureSignal().join(code); },
-    leave() { if (!signal) return; signal.leave(); partWays(); view.room = null; changed(); },
+    leave() { if (!signal) return; signal.leave(); partWithAll(); view.room = null; changed(); },
     chat(text) { const t = String(text ?? '').trim().slice(0, 500); if (!t) return false; note('me', t); return post({ k: 'e', type: 'chat', text: t }); },
-    /** Our avatar began to say this (the Speak button): their page shows the words, and says them itself when there is no voice line. */
-    spoke(text, gender) { if (text && peerId) post({ k: 'e', type: 'speech', t: now(), text: String(text).slice(0, 1000), gender }); },
+    /** Our avatar began to say this (the Speak button): the others see the words, and say them themselves when they have no voice line from us. */
+    spoke(text, gender) { if (text && members.size) post({ k: 'e', type: 'speech', t: now(), text: String(text).slice(0, 1000), gender }); },
     /** Every frame, after our avatar's update. */
     tick(dt) {
       retap();
+      let meTalking = !!tapped?.state.speaking;
       if (tapped && !isSpeaking()) { // talking into the microphone: our own avatar's lips follow it (the Speak button's speech comes first)
         const open = voice.micMouth(dt);
-        if (open !== null) { const a = getAvatar(); a.setMouth({ open }); a.setSpeaking(open > 0.05); }
+        if (open !== null) { const a = getAvatar(); a.setMouth({ open }); a.setSpeaking(open > 0.05); meTalking = open > 0.05; }
       }
-      if (!peerId) return;
-      sendClock += dt;
-      if (tapped && sendClock >= 1 / (view.link === 'direct' ? STATE_HZ : RELAY_HZ)) { sendFrame(); sendClock = 0; }
+      if (!members.size) return;
+      sendClock += dt; relayClock += dt;
+      const direct = sendClock >= 1 / STATE_HZ, relay = relayClock >= 1 / RELAY_HZ;
+      if (tapped && (direct || relay)) sendFrames(direct, relay);
+      if (direct) sendClock = 0;
+      if (relay) relayClock = 0;
       profileClock += dt;
       if (profileClock >= PROFILE_SECONDS) { profileClock = 0; sendProfile(); }
-      statsClock += dt;
-      if (statsClock >= 1 && peer?.open) {
-        statsClock = 0;
-        peer.stats().then((r) => { const cur = inboundAudio(r); const l = lagFromStats(prevStats, cur, voice.outputDelay()); prevStats = cur; if (l !== null) lag = lag === null ? l : lag + (l - lag) * 0.3; }).catch(() => {});
+      const talking = new Map([[ME, meTalking]]);
+      for (const m of members.values()) {
+        m.statsClock += dt;
+        if (m.statsClock >= 1 && m.peer?.open) {
+          m.statsClock = 0;
+          const peer = m.peer;
+          peer.stats().then((r) => {
+            if (m.peer !== peer) return;
+            const cur = inboundAudio(r), l = lagFromStats(m.prevStats, cur, voice.outputDelay());
+            m.prevStats = cur;
+            if (l !== null) m.lag = m.lag === null ? l : m.lag + (l - m.lag) * 0.3;
+          }).catch(() => {});
+        }
+        talking.set(m.id, playThem(m, dt));
       }
-      // their avatar: as it was `delay` seconds ago on their clock
-      const a = remote.avatar;
-      if (!a) return;
-      const off = clock.offset;
-      if (theirSpeech) { // their speech said here by our voices
-        const fr = theirSpeech.tick(dt);
-        if (fr) { a.setMouth(fr); a.setSpeaking(fr.active); } else { theirSpeech = null; a.setMouth({ open: 0 }); a.setSpeaking(false); }
-      }
-      if (off !== null) {
-        const delay = view.link === 'direct' ? playoutDelay(lag ?? DEFAULT_LAG, frames.last?.lipDelay ?? 0) : DEFAULT_LAG;
-        const t = now() - off - delay, s = frames.sample(t);
-        if (s && !theirSpeech) { a.setMouth(s); a.setSpeaking(s.speaking); counts.applied++; }
-        if (s?.mirror && !s.stale) { a.setMirror?.(s.mirror); theirMirror = true; } else if (theirMirror) { a.setMirror?.(null); theirMirror = false; }
-        for (const e of events.due(t)) apply(e);
-      }
-      remote.update(dt, getAvatar());
+      remote.update(dt, getAvatar(), focus.update(talking, now()));
+      for (const m of members.values()) voice.place?.(m.id, remote.panOf?.(m.id) ?? 0);
     },
-    get view() { return { ...view, log: [...view.log] }; },
-    /** How long their moves wait for their voice (seconds), for the panel and the tests. */
-    get lag() { return lag; },
-    /** WebRTC's statistics of the direct line, or null (for checks). */
-    peerStats: () => peer?.stats() ?? Promise.resolve(null),
+    get view() { return copy(); },
+    /** Who is talking as the avatars see it (they turn to them): ME, someone's id, or null. */
+    get speaker() { return focus.speaker; },
+    /** How long the moves of the first other person (or of `id`) wait for their voice (seconds), for the panel and the tests. */
+    get lag() { return members.get(view.peer)?.lag ?? null; },
+    lagOf: (id) => members.get(id)?.lag ?? null,
+    /** WebRTC's statistics of the direct line to the first other person (or to `id`), or null (for checks). */
+    peerStats: (id = view.peer) => members.get(id)?.peer?.stats() ?? Promise.resolve(null),
     counts,
     /** What our avatar is doing as the room sees it (for checks). */
     ours: () => (tapped ? { ...tapped.state, same: tappedAvatar === getAvatar() } : null),
     close() { api.leave(); signal?.close(); signal = null; tapped?.untap(); tapped = tappedAvatar = null; },
   };
-  voice.setOnTrack((track) => peer?.setAudioTrack(track));
+  voice.setOnTrack((track) => { for (const m of members.values()) m.peer?.setAudioTrack(track); });
   return api;
 }
