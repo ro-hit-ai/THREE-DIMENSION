@@ -21,6 +21,7 @@ speech with lip sync) and M4 (recording to video) are built. M5 (trying open-sou
   shown as sliders you can change. See [docs/AVATAR_SPEC.md](docs/AVATAR_SPEC.md).
 - **Photo on the face:** the photo is painted onto the head's texture (levelled, cropped, fitted to the outline of the face and the hairline), with the photo's own eyes.
   See [docs/PHOTO_FACE.md](docs/PHOTO_FACE.md).
+- **Moods and reactions:** buttons for happy, surprised, angry and thinking, each with its own face (brows, lids, cheeks and mouth move) and posture, which stay until you pick another and keep while the avatar talks; plus a wave and a laugh that play once. On the Male and Female bodies. See [docs/MOODS.md](docs/MOODS.md).
 - **Speech:** typed text is spoken with voices the computer already has (Windows: SAPI, Linux: eSpeak NG) and the mouth follows the audio. See [docs/SPEECH.md](docs/SPEECH.md).
 - **Optional face outline:** makes the head as wide and as long as the face in the photo. Off unless you set it up (below). See [docs/FACE_OVAL.md](docs/FACE_OVAL.md).
 - **Face shape from a 3D face model:** with the face outline set up, a 3D face model (ICT-FaceKit, MIT) is fitted to the photo's 3D points and the realistic head takes its shape. See [docs/FACE_MODEL.md](docs/FACE_MODEL.md).
