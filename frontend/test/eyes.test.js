@@ -7,7 +7,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { fitIris, irisesOf, refineEyes } from '../src/avatar/findEyes.js';
 import { EYE_GLSL, EYE_VERGENCE, corneaNormal, irisLift, eyeAngles, eyeballRadius, lidFollow, lidShade } from '../src/avatar/eyes.js';
 import { createGaze } from '../src/avatar/faceAnim.js';
-import { buildMaleRig } from '../src/avatar/maleRig.js';
+import { browsOf, buildMaleRig } from '../src/avatar/maleRig.js';
 
 const file = fs.readFileSync(new URL('../public/models/male08/male08.glb', import.meta.url));
 const load = async () => (await new GLTFLoader().parseAsync(file.buffer.slice(file.byteOffset, file.byteOffset + file.length), '')).scene;
@@ -161,4 +161,20 @@ test('the cornea brings the lamp reflection out from under the upper lid, onto t
 
 test('the shader never samples the photo in a loop without explicit derivatives', () => {
   for (const [, body] of EYE_GLSL.matchAll(/for \([^{]*\{([^}]*)\}/g)) assert.ok(!/texture2D|eyePhotoAt/.test(body));
+});
+
+test('the brows are found in the photo from the face points, left to right, also with the head tilted; nothing without the points', () => {
+  const mesh = Array.from({ length: 468 }, () => [0, 0, 0]);
+  [[70, 46], [63, 53], [105, 52], [66, 65], [107, 55], [336, 285], [296, 295], [334, 282], [293, 283], [300, 276]].forEach(([up, low], i) => {
+    const x = [-0.9, -0.7, -0.5, -0.3, -0.15, 0.15, 0.3, 0.5, 0.7, 0.9][i];
+    mesh[up] = [x, -0.4, 0]; mesh[low] = [x, -0.3, 0];
+  });
+  const level = browsOf(mesh, { right_eye: [0.3, 0.4], left_eye: [0.7, 0.4] });
+  assert.equal(level.length, 10);
+  level.forEach(([x, y, half], i) => { assert.ok(!i || x > level[i - 1][0]); assert.ok(Math.abs(y - 0.26) < 1e-9 && Math.abs(half - 0.02) < 1e-9); });
+  assert.ok(Math.abs(level[0][0] - 0.14) < 1e-9);
+  const tilted = browsOf(mesh, { right_eye: [0.5, 0.2], left_eye: [0.5, 0.6] }); // a quarter turn
+  assert.ok(Math.abs(tilted[0][0] - 0.64) < 1e-9 && Math.abs(tilted[0][1] - 0.04) < 1e-9);
+  assert.equal(browsOf(null, { right_eye: [0.3, 0.4], left_eye: [0.7, 0.4] }), null);
+  assert.equal(browsOf(mesh.map(() => [NaN, 0, 0]), { right_eye: [0.3, 0.4], left_eye: [0.7, 0.4] }), null);
 });
