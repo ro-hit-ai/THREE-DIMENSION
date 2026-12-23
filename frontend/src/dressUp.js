@@ -1,9 +1,20 @@
 // The Dress-up panel: ready-made looks, hair, clothes, accessories, jewellery and backdrops. The look is kept in this browser.
+import { MALE_HAIR_STYLES } from './avatar/spec.js';
 import { DEFAULT_LOOK, LOOKS, PRINT_LENGTH, WARDROBE, normalizeLook, surpriseLook } from './avatar/wardrobe.js';
 
 const KEY = 'avatar-studio-look', SAVED = 'avatar-studio-looks', MOST_SAVED = 12;
 const HAIR_ICONS = { photo: '📷', short: '👦', wavy: '🌊', quiff: '💈', swept: '💨', cropped: '✂️', bald: '🥚', afro: '🌳', curly: '🍝', spiky: '🦔', mohawk: '🐓', bob: '💁', ponytail: '🐴', topknot: '🍡' };
 export const HAIR_COLOURS = ['#17110e', '#2b1f1a', '#5a3825', '#a0522d', '#c99a5b', '#e8d3a0', '#b9bcc2', '#d6303a', '#ff4fa3', '#8b3ff2', '#2f7de0', '#18b59b', '#4cc46a'];
+
+const HAIR = 'avatar-studio-hair';
+/** The hair chosen for an avatar without a photo is kept like the clothes. The photo's own hair is not: it belongs to that photo. */
+export function keepHair(storage, { hair_style, hair_color }) { if (hair_style !== 'photo') keep(storage, HAIR, { hair_style, hair_color }); }
+export function keptHair(storage) {
+  const h = kept(storage, HAIR, null), out = {};
+  if (MALE_HAIR_STYLES.includes(h?.hair_style) && h.hair_style !== 'photo') out.hair_style = h.hair_style;
+  if (/^#[0-9a-f]{6}$/i.test(h?.hair_color ?? '')) out.hair_color = h.hair_color;
+  return out;
+}
 
 /** What the browser kept, or `otherwise` when there is none or it cannot be read. */
 export function kept(storage, key, otherwise) { try { return JSON.parse(storage.getItem(key)) ?? otherwise; } catch { return otherwise; } }
@@ -17,7 +28,7 @@ const TABS = [
   ['clothes', '👕', 'Clothes', [
     { title: 'Shirt' }, { colour: 'topColor', label: 'Colour', none: true }, { tiles: 'pattern', key: 'topPattern' }, { colour: 'topColor2', label: '2nd colour', when: two('topPattern') }, { print: true },
     { title: 'Over it' }, { tiles: 'layer' }, { colour: 'layerColor', label: 'Colour', when: has('layer') }, { colour: 'layerColor2', label: 'Trim', when: (l) => l.layer !== 'none' }, { tiles: 'pattern', key: 'layerPattern', when: has('layer') },
-    { title: 'Bottom' }, { tiles: 'bottom' }, { colour: 'bottomColor', label: 'Colour', none: true }, { tiles: 'pattern', key: 'bottomPattern' }, { colour: 'bottomColor2', label: '2nd colour', when: (l) => l.bottom !== 'trousers' || two('bottomPattern')(l) },
+    { title: 'Bottom' }, { tiles: 'bottom' }, { colour: 'bottomColor', label: 'Colour', none: true }, { tiles: 'pattern', key: 'bottomPattern' }, { tiles: 'legs', label: 'Under the skirt', when: (l) => l.bottom !== 'trousers' }, { colour: 'legColor', label: 'Leggings', when: (l) => l.bottom !== 'trousers' && l.legs === 'leggings' }, { colour: 'bottomColor2', label: '2nd colour', when: (l) => l.bottom !== 'trousers' || two('bottomPattern')(l) },
     { title: 'Shoes' }, { colour: 'shoeColor', label: 'Colour', none: true }]],
   ['extras', '🎩', 'Extras', [
     { title: 'Hats' }, { tiles: 'hat' }, { colour: 'hatColor', label: 'Colour', when: (l) => !['none', 'crown', 'flowers', 'halo'].includes(l.hat) }, { title: 'Glasses' }, { tiles: 'eyewear' }, { colour: 'eyeColor', label: 'Frame', when: (l) => !['photo', 'none'].includes(l.eyewear) },

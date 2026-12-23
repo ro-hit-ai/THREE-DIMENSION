@@ -6,6 +6,7 @@ export const WARDROBE = {
   pattern: [['plain', 'Plain', '⬜'], ['stripes', 'Stripes', '🦓'], ['pinstripe', 'Pinstripe', '📏'], ['check', 'Check', '🏁'], ['dots', 'Dots', '⚪'], ['hearts', 'Hearts', '💗'], ['floral', 'Floral', '🌺'],
     ['zigzag', 'Zigzag', '⚡'], ['camo', 'Camo', '🪖'], ['tiedye', 'Tie-dye', '🌀'], ['rainbow', 'Rainbow', '🌈'], ['galaxy', 'Galaxy', '🌌'], ['sequins', 'Sequins', '✨']],
   bottom: [['trousers', 'Trousers', '👖'], ['skirt', 'Skirt', '🩳'], ['longskirt', 'Long skirt', '👗']],
+  legs: [['bare', 'Bare legs', '🦵'], ['leggings', 'Leggings', '🧦'], ['trousers', 'Trousers', '👖']], // under a skirt
   layer: [['none', 'None', '🚫'], ['jacket', 'Jacket', '🧥'], ['blazer', 'Blazer', '🤵'], ['waistcoat', 'Waistcoat', '🦺'], ['hoodie', 'Hoodie', '🐻'], ['kurta', 'Kurta', '🪔'], ['sherwani', 'Sherwani', '👑'], ['cape', 'Cape', '🦸']],
   neckwear: [['none', 'None', '🚫'], ['tie', 'Tie', '👔'], ['bowtie', 'Bow tie', '🎀'], ['scarf', 'Scarf', '🧣']],
   hat: [['none', 'None', '🚫'], ['cap', 'Cap', '🧢'], ['beanie', 'Beanie', '🧶'], ['tophat', 'Top hat', '🎩'], ['cowboy', 'Cowboy', '🤠'], ['turban', 'Turban', '👳'], ['graduate', 'Graduate', '🎓'], ['party', 'Party', '🥳'],
@@ -26,7 +27,7 @@ export const METALS = { gold: '#e0a63a', silver: '#d5dae1', rose: '#dc9a86', bla
 /** null as a colour: the clothes as the body came with them. */
 export const DEFAULT_LOOK = Object.freeze({
   topColor: null, topColor2: '#ffffff', topPattern: 'plain', print: '',
-  bottom: 'trousers', bottomColor: null, bottomColor2: '#ffffff', bottomPattern: 'plain', shoeColor: null,
+  bottom: 'trousers', bottomColor: null, bottomColor2: '#ffffff', bottomPattern: 'plain', legs: 'bare', legColor: '#1d1f26', shoeColor: null,
   layer: 'none', layerColor: '#27324a', layerColor2: '#e8c46a', layerPattern: 'plain',
   neckwear: 'none', neckColor: '#c0263c', neckColor2: '#ffffff', neckPattern: 'plain',
   hat: 'none', hatColor: '#e0483e', eyewear: 'photo', eyeColor: '#16181d',
@@ -64,6 +65,11 @@ export const LOOKS = [
   { name: 'Winter', icon: '⛄', look: { topColor: '#e9eef5', bottomColor: '#2b3550', shoeColor: '#6d4527', layer: 'jacket', layerColor: '#1f6f54', layerColor2: '#e9eef5', neckwear: 'scarf', neckColor: '#c62333', neckColor2: '#ffffff', neckPattern: 'check', hat: 'beanie', hatColor: '#c62333', backdrop: 'forest' } },
   { name: 'Cowboy', icon: '🤠', look: { topColor: '#b3352c', topColor2: '#24180f', topPattern: 'check', bottomColor: '#3d5a8a', shoeColor: '#6b3d1c', layer: 'waistcoat', layerColor: '#7a4a23', layerColor2: '#4f2e14', hat: 'cowboy', hatColor: '#8a5a2b', backdrop: 'sunset' } },
   { name: 'Hippie', icon: '✌️', hair: { hair_style: 'bob' }, look: { topColor: '#ff8a3d', topColor2: '#7b3ff2', topPattern: 'tiedye', bottomColor: '#5b7fae', shoeColor: '#a9743f', hat: 'flowers', eyewear: 'round', eyeColor: '#c04fd8', necklace: 'beads', wrist: 'beads', backdrop: 'sunset' } },
+  { name: 'Diwali', icon: '✨', hair: { hair_style: 'quiff' }, look: { topColor: '#f6ecd6', bottomColor: '#f6ecd6', shoeColor: '#8a4a1f', layer: 'sherwani', layerColor: '#123a6b', layerColor2: '#f0c45a', layerPattern: 'dots', neckwear: 'scarf', neckColor: '#c2185b', neckColor2: '#f0c45a', neckPattern: 'floral', wrist: 'cuff', rings: 'many', earrings: 'studs', gemColor: '#1fa37a', backdrop: 'festival' } },
+  { name: 'Holi', icon: '🎨', hair: { hair_style: 'curly' }, look: { topColor: '#ffffff', bottomColor: '#ffffff', shoeColor: '#ffffff', layer: 'kurta', layerColor: '#ff5fa8', layerColor2: '#ffd23f', layerPattern: 'tiedye', eyewear: 'aviator', eyeColor: '#2f7de0', necklace: 'beads', gemColor: '#ff8a1f', wrist: 'beads', hairFx: 'streaks', hairFxColor: '#ff4fa3', backdrop: 'candy' } },
+  { name: 'Pop star', icon: '💃', hair: { hair_style: 'bob', hair_color: '#ff4fa3' }, look: { topColor: '#17181c', topColor2: '#ff4fa3', topPattern: 'sequins', bottom: 'skirt', bottomColor: '#ff4fa3', bottomColor2: '#ffffff', bottomPattern: 'dots', legs: 'leggings', legColor: '#17181c', shoeColor: '#ffffff', eyewear: 'heart', eyeColor: '#ff4fa3', earrings: 'hoops', necklace: 'pendant', wrist: 'bangles', metal: 'silver', gemColor: '#ff4fa3', backdrop: 'disco' } },
+  { name: 'Birthday', icon: '🎂', hair: { hair_style: 'wavy' }, look: { topColor: '#ffffff', topColor2: '#ff7a3d', topPattern: 'rainbow', print: '🎂', bottomColor: '#3d5a8a', shoeColor: '#ffcf33', neckwear: 'bowtie', neckColor: '#7b3ff2', hat: 'party', hatColor: '#ff4fa3', eyewear: 'star', eyeColor: '#ffcf33', backdrop: 'candy' } },
+  { name: 'Graduate', icon: '🎓', hair: { hair_style: 'short' }, look: { topColor: '#ffffff', bottomColor: '#20283a', shoeColor: '#17181c', layer: 'blazer', layerColor: '#17181c', layerColor2: '#2b2d35', neckwear: 'tie', neckColor: '#2f5fc0', neckColor2: '#e8c46a', neckPattern: 'stripes', hat: 'graduate', hatColor: '#17181c', wrist: 'watch', backdrop: 'forest' } },
 ];
 
 const pick = (list, rand) => list[Math.min(list.length - 1, Math.floor(rand() * list.length))];
@@ -74,7 +80,7 @@ export function surpriseLook(rand = Math.random) {
   const eyewear = rand() < 0.45 ? pick(WARDROBE.eyewear.slice(2), rand)[0] : 'photo';
   return normalizeLook({
     topColor: a, topColor2: b, topPattern: some('pattern', 0.6), print: rand() < 0.25 ? pick(['⭐', '🔥', '😎', '🎵', '💖', '🚀'], rand) : '',
-    bottom: some('bottom', 0.12), bottomColor: rand() < 0.6 ? pick(['#20283a', '#3d5a8a', '#17181c', '#f3e3c0'], rand) : c, bottomColor2: a, bottomPattern: some('pattern', 0.2), shoeColor: rand() < 0.5 ? '#ffffff' : c,
+    bottom: some('bottom', 0.12), bottomColor: rand() < 0.6 ? pick(['#20283a', '#3d5a8a', '#17181c', '#f3e3c0'], rand) : c, bottomColor2: a, bottomPattern: some('pattern', 0.2), legs: some('legs', 0.5), legColor: b, shoeColor: rand() < 0.5 ? '#ffffff' : c,
     layer: some('layer', 0.5), layerColor: c, layerColor2: b, layerPattern: some('pattern', 0.25), neckwear: some('neckwear', 0.25), neckColor: b, neckColor2: a, neckPattern: some('pattern', 0.5),
     hat: some('hat', 0.5), hatColor: b, eyewear, eyeColor: pick(BRIGHT, rand),
     necklace: some('necklace', 0.4), earrings: some('earrings', 0.35), wrist: some('wrist', 0.45), rings: some('rings', 0.35), nosepin: some('nosepin', 0.12), metal: pick(WARDROBE.metal, rand)[0], gemColor: pick(BRIGHT, rand),

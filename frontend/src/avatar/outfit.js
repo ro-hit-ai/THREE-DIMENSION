@@ -36,6 +36,24 @@ export function createOutfit({ body, head, bones, model }) {
     ray.set(from, dir.clone().normalize()); ray.far = far;
     const h = ray.intersectObject(solid); return h.length ? h[last ? h.length - 1 : 0].point : null;
   }
+  // ---- legs under a skirt: the trousers' surface drawn in to the size of a leg, round the bones; the hem goes round the ankle into the shoe ----
+  const shippedLegs = { position: Float32Array.from(position.array), normal: Float32Array.from(body.geometry.attributes.normal.array) };
+  const LEG = [[0.06, 0.121, -0.01, 0], [0.115, 0.118, -0.012, 0.041], [0.2, 0.115, -0.012, 0.045], [0.34, 0.112, -0.012, 0.058], [0.44, 0.109, 0.004, 0.054], [0.5, 0.108, 0.012, 0.056], [0.7, 0.098, 0.008, 0.077], [0.84, 0.09, 0.005, 0]]; // height, middle x and z, radius (0: as shipped)
+  let slim = false;
+  function slimLegs(on) {
+    if (on === slim) return;
+    slim = on;
+    const p = position.array, n = body.geometry.attributes.normal.array;
+    p.set(shippedLegs.position); n.set(shippedLegs.normal);
+    if (on) for (let i = 0; i < position.count; i++) {
+      const y = p[3 * i + 1], u = Math.min(uv.getX(i), 1 - uv.getX(i)), v = 1 - uv.getY(i);
+      if (u >= 0.305 || v >= 0.465 || y >= 0.84 || y <= 0.06) continue;
+      const k = LEG.findIndex(([h]) => h > y), a = LEG[k - 1], b = LEG[k], t = (y - a[0]) / (b[0] - a[0]), s = Math.sign(p[3 * i]) || 1, mx = s * (a[1] + (b[1] - a[1]) * t), mz = a[2] + (b[2] - a[2]) * t;
+      const dx = p[3 * i] - mx, dz = p[3 * i + 2] - mz, r = Math.hypot(dx, dz) || 1e-6, want = (a[3] || r) + ((b[3] || r) - (a[3] || r)) * t;
+      p[3 * i] = mx + (dx / r) * want; p[3 * i + 2] = mz + (dz / r) * want; n[3 * i] = dx / r; n[3 * i + 1] = 0; n[3 * i + 2] = dz / r;
+    }
+    position.needsUpdate = body.geometry.attributes.normal.needsUpdate = true;
+  }
   // the open collar has no cloth at the throat: there the front goes on in a straight line
   const frontZ = (x, y) => { const z = hit(V(x, y, 0.5), V(0, 0, -1), 0.6)?.z ?? -1; return z > 0 ? z : y > 1.44 && Math.abs(x) < 0.06 ? 0.07 - 0.65 * (y - 1.47) : 0.11; }, backZ = (x, y) => hit(V(x, y, -0.5), V(0, 0, 1), 0.6)?.z ?? -0.11;
 
@@ -343,7 +361,7 @@ export function createOutfit({ body, head, bones, model }) {
    * @returns {{hatPlane: THREE.Vector4, covered: boolean}} the plane above which hair is hidden, and whether an outer garment carries the print
    */
   function wear(look, { at, hair = { top: 0.01, wide: 0.01 }, print = null } = {}) {
-    clear();
+    clear(); slimLegs(false); // garments are measured on the shipped body
     const def = LAYERS[look.layer], closed = def?.closed ? def.off : 0;
     if (def) {
       const material = (o) => clothMaterial({ a: look.layerColor, b: look.layerColor2, kind: look.layerPattern, rough: look.layer === 'jacket' ? 0.55 : 0.85, cut: def.cut, neck: def.neck, trim: def.trim, lapel: def.lapel, print: def.closed ? print : null, ...o });
@@ -373,7 +391,8 @@ export function createOutfit({ body, head, bones, model }) {
     wearJewellery(look, closed, faceAt);
     let grow = 1;
     if (at) { let a = 0, b = 0; for (let i = 0; i < shipped.length; i += 3) if (shipped[i + 1] > 1.72) { a = Math.max(a, Math.abs(shipped[i])); b = Math.max(b, Math.abs(at[i])); } grow = Math.max(0.95, Math.min(1.12, b / a)); }
-    return { hatPlane: wearHat(look.hat, look.hatColor, hair, grow), covered: !!def?.closed };
+    slimLegs(look.bottom !== 'trousers' && look.legs !== 'trousers');
+    return { grow, hatPlane: wearHat(look.hat, look.hatColor, hair, grow), covered: !!def?.closed };
   }
   return { wear, clear, get count() { return group.list.length; } };
 }

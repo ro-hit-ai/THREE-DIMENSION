@@ -14,7 +14,7 @@ import { initRecordPanel } from './record/panel.js';
 import { createFpsMeter, graphicsName } from './stats.js';
 import { buildFaceTexture, buildSpec, saveSpec } from './api.js';
 import { initHeadPanel } from './heads/panel.js';
-import { initDressUp } from './dressUp.js';
+import { initDressUp, keepHair, keptHair } from './dressUp.js';
 import { createParty } from './party.js';
 import { buildSplatHeadRig } from './heads/headRig.js';
 
@@ -180,7 +180,7 @@ const editor = initSpecEditor(document.getElementById('spec-panel'), {
   },
   getPhotoSkin: () => measured?.skin_tone ?? photo.skinMedian,
   onCommit(spec) {
-    if (!linkedAvatarId) return;
+    if (!linkedAvatarId) { keepHair(localStorage, spec); return; }
     clearTimeout(saveTimer);
     editor.setStatus('Saving...');
     saveTimer = setTimeout(async () => {
@@ -249,9 +249,10 @@ initUploadPanel(document.getElementById('upload-panel'), {
     cast = null;
     editor.setCastAvailable(false);
     editor.setPhotoFace(false, false);
-    editor.setSpec(DEFAULT_SPEC); // the spec went with the photo
+    const plain = { ...DEFAULT_SPEC, ...keptHair(localStorage) };
+    editor.setSpec(plain); // the spec went with the photo
     avatar.setPhotoFace(null);
-    avatar.applySpec(DEFAULT_SPEC);
+    avatar.applySpec(plain);
     editor.setNotes([]);
     editor.setMeasurements(null);
     editor.showReset(false);
@@ -259,6 +260,7 @@ initUploadPanel(document.getElementById('upload-panel'), {
   },
 });
 
+editor.setSpec({ ...editor.getSpec(), ...keptHair(localStorage) }); // a photo loaded later brings its own hair
 showKind('male');
 
 // ---- photo-real 3D head from a video (heads/, docs/HEAD_3D.md) ----

@@ -85,16 +85,22 @@ const PRINT_GLSL = /* glsl */`
 export function bodyDress() {
   const uniforms = {
     dressOn: { value: new THREE.Vector3() }, topA: { value: new THREE.Color() }, topB: { value: new THREE.Color() }, legA: { value: new THREE.Color() }, legB: { value: new THREE.Color() }, shoeA: { value: new THREE.Color() },
-    topKind: { value: 0 }, legKind: { value: 0 }, printMap: { value: null }, printOn: { value: 0 },
+    topKind: { value: 0 }, legKind: { value: 0 }, legStyle: { value: 0 }, legC: { value: new THREE.Color() }, printMap: { value: null }, printOn: { value: 0 },
   };
   return {
     uniforms,
     vertex: (s) => `varying vec3 vCloth;\n${s}`.replace('#include <begin_vertex>', '#include <begin_vertex>\n vCloth = position;'),
-    head: `${CLOTH_GLSL}\n${PRINT_GLSL}\n uniform vec3 dressOn, topA, topB, legA, legB, shoeA; uniform int topKind, legKind; float clothShine = 0.0;
+    head: `${CLOTH_GLSL}\n${PRINT_GLSL}\n uniform vec3 dressOn, topA, topB, legA, legB, shoeA; uniform vec3 legC; uniform int topKind, legKind, legStyle; float clothShine = 0.0, legSkin = 0.0; // needs skinTone
       vec3 dress(vec3 c, vec2 uv, float skinHere) {
         vec2 at = vec2(min(uv.x, 1.0 - uv.x), 1.0 - uv.y); float lum = dot(c, vec3(0.333)), sh = 0.0; vec3 made = c;
         bool high = vCloth.y > 1.06; // the shoulder seams reach into the trousers' part of the picture
         if (at.y < 0.465 && at.x < 0.305 && !high) { // trousers
+          if (legStyle > 0) { // under a skirt (outfit.js makes the legs slim): 1 bare, with shorts high up, 2 leggings; the hem becomes the top of the shoe
+            float fold = lum / 0.0233;
+            if (vCloth.y < 0.1) return (dressOn.z > 0.5 ? shoeA : vec3(0.014)) * clamp(fold, 0.7, 1.1);
+            if (legStyle == 1 && vCloth.y < 0.64) { legSkin = 1.0; return skinTone * clamp(pow(fold, 0.12), 0.88, 1.06); }
+            return legC * clamp(pow(fold, 0.3), 0.6, 1.15);
+          }
           if (dressOn.y < 0.5) return c;
           made = clothPattern(legKind, clothAt(vCloth, 2), legA, legB, sh) * clamp(pow(lum / 0.0233, 0.55), 0.35, 1.5);
         } else if (at.y > 0.69 && at.x > 0.236 && at.x < 0.43 && lum < 0.2 && vCloth.y < 0.2) { // shoes: the sole and the inside stay dark
