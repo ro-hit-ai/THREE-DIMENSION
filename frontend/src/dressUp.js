@@ -1,5 +1,5 @@
 // The Dress-up panel: ready-made looks, hair, clothes, accessories, jewellery and backdrops. The look is kept in this browser.
-import { hairPicture, picture } from './ui/pictures.js';
+import { hairPicture, picture, wearPicture } from './ui/pictures.js';
 import { FIGURES, MALE_HAIR_STYLES } from './avatar/spec.js';
 import { DEFAULT_LOOK, LOOKS, PRINT_LENGTH, WARDROBE, normalizeLook, surpriseLook } from './avatar/wardrobe.js';
 
@@ -111,7 +111,7 @@ export function initDressUp(root, toggle, { onWear, onHair, onParty, onSnapshot,
     if (r.moves) return [grid('Moves', ...[['dance', '🕺', 'Dance'], ['disco', '🪩', 'Disco'], ['robot', '🤖', 'Robot'], ['success', '🙌', 'Cheer'], ['bow', '🙇', 'Bow'], ['wave', '👋', 'Wave']].map(([v, i, l]) => tile(i, l, false, () => onPlay(v))))];
     if (r.fun) return [el('div', { className: 'dress-row' }, button('🎉 Confetti', onParty), button('📸 Take a photo', onSnapshot))];
     if (r.colour) return [colourRow(r.label, look[r.colour], (v, done) => set({ [r.colour]: v }, done), r.none)];
-    const key = r.key ?? r.tiles, tiles = grid(r.label ?? key, ...WARDROBE[r.tiles].map(([v, l, i]) => tile(i, l, look[key] === v, () => set({ [key]: v }))));
+    const key = r.key ?? r.tiles, tiles = grid(r.label ?? key, ...WARDROBE[r.tiles].map(([v, l, i]) => withPicture(tile(i, l, look[key] === v, () => set({ [key]: v })), ['layer', 'bottom'].includes(r.tiles) ? wearPicture(r.tiles, v) : null)));
     return r.label ? [el('h3', { textContent: r.label }), tiles] : [tiles];
   }
   function render() {
@@ -126,5 +126,20 @@ export function initDressUp(root, toggle, { onWear, onHair, onParty, onSnapshot,
   root.hidden = true; toggle.setAttribute('aria-expanded', 'false');
   /** Off for a body the clothes do not fit. */
   function setAvailable(on) { toggle.disabled = !on; toggle.title = on ? '' : 'Dress up does not fit this body'; if (!on && !root.hidden) open(false); }
-  return { getLook: () => look, open, setAvailable, refresh() { if (!root.hidden) render(); } };
+  /** Opens a section (looks, hair, clothes, extras, jewels, scene), at one of its titles. */
+  function show(id, title) {
+    if (TABS.some(([t]) => t === id)) tab = id;
+    page.scrollTop = 0; open(true);
+    const at = title && [...page.querySelectorAll('h3')].find((h) => h.textContent === title);
+    if (at) page.scrollTop += at.getBoundingClientRect().top - page.getBoundingClientRect().top;
+  }
+  return {
+    getLook: () => look, open, show, setAvailable,
+    get available() { return !toggle.disabled; },
+    /** The section that is open, or null: the film camera shows what it is about. */
+    get section() { return root.hidden ? null : tab; },
+    /** Changes some of what is worn, as pressing the tiles does (living/). */
+    change(patch) { set(patch, !root.hidden); },
+    refresh() { if (!root.hidden) render(); },
+  };
 }

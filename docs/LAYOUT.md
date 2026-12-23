@@ -19,6 +19,11 @@ it. (On a phone the round corners of the sheet lie on the edge of the picture, a
 - `ui/welcome.js`: three steps on the first visit (kept in this browser as `studioWelcomed`); `?` in the top bar shows them again.
 - `stage.js`: the stage's backdrop and the pool of light on the floor. The avatars and their lights are not changed by the page's look.
 
+- `ui/open.js`: `openAt('hair' | 'face' | 'top' | 'bottom' | 'shoes')` opens the drawer at the choices for a part of the avatar: Dress up where
+  it fits the body, else the row in Character; false when there is nothing to choose.
+- `living/light.js`: the lamps follow the mood (warm, cool and dim, slow stage lamps while dancing). The lamp on the face changes little, so skin
+  keeps its colour. A Dress up backdrop keeps its own floor and brightness.
+
 **A new panel**: a button with the class `nav-btn` in `#rail` (or a tab in `#talk-tabs`) and the panel in `#drawer` (index.html), and a line
 in the list in `ui/shell.js`.
 

@@ -4,6 +4,8 @@
 /** The body shown now, from the Character buttons. */
 export const kindNow = () => document.querySelector('#spec-panel [id^="kind-"][aria-pressed="true"]')?.id.slice(5) ?? 'male';
 export const hairPicture = (style, kind = kindNow()) => (style === 'photo' ? null : `/ui/hair-${kind === 'female' || kind === 'styled' ? kind : 'male'}-${style}.webp`);
+/** A garment on the body shown now. what: 'layer' (over the shirt) | 'bottom' */
+export const wearPicture = (what, value, kind = kindNow()) => `/ui/wear-${kind === 'female' ? 'female' : 'male'}-${what}-${value}.webp`;
 
 /** An image that takes itself away when there is no such file. */
 export function picture(src) {

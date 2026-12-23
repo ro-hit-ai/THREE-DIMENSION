@@ -55,7 +55,7 @@ body:not([data-panel]) #drawer { display: none; }
 
 /* the view: pictures in a column at the side of the stage, clear of the avatar */
 #view-tools { position: fixed; z-index: 5; right: 14px; top: calc(var(--top) + 14px); display: flex; flex-direction: column; gap: 4px; padding: 5px; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 16px; background: rgba(20, 22, 29, 0.82); }
-#view-tools button { display: grid; place-items: center; width: 40px; height: 40px; min-height: 0; padding: 0; border: 0; border-radius: 11px; background: none; font-size: 0; } /* the words stay for screen readers and as the tooltip */
+#view-tools button { display: grid; place-items: center; place-content: center; width: 40px; height: 40px; min-height: 0; padding: 0; border: 0; border-radius: 11px; background: none; font-size: 0; } /* the words stay for screen readers and as the tooltip */
 #view-tools button:hover { background: var(--softer); }
 #view-tools button[aria-pressed='true'] { background: var(--accent); }
 #view-tools button::before { content: ''; width: 21px; height: 21px; background: var(--ink); mask: var(--icon) center / contain no-repeat; }
@@ -147,7 +147,7 @@ a { color: var(--accent-ink); }
 #spec-panel [aria-label='Character type'] { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 #spec-panel [aria-label='Character type'] button { min-width: 0; padding: 0 0 8px; border: 2px solid transparent; border-radius: 14px; font-size: 12px; overflow: hidden; }
 #spec-panel [aria-label='Character type'] img { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; margin-bottom: 6px; }
-@media (max-width: 860px) { #spec-panel [aria-label='Character type'] { gap: 5px; } #spec-panel [aria-label='Character type'] button { font-size: 11px; letter-spacing: -0.02em; } }
+@media (max-width: 1120px) { #spec-panel [aria-label='Character type'] { gap: 5px; } #spec-panel [aria-label='Character type'] button { font-size: 11px; letter-spacing: -0.02em; } }
 @media (max-width: 560px), (max-width: 760px) and (orientation: portrait) { body:has(#welcome:not([hidden])) #view-tools { visibility: hidden; } }
 /* ---- the character's rows ---- */
 #spec-controls, #fine-tune-rows { display: flex; flex-direction: column; gap: 10px; }

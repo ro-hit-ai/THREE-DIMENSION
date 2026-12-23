@@ -115,13 +115,14 @@ export function buildFemaleRig({ model, textures, faceModel = null, faceMap = nu
   if (textures) {
     body.material = bodyMaterial({ map: textures.body, mask: textures.mask, tone, dress });
     hair.material = hairMaterial(textures.hair, looseHair);
+    body.userData.skinMask = textures.mask; // living/touch.js: where the arms are bare
   }
   const face = createFemaleFace({ head, hair, model, textures, renderer, faceModel, faceMap, shipped: HEAD_SKIN, hairGain: headHair, roughness: 0.6 }), { eyes } = face;
 
   // ---- hair: her own (tied back), or long hair or a bob built in code (hairStyles.js, in the man's measures) ----
   const ownTail = herTail(head), headIndex = { all: head.geometry.index, bare: dropTriangles(head.geometry.index, (i) => ownTail[i]) }; // under built hair her own ponytail goes
   const lashesOnly = hair.geometry.attributes.uv ? dropTriangles(hair.geometry.index, (i) => !isLash(hair.geometry.attributes.uv, i)) : hair.geometry.index, looseIndex = hair.geometry.index;
-  const headPlace = fit.inMan(head), headBone = model.getObjectByName('Bip01_Head'), onHead = fit.jointTo('Bip01_Head'), manSkeleton = fit.skeleton(body.skeleton);
+  const headPlace = head.userData.place = fit.inMan(head), headBone = model.getObjectByName('Bip01_Head'), onHead = fit.jointTo('Bip01_Head'), manSkeleton = fit.skeleton(body.skeleton);
   const under = underHair(head, headPlace, ownTail, fit.toHer('Bip01_Head', head.skeleton)); // her tied-back hair stands off her scalp: under built hair it lies down
   // her head in his measures, for the short hair on the scalp (hairFuzz.js): his hairline, her skin
   const scalp = new THREE.BufferGeometry();

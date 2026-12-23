@@ -45,6 +45,7 @@ export function studioEnvironment(renderer) {
   return env;
 }
 
+/** Returns { key, rims }: the lamp in front and the two behind, for the light that follows the mood (living/light.js). */
 export function addStudioLights(scene) {
   scene.add(new THREE.HemisphereLight(0xffffff, 0xc4bfb9, 0.2));
   const key = new THREE.DirectionalLight(0xfff7f0, 2.0);
@@ -57,8 +58,10 @@ export function addStudioLights(scene) {
   Object.assign(key.shadow.camera, { left: -1.6, right: 1.6, top: 2, bottom: -2, near: 0.5, far: 14 }); // just the avatar: finer shadows on the face
   scene.add(key, key.target);
   key.target.position.set(0, 1, 0);
-  for (const [colour, power, at] of [[0xe8eeff, 0.28, [-3, 2, 1.5]], [0xf2f6ff, 1.0, [-2.2, 3, -3.5]], [0xffffff, 0.6, [2.8, 2.6, -3]]]) {
+  const [, ...rims] = [[0xe8eeff, 0.28, [-3, 2, 1.5]], [0xf2f6ff, 1.0, [-2.2, 3, -3.5]], [0xffffff, 0.6, [2.8, 2.6, -3]]].map(([colour, power, at]) => {
     const l = new THREE.DirectionalLight(colour, power);
     l.position.set(...at); scene.add(l);
-  }
+    return l;
+  });
+  return { key, rims };
 }
