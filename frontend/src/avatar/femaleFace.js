@@ -151,7 +151,7 @@ export function createFemaleFace({ head, hair, model, textures, renderer, faceMo
   }
   function wear(opts) {
     const placed = placeLips(opts.lips, photo.landmarks);
-    const landmarks = { ...refineEyesIn(photo.texture.image, photo.landmarks), ...(placed && { mouth_right: placed.right, mouth_left: placed.left }) };
+    const landmarks = { ...refineEyesIn(photo.texture.image, photo.landmarks, opts.features), ...(placed && { mouth_right: placed.right, mouth_left: placed.left }) };
     const points = faceShape(landmarks, HER_POINTS), apart = Math.hypot(landmarks.left_eye[0] - landmarks.right_eye[0], landmarks.left_eye[1] - landmarks.right_eye[1]);
     const lift = landmarks.iris && eyes.eyeRadius.value ? apart * irisLift(landmarks.iris * (1 + EYE_MAGNIFY), (eyes.eyeRadius.value * K) / EYES_BETWEEN) : 0;
     const aimed = { ...landmarks, right_eye: [landmarks.right_eye[0], landmarks.right_eye[1] + lift], left_eye: [landmarks.left_eye[0], landmarks.left_eye[1] + lift] };
