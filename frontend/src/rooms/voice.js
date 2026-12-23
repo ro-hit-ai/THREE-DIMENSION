@@ -7,12 +7,12 @@ import { levelToMouth, rmsOf } from './timeline.js';
 import { recordAudio, recordStream } from '../record/hooks.js';
 
 export function createRoomVoice() {
-  let micStream = null, micTrack = null, micAnalyser = null, micOpen = 0, unrecordMic = () => {};
+  let micStream = null, micTrack = null, micAnalyser = null, micOpen = 0;
   let speechTrack = null, speechDelay = 0, onTrack = () => {};
   let remoteEl = null, remoteAnalyser = null, ctx = null;
   const out = estimateOutputDelay() ?? 0.02;
   const buf = new Float32Array(1024);
-  let voices = null;
+  let voices = null, unrecordMic = () => {}; // unrecordMic: takes the microphone out of a video being recorded
 
   const audioCtx = () => (ctx ??= new AudioContext());
   const current = () => speechTrack ?? micTrack ?? null;
