@@ -81,9 +81,9 @@ export function setSink(next) {
 }
 /** { start({seconds}), stop() } from the record panel. */
 export function setControl(next) { control = next ?? null; }
-/** The last finished recording: { seconds, placed: [{ kind, start, seconds }] } (where each sound went; for checks). */
+/** The last finished recording: { seconds, first, placed: [{ kind, start, seconds }] } (where each sound went in the file, and how late its first picture came; for checks). */
 export const lastRecording = () => last;
-export function setLastRecording(r) { last = r ? { seconds: r.seconds, placed: r.placed ?? [] } : null; }
+export function setLastRecording(r) { last = r ? { seconds: r.seconds, placed: r.placed ?? [], first: r.first ?? 0 } : null; }
 /** What is playing now (for checks). */
 export const playingNow = () => [...playing.values()];
 /** Back to nothing (tests). */

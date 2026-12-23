@@ -66,7 +66,8 @@ async function soundConfig() {
   throw new Error('this browser cannot write AAC or Opus sound (use Chrome or Edge)');
 }
 
-async function encodeSound(pieces, seconds) {
+/** from: the moment of the recording at which the file begins (its first picture), so sound and pictures stay together. */
+async function encodeSound(pieces, seconds, from = 0) {
   const config = await soundConfig(), opus = config.codec === 'opus';
   const samples = []; let description = null, failed = null, frame = 1024;
   const enc = new AudioEncoder({
@@ -78,9 +79,9 @@ async function encodeSound(pieces, seconds) {
     error: (e) => { failed = e; },
   });
   enc.configure(config);
-  const total = Math.ceil(seconds * RATE);
+  const total = Math.ceil((seconds - from) * RATE), skip = Math.round(from * RATE);
   for (let at = 0; at < total && !failed; at += RATE) {
-    const data = limit(mix(pieces, at, Math.min(RATE, total - at))); // two voices at once can add up to more than full loudness
+    const data = limit(mix(pieces, skip + at, Math.min(RATE, total - at))); // two voices at once can add up to more than full loudness
     const d = new AudioData({ format: 'f32-planar', sampleRate: RATE, numberOfFrames: data.length, numberOfChannels: 1, timestamp: Math.round((at / RATE) * 1e6), data });
     enc.encode(d); d.close();
     if (enc.encodeQueueSize > 8) await new Promise((r) => setTimeout(r, 5));
@@ -198,9 +199,11 @@ export async function startRecording({ stage, format }) {
       } finally { live?.close(); }
       const codes = { bt709: 1, bt470bg: 5, smpte170m: 6, 'iec61966-2-1': 13, rgb: 0 };
       const c = color && { primaries: codes[color.primaries] ?? 1, transfer: codes[color.transfer] ?? 1, matrix: codes[color.matrix] ?? 1, full: !!color.fullRange };
-      const parts = writeMp4({ ...format, config: description, samples, end, color: c }, await encodeSound(pieces, end));
-      const placed = pieces.map((p) => ({ kind: p.kind ?? 'file', start: +p.start.toFixed(3), seconds: +(Math.min(p.samples.length / RATE, (p.to ?? Infinity) - p.start)).toFixed(3) }));
-      return { blob: new Blob(parts, { type: 'video/mp4' }), seconds: end, missed, leftOut, placed };
+      // the file begins with its first picture, which a slow computer draws a little after Record was pressed: the sound begins there too
+      const first = samples[0].time;
+      const parts = writeMp4({ ...format, config: description, samples, end, color: c }, await encodeSound(pieces, end, first));
+      const placed = pieces.map((p) => ({ kind: p.kind ?? 'file', start: +(p.start - samples[0].time).toFixed(3), seconds: +(Math.min(p.samples.length / RATE, (p.to ?? Infinity) - p.start)).toFixed(3) }));
+      return { blob: new Blob(parts, { type: 'video/mp4' }), seconds: end - first, missed, leftOut, placed, first };
     },
   };
 }

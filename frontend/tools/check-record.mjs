@@ -116,13 +116,13 @@ const r = await page.evaluate(async () => {
   let peak = 0; for (const v of s) peak = Math.max(peak, Math.abs(v));
   return { head, codec, width: video.videoWidth, height: video.videoHeight, duration: video.duration, soundSeconds: sound.duration, spread: hi - lo, peak,
     tones: { before: span(1700), file: span(500), stream: span(1000) }, pressedFor: (t.heard.at(-1).at - t.heard[0].at) / 1000, heard: t.heard.map((h) => h.on), gap: (t.times.stream - t.times.file) / 1000, mb: bytes.byteLength / 1e6,
-    share: !!document.getElementById('record-share'), placed: t.hooks.lastRecording()?.placed, playing: t.hooks.playingNow().map((x) => x.label) };
+    share: !!document.getElementById('record-share'), placed: t.hooks.lastRecording()?.placed, firstPicture: t.hooks.lastRecording()?.first, playing: t.hooks.playingNow().map((x) => x.label) };
 });
 console.log(JSON.stringify(r, null, 1));
 check('it is an MP4 file', r.head.startsWith('ftyp'), `${r.head}, sound ${r.codec}`);
 check('1280 x 720 pictures', r.width === 1280 && r.height === 720, `${r.width} x ${r.height}`);
 check('features hear the start and the end of the recording, once each', r.heard.join() === 'true,false', r.heard.join());
-check('as long as the recording', Math.abs(r.duration - r.pressedFor) < 0.25, `${r.duration.toFixed(2)} s in the file, ${r.pressedFor.toFixed(2)} s from start to end`);
+check('as long as the recording, from its first picture', Math.abs(r.duration - (r.pressedFor - r.firstPicture)) < 0.25, `${r.duration.toFixed(2)} s in the file, ${r.pressedFor.toFixed(2)} s from start to end, first picture after ${r.firstPicture.toFixed(2)} s`);
 const live = r.placed?.find((p) => p.kind === 'stream');
 if (live) console.log(`sound clock in this browser: ${(live.seconds / (r.duration - live.start)).toFixed(2)} x real time (1.00 with a real sound card; headless Chrome without one can run fast)`);
 check('a picture from the middle shows the stage (not one colour)', r.spread > 20, `brightness ${r.spread.toFixed(0)} apart`);
