@@ -112,3 +112,12 @@ test('the browser keeps the chosen figure for the next photo', async () => {
   keepFigure(storage, { figure: 'nonsense' });
   assert.deepEqual(keptFigure(storage), { figure: 'female' });
 });
+
+test('long hair leaves the eyes, nose and cheeks free', async () => {
+  const { buildHair, setPhotoStyle } = await import('../src/avatar/hairStyles.js');
+  const hair = { line: [1.02, 0.98, 0.9, 0.74], top: 1.84, soft: 0.07, light: 14, color: [22, 5, 8], volume: 1.12, side: 1.26, outline: [1.32, 1.36, 1.3, 1.26, 1.3, 1.36, 1.32] };
+  const over = (h) => { const p = h.positions; let n = 0; for (let i = 0; i < p.length; i += 3) if (Math.abs(p[i]) < 0.06 && p[i + 1] > 1.61 && p[i + 1] < 1.71 && p[i + 2] > 0.07) n++; return n; };
+  for (const s of ['long', 'longwavy']) assert.equal(over(buildHair(s, { figure: 'female' })), 0, s);
+  for (const low of [1.05, 1.58]) { setPhotoStyle({ ...hair, low }, { figure: 'female' }); assert.equal(over(buildHair('photo', { figure: 'female' })), 0, `photo hair to ${low}`); }
+  setPhotoStyle(null);
+});

@@ -409,7 +409,8 @@ function strand(style, d, rand, figure = 'male') {
   const start = cfg.start ?? 1.004;
   let p = [c[0] + d[0] * r[0] * start, c[1] + d[1] * r[1] * start, c[2] + d[2] * r[2] * start];
   const side = (d[0] === 0 ? (rand() < 0.5 ? -1 : 1) : Math.sign(d[0])) * (rand() < 0.12 ? -1 : 1); // the part: front strands fall to either side
-  const behind = cfg.free ? 0 : smooth(-0.1, 0.55, -d[2]), way = cfg.comb(t, d, side); // on the back of the head hair falls down along it, whichever way the top is combed
+  const aside = Math.abs(d[0]) > 0.02 ? Math.sign(d[0]) : side; // long hair goes round the face on its own side: never across the eyes
+  const behind = cfg.free ? 0 : smooth(-0.1, 0.55, -d[2]), way = cfg.comb(t, d, hang ? aside : side); // on the back of the head hair falls down along it, whichever way the top is combed
   const comb = norm([way[0] * (1 - 0.6 * behind), way[1] * (1 - behind) - 0.9 * behind, way[2] * (1 - behind)]);
   const lift = cfg.lift * (1 - 0.7 * behind);
   let dir = norm(comb.map((v, i) => v * (1 - lift) + normal[i] * lift));
@@ -422,7 +423,7 @@ function strand(style, d, rand, figure = 'male') {
     if ((!cfg.skull || cfg.aside) && p[2] > 0.03 && p[1] < 1.745 && Math.abs(p[0]) < 0.08) dir = norm(cfg.aside ? [side * 0.8, 0.6, -0.75] : [side * 0.9, 0.05, -0.35]);
     // long hair never falls over the face: from the forehead it goes round to the temple first, and only falls beside the face
     const overFace = hang && p[2] > 0.02 && Math.abs(p[0]) < 0.09 && p[1] < 1.78 && p[1] > 1.56;
-    if (overFace) dir = norm([side, -0.15, -0.1 - 0.3 * smooth(0.05, 0.09, Math.abs(p[0]))]);
+    if (overFace) dir = norm([aside, -0.15, -0.1 - 0.3 * smooth(0.05, 0.09, Math.abs(p[0]))]);
     const wave = Math.sin(phase + ((i * h) / cfg.waveLength) * 6.283) * cfg.wave * (overFace ? 0.3 : 1);
     dir = norm([dir[0] + across[0] * wave * 4, dir[1] - (overFace ? 0.2 : 1) * cfg.gravity + across[1] * wave * 4, dir[2] + across[2] * wave * 4]);
     p = [p[0] + dir[0] * h, p[1] + dir[1] * h, p[2] + dir[2] * h];
