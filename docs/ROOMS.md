@@ -38,10 +38,16 @@ stored there or on the room server.
 
 ## Microphone and echo
 
-- **Two windows on one computer** (to try it alone): the windows find each other (`near.js`, a BroadcastChannel inside the browser) and do not
-  play each other's voices, because the microphone would hear itself from the loudspeakers over and over. Only one of them can have the
-  microphone on; the last one to turn it on gets it. The panel says so. Two different browsers, or a private window, do not find
-  each other: use headphones there.
+- **Two windows on one computer** (to try it alone) do not play each other's voices, because you would hear yourself a moment late, and the
+  microphone would hear it again. Windows of one browser find each other (`near.js`, a BroadcastChannel), and only one of them can have the
+  microphone on. A private window or another browser is found by the room server: a browser that came from this computer itself (the
+  loopback address, asked for by a local name) is marked `here` for the others that did too.
+- **Another device in the same room as you** (a phone on the table) still hears you and sends your voice back. Use headphones and keep the
+  microphone on in one device only.
+- **Background sounds**: the microphone goes through a gate (`public/audio/voice-gate.js`, on the browser's sound thread) that only opens for a
+  sound clearly over the background and longer than a click. It learns the background from the last seconds and sends the sound 60 ms late,
+  so beginnings of words are kept. Between words it leaves 2 % of the sound. While you speak, the background is heard with you; other
+  voices near the microphone (a television) open it too. A browser without AudioWorklet sends the microphone as it is.
 - **The wrong microphone**: once the microphone was allowed, the panel lists the microphones to choose from. A continuous stutter that starts with
   the microphone, even alone, can mean the computer's usual "microphone" is its own sound output (seen with Bluetooth earbuds on Linux):
   choose the real one, here or in the sound settings.
