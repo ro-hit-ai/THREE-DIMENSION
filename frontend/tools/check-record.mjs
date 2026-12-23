@@ -38,7 +38,8 @@ await page.evaluate(async () => {
     return URL.createObjectURL(new Blob([b.buffer], { type: 'audio/wav' }));
   };
   const hooks = await import('/src/record/hooks.js');
-  const t = (window.recordCheck = { hooks, times: {} });
+  const t = (window.recordCheck = { hooks, times: {}, heard: [] });
+  hooks.onRecording((on) => t.heard.push({ on, at: performance.now() })); // when the recording really begins and ends
   t.before = new Audio(wav(1700, 40)); // playing before Record is pressed (long enough to last past the encoder's start)
   await t.before.play();
   hooks.recordAudio(t.before, { label: 'before' });
@@ -114,13 +115,16 @@ const r = await page.evaluate(async () => {
   };
   let peak = 0; for (const v of s) peak = Math.max(peak, Math.abs(v));
   return { head, codec, width: video.videoWidth, height: video.videoHeight, duration: video.duration, soundSeconds: sound.duration, spread: hi - lo, peak,
-    tones: { before: span(1700), file: span(500), stream: span(1000) }, pressedFor: (t.stopped - t.pressed) / 1000, gap: (t.times.stream - t.times.file) / 1000, mb: bytes.byteLength / 1e6,
+    tones: { before: span(1700), file: span(500), stream: span(1000) }, pressedFor: (t.heard.at(-1).at - t.heard[0].at) / 1000, heard: t.heard.map((h) => h.on), gap: (t.times.stream - t.times.file) / 1000, mb: bytes.byteLength / 1e6,
     share: !!document.getElementById('record-share'), placed: t.hooks.lastRecording()?.placed, playing: t.hooks.playingNow().map((x) => x.label) };
 });
 console.log(JSON.stringify(r, null, 1));
 check('it is an MP4 file', r.head.startsWith('ftyp'), `${r.head}, sound ${r.codec}`);
 check('1280 x 720 pictures', r.width === 1280 && r.height === 720, `${r.width} x ${r.height}`);
-check('about as long as the recording', Math.abs(r.duration - r.pressedFor) < 0.6, `${r.duration.toFixed(2)} s in the file, ${r.pressedFor.toFixed(2)} s between the presses`);
+check('features hear the start and the end of the recording, once each', r.heard.join() === 'true,false', r.heard.join());
+check('as long as the recording', Math.abs(r.duration - r.pressedFor) < 0.25, `${r.duration.toFixed(2)} s in the file, ${r.pressedFor.toFixed(2)} s from start to end`);
+const live = r.placed?.find((p) => p.kind === 'stream');
+if (live) console.log(`sound clock in this browser: ${(live.seconds / (r.duration - live.start)).toFixed(2)} x real time (1.00 with a real sound card; headless Chrome without one can run fast)`);
 check('a picture from the middle shows the stage (not one colour)', r.spread > 20, `brightness ${r.spread.toFixed(0)} apart`);
 check('the sound that was already playing is in from the start', r.tones.before.first !== null && r.tones.before.first < 0.1 && r.tones.before.last > r.duration - 0.3, JSON.stringify(r.tones.before));
 check('the sound file started during the recording is in, for about its length', r.tones.file.first !== null && Math.abs(r.tones.file.last - r.tones.file.first - 0.5) < 0.08, JSON.stringify(r.tones.file));
