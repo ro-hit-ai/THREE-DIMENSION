@@ -1,19 +1,25 @@
-// Live rooms: sound. What goes out on the voice line is the avatar's speech (the Speak button's audio, taken from its audio element) while
-// it plays, else the microphone when the person turned it on, else silence. Their voice is played here from the line. When there is no
-// direct line, their speech is said here by our own speech voices (from its text) and our lip sync moves their avatar.
+// Live rooms: sound. What goes out on the voice lines (one to each person) is the avatar's speech (the Speak button's audio, taken from its
+// audio element) while it plays, else the microphone when the person turned it on, else silence. Each other person's voice is played here
+// from their line, from the side of the picture their avatar stands on (a stereo panner; off in the panel, or while the browser has not
+// let sound start yet: then straight from an audio element, in the middle). When there is no direct line, their speech is said here by our
+// own speech voices (from its text) and our lip sync moves their avatar.
 import { createSpeech, deleteSpeech, getVoices } from '../api.js';
 import { audioElementClock, createLipSync, estimateOutputDelay } from '../speech/sync.js';
 import { levelToMouth, rmsOf } from './timeline.js';
 
-export function createRoomVoice() {
+export function createRoomVoice({ spatial = true } = {}) {
   let micStream = null, micTrack = null, micAnalyser = null, micOpen = 0;
   let speechTrack = null, speechDelay = 0, onTrack = () => {};
-  let remoteEl = null, remoteAnalyser = null, ctx = null;
+  let ctx = null, placeVoices = spatial;
+  const heard = new Map(); // id -> { el, stream, source, analyser, panner, pan }
   const out = estimateOutputDelay() ?? 0.02;
   const buf = new Float32Array(1024);
   let voices = null;
 
-  const audioCtx = () => (ctx ??= new AudioContext());
+  const audioCtx = () => {
+    if (!ctx) { ctx = new AudioContext(); ctx.onstatechange = () => { for (const h of heard.values()) route(h); }; }
+    return ctx;
+  };
   const current = () => speechTrack ?? micTrack ?? null;
   const changed = () => onTrack(current());
   function analyse(stream) {
@@ -23,6 +29,19 @@ export function createRoomVoice() {
     c.resume?.();
     return node;
   }
+  /** Through the panner while placing voices and sound may play; else the audio element plays it, in the middle. */
+  function route(h) {
+    const placed = placeVoices && !!h.panner && ctx?.state === 'running';
+    try { if (placed) h.panner.connect(ctx.destination); else h.panner?.disconnect(); } catch { /* not connected */ }
+    h.el.muted = placed; // Chrome only lets a call's sound into Web Audio while an element plays it too: muted then, so it is heard once
+  }
+  function forget(id) {
+    const h = heard.get(id);
+    if (!h) return;
+    try { h.source?.disconnect(); h.panner?.disconnect(); } catch { /* */ }
+    h.el.srcObject = null; h.el.remove();
+    heard.delete(id);
+  }
 
   return {
     current,
@@ -30,6 +49,11 @@ export function createRoomVoice() {
     /** How far behind the sound sent the avatar's lips are (the speech panel holds the lips back for our own speakers). */
     lipDelay: () => (speechTrack ? speechDelay : 0),
     outputDelay: () => out,
+    /** On the press of a button (Start, Join): browsers only start sound after the person did something on the page. */
+    unlock() { try { audioCtx().resume?.(); } catch { /* no Web Audio */ } },
+    /** Each voice from the side its avatar stands on (true), or all in the middle. */
+    setSpatial(on) { placeVoices = !!on; for (const h of heard.values()) route(h); },
+    get spatial() { return placeVoices; },
     /** The microphone on or off. Throws when the browser or the person refuses it. */
     async setMic(on) {
       if (!on) { micStream?.getTracks().forEach((t) => t.stop()); micStream = micTrack = micAnalyser = null; micOpen = 0; changed(); return; }
@@ -46,7 +70,7 @@ export function createRoomVoice() {
       micAnalyser.getFloatTimeDomainData(buf);
       return (micOpen = levelToMouth(rmsOf(buf), micOpen, dt));
     },
-    /** The Speak button began a speech: its sound goes on the line while it plays. */
+    /** The Speak button began a speech: its sound goes on the lines while it plays. */
     fromSpeech(audio, delaySeconds = 0) {
       const capture = audio.captureStream?.bind(audio) ?? audio.mozCaptureStream?.bind(audio);
       if (!capture) return;
@@ -59,20 +83,45 @@ export function createRoomVoice() {
       const end = () => { if (speechTrack && !stream.getAudioTracks().includes(speechTrack)) return; speechTrack = null; changed(); };
       for (const ev of ['ended', 'pause', 'emptied', 'error']) audio.addEventListener(ev, end, { once: true });
     },
-    /** Their voice from the line (null: none any more). */
-    playRemote(stream) {
-      if (!stream) { if (remoteEl) { remoteEl.srcObject = null; remoteEl.remove(); remoteEl = null; } remoteAnalyser = null; return; }
-      if (!remoteEl) { remoteEl = document.createElement('audio'); remoteEl.autoplay = true; remoteEl.hidden = true; document.body.appendChild(remoteEl); }
-      if (remoteEl.srcObject === stream) return;
-      remoteEl.srcObject = stream; // Chrome only lets a call's sound into Web Audio while an element plays it too
-      remoteEl.play?.().catch(() => {});
-      try { remoteAnalyser = analyse(stream); } catch { remoteAnalyser = null; }
+    /** Someone's voice from their line (null: none any more). */
+    playRemote(id, stream) {
+      if (!stream) { forget(id); return; }
+      let h = heard.get(id);
+      if (h?.stream === stream) return;
+      forget(id);
+      const el = document.createElement('audio');
+      el.autoplay = true; el.hidden = true; el.dataset.from = String(id);
+      document.body.appendChild(el);
+      el.srcObject = stream;
+      el.play?.().catch(() => {});
+      h = { el, stream, source: null, analyser: null, panner: null, pan: 0 };
+      try {
+        const c = audioCtx();
+        h.source = c.createMediaStreamSource(stream);
+        h.analyser = c.createAnalyser(); h.analyser.fftSize = 1024;
+        h.source.connect(h.analyser);
+        if (c.createStereoPanner) { h.panner = c.createStereoPanner(); h.source.connect(h.panner); }
+        c.resume?.().catch?.(() => {});
+      } catch { h.source = h.analyser = h.panner = null; }
+      heard.set(id, h);
+      route(h);
     },
-    /** How loud their voice is here now (root mean square), for checks; 0 without one. */
-    remoteLevel() {
-      if (!remoteAnalyser) return 0;
-      remoteAnalyser.getFloatTimeDomainData(buf);
-      return rmsOf(buf);
+    /** -1 (left) .. 1 (right): where someone's voice comes from. */
+    place(id, pan) {
+      const h = heard.get(id);
+      if (!h || !h.panner || Math.abs(pan - h.pan) < 0.01) return;
+      h.pan = pan;
+      h.panner.pan.setTargetAtTime(pan, ctx.currentTime, 0.1);
+    },
+    /** How loud someone's voice (no id: the loudest one) is here now (root mean square), for checks; 0 without one. */
+    remoteLevel(id) {
+      let best = 0;
+      for (const [k, h] of heard) {
+        if ((id !== undefined && k !== id) || !h.analyser) continue;
+        h.analyser.getFloatTimeDomainData(buf);
+        best = Math.max(best, rmsOf(buf));
+      }
+      return best;
     },
     /** Their speech, said here by our voices: { tick(dt) -> lip frame | null when done, stop() }. */
     speak(text, gender) {
@@ -96,7 +145,10 @@ export function createRoomVoice() {
       };
     },
     /** For checks: the state of the sound parts. */
-    debug: () => ({ context: ctx?.state ?? null, mic: !!micStream, micTrack: micTrack?.readyState ?? null, speechTrack: speechTrack?.readyState ?? null, remote: !!remoteEl, remotePaused: remoteEl?.paused ?? null }),
-    close() { this.setMic(false); this.playRemote(null); speechTrack = null; ctx?.close?.(); ctx = null; },
+    debug: () => ({
+      context: ctx?.state ?? null, mic: !!micStream, micTrack: micTrack?.readyState ?? null, speechTrack: speechTrack?.readyState ?? null, spatial: placeVoices,
+      remote: [...heard].map(([id, h]) => ({ id, paused: h.el.paused, muted: h.el.muted, pan: h.panner ? Math.round(h.panner.pan.value * 100) / 100 : null })),
+    }),
+    close() { this.setMic(false); for (const id of [...heard.keys()]) forget(id); speechTrack = null; ctx?.close?.(); ctx = null; },
   };
 }

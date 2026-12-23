@@ -1,10 +1,11 @@
-// Live rooms: what the two pages say to each other (docs/ROOMS.md). Pure functions, no DOM: shared by the page and the tests.
+// Live rooms: what the pages in a room say to each other (docs/ROOMS.md). Pure functions, no DOM: shared by the page and the tests.
 //
-// Through the room server (backend/app/rooms.py) go the room itself (create, join, leave) and `relay` messages for the other page: first the
-// WebRTC handshake, and whenever there is no direct connection, everything else too. Over the direct connection (WebRTC data channels):
+// Through the room server (backend/app/rooms.py) go the room itself (create, join, leave) and `relay` messages for the other pages: first the
+// WebRTC handshakes (each to one person), and to anyone without a direct connection, everything else too. Over the direct connection (WebRTC data channels):
 //   frames (channel 'state', unreliable, 20 a second): { k: 'f', t, m: [open, width, shape, exact], s: speaking, d: lip delay, mi?: mirror state }
 //   events (channel 'events', reliable): { k: 'e', type, t, ... }: profile, photo parts, gesture, mood, chat, speech
-// Everything that arrives is checked here before the avatar sees it: the other page is someone else's.
+// Everything that arrives is checked here before the avatar sees it: the other pages are someone else's.
+import { cleanName } from './group.js';
 
 export const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 export const CODE_LEN = 6;
@@ -99,7 +100,7 @@ export function checkEvent(e) {
       if (!p || typeof p !== 'object' || !BODY_KINDS.includes(p.kind)) return null;
       const photo = p.photo && typeof p.photo.id === 'string' && /^[\w-]{1,64}$/.test(p.photo.id) && p.photo.options && typeof p.photo.options === 'object'
         ? { id: p.photo.id, options: p.photo.options } : null;
-      return { type: 'profile', profile: { kind: p.kind, spec: obj(p.spec), look: obj(p.look), hair: obj(p.hair, null), photo } };
+      return { type: 'profile', profile: { kind: p.kind, name: cleanName(p.name), spec: obj(p.spec), look: obj(p.look), hair: obj(p.hair, null), photo } };
     }
     case 'photo-part':
       return typeof e.id === 'string' && /^[\w-]{1,64}$/.test(e.id) && Number.isInteger(e.i) && Number.isInteger(e.n) && e.n > 0 && e.n <= 200 && e.i >= 0 && e.i < e.n && typeof e.data === 'string' && e.data.length <= PART && /^[A-Za-z0-9+/=]*$/.test(e.data)

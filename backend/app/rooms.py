@@ -1,15 +1,16 @@
-"""Live rooms: two Avatar Studio pages meet in a room and see each other's avatar (docs/ROOMS.md).
+"""Live rooms: Avatar Studio pages meet in a room and see each other's avatars (docs/ROOMS.md). Two people, or a group of up to six.
 
-The server only introduces the two browsers to each other and passes messages between them. Once the browsers have found each other
-they talk directly (WebRTC: the avatar's moves, face and voice), and only fall back to sending the moves and the chat through here when
-they cannot. Nothing is stored: a room lives as long as someone is in it.
+The server only introduces the browsers to each other and passes messages between them. Once the browsers have found each other they
+talk directly, each to each (WebRTC: the avatar's moves, face and voice), and only fall back to sending the moves and the chat through
+here when they cannot. Nothing is stored: a room lives as long as someone is in it.
 
 The WebSocket side is written on the standard library (asyncio), because uvicorn as installed for this project has no WebSocket support
 (that needs an extra package, websockets or wsproto). So the room server listens on a port of its own (rooms_port, 8001), started together
 with the backend (main.py), or on its own: python -m app.rooms --port 8001.
 
 Protocol (JSON text messages):
-  browser -> server  {"type": "create"} | {"type": "join", "room": "K7P2QX"} | {"type": "leave"} | {"type": "relay", "data": ...} | {"type": "ping"}
+  browser -> server  {"type": "create"} | {"type": "join", "room": "K7P2QX"} | {"type": "leave"} | {"type": "ping"}
+                     {"type": "relay", "data": ..., "to"?: "p3" | ["p3", "p5"]}: to everyone else in the room, or only to those named
   server -> browser  {"type": "joined", "room", "you", "peers": [...]} | {"type": "peer-joined", "id"} | {"type": "peer-left", "id"}
                      {"type": "relay", "from", "data"} | {"type": "left"} | {"type": "pong"} | {"type": "error", "code", "message"}
   GET /rooms/info    {"rooms": true, "port", "capacity", "open_to_network", "addresses": [...]}: where others on the network can join
@@ -36,7 +37,9 @@ log = logging.getLogger("avatar.rooms")
 CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # no I, L, O, 0, 1: a code read out loud or copied by hand is not misread
 CODE_LEN = 6
 CODE_RE = re.compile(f"^[{CODE_ALPHABET}]{{{CODE_LEN}}}$")
-CAPACITY = 2  # avatar to avatar
+CAPACITY = 6  # people in one room. Every browser holds a direct line to every other one (a full mesh, docs/ROOMS.md), so each
+# sends its voice once per person; six is where an ordinary laptop's upload and drawing six bodies still keep up
+MAX_CAPACITY = 8  # the most rooms_capacity may be set to
 MAX_MESSAGE = 64 * 1024  # bytes of one message; the browsers cut larger things (a photo face) into parts
 RATE = 40.0  # messages a second one browser may send on average ...
 BURST = 120  # ... and at most in one go (the first offer and its network addresses come together)
@@ -109,7 +112,11 @@ class Hub:
         code = self.where.get(cid)
         if code is None:
             return [(cid, error("not_in_room", "Join a room first."))]
-        others = [p for p in self.rooms[code] if p != cid and (to is None or p == to)]
+        if isinstance(to, str):
+            to = [to]
+        if to is not None and (not isinstance(to, list) or len(to) > MAX_CAPACITY or not all(isinstance(t, str) for t in to)):
+            return [(cid, error("bad_message", "relay 'to' is one id or a list of ids."))]
+        others = [p for p in self.rooms[code] if p != cid and (to is None or p in to)]
         return [(p, {"type": "relay", "from": cid, "data": data}) for p in others]
 
     def handle(self, cid: str, msg: object) -> list[tuple[str, dict]]:
@@ -383,19 +390,27 @@ class RoomServer:
         return server
 
 
-async def start_room_server(host: str, port: int) -> asyncio.Server:
-    return await RoomServer(host=host, port=port).start()
+def clamp_capacity(n: object) -> int:
+    try:
+        return max(2, min(MAX_CAPACITY, int(n)))
+    except (TypeError, ValueError):
+        return CAPACITY
+
+
+async def start_room_server(host: str, port: int, capacity: int = CAPACITY) -> asyncio.Server:
+    return await RoomServer(Hub(capacity=clamp_capacity(capacity)), host=host, port=port).start()
 
 
 def main() -> None:
     p = argparse.ArgumentParser(description="Avatar Studio room server (docs/ROOMS.md)")
     p.add_argument("--host", default="127.0.0.1", help="0.0.0.0 lets other computers on the network join")
     p.add_argument("--port", type=int, default=8001)
+    p.add_argument("--capacity", type=int, default=CAPACITY, help=f"people in one room, 2 to {MAX_CAPACITY}")
     a = p.parse_args()
     logging.basicConfig(level=logging.INFO)
 
     async def run():
-        server = await start_room_server(a.host, a.port)
+        server = await start_room_server(a.host, a.port, a.capacity)
         async with server:
             await server.serve_forever()
 
