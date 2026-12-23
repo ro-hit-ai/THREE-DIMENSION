@@ -1,7 +1,7 @@
 # Recording to video (M4)
 
 Everything happens in the browser, with Chrome's or Edge's own encoders. No download, no service, and nothing is sent anywhere: the video stays in the page until you save it.
-The file is an MP4 (H.264 picture, AAC sound), 30 pictures a second.
+The file is an MP4 (H.264 picture, AAC sound), 30 pictures a second. Where the browser has no AAC encoder (Chrome on Linux) the sound is Opus, in the same MP4; Chrome, Edge, Firefox and VLC play it, some older players may not. Chrome and Edge on Windows have AAC, so nothing changes there.
 
 ## Using it
 
@@ -31,7 +31,7 @@ Where it cannot, save the file and share it from the folder.
 
 **Frame by frame.** Each picture is given its time (n / 30 s), the mouth and body are moved to that time, and the next picture waits for the encoder. A slow computer takes longer but drops nothing. The voice file is put in at its known place, so the "Lip timing" slider, which makes up for a late loudspeaker, plays no part.
 
-**Live.** Pictures get the time at which they were drawn, and are skipped when the encoder is behind. While the voice plays, every frame notes where the voice file is; the middle of those readings is where the voice is put. If many pictures were skipped, or the tab was in the background, the result box says so.
+**Live.** Pictures get the time at which they were drawn, and are skipped when the encoder is behind. The file begins with the first picture, and the sound begins there too (a slow computer draws it a moment after Record is pressed). While the voice plays, every frame notes where the voice file is; the middle of those readings is where the voice is put. If many pictures were skipped, or the tab was in the background, the result box says so.
 
 **Why not the simpler MediaRecorder?** It was tried first: its MP4 encoder froze the picture for 2 to 5 seconds near the start.
 
