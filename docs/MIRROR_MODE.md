@@ -30,9 +30,10 @@ anything from elsewhere. The browser asks for the camera the first time; that pe
   between the person's own open and shut scores (the tracker rarely says 1 for a shut eye), smiles and the jaw lose the person's resting
   value, and a One Euro filter takes the jitter out without lag. The same numbers become the app's mouth signal (`open`, `widthFactor`) for
   faces whose mouth is drawn on the photo.
-- **On the avatar:** `avatar.setMirror(state)` in `src/avatar/index.js`: the head turn replaces the head's own small movements, the lids,
-  eyes and mouth replace the blinker, the gaze and the lip sync; `faceMorphs.js` takes each eye and each side of the mouth from it.
-  With a photo face, a smile from the webcam now moves the lips (the picture moves with them); the photo's own eyes close together.
+- **On the avatar:** `avatar.setMirror(state)` in `src/avatar/index.js`: the head turn replaces the head's own small movements, and the lids,
+  eyes and mouth replace the blinker, the gaze and the lip sync (the rig is handed `expression.mirror`). `applyMirror` in `faceMorphs.js`, one
+  line in each rig, takes each eye and each side of the mouth from it. With a photo face, a smile from the webcam moves the lips (the picture
+  moves with them); the photo's own drawn eyes close together, with whichever lid closes most.
 
 ## Checks
 
