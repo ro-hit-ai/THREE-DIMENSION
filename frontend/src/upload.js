@@ -2,7 +2,7 @@
 import { buildSpec, measureSide } from './api.js';
 import { boxToPercent, containRect, cropSquare, pointToPercent, checkView, precheckFile, errorMessage } from './photoview.js';
 
-export function initUploadPanel(root, { onSpec = () => {}, onDeleted = () => {}, onSide = () => {} } = {}) {
+export function initUploadPanel(root, { onSpec = () => {}, onDeleted = () => {}, onSide = () => {}, onBuild = () => {}, onBuildFailed = () => {} } = {}) {
   const $ = (sel) => root.querySelector(sel);
   const dropzone = $('#dropzone');
   const input = $('#photo-input');
@@ -192,6 +192,7 @@ export function initUploadPanel(root, { onSpec = () => {}, onDeleted = () => {},
     if (!avatarId) return;
     build.disabled = true;
     setStatus('Measuring the photo...');
+    onBuild({ image: img, landmarks: lastFaces?.[0]?.landmarks, size: lastImage }); // the photo reveal (living/reveal.js)
     const r = await buildSpec(avatarId);
     build.disabled = false;
     if (r.ok) {
@@ -199,6 +200,7 @@ export function initUploadPanel(root, { onSpec = () => {}, onDeleted = () => {},
       onSpec({ id: avatarId, ...r.body });
       sideRow.hidden = false;
     } else {
+      onBuildFailed();
       setStatus(errorMessage(r.body, r.status), 'error');
     }
   }

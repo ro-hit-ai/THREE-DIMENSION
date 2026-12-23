@@ -285,17 +285,20 @@ function showPhotoSpec({ id, spec, notes = [], measurements = {} }) {
   castShare = s.colour_cast;
   editor.setCastAvailable(!!cast, measurements.cast_reason);
   editor.setSpec(s);
-  showKind(wanted === 'mannequin' ? 'male' : wanted);
+  const body = showKind(wanted === 'mannequin' ? 'male' : wanted);
+  living?.reveal.measured(measurements.face_mesh);
   editor.setNotes(notes);
   editor.setMeasurements(measurements);
   console.info('measured proportions', measurements);
   editor.showReset(true);
   editor.setStatus('Using the tones and proportions measured from your photo.', 'ok');
-  loadPhotoFace(id);
+  Promise.allSettled([body, loadPhotoFace(id)]).then(() => living?.reveal.ready());
 }
 
 initUploadPanel(document.getElementById('upload-panel'), {
   onSpec: showPhotoSpec,
+  onBuild: (photo) => living?.reveal.begin(photo),
+  onBuildFailed: () => living?.reveal.end(),
   onSide(id, profile) {
     if (id !== linkedAvatarId) return;
     sideProfile = profile;
@@ -303,6 +306,7 @@ initUploadPanel(document.getElementById('upload-panel'), {
   },
   onDeleted(id) {
     if (id !== linkedAvatarId) return;
+    living?.reveal.end();
     linkedAvatarId = null;
     clearPhotoTexture();
     measured = null;

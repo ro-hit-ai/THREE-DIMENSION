@@ -6,6 +6,7 @@ import { DANCES, createFilmCamera, sceneOf } from './camera.js';
 import { choicesOf } from './choices.js';
 import { createFan } from './fan.js';
 import { PART_NAMES } from './parts.js';
+import { createReveal } from './reveal.js';
 import { createTouch } from './touch.js';
 
 const SEEN = 'studioTouched', FILM = 'studioFilmCamera';
@@ -33,10 +34,12 @@ export function initLiving({ stage, container, getAvatar, editor, dressing, spea
   if (!kept(SEEN)) { hint = Object.assign(document.createElement('p'), { id: 'living-hint', textContent: 'Touch the hair, the face or the clothes to change them' }); layer.append(hint); }
 
   const touch = createTouch({
-    canvas: stage.renderer.domElement, camera: stage.camera, getAvatar, label, reducedMotion, allowed: () => !busy() && getAvatar().object3d.parent !== null,
+    canvas: stage.renderer.domElement, camera: stage.camera, getAvatar, label, reducedMotion, allowed: () => !busy() && !reveal.scene && getAvatar().object3d.parent !== null,
     onPick: pick, onDrag: () => film.release(), onAway: () => fan.close(),
   });
   const fan = createFan({ root: fanRoot, camera: stage.camera, reducedMotion, onClose: () => touch.hold(null), onAll(part) { fan.close(); opener.openAt(part); } });
+
+  const reveal = createReveal({ stage, root: layer, getAvatar, reducedMotion, allowed: () => !busy(), onStart: () => fan.close() });
 
   function pick(part) {
     const avatar = getAvatar();
@@ -52,10 +55,10 @@ export function initLiving({ stage, container, getAvatar, editor, dressing, spea
     fan.show(part, part === 'bottom' && dressing.getLook().bottom !== 'trousers' ? 'Skirt' : PART_NAMES[part], groups, { all: opener.canOpen(part) });
     touch.hold(part);
   }
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && fan.part && !e.defaultPrevented) { e.preventDefault(); fan.close(); } }, true);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && (fan.part || reveal.scene) && !e.defaultPrevented) { e.preventDefault(); reveal.end(); fan.close(); } }, true);
 
   return {
-    film, touch, fan,
+    film, touch, fan, reveal,
     /** The person pressed a view button: that view stays. */
     viewChosen() { film.release(); },
     /** Another body is on the stage. */
@@ -64,9 +67,9 @@ export function initLiving({ stage, container, getAvatar, editor, dressing, spea
     update(dt) {
       const avatar = getAvatar(), gesture = avatar.gesture ?? null, scale = avatar.viewScale ?? 1;
       if (busy() && fan.part) fan.close();
-      film.update(dt, sceneOf({ part: fan.part, section: dressing.section, gesture, speaking: speaking(), writing: writing() }), { scale });
+      film.update(dt, sceneOf({ part: reveal.scene ?? fan.part, section: dressing.section, gesture, speaking: speaking(), writing: writing() }), { scale });
       stage.camera.lookAt(stage.controls.target); stage.camera.updateMatrixWorld(); // the choices stand where the picture will show the part
-      touch.update(dt); fan.update(dt, scale);
+      reveal.update(dt); touch.update(dt); fan.update(dt, scale);
       light?.setMood(DANCES.has(gesture) ? 'stage' : writing() ? 'thinking' : avatar.mood ?? null); light?.update(dt);
     },
   };
