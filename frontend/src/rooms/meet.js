@@ -42,6 +42,7 @@ export function createMeet({ url, iceServers = [], getAvatar, describe, photoDat
   let theirProfile = null, theirPhoto = null, theirPhotoId = null, building = Promise.resolve();
   let lastFrameKey = '', lastFrameAt = -Infinity, theirMirror = false, theirSpeech = null;
   const clock = createClockSync(), frames = createFrameBuffer(), events = createEventQueue(), photos = createAssembler();
+  const counts = { framesIn: 0, framesOut: 0, applied: 0, lastOpenIn: 0, lastOpenOut: 0 }; // for checks
 
   // ---- the line to the other page: direct when it is up, else through the room server ----
   function post(obj, channel = 'events') {
@@ -126,6 +127,7 @@ export function createMeet({ url, iceServers = [], getAvatar, describe, photoDat
       if (!f) return;
       clock.observe(f.t, now());
       frames.push(f);
+      counts.framesIn++; counts.lastOpenIn = f.open;
       return;
     }
     const e = checkEvent(d);
@@ -201,7 +203,7 @@ export function createMeet({ url, iceServers = [], getAvatar, describe, photoDat
     const key = JSON.stringify({ ...f, t: 0 }), still = key === lastFrameKey && !s.speaking && !s.mirror && f.m[0] === 0;
     lastFrameKey = key;
     if (still && t - lastFrameAt < 0.5) return; // nothing moves: a frame now and then keeps the clocks matched
-    if (post(f, 'state')) lastFrameAt = t;
+    if (post(f, 'state')) { lastFrameAt = t; counts.framesOut++; counts.lastOpenOut = f.m[0]; }
   }
 
   function retap() {
@@ -262,7 +264,7 @@ export function createMeet({ url, iceServers = [], getAvatar, describe, photoDat
       if (off !== null) {
         const delay = view.link === 'direct' ? playoutDelay(lag ?? DEFAULT_LAG, frames.last?.lipDelay ?? 0) : DEFAULT_LAG;
         const t = now() - off - delay, s = frames.sample(t);
-        if (s && !theirSpeech) { a.setMouth(s); a.setSpeaking(s.speaking); }
+        if (s && !theirSpeech) { a.setMouth(s); a.setSpeaking(s.speaking); counts.applied++; }
         if (s?.mirror && !s.stale) { a.setMirror?.(s.mirror); theirMirror = true; } else if (theirMirror) { a.setMirror?.(null); theirMirror = false; }
         for (const e of events.due(t)) apply(e);
       }
@@ -273,6 +275,7 @@ export function createMeet({ url, iceServers = [], getAvatar, describe, photoDat
     get lag() { return lag; },
     /** WebRTC's statistics of the direct line, or null (for checks). */
     peerStats: () => peer?.stats() ?? Promise.resolve(null),
+    counts,
     close() { api.leave(); signal?.close(); signal = null; tapped?.untap(); tapped = tappedAvatar = null; },
   };
   voice.setOnTrack((track) => peer?.setAudioTrack(track));
