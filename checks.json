@@ -1,0 +1,217 @@
+[
+  {
+    "name": "a room is made and has a code",
+    "ok": true,
+    "detail": "G58HMM"
+  },
+  {
+    "name": "A: connected directly",
+    "ok": true,
+    "detail": "direct"
+  },
+  {
+    "name": "B: connected directly",
+    "ok": true,
+    "detail": "direct"
+  },
+  {
+    "name": "A sees the woman",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "B sees the man",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "A sees her photo face",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "B sees his photo face",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "a chat line arrives",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "A's wave plays on B's copy of him",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "B hears A's speech on the voice line",
+    "ok": true,
+    "detail": "loudest 0.1322"
+  },
+  {
+    "name": "B sees A's lips move with it",
+    "ok": true,
+    "detail": "widest 0.71"
+  },
+  {
+    "name": "the voice delay is read from WebRTC",
+    "ok": true,
+    "detail": "77 ms"
+  },
+  {
+    "name": "A hears B's microphone (Chrome's stand-in beeps)",
+    "ok": true,
+    "detail": "loudest 0.6162"
+  },
+  {
+    "name": "B's lips follow her microphone on A's screen",
+    "ok": true,
+    "detail": "widest 0.80"
+  },
+  {
+    "name": "B leaving takes her avatar off A's stage",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "a room is made and has a code",
+    "ok": true,
+    "detail": "294VWV"
+  },
+  {
+    "name": "C and D go through the room server",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "D sees C without a direct connection",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "chat through the room server",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "a gesture through the room server",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "a room is made and has a code",
+    "ok": true,
+    "detail": "NCQJ7X"
+  },
+  {
+    "name": "group 1: directly connected to both others",
+    "ok": true,
+    "detail": "[{\"id\":\"p6\",\"label\":\"Ben\",\"link\":\"direct\"},{\"id\":\"p7\",\"label\":\"Chitra\",\"link\":\"direct\"}]"
+  },
+  {
+    "name": "group 1: sees both other avatars",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "group 2: directly connected to both others",
+    "ok": true,
+    "detail": "[{\"id\":\"p5\",\"label\":\"Asha\",\"link\":\"direct\"},{\"id\":\"p7\",\"label\":\"Chitra\",\"link\":\"direct\"}]"
+  },
+  {
+    "name": "group 2: sees both other avatars",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "group 3: directly connected to both others",
+    "ok": true,
+    "detail": "[{\"id\":\"p5\",\"label\":\"Asha\",\"link\":\"direct\"},{\"id\":\"p6\",\"label\":\"Ben\",\"link\":\"direct\"}]"
+  },
+  {
+    "name": "group 3: sees both other avatars",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "names arrive",
+    "ok": true,
+    "detail": "[\"Ben\",\"Chitra\"]"
+  },
+  {
+    "name": "a chat line reaches everyone, with the name",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "a chat line reaches everyone, with the name",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Asha's wave plays on her avatar on each other page",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Asha's wave plays on her avatar on each other page",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "while Asha talks, the others see her as the one talking",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "on Ben's page, Chitra's avatar and his own turn their heads toward Asha",
+    "ok": true,
+    "detail": "{\"chitra\":{\"yaw\":-0.64,\"pitch\":0},\"own\":{\"yaw\":0.64}}"
+  },
+  {
+    "name": "group 2: hears Asha on her own voice line",
+    "ok": true,
+    "detail": "loudest 0.2622"
+  },
+  {
+    "name": "group 2: her lips move with it",
+    "ok": true,
+    "detail": "widest 0.80"
+  },
+  {
+    "name": "group 3: hears Asha on her own voice line",
+    "ok": true,
+    "detail": "loudest 0.2655"
+  },
+  {
+    "name": "group 3: her lips move with it",
+    "ok": true,
+    "detail": "widest 0.80"
+  },
+  {
+    "name": "Asha hears Chitra's microphone",
+    "ok": true,
+    "detail": "loudest 0.5545"
+  },
+  {
+    "name": "Chitra's voice comes from the right on Asha's page, where her avatar stands",
+    "ok": true,
+    "detail": "{\"id\":\"p7\",\"paused\":false,\"muted\":true,\"pan\":0.8}"
+  },
+  {
+    "name": "... and from the right on Ben's page too",
+    "ok": true,
+    "detail": "{\"id\":\"p7\",\"paused\":false,\"muted\":true,\"pan\":0.8}"
+  },
+  {
+    "name": "Ben leaving takes only his avatar off Asha's stage",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "nothing was asked of any computer outside this one",
+    "ok": true,
+    "detail": ""
+  }
+]
