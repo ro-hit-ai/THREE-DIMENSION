@@ -1,5 +1,6 @@
 # The page around the avatar
 
+One application: a top bar (name, state, Record), and under it the menu, the open panel, the avatar and the speech box, edge to edge.
 The avatar has its own area (`#stage`), and the menu, the open panel and the speech box stand beside it, never on top of it. (On a phone
 the round corners of a sheet lie on the edge of the picture.)
 

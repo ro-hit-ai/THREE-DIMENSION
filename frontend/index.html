@@ -21,9 +21,19 @@
       <symbol id="i-more" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01"/></symbol>
     </svg>
 
+    <header id="topbar">
+      <h1><svg aria-hidden="true"><use href="#i-character" /></svg>Avatar Studio</h1>
+      <div id="badges">
+      <div id="health" class="badge" data-state="checking" role="status" aria-live="polite">
+        <span class="dot" aria-hidden="true"></span><span id="health-text">Backend: checking...</span>
+      </div>
+
+      <div id="fps" class="badge" title="Frames per second in this browser window">- fps</div>
+      </div>
+    </header>
+
     <!-- The main menu: a bar on the left, or along the bottom on a phone (src/ui/shell.js, docs/LAYOUT.md). Opens one panel at a time. -->
     <nav id="rail" aria-label="Main menu">
-      <h1>Avatar <span>Studio</span></h1>
       <button id="nav-speak" class="nav-btn" type="button" aria-controls="speech-panel" aria-expanded="false"><svg aria-hidden="true"><use href="#i-speak" /></svg><span>Speak</span></button>
       <button id="nav-character" class="nav-btn" type="button" aria-controls="spec-panel" aria-expanded="false"><svg aria-hidden="true"><use href="#i-character" /></svg><span>Character</span></button>
       <button id="nav-moves" class="nav-btn" type="button" aria-controls="panel" aria-expanded="false"><svg aria-hidden="true"><use href="#i-moves" /></svg><span>Moves</span></button>
@@ -37,14 +47,6 @@
     </nav>
 
     <div id="stage" aria-label="3D avatar stage. Drag to rotate, scroll to zoom."></div>
-
-    <div id="badges">
-    <div id="health" class="badge" data-state="checking" role="status" aria-live="polite">
-      <span class="dot" aria-hidden="true"></span><span id="health-text">Backend: checking...</span>
-    </div>
-
-    <div id="fps" class="badge" title="Frames per second in this browser window">- fps</div>
-    </div>
 
     <div id="stale-banner" role="alert" hidden></div>
 
