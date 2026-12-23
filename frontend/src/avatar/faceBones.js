@@ -35,24 +35,24 @@ export function expressionOffsets(face = {}, { blink = 0 } = {}) {
   for (const [s, k] of [['L', 1], ['R', -1]]) { // k: +1 on the left, where outward is +x
     const up = clamp(c.browUp + (s === 'L' ? c.browUpL : c.browUpR), 0, 1.2), down = clamp(c.browDown, 0, 1);
     // brows: raised (the inner end a little more), or drawn down and together
-    add(`browIn${s}`, -k * 0.07 * down, 0.22 * up - 0.13 * down, 0.02 * down);
+    add(`browIn${s}`, -k * 0.08 * down, 0.22 * up - 0.17 * down, 0.02 * down);
     add(`browOut${s}`, 0, 0.17 * up - 0.05 * down, 0);
     // lids: wide open (the upper lid up, the lower a touch down), or narrowed from below; the cheeks push the lower lid up in a smile
     const wide = clamp(c.eyeWide, 0, 1) * lidsOpen, squint = clamp(c.squint, 0, 1), cheek = clamp(c.cheek, 0, 1);
     add(`lidTop${s}`, 0, 0.09 * wide - 0.03 * squint * lidsOpen, 0);
     add(`lidBottom${s}`, 0, -0.025 * wide + 0.07 * squint + 0.03 * cheek, 0);
-    add(`cheek${s}`, k * 0.02 * cheek, 0.09 * cheek + 0.03 * squint + 0.05 * smile, 0.03 * cheek);
+    add(`cheek${s}`, k * 0.02 * cheek, 0.12 * cheek + 0.03 * squint + 0.05 * smile, 0.04 * cheek);
     // mouth: corners up and out in a smile, down in a frown; the whole mouth pulled to one side
     const pull = Math.max(0, k * side); // this corner is the one pulled
-    add(`corner${s}`, k * (0.13 * smile - 0.02 * frown) + 0.11 * side, 0.15 * smile - 0.12 * frown + 0.05 * pull, -0.06 * smile);
-    add(`upper${s}`, k * 0.04 * smile + 0.07 * side, 0.04 * smile + 0.05 * clamp(c.sneer, 0, 1) - 0.02 * clamp(c.press, 0, 1), 0);
-    add(`lower${s}`, k * 0.03 * smile + 0.07 * side, -0.02 * frown + 0.03 * clamp(c.press, 0, 1), 0);
+    add(`corner${s}`, k * (0.17 * smile - 0.02 * frown) + 0.15 * side, 0.24 * smile - 0.16 * frown + 0.07 * pull, -0.06 * smile);
+    add(`upper${s}`, k * 0.05 * smile + 0.1 * side, 0.04 * smile + 0.05 * clamp(c.sneer, 0, 1) - 0.02 * clamp(c.press, 0, 1), 0);
+    add(`lower${s}`, k * 0.04 * smile + 0.1 * side, -0.02 * frown + 0.03 * clamp(c.press, 0, 1), 0);
     add(`canine${s}`, 0, 0.04 * clamp(c.sneer, 0, 1), 0);
   }
   const down = clamp(c.browDown, 0, 1), up = clamp(c.browUp + (c.browUpL + c.browUpR) / 2, 0, 1.2), press = clamp(c.press, 0, 1);
   add('browMid', 0, 0.1 * up - 0.09 * down, 0.02 * down);
-  add('upperMid', 0.07 * side, -0.025 * press, 0);
-  add('lowerMid', 0.07 * side, 0.04 * press + 0.03 * frown, 0.03 * frown);
+  add('upperMid', 0.1 * side, -0.025 * press, 0);
+  add('lowerMid', 0.1 * side, 0.04 * press + 0.03 * frown, 0.03 * frown);
   add('nose', 0, 0.03 * clamp(c.sneer, 0, 1), 0);
   return out;
 }

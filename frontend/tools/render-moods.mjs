@@ -13,8 +13,6 @@ const log = [];
 page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') { log.push(`${m.type()}: ${m.text()}`); console.log(`page ${m.type()}: ${m.text().slice(0, 400)}`); } });
 page.on('pageerror', (e) => { log.push(`pageerror: ${e.message}`); console.log(`pageerror: ${e.message}`); });
 
-// the face up close (azimuth in degrees, distance in metres), around the eyes' height of each body
-const CLOSE = { male: { y: 1.665, z: 0.06 }, female: { y: 1.6, z: 0.08 } };
 const FACES = [['neutral', 0], ['happy', 0], ['surprised', 0], ['angry', 0], ['thinking', 0], ['laugh', 0.567]]; // laugh: a picture on a "ha"
 // the gesture that goes with each, part way through (seconds), seen whole
 const BODY = [['happy', 'mood_happy', 0.55], ['surprised', 'mood_surprised', 0.45], ['angry', 'mood_angry', 0.5], ['thinking', 'think', 1.6], ['laugh', 'laugh', 0.567], ['wave', 'wave', 1.25]];
@@ -47,12 +45,18 @@ async function pose(name, at, gesture) {
   }, [name, at, gesture]);
 }
 async function camera(body, view) {
-  await page.evaluate(([c, view]) => {
+  await page.evaluate((view) => { // the face up close: [azimuth in degrees, distance in metres] around a point just below and behind the eyes, wherever the posture put the head
     const t = window.bodyTest, cam = t.stage.camera, ctl = t.stage.controls;
     if (view === 'body') t.setView(t.VIEWS.Front);
-    else { const [az, d] = view, a = az * Math.PI / 180; cam.near = 0.01; cam.updateProjectionMatrix(); ctl.target.set(0, c.y, c.z); cam.position.set(d * Math.sin(a), c.y + 0.01, c.z + d * Math.cos(a)); ctl.update(); }
+    else {
+      const [az, d] = view, a = az * Math.PI / 180, sk = t.rig.parts.head.skeleton;
+      t.stage.scene.updateMatrixWorld(true);
+      const l = sk.getBoneByName('Bip01_LEye').getWorldPosition(cam.position.clone()), r = sk.getBoneByName('Bip01_REye').getWorldPosition(cam.position.clone());
+      const c = l.add(r).multiplyScalar(0.5);
+      cam.near = 0.01; cam.updateProjectionMatrix(); ctl.target.set(c.x, c.y - 0.02, c.z - 0.035); cam.position.set(c.x + d * Math.sin(a), c.y - 0.01, c.z - 0.035 + d * Math.cos(a)); ctl.update();
+    }
     t.draw();
-  }, [CLOSE[body], view]);
+  }, view);
 }
 
 for (const body of ['male', 'female']) {

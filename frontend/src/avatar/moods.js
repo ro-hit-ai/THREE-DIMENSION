@@ -50,8 +50,8 @@ const mood_happy = {
     return {
       rootY: 0.012 * bounce,
       rot: {
-        shoulder_l: [-0.25 * a, 0, 0.5 * a], elbow_l: [-0.7 * a, 0, 0], wrist_l: [0, 0, 0.2 * a],
-        shoulder_r: [-0.25 * a, 0, -0.5 * a], elbow_r: [-0.7 * a, 0, 0], wrist_r: [0, 0, -0.2 * a],
+        shoulder_l: [-0.35 * a, 0, 0.75 * a], elbow_l: [-1.1 * a, 0, 0], wrist_l: [0, 0, 0.25 * a],
+        shoulder_r: [-0.35 * a, 0, -0.75 * a], elbow_r: [-1.1 * a, 0, 0], wrist_r: [0, 0, -0.25 * a],
         spine: [-0.05 * a, 0, 0], head: [-0.06 * a, 0, 0.08 * a * Math.sin(TAU * 0.6 * t)],
         knee_l: [0.12 * bounce, 0, 0], knee_r: [0.12 * bounce, 0, 0], hip_l: [-0.06 * bounce, 0, 0], hip_r: [-0.06 * bounce, 0, 0], ankle_l: [-0.06 * bounce, 0, 0], ankle_r: [-0.06 * bounce, 0, 0],
       },
@@ -75,14 +75,14 @@ const mood_surprised = {
 const mood_angry = {
   duration: 2.0, fadeIn: 0.25, fadeOut: 0.6,
   face: { browDown: 1, frown: 0.7, squint: 0.5, press: 0.8, sneer: 0.5 },
-  pose(t, ctx) { // arms tense and out from the body, a short shake of the head and a stamp of the right foot
-    const a = ctx.reduced ? 0.35 : 1, shake = ctx.reduced ? 0 : Math.sin(TAU * 2.6 * t) * Math.exp(-(((t - 0.7) / 0.35) ** 2));
+  pose(t, ctx) { // fists in front of the hips that shake, a short shake of the head and a stamp of the right foot
+    const a = ctx.reduced ? 0.35 : 1, shake = ctx.reduced ? 0 : Math.sin(TAU * 2.6 * t) * Math.exp(-(((t - 0.7) / 0.35) ** 2)), fists = ctx.reduced ? 0 : 0.12 * Math.sin(TAU * 4 * t) * (1 - smoothstep(1.1, 1.5, t));
     const lift = ctx.reduced ? 0 : Math.max(0, Math.sin(Math.PI * Math.min(1, Math.max(0, (t - 0.25) / 0.45)))); // up and down again by 0.7 s
     return {
       rot: {
         spine: [0.08 * a, 0, 0], neck: [0.05 * a, 0, 0], head: [0.1 * a, 0.14 * shake, 0],
-        shoulder_l: [0.05 * a, 0, 0.18 * a], elbow_l: [-0.6 * a, 0, 0], wrist_l: [0.2 * a, 0, 0],
-        shoulder_r: [0.05 * a, 0, -0.18 * a], elbow_r: [-0.6 * a, 0, 0], wrist_r: [0.2 * a, 0, 0],
+        shoulder_l: [(-0.3 + fists) * a, 0, 0.14 * a], elbow_l: [-1.25 * a, 0, 0], wrist_l: [0.25 * a, 0, 0],
+        shoulder_r: [(-0.3 - fists) * a, 0, -0.14 * a], elbow_r: [-1.25 * a, 0, 0], wrist_r: [0.25 * a, 0, 0],
         hip_r: [-0.3 * lift, 0, 0], knee_r: [0.6 * lift, 0, 0], ankle_r: [-0.3 * lift, 0, 0],
       },
     };
@@ -92,14 +92,14 @@ const laugh = {
   duration: 2.6, fadeIn: 0.25, fadeOut: 0.55,
   face: { smile: 1.1, cheek: 1, squint: 0.6, browUp: 0.25 },
   /** The mouth opens and closes with each "ha" (about 4.5 a second), on top of a wide smile. */
-  faceAt: (t) => ({ open: 0.25 + 0.3 * Math.abs(Math.sin(Math.PI * 4.5 * t)) * (1 - smoothstep(1.9, 2.3, t)) }),
+  faceAt: (t) => ({ open: 0.28 + 0.34 * Math.abs(Math.sin(Math.PI * 4.5 * t)) * (1 - smoothstep(1.9, 2.3, t)) }),
   pose(t, ctx) { // the head goes back, the shoulders shake with each "ha", a hand to the belly
     const a = ctx.reduced ? 0.35 : 1, ha = ctx.reduced ? 0 : Math.sin(TAU * 4.5 * t) * (1 - smoothstep(1.9, 2.3, t));
     const back = smoothstep(0, 0.4, t) * (1 - smoothstep(1.6, 2.2, t));
     return {
       rot: {
         spine: [(-0.06 * back + 0.03 * ha) * a, 0, 0], neck: [-0.04 * back * a, 0, 0], head: [(-0.18 * back + 0.04 * ha) * a, 0.06 * a, 0.05 * a],
-        shoulder_l: [-0.35 * a, 0, (0.2 + 0.03 * ha) * a], elbow_l: [-1.35 * a, 0, 0], wrist_l: [0.2 * a, 0, 0],
+        shoulder_l: [-0.4 * a, -0.45 * a, (0.12 + 0.03 * ha) * a], elbow_l: [-1.55 * a, 0, 0], wrist_l: [0.2 * a, 0, 0], // the hand on the belly
         shoulder_r: [0, 0, -(0.05 + 0.03 * ha) * a],
       },
     };
