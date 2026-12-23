@@ -108,6 +108,7 @@ await shot(d, '6-relay-d-sees-c');
 // ---- a group of three: everyone connected to everyone, each voice from its own avatar ----
 await c.context().close(); await d.context().close();
 const g = [await open('G1', '?body=mannequin&fps=6&name=Asha'), await open('G2', '?body=mannequin&fps=6&name=Ben'), await open('G3', '?body=mannequin&fps=6&name=Chitra')];
+await fast(g, true);
 const gid = async (p) => p.evaluate(() => window.roomsTest.view()?.me);
 const groupCode = await meet(g[0], g[1]);
 await g[2].fill('#rooms-code-in', groupCode);
