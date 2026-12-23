@@ -11,7 +11,7 @@ import { buildMaleRig } from '../src/avatar/maleRig.js';
 import { MALE_HAIR_STYLES, HAIR_STYLES } from '../src/avatar/spec.js';
 import { buildHair } from '../src/avatar/hairStyles.js';
 import { BACKDROPS } from '../src/party.js';
-import { HAIR_COLOURS, kept } from '../src/dressUp.js';
+import { HAIR_COLOURS, keepHair, kept, keptHair } from '../src/dressUp.js';
 
 globalThis.self ??= globalThis;
 const file = fs.readFileSync(new URL('../public/models/male08/male08.glb', import.meta.url));
@@ -41,7 +41,7 @@ test('looks: every ready-made and every random look uses only things that exist'
 test('wardrobe: every single thing can be put on and taken off again, with whole shapes', async () => {
   const r = await rig();
   for (const [key, list] of Object.entries(WARDROBE)) {
-    if (['pattern', 'metal', 'hairFx', 'backdrop', 'eyewear'].includes(key)) continue;
+    if (['pattern', 'metal', 'hairFx', 'backdrop', 'eyewear', 'legs'].includes(key)) continue;
     for (const [v] of list.slice(1)) {
       r.wear({ [key]: v });
       const things = worn(r); assert.ok(things.length > 0, `${key} ${v} shows nothing`);
@@ -65,6 +65,27 @@ test('wardrobe: garments stay round the body and jewellery touches it', async ()
   assert.equal(shell.geometry.attributes.skinIndex, r.parts.body.geometry.attributes.skinIndex);
   let low = 9; for (let i = 0; i < p.count; i++) { low = Math.min(low, p.getY(i)); assert.ok(Math.abs(w.getX(i) + w.getY(i) + w.getZ(i) + w.getW(i) - 1) < 1e-5); }
   assert.ok(low > 0.45 && low < 0.55, 'to the knee');
+});
+
+test('under a skirt the legs are slim, and the shipped body comes back exactly', async () => {
+  const r = await rig(), at = r.parts.body.geometry.attributes.position, before = Float32Array.from(at.array);
+  const calf = () => { let w = 0; for (let i = 0; i < at.count; i++) if (at.getY(i) > 0.25 && at.getY(i) < 0.45) w = Math.max(w, Math.abs(at.getX(i))); return w; };
+  const wide = calf();
+  for (const legs of ['bare', 'leggings']) { r.wear({ bottom: 'skirt', legs }); assert.ok(calf() < wide - 0.005, legs); assert.ok(at.array.every(Number.isFinite)); }
+  let above = 0; for (let i = 0; i < at.count; i++) if (before[3 * i + 1] > 0.85) above = Math.max(above, Math.abs(at.getX(i) - before[3 * i])); assert.equal(above, 0);
+  const hem = () => { const p = worn(r)[0].geometry.attributes.position; return Array.from(p.array); }, first = hem();
+  r.wear({ bottom: 'skirt', legs: 'trousers' }); assert.deepEqual(at.array, before); assert.deepEqual(hem(), first); // the skirt does not depend on the legs
+  r.wear({ bottom: 'skirt' }); r.wear({}); assert.deepEqual(at.array, before);
+});
+
+test('chosen hair is kept for the next visit, the hair of a photo is not', () => {
+  const m = {}, storage = { getItem: (k) => m[k] ?? null, setItem: (k, v) => { m[k] = v; } };
+  assert.deepEqual(keptHair(storage), {});
+  keepHair(storage, { hair_style: 'afro', hair_color: '#d6303a', skin_tone: '#000000' });
+  keepHair(storage, { hair_style: 'photo', hair_color: '#111111' });
+  assert.deepEqual(keptHair(storage), { hair_style: 'afro', hair_color: '#d6303a' });
+  for (const k of Object.keys(m)) m[k] = '{"hair_style":"beehive","hair_color":"red"}';
+  assert.deepEqual(keptHair(storage), {});
 });
 
 test('fashion glasses fit the face and have whole rims', () => {

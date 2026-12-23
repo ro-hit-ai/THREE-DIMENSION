@@ -548,7 +548,13 @@ function strandMaterial(fx) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide, ...HAIR_BLEND });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, fx);
-    s.vertexShader = `varying vec3 vHairAt; attribute vec3 along, card; attribute float silver, hairs; varying vec3 vHairAlong, vCard; varying float vSilver, vHairs;\n${s.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\n vHairAt = position; vHairAlong = normalMatrix * along; vCard = card; vSilver = silver; vHairs = hairs;');
+    s.vertexShader = `varying vec3 vHairAt; uniform vec4 hatPlane; uniform float hatPress; attribute vec3 along, card; attribute float silver, hairs; varying vec3 vHairAlong, vCard; varying float vSilver, vHairs;\n${s.vertexShader}`.replace('#include <begin_vertex>', `#include <begin_vertex>
+      if (hatPress > 0.0) { // a hat that covers the head presses the hair flat at its brim; further down big hair comes out again, but less than without a hat
+        vec2 mid = vec2(0.0, 0.025), at = position.xz - mid; float up = clamp((position.y - 1.7) / 0.111, 0.0, 0.92), lies = 1.06 * hatPress;
+        float far = length(at / (vec2(0.084, 0.109) * sqrt(1.0 - up * up))), keep = mix(0.1, 0.5, smoothstep(0.0, 0.1, hatPlane.w - dot(position, hatPlane.xyz)));
+        if (far > lies) transformed.xz = mid + at * (lies + (far - lies) * keep) / far;
+      }
+      vHairAt = transformed; vHairAlong = normalMatrix * along; vCard = card; vSilver = silver; vHairs = hairs;`);
     s.fragmentShader = `varying vec3 vHairAt; uniform vec4 hatPlane; uniform int hairFx; uniform vec3 hairFxColor; varying vec3 vHairAlong, vCard; varying float vSilver, vHairs; float hairRandom = 0.5, hairOpen = 1.0, hairGlint = 1.0;\n${RELIEF_GLSL}\n${s.fragmentShader}`
       .replace('#include <map_fragment>', `
         float across = vCard.x * vHairs, perPx = fwidth(across); // hairs across the ribbon, and how many of them one pixel holds
@@ -636,7 +642,7 @@ export function buildMaleRig({ model, textures, faceModel = null }, { renderer =
       Object.assign(s.uniforms, dress.uniforms); s.vertexShader = dress.vertex(s.vertexShader);
       s.uniforms.skinTone = bodyTone; s.uniforms.skinShipped = { value: vec(BODY_SKIN) }; s.uniforms.skinMask = { value: textures.mask };
       s.fragmentShader = `uniform vec3 skinTone, skinShipped; uniform sampler2D skinMask; float skinPart = 0.0;\n${dress.head}\n${SKIN_GLSL}\n${RELIEF_GLSL}\n${s.fragmentShader}`.replace('#include <map_fragment>',
-        '#include <map_fragment>\n diffuseColor.rgb = toTone(diffuseColor.rgb, skinTone, skinShipped, texture2D(skinMask, vMapUv).g); skinPart = texture2D(skinMask, vMapUv).g; diffuseColor.rgb = dress(diffuseColor.rgb, vMapUv, skinPart);').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * skinPart * ${NECK_LIGHT.toFixed(2)};`)
+        '#include <map_fragment>\n diffuseColor.rgb = toTone(diffuseColor.rgb, skinTone, skinShipped, texture2D(skinMask, vMapUv).g); skinPart = texture2D(skinMask, vMapUv).g; diffuseColor.rgb = dress(diffuseColor.rgb, vMapUv, skinPart); skinPart = max(skinPart, legSkin);').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * skinPart * ${NECK_LIGHT.toFixed(2)};`)
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(mix(roughnessFactor, 0.3, clothShine), 0.55, skinPart);').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = 0.6 * clothShine;')
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${reliefFragment({ map: 'map', uv: 'vMapUv', pores: 900, poreDepth: 0.00005, detailDepth: 0.0016 })}`)
         .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularColor *= mix(0.5, 0.7, skinPart);')
@@ -653,7 +659,7 @@ export function buildMaleRig({ model, textures, faceModel = null }, { renderer =
   let facial = 0, hairHex = DEFAULT_SPEC.hair_color;
 
   // ---- hair: the shipped mesh tinted, built-in styles in code, or none ----
-  const hairDye = { hairFx: { value: 0 }, hairFxColor: { value: new THREE.Color() }, hatPlane: { value: new THREE.Vector4(0, 0, 0, 9) } }; // dress-up: dyed hair, and the hat that hides the hair under it
+  const hairDye = { hairFx: { value: 0 }, hairFxColor: { value: new THREE.Color() }, hatPlane: { value: new THREE.Vector4(0, 0, 0, 9) }, hatPress: { value: 0 } }; // dress-up: dyed hair, and the hat that hides the hair under it
   const made = {}; // style -> { group, strands: material, scalp: material }
   const bone = follow.bones.head;
   model.updateMatrixWorld(true);
@@ -753,14 +759,15 @@ export function buildMaleRig({ model, textures, faceModel = null }, { renderer =
   function dressUp() {
     const u = dress.uniforms, kinds = WARDROBE.pattern.map(([v]) => v), at = Float32Array.from(head.geometry.attributes.position.array);
     u.dressOn.value.set(worn.topColor || worn.topPattern !== 'plain' ? 1 : 0, worn.bottomColor || worn.bottomPattern !== 'plain' ? 1 : 0, worn.shoeColor ? 1 : 0);
-    u.topA.value.set(worn.topColor ?? '#a0b8cc'); u.topB.value.set(worn.topColor2); u.legA.value.set(worn.bottomColor ?? '#2a2d33'); u.legB.value.set(worn.bottomColor2); if (worn.shoeColor) u.shoeA.value.set(worn.shoeColor);
+    u.topA.value.set(worn.topColor ?? '#a0b8cc'); u.topB.value.set(worn.topColor2); u.legA.value.set(worn.bottomColor ?? '#2a2d33'); u.legB.value.set(worn.bottomColor2); u.legStyle.value = worn.bottom === 'trousers' ? 0 : { trousers: 0, bare: 1, leggings: 2 }[worn.legs]; u.legC.value.set(worn.legs === 'leggings' ? worn.legColor : worn.bottomColor ?? '#34405a').multiplyScalar(worn.legs === 'leggings' ? 1 : 0.35); if (worn.shoeColor) u.shoeA.value.set(worn.shoeColor);
     u.topKind.value = kinds.indexOf(worn.topPattern); u.legKind.value = kinds.indexOf(worn.bottomPattern);
     if (headMoved) for (let i = 0; i < at.length; i++) at[i] += headMoved[i];
     hairDye.hairFx.value = WARDROBE.hairFx.findIndex(([v]) => v === worn.hairFx); hairDye.hairFxColor.value.set(worn.hairFxColor);
     const c = new THREE.Color(worn.layer === 'hoodie' || worn.layer === 'kurta' || worn.layer === 'sherwani' ? worn.layerColor : worn.topColor ?? '#a0b8cc'), ink = 0.3 * c.r + 0.59 * c.g + 0.11 * c.b > 0.3 ? '#1b1d24' : '#ffffff';
     if (printed?.text !== worn.print || printed?.ink !== ink) { printed?.map?.dispose(); printed = { text: worn.print, ink, map: printTexture(worn.print, ink) }; }
-    const { hatPlane } = outfit.wear(worn, { at, hair: hairSize(), print: printed.map });
-    hairDye.hatPlane.value.copy(hatPlane); u.printMap.value = printed.map; u.printOn.value = printed.map ? 1 : 0;
+    const { hatPlane, grow } = outfit.wear(worn, { at, hair: hairSize(), print: printed.map });
+    hairDye.hatPlane.value.copy(hatPlane); hairDye.hatPress.value = hatPlane.w < 9 && lastSpec?.hair_style !== 'ponytail' ? grow : 0; // a tail stays a tail
+    u.printMap.value = printed.map; u.printOn.value = printed.map ? 1 : 0;
   }
   /** @param next a look from wardrobe.js; missing values are the default ones */
   function wear(next) { worn = normalizeLook(next); dressUp(); wearGlasses(glassesMeasured, earsNow); }
