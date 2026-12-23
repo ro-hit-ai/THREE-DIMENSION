@@ -29,9 +29,9 @@ const message = (r, fallback) => r?.body?.error?.message ?? fallback;
  *   api: { createTalkingJob(body), getTalkingJob(id), deleteTalkingJob(id), fetchBlob(url) }
  *   onProgress(job), isCancelled(): checked between polls, sleep(ms) and every (ms between polls) can be swapped for tests.
  */
-export async function runTalkingJob({ api, avatarId, speechId, sharpen = false, onProgress = () => {}, isCancelled = () => false,
+export async function runTalkingJob({ api, avatarId, speechId, sharpen = false, speed = 'normal', onProgress = () => {}, isCancelled = () => false,
   sleep = (ms) => new Promise((r) => setTimeout(r, ms)), every = 1000 }) {
-  const made = await api.createTalkingJob({ avatar_id: avatarId, speech_id: speechId, sharpen });
+  const made = await api.createTalkingJob({ avatar_id: avatarId, speech_id: speechId, sharpen, speed });
   if (!made.ok) throw new Error(message(made, 'the photo video could not be started'));
   const id = made.body.id;
   let job = made.body;
