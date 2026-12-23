@@ -37,17 +37,18 @@ export function chinRow(positions) {
 /**
  * @param chinLift how many eye distances lower the head's chin already is than the shipped head's (the photo fit of nose and mouth moves it a little);
  *                 the fit plans the chin from where it is, not from where the shipped head had it
- * @returns {{scale:number[], chin:number, temple:number}|null} null when the reading is unusable (then nothing changes)
+ * @param own the head's own outline, when it is not the man's
+ * @returns {{scale:number[], chin:number, temple:number, own:object}|null} null when the reading is unusable (then nothing changes)
  */
-export function planFit(oval, chinLift = 0) {
+export function planFit(oval, chinLift = 0, own = MODEL_OVAL) {
   if (!oval || !Array.isArray(oval.half) || oval.half.length !== OVAL_ROWS.length || !Number.isFinite(oval.chin)) return null;
-  const raw = oval.half.map((h, i) => (Number.isFinite(h) && h > 0.3 ? h / MODEL_OVAL.half[i] : null));
+  const raw = oval.half.map((h, i) => (Number.isFinite(h) && h > 0.3 ? h / own.half[i] : null));
   if (raw.slice(0, 8).some((v) => v === null)) return null;
   if (raw[8] === null) raw[8] = raw[7]; // past the chin: carry on with the row above
   let s = raw.map((v) => clamp(v, 1 - FIT_LIMIT, 1 + FIT_LIMIT));
   s = s.map((v, i) => (s[Math.max(0, i - 1)] + 2 * v + s[Math.min(s.length - 1, i + 1)]) / 4); // smooth along the face
   s = s.map((v) => clamp(v, 1 - FIT_LIMIT, 1 + FIT_LIMIT));
-  return { scale: s, chin: clamp(oval.chin - (MODEL_OVAL.chin + SHORTEN_ROWS) - (Number.isFinite(chinLift) ? chinLift : 0), -CHIN_LIMIT, CHIN_LIMIT), temple: s[0] };
+  return { scale: s, chin: clamp(oval.chin - (own.chin + SHORTEN_ROWS) - (Number.isFinite(chinLift) ? chinLift : 0), -CHIN_LIMIT, CHIN_LIMIT), temple: s[0], own };
 }
 
 const lerpRows = (arr, r) => {
@@ -68,7 +69,7 @@ export function chinZone(x, y, z) {
 export function fitOffset(plan, x, y, z) {
   const r = (EYE_Y - y) / EYE, ax = Math.abs(x);
   const s = scaleAt(plan, r);
-  const half = lerpRows(MODEL_OVAL.half, r) * EYE; // the head's own half width at this row
+  const half = lerpRows((plan.own ?? MODEL_OVAL).half, r) * EYE; // the head's own half width at this row
   const x0 = X0_CHEEK + (X0_EYES - X0_CHEEK) * (1 - smooth(0.35, 0.9, r)); // keep the eyes and the middle of the face where they are
   const span = Math.max(half - x0, 0.012);
   let dx = 0;

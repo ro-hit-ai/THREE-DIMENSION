@@ -67,7 +67,7 @@ test('blink, mouth and gaze reach the face', async () => {
 });
 
 test('skin, hair and height can be changed; her standard hair is the shipped picture untouched', async () => {
-  assert.deepEqual(EDITABLE.female, ['skin_tone', 'hair_color', 'height']);
+  assert.deepEqual(EDITABLE.female, ['skin_tone', 'colour_cast', 'hair_color', 'height']);
   const r = await rig(), a = createAvatar(r);
   a.applySpec({ ...DEFAULT_SPEC, hair_color: FEMALE_HAIR, height: 1.1 });
   assert.equal(r.root.scale.y, 1.1);
@@ -75,6 +75,6 @@ test('skin, hair and height can be changed; her standard hair is the shipped pic
   assert.ok(r.colours.headHair.value.distanceTo(new THREE.Vector3(1, 1, 1)) < 1e-6);
   const dark = hairGain('#2b1f1a', FEMALE_HAIR);
   assert.ok(dark.x < 0.2 && dark.y < 0.2 && dark.z < 0.2);
-  for (const f of [() => a.setPhotoFace({}), () => a.setPhotoFace(null), () => a.setPhotoHair({}), () => a.wear({}), () => a.setPhotoMatch(1), () => a.setPhotoCast(null)]) f(); // not for her yet, and harmless
+  for (const f of [() => a.setPhotoFace({}), () => a.setPhotoFace(null), () => a.setPhotoHair({}) /* not for her yet */, () => a.wear({}), () => a.setPhotoMatch(1), () => a.setPhotoCast(null)]) f(); // harmless
   assert.ok(!a.canWear && a.faceShape() === null);
 });

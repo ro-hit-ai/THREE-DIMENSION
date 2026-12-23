@@ -7,11 +7,12 @@ no jewellery, plain shirt and jeans, so that photo face and dress-up have the be
 
 | Works | Not yet |
 |---|---|
-| All gestures and dances, blinking, gaze, lip sync, recording | Photo face, face shape sliders |
-| Skin tone, hair colour, height | Hair styles, facial hair |
-| A female voice when she is on the stage (see [SPEECH.md](SPEECH.md)) | Dress up (its button is off while she is shown) |
+| All gestures and dances, blinking, gaze, lip sync, recording | |
+| The face from a photo, shaped by the 3D face model or the measured outline | Face shape sliders, ears from the photo |
+| Skin tone, colour cast, hair colour, height | Hair styles (also hair from the photo), facial hair |
+| A female voice when she is on the stage; a natural one (Kristin) when it is installed (see [SPEECH.md](SPEECH.md)) | Dress up (its button is off while she is shown) |
 
-With a photo loaded she takes its skin and hair colour, not the face. For a woman with her photo face, hair from the photo and Dress up today, use Male with Shape: Woman ([WOMAN_SHAPE.md](WOMAN_SHAPE.md)). Untouched standard hair is her own blonde; a colour picked on the man stays when switching.
+With a photo loaded she takes its face, skin and hair colour; her hair stays tied back. For long hair, hair from the photo and Dress up today, use Male with Shape: Woman ([WOMAN_SHAPE.md](WOMAN_SHAPE.md)). Untouched standard hair is her own blonde; a colour picked on the man stays when switching.
 
 ## Source and licence
 
@@ -42,8 +43,25 @@ The general mask finds skin by colour and took her blonde hair and pink shirt fo
 ## How it fits the app
 
 `src/avatar/femaleRig.js` has the same interface as `maleRig.js` and shares joints, gestures, blinking, gaze and mouth shapes with it. It is a file of its own because
-`maleRig.js` is measured on the man: his five face points, outline, hairline, hair styles and clothes. For photo face and dress-up those have to be measured on her.
+`maleRig.js` is measured on the man: his five face points, outline, hairline, hair styles and clothes. For the photo face hers were measured (below); for hair styles and dress-up that is still to be done.
 
 - She stands 5.5 cm further forward than shipped, so the camera turns around her head.
 - The face view looks 4 % lower than for the man (`viewScale` in `index.js`).
 - If her files cannot be loaded, the stylised body is shown, as with the man.
+
+## Photo face
+
+`src/avatar/femaleFace.js`. All of the photo face (painting, shaders, outline fit, face model) is written in the man's measures. Her head comes from the same family:
+the eyeballs have the same place in the head picture, and after scaling by the distance between the eyes her mouth and chin lie within a few millimetres of his. So her
+vertices are brought into his measures (`toMale`), the same code runs, and what it moves is brought back. The man's own result did not change (pictures before and after: no pixel differs).
+
+Her own numbers there come from the landmark model (docs/FACE_OVAL.md) reading seven renders of each head: 0.6, 0.9 and 1.4 m away, 7 degrees to each side, 6 degrees from above
+and below. The man's reading came out as published in `faceModel.js` (0.06 apart on average), so hers can be trusted; the difference between the two was added to his numbers.
+Take the readings again when the landmark model, `FIT` in `faceModel.js` or her head changes.
+
+- **3D face model:** its shapes exist on the man's vertices. `public/models/female01/face-map.bin` says where each of her vertices lies on his head
+  (`node tools/make-female-face-map.mjs`, from the two models in the repository, no download).
+- **Hair:** it is painted on her head, so the photo ends at her hairline, and that hair gets no pores or skin shine.
+- **Known limits:** two of the made-up faces got a crease between the brows and untidy upper lids. The man shows the same with the same faces, so it is in the shared code; the cause was not looked for.
+  With very dark, shiny skin (a render) the landmark model read the face badly, and the likeness suffered on both bodies; the same face in a lighter skin came out as close on her as on him. Long hair or a fringe in the photo is not shown.
+- **Checked** with computer-made faces only (her own, two made by the face model, the man's, a drawn one). Not checked: photos of real people, the side photo, graphics other than the software renderer.
