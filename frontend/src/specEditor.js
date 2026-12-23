@@ -111,7 +111,7 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
     onInput(spec); onCommit(spec);
   });
 
-  let kindNow = 'male', photoOn = false, castOn = false, hairMeasured = false, herSwap = null;
+  let kindNow = 'male', photoOn = false, castOn = false, hairMeasured = false, herSwap = null, herStyle = 'ponytail'; // herStyle: what Character > Female starts with
   function setKind(kind) {
     kindNow = kind;
     for (const [k, b] of Object.entries(kindButtons)) b.setAttribute('aria-pressed', String(k === kind));
@@ -126,7 +126,7 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
     // (quietly: the body being shown is still the other one, and the new one is given the spec when it is shown)
     if (kind === 'male' && herSwap && select.value === herSwap.to) { select.value = herSwap.from; spec = read(); write(spec); }
     herSwap = null;
-    if (kind === 'female' && !FEMALE_HAIR_STYLES.includes(select.value)) { herSwap = { from: select.value, to: 'ponytail' }; select.value = 'ponytail'; spec = read(); write(spec); }
+    if (kind === 'female' && !FEMALE_HAIR_STYLES.includes(select.value)) { herSwap = { from: select.value, to: herStyle }; select.value = herStyle; spec = read(); write(spec); }
     if (kind === 'male' && !MALE_HAIR_STYLES.includes(select.value)) { select.value = 'short'; spec = read(); write(spec); onInput(spec); }
     for (const [i, k] of FINE_TUNE.entries()) {
       const label = fineLabels[i];
@@ -162,6 +162,8 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
   return {
     setKind,
     setSpec: write,
+    /** The style Character > Female gets when the chosen one is not hers: the closest to the photo (herHair.js, herStyleFromPhoto). Call it before the spec is set. */
+    setHerStyle(style) { herStyle = FEMALE_HAIR_STYLES.includes(style) ? style : 'ponytail'; },
     /** Shown when the picked skin is too far from the photo to be used as it is. */
     setSkinNote(on) { $('#skin-note').hidden = !on; },
     /** The colour cast slider works only when the whites of the eyes were found in the photo; otherwise it stays disabled with the reason as a tooltip. */
