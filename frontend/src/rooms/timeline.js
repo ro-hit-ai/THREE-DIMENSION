@@ -102,6 +102,37 @@ export function levelToMouth(rms, prev = 0, dt = 1 / 60, { floor = -50, full = -
   return v < 0.01 ? 0 : v;
 }
 
+/**
+ * The microphone, listened to: how far the mouth opens, and whether the person is talking. A fixed level will not do: in a noisy room, or
+ * with a sensitive microphone, the noise alone would move the lips. So the quiet moments of the last `memory` seconds are taken as the
+ * room's noise (the gaps between words keep it down during speech), and only what is clearly above it counts. Complete silence is left out:
+ * a microphone gives that while it starts or when sound is dropped, and a room never does. Until something quieter was heard, the noise is
+ * taken as `unsure` at most, so a first word counts at once. Talking begins
+ * `start` dB above the noise and lasts until `hold` seconds after the level fell under `stop` dB above it, so it does not flicker.
+ */
+export function createMicListener({ start = 10, stop = 6, hold = 0.35, memory = 3, unsure = -45, loudest = -32, least = -50, echo = 10 } = {}) {
+  const PIECE = 0.25; // seconds: the quietest level is kept for each piece of the last seconds
+  let pieces = [], inPiece = 0, known = 0, noise = unsure, open = 0, talking = false, quiet = 0;
+  return {
+    /** rms: the microphone now; others: the voices played here now (what comes back from the loudspeakers must be beaten by `echo` dB). */
+    update(rms, dt, others = 0) {
+      const db = rms > 0 ? 20 * Math.log10(rms) : -Infinity;
+      if (db > -90) {
+        known += dt; inPiece += dt;
+        if (!pieces.length || inPiece >= PIECE) { pieces.push(db); inPiece = 0; if (pieces.length > Math.ceil(memory / PIECE)) pieces.shift(); }
+        else pieces[pieces.length - 1] = Math.min(pieces.at(-1), db);
+        noise = Math.min([...pieces].sort((a, b) => a - b)[Math.min(2, pieces.length - 1)], known < memory ? unsure : loudest); // the third quietest: a short dip does not count
+      }
+      const base = Math.max(noise + stop, least) + (others > 0.005 ? echo : 0);
+      if (db > base + (talking ? 0 : start - stop)) { talking = true; quiet = 0; }
+      else if (talking && db <= base && (quiet += dt) > hold) talking = false;
+      open = levelToMouth(talking ? rms : 0, open, dt, { floor: base, full: Math.max(-18, base + 15) });
+      return { open, talking };
+    },
+    get noise() { return noise; },
+  };
+}
+
 /** Root mean square of float samples (AnalyserNode.getFloatTimeDomainData). */
 export function rmsOf(samples) {
   let s = 0;

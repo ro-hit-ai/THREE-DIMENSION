@@ -1,0 +1,55 @@
+// Makes the pictures of the characters, hair styles and beards in public/ui from the avatars themselves (src/ui/pictures.js shows them).
+// Run it again after the avatars or the studio light change:  node tools/make-pictures.mjs http://localhost:5173/ [chrome] [more flags for it]
+// On Linux without a screen Chrome may need --use-angle=gl-egl to have 3D graphics.
+// It drives Google Chrome directly (no packages), with a fresh profile, so nothing of yours is in the pictures.
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+const [, , url = 'http://localhost:5173/', chrome = 'google-chrome', ...flags] = process.argv;
+const out = new URL('../public/ui/', import.meta.url), profile = fs.mkdtempSync(path.join(os.tmpdir(), 'pictures-'));
+fs.mkdirSync(out, { recursive: true });
+const browser = spawn(chrome, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--mute-audio', '--ignore-gpu-blocklist', ...flags, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const end = async (code) => { browser.kill(); await sleep(700); fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5 }); process.exit(code); };
+setTimeout(() => { console.error('took too long'); end(1); }, 240000);
+
+const address = await new Promise((r) => { let said = ''; browser.stderr.on('data', (d) => { said += d; const m = said.match(/ws:\/\/\S+/); if (m) r(m[0]); }); });
+const target = (await (await fetch(`http://127.0.0.1:${new URL(address).port}/json`)).json()).find((t) => t.type === 'page');
+const ws = new WebSocket(target.webSocketDebuggerUrl);
+await new Promise((r) => { ws.onopen = r; });
+let id = 0;
+const waiting = new Map();
+ws.onmessage = (e) => { const m = JSON.parse(e.data); waiting.get(m.id)?.(m); };
+const send = (method, params = {}) => new Promise((r) => { waiting.set(++id, r); ws.send(JSON.stringify({ id, method, params })); });
+const run = async (expression) => { const { result: r } = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description); return r.result.value; };
+
+await send('Emulation.setDeviceMetricsOverride', { width: 600, height: 600, deviceScaleFactor: 1, mobile: false });
+await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+await send('Page.navigate', { url });
+const ready = async () => { for (let i = 0; i < 200; i++) { if (await run("document.readyState === 'complete' && !!document.querySelector('.picture-choices') && !document.getElementById('spec-status').textContent.includes('Loading')")) return sleep(1500); await sleep(200); } throw new Error('the avatar did not load'); };
+await ready();
+await run("document.head.append(Object.assign(document.createElement('style'), { textContent: 'body > :not(#stage) { visibility: hidden !important; } #stage { inset: 0 !important; }' }))");
+/** clip: [x, y, w, h] of the 600 x 600 stage; width: of the picture. */
+async function shoot(name, [x, y, width, height], to) {
+  const { result } = await send('Page.captureScreenshot', { format: 'webp', quality: 82, clip: { x, y, width, height, scale: to / width } });
+  fs.writeFileSync(new URL(`${name}.webp`, out), Buffer.from(result.data, 'base64'));
+  console.log(name);
+}
+const choose = (label, value) => run(`(() => { const c = [...document.querySelectorAll('#spec-controls .spec-row')].find((r) => r.querySelector('span').textContent === '${label}').querySelector('select'); c.value = '${value}'; for (const t of ['input', 'change']) c.dispatchEvent(new Event(t, { bubbles: true })); })()`);
+const styles = () => run("[...document.querySelectorAll('.picture-choices')][0].querySelectorAll('button').length ? [...[...document.querySelectorAll('.picture-choices')][0].children].map((b) => b.dataset.value).filter((v) => v !== 'photo') : []");
+
+for (const kind of ['male', 'female', 'styled', 'mannequin']) {
+  await run(`document.getElementById('kind-${kind}').click()`);
+  await ready();
+  await run("(() => { const b = document.getElementById('face-view'); if (b.getAttribute('aria-pressed') !== 'true') b.click(); })()");
+  await sleep(900);
+  await shoot(`kind-${kind}`, [84, 30, 432, 540], 176);
+  if (kind === 'mannequin') continue;
+  const first = await run("[...document.querySelectorAll('.picture-choices')][0].querySelector('[aria-pressed=true]').dataset.value");
+  for (const style of await styles()) { await choose('Hair style', style); await sleep(700); await shoot(`hair-${kind}-${style}`, [75, 40, 450, 450], 132); }
+  await choose('Hair style', first);
+  if (kind === 'male') { for (const b of ['none', 'stubble', 'moustache', 'beard']) { await choose('Facial hair', b); await sleep(600); await shoot(`beard-${b}`, [150, 190, 300, 300], 132); } await choose('Facial hair', 'none'); }
+}
+end(0);

@@ -3,7 +3,7 @@
 Press **💬 Talk to it** in the Speak panel. Type something (Enter sends) or press **🎤 Speak** and say it. The avatar answers out loud with
 the voice chosen in the Speak panel and lip sync, and its face takes the mood the model picked (happy, surprised, angry, thinking), with
 a laugh now and then. **Keep listening** turns the microphone on again after each answer, so you can just talk. **Stop** stops the answer,
-**New conversation** forgets what was said.
+**New chat** forgets what was said.
 
 The moods need the mood feature (pull request 26). Without it the avatar still answers and talks, with its face at rest.
 

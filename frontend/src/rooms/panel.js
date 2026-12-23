@@ -5,10 +5,11 @@ import './rooms.css';
 import { createMeet } from './meet.js';
 import { createRemoteStage } from './remote.js';
 import { createRoomVoice } from './voice.js';
+import { createNear } from './near.js';
 import { recordRoomVoices } from './record.js';
 import { normalizeCode, roomServerUrl, showCode, validCode } from './protocol.js';
 
-const KEEP = { server: 'roomServer', stun: 'roomStun', photo: 'roomSharePhoto', name: 'roomName', spatial: 'roomPlaceVoices' };
+const KEEP = { server: 'roomServer', stun: 'roomStun', photo: 'roomSharePhoto', name: 'roomName', mic: 'roomMicrophone', spatial: 'roomPlaceVoices' };
 
 /** A picture (an image element, canvas or bitmap) as base64 JPEG. */
 async function jpegOf(image, quality = 0.9) {
@@ -55,6 +56,8 @@ export function initRooms({ stage, speech, getAvatar, describe, reducedMotion = 
   const people = el('ul', { id: 'rooms-people', hidden: true });
   const micBtn = el('button', { type: 'button', textContent: '🎤 Talk with my microphone' });
   micBtn.setAttribute('aria-pressed', 'false');
+  const micNote = el('p', { id: 'rooms-mic-note', className: 'hint', hidden: true });
+  const micPick = el('select', { id: 'rooms-mic-pick' }), micRow = el('label', { className: 'rooms-field', hidden: true }, el('span', { textContent: 'Microphone' }), micPick);
   const log = el('ul', { id: 'rooms-log' }); log.setAttribute('aria-live', 'polite');
   const chatIn = el('input', { type: 'text', maxLength: 500, placeholder: 'Write to everyone in the room', autocomplete: 'off' });
   chatIn.setAttribute('aria-label', 'Message');
@@ -65,13 +68,15 @@ export function initRooms({ stage, speech, getAvatar, describe, reducedMotion = 
 
   const panel = el('aside', { id: 'rooms-panel', hidden: true },
     el('h2', { textContent: 'Live room' }),
-    el('p', { className: 'hint', textContent: 'Meet other people\u2019s avatars: each of you runs Avatar Studio on your own computer, one starts a room and the others join with its code (up to six of you). You see each other\u2019s avatars move, talk and react, live.' }),
+    el('p', { className: 'hint help', textContent: 'Meet other people\u2019s avatars: each of you runs Avatar Studio on your own computer, one starts a room and the others join with its code (up to six of you). You see each other\u2019s avatars move, talk and react, live.' }),
     el('label', { className: 'rooms-field' }, el('span', { textContent: 'Your name' }), nameIn),
     el('div', { className: 'row' }, startBtn, codeIn, joinBtn),
     codeOut, status, people,
     el('div', { className: 'row' }, micBtn, leaveBtn),
+    micRow, micNote,
     el('label', { className: 'consent' }, share, el('span', { textContent: 'Show my photo face to the others (it is sent to their computers while we are in the room; off: they see the avatar without it)' })),
-    el('label', { className: 'consent' }, spatial, el('span', { textContent: 'Play each voice from the side its avatar stands on (headphones make it clearest)' })),
+    el('label', { className: 'consent' }, spatial, el('span', { textContent: 'Play each voice from the side its avatar stands on' })),
+    el('p', { className: 'hint help', textContent: 'Headphones make the sides clearest. While your microphone is on, all voices play in the middle.' }),
     log,
     el('form', { className: 'row', id: 'rooms-chat' }, chatIn, sendBtn),
     el('details', {},
@@ -102,8 +107,42 @@ export function initRooms({ stage, speech, getAvatar, describe, reducedMotion = 
   const remote = createRemoteStage({ stage, reducedMotion });
   let meet = null, view = null;
 
+  // other windows on this computer in the same room (near.js)
+  let nearIds = [];
+  const near = createNear({
+    near(ids) { nearIds = ids; voice.setNear(ids); showMic(); },
+    micElsewhere() { voice.setMic(false); showMic(); },
+  });
+  window.addEventListener('pagehide', (e) => { if (!e.persisted) near.close(); });
+  function showMic() {
+    const on = voice.micOn;
+    micBtn.setAttribute('aria-pressed', String(on));
+    micBtn.textContent = on ? '🎤 Microphone on' : '🎤 Talk with my microphone';
+    const text = nearIds.length ? 'Another window on this computer is in this room too. Its voice is not played here, so the microphone does not echo, and only one window can use the microphone at a time.'
+      : on ? 'If you hear an echo, or the other person is in the same room as you, use headphones.' : '';
+    micNote.hidden = !text; micNote.textContent = text;
+  }
+
+  /** The microphones to choose from: their names are only given once the microphone was allowed. */
+  async function listMics() {
+    const all = (await navigator.mediaDevices?.enumerateDevices?.().catch(() => []) ?? []).filter((d) => d.kind === 'audioinput' && d.label);
+    micRow.hidden = all.length < 2;
+    micPick.replaceChildren(...all.map((d) => el('option', { value: d.deviceId === 'default' ? '' : d.deviceId, textContent: d.label })));
+    const kept = storage.getItem(KEEP.mic) ?? '';
+    micPick.value = all.some((d) => d.deviceId === kept) ? kept : '';
+  }
+  micPick.addEventListener('change', async () => {
+    storage.setItem(KEEP.mic, micPick.value);
+    if (!voice.micOn) return;
+    voice.setMic(false);
+    try { await voice.setMic(true, micPick.value); } catch { status.textContent = 'That microphone could not be used.'; status.dataset.kind = 'error'; }
+    showMic();
+  });
+  navigator.mediaDevices?.addEventListener?.('devicechange', () => { if (!micRow.hidden) listMics(); });
+
   function render(v) {
     view = v;
+    near.set(v.room, v.me);
     const inRoom = !!v.room;
     codeOut.hidden = !inRoom;
     codeOut.textContent = inRoom ? `Room code: ${showCode(v.room)}` : '';
@@ -167,9 +206,9 @@ export function initRooms({ stage, speech, getAvatar, describe, reducedMotion = 
   micBtn.addEventListener('click', async () => {
     const on = micBtn.getAttribute('aria-pressed') !== 'true';
     try {
-      await voice.setMic(on);
-      micBtn.setAttribute('aria-pressed', String(on));
-      micBtn.textContent = on ? '🎤 Microphone on' : '🎤 Talk with my microphone';
+      await voice.setMic(on, storage.getItem(KEEP.mic) ?? '');
+      if (voice.micOn) { near.micOn(); listMics(); }
+      showMic();
     } catch (e) {
       status.textContent = e?.name === 'NotAllowedError' ? 'The browser was not allowed to use the microphone.' : 'No microphone could be used here.';
       status.dataset.kind = 'error';

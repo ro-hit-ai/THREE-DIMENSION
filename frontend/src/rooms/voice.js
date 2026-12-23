@@ -3,24 +3,28 @@
 // from their line, from the side of the picture their avatar stands on (a stereo panner; off in the panel, or while the browser has not
 // let sound start yet: then straight from an audio element, in the middle). When there is no direct line, their speech is said here by our
 // own speech voices (from its text) and our lip sync moves their avatar.
+// Against echo: while our microphone is on, voices come straight from their audio elements (in the middle), the usual way for calls, which
+// the browser's echo cancelling is made for; and someone who is another window on this same computer (near.js) is not played here at all.
 import { createSpeech, deleteSpeech, getVoices } from '../api.js';
 import { audioElementClock, createLipSync, estimateOutputDelay } from '../speech/sync.js';
-import { levelToMouth, rmsOf } from './timeline.js';
+import { createMicListener, rmsOf } from './timeline.js';
 import { recordAudio, recordStream } from '../record/hooks.js';
 
 export function createRoomVoice({ spatial = true } = {}) {
-  let micStream = null, micTrack = null, micAnalyser = null, micOpen = 0;
+  let micStream = null, micTrack = null, micAnalyser = null, micAsked = 0, listener = null, micTalking = false;
   let speechTrack = null, speechDelay = 0, onTrack = () => {};
   let ctx = null, placeVoices = spatial;
+  let near = new Set(); // ids that are windows on this computer
   const heard = new Map(); // id -> { el, stream, source, analyser, panner, pan }
   const out = estimateOutputDelay() ?? 0.02;
   const buf = new Float32Array(1024);
   let voices = null, unrecordMic = () => {}; // unrecordMic: takes the microphone out of a video being recorded
 
   const audioCtx = () => {
-    if (!ctx) { ctx = new AudioContext(); ctx.onstatechange = () => { for (const h of heard.values()) route(h); }; }
+    if (!ctx) { ctx = new AudioContext(); ctx.onstatechange = routeAll; }
     return ctx;
   };
+  function routeAll() { for (const [id, h] of heard) route(id, h); }
   const current = () => speechTrack ?? micTrack ?? null;
   const changed = () => onTrack(current());
   function analyse(stream) {
@@ -30,11 +34,17 @@ export function createRoomVoice({ spatial = true } = {}) {
     c.resume?.();
     return node;
   }
-  /** Through the panner while placing voices and sound may play; else the audio element plays it, in the middle. */
-  function route(h) {
-    const placed = placeVoices && !!h.panner && ctx?.state === 'running';
+  /** Through the panner while placing voices, with our microphone off and sound allowed; else the audio element plays it, in the middle. */
+  function route(id, h) {
+    const placed = placeVoices && !micStream && !near.has(id) && !!h.panner && ctx?.state === 'running';
     try { if (placed) h.panner.connect(ctx.destination); else h.panner?.disconnect(); } catch { /* not connected */ }
-    h.el.muted = placed; // Chrome only lets a call's sound into Web Audio while an element plays it too: muted then, so it is heard once
+    h.el.muted = placed || near.has(id); // Chrome only lets a call's sound into Web Audio while an element plays it too: muted then, so it is heard once
+  }
+  /** How loud the voices coming out of our loudspeakers are now. */
+  function playedLevel() {
+    let best = 0;
+    for (const [id, h] of heard) if (h.analyser && !near.has(id)) { h.analyser.getFloatTimeDomainData(buf); best = Math.max(best, rmsOf(buf)); }
+    return best;
   }
   function forget(id) {
     const h = heard.get(id);
@@ -53,16 +63,23 @@ export function createRoomVoice({ spatial = true } = {}) {
     /** On the press of a button (Start, Join): browsers only start sound after the person did something on the page. */
     unlock() { try { audioCtx().resume?.(); } catch { /* no Web Audio */ } },
     /** Each voice from the side its avatar stands on (true), or all in the middle. */
-    setSpatial(on) { placeVoices = !!on; for (const h of heard.values()) route(h); },
+    setSpatial(on) { placeVoices = !!on; routeAll(); },
+    /** The others who are windows on this computer: their voices are not played here. */
+    setNear(ids) { near = new Set(ids); routeAll(); },
     get spatial() { return placeVoices; },
-    /** The microphone on or off. Throws when the browser or the person refuses it. */
-    async setMic(on) {
-      if (!on) { unrecordMic(); micStream?.getTracks().forEach((t) => t.stop()); micStream = micTrack = micAnalyser = null; micOpen = 0; changed(); return; }
+    /** The microphone on or off; device: which one ('': the computer's usual one). Throws when the browser or the person refuses it. */
+    async setMic(on, device = '') {
+      const ask = ++micAsked;
+      if (!on) { unrecordMic(); unrecordMic = () => {}; micStream?.getTracks().forEach((t) => t.stop()); micStream = micTrack = micAnalyser = null; listener = null; micTalking = false; routeAll(); changed(); return; }
       if (micStream) return;
-      micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { ...(device && { deviceId: { ideal: device } }), echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      if (ask !== micAsked) { stream.getTracks().forEach((t) => t.stop()); return; } // turned off, or asked again, while the browser was asking
+      micStream = stream;
       micTrack = micStream.getAudioTracks()[0] ?? null;
       unrecordMic = recordStream(micStream, { label: 'microphone' }); // in a video being recorded (record/hooks.js)
       micAnalyser = analyse(micStream);
+      listener = createMicListener();
+      routeAll();
       changed();
     },
     get micOn() { return !!micStream; },
@@ -70,8 +87,12 @@ export function createRoomVoice({ spatial = true } = {}) {
     micMouth(dt) {
       if (!micAnalyser) return null;
       micAnalyser.getFloatTimeDomainData(buf);
-      return (micOpen = levelToMouth(rmsOf(buf), micOpen, dt));
+      const level = rmsOf(buf), heardNow = listener.update(level, dt, playedLevel());
+      micTalking = heardNow.talking;
+      return heardNow.open;
     },
+    /** Whether the person is talking into the microphone (steady through the gaps between words). */
+    micTalking: () => micTalking,
     /** The Speak button began a speech: its sound goes on the lines while it plays. */
     fromSpeech(audio, delaySeconds = 0) {
       const capture = audio.captureStream?.bind(audio) ?? audio.mozCaptureStream?.bind(audio);
@@ -106,7 +127,7 @@ export function createRoomVoice({ spatial = true } = {}) {
         c.resume?.().catch?.(() => {});
       } catch { h.source = h.analyser = h.panner = null; }
       heard.set(id, h);
-      route(h);
+      route(id, h);
     },
     /** -1 (left) .. 1 (right): where someone's voice comes from. */
     place(id, pan) {

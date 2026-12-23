@@ -32,7 +32,7 @@ export const ME = 'me'; // our own avatar, among the ids handed to the stage
  * @param photoData async () -> base64 JPEG of our photo face, or null
  * @param sharePhoto () -> whether the person allows their photo face to be shown to the others
  * @param remote { show(id, profile, photo|null, label) -> Promise, hide(id), hideAll(), avatarOf(id), update(dt, ours, focus), panOf(id) -> -1..1 }
- * @param voice { current(), setOnTrack(fn), lipDelay(), micMouth(dt) -> 0..1 | null, playRemote(id, stream|null), place?(id, pan),
+ * @param voice { current(), setOnTrack(fn), lipDelay(), micMouth(dt) -> 0..1 | null, micTalking?() -> boolean, playRemote(id, stream|null), place?(id, pan),
  *   speak(text, gender) -> {tick(dt) -> frame|null, stop()}, outputDelay() }
  * @param onChange (view) -> for the panel
  */
@@ -42,7 +42,7 @@ export function createMeet({ url, iceServers = [], getAvatar, describe, name = (
   const members = new Map(); // id -> everything about one other person in the room
   const focus = createFocus();
   let signal = null, tapped = null, tappedAvatar = null, myId = null;
-  let sendClock = 0, relayClock = 0, profileClock = PROFILE_SECONDS, lastFrameKey = '', lastDirectAt = -Infinity, lastRelayAt = -Infinity;
+  let micWas = false, sendClock = 0, relayClock = 0, profileClock = PROFILE_SECONDS, lastFrameKey = '', lastDirectAt = -Infinity, lastRelayAt = -Infinity;
   let photoCache = { id: null, data: null };
   const counts = { framesIn: 0, framesOut: 0, applied: 0, lastOpenIn: 0, lastOpenOut: 0 }; // for checks, all people together
 
@@ -318,7 +318,9 @@ export function createMeet({ url, iceServers = [], getAvatar, describe, name = (
       let meTalking = !!tapped?.state.speaking;
       if (tapped && !isSpeaking()) { // talking into the microphone: our own avatar's lips follow it (the Speak button's speech comes first)
         const open = voice.micMouth(dt);
-        if (open !== null) { const a = getAvatar(); a.setMouth({ open }); a.setSpeaking(open > 0.05); meTalking = open > 0.05; }
+        if (open !== null) { const a = getAvatar(); a.setMouth({ open }); meTalking = voice.micTalking?.() ?? open > 0.05; a.setSpeaking(meTalking); }
+        else if (micWas) { const a = getAvatar(); a.setMouth({ open: 0 }); a.setSpeaking(false); meTalking = false; } // just turned off, maybe mid-word
+        micWas = open !== null;
       }
       if (!members.size) return;
       sendClock += dt; relayClock += dt;

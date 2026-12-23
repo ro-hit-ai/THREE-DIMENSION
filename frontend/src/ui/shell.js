@@ -1,0 +1,68 @@
+// The page around the avatar: the main menu, the drawer with its panels, and what the first visit shows (docs/LAYOUT.md). It only shows,
+// hides and places what the features made; what each button does stays in its own file. Loaded after main.js, which makes some of the parts.
+import { createPanels } from './panels.js';
+import { hairPicture, pictureChoices, swatches } from './pictures.js';
+import { initWelcome } from './welcome.js';
+
+const $ = (id) => document.getElementById(id);
+const drawer = $('drawer'), tabs = $('talk-tabs'), help = $('drawer-help');
+const PHONE = window.matchMedia('(max-width: 560px), (max-width: 760px) and (orientation: portrait)'); // the same as in style.css
+
+// made by their own code somewhere on the page: into the drawer, the tabs and the top bar
+for (const id of ['chat-panel', 'rooms-panel']) if ($(id)) drawer.append($(id));
+if ($('rooms-toggle')) { $('rooms-toggle').textContent = 'Live room'; tabs.append($('rooms-toggle')); }
+if ($('stage-record')) $('topbar').append($('stage-record'));
+
+// ---- pictures ----
+const ICONS = { Wave: '👋', Nod: '🙂', Think: '🤔', Success: '🙌', Dance: '💃', Disco: '🕺', Robot: '🤖', Bow: '🙇', Neutral: '😐', Happy: '😊', Surprised: '😮', Angry: '😠', Thinking: '🤔', Laugh: '😂', Sad: '😢' };
+for (const b of document.querySelectorAll('#gestures button, #moods button')) b.dataset.icon = ICONS[b.textContent] ?? '✨'; // one that is new gets a star
+const control = (label) => [...document.querySelectorAll('#spec-controls .spec-row')].find((r) => r.querySelector('span').textContent === label)?.querySelector('select, input');
+if (control('Hair style')) pictureChoices(control('Hair style'), (v) => hairPicture(v));
+if (control('Facial hair')) pictureChoices(control('Facial hair'), (v) => `/ui/beard-${v}.webp`);
+if (control('Skin')) swatches(control('Skin'), [['#f6dcc8', 'Porcelain'], ['#eec4a2', 'Light'], ['#dba981', 'Warm beige'], ['#c68e62', 'Tan'], ['#a66e45', 'Caramel'], ['#85532f', 'Brown'], ['#643c22', 'Deep brown'], ['#452a1b', 'Dark']]);
+if (control('Hair')) swatches(control('Hair'), [['#17120f', 'Black'], ['#3b2417', 'Dark brown'], ['#6b4226', 'Brown'], ['#9a7550', 'Light brown'], ['#d6b370', 'Blond'], ['#a8431f', 'Red'], ['#9c9c9c', 'Grey'], ['#ececec', 'White']]);
+for (const [id, name] of [['face-view', 'Face view, or the full body'], ['autorotate', 'Turn slowly by itself'], ['reset-view', 'Reset the view']]) $(id).title = name;
+
+// ---- the drawer: one panel at a time ----
+const talk = new Set(['speech-panel', 'chat-panel', 'talk-panel', 'rooms-panel']);
+const TITLES = { 'spec-panel': 'Character', panel: 'Moves and moods', 'dress-panel': 'Dress up', 'upload-panel': 'Your photo' };
+const list = [
+  ['spec-panel', 'nav-character'], ['panel', 'nav-moves'], ['dress-panel', 'dress-toggle', true], ['upload-panel', 'nav-photo'],
+  ['speech-panel', 'tab-speak'], ['chat-panel', 'chat-toggle', true], ['talk-panel', 'talk-toggle', true], ['rooms-panel', 'rooms-toggle', true],
+].map(([root, button, own = false]) => ({ root: $(root), button: $(button), own })).filter((p) => p.root && p.button);
+let lastTalk = 'speech-panel', opened = null;
+
+// a tab that is open stays open when pressed again (before the button's own code, which would close it; a press from panels.js does close it)
+tabs.addEventListener('click', (e) => { if (panels.pressing) return; const p = list.find((x) => x.button === e.target); if (p && !p.root.hidden) e.stopPropagation(); }, true);
+
+const panels = createPanels(list, {
+  watch: (root, fn) => new MutationObserver(fn).observe(root, { attributes: true, attributeFilter: ['hidden'] }),
+  onChange(root) {
+    const id = root?.id ?? null, talking = talk.has(id);
+    if (id) document.body.dataset.panel = id; else delete document.body.dataset.panel;
+    if (talking) lastTalk = id;
+    $('nav-talk').setAttribute('aria-expanded', String(talking));
+    tabs.hidden = !talking;
+    $('drawer-title').textContent = talking ? 'Talk' : TITLES[id] ?? '';
+    help.hidden = !root?.querySelector('.help:not([hidden])');
+    if (id !== opened) { setHelp(false); opened = id; }
+  },
+});
+const show = (id) => panels.show($(id));
+function setHelp(on) { drawer.classList.toggle('helping', on); help.setAttribute('aria-pressed', String(on)); }
+help.addEventListener('click', () => setHelp(!drawer.classList.contains('helping')));
+$('nav-talk').addEventListener('click', () => { if (talk.has(panels.open?.id)) panels.close(); else show(lastTalk); });
+
+/** Closes the drawer; focus goes back to the menu button that opened it. */
+function close() {
+  const id = panels.open?.id, button = panels.close();
+  (talk.has(id) ? $('nav-talk') : button)?.focus();
+}
+$('drawer-close').addEventListener('click', close);
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || !panels.open) return;
+  if (drawer.contains(document.activeElement) || $('rail').contains(document.activeElement) || document.activeElement === document.body) close();
+});
+for (const b of document.querySelectorAll('.nav-btn')) b.title ||= b.textContent.trim(); // on a low screen the menu is only pictures
+
+if (!initWelcome({ show, opener: $('welcome-open') })) show(PHONE.matches ? 'speech-panel' : 'spec-panel');

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { addStudioLights, studioEnvironment, useSoftHighlights } from './studio.js';
 
-const BG = 0xe9eef5;
+const FOG = 0x363b49; // what the floor fades into
 const TARGET = new THREE.Vector3(0, 0.95, 0);
 const HOME = new THREE.Vector3(0, 1.3, 3.25); // the whole body, shoes included, fits the stage at its default size
 
@@ -19,6 +19,27 @@ export function viewPose(view, scale = 1) {
   if (view !== 'face') return { position: HOME.clone(), target: TARGET.clone(), min: 1.5, max: 8 };
   const target = new THREE.Vector3(0, FACE_Y * scale, 0.02);
   return { position: target.clone().add(new THREE.Vector3(0, 0.03, FACE_DISTANCE)), target, min: 0.3, max: 2.5 };
+}
+
+/** The dark studio: a soft light behind the avatar (so dark hair and clothes stand out), darker toward the edges. */
+function studioBackdrop() {
+  const c = document.createElement('canvas'), g = c.getContext('2d');
+  c.width = c.height = 512;
+  const f = g.createRadialGradient(256, 225, 0, 256, 225, 370);
+  for (const [at, colour] of [[0, '#7d8499'], [0.35, '#575d70'], [0.7, '#2c303c'], [1, '#171920']]) f.addColorStop(at, colour);
+  g.fillStyle = f; g.fillRect(0, 0, 512, 512);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+/** The floor is a pool of light: full under the feet, gone toward its rim, so it has no edge against the backdrop. */
+function poolOfLight() {
+  const c = document.createElement('canvas'), g = c.getContext('2d');
+  c.width = c.height = 256;
+  const f = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+  for (const [at, v] of [[0, 255], [0.08, 210], [0.2, 90], [0.38, 0]]) f.addColorStop(at, `rgb(${v},${v},${v})`);
+  g.fillStyle = f; g.fillRect(0, 0, 256, 256);
+  return new THREE.CanvasTexture(c);
 }
 
 /** Says on the page why the stage is empty. */
@@ -45,8 +66,8 @@ export function createStage(container) {
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(BG);
-  scene.fog = new THREE.Fog(BG, 8, 20);
+  scene.background = studioBackdrop();
+  scene.fog = new THREE.Fog(FOG, 8, 20);
 
   scene.environment = studioEnvironment(renderer);
   scene.environmentIntensity = 0.45; // with the lamps: skin facing the camera comes out as bright as its own colour (measured), not lighter
@@ -54,10 +75,11 @@ export function createStage(container) {
 
   const ground = new THREE.Mesh(
     new THREE.CircleGeometry(12, 64),
-    new THREE.MeshStandardMaterial({ color: new THREE.Color(0xecf6ff).multiplyScalar(1.3), roughness: 1 }),
+    new THREE.MeshStandardMaterial({ color: 0x8a92a8, roughness: 1, alphaMap: poolOfLight(), transparent: true, depthWrite: false }),
   );
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
+  ground.renderOrder = -1; // before hair and other see-through parts
   scene.add(ground);
 
   const camera = new THREE.PerspectiveCamera(40, 1, 0.05, 60);

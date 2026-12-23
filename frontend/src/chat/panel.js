@@ -18,7 +18,7 @@ const PANEL = `
     <button id="chat-mic" type="button" aria-pressed="false" title="Speak instead of typing: press, say something, and stop talking">🎤 Speak</button>
     <label title="After each answer the microphone listens again, so you can just talk"><input id="chat-hands-free" type="checkbox" /> Keep listening</label>
     <button id="chat-stop" type="button" disabled>Stop</button>
-    <button id="chat-clear" type="button">New conversation</button>
+    <button id="chat-clear" type="button" title="Forget this conversation and start a new one">New chat</button>
   </div>
   <p id="chat-mic-note" class="hint" hidden></p>
   <p id="chat-status" role="status" aria-live="polite"></p>`;

@@ -28,7 +28,7 @@ export function initSpeechPanel(root, { getAvatar, getAvatarId }) {
   syncDock();
   let current = null; // { id, audio, sync }
   let beatCount = 0;
-  let busy = false;
+  let making = null; // the speech being made now, before it can be heard; another object or null: that one was stopped
 
   const say = (msg, kind = '') => { status.textContent = msg; status.dataset.kind = kind; };
 
@@ -77,18 +77,28 @@ export function initSpeechPanel(root, { getAvatar, getAvatarId }) {
 
   /** Makes the speech for the text in the box; null when there is none (the reason is shown). */
   async function make(value = text.value.trim(), prepared = null) {
-    if (!value || busy) return null;
+    if (!value || making) return null;
     if (current) finish(current);
-    busy = true; speak.disabled = true;
+    const job = {};
+    making = job; speak.disabled = true; stop.disabled = false;
     say('Making the speech...');
     const r = await (prepared?.made ?? request(value));
-    busy = false; speak.disabled = false;
+    if (making !== job) { if (r.ok) deleteSpeech(r.body.id); return null; } // stopped meanwhile: it is never heard
+    making = null; speak.disabled = false; stop.disabled = true;
     if (!r.ok) {
       // a deleted avatar must not block speaking
       say(r.body?.error?.message ?? 'Could not make the speech.', 'error');
       return null;
     }
     return { ...r.body, said: value };
+  }
+
+  /** Stops what is being said or made; false when there was nothing. */
+  function halt() {
+    const was = !!(current || making);
+    if (making) { making = null; speak.disabled = false; stop.disabled = true; say(''); }
+    if (current) finish(current);
+    return was;
   }
 
   async function start(words, prepared) {
@@ -108,9 +118,11 @@ export function initSpeechPanel(root, { getAvatar, getAvatarId }) {
     try {
       api.onPlay?.(audio, delayMs / 1000, { text: made.said });
       await audio.play();
+      if (current !== c) return { ended }; // stopped while the sound was starting
       getAvatar().setSpeaking?.(true);
       say('Speaking...');
     } catch {
+      if (current !== c) return { ended };
       say('The browser blocked the audio. Press Speak again.', 'error');
       finish(c);
       return null;
@@ -119,7 +131,7 @@ export function initSpeechPanel(root, { getAvatar, getAvatarId }) {
   }
 
   speak.addEventListener('click', () => start());
-  stop.addEventListener('click', () => { if (current) { finish(current); say('Stopped.'); } });
+  stop.addEventListener('click', () => { if (halt()) say('Stopped.'); });
   text.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); start(); } });
   stop.disabled = true;
 
@@ -151,7 +163,7 @@ export function initSpeechPanel(root, { getAvatar, getAvatarId }) {
     /** 'male' | 'female': the body on the stage. Picks a fitting voice when the chosen one is not. */
     setGender(g) { gender = g; matchVoice(); },
     get speaking() { return !!current; },
-    stop() { if (current) finish(current); },
+    stop() { halt(); },
     /** Makes the voice for words that will be said soon (hand it to speakText), so they follow without a pause. drop(): they will not be said after all. */
     prepareText(words) {
       const made = request(String(words).trim());
