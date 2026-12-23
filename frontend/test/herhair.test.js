@@ -69,6 +69,10 @@ test('her style from the photo', () => {
   assert.equal(style({ low: 1.58, comb: anyWay }), 'longwavy');
   assert.equal(style({ low: 1.58 }), 'long');
   assert.equal(style({ low: 1.05, comb: anyWay }), 'bob');
+  assert.equal(style({ low: 1.34, side: 1.8, comb: oneWay }), 'long'); // past the jaw
+  assert.equal(style({ low: 0.04, side: 1.47, comb: anyWay }), 'longwavy'); // lost in a dark background, but wide beside the forehead
+  assert.equal(style({ low: 0.04, side: 1.38, comb: oneWay }), 'ponytail');
+  assert.equal(style({ low: -0.4, side: 1.6, comb: oneWay }), 'ponytail'); // big hair tied up
   assert.equal(style({ low: -0.4, comb: oneWay }), 'ponytail');
   for (const m of [null, undefined, {}, { low: null }, { low: NaN }]) assert.equal(style(m), 'ponytail');
   assert.equal(herStyleFromPhoto({ kind: 'bald' }), 'ponytail');

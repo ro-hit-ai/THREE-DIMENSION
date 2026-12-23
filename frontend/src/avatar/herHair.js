@@ -3,7 +3,7 @@
 // Every strand lies on a line that is combed, not simulated: it leaves the parting, runs over the head to the place where the head falls away, and hangs
 // from there. Lines next to each other at the parting stay next to each other to the tips, so strands never cross and the scalp is never bare between
 // them. A strand may start anywhere along its line (hair grows all over the head); the ones from the parting lie on top of those that start lower.
-import { HAIR_GAP, HEAD_TOP, LONG_SEEN, skinAlong } from './hairStyles.js';
+import { HAIR_GAP, HEAD_TOP, skinAlong } from './hairStyles.js';
 import { evenly, hangDown, withHead } from './hairHang.js';
 
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -97,13 +97,16 @@ export function buildHerHair(style, { seed = 11 } = {}) {
   return { positions, shade, indices, strands: total, normals, along: alongs, card, silver: new Float32Array(v), hairs, head };
 }
 
+// Tried on five real photos. Hair that wide beside the forehead hangs loose, also where its lower part was lost in a dark background (tied-back hair measured 1.2 and 1.38, loose hair 1.47 to 1.8).
+// Hair seen past the corner of the jaw nearly always goes on: jewellery and shade end the reading early.
+const WIDE = 1.43, PAST_JAW = 1.25;
 /**
  * The style that comes closest to her hair in the photo, one of FEMALE_HAIR_STYLES.
  * @param m measurements.hair (backend app/hair.py). `low`: how far down the hair beside the face reaches, in eye distances below the eyes; read down to 1.6, about the chin
  */
 export function herStyleFromPhoto(m) {
-  if (m?.kind === 'bald' || !Number.isFinite(m?.low) || m.low < 0.6) return 'ponytail'; // no hair beside the face below the ears: tied back or short; her own hair is the closest
-  if (m.low < LONG_SEEN) return 'bob'; // it ends beside the mouth or the jaw
+  if (m?.kind === 'bald' || !Number.isFinite(m?.low) || (m.low < 0.6 && !(m.low > -0.1 && m.side > WIDE))) return 'ponytail'; // no hair beside the face below the ears: tied back or short; her own hair is the closest
+  if (m.low >= 0.6 && m.low < PAST_JAW) return 'bob'; // it ends beside the mouth or the jaw
   const runs = Array.isArray(m.comb) ? m.comb.filter(Number.isFinite).length : 5; // strands that run one way: straight. Not measured: straight
   return runs >= 3 ? 'long' : 'longwavy';
 }

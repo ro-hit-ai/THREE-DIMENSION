@@ -1,3 +1,4 @@
+import { herStyleFromPhoto } from './avatar/herHair.js';
 import * as THREE from 'three';
 import { createStage } from './stage.js';
 import { createAvatar, createStyledAvatar } from './avatar/index.js';
@@ -233,6 +234,7 @@ function showPhotoSpec({ id, spec, notes = [], measurements = {} }) {
   glassesMeasured = measurements.glasses ?? null;
   skinInPhoto = /^#[0-9a-f]{6}$/i.test(measurements.skin_in_photo ?? '') ? measurements.skin_in_photo : null;
   hairMeasured = measurements.hair?.kind === 'hair' ? measurements.hair : null;
+  editor.setHerStyle(herStyleFromPhoto(measurements.hair)); // what Character > Female starts with
   editor.setOutline(outlineNow = outlineStatus(measurements));
   cast = validGains(measurements.cast_gains) && /^#[0-9a-f]{6}$/i.test(measurements.skin_before_cast ?? '') ? { gains: measurements.cast_gains, skinBefore: measurements.skin_before_cast } : null;
   castShare = s.colour_cast;
@@ -261,6 +263,7 @@ initUploadPanel(document.getElementById('upload-panel'), {
     measured = null;
     faceOval = faceMesh = outlineNow = faceRatioRaw = beardMeasured = lipsMeasured = earsMeasured = glassesMeasured = featuresMeasured = sideProfile = null;
     hairMeasured = null;
+    editor.setHerStyle('ponytail');
     avatar.setPhotoHair(null);
     editor.setOutline(null);
     cast = null;
