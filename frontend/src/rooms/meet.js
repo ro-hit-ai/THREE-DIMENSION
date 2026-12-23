@@ -38,9 +38,10 @@ export const ME = 'me'; // our own avatar, among the ids handed to the stage
  */
 export function createMeet({ url, iceServers = [], getAvatar, describe, name = () => '', photoData = async () => null, sharePhoto = () => false, remote, voice, onChange = () => {},
   now = () => performance.now() / 1000, WebSocketImpl = globalThis.WebSocket, RTCPeerConnectionImpl = globalThis.RTCPeerConnection, isSpeaking = () => false }) {
-  const view = { server: 'off', room: null, me: null, peers: [], peer: null, link: null, error: '', log: [] };
+  const view = { server: 'off', room: null, me: null, peers: [], peer: null, link: null, error: '', log: [], here: [] }; // here: the others who are windows on this computer, as the room server says
   const members = new Map(); // id -> everything about one other person in the room
   const focus = createFocus();
+  const besideUs = new Set();
   let signal = null, tapped = null, tappedAvatar = null, myId = null;
   let micWas = false, sendClock = 0, relayClock = 0, profileClock = PROFILE_SECONDS, lastFrameKey = '', lastDirectAt = -Infinity, lastRelayAt = -Infinity;
   let photoCache = { id: null, data: null };
@@ -50,11 +51,12 @@ export function createMeet({ url, iceServers = [], getAvatar, describe, name = (
   function refreshView() {
     const ids = [...members.keys()].sort(byArrival);
     view.peers = ids.map((id) => ({ id, label: label(id), link: members.get(id).link }));
+    view.here = ids.filter((id) => besideUs.has(id));
     view.peer = ids[0] ?? null; // the first other person (in a room of two: the other person)
     const links = new Set(view.peers.map((p) => p.link));
     view.link = !ids.length ? null : links.size === 1 ? [...links][0] : links.has('connecting') ? 'connecting' : 'mixed';
   }
-  const copy = () => ({ ...view, peers: view.peers.map((p) => ({ ...p })), log: [...view.log] });
+  const copy = () => ({ ...view, peers: view.peers.map((p) => ({ ...p })), log: [...view.log], here: [...view.here] });
   const changed = () => { refreshView(); onChange(copy()); };
   const note = (who, text, from = null) => {
     view.log.push({ who, text, at: now(), ...(from && { from, name: label(from) }) });
@@ -77,6 +79,7 @@ export function createMeet({ url, iceServers = [], getAvatar, describe, name = (
     switch (msg.type) {
       case 'joined':
         view.room = msg.room; view.error = ''; myId = msg.you ?? myId; view.me = myId;
+        besideUs.clear(); for (const id of msg.here ?? []) besideUs.add(id);
         for (const id of [...members.keys()]) if (!msg.peers.includes(id)) partWays(id, true); // back after a dropped connection: whoever left meanwhile
         for (const id of msg.peers) if (!members.has(id)) meet(id, false);
         if (msg.peers.length) note('note', msg.peers.length === 1 ? 'You are in the room with one other person.' : `You are in the room with ${msg.peers.length} others.`);
@@ -84,6 +87,7 @@ export function createMeet({ url, iceServers = [], getAvatar, describe, name = (
         break;
       case 'peer-joined':
         if (msg.id === myId) break;
+        if (msg.here) besideUs.add(msg.id);
         meet(msg.id, true); note('note', `${label(msg.id)} joined.`); break;
       case 'peer-left':
         if (members.has(msg.id)) { const who = label(msg.id); partWays(msg.id); note('note', members.size ? `${who} left.` : `${who} left. The room stays open for others to come.`); }

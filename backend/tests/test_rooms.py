@@ -7,7 +7,7 @@ import json
 import os
 import struct
 
-from app.rooms import CAPACITY, CODE_ALPHABET, MAX_CAPACITY, Hub, RoomServer, accept_key, clamp_capacity, normalize_code, origin_allowed
+from app.rooms import CAPACITY, CODE_ALPHABET, MAX_CAPACITY, Hub, RoomServer, accept_key, clamp_capacity, normalize_code, on_this_computer, origin_allowed
 
 
 def codes(*cs):
@@ -23,6 +23,25 @@ def test_create_and_join_with_a_typed_code():
     out = hub.join("b", " k7p-2qx ")
     assert ("b", {"type": "joined", "room": "K7P2QX", "you": "b", "peers": ["a"]}) in out
     assert ("a", {"type": "peer-joined", "id": "b"}) in out
+
+
+def test_windows_on_the_servers_computer_are_marked_for_each_other():
+    hub = Hub(new_code=codes("AAAAAA"))
+    hub.here = {"a", "c"}
+    hub.create("a")
+    out = hub.join("b", "AAAAAA")  # someone from another computer
+    assert ("a", {"type": "peer-joined", "id": "b"}) in out and "here" not in out[0][1]
+    out = hub.join("c", "AAAAAA")
+    assert ("c", {"type": "joined", "room": "AAAAAA", "you": "c", "peers": ["a", "b"], "here": ["a"]}) in out
+    assert ("a", {"type": "peer-joined", "id": "c", "here": True}) in out
+    assert ("b", {"type": "peer-joined", "id": "c"}) in out
+
+
+def test_who_is_on_this_computer():
+    assert on_this_computer("127.0.0.1", "localhost:8001") and on_this_computer("::1", "[::1]:8001") and on_this_computer("127.0.0.1", "127.0.0.1:8001")
+    assert not on_this_computer("192.168.1.20", "192.168.1.5:8001")
+    assert not on_this_computer("127.0.0.1", "rooms.example.org")  # a tunnel: everyone comes from here
+    assert not on_this_computer("", None) and not on_this_computer("127.0.0.1", None)
 
 
 def test_codes_are_unambiguous():
@@ -201,7 +220,7 @@ def test_two_browsers_meet_and_pass_messages_both_ways():
         b.send({"type": "join", "room": joined["room"].lower()})
         jb = await b.recv()
         assert jb["peers"] == [joined["you"]]
-        assert await a.recv() == {"type": "peer-joined", "id": jb["you"]}
+        assert await a.recv() == {"type": "peer-joined", "id": jb["you"], "here": True}
         a.send({"type": "relay", "data": {"sdp": {"type": "offer", "sdp": "v=0"}}})
         assert await b.recv() == {"type": "relay", "from": joined["you"], "data": {"sdp": {"type": "offer", "sdp": "v=0"}}}
         b.send({"type": "relay", "data": {"k": "e", "type": "chat", "text": "héllo"}})
@@ -324,7 +343,7 @@ def test_a_group_of_four_over_real_sockets():
             j = await p.recv()
             assert j["peers"] == ids
             for q in people[:i]:
-                assert await q.recv() == {"type": "peer-joined", "id": j["you"]}
+                assert await q.recv() == {"type": "peer-joined", "id": j["you"], "here": True}  # all on this computer
             ids.append(j["you"])
         a.send({"type": "relay", "data": {"k": "e", "type": "chat", "text": "hi all"}})
         for p in people[1:]:
