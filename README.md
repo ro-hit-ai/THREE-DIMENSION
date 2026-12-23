@@ -11,13 +11,15 @@ speech with lip sync) and M4 (recording to video) are built. M5 (trying open-sou
 
 - **Avatar:** a realistic male body (Microsoft Rocketbox "Male_Adult_08", MIT licence, see [docs/MALE_BODY.md](docs/MALE_BODY.md)), plus a stylised
   character and a mannequin. Gestures work on named joints, so the body can be swapped without changing them.
+- **Female body:** a realistic woman (Microsoft Rocketbox "Female_Adult_01", MIT licence) under Character > Female. She moves, blinks and speaks (with a female voice), and her skin, hair colour and height can be
+  changed. Photo face and dress-up do not fit her yet. See [docs/FEMALE_BODY.md](docs/FEMALE_BODY.md).
 - **Photo upload:** the photo goes to the local backend, a face detector (OpenCV YuNet) finds the face, and checks tell you if there is not exactly one face, or the face is too small,
   too soft, badly lit or badly exposed, not facing the camera, or has an open mouth. See [docs/PHOTO_CHECKS.md](docs/PHOTO_CHECKS.md).
 - **Photo-driven character:** skin tone (corrected for exposure), hair colour, face proportions, facial hair and mouth width are measured from the photo and
   shown as sliders you can change. See [docs/AVATAR_SPEC.md](docs/AVATAR_SPEC.md).
 - **Photo on the face:** the photo is painted onto the head's texture (levelled, cropped, fitted to the outline of the face and the hairline), with the photo's own eyes.
   See [docs/PHOTO_FACE.md](docs/PHOTO_FACE.md).
-- **Speech:** typed text is spoken with the Windows voices already installed (SAPI) and the mouth follows the audio. See [docs/SPEECH.md](docs/SPEECH.md).
+- **Speech:** typed text is spoken with voices the computer already has (Windows: SAPI, Linux: eSpeak NG) and the mouth follows the audio. See [docs/SPEECH.md](docs/SPEECH.md).
 - **Optional face outline:** makes the head as wide and as long as the face in the photo. Off unless you set it up (below). See [docs/FACE_OVAL.md](docs/FACE_OVAL.md).
 - **Face shape from a 3D face model:** with the face outline set up, a 3D face model (ICT-FaceKit, MIT) is fitted to the photo's 3D points and the realistic head takes its shape. See [docs/FACE_MODEL.md](docs/FACE_MODEL.md).
 - **Optional talking photo:** a video of the uploaded photo itself speaking the text, made by a neural model (SadTalker, Apache-2.0) on this computer. Realistic, but slow without an NVIDIA graphics card, and the head cannot turn around. Off unless you set it up. See [docs/TALKING_PHOTO.md](docs/TALKING_PHOTO.md).
@@ -27,7 +29,7 @@ speech with lip sync) and M4 (recording to video) are built. M5 (trying open-sou
 
 ## Requirements
 
-Python 3.11+ (tested on 3.14), Node 20.19+ (tested on 24), git. Windows (the speech voices are Windows only). Commands are for PowerShell.
+Python 3.11+ (tested on 3.14), Node 20.19+ (tested on 24), git. Windows, or Linux with eSpeak NG for speech (part of Ubuntu). Commands are for PowerShell.
 On the machine this was built on, everything the project creates (virtual environments, caches, temporary and test output) is kept on `D:`; set `TEMP` and `TMP` to a folder
 of your choice if your system drive is small.
 
@@ -98,7 +100,7 @@ This is a stylised avatar with a photo painted on it, not a scan of a person.
 - **The mouth opens in the texture.** Speech opens a dark mouth cavity with faint teeth in the picture; the lip geometry barely moves. It reads as speech but is stylised.
 - **Lighting is tuned, not general.** The light under the jaw and the skin matching were tuned on a few photos; other skin tones may need more adjustment.
 - **Hair and facial hair are approximate.** Hair styles are a few shipped or generated shapes tinted to the measured colour; facial hair is painted on.
-- **Speech is Windows only** (SAPI voices, as installed on the machine).
+- **Speech uses the computer's own voices:** SAPI on Windows, eSpeak NG on Linux (which sounds robotic). There is none on macOS unless eSpeak NG is installed.
 - **Recording** needs Chrome or Edge (it uses the browser's own H.264 and AAC encoders). Spoken text is drawn frame by frame, so it is smooth at every size; live recording of gestures can stutter at the large sizes. See [docs/RECORDING.md](docs/RECORDING.md).
 - **Talking photo** (optional) is slow on a CPU: about 67 seconds per second of speech on 4 cloud CPU cores (about 36 with Speed: Quick). It was tested with a computer-generated face, not yet on Windows or with a real photo. See [docs/TALKING_PHOTO.md](docs/TALKING_PHOTO.md).
 - **Not built yet:** the rest of M5. Speed was only looked at in a headless browser and on the owner's laptop; no frame rate is promised.

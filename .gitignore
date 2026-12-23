@@ -1,6 +1,7 @@
 # dependencies
 node_modules/
 .venv/
+.venv-piper/
 venv/
 
 # private data and generated files (photos, avatars, recordings) - never commit
@@ -30,6 +31,9 @@ Thumbs.db
 
 # the landmark model for the optional face outline (downloaded by the setup step, see docs/FACE_OVAL.md)
 backend/models/*.task
+
+# Piper voices (docs/SPEECH.md)
+backend/models/piper/
 
 # 3D heads built from someone's video are private (the test fixture is a few numbers, not a person)
 *.gshead

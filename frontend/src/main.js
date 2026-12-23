@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { createStage } from './stage.js';
 import { createAvatar, createStyledAvatar } from './avatar/index.js';
 import { buildMaleRig, loadMaleBody } from './avatar/maleRig.js';
-import { DEFAULT_SPEC, normalizeSpec, skinNearPhoto } from './avatar/spec.js';
+import { buildFemaleRig, loadFemaleBody } from './avatar/femaleRig.js';
+import { DEFAULT_SPEC, FEMALE_HAIR, normalizeSpec, skinNearPhoto } from './avatar/spec.js';
 import { castSkin, gainsAt, validGains } from './avatar/colourCast.js';
 import { checkSchema } from './apiSchema.js';
 import { outlineStatus } from './avatar/headFit.js';
@@ -18,6 +19,7 @@ import { initDressUp, keepHair, keptHair } from './dressUp.js';
 import { createParty } from './party.js';
 import { buildSplatHeadRig } from './heads/headRig.js';
 
+let dressing = null; // the dress-up panel, made further down
 const stage = createStage(document.getElementById('stage'));
 const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -47,7 +49,7 @@ const photoLighting = qs.get('photoLighting') ?? undefined;
 const photoEmissive = qs.has('photoEmissive') ? Number(qs.get('photoEmissive')) : undefined; // ?photoEmissive=0..1 (soft mode)
 /** The spec as shown: with the photo's face on, the skin stays close to the skin in the photo. The picked colour is kept. */
 function shown(spec) {
-  const limited = photo.on && photo.texture ? skinNearPhoto(spec.skin_tone, measured?.skin_tone ?? photo.skinMedian) : spec.skin_tone;
+  const limited = photo.on && photo.texture && avatar.kind !== 'female' ? skinNearPhoto(spec.skin_tone, measured?.skin_tone ?? photo.skinMedian) : spec.skin_tone;
   editor.setSkinNote(limited !== spec.skin_tone);
   return limited === spec.skin_tone ? spec : { ...spec, skin_tone: limited };
 }
@@ -74,27 +76,40 @@ function useAvatar(next) {
   avatar.wear(dressing.getLook()); dressing.refresh();
 }
 
-let male = null; // the loaded body, kept so switching back is instant
-const loadMale = () => (male ??= loadMaleBody()
-  .then((assets) => createAvatar(buildMaleRig(assets, { renderer: stage.renderer, spec: editor.getSpec() })))
-  .catch((e) => { male = null; throw e; }));
+const BODIES = { // the realistic bodies, loaded from files
+  male: () => loadMaleBody().then((assets) => createAvatar(buildMaleRig(assets, { renderer: stage.renderer, spec: editor.getSpec() }))),
+  female: () => loadFemaleBody().then((assets) => createAvatar(buildFemaleRig(assets, { spec: editor.getSpec() }))),
+};
+const loaded = {}; // kind -> promise of the avatar, kept so switching back is instant
+const loadBody = (kind) => (loaded[kind] ??= BODIES[kind]().catch((e) => { delete loaded[kind]; throw e; }));
+
+/** The standard look of a body: the female one has her own hair colour. */
+const standardSpec = (kind) => ({ ...DEFAULT_SPEC, ...(kind === 'female' && { hair_color: FEMALE_HAIR }) });
+/** Untouched standard hair becomes the standard hair of the body that comes; a colour from a photo or picked by the user stays. */
+function swapStandardHair(kind) {
+  const spec = editor.getSpec(), other = standardSpec(kind === 'female' ? 'male' : 'female').hair_color;
+  if (!linkedAvatarId && spec.hair_color === other && !keptHair(localStorage).hair_color) editor.setSpec({ ...spec, hair_color: standardSpec(kind).hair_color });
+}
 
 /** Puts the asked-for body on the stage, with the current spec and photo. */
 async function showKind(kind) {
   wanted = kind;
   editor.setKind(kind);
+  swapStandardHair(kind);
+  dressing?.setAvailable(kind !== 'female');
   if (avatar.kind === kind && avatar.object3d.parent) { avatar.applySpec(shown(editor.getSpec())); return; }
   if (kind === 'mannequin') { useAvatar(createAvatar()); return; }
   if (kind === 'styled') { useAvatar(createStyledAvatar(editor.getSpec())); return; }
   editor.setStatus('Loading the body...');
   try {
-    const next = await loadMale();
-    if (wanted !== 'male') return;
+    const next = await loadBody(kind);
+    if (wanted !== kind) return;
     useAvatar(next);
+    speech.setGender(kind);
     editor.setStatus('');
   } catch (e) {
     console.error(e);
-    if (wanted !== 'male') return;
+    if (wanted !== kind) return;
     showKind('styled');
     editor.setStatus('The realistic body could not be loaded, so this is the stylised one.', 'error');
   }
@@ -135,7 +150,7 @@ autoBtn.addEventListener('click', () => setAutoRotate(autoBtn.getAttribute('aria
 // ---- face view: close framing, turning around the head; pressing again goes back to the whole body ----
 const faceBtn = document.getElementById('face-view');
 function setFaceView(on) {
-  stage.setView(on ? 'face' : 'body', { scale: avatar.object3d.scale.y, instant: mq.matches });
+  stage.setView(on ? 'face' : 'body', { scale: avatar.viewScale, instant: mq.matches });
   faceBtn.setAttribute('aria-pressed', String(on));
   faceBtn.textContent = on ? 'Full body' : 'Face view';
 }
@@ -180,7 +195,7 @@ const editor = initSpecEditor(document.getElementById('spec-panel'), {
   },
   getPhotoSkin: () => measured?.skin_tone ?? photo.skinMedian,
   onCommit(spec) {
-    if (!linkedAvatarId) { keepHair(localStorage, spec); return; }
+    if (!linkedAvatarId) { if (wanted !== 'female') keepHair(localStorage, spec); return; } // what is kept is the man's hair
     clearTimeout(saveTimer);
     editor.setStatus('Saving...');
     saveTimer = setTimeout(async () => {
@@ -226,7 +241,7 @@ function showPhotoSpec({ id, spec, notes = [], measurements = {} }) {
   editor.setMeasurements(measurements);
   console.info('measured proportions', measurements);
   editor.showReset(true);
-  editor.setStatus('Using the tones and proportions measured from your photo.', 'ok');
+  editor.setStatus(wanted === 'female' ? 'Using the skin and hair colour from your photo. The face itself only shows on the male and stylised bodies for now.' : 'Using the tones and proportions measured from your photo.', 'ok');
   loadPhotoFace(id);
 }
 
@@ -249,7 +264,7 @@ initUploadPanel(document.getElementById('upload-panel'), {
     cast = null;
     editor.setCastAvailable(false);
     editor.setPhotoFace(false, false);
-    const plain = { ...DEFAULT_SPEC, ...keptHair(localStorage) };
+    const plain = { ...standardSpec(wanted), ...keptHair(localStorage) };
     editor.setSpec(plain); // the spec went with the photo
     avatar.setPhotoFace(null);
     avatar.applySpec(plain);
@@ -290,7 +305,7 @@ function takePhoto() { // the picture is gone from the graphics chip after the f
   stage.render(0);
   stage.renderer.domElement.toBlob((blob) => { if (!blob) return; const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'my-avatar.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }, 'image/png');
 }
-const dressing = initDressUp(document.getElementById('dress-panel'), document.getElementById('dress-toggle'), {
+dressing = initDressUp(document.getElementById('dress-panel'), document.getElementById('dress-toggle'), {
   onWear(look) { if (!avatar.canWear && wanted !== 'male') showKind('male'); avatar.wear(look); party.backdrop(look.backdrop); },
   onHair(patch) { editor.change(patch); avatar.wear(dressing.getLook()); }, // a hat sits on the new hair
   onParty() { if (!mq.matches) party.confetti(); },
@@ -347,7 +362,7 @@ function advance(dt, step) {
   speech.tick(dt);
   avatar.update(dt);
   party.update(dt);
-  stage.followHeight(avatar.object3d.scale.y);
+  stage.followHeight(avatar.viewScale);
   stage.render(step);
 }
 function frame(now) {

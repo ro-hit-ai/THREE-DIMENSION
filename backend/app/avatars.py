@@ -255,7 +255,7 @@ def build_spec(avatar_id: str, s: Settings = Depends(get_settings), ovals: OvalP
         log.info("face outline for %s: %s", avatar_id, "used" if oval else measurements["face_oval_reason"])  # numbers and reasons only
         mesh = result.mesh if result else None
         measurements["face_mesh"] = mesh
-        measurements["face_mesh_reason"] = None if mesh else ((result.mesh_reason or result.reason) if result else "the landmark model failed")
+        measurements["face_mesh_reason"] = None if mesh else ((result.mesh_reason or result.reason or "the landmark model gave no 3D points") if result else "the landmark model failed")
     measurements["lips"] = lips_from_model(raw_lips, face) or trace_lips(image, face)
     measurements["features"] = features_from_model(raw_features, face, measurements["lips"])
     spec, notes = spec_from_analysis(analysis, oval, mesh=mesh is not None)

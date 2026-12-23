@@ -1,5 +1,7 @@
 # The realistic male body
 
+The woman has her own page: [FEMALE_BODY.md](FEMALE_BODY.md).
+
 **Route taken: Microsoft Rocketbox, character `Male_Adult_08`.** It is the default body now. The stylised body and the mannequin are still there as buttons.
 The code-built body was not upgraded, because Rocketbox looks far better and is light: 7,364 triangles, against 83,686 for the MakeHuman sample in [MESH_TEST.md](MESH_TEST.md).
 
