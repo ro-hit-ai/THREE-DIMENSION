@@ -17,6 +17,8 @@ import { initSpeechPanel } from './speech/panel.js';
 import { initRecordPanel } from './record/panel.js';
 import { initRooms } from './rooms/panel.js';
 import { createFpsMeter, graphicsName } from './stats.js';
+import { createPacer, framesPerSecond } from './framePace.js';
+import { isRecording } from './record/hooks.js';
 import { buildFaceTexture, buildSpec, saveSpec } from './api.js';
 import { initHeadPanel } from './heads/panel.js';
 import { initDressUp, keepFigure, keepHair, keptFigure, keptHair } from './dressUp.js';
@@ -360,7 +362,7 @@ dressing = initDressUp(document.getElementById('dress-panel'), document.getEleme
 party.backdrop(dressing.getLook().backdrop);
 
 // ---- mirror mode: the avatar copies the face in front of the webcam; the face view frames it ----
-initMirrorPanel(document.getElementById('panel'), { getAvatar: () => avatar, onStart: () => { if (stage.view !== 'face') setFaceView(true); } });
+const mirror = initMirrorPanel(document.getElementById('panel'), { getAvatar: () => avatar, onStart: () => { if (stage.view !== 'face') setFaceView(true); } });
 
 // ---- speech ----
 const speech = initSpeechPanel(document.getElementById('speech-panel'), { getAvatar: () => avatar, getAvatarId: () => linkedAvatarId });
@@ -420,7 +422,7 @@ const rooms = initRooms({
 const meter = createFpsMeter();
 const fpsText = document.getElementById('fps');
 const gpu = graphicsName(stage.renderer);
-fpsText.title = `Frames per second in this window, average of the last second.\nIn brackets: the slowest moments of the last 5 seconds.\nGraphics: ${gpu.name}`;
+fpsText.title = `Frames per second in this window, average of the last second.\nIn brackets: the slowest moments of the last 5 seconds.\nLower on purpose while the AI chat's model writes an answer.\nGraphics: ${gpu.name}`;
 document.addEventListener('visibilitychange', () => meter.reset());
 setInterval(() => {
   const f = meter.read();
@@ -438,8 +440,16 @@ function advance(dt, step) {
   stage.followHeight(avatar.viewScale);
   stage.render(step);
 }
-function frame(now) {
-  meter.frame(now ?? performance.now());
+let chat = null; // the AI chat panel, made below
+// While a model on this computer writes an answer the stage is drawn less often, which leaves it more of the processor (framePace.js).
+const pacer = createPacer();
+let turning = false, turnedAt = -Infinity;
+stage.controls.addEventListener('start', () => { turning = true; });
+stage.controls.addEventListener('end', () => { turning = false; turnedAt = performance.now(); }); // it glides on for a moment
+const smooth = (now) => turning || now - turnedAt < 700 || isRecording() || recording.drives || mirror.running || !!conversation?.playing || !!rooms.view?.peers.length;
+function frame(now = performance.now()) {
+  if (!pacer.due(now, framesPerSecond({ writing: !!chat?.writing, talking: speech.speaking, smooth: smooth(now) }))) { requestAnimationFrame(frame); return; }
+  meter.frame(now);
   timer.update();
   if (!recording.drives) { // a video made frame by frame has its own time
     advance(timer.getDelta());
@@ -450,4 +460,4 @@ function frame(now) {
 frame();
 
 // ---- AI chat: type or say something and the avatar answers out loud, with a mood (chat/, docs/AI_CHAT.md) ----
-initChatPanel(document.getElementById('chat-toggle'), { speech, getAvatar: () => avatar });
+chat = initChatPanel(document.getElementById('chat-toggle'), { speech, getAvatar: () => avatar });

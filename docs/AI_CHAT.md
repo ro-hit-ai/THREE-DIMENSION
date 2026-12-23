@@ -82,6 +82,11 @@ to text: the button is greyed out there.
   first one at once, and the voice for the next is made while it talks. Measured with the first sentence and the whole answer of the same replies:
   3.2 s instead of 9.6 s (three sentences), 2.3 s instead of 4.5 s and 3.8 s instead of 6.0 s (two); an answer of one sentence takes as long as before.
   Making the voice comes on top (a second or two). A hosted model gives its answer whole, as before.
+- **Fewer pictures while the model writes** (`frontend/src/framePace.js`, used by the frame loop in `main.js`). Drawing the stage and a model on this
+  computer share one processor, so while the model writes, the stage is drawn 15 times a second while the avatar thinks and 30 while it talks. Every
+  frame is drawn for a hosted model, a recording, a live room with someone in it, mirror mode, a conversation, and while the view is turned.
+  Measured with `llama3.2` on the owner's laptop: 4.4 tokens a second at full speed, 7.0 at 15 pictures, 7.2 with no page open. When the laptop was hot
+  (1.8 GHz instead of 3.3) and had other 3D pages open, there was no clear gain: about 3 either way.
 - **No wait for loading.** Opening the panel calls `POST /api/chat/warm`, which loads a model on this computer (5 to 7 s here) while you type. It then
   stays in memory for 15 minutes after the last answer (`KEEP_LOADED`; about 2.6 GB for `llama3.2`).
 - **Stop** hangs up, and the model stops at the next word instead of finishing its answer in the background.

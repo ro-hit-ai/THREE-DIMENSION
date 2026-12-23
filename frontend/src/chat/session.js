@@ -21,7 +21,7 @@ export const MAX_CHARS = 1000; // per message, as the backend allows
  */
 export function createChatSession({ send, speak, prepare, setMood, play, onChange = () => {}, keep = KEEP_MESSAGES } = {}) {
   const messages = []; // { role: 'user' | 'assistant', content, mood? }
-  let busy = false, thinking = false, turn = 0, abort = null;
+  let busy = false, thinking = false, writing = false, turn = 0, abort = null;
   const changed = () => onChange({ messages: [...messages], busy, thinking });
 
   async function ask(text) {
@@ -53,8 +53,10 @@ export function createChatSession({ send, speak, prepare, setMood, play, onChang
       talking ??= talk();
     }
     abort = new AbortController();
+    writing = true;
     const r = await send(messages.slice(-keep).map(({ role, content }) => ({ role, content })), { onPart, signal: abort.signal });
     if (mine !== turn) return { ok: false, message: 'Stopped.' }; // stopped or cleared meanwhile
+    writing = false;
     if (r.ok && !answer) onPart(r.body); // it came in one piece
     if (!answer) {
       thinking = false;
@@ -71,10 +73,12 @@ export function createChatSession({ send, speak, prepare, setMood, play, onChang
 
   return {
     ask,
-    stop() { if (busy) { turn++; abort?.abort(); busy = false; thinking = false; setMood?.(null, { gesture: false }); changed(); } },
-    clear() { turn++; abort?.abort(); messages.length = 0; busy = false; thinking = false; changed(); },
+    stop() { if (busy) { turn++; abort?.abort(); busy = false; thinking = false; writing = false; setMood?.(null, { gesture: false }); changed(); } },
+    clear() { turn++; abort?.abort(); messages.length = 0; busy = false; thinking = false; writing = false; changed(); },
     get messages() { return [...messages]; },
     get busy() { return busy; },
+    /** The model is at work: until the last sentence is written, also while the first is being said. */
+    get writing() { return writing; },
   };
 }
 

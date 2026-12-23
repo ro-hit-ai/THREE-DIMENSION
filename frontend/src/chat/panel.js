@@ -42,7 +42,7 @@ export function initChatPanel(toggle, { speech, getAvatar }) {
 
   const Recognition = globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
   const ear = createListener(Recognition, { lang: navigator.language || 'en-US' });
-  let ready = false;
+  let ready = false, onThisComputer = false;
 
   const figure = () => { const k = getAvatar().kind; return k === 'female' || k === 'male' ? k : undefined; };
   const chat = createChatSession({
@@ -139,6 +139,7 @@ export function initChatPanel(toggle, { speech, getAvatar }) {
     const r = await getChatStatus();
     const d = describeStatus(r.ok ? r.body : r.status === 0 ? { available: false, reason: 'Could not reach the backend. Is it running?' } : null);
     ready = d.ready;
+    onThisComputer = !!r.ok && !r.body.leaves_computer;
     model.textContent = d.text;
     model.dataset.ready = String(d.ready);
     privacy.hidden = !(r.ok && r.body.leaves_computer);
@@ -162,5 +163,7 @@ export function initChatPanel(toggle, { speech, getAvatar }) {
   toggle.addEventListener('click', () => open(root.hidden));
   $('#chat-close').addEventListener('click', () => open(false));
 
-  return { open, ask: (words) => ask(words), get session() { return chat; } };
+  return { open, ask: (words) => ask(words), get session() { return chat; },
+    /** A model on this computer is writing an answer (the page then draws less, main.js). */
+    get writing() { return onThisComputer && chat.writing; } };
 }

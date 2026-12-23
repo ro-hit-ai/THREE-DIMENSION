@@ -208,3 +208,17 @@ test('streamChat: lines split anywhere, errors before and after the first senten
     assert.equal((await streamChat({})).status, 0);
   } finally { globalThis.fetch = real; }
 });
+
+test('writing: from the question until the last sentence is written, also while the first is said; not after Stop, New conversation or an error', async () => {
+  let part, finish, done;
+  const chat = createChatSession({ send: (m, { onPart }) => new Promise((res) => { part = onPart; finish = (ok = true) => res({ ok, body: {} }); }), speak: () => new Promise((res) => { done = () => res(true); }) });
+  assert.equal(chat.writing, false);
+  const turn = chat.ask('Hello'); assert.equal(chat.writing, true);
+  part({ text: 'Hello to you.' }); assert.equal(chat.writing, true);
+  finish(); await tick(); assert.deepEqual([chat.writing, chat.busy], [false, true]); // written, still being said
+  done(); await turn;
+  chat.ask('More?'); const old = finish; chat.stop(); assert.equal(chat.writing, false);
+  const next = chat.ask('Again?'); old(); await tick(); assert.equal(chat.writing, true, 'the stopped answer ending does not count for the new one');
+  chat.clear(); assert.equal(chat.writing, false); finish(); await next;
+  const bad = chat.ask('Once more?'); finish(false); await bad; assert.equal(chat.writing, false);
+});
