@@ -97,7 +97,9 @@ Tried with ten press-style photos (five men, five women; not in the repository).
   and a lamp's reflection is replaced by the usual colour of the iris instead of the darkest spot near it (`eyes.js`, `addEyes` in `maleRig.js`).
 - **Brows and lashes drawn out into streaks at the temple**: the edge of the face was read from colours and stopped too early in shade. It is now never narrower than the face points say (`withFaceEdge`).
 - **Short beards** were missed or became full ones: `detect_facial_hair` looks at both jaw sides and the roughness of the chin, and `beard_density` (0.2 to 1) sets how long and dense the 3D beard is. Fewer grey hairs.
-- **Light from one side** (`measureSideLight`): the dark half is brought to the skin's brightness. A hard shadow beside the nose still shows.
+- **Light from one side** (`measureSideLight`): the dark half is brought to the skin's brightness. Where a hard shadow is too dark for that, the same place on the lit half of
+  the face is shown instead, mirrored; in very hard light also around the eye and for the eyeball. Small marks on the shaded side are lost there.
+- **An eye of a turned head** came out with an iris as wide as the eye: eyeballs now always use the photo's own scale (`eyeballU`).
 - **Flash highlights** no longer end as grey patches: they take the skin's colour.
 - **Hair**: a rim light on one side is not grey hair any more, and hair that merges with a dark wall is no longer read as shaved.
 - A head turned up to about 17 degrees keeps its 3D points; a soft photo gives a warning, only a really blurred one is refused.
