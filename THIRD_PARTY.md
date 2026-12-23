@@ -11,6 +11,7 @@ metadata (versions as tested); nothing here is legal advice. Where something is 
 | Microsoft Rocketbox "Female_Adult_01" (mesh, skeleton, textures; converted by `frontend/tools/`) | `frontend/public/models/female01/` | MIT, Copyright (c) 2020 Microsoft | Licence text next to the model: [LICENSE.md](frontend/public/models/female01/LICENSE.md). Same source and commit as above, see [docs/FEMALE_BODY.md](docs/FEMALE_BODY.md). The licence does not say whether the avatar's face is based on a real person. |
 | ICT-FaceKit face model (identity and expression shapes, converted by `frontend/tools/build-face-model.py`) | `frontend/public/models/face-model/` | MIT, Copyright (c) 2020 USC Institute for Creative Technologies | Licence text next to the files: [LICENSE-ICT-FaceKit.txt](frontend/public/models/face-model/LICENSE-ICT-FaceKit.txt). Source: github.com/ICT-VGL/ICT-FaceKit, commit `da5f95a`. See [docs/FACE_MODEL.md](docs/FACE_MODEL.md). |
 | MediaPipe canonical face mesh (where its 468 points sit; used to build the face model) | `frontend/public/models/face-model/` (derived) | Apache-2.0 (Google) | Licence text: [LICENSE-MediaPipe.txt](frontend/public/models/face-model/LICENSE-MediaPipe.txt). Source: google-ai-edge/mediapipe, `mediapipe/modules/face_geometry/data/canonical_face_model.obj`. |
+| MediaPipe Face Landmarker model (`face_landmarker.task`: face detector, face mesh and blendshapes; for mirror mode) | `frontend/public/models/face-tracker/` | Apache-2.0 (Google) | Licence text: [LICENSE-MediaPipe.txt](frontend/public/models/face-tracker/LICENSE-MediaPipe.txt). Source and checksum: [README.md](frontend/public/models/face-tracker/README.md). The licence is the one Google's model card states (linked from Google's Face Landmarker guide). |
 | YuNet face detector (`face_detection_yunet_2023mar.onnx`, from the OpenCV model zoo) | `backend/models/` | MIT, Copyright (c) 2020 Shiqi Yu | Licence text: [LICENSE-yunet.txt](backend/models/LICENSE-yunet.txt). |
 
 ## Installed by `pip` / `npm` (not in the repository)
@@ -19,6 +20,7 @@ metadata (versions as tested); nothing here is legal advice. Where something is 
 |---|---|---|
 | three (Three.js, including the GLTFLoader add-on) | 0.187.0 | MIT |
 | vite (dev server and build, dev dependency) | 8.4.4 | MIT |
+| @mediapipe/tasks-vision (face tracker for mirror mode, runs in the browser) | 0.10.35 (pinned: from 1.0.0 the package sends usage reports to Google) | Apache-2.0 |
 | fastapi | 0.168.1 | MIT |
 | starlette (pulled in by fastapi) | 1.10.0 | BSD-3-Clause |
 | pydantic (pulled in by fastapi) | 2.14.4 | MIT |
@@ -37,7 +39,7 @@ Their own dependencies are not listed one by one.
 | What | Licence | Notes |
 |---|---|---|
 | `mediapipe` 1.4.0 (installed by `backend/scripts/setup_oval.ps1` into its own environment, with its dependencies such as opencv-contrib-python, which is Apache-2.0) | Apache-2.0 | See [docs/FACE_OVAL.md](docs/FACE_OVAL.md). Its further dependencies were not checked one by one. |
-| `face_landmarker.task` (MediaPipe Face Landmarker, 3.76 MB, downloaded by the same script; git-ignored) | **Unconfirmed** | The file carries no licence text and the model card could not be fetched. Check it before making this repository public or distributing anything built with it. |
+| `face_landmarker.task` (MediaPipe Face Landmarker, 3.76 MB, downloaded by the same script; git-ignored) | Apache-2.0 | Most likely the same file as mirror mode's copy in `frontend/public/models/face-tracker/` (see there; this script takes the "latest" address, so it may be a newer version): Google's model card states Apache-2.0. |
 
 ## Optional talking photo (not in the repository, not installed by default)
 

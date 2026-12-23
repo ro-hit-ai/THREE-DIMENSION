@@ -2,8 +2,8 @@
 // (the program from the npm package, the model from public/models/face-tracker/), so nothing is fetched from the internet and no picture leaves
 // the computer. Version 0.10.35 is pinned on purpose: from 1.0.0 on, the package reports usage figures to a Google server every minute.
 import { FaceLandmarker } from '@mediapipe/tasks-vision';
-import wasmLoaderPath from '@mediapipe/tasks-vision/wasm/vision_wasm_internal.js?url';
-import wasmBinaryPath from '@mediapipe/tasks-vision/wasm/vision_wasm_internal.wasm?url';
+import wasmLoaderPath from '@mediapipe/tasks-vision/vision_wasm_internal.js?url';
+import wasmBinaryPath from '@mediapipe/tasks-vision/vision_wasm_internal.wasm?url';
 
 export const MODEL_URL = '/models/face-tracker/face_landmarker.task';
 
