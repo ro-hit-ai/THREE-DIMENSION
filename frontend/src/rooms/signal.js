@@ -1,5 +1,5 @@
 // Live rooms: the connection to the room server (backend/app/rooms.py), a WebSocket. Joins and leaves rooms and carries `relay` messages
-// to the other page. Comes back by itself after a dropped connection and joins the same room again. No DOM: the WebSocket class is
+// to the other pages (all of them, or the ones named). Comes back by itself after a dropped connection and joins the same room again. No DOM: the WebSocket class is
 // passed in, so the tests run it against a room server of their own.
 
 const PING_SECONDS = 20;
@@ -54,7 +54,8 @@ export function createSignal(url, on, { WebSocketImpl = globalThis.WebSocket, se
     create() { room = null; send({ type: 'create' }); },
     join(code) { room = null; send({ type: 'join', room: code }); },
     leave() { room = null; send({ type: 'leave' }); },
-    relay(data) { send({ type: 'relay', data }); },
+    /** to: null for everyone else in the room, or a list of their ids. */
+    relay(data, to = null) { send(to ? { type: 'relay', data, to } : { type: 'relay', data }); },
     get open() { return ws?.readyState === 1; },
     get room() { return room; },
     close() { wantOpen = false; clearTimer(retry); clearInterval(ping); room = null; try { ws?.close(); } catch { /* already */ } if (!ws) on.state?.('closed'); },

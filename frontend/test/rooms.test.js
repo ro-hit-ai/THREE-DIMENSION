@@ -1,11 +1,13 @@
-// Live rooms (src/rooms/, docs/ROOMS.md): the messages, the timing, and two simulated pages meeting in a room, with a stand-in room server
-// (the same rules as backend/app/rooms.py, which has its own tests over real sockets) and a stand-in WebRTC that links the two pages.
+// Live rooms (src/rooms/, docs/ROOMS.md): the messages, the timing, where a group stands and who it looks at, and simulated pages meeting in
+// a room (two, and groups of up to six), with a stand-in room server (the same rules as backend/app/rooms.py, which has its own tests over
+// real sockets) and a stand-in WebRTC that links the pages, each to each.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CODE_ALPHABET, PART, checkEvent, createAssembler, decodeFrame, encodeFrame, normalizeCode, photoParts, roomServerUrl, showCode, validCode, cleanMirror } from '../src/rooms/protocol.js';
 import { createClockSync, createEventQueue, createFrameBuffer, inboundAudio, lagFromStats, levelToMouth, playoutDelay, rmsOf } from '../src/rooms/timeline.js';
 import { tapAvatar } from '../src/rooms/tap.js';
-import { createMeet } from '../src/rooms/meet.js';
+import { ME, createMeet } from '../src/rooms/meet.js';
+import { PAIR, byArrival, cleanName, createFocus, frameFor, labelFor, looksFor, panFor, placeAll } from '../src/rooms/group.js';
 
 const close = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) <= eps, `${a} != ${b}`);
 const flush = async (n = 6) => { for (let i = 0; i < n; i++) await new Promise((r) => setImmediate(r)); };
@@ -57,7 +59,8 @@ test('events from the other page are checked: unknown kinds, bad names and long 
   assert.deepEqual(checkEvent({ k: 'e', type: 'mood', name: null }), { type: 'mood', t: null, name: null, gesture: true });
   assert.equal(checkEvent({ k: 'e', type: 'profile', profile: { kind: 'dragon' } }), null);
   const p = checkEvent({ k: 'e', type: 'profile', profile: { kind: 'female', spec: [1], photo: { id: '../x', options: {} } } });
-  assert.deepEqual(p.profile, { kind: 'female', spec: {}, look: {}, hair: null, photo: null });
+  assert.deepEqual(p.profile, { kind: 'female', name: '', spec: {}, look: {}, hair: null, photo: null });
+  assert.equal(checkEvent({ k: 'e', type: 'profile', profile: { kind: 'male', name: '  Ana\u202e\n  María   de la Luz Fernández ' } }).profile.name, 'Ana María de la Luz Fern', 'one plain line, 24 characters at most');
   assert.equal(checkEvent({ k: 'e', type: 'photo-part', id: 'a', i: 0, n: 1, data: '<script>' }), null);
 });
 
@@ -155,7 +158,7 @@ test('tap: calls still reach the avatar, are reported, and untap puts things bac
 // ---------- two simulated pages ----------
 
 /** The room server's rules (backend/app/rooms.py Hub), in memory, behind stand-in WebSockets. */
-function fakeServer() {
+function fakeServer({ capacity = 6 } = {}) {
   const rooms = new Map(), where = new Map(), socks = new Map();
   let n = 0, codeN = 0;
   const deliver = (id, msg) => { const s = socks.get(id); if (s) setImmediate(() => s.onmessage?.({ data: JSON.stringify(msg) })); };
@@ -171,11 +174,15 @@ function fakeServer() {
     else if (msg.type === 'join') {
       const code = normalizeCode(msg.room), m = rooms.get(code);
       if (!m) return deliver(id, { type: 'error', code: 'no_room', message: 'no room' });
-      if (m.length >= 2) return deliver(id, { type: 'error', code: 'room_full', message: 'full' });
+      if (m.length >= capacity) return deliver(id, { type: 'error', code: 'room_full', message: 'full' });
       leave(id); const peers = [...m]; m.push(id); where.set(id, code);
       deliver(id, { type: 'joined', room: code, you: id, peers }); for (const p of peers) deliver(p, { type: 'peer-joined', id });
     } else if (msg.type === 'leave') { leave(id); deliver(id, { type: 'left' }); }
-    else if (msg.type === 'relay') { const code = where.get(id); for (const p of rooms.get(code) ?? []) if (p !== id) deliver(p, { type: 'relay', from: id, data: msg.data }); }
+    else if (msg.type === 'relay') {
+      relays.push({ from: id, to: msg.to ?? null, data: msg.data });
+      const code = where.get(id), to = typeof msg.to === 'string' ? [msg.to] : msg.to;
+      for (const p of rooms.get(code) ?? []) if (p !== id && (!to || to.includes(p))) deliver(p, { type: 'relay', from: id, data: msg.data });
+    }
     else if (msg.type === 'ping') deliver(id, { type: 'pong' });
   }
   class WS {
@@ -183,8 +190,8 @@ function fakeServer() {
     send(text) { relayed.count++; handle(this.id, JSON.parse(text)); }
     close() { this.readyState = 3; leave(this.id); socks.delete(this.id); setImmediate(() => this.onclose?.()); }
   }
-  const relayed = { count: 0 };
-  return { WS, relayed, rooms };
+  const relayed = { count: 0 }, relays = [];
+  return { WS, relayed, relays, rooms };
 }
 
 /** Stand-in WebRTC: two of these find each other through the offer and answer (the offer carries the offerer's id), then their channels carry messages. */
@@ -227,29 +234,44 @@ function fakeRtc() {
   return { PC, all };
 }
 
-function page({ server, rtc, clock, look = { kind: 'male' }, share = false, photo = null, avatar = fakeAvatar(), noRtc = false }) {
+function page({ server, rtc, clock, look = { kind: 'male' }, share = false, photo = null, avatar = fakeAvatar(), noRtc = false, name = '' }) {
   const RTC = noRtc ? null : rtc?.PC;
-  const shown = [], speaks = [], remoteAvatar = fakeAvatar({ setMood(n, o) { this.calls.push(['mood', n, o]); }, setMirror(m) { this.calls.push(['mirror', m]); } });
+  const shown = [], speaks = [];
+  const made = new Map(); // id -> our copy of their avatar (kept after they leave, for the checks)
   let photoAsked = 0;
   const remote = {
-    avatar: null, hidden: 0, updates: 0,
-    async show(p, ph) { shown.push({ profile: p, photo: ph }); remote.avatar = remoteAvatar; },
-    hide() { remote.avatar = null; remote.hidden++; },
-    update() { remote.updates++; },
+    avatars: new Map(), hidden: 0, hiddenIds: [], updates: 0, focus: null,
+    async show(id, p, ph, label) {
+      shown.push({ id, profile: p, photo: ph, label });
+      if (!made.has(id)) made.set(id, fakeAvatar({ setMood(n, o) { this.calls.push(['mood', n, o]); }, setMirror(m) { this.calls.push(['mirror', m]); }, setLookAt(l) { this.look = l; } }));
+      remote.avatars.set(id, made.get(id));
+    },
+    avatarOf: (id) => remote.avatars.get(id) ?? null,
+    hide(id) { if (remote.avatars.delete(id)) { remote.hidden++; remote.hiddenIds.push(id); } },
+    hideAll() { for (const id of [...remote.avatars.keys()]) remote.hide(id); },
+    update(dt, ours, focus) { remote.updates++; remote.focus = focus; },
+    panOf: (id) => { const ids = [ME, ...[...remote.avatars.keys()].sort(byArrival)], i = ids.indexOf(id); return i < 0 ? 0 : panFor(placeAll(ids.length)[i].x, ids.length); },
   };
   const voice = {
-    track: null, onTrack: null, remoteStreams: [], mic: null,
+    track: null, onTrack: null, remoteStreams: [], streams: new Map(), pans: new Map(), mic: null,
     current() { return voice.track; }, setOnTrack(fn) { voice.onTrack = fn; }, lipDelay: () => 0.02, outputDelay: () => 0.02,
-    micMouth() { return voice.mic; }, playRemote(s) { voice.remoteStreams.push(s); },
+    micMouth() { return voice.mic; },
+    playRemote(id, s) { voice.remoteStreams.push(s); if (s) voice.streams.set(id, s); else voice.streams.delete(id); },
+    place(id, pan) { voice.pans.set(id, pan); },
     speak(text, gender) { speaks.push({ text, gender }); let n = 0; return { tick: () => (n++ < 3 ? { open: 0.5, widthFactor: 1, shape: 1, active: true } : null), stop() {} }; },
   };
   const views = [];
   const meet = createMeet({
     url: 'ws://test/rooms', getAvatar: () => avatar, describe: () => ({ ...look, spec: { skin_tone: '#aa8866' }, look: {}, hair: null, photo: photo && { id: 'tex-1', options: { landmarks: { nose: [1, 2] } } } }),
     photoData: async () => { photoAsked++; return photo; }, sharePhoto: () => share, remote, voice, onChange: (v) => views.push(v),
-    now: () => clock.t, WebSocketImpl: server.WS, RTCPeerConnectionImpl: RTC,
+    now: () => clock.t, WebSocketImpl: server.WS, RTCPeerConnectionImpl: RTC, name: () => name,
   });
-  return { meet, avatar, remote, remoteAvatar, shown, speaks, voice, views, get photoAsked() { return photoAsked; } };
+  return {
+    meet, avatar, remote, shown, speaks, voice, views, made,
+    /** Our copy of the first other person's avatar (a room of two: the other one). */
+    get remoteAvatar() { return made.values().next().value ?? fakeAvatar(); },
+    get photoAsked() { return photoAsked; },
+  };
 }
 
 /** Moves both pages' time on, frame by frame. */
@@ -280,6 +302,7 @@ test('two pages meet in a room and connect directly', async () => {
   assert.equal(a.shown.at(-1).profile.kind, 'male');
   assert.equal(b.shown.at(-1).profile.kind, 'male');
   assert.equal(b.voice.remoteStreams.at(-1).id, 'remote-audio', "the other's voice is played");
+  assert.deepEqual(b.voice.streams.get(a.meet.view.me), b.voice.remoteStreams.at(-1), 'as the voice of that person');
   a.meet.close(); b.meet.close();
 });
 
@@ -383,12 +406,10 @@ test('our own voice goes out on the line the moment there is one', async () => {
   a.meet.close(); b.meet.close();
 });
 
-test('the other person leaving takes their avatar off; a third person cannot join', async () => {
+test('the other person leaving takes their avatar off, and someone new can come in', async () => {
   const { a, b, clock, server, rtc, code } = await meetUp();
   await run([a, b], clock, 1.2);
   const c = page({ server, rtc, clock });
-  c.meet.join(code); await flush(8);
-  assert.match(c.meet.view.error, /full/);
   b.meet.close(); await flush(8);
   assert.equal(a.meet.view.peer, null);
   assert.equal(a.remote.hidden, 1);
@@ -405,4 +426,175 @@ test("talking into the microphone moves our own avatar's lips (unless the Speak 
   p.meet.tick(1 / 60);
   assert.deepEqual(p.avatar.calls.slice(-2), [['mouth', { open: 0.6 }], ['speaking', true]]);
   p.meet.close();
+});
+
+// ---------- a group: where everyone stands, who they look at ----------
+
+test('places: two as before, a group on an even arc that opens toward the camera', () => {
+  assert.deepEqual(placeAll(2), [{ x: -PAIR.gap, z: 0, yaw: PAIR.turn }, { x: PAIR.gap, z: 0, yaw: -PAIR.turn }]);
+  for (const n of [3, 4, 5, 6, 8]) {
+    const p = placeAll(n);
+    assert.equal(p.length, n);
+    for (let i = 0; i < n; i++) { // mirrored left to right, ours (slot 0) on the left, each turned toward the middle
+      close(p[i].x, -p[n - 1 - i].x); close(p[i].z, p[n - 1 - i].z); close(p[i].yaw, -p[n - 1 - i].yaw);
+      if (i) assert.ok(p[i].x > p[i - 1].x, 'left to right in order');
+      if (p[i].x < -1e-9) assert.ok(p[i].yaw > 0, 'the left ones turn right');
+    }
+    for (let i = 1; i < n; i++) { const d = Math.hypot(p[i].x - p[i - 1].x, p[i].z - p[i - 1].z); assert.ok(d > 0.7 && d < 0.85, `neighbours ${d.toFixed(2)} m apart`); }
+    close(p.reduce((s, q) => s + q.z, 0) / n, 0); // the middle of the group where one avatar stands alone
+    assert.ok(Math.abs(p[0].yaw) < 1.2, 'the end ones still show their faces');
+  }
+  assert.ok(frameFor(6).position[2] > frameFor(3).position[2] && frameFor(3).position[2] >= frameFor(2).position[2], 'the camera steps back for a bigger group');
+  assert.ok(panFor(placeAll(4)[0].x, 4) < -0.5 && panFor(placeAll(4)[3].x, 4) > 0.5 && Math.abs(panFor(0, 3)) < 1e-9);
+  assert.ok(Math.abs(panFor(placeAll(6)[5].x, 6)) <= 0.8, 'never fully in one ear');
+});
+
+test('who is talking: through the gaps between words, the newest voice, and held a moment after', () => {
+  const f = createFocus({ release: 0.6, hold: 2 });
+  const at = (t, on) => f.update(new Map([[ME, false], ['p2', false], ['p3', false], ...on.map((id) => [id, true])]), t);
+  assert.deepEqual(at(0, []), { speaker: null, previous: null });
+  assert.equal(at(1, ['p2']).speaker, 'p2');
+  assert.equal(at(1.4, []).speaker, 'p2', 'a pause between words');
+  assert.equal(at(1.5, ['p2']).speaker, 'p2');
+  assert.deepEqual(at(2, ['p2', 'p3']), { speaker: 'p3', previous: 'p2' }, 'everyone turns to the new voice');
+  assert.equal(at(3, ['p2']).speaker, 'p2', 'p3 stopped: back to the one still talking');
+  assert.equal(at(4, []).speaker, 'p2', 'held after everyone is quiet');
+  assert.equal(at(6.5, []).speaker, null, '... for a moment only');
+  assert.equal(at(7, [ME]).speaker, ME);
+  assert.equal(f.update(new Map([[ME, true]]), 7.1).previous, null, 'someone who left is nobody to look at');
+});
+
+test('where each one looks: at the speaker; the speaker at whoever talked before; two always at each other', () => {
+  const ids = [ME, 'p2', 'p3', 'p4'];
+  assert.deepEqual([...looksFor(ids, { speaker: 'p3', previous: ME })], [[ME, 'p3'], ['p2', 'p3'], ['p3', ME], ['p4', 'p3']]);
+  assert.equal(looksFor(ids, { speaker: 'p3', previous: null }).get('p3'), null);
+  assert.deepEqual([...looksFor(ids, {}).values()], [null, null, null, null], 'nobody talking: toward the middle');
+  assert.deepEqual([...looksFor([ME, 'p2'], { speaker: 'p2' })], [[ME, 'p2'], ['p2', ME]]);
+});
+
+test('names: plain and short, or Guest and the same number on every page; arrival order from the ids', () => {
+  assert.equal(cleanName('  <b>Ravi</b>\t '), '<b>Ravi</b>', 'shown as text, never as HTML');
+  assert.equal(cleanName(42), '');
+  assert.equal(labelFor('p7', ''), 'Guest 7');
+  assert.equal(labelFor('p7', 'Meera'), 'Meera');
+  assert.deepEqual(['p10', 'p2', 'p9'].sort(byArrival), ['p2', 'p9', 'p10']);
+});
+
+// ---------- a group: simulated pages ----------
+
+/** n pages in one room: the first starts it, the others join one after the other. */
+async function groupUp(n, opts = []) {
+  const server = fakeServer(), rtc = fakeRtc(), clock = { t: 100 };
+  const pages = Array.from({ length: n }, (_, i) => page({ server, rtc, clock, name: `Person ${i + 1}`, ...opts[i] }));
+  pages[0].meet.create(); await flush();
+  const code = pages[0].meet.view.room;
+  for (const p of pages.slice(1)) { p.meet.join(code); await flush(14); }
+  return { server, rtc, clock, pages, code };
+}
+const idOf = (p) => p.meet.view.me;
+
+test('four pages: each holds a direct line to each of the three others and shows their avatars', async () => {
+  const { pages, clock, server } = await groupUp(4);
+  await run(pages, clock, 1.5);
+  for (const p of pages) {
+    const others = pages.filter((q) => q !== p).map(idOf).sort(byArrival);
+    assert.deepEqual(p.meet.view.peers.map((x) => x.id), others);
+    assert.ok(p.meet.view.peers.every((x) => x.link === 'direct'), `${idOf(p)}: ${JSON.stringify(p.meet.view.peers)}`);
+    assert.equal(p.meet.view.link, 'direct');
+    assert.deepEqual([...p.remote.avatars.keys()].sort(byArrival), others, 'one avatar each');
+    for (const q of pages) if (q !== p) assert.equal(p.voice.streams.has(idOf(q)), true, "and each one's voice");
+  }
+  const labels = pages[0].meet.view.peers.map((x) => x.label);
+  assert.deepEqual(labels, ['Person 2', 'Person 3', 'Person 4'], 'their names, as they typed them');
+  const rtcRelays = server.relays.filter((r) => r.data.rtc);
+  assert.ok(rtcRelays.length >= 12 && rtcRelays.every((r) => Array.isArray(r.to) && r.to.length === 1 && r.data.rtc.for === r.to[0]), 'every handshake message to one person only');
+  const offers = rtcRelays.filter((r) => r.data.rtc.sdp?.type === 'offer');
+  assert.equal(offers.length, 6, 'one offer per pair (4 people: 6 pairs), always from the one who was there first');
+  for (const o of offers) assert.ok(byArrival(o.from, o.to[0]) < 0);
+  for (const p of pages) p.meet.close();
+});
+
+test("in a group, one person's gesture, lips and chat reach everyone, once each", async () => {
+  const { pages, clock } = await groupUp(4);
+  await run(pages, clock, 1.5);
+  const [a, ...rest] = pages, aId = idOf(a);
+  a.avatar.play('wave');
+  a.avatar.setMouth({ open: 0.7, widthFactor: 1.2, shape: 1, exact: true });
+  a.avatar.setSpeaking(true);
+  a.meet.chat('hello everyone');
+  await run(pages, clock, 0.8);
+  for (const p of rest) {
+    const copy = p.made.get(aId);
+    assert.equal(copy.calls.filter((c) => c[0] === 'play' && c[1] === 'wave').length, 1, `${idOf(p)} saw the wave once`);
+    assert.ok(Math.max(...copy.calls.filter((c) => c[0] === 'mouth').map((c) => c[1].open)) > 0.69);
+    for (const q of rest) if (q !== p) assert.ok(!p.made.get(idOf(q)).calls.some((c) => c[0] === 'play' && c[1] === 'wave'), "nobody else's avatar waved");
+    const line = p.meet.view.log.find((l) => l.who === 'them');
+    assert.deepEqual([line.text, line.from, line.name], ['hello everyone', aId, 'Person 1']);
+  }
+  for (const p of pages) p.meet.close();
+});
+
+test('the listeners turn to whoever talks, and each voice comes from where that avatar stands', async () => {
+  const { pages, clock } = await groupUp(3);
+  await run(pages, clock, 1.5);
+  const [a, b, c] = pages;
+  b.avatar.setMouth({ open: 0.6 }); b.avatar.setSpeaking(true);
+  await run(pages, clock, 0.5);
+  assert.equal(a.meet.speaker, idOf(b), 'A sees B talking');
+  assert.equal(c.meet.speaker, idOf(b), 'and so does C');
+  assert.equal(b.meet.speaker, ME, 'B is the speaker on their own page too');
+  assert.deepEqual(a.remote.focus, { speaker: idOf(b), previous: null }, 'handed to the stage, which turns the heads');
+  b.avatar.setSpeaking(false); b.avatar.setMouth({ open: 0 });
+  c.avatar.setSpeaking(true);
+  await run(pages, clock, 0.5);
+  assert.deepEqual(a.remote.focus, { speaker: idOf(c), previous: idOf(b) }, 'now C, who looks back at B');
+  // on A's stage: A (ours) on the left, then B, then C. B's voice in the middle, C's from the right
+  close(a.voice.pans.get(idOf(b)), 0);
+  assert.ok(a.voice.pans.get(idOf(c)) > 0.5);
+  assert.ok(Math.abs(c.voice.pans.get(idOf(a))) < 1e-9 && c.voice.pans.get(idOf(b)) > 0.5, "on C's stage C is on the left: A in the middle, then B");
+  for (const p of pages) p.meet.close();
+});
+
+test('a group where one page has no WebRTC: the others reach it through the room server, everyone else directly', async () => {
+  const { pages, clock, server } = await groupUp(3, [{}, {}, { noRtc: true }]);
+  await run(pages, clock, 1.5);
+  const [a, b, c] = pages;
+  assert.deepEqual(a.meet.view.peers.map((p) => p.link), ['direct', 'relay']);
+  assert.equal(a.meet.view.link, 'mixed');
+  assert.deepEqual(c.meet.view.peers.map((p) => p.link), ['relay', 'relay']);
+  assert.equal(c.shown.filter((s) => s.id === idOf(a)).at(-1).profile.name, 'Person 1', 'C sees A through the room server');
+  const before = server.relays.length;
+  a.avatar.play('nod');
+  a.meet.spoke('Hi both', 'male');
+  await run(pages, clock, 0.6);
+  assert.equal(b.made.get(idOf(a)).calls.filter((c2) => c2[0] === 'play' && c2[1] === 'nod').length, 1, 'B: directly, once');
+  assert.equal(c.made.get(idOf(a)).calls.filter((c2) => c2[0] === 'play' && c2[1] === 'nod').length, 1, 'C: through the server, once');
+  assert.deepEqual(c.speaks, [{ text: 'Hi both', gender: 'male' }], 'C says it with its own voices (no voice line)');
+  assert.deepEqual(b.speaks, [], 'B hears it on the line');
+  const fromA = server.relays.slice(before).filter((r) => r.from === idOf(a));
+  assert.ok(fromA.length > 0 && fromA.every((r) => JSON.stringify(r.to) === JSON.stringify([idOf(c)])), 'what A sends through the server goes to C only');
+  for (const p of pages) p.meet.close();
+});
+
+test('six fill a room, a seventh is turned away; one leaving takes only their avatar off', async () => {
+  const { pages, clock, server, rtc, code } = await groupUp(6);
+  await run(pages, clock, 1.2);
+  for (const p of pages) assert.equal(p.meet.view.peers.filter((x) => x.link === 'direct').length, 5);
+  const late = page({ server, rtc, clock });
+  late.meet.join(code); await flush(8);
+  assert.match(late.meet.view.error, /full/);
+  const gone = pages[2], goneId = idOf(gone);
+  gone.meet.close(); await flush(10);
+  for (const p of pages) {
+    if (p === gone) continue;
+    assert.deepEqual(p.remote.hiddenIds, [goneId]);
+    assert.equal(p.remote.avatars.size, 4);
+    assert.equal(p.voice.streams.has(goneId), false, 'their voice stops');
+    assert.match(p.meet.view.log.at(-1).text, /Person 3 left/);
+  }
+  late.meet.join(code); await flush(16);
+  await run([...pages.filter((p) => p !== gone), late], clock, 1.2);
+  assert.equal(late.meet.view.peers.length, 5);
+  assert.ok(late.meet.view.peers.every((x) => x.link === 'direct'), 'the newcomer gets a line to each');
+  for (const p of [...pages.filter((q) => q !== gone), late]) p.meet.close();
 });

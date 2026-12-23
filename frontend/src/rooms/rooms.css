@@ -20,3 +20,6 @@
 .rooms-field span { min-width: 92px; }
 .rooms-field input { flex: 1; }
 @media (max-width: 720px) { #rooms-panel { left: 12px; width: auto; max-height: 50vh; } }
+#rooms-people { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; }
+#rooms-people[hidden] { display: none; }
+#rooms-people li { padding: 2px 8px; border-radius: 999px; background: #eef2f8; color: #2f3b4c; }

@@ -1,6 +1,7 @@
 // Test page for live rooms (docs/ROOMS.md), driven by tools/render-rooms.mjs: one realistic body with a drawn test face, the app's own
 // Live room panel, and a stand-in for the Speak button that plays a made-up tone with a talking rhythm (no speech voices in the test).
 //   rooms-test.html?body=female&noRtc   noRtc: as a browser without WebRTC, so everything goes through the room server
+//   rooms-test.html?body=mannequin&fps=6&name=Asha   a light body and fewer pictures a second (three or more pages drawing in software)
 import * as THREE from 'three';
 import { createStage } from '../stage.js';
 import { createAvatar } from '../avatar/index.js';
@@ -12,7 +13,9 @@ import { drawTestFace, drawWomanFace, TEST_FACE_LANDMARKS, WOMAN_FACE_LANDMARKS 
 
 const qs = new URLSearchParams(location.search);
 if (qs.has('noRtc')) window.RTCPeerConnection = undefined;
-const female = qs.get('body') === 'female';
+const female = qs.get('body') === 'female', mannequin = qs.get('body') === 'mannequin';
+const fps = Number(qs.get('fps')) || 0; // 0: every frame
+if (qs.has('name')) sessionStorage.setItem('roomName', qs.get('name'));
 const stage = createStage(document.getElementById('stage'));
 
 /** A tone of `seconds` with a syllable rhythm, as a WAV file, and its loudness envelope (what the lips follow). */
@@ -27,21 +30,19 @@ function talkingTone(seconds = 3, rate = 24000) {
 }
 
 async function start() {
-  const assets = await (female ? loadFemaleBody() : loadMaleBody());
   const spec = { ...DEFAULT_SPEC, skin_tone: female ? '#d9a27f' : '#b97f5c', shirt_color: female ? '#c0447a' : '#2f6fb0' };
-  const rig = (female ? buildFemaleRig : buildMaleRig)(assets, { renderer: stage.renderer, spec });
-  const avatar = createAvatar(rig);
+  const avatar = mannequin ? createAvatar() : createAvatar((female ? buildFemaleRig : buildMaleRig)(await (female ? loadFemaleBody() : loadMaleBody()), { renderer: stage.renderer, spec }));
   avatar.setReducedMotion(true);
   stage.scene.add(avatar.object3d);
   const texture = new THREE.CanvasTexture(female ? drawWomanFace(1024) : drawTestFace(1024));
   texture.colorSpace = THREE.SRGBColorSpace;
   const options = { landmarks: female ? WOMAN_FACE_LANDMARKS : TEST_FACE_LANDMARKS, skinMedian: spec.skin_tone, match: 0.9 };
-  avatar.setPhotoFace({ texture, ...options });
+  if (!mannequin) avatar.setPhotoFace({ texture, ...options });
 
   const speech = { onPlay: null, speaking: false };
   const rooms = initRooms({
     stage, speech, getAvatar: () => avatar, storage: sessionStorage,
-    describe: () => ({ kind: avatar.kind, spec, look: {}, hair: null, photo: { id: texture.uuid, options, image: texture.image } }),
+    describe: () => ({ kind: mannequin ? 'mannequin' : avatar.kind, spec, look: {}, hair: null, photo: mannequin ? null : { id: texture.uuid, options, image: texture.image } }),
   });
   document.getElementById('rooms-toggle').click();
 
@@ -57,20 +58,28 @@ async function start() {
     audio.addEventListener('ended', () => { speech.speaking = false; talk = null; avatar.setMouth({ open: 0 }); avatar.setSpeaking(false); }, { once: true });
     await audio.play();
   }
-  // the most their avatar's mouth opened here, and the loudest their voice was
-  const seen = { mouth: 0, level: 0, plays: [] };
-  let watched = null;
+  // the most each one's avatar's mouth opened here, the gestures it played, where it looked, and the loudest each voice was.
+  // seen.mouth, .plays and .level: everyone together (a room of two: the other one)
+  const seen = { mouth: 0, level: 0, plays: [], by: {} };
+  const watched = new Map();
   const watch = () => {
-    const a = rooms.debug.remote.avatar;
-    if (!a || a === watched) return;
-    watched = a;
-    const own = { mouth: a.setMouth, play: a.play };
-    a.setMouth = (m) => { seen.mouth = Math.max(seen.mouth, m.open ?? 0); return own.mouth(m); };
-    a.play = (name, o) => { seen.plays.push(name); return own.play(name, o); };
+    const r = rooms.debug.remote;
+    for (const id of r.ids) {
+      const a = r.avatarOf(id);
+      if (!a || watched.get(id) === a) continue;
+      watched.set(id, a);
+      const mine = (seen.by[id] ??= { mouth: 0, level: 0, plays: [], look: null });
+      const own = { mouth: a.setMouth, play: a.play, look: a.setLookAt };
+      a.setMouth = (m) => { seen.mouth = Math.max(seen.mouth, m.open ?? 0); mine.mouth = Math.max(mine.mouth, m.open ?? 0); return own.mouth(m); };
+      a.play = (name, o) => { seen.plays.push(name); mine.plays.push(name); return own.play(name, o); };
+      if (own.look) a.setLookAt = (l) => { mine.look = l ? { yaw: Math.round(l.yaw * 100) / 100, pitch: Math.round(l.pitch * 100) / 100 } : null; return own.look.call(a, l); };
+    }
   };
+  const ownLook = avatar.setLookAt;
+  if (ownLook) avatar.setLookAt = (l) => { seen.ownLook = l ? { yaw: Math.round(l.yaw * 100) / 100 } : null; return ownLook.call(avatar, l); };
 
   const timer = new THREE.Timer();
-  let paused = false, loops = 0;
+  let paused = false, loops = 0, drawn = 0;
   (function frame() {
     requestAnimationFrame(frame);
     loops++;
@@ -82,13 +91,17 @@ async function start() {
     rooms.tick(dt);
     watch();
     seen.level = Math.max(seen.level, rooms.debug.voice.remoteLevel());
-    if (window.roomsTest?.full !== false) stage.render(); // in software one picture takes most of a second: between screenshots nothing is drawn, so the room's own work runs at full speed
+    for (const id of rooms.debug.remote.ids) if (seen.by[id]) seen.by[id].level = Math.max(seen.by[id].level, rooms.debug.voice.remoteLevel(id));
+    drawn += dt; // in software one picture takes most of a second: between screenshots nothing is drawn (full: false), or only `fps` a second
+    if (window.roomsTest?.full !== false && (!fps || drawn >= 1 / fps)) { drawn = 0; stage.render(); }
   })();
   document.getElementById('message').textContent = '';
   window.roomsTest = {
     stage, avatar, rooms, speak, seen, full: true,
     view: () => rooms.view,
     remoteKind: () => rooms.debug.remote.avatar?.kind ?? null,
+    remoteIds: () => rooms.debug.remote.ids,
+    speaker: () => rooms.debug.meet?.speaker ?? null,
     lag: () => rooms.debug.meet?.lag ?? null,
     pause(on) { paused = on; if (!on) timer.update(); },
     /** What the sound is doing, for the checks' notes: the voice parts, the last Speak audio, and WebRTC's audio numbers. */

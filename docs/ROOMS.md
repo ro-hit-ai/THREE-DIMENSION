@@ -1,21 +1,58 @@
 # Live rooms: avatars meeting over the network
 
-Two people, each running Avatar Studio on their own computer, meet in a room. Each sees the other's avatar on their stage next to their own,
-live: gestures, the lips and the voice when they use the Speak button or a microphone, moods and mirror mode once those are on the page, the
+Two people, or a group of up to six, each running Avatar Studio on their own computer, meet in a room. Each sees everyone else's avatar on
+their stage with their own, live: gestures, the lips and the voice when they use the Speak button or a microphone, moods and mirror mode once those are on the page, the
 photo face if the other person allows it, and a chat.
 
 ## Using it
 
 1. Both start Avatar Studio as usual (backend and frontend, see the README). The backend now also runs a small **room server** on port 8001.
-2. One of you presses **🌐 Live room**, then **Start a room**. A code like `K7P 2QX` appears.
-3. The other one presses **🌐 Live room**, types the room server's address under **Connection settings > Room server** (see below), then the code, and **Join**.
-4. Each avatar now stands next to the other. Talk with the Speak box (its sound and lip sync go to the other side), or press
+2. One of you presses **🌐 Live room**, then **Start a room**. A code like `K7P 2QX` appears. **Your name** (optional) is what the others
+   see over your avatar and in the chat; without one you are "Guest" and a number, the same number on every page.
+3. Each of the others presses **🌐 Live room**, types the room server's address under **Connection settings > Room server** (see below), then the code, and **Join**.
+4. The avatars now stand together: two side by side, a group on a shallow arc with yours on the left (see "A group" below). Talk with the Speak box (its sound and lip sync go to the other side), or press
    **🎤 Talk with my microphone**. Type in the chat line at any time.
-5. **Leave the room**, or close the page. The room stays open as long as one person is in it.
+5. **Leave the room**, or close the page. The room stays open as long as one person is in it, and someone new can take a free place.
 
 **Show my photo face to the other person** is off at first. While it is off, the other side gets the avatar without the photo (body, colours,
 clothes and hair). When it is on, the face picture and its measurements are sent to their browser while you are in the room. Nothing is
 stored there or on the room server.
+
+## A group (three to six people)
+
+- **Where everyone stands** (`group.js` `placeAll`): on a shallow arc that opens toward the camera, 0.8 m apart, each body turned a little
+  toward the middle so faces still show. Yours is always first on the left; the others follow in the order they came into the room. The
+  camera steps back as the group grows. With three or more, a small name tag floats over each of their avatars.
+- **Who is talking** (`createFocus`): someone counts as talking while their avatar's lips move (the Speak button, or their microphone), and
+  for 0.6 s after, so the gaps between words do not count as silence. When two talk at once, the one who started last is "the speaker".
+  After everyone falls quiet the last speaker stays in focus for 2.5 s.
+- **Turning to the speaker** (`looksFor`): everyone else turns their head toward the speaker, yours included, and the speaker looks at
+  whoever spoke before them. Two people simply look at each other, as before. This uses the avatar's `setLookAt` from the conversation pull
+  request: until that is merged the avatars keep facing the middle, and everything else works.
+- **Voices from the avatars** (`voice.js`): each person's voice is its own line, played through a stereo panner set by where their avatar
+  stands in your picture (left, middle, right; never fully in one ear). Headphones make it clearest. **Play each voice from the side its
+  avatar stands on** in the panel turns this off (every voice in the middle, as with two). Until the browser lets the page play sound (the
+  first click on Start or Join does), voices play in the middle.
+- **The chat** shows who wrote each line.
+
+### Why every browser talks to every other one (full mesh), and why six
+
+There are three ways to connect a group with WebRTC: every browser to every other one (a full mesh), every browser to one server that mixes or
+forwards the sound (an MCU or SFU), or one browser forwarding for the others. A forwarding server is a service of its own that would have to
+be hosted and paid for, which the project does not do, and one browser forwarding for all would make that person's upload and computer the
+bottleneck. For a handful of people a mesh needs nothing but the room server already there:
+
+- Each browser sends its voice once to each other person. A voice line is about 30 to 50 kbit/s, so with six people that is five lines, a
+  quarter of a megabit up: fine on home Wi-Fi.
+- The moves are tiny (a frame of a few numbers, 20 times a second, per person).
+- The real cost is drawing: six bodies on one stage, and five voices to decode. Six is where an ordinary laptop with integrated graphics
+  should still keep up. Over six the mesh's own cost grows with the square of the group (with eight, 28 lines in all), so the room server
+  stops at six by default. `ROOMS_CAPACITY` in `.env` (2 to 8) changes it.
+
+Whoever was in the room first makes the offer to each newcomer, so two browsers never both offer. Each handshake message goes through the
+room server to that one person only (`relay` with `to`). When the direct line to someone is not up, what you send to them goes through the room
+server in one message for everyone who lacks a line, 10 frames a second, so the room server's limit of 40 messages a second per browser holds
+however big the room is. A browser without WebRTC says so, and the others stop waiting for it.
 
 ### Letting the other computer reach the room server
 
@@ -33,11 +70,11 @@ browser shows their own app from `localhost`.
 
 ## How it works
 
-- **Room server** (`backend/app/rooms.py`): a WebSocket server on the Python standard library. It hands out room codes, lets at most two
-  people into a room, and passes messages between them. It keeps nothing. uvicorn as installed for this project has no WebSocket support
+- **Room server** (`backend/app/rooms.py`): a WebSocket server on the Python standard library. It hands out room codes, lets up to six
+  people into a room (`ROOMS_CAPACITY`), and passes messages between them, to everyone or to the ones named. It keeps nothing. uvicorn as installed for this project has no WebSocket support
   (that needs an extra package, `websockets` or `wsproto`), which is why it is not a FastAPI route and has a port of its own. It refuses pages
   from other web sites (the `Origin` check), messages over 64 KB, binary messages and floods (40 a second on average).
-- **Direct line** (`frontend/src/rooms/peer.js`): WebRTC between the two browsers, set up through the room server. The one who was in the
+- **Direct line** (`frontend/src/rooms/peer.js`): WebRTC between each two browsers, set up through the room server. The one who was in the
   room first makes the offer. Two data channels: `state` (unordered, never resent: the avatar's mouth, talking and mirror mode's face, 20
   times a second) and `events` (reliable: gestures, moods, chat, the look of the avatar, the photo face in parts of 12,000 characters), and
   one audio line both ways. The audio line carries the Speak button's sound while it plays (taken from its audio element with
@@ -47,8 +84,9 @@ browser shows their own app from `localhost`.
 - **Timing** (`timeline.js`): every frame carries the sender's clock. The quickest arrival seen lately gives the offset between the two
   clocks, and the other avatar is played that much later plus the time their voice waits in your browser's jitter buffer (read from
   WebRTC's statistics), less the lead their own lips had over the sound. So the lips open when the sound comes out of your speakers.
-- **Their avatar** (`remote.js`): built from what they send, checked the way the app checks its own (`normalizeSpec`, `normalizeLook`),
-  a body of its own (one loaded model cannot be shown twice). Yours stands on the left, theirs on the right, turned toward each other.
+- **Their avatars** (`remote.js`): one per person, built from what they send, checked the way the app checks its own (`normalizeSpec`,
+  `normalizeLook`), each a body of its own (one loaded model cannot be shown twice). Each has its own clock and buffer (`timeline.js`), so
+  each person's lips are timed to their own voice.
 - **Yours** (`tap.js`): the avatar's interface is wrapped, not changed: `play`, `setMouth`, `setSpeaking`, and `setMood` and `setMirror`
   when the avatar has them. Every call still goes to the avatar.
 
@@ -79,8 +117,17 @@ Not set up, and not needed at home or in an office. Two things stand in the way:
 ## What was checked, and what was not
 
 Checked:
-- The room server with two and three simulated browsers over real sockets (`backend/tests/test_rooms.py`: joining, a full room, leaving,
-  messages both ways, messages in parts, ping, bad frames, other web sites, floods, silent browsers). These tests need only the standard
+- The room server with two, four and six simulated browsers over real sockets (`backend/tests/test_rooms.py`: joining, a full room, leaving,
+  messages both ways, to everyone or to some, messages in parts, ping, bad frames, other web sites, floods, silent browsers, six browsers
+  sending frames through the server at once without being cut off).
+- Groups of simulated pages (`frontend/test/rooms.test.js`): four pages each connected directly to the three others, one offer per pair from
+  the one who was there first, handshake messages to one person each; a gesture, lips and chat reaching everyone once; the speaker found and
+  handed to the stage; each voice placed where its avatar stands; one page without WebRTC reached through the room server while the others
+  connect directly; six filling a room, a seventh turned away, one leaving and a newcomer taking the place. The places on the arc, who is
+  talking, where each looks and the names, on their own.
+- Three real headless Chrome pages in one room (`tools/render-rooms.mjs`): direct lines to both others, names, chat, a gesture, one person's
+  speech heard by both on its own line with the lips moving, a microphone heard from the side its avatar stands on, and one leaving (light
+  stand-in bodies, because three pages drawing in software are slow). These tests need only the standard
   library and pytest: `python -m pytest --noconftest tests/test_rooms.py`.
 - Two simulated pages meeting (`frontend/test/rooms.test.js`, part of `npm test`): gestures, mouth and talking played as late as the voice,
   the photo face only when allowed, chat, moods and mirror mode, the fallback through the room server, someone leaving, a third person.
@@ -89,6 +136,12 @@ Checked:
   microphone, leaving, and a pair without WebRTC going through the room server; and that no request went anywhere but this computer.
 
 Not checked:
+- **A group on real computers**: whether six bodies and five voices keep a laptop with integrated graphics smooth (the limit of six is a
+  reasoned guess, not measured), and five voice lines on real Wi-Fi.
+- The heads turning toward the speaker in a browser: the avatars only have `setLookAt` once the conversation pull request is merged (the
+  choice of who looks at whom is tested; the turning itself is that pull request's).
+- Whether Chrome's echo cancelling works as well for voices played through the stereo panner (Web Audio) as for plain audio elements, with
+  loudspeakers and a microphone. If there is echo, turn off **Play each voice from the side its avatar stands on**, or use headphones.
 - **Two real computers**, Windows' firewall prompt, Wi-Fi with "client isolation" (some guest networks block computers from reaching each
   other: then the room server is not reachable at all).
 - **Across the internet**, STUN, any NAT or firewall in between. A TURN server was not set up.

@@ -1,19 +1,22 @@
-// Live rooms: the other person's avatar on our stage. Built from what their page sends (body, colours, clothes, the photo face when they
-// allow it), every part checked the way the app checks its own (spec.js normalizeSpec, wardrobe.js normalizeLook). Both avatars then stand
-// side by side, ours on the left, turned toward each other; when the avatars can turn their heads to someone (setLookAt), they look at
-// each other. Talks to the avatars only through their interface (avatar/index.js).
+// Live rooms: everyone else's avatar on our stage, one for each person in the room. Each is built from what their page sends (body,
+// colours, clothes, the photo face when they allow it), every part checked the way the app checks its own (spec.js normalizeSpec,
+// wardrobe.js normalizeLook). All stand on a shallow arc (group.js placeAll): ours first on the left, the others in the order they came.
+// Two stand side by side turned toward each other, as before. Whoever talks is looked at (setLookAt, when the avatars have it); a small
+// name tag floats over each of theirs once there are three or more of us. Talks to the avatars only through their interface (avatar/index.js).
 import * as THREE from 'three';
 import { createAvatar, createStyledAvatar } from '../avatar/index.js';
 import { buildMaleRig, loadMaleBody } from '../avatar/maleRig.js';
 import { buildFemaleRig, loadFemaleBody } from '../avatar/femaleRig.js';
 import { normalizeSpec } from '../avatar/spec.js';
 import { normalizeLook } from '../avatar/wardrobe.js';
+import { PAIR, byArrival, frameFor, looksFor, panFor, placeAll } from './group.js';
 
-export const PLACE = { gap: 0.45, turn: 0.5 }; // metres from the middle; radians each turns toward the other
+export const PLACE = PAIR;
 const LOOK_SHARE = 0.45, MAX_YAW = 0.8, EYE_HEIGHT = 1.686; // eye height of the man at standard height; viewScale scales it
+const ME = 'me';
 
-/** Where each one stands: ours on the left as we see it (-x), theirs on the right. */
-export const placeFor = (side) => ({ x: side * PLACE.gap, yaw: -side * PLACE.turn });
+/** Where each one stands in a room of two: ours on the left as we see it (-x), theirs on the right. */
+export const placeFor = (side) => ({ x: side * PAIR.gap, yaw: -side * PAIR.turn });
 
 /** How far one at `from` (body turned by `bodyYaw`) turns the head to look at `to`: { yaw, pitch, eyes } for avatar.setLookAt. */
 export function lookToward(from, bodyYaw, to) {
@@ -40,12 +43,33 @@ async function photoTexture(b64, renderer) {
   } finally { URL.revokeObjectURL(url); }
 }
 
+/** A name over a head: plain text drawn on a canvas (never HTML), always facing the camera. */
+function nameTag(text) {
+  const c = document.createElement('canvas'), ctx = c.getContext('2d'), font = '600 44px system-ui, sans-serif';
+  ctx.font = font;
+  c.width = Math.min(1024, Math.ceil(ctx.measureText(text).width) + 48); c.height = 72;
+  ctx.font = font;
+  ctx.fillStyle = 'rgba(20, 28, 40, 0.72)';
+  ctx.beginPath(); ctx.roundRect?.(0, 0, c.width, c.height, 36); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(text, c.width / 2, c.height / 2 + 2);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
+  sprite.scale.set(0.16 * (c.width / c.height), 0.16, 1);
+  sprite.renderOrder = 10;
+  sprite.userData.text = text;
+  return sprite;
+}
+function dropTag(tag) { if (!tag) return; tag.removeFromParent(); tag.material.map?.dispose(); tag.material.dispose(); }
+
 /**
  * @param stage createStage's
  * @param reducedMotion () -> boolean
  */
 export function createRemoteStage({ stage, reducedMotion = () => false }) {
-  let avatar = null, kind = null, texture = null, textureId = null, wanted = 0, framed = false, ours = null;
+  const them = new Map(); // id -> { avatar, kind, texture, textureId, wanted, label, tag }
+  let framedFor = 0, ours = null;
 
   async function build(k, spec) {
     if (k === 'male') return createAvatar(buildMaleRig(await loadMaleBody(), { renderer: stage.renderer, spec })); // a body of its own: one loaded model cannot be shown twice
@@ -54,75 +78,110 @@ export function createRemoteStage({ stage, reducedMotion = () => false }) {
     return createAvatar();
   }
 
-  function frame(on) {
-    if (on === framed) return;
-    framed = on;
-    if (on) { // both in view, from the knees up
-      stage.controls.target.set(0, 1.2, 0);
-      stage.camera.position.set(0, 1.42, 3.3);
+  /** Ids in their places: ours first, then the others in the order they came into the room. Only the ones whose avatar is up. */
+  const order = () => [ME, ...[...them.keys()].filter((id) => them.get(id).avatar).sort(byArrival)];
+
+  function frame() {
+    const n = order().length;
+    if (n === framedFor) return;
+    framedFor = n;
+    if (n > 1) { // all in view, from the knees up
+      const f = frameFor(n);
+      stage.controls.target.set(...f.target);
+      stage.camera.position.set(...f.position);
       stage.controls.update();
     } else stage.resetView();
   }
 
-  function stand(a, side) {
-    const p = placeFor(side);
-    a.object3d.position.x = p.x; a.object3d.position.z = 0; a.object3d.rotation.y = p.yaw;
+  function stand(a, place) { a.object3d.position.x = place.x; a.object3d.position.z = place.z; a.object3d.rotation.y = place.yaw; }
+  function release(a) { if (!a) return; a.object3d.position.x = 0; a.object3d.position.z = 0; a.object3d.rotation.y = 0; a.setLookAt?.(null); }
+  function remove(id) {
+    const t = them.get(id);
+    if (!t) return;
+    t.wanted++;
+    if (t.avatar) stage.scene.remove(t.avatar.object3d);
+    dropTag(t.tag);
+    t.texture?.dispose();
+    them.delete(id);
+  }
+  function tagFor(t, label, count) {
+    const want = count >= 3 && label ? label : null; // two: everyone knows who the other one is
+    if ((t.tag?.userData.text ?? null) === want && (!t.tag || t.tag.parent === t.avatar?.object3d)) return;
+    dropTag(t.tag); t.tag = null;
+    if (want && t.avatar) { t.tag = nameTag(want); t.tag.position.set(0, EYE_HEIGHT + 0.32, 0); t.avatar.object3d.add(t.tag); }
   }
 
-  return {
-    get avatar() { return avatar; },
-    /** Whether their photo face is on their avatar here. */
-    get photoShown() { return !!(avatar && texture && textureId); },
-    /** Shows (or updates) their avatar. photo: base64 JPEG of their photo face, or null. */
-    async show(profile, photo) {
-      const ask = ++wanted;
+  const api = {
+    /** Their avatar, or null while it is not built yet. */
+    avatarOf: (id) => them.get(id)?.avatar ?? null,
+    /** The first other avatar (a room of two: the other one), for the test page. */
+    get avatar() { const id = order()[1]; return id ? them.get(id).avatar : null; },
+    get ids() { return order().slice(1); },
+    /** Whether someone's photo face is on their avatar here (no id: everyone's). */
+    photoShown(id) {
+      const ids = id ? [id] : order().slice(1);
+      return ids.length > 0 && ids.every((x) => { const t = them.get(x); return !!(t?.avatar && t.texture && t.textureId); });
+    },
+    /** Shows (or updates) someone's avatar. photo: base64 JPEG of their photo face, or null. */
+    async show(id, profile, photo, label = '') {
+      let t = them.get(id);
+      if (!t) them.set(id, (t = { avatar: null, kind: null, texture: null, textureId: null, wanted: 0, label, tag: null }));
+      const ask = ++t.wanted;
+      t.label = label;
       const spec = normalizeSpec(profile.spec);
-      if (!avatar || kind !== profile.kind) {
+      if (!t.avatar || t.kind !== profile.kind) {
         const next = await build(profile.kind, spec);
-        if (ask !== wanted) return; // a newer look came while this one loaded
-        if (avatar) stage.scene.remove(avatar.object3d);
-        avatar = next; kind = profile.kind;
-        avatar.setReducedMotion(reducedMotion());
-        stand(avatar, 1);
-        stage.scene.add(avatar.object3d);
-        textureId = null;
+        if (ask !== t.wanted || them.get(id) !== t) return; // a newer look came while this one loaded, or they left
+        if (t.avatar) stage.scene.remove(t.avatar.object3d);
+        dropTag(t.tag); t.tag = null;
+        t.avatar = next; t.kind = profile.kind;
+        t.avatar.setReducedMotion(reducedMotion());
+        stage.scene.add(t.avatar.object3d);
+        t.textureId = null;
       }
-      const a = avatar;
+      const a = t.avatar;
       try { a.setPhotoHair?.(profile.hair?.kind === 'hair' ? profile.hair : null); } catch (e) { console.warn('rooms: their hair', e); }
       a.applySpec(spec);
       a.wear(normalizeLook(profile.look));
       if (profile.photo && photo) {
-        if (textureId !== profile.photo.id) {
+        if (t.textureId !== profile.photo.id) {
           const tex = await photoTexture(photo, stage.renderer).catch(() => null);
-          if (ask !== wanted || a !== avatar) { tex?.dispose(); return; }
-          texture?.dispose(); texture = tex; textureId = tex ? profile.photo.id : null;
+          if (ask !== t.wanted || a !== t.avatar || them.get(id) !== t) { tex?.dispose(); return; }
+          t.texture?.dispose(); t.texture = tex; t.textureId = tex ? profile.photo.id : null;
         }
-        try { a.setPhotoFace(texture ? { ...profile.photo.options, texture } : null); } catch (e) { console.warn('rooms: their photo face', e); a.setPhotoFace(null); }
+        try { a.setPhotoFace(t.texture ? { ...profile.photo.options, texture: t.texture } : null); } catch (e) { console.warn('rooms: their photo face', e); a.setPhotoFace(null); }
       } else a.setPhotoFace(null);
-      frame(true);
+      frame();
     },
-    hide() {
-      wanted++;
-      if (avatar) stage.scene.remove(avatar.object3d);
-      avatar?.setLookAt?.(null);
-      avatar = null; kind = null;
-      texture?.dispose(); texture = null; textureId = null;
-      if (ours) { ours.object3d.position.x = 0; ours.object3d.rotation.y = 0; ours.setLookAt?.(null); ours = null; }
-      frame(false);
+    hide(id) {
+      remove(id);
+      if (!order().slice(1).length && ours) { release(ours); ours = null; }
+      frame();
     },
-    /** Every frame: their avatar moves on; both stand in their places and look at each other. */
-    update(dt, mine) {
-      if (!avatar) return;
-      if (ours && ours !== mine) { ours.object3d.position.x = 0; ours.object3d.rotation.y = 0; ours.setLookAt?.(null); } // our body changed
+    hideAll() { for (const id of [...them.keys()]) remove(id); if (ours) { release(ours); ours = null; } frame(); },
+    /** -1..1: from which side of the picture someone's voice comes (where their avatar stands). */
+    panOf(id) { const ids = order(), i = ids.indexOf(id); return i < 0 ? 0 : panFor(placeAll(ids.length)[i].x, ids.length); },
+    /** Every frame: their avatars move on; everyone stands in their place and looks at whoever talks. focus: { speaker, previous } (group.js). */
+    update(dt, mine, focus = {}) {
+      const ids = order();
+      if (ids.length < 2) return;
+      if (ours && ours !== mine) release(ours); // our body changed
       ours = mine;
-      if (mine) stand(mine, -1);
+      const places = placeAll(ids.length), byId = new Map();
+      ids.forEach((id, i) => {
+        const a = id === ME ? mine : them.get(id).avatar;
+        if (!a) return;
+        stand(a, places[i]);
+        byId.set(id, a);
+        if (id !== ME) tagFor(them.get(id), them.get(id).label, ids.length);
+      });
       const head = (a) => [a.object3d.position.x, EYE_HEIGHT * a.viewScale, a.object3d.position.z];
-      if (mine) {
-        mine.setLookAt?.(lookToward(head(mine), mine.object3d.rotation.y, head(avatar)));
-        avatar.setLookAt?.(lookToward(head(avatar), avatar.object3d.rotation.y, head(mine)));
+      for (const [id, target] of looksFor([...byId.keys()], focus)) {
+        const a = byId.get(id), to = target && byId.get(target);
+        a.setLookAt?.(to ? lookToward(head(a), a.object3d.rotation.y, head(to)) : null);
       }
-      avatar.setReducedMotion(reducedMotion());
-      avatar.update(dt);
+      for (const id of ids.slice(1)) { const a = them.get(id).avatar; a.setReducedMotion(reducedMotion()); a.update(dt); }
     },
   };
+  return api;
 }

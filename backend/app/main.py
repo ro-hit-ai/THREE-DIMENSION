@@ -21,7 +21,7 @@ async def lifespan(_: FastAPI):
     rooms = None
     if settings.rooms_port:
         try:
-            rooms = await start_room_server(settings.rooms_host, settings.rooms_port)
+            rooms = await start_room_server(settings.rooms_host, settings.rooms_port, settings.rooms_capacity)
         except OSError as e:  # the port is taken (another backend running?): the rest of the app still works
             logging.getLogger("avatar.rooms").warning("Live rooms are off: port %s could not be opened (%s)", settings.rooms_port, e)
     yield
