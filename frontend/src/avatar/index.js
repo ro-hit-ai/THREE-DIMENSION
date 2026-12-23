@@ -3,7 +3,7 @@
 //   const avatar = createAvatar();
 //   scene.add(avatar.object3d);            // add to a Three.js scene
 //   avatar.jointNames                      // ['hips', 'spine', ...] named joints
-//   avatar.gestureNames                    // ['wave', 'nod', 'think', 'success']
+//   avatar.gestureNames                    // ['wave', 'nod', 'think', 'success', 'dance', ...]
 //   avatar.play('wave')                    // Promise, resolves when the avatar is back at idle
 //   avatar.setReducedMotion(true)          // honour prefers-reduced-motion
 //   avatar.update(dtSeconds)               // call every frame
@@ -14,6 +14,7 @@
 //   avatar.setMouth({open, widthFactor, shape})  // 0..1 mouth opening from the audio; the face follows (styled rigs)
 //   avatar.play(name, {strength, quiet})   // talking beats: 'beat_r' | 'beat_l' | 'beat_both'; quiet = never interrupt
 //   avatar.setPhotoMatch(0..1)             // styled rigs: how far the photo's skin colour is moved to the body skin tone
+//   avatar.wear(look)                      // realistic body: clothes, hats, jewellery, dyed hair (wardrobe.js); avatar.canWear says whether it can
 //   avatar.kind                            // 'mannequin' | 'styled' | 'male' (maleRig.js, loaded from files)
 //
 // To swap the stand-in for a photo-based avatar, return the same shape from another
@@ -129,6 +130,9 @@ export function createAvatar(rig = buildRig()) {
     setPhotoHair(m) { rig.setPhotoHair?.(m); },
     setPhotoCast(gains) { rig.setPhotoCast?.(gains); },
     setPhotoFace(opts) { rig.setPhotoFace?.(opts); },
+    /** Dress-up (wardrobe.js, realistic body only): clothes, hats, jewellery. */
+    wear(look) { rig.wear?.(look); },
+    canWear: !!rig.wear,
     /** Whether the 3D face model shapes the head ({ used, reason }), or null when there is no photo face (realistic body only). */
     faceShape() { return rig.faceShape?.() ?? null; },
     setPhotoMatch(strength) { rig.setPhotoMatch?.(strength); },

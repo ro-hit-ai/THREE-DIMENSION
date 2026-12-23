@@ -1,7 +1,7 @@
 // AvatarSpec on the client: defaults, ranges and the pure mapping from spec to colours and proportions.
 // Ranges and defaults mirror backend/app/spec.py - keep them in sync.
 
-export const HAIR_STYLES = ['short', 'buzz', 'long', 'bun', 'bald', 'wavy', 'quiff', 'swept', 'cropped', 'photo']; // photo: built from the hair measured in the photo
+export const HAIR_STYLES = ['short', 'buzz', 'long', 'bun', 'bald', 'wavy', 'quiff', 'swept', 'cropped', 'afro', 'curly', 'spiky', 'mohawk', 'bob', 'ponytail', 'topknot', 'photo']; // photo: built from the hair measured in the photo
 export const FACIAL_HAIR = ['none', 'stubble', 'moustache', 'beard'];
 
 export const SPEC_RANGES = {
@@ -55,7 +55,7 @@ export function normalizeSpec(spec = {}) {
 }
 
 /** Hair styles the realistic body can show (the others need the stylised body), and the facial hair choices. */
-export const MALE_HAIR_STYLES = ['photo', 'short', 'wavy', 'quiff', 'swept', 'cropped', 'bald'];
+export const MALE_HAIR_STYLES = ['photo', 'short', 'wavy', 'quiff', 'swept', 'cropped', 'afro', 'curly', 'spiky', 'mohawk', 'bob', 'ponytail', 'topknot', 'bald'];
 
 const factor = (v, base, lo, hi) => clamp(v / base, lo, hi);
 /**

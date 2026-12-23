@@ -144,6 +144,93 @@ export function outlineStatus(measurements) {
   return { used: false, text: `Face outline: not available (${why}). The head width is estimated from the landmarks.` };
 }
 
+// ---- the face model's head (faceModel.js), held to the measured outline ----
+// The model finds the face from points all over it, and at the edge of the face those are the least certain: a face it makes can be right in
+// front and still bulge at the jaw corners below the ears. The outline of the face in the photo is measured there, so it has the last word.
+const PHOTO_DISTANCE = 0.65, EYE_Z = 0.11; // metres: a photo taken at arm's length (as for the hair, hairStyles.js), the front of the eyes
+const TRIM = 0.15; // most a row is made narrower; never wider: how close the camera was is not known, and from further away a face looks wider
+const TRIM_ROWS = Array.from({ length: 17 }, (_, i) => -0.2 + 0.1 * i);
+const besideFace = (z) => smooth(-0.05, -0.02, z); // not the back of the head, nor the neck behind the jaw
+
+/** What can be the edge of the face seen from the front: beside the ears only what is in front of them, below them back to the corner of the jaw. */
+const onOutline = (y, z) => z > (y > EYE_Y - (MODEL_EARS.bottom + 0.05) * EYE ? 0.03 : -0.025);
+
+/** Half widths (eye distances) of the face as a camera at arm's length sees them, one per row below the eye line; the ears are left out. */
+export function seenWidths(positions, index, shipped = positions, rows = TRIM_ROWS) {
+  const out = new Float64Array(rows.length), p = [];
+  for (let i = 0; i < positions.length; i += 3) { const k = PHOTO_DISTANCE / (PHOTO_DISTANCE + EYE_Z - positions[i + 2]); p.push([Math.abs(positions[i]) * k / EYE, (EYE_Y - positions[i + 1]) * k / EYE]); }
+  for (let t = 0; t < index.length; t += 3) {
+    const v = [index[t], index[t + 1], index[t + 2]];
+    if (v.some((i) => !onOutline(shipped[3 * i + 1], shipped[3 * i + 2]))) continue;
+    for (let e = 0; e < 3; e++) {
+      const a = p[v[e]], b = p[v[(e + 1) % 3]];
+      rows.forEach((r, i) => { if ((a[1] - r) * (b[1] - r) < 0) out[i] = Math.max(out[i], a[0] + ((b[0] - a[0]) * (r - a[1])) / (b[1] - a[1])); });
+    }
+  }
+  return out;
+}
+
+/**
+ * How far each vertex of the face model's head has to move sideways (metres) so that its outline narrows towards the chin as the one measured in the photo does.
+ * `deltas`: the model's offsets from the shipped head; `oval`: measurements.face_oval. null when there is no usable outline.
+ */
+export function trimToOutline(shipped, deltas, index, oval) {
+  if (!planFit(oval)) return null;
+  const now = shipped.map((v, i) => v + deltas[i]), own = seenWidths(now, index, shipped);
+  const want = oval.half.map((v, i) => v ?? oval.half[i - 1]);
+  // what counts is how the face narrows from the cheekbones to the chin: a head that is a little narrower than the photo at the cheekbones
+  // (the camera was closer or further away than assumed) is as much narrower below them, or the jaw would stand out
+  const upper = TRIM_ROWS.map((r, i) => (r > -0.05 && r < 0.65 && own[i] > 0.3 ? own[i] / lerpRows(want, r) : null)).filter((v) => v !== null);
+  const size = upper.length ? clamp(upper.reduce((a, b) => a + b, 0) / upper.length, 0.9, 1) : 1;
+  let s = TRIM_ROWS.map((r, i) => (own[i] > 0.3 ? clamp((size * lerpRows(want, r)) / own[i], 1 - TRIM, 1) : 1));
+  s = s.map((v, i) => (s[Math.max(0, i - 1)] + 2 * v + s[Math.min(s.length - 1, i + 1)]) / 4);
+  const at = (list, r) => { const x = clamp((r - TRIM_ROWS[0]) / 0.1, 0, list.length - 1.0001), i = Math.floor(x); return list[i] + (list[i + 1] - list[i]) * (x - i); };
+  const out = new Float32Array(shipped.length);
+  for (let i = 0; i < out.length; i += 3) {
+    const x = now[i], ax = Math.abs(x), r = (EYE_Y - now[i + 1]) / EYE, half = at(own, r) * EYE;
+    const x0 = X0_CHEEK + (X0_EYES - X0_CHEEK) * (1 - smooth(0.35, 0.9, r)); // the eyes and the middle of the face stay, as in fitOffset
+    if (ax <= x0) continue;
+    const change = (at(s, r) - 1) * half * smooth(-0.6, -0.2, r) * (1 - smooth(1.5, 2.1, r)) * besideFace(shipped[i + 2]); // fades out over the temples and under the chin
+    out[i] = Math.sign(x) * change * Math.min(1, (ax - x0) / Math.max(half - x0, 0.012));
+  }
+  return out;
+}
+
+// ---- hair that is built outside the head's mesh (hairStyles.js) goes with the reshaped head ----
+const CROWN = [0, 1.7, 0.01], STEP = Math.PI / 24, EL0 = -Math.PI / 3, ELS = 21, AZS = 48; // directions from the middle of the skull, every 7.5 degrees, from 60 below it
+/**
+ * How far the skin moves in every direction from the middle of the skull: the mean of the head's vertices near that direction, ears left out.
+ * Strands lie on the shipped head's skin; moved by this they lie on the reshaped one (a head that grew would swallow them, one that shrank would shed them).
+ */
+export function skinMoves(shipped, deltas) {
+  const dirs = [], grid = new Float32Array(ELS * AZS * 3);
+  for (let i = 0; i < shipped.length; i += 3) {
+    const x = shipped[i], y = shipped[i + 1], z = shipped[i + 2], v = [x - CROWN[0], y - CROWN[1], z - CROWN[2]], l = Math.hypot(...v);
+    if (y < 1.58 || l < 0.07 || (Math.abs(x) > MODEL_EARS.from && y < 1.7 && z > -0.05 && z < 0.045)) continue; // the neck, the inside of the mouth, the ears
+    dirs.push([v[0] / l, v[1] / l, v[2] / l, i]);
+  }
+  for (let e = 0; e < ELS; e++) for (let a = 0; a < AZS; a++) {
+    const el = EL0 + e * STEP, az = a * STEP * 2, d = [Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)], g = 3 * (e * AZS + a);
+    let sum = 0;
+    for (const [x, y, z, i] of dirs) { const w = Math.exp(((x * d[0] + y * d[1] + z * d[2]) - 1) * 90) + 1e-12; sum += w; for (let k = 0; k < 3; k++) grid[g + k] += w * deltas[i + k]; }
+    for (let k = 0; k < 3; k++) grid[g + k] /= sum;
+  }
+  return grid;
+}
+/** Points on or above the shipped head's skin (flat xyz), moved with it. */
+export function moveWithSkin(points, grid) {
+  const out = new Float32Array(points.length);
+  for (let i = 0; i < points.length; i += 3) {
+    const v = [points[i] - CROWN[0], points[i + 1] - CROWN[1], points[i + 2] - CROWN[2]], l = Math.hypot(...v) || 1;
+    const e = clamp((Math.asin(clamp(v[1] / l, -1, 1)) - EL0) / STEP, 0, ELS - 1.0001), a = ((Math.atan2(v[0], v[2]) / (STEP * 2)) + AZS) % AZS, e0 = Math.floor(e), a0 = Math.floor(a) % AZS, u = e - e0, t = a - Math.floor(a), a1 = (a0 + 1) % AZS;
+    for (let k = 0; k < 3; k++) {
+      const at = (r, c) => grid[3 * (r * AZS + c) + k];
+      out[i + k] = points[i + k] + (at(e0, a0) * (1 - t) + at(e0, a1) * t) * (1 - u) + (at(e0 + 1, a0) * (1 - t) + at(e0 + 1, a1) * t) * u;
+    }
+  }
+  return out;
+}
+
 export const FIT_MORPH = 'shape_fit';
 /** Adds the (empty) fit morph to a mesh; setFit fills it. */
 export function addFitMorph(mesh, THREE) {

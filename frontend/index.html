@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Avatar Studio</title>
     <link rel="stylesheet" href="/src/style.css" />
+    <link rel="stylesheet" href="/src/dressUp.css" />
   </head>
   <body>
     <div id="stage" aria-label="3D avatar stage. Drag to rotate, scroll to zoom."></div>
@@ -20,6 +21,7 @@
     <div id="left">
     <div id="panel">
       <h1>Avatar Studio</h1>
+      <button id="dress-toggle" type="button" aria-controls="dress-panel" aria-expanded="false">👗 Dress up</button>
       <div class="row" id="gestures" role="group" aria-label="Gestures"></div>
       <div class="row">
         <button id="autorotate" type="button" aria-pressed="false">Auto-rotate: off</button>
@@ -60,6 +62,8 @@
       <button id="spec-reset" type="button" hidden>Reset to values from the photo</button>
     </aside>
     </div>
+
+    <aside id="dress-panel" aria-label="Dress up" hidden></aside>
 
     <aside id="upload-panel" aria-label="Photo upload">
       <h2>Your photo</h2>

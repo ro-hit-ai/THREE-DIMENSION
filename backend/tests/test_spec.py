@@ -35,7 +35,7 @@ def test_defaults_are_valid_and_inside_ranges():
 @pytest.mark.parametrize("bad", [
     {"skin_tone": "red"}, {"skin_tone": "#12345"}, {"hair_color": "#gggggg"},
     {"face_ratio": 5}, {"eye_spacing": 0.1}, {"mouth_width": 1}, {"build": 0.1}, {"height": 3},
-    {"hair_style": "mohawk"}, {"unknown_field": 1},
+    {"hair_style": "beehive"}, {"unknown_field": 1},
 ])
 def test_invalid_values_are_rejected(bad):
     with pytest.raises(ValidationError):
@@ -95,7 +95,7 @@ def test_put_edits_and_get_returns_them(client, avatar):
 
 def test_put_validates(client, avatar):
     ok = AvatarSpec().model_dump()
-    for patch in ({"skin_tone": "blue"}, {"face_ratio": 9}, {"hair_style": "afro"}, {"extra": 1}):
+    for patch in ({"skin_tone": "blue"}, {"face_ratio": 9}, {"hair_style": "beehive"}, {"extra": 1}):
         r = client.put(f"/api/avatars/{avatar}/spec", json={**ok, **patch})
         assert r.status_code == 422 and r.json()["error"]["code"] == "invalid_request", patch
     assert client.get(f"/api/avatars/{avatar}/spec").status_code == 404  # nothing was saved

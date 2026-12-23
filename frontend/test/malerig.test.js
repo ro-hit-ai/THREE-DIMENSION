@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createAvatar } from '../src/avatar/index.js';
-import { GESTURE_NAMES } from '../src/avatar/gestures.js';
+import { GESTURES, GESTURE_NAMES } from '../src/avatar/gestures.js';
 import { refineEyes } from '../src/avatar/findEyes.js';
 import { FACE_POINTS, buildMaleRig, faceShape } from '../src/avatar/maleRig.js';
 import { JOINT_NAMES } from '../src/avatar/rig.js';
@@ -36,7 +36,7 @@ test('all gestures play and end where they began; feet stay on the ground except
   const hand = at(r, 'wrist_r'), foot = at(r, 'ankle_l');
   for (const g of GESTURE_NAMES) {
     const done = a.play(g);
-    run(a, 4.5);
+    run(a, Math.max(4.5, GESTURES[g].duration + 1.2));
     await done;
     assert.ok(at(r, 'wrist_r').distanceTo(hand) < 0.03, g);
     assert.ok(at(r, 'ankle_l').distanceTo(foot) < 0.02, g);

@@ -52,7 +52,7 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
     if (key === 'skin_tone') controls.append($('#skin-note'));
   }
   const select = document.createElement('select');
-  const HAIR_LABELS = { wavy: 'Medium wavy', quiff: 'Swept up', swept: 'Swept back', cropped: 'Cropped, receding', photo: 'From the photo' };
+  const HAIR_LABELS = { wavy: 'Medium wavy', quiff: 'Swept up', swept: 'Swept back', cropped: 'Cropped, receding', photo: 'From the photo', topknot: 'Top knot' };
   for (const s of HAIR_STYLES) select.add(new Option(HAIR_LABELS[s] ?? s[0].toUpperCase() + s.slice(1), s));
   inputs.hair_style = select;
   row('Hair style', select);
@@ -120,7 +120,7 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
     if (kind !== 'male') inputs.facial_hair.disabled = true;
     controls.dataset.disabled = String(kind === 'mannequin');
     $('#spec-fixed').hidden = kind !== 'male';
-    $('#spec-fixed').textContent = 'Clothes and body build are fixed on this body. Skin, hair, face shape and height can be changed.';
+    $('#spec-fixed').textContent = 'Clothes are under Dress up; the body build is fixed on this body. Skin, hair, face shape and height can be changed.';
   }
   for (const [k, b] of Object.entries(kindButtons)) b.addEventListener('click', () => onKind(k));
   resetBtn.addEventListener('click', () => onReset());
@@ -148,6 +148,13 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
       castLabel.dataset.unavailable = String(!on);
     },
     getSpec: () => spec,
+    /** Changes some values as if the user had (dress-up looks). A hair style this body does not have is left out. */
+    change(patch) {
+      const { hair_style: h, ...rest } = patch, known = h && [...select.options].some((o) => o.value === h && !o.disabled);
+      write({ ...spec, ...rest, ...(known ? { hair_style: h } : {}) }); onInput(spec); onCommit(spec);
+    },
+    /** The hair styles this body can show now: [value, label]. */
+    hairStyles: () => [...select.options].filter((o) => !o.disabled).map((o) => [o.value, o.text]),
     setStatus(text, kind = '') { status.textContent = text; status.dataset.kind = kind; },
     setNotes(list) { notes.replaceChildren(...list.map((t) => Object.assign(document.createElement('li'), { textContent: t }))); },
     /** The raw numbers behind the proportions (from the backend), shown small for debugging. */

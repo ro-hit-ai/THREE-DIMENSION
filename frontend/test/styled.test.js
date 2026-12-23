@@ -87,7 +87,7 @@ test('specToProportions maps ratios to metres', () => {
 });
 
 test('normalizeSpec fills defaults, clamps and ignores junk', () => {
-  const s = normalizeSpec({ face_ratio: 9, eye_spacing: -1, skin_tone: 'red', hair_style: 'mohawk', build: 'x', height: null });
+  const s = normalizeSpec({ face_ratio: 9, eye_spacing: -1, skin_tone: 'red', hair_style: 'beehive', build: 'x', height: null });
   assert.equal(s.face_ratio, SPEC_RANGES.face_ratio.max);
   assert.equal(s.eye_spacing, SPEC_RANGES.eye_spacing.min);
   assert.equal(s.skin_tone, DEFAULT_SPEC.skin_tone);
