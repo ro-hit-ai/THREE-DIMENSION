@@ -6,6 +6,7 @@
 import { createSpeech, deleteSpeech, getVoices } from '../api.js';
 import { audioElementClock, createLipSync, estimateOutputDelay } from '../speech/sync.js';
 import { levelToMouth, rmsOf } from './timeline.js';
+import { recordAudio, recordStream } from '../record/hooks.js';
 
 export function createRoomVoice({ spatial = true } = {}) {
   let micStream = null, micTrack = null, micAnalyser = null, micOpen = 0;
@@ -14,7 +15,7 @@ export function createRoomVoice({ spatial = true } = {}) {
   const heard = new Map(); // id -> { el, stream, source, analyser, panner, pan }
   const out = estimateOutputDelay() ?? 0.02;
   const buf = new Float32Array(1024);
-  let voices = null;
+  let voices = null, unrecordMic = () => {}; // unrecordMic: takes the microphone out of a video being recorded
 
   const audioCtx = () => {
     if (!ctx) { ctx = new AudioContext(); ctx.onstatechange = () => { for (const h of heard.values()) route(h); }; }
@@ -56,10 +57,11 @@ export function createRoomVoice({ spatial = true } = {}) {
     get spatial() { return placeVoices; },
     /** The microphone on or off. Throws when the browser or the person refuses it. */
     async setMic(on) {
-      if (!on) { micStream?.getTracks().forEach((t) => t.stop()); micStream = micTrack = micAnalyser = null; micOpen = 0; changed(); return; }
+      if (!on) { unrecordMic(); micStream?.getTracks().forEach((t) => t.stop()); micStream = micTrack = micAnalyser = null; micOpen = 0; changed(); return; }
       if (micStream) return;
       micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
       micTrack = micStream.getAudioTracks()[0] ?? null;
+      unrecordMic = recordStream(micStream, { label: 'microphone' }); // in a video being recorded (record/hooks.js)
       micAnalyser = analyse(micStream);
       changed();
     },
@@ -134,6 +136,7 @@ export function createRoomVoice({ spatial = true } = {}) {
         if (!r.ok || done) { if (r.ok) deleteSpeech(r.body.id); done = true; return; }
         id = r.body.id;
         audio = new Audio(r.body.audio_url);
+        recordAudio(audio, { delay: out, label: 'their speech' }); // in a video being recorded (record/hooks.js)
         sync = createLipSync(r.body, audioElementClock(audio, () => out));
         audio.addEventListener('ended', stop, { once: true });
         audio.addEventListener('error', stop, { once: true });
