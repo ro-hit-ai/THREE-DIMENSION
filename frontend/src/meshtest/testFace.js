@@ -124,3 +124,47 @@ export function drawHardFace(size = 1024, { hairline = 0.21, beard = false } = {
   g.setTransform(1, 0, 0, 1, 0, 0);
   return c;
 }
+
+/**
+ * A made-up woman's face (drawn with canvas code, not a photo of anyone): thin arched brows, darker lashes, coloured lips, no beard or stubble,
+ * a soft narrow jaw, a parting in the middle and long hair that falls on both sides of the face past the chin, in front of a plain wall.
+ */
+export const WOMAN_FACE_LANDMARKS = { right_eye: [0.328, 0.42], left_eye: [0.672, 0.42], nose: [0.5, 0.628], mouth_right: [0.372, 0.778], mouth_left: [0.628, 0.778] };
+export function drawWomanFace(size = 1024, { hair = '#2a1a14', skin = '#d9a27f' } = {}) {
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const g = c.getContext('2d');
+  g.scale(size, size);
+  const oval = (x, y, rx, ry, color, blur = 0) => { g.filter = blur ? `blur(${blur * size}px)` : 'none'; g.fillStyle = color; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, 7); g.fill(); g.filter = 'none'; };
+  g.fillStyle = '#d8dde3'; g.fillRect(0, 0, 1, 1);
+  // hair behind the face: from the parting over the head and down both sides past the chin
+  g.fillStyle = hair; g.beginPath(); g.moveTo(0.5, 0.02); g.bezierCurveTo(0.1, 0.02, 0.06, 0.35, 0.07, 0.65); g.lineTo(0.05, 1); g.lineTo(0.95, 1); g.lineTo(0.93, 0.65); g.bezierCurveTo(0.94, 0.35, 0.9, 0.02, 0.5, 0.02); g.fill();
+  g.save();
+  g.beginPath(); g.moveTo(0.17, 0.3); g.bezierCurveTo(0.16, 0.72, 0.3, 0.98, 0.5, 0.99); g.bezierCurveTo(0.7, 0.98, 0.84, 0.72, 0.83, 0.3); g.bezierCurveTo(0.78, 0.04, 0.22, 0.04, 0.17, 0.3); g.closePath();
+  g.fillStyle = skin; g.fill(); g.clip();
+  oval(0.82, 0.55, 0.18, 0.5, 'rgba(110,55,35,0.25)', 0.05); oval(0.3, 0.55, 0.12, 0.12, 'rgba(255,215,190,0.3)', 0.04);
+  for (const x of [0.29, 0.71]) oval(x, 0.64, 0.09, 0.06, 'rgba(225,120,110,0.28)', 0.03); // a little colour on the cheeks
+  // the parting: hair comes down over the forehead's corners
+  g.fillStyle = hair; g.beginPath(); g.moveTo(0.5, 0.06); g.bezierCurveTo(0.36, 0.1, 0.22, 0.16, 0.17, 0.42); g.lineTo(0.1, 0.42); g.lineTo(0.1, 0.05); g.fill();
+  g.beginPath(); g.moveTo(0.5, 0.06); g.bezierCurveTo(0.64, 0.1, 0.78, 0.16, 0.83, 0.42); g.lineTo(0.9, 0.42); g.lineTo(0.9, 0.05); g.fill();
+  for (const x of [0.328, 0.672]) oval(x, 0.425, 0.11, 0.06, 'rgba(120,70,60,0.35)', 0.02);
+  oval(0.538, 0.55, 0.025, 0.09, 'rgba(120,65,45,0.4)', 0.02); oval(0.49, 0.54, 0.015, 0.09, 'rgba(255,225,200,0.45)', 0.012);
+  oval(0.5, 0.628, 0.04, 0.025, 'rgba(255,215,190,0.4)', 0.012);
+  for (const x of [0.47, 0.53]) oval(x, 0.656, 0.013, 0.007, '#4a241a', 0.003);
+  // lips: fuller, with colour
+  g.fillStyle = '#b25a5c'; g.beginPath(); g.moveTo(0.372, 0.778);
+  g.bezierCurveTo(0.43, 0.742, 0.47, 0.742, 0.5, 0.754); g.bezierCurveTo(0.53, 0.742, 0.57, 0.742, 0.628, 0.778);
+  g.bezierCurveTo(0.58, 0.835, 0.42, 0.835, 0.372, 0.778); g.fill();
+  oval(0.5, 0.802, 0.06, 0.012, 'rgba(255,200,190,0.45)', 0.004);
+  g.strokeStyle = '#5e2426'; g.lineWidth = 0.005; g.beginPath(); g.moveTo(0.372, 0.778); g.quadraticCurveTo(0.5, 0.788, 0.628, 0.778); g.stroke();
+  for (const s of [-1, 1]) {
+    const x = 0.5 + s * 0.172;
+    g.save(); g.beginPath(); g.moveTo(x - 0.072, 0.428); g.quadraticCurveTo(x, 0.37, x + 0.072, 0.424); g.quadraticCurveTo(x, 0.457, x - 0.072, 0.428); g.closePath();
+    g.fillStyle = '#ece3da'; g.fill(); g.clip(); oval(x, 0.414, 0.03, 0.03, '#5a3a22'); oval(x, 0.414, 0.013, 0.013, '#0c0807'); oval(x - 0.009, 0.405, 0.005, 0.005, '#fff'); g.restore();
+    g.strokeStyle = '#120a08'; g.lineWidth = 0.011; g.beginPath(); g.moveTo(x - 0.075, 0.43); g.quadraticCurveTo(x, 0.368, x + 0.078, 0.424); g.stroke(); // lashes on the upper lid
+    g.strokeStyle = '#2a1812'; g.lineCap = 'round'; g.lineWidth = 0.014; g.beginPath(); g.moveTo(x - s * 0.07, 0.338); g.quadraticCurveTo(x + s * 0.035, 0.298, x + s * 0.11, 0.33); g.stroke(); // a thin arched brow
+  }
+  g.restore();
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  return c;
+}

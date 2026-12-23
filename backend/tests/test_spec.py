@@ -138,3 +138,11 @@ def test_stubble_and_swept_hair_are_valid_choices():
 
 def test_cropped_hair_is_a_valid_choice():
     assert AvatarSpec(hair_style="cropped").hair_style == "cropped"
+
+
+def test_the_body_is_a_man_unless_a_woman_is_chosen():
+    assert AvatarSpec().figure == "male"
+    s = AvatarSpec(figure="female", hair_style="longwavy")
+    assert s.figure == "female" and s.hair_style == "longwavy"
+    with pytest.raises(ValidationError):
+        AvatarSpec(figure="robot")

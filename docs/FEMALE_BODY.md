@@ -12,7 +12,7 @@ no jewellery, plain shirt and jeans, so that photo face and dress-up have the be
 | Skin tone, colour cast, hair colour, height | Hair styles (also hair from the photo), facial hair |
 | A female voice when she is on the stage; a natural one (Kristin) when it is installed (see [SPEECH.md](SPEECH.md)) | Dress up (its button is off while she is shown) |
 
-With a photo loaded she takes its face, skin and hair colour; her hair stays tied back. Untouched standard hair is her own blonde; a colour picked on the man stays when switching.
+With a photo loaded she takes its face, skin and hair colour; her hair stays tied back. For long hair, hair from the photo and Dress up today, use Male with Shape: Woman ([WOMAN_SHAPE.md](WOMAN_SHAPE.md)). Untouched standard hair is her own blonde; a colour picked on the man stays when switching.
 
 ## Source and licence
 

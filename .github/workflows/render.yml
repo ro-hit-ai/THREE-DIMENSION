@@ -6,7 +6,7 @@ name: Render screenshots
 on:
   workflow_dispatch:
   push:
-    branches: [eyes-realism, face-width, face-fullness, chin-fit, face-model, hair-volume]
+    branches: [eyes-realism, face-width, face-fullness, chin-fit, face-model, hair-volume, female-avatar]
     paths: ['frontend/**', '.github/workflows/render.yml']
 
 permissions:
@@ -15,7 +15,7 @@ permissions:
 jobs:
   render:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     defaults:
       run:
         working-directory: frontend
@@ -37,7 +37,7 @@ jobs:
       - name: Render
         run: node tools/render-shots.mjs http://localhost:5190 shots "$ONLY"
         env:
-          ONLY: ${{ github.ref_name == 'hair-volume' && 'shipped,combed,flat-hair,full-hair' || '' }} # the hair branch renders only the faces with hair
+          ONLY: ${{ github.ref_name == 'hair-volume' && 'shipped,combed,flat-hair,full-hair' || github.ref_name == 'female-avatar' && 'shipped,combed,woman-long,woman-chin,woman-short,woman-styled,woman-wavy,woman-ponytail,woman-body' || '' }} # the hair branch renders only the faces with hair; the women's branch the women and two men
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -53,7 +53,7 @@ jobs:
         run: |
           cd shots
           TARGET=render-shots
-          case "$GITHUB_REF_NAME" in skin-hair-detail) TARGET=render-shots-skin-hair ;; hair-volume) TARGET=render-shots-hair-volume ;; esac # its own branch, so runs of other branches do not replace its pictures
+          case "$GITHUB_REF_NAME" in skin-hair-detail) TARGET=render-shots-skin-hair ;; hair-volume) TARGET=render-shots-hair-volume ;; female-avatar) TARGET=render-shots-female ;; esac # its own branch, so runs of other branches do not replace its pictures
           git init -q -b "$TARGET"
           echo "Screenshots of ${GITHUB_SHA} (${GITHUB_REF_NAME}), made by .github/workflows/render.yml. Drawn test faces only." > README.md
           git add -A

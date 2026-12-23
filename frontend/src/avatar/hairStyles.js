@@ -2,6 +2,8 @@
 // Hair is built in code as many thin tapered ribbons (strands) grown from the scalp, bent by gravity and a wave, and kept
 // outside the skull so none goes through the head. Pure maths on arrays; the same style and seed always give the same hair.
 // Model coordinates: metres, y up, face towards +z. The skull is approximated by an ellipsoid.
+// Long hair (`hang`) goes on below the head and lies on the neck, shoulders, chest and back (hairHang.js); a man's and a woman's body differ there.
+import { HANG_FROM, evenly, hangDown, withHead } from './hairHang.js';
 
 export const SKULL = { c: [0, 1.7, -0.015], r: [0.088, 0.122, 0.115] };
 // The head's own top, measured on the male head (above 1.70 m): further forward and smaller at the back than SKULL. Close-cut hair
@@ -130,10 +132,25 @@ const STYLES = {
     strands: 7000, segments: 13, length: (t) => 0.12 + 0.1 * t.d[1] + 0.045 * t.top + 0.012 * t.rand, clump: 0.16, lift: 0.06, gravity: 0.9, wave: 0.006, waveLength: 0.09, offset: 1.055,
     comb: (t, d, side) => [side * (0.3 + 0.3 * t.front), 0, -0.7 * t.front - 0.1],
   },
+  // ---- long hair, past the shoulders: straight, and with soft waves ----
+  long: longStyle({ tip: (t) => 1.3 - 0.05 * (1 - t.front) - 0.035 * t.rand }),
+  longwavy: longStyle({ tip: (t) => 1.33 - 0.05 * (1 - t.front) - 0.04 * t.rand, wave: 0.011, waveLength: 0.075, clump: 0.12 }),
   ponytail: { ...tied([0, 1.775, -0.072]), extra: (rand) => tail(rand, [[0, 1.775, -0.07], [0, 1.795, -0.1], [0, 1.775, -0.135], [0, 1.7, -0.15], [0, 1.62, -0.145], [0, 1.545, -0.15]]) },
   topknot: { ...tied([0, 1.808, -0.02]), extra: knot },
 };
 const d1 = (t) => t.d[1];
+/**
+ * Long hair: falls from the head like a bob, beside the face, and from the jaw on lies on the body down to `tip` (metres above the floor, for a strand: t has
+ * top, front, rand and d, the root's direction). `front`: the share of the hair at the sides of the face that comes forward over the shoulders.
+ */
+function longStyle({ tip, front = 0.4, wave = 0.002, waveLength = 0.08, clump = 0.14, ...more }) {
+  return {
+    skull: HEAD_TOP, start: 1.01, capGrow: 1.02, width: 0.0055, aside: true, clump, fuzz: { top: 0.005, sides: 0.006, front: 0, recede: 0, sideRise: 0, soft: 0.006, comb: [0, -0.8, -0.2] },
+    strands: 9000, segments: 24, nape: 0.03, lift: 0.06, gravity: 0.9, wave, waveLength, offset: 1.05, length: () => 0.3,
+    comb: (t, d, side) => [side * (0.3 + 0.3 * t.front) * smooth(-0.45, 0.15, d[2]), 0, -0.7 * t.front - 0.1], // parted on top; at the back it falls straight, without a parting
+    hang: { tip, front }, ...more,
+  };
+}
 /** Which clump of hair a place on the head belongs to: [its own random number, another one]. Clumps curl and shine together. */
 function clumpOf(size, d) {
   const at = d.map((v) => Math.round(v / size)), h = (k) => { const s = Math.sin(at[0] * 127.1 + at[1] * 311.7 + at[2] * 74.7 + k) * 43758.5453; return s - Math.floor(s); };
@@ -192,7 +209,7 @@ const CURVE = { from: 0.035, to: 0.07 };
  * A hair style from the hair measured in the photo (backend app/hair.py; unit there: eye distances).
  * The hairline follows the measured curve; length and stand follow how far the hair's outline is from the head; thin or faded hair gets a softer edge.
  */
-export function planPhotoHair(m) {
+export function planPhotoHair(m, figure = 'male') {
   const num = (v, d) => (Number.isFinite(v) ? v : d), lim = (v, a, b) => Math.max(a, Math.min(b, v));
   const four = (v) => (Array.isArray(v) && v.length === 4 && v.every(Number.isFinite) ? v : null);
   const line = four(m?.line) ?? [1.08, 1.06, 1.0, 0.8], middle = lim(line[0], 0.88, 1.2);
@@ -205,6 +222,9 @@ export function planPhotoHair(m) {
   const base = { skull: HEAD_TOP, start: 1.01, capGrow: 1.015, offset: 1.03, waveLength: 0.05, curve, streaks, silver };
   const sideRise = lim(EYE_Y - EYE * num(m?.low, -0.4) - 1.69, -0.004, 0.016); // how far down the sides the hair reaches
   const sideburn = lim(EYE_Y - EYE * (num(m?.low, -0.4) + 0.1), 1.645, 1.7);
+  const reach = num(m?.low, -0.4);
+  // side hair down past the nose: long hair. Only for a woman: on a man the same reading can be sideburns that run into a beard, and his hair stays as it was
+  if (figure === 'female' && reach >= LONG_LOW && thick >= 0.0052) return longFromPhoto(m, base, { reach, thick, soft });
   if (thick < 0.0052) { // close-cut: every hair stands by itself, and the skin shows between them
     const top = Math.max(0.0035, 1.5 * thick);
     return { ...base, only: true, nape: 0.045, sideburn, sideSoft: 2, strands: 1, segments: 2, width: 0.003, length: () => 0.004, lift: 0.1, gravity: 0.1, wave: 0, comb: () => [0, 0, 1],
@@ -252,6 +272,25 @@ export function planPhotoHair(m) {
       : combed(back ? (t, d) => [0.3 * tuft(d) + 0.2 * d[0] + sweep, 0.1, -0.95]
         : (t, d) => [0.6 * tuft(d) + 0.4 * d[0] + 1.3 * sweep, 0.1, -0.7]) };
 }
+/** Side hair that reaches this far below the eyes (eye distances; past the nose, beside the mouth) is long hair: it falls from the head, it does not lie on it. */
+export const LONG_LOW = 0.95;
+/** hair.py reads the side hair only down to 1.6 eye distances below the eyes (about the chin): from here on the photo cannot say where it ends. */
+export const LONG_SEEN = 1.5;
+/**
+ * Long hair from the photo: its hairline, colour streaks and fullness as measured; it ends where the photo shows it end, or, when it goes on past the
+ * bottom of what hair.py can see, a little below the shoulders (how much longer no face photo shows).
+ */
+function longFromPhoto(m, base, { reach, thick, soft }) {
+  const lim = (v, a, b) => Math.max(a, Math.min(b, v)), end = reach >= LONG_SEEN ? null : EYE_Y - EYE * reach;
+  const o = Array.isArray(m?.outline) && m.outline.length === 7 && [1, 2, 4, 5].every((i) => Number.isFinite(m.outline[i])) ? m.outline : null;
+  const sweep = o ? lim(((o[4] + o[5] - o[1] - o[2]) / (o[1] + o[2] + o[4] + o[5])) * 6, -0.5, 0.5) : 0; // fuller on one side: the parting is on the other
+  const straight = Array.isArray(m?.comb) && m.comb.filter(Number.isFinite).length >= 3; // strands that agree on a direction: straight, not waves or curls
+  const cfg = longStyle({ tip: end === null ? (t) => 1.33 - 0.05 * (1 - t.front) - 0.04 * t.rand : (t) => end - 0.012 * t.rand, wave: straight ? 0.002 : 0.009 });
+  return {
+    ...cfg, curve: base.curve, streaks: base.streaks, silver: base.silver, offset: 1.04 + lim(thick * 0.8, 0, 0.025), fuzz: { ...cfg.fuzz, soft: Math.max(soft, 0.008) }, long: 0, nape: 0.03, // `long` is the combed-back flag of the short plan
+    comb: (t, d, side) => [(side * (0.3 + 0.3 * t.front) + sweep * t.front) * smooth(-0.45, 0.15, d[2]), 0, -0.7 * t.front - 0.1],
+  };
+}
 // one full spot in the outline does not stick out as a flap: hair far off the head sinks (SINK)
 const settle = (v) => (v > SINK ? SINK + 0.5 * (v - SINK) : v);
 /**
@@ -263,8 +302,8 @@ const settle = (v) => (v > SINK ? SINK + 0.5 * (v - SINK) : v);
 export const SEEN = 0.855;
 const ENVELOPE = 0.9, ROOT = 0.0045, SINK = 0.03; // Hair more than SINK off the head sinks under its own weight: beyond it half counts
 function standFor(v, bare) { return Math.max(0, ((v - bare) * EYE / SEEN - ROOT) / ENVELOPE); }
-/** Sets what style 'photo' looks like. */
-export function setPhotoStyle(m) { STYLES.photo = planPhotoHair(m); }
+/** Sets what style 'photo' looks like (figure: whose hair it is, see planPhotoHair). */
+export function setPhotoStyle(m, { figure = 'male' } = {}) { STYLES.photo = planPhotoHair(m, figure); }
 setPhotoStyle(null);
 /** The hairline at the front, or null: [left of the photo, right], each with the heights at 0, 1/4, 1/2 and 3/4 eye distance from the middle. */
 export const curveOf = (style) => STYLES[style]?.curve ?? null;
@@ -361,16 +400,17 @@ function lyingStrand(style, d, rand, locks) {
 }
 
 /** One strand from a scalp point in direction d: starts along the comb direction, falls with gravity, stays outside the skull. */
-function strand(style, d, rand) {
+function strand(style, d, rand, figure = 'male') {
   const { c, r } = skullOf(style);
   const top = smooth(0.15, 0.85, d[1]), front = smooth(0.1, 0.8, d[2]) * smooth(0.0, 0.5, d[1] + 0.2);
   const cfg = STYLES[style], t = { top, front, rand: rand(), d };
-  const total = cfg.length(t), n = cfg.segments, h = total / n, off = cfg.offset;
+  const hang = cfg.hang, total = cfg.length(t), n = hang ? 70 : cfg.segments, h = hang ? 0.012 : total / n, off = cfg.offset; // long hair: small steps down to the jaw, then hangDown
   const normal = norm([d[0] / r[0], d[1] / r[1], d[2] / r[2]]);
   const start = cfg.start ?? 1.004;
   let p = [c[0] + d[0] * r[0] * start, c[1] + d[1] * r[1] * start, c[2] + d[2] * r[2] * start];
   const side = (d[0] === 0 ? (rand() < 0.5 ? -1 : 1) : Math.sign(d[0])) * (rand() < 0.12 ? -1 : 1); // the part: front strands fall to either side
-  const behind = cfg.free ? 0 : smooth(-0.1, 0.55, -d[2]), way = cfg.comb(t, d, side); // on the back of the head hair falls down along it, whichever way the top is combed
+  const aside = Math.abs(d[0]) > 0.02 ? Math.sign(d[0]) : side; // long hair goes round the face on its own side: never across the eyes
+  const behind = cfg.free ? 0 : smooth(-0.1, 0.55, -d[2]), way = cfg.comb(t, d, hang ? aside : side); // on the back of the head hair falls down along it, whichever way the top is combed
   const comb = norm([way[0] * (1 - 0.6 * behind), way[1] * (1 - behind) - 0.9 * behind, way[2] * (1 - behind)]);
   const lift = cfg.lift * (1 - 0.7 * behind);
   let dir = norm(comb.map((v, i) => v * (1 - lift) + normal[i] * lift));
@@ -381,17 +421,33 @@ function strand(style, d, rand) {
     if (cfg.toward) dir = norm(cfg.toward.map((v, k) => c[k] + v * r[k] * off - p[k])); // tied hair runs to its knot over the head
     // a strand that reaches the face from the hairline goes round the temple instead of hanging in front of the eyes
     if ((!cfg.skull || cfg.aside) && p[2] > 0.03 && p[1] < 1.745 && Math.abs(p[0]) < 0.08) dir = norm(cfg.aside ? [side * 0.8, 0.6, -0.75] : [side * 0.9, 0.05, -0.35]);
-    const wave = Math.sin(phase + ((i * h) / cfg.waveLength) * 6.283) * cfg.wave;
-    dir = norm([dir[0] + across[0] * wave * 4, dir[1] - cfg.gravity + across[1] * wave * 4, dir[2] + across[2] * wave * 4]);
+    // long hair never falls over the face: from the forehead it goes round to the temple first, and only falls beside the face
+    const overFace = hang && p[2] > 0.02 && Math.abs(p[0]) < 0.09 && p[1] < 1.78 && p[1] > 1.56;
+    if (overFace) dir = norm([aside, -0.15, -0.1 - 0.3 * smooth(0.05, 0.09, Math.abs(p[0]))]);
+    const wave = Math.sin(phase + ((i * h) / cfg.waveLength) * 6.283) * cfg.wave * (overFace ? 0.3 : 1);
+    dir = norm([dir[0] + across[0] * wave * 4, dir[1] - (overFace ? 0.2 : 1) * cfg.gravity + across[1] * wave * 4, dir[2] + across[2] * wave * 4]);
     p = [p[0] + dir[0] * h, p[1] + dir[1] * h, p[2] + dir[2] * h];
     // stay outside the skull: pushed out of a slightly bigger ellipsoid, so the hair lies on the head and slides down along it
     const q = [(p[0] - c[0]) / (r[0] * off), (p[1] - c[1]) / (r[1] * off), (p[2] - c[2]) / (r[2] * off)], m = Math.hypot(...q);
     if (m < 1) p = [c[0] + (q[0] / m) * r[0] * off, c[1] + (q[1] / m) * r[1] * off, c[2] + (q[2] / m) * r[2] * off];
     if (cfg.aside && Math.abs(p[0]) > 0.092) p[0] = Math.sign(p[0]) * (0.092 + 0.3 * (Math.abs(p[0]) - 0.092)); // hangs straight down beside the face
+    if (hang && p[1] < 1.645 && p[2] > -0.03 && Math.abs(p[0]) < 0.075) p[0] = (Math.sign(p[0]) || side) * 0.075; // not under the jaw: beside it
+    if (hang) { // long hair is pulled in beside the face over many steps: it is kept outside the skull after that too, and on it above the ears (not left in the air at the corners of the forehead)
+      const q2 = [(p[0] - c[0]) / (r[0] * off), (p[1] - c[1]) / (r[1] * off), (p[2] - c[2]) / (r[2] * off)], m2 = Math.hypot(...q2);
+      if (m2 < 1 || (m2 > 1.02 && p[1] > 1.66)) p = [c[0] + (q2[0] / m2) * r[0] * off * (m2 < 1 ? 1 : 1.02), c[1] + (q2[1] / m2) * r[1] * off * (m2 < 1 ? 1 : 1.02), c[2] + (q2[2] / m2) * r[2] * off * (m2 < 1 ? 1 : 1.02)];
+    }
     pts.push(p);
+    if (hang && p[1] < HANG_FROM) break;
   }
-  return pts;
+  if (!hang) return pts;
+  if (p[1] >= HANG_FROM) return evenly(pts, cfg.segments + 1); // still on the head (a long way round the face): it ends there
+  // below the jaw: onto the body, in front of the shoulder (some of the hair at the sides of the face) or behind it
+  const forward = rand() < hang.front * smooth(0.25, 0.6, Math.abs(d[0])) * smooth(-0.15, 0.35, d[2]);
+  const end = Math.min(hang.tip(t), p[1] - 0.01), below = p[1] > end + 0.02 ? hangDown(p, end, { front: forward, lay: 0.003 + 0.014 * rand() ** 1.5, figure, spread: 0.15 + 0.4 * rand() }) : [];
+  return evenly([...pts, ...below], cfg.segments + 1);
 }
+/** Whether a style hangs past the head onto the body (its lower part then moves with the chest, see withHead). */
+export const hangsOf = (style) => !!STYLES[style]?.hang;
 
 /** Metres between the hairs drawn across a ribbon (a ribbon stands for a layer of hairs side by side; real ones are about 0.07 mm thick). */
 export const HAIR_GAP = 0.00012;
@@ -461,7 +517,7 @@ function addEdgeHairs(style, cfg, rand, out) {
  * normals, along (direction of the strand), card (across 0..1, root to tip 0..1, a random number per strand) and hairs (how many hairs across the ribbon there) are for the hair shader
  * shade = per-vertex grey (0.6..1.1): multiply by the hair colour (material colour times vertex colour)
  */
-export function buildHair(style, { seed = 7 } = {}) {
+export function buildHair(style, { seed = 7, figure = 'male' } = {}) {
   if (!STYLES[style]) throw new Error(`no procedural hair style ${style}`);
   const cfg = STYLES[style], rand = rng(seed + style.length * 101);
   const pos = [], shade = [], idx = [], normals = [], along = [], card = [], silver = [], hairs = [], locks = cfg.locks ? growLocks(style, rand) : null;
@@ -476,10 +532,12 @@ export function buildHair(style, { seed = 7 } = {}) {
     if (!rooted(style, d, -(locks ? edgeFade(d) : cfg.fade ?? 0) * rand())) continue; // fade: fewer strands just above the hairline, so it is not a hard edge
     if (!cfg.skull && cfg.higher && Math.abs(d[0]) > 0.6 && d[2] > 0.1 && d[1] < 0.5) continue; // no flaps at the temples
     if (cfg.crown && d[1] < cfg.crown + 0.4 * rand()) continue;
-    const lying = locks ? lyingStrand(style, d, rand, locks) : null, pts = lying ? lying.pts : cfg.extra && count >= cfg.strands - cfg.extras ? cfg.extra(rand) : strand(style, d, rand); // the last ones make the tail or the knot
+    const lying = locks ? lyingStrand(style, d, rand, locks) : null, pts = lying ? lying.pts : cfg.extra && count >= cfg.strands - cfg.extras ? cfg.extra(rand) : strand(style, d, rand, figure); // the last ones make the tail or the knot
     const base = (lying ? (0.62 + 0.5 * lying.height ** 2) * (0.85 + 0.25 * rand()) * (1 + 0.3 * (cfg.vary ?? 0) * (2 * rand() - 0.7)) : 0.8 + 0.24 * rand()) * (cfg.streaks && rand() < cfg.streaks ? (locks ? 1.6 : 2.4) - (locks ? 0 : lying?.root ?? 0) : 1), n = pts.length;
     const clump = cfg.clump && !lying ? 1 + (cfg.toward ? 0.35 : 0.95) * (clumpOf(cfg.clump, d)[1] - 0.47) : 1;
-    const normalAt = (p) => norm([(p[0] - sk.c[0]) / sk.r[0] ** 2, (p[1] - sk.c[1]) / sk.r[1] ** 2, (p[2] - sk.c[2]) / sk.r[2] ** 2]);
+    const onHead = (p) => norm([(p[0] - sk.c[0]) / sk.r[0] ** 2, (p[1] - sk.c[1]) / sk.r[1] ** 2, (p[2] - sk.c[2]) / sk.r[2] ** 2]);
+    // below the head long hair faces away from the body's middle, not from the skull's (that would face down, along the hair)
+    const normalAt = cfg.hang ? (p) => { const k = smooth(1.66, 1.56, p[1]), a = onHead(p), b = norm([p[0], 0.1, p[2] + 0.01]); return norm([0, 1, 2].map((i) => a[i] * (1 - k) + b[i] * k)); } : onHead;
     const first = pos.length / 3, id = rand(), fine = locks ? 0.35 + 0.65 * smooth(0, 1.3 * edgeFade(d), aboveEdge(style, d)) : 1; // the hair at the edge is finer
     for (let i = 0; i < n; i++) {
       const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)];
@@ -500,7 +558,8 @@ export function buildHair(style, { seed = 7 } = {}) {
     const out = { pos, shade, idx, normals, along, card, silver, hairs };
     count += addFlyaways(style, cfg, locks, rand, out) + addEdgeHairs(style, cfg, rand, out);
   }
-  return { positions: new Float32Array(pos), shade: new Float32Array(shade), indices: new Uint32Array(idx), strands: count, normals: new Float32Array(normals), along: new Float32Array(along), card: new Float32Array(card), silver: new Float32Array(silver), hairs: new Float32Array(hairs) };
+  const positions = new Float32Array(pos), head = cfg.hang ? new Float32Array(positions.length / 3).map((_, i) => withHead(positions[3 * i + 1])) : null; // long hair: how much each point goes with the head
+  return { positions, shade: new Float32Array(shade), indices: new Uint32Array(idx), strands: count, normals: new Float32Array(normals), along: new Float32Array(along), card: new Float32Array(card), silver: new Float32Array(silver), hairs: new Float32Array(hairs), head };
 }
 
 /** A thin dark cap over the scalp above the hairline, so no skin shows between strands. */
