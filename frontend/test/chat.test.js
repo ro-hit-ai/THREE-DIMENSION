@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createChatSession, describeStatus, KEEP_MESSAGES } from '../src/chat/session.js';
+import { streamChat } from '../src/api.js';
 import { createListener } from '../src/chat/listen.js';
 
 // a fake model, voice and avatar: what the session does with them is recorded
@@ -135,4 +136,75 @@ test('listening: silence is empty, a blocked microphone is a plain message, no r
   assert.equal(none.supported, false);
   assert.equal(await none.where(), null);
   await assert.rejects(none.listen(), /cannot turn speech into text/);
+});
+
+// ---- the answer sentence by sentence ----
+const tick = () => new Promise((r) => setTimeout(r, 0));
+
+test('the avatar starts talking with the first sentence, and the next ones follow in order with their voice made ahead', async () => {
+  const said = [], states = [], prepared = [];
+  let part, finish, done;
+  const chat = createChatSession({
+    send: (m, { onPart }) => new Promise((res) => { part = onPart; finish = () => res({ ok: true, body: {} }); }),
+    speak: (text, voice) => { said.push([text, voice?.of]); return new Promise((res) => { done = () => res(true); }); },
+    prepare: (text) => { prepared.push(text); return { of: text, drop() {} }; },
+    setMood: (name) => said.push(['mood', name]), onChange: (s) => states.push(s),
+  });
+  const turn = chat.ask('Why do cats purr?');
+  part({ text: 'Cats purr when happy.', mood: 'happy' });
+  assert.deepEqual(said, [['mood', 'thinking'], ['mood', 'happy'], ['Cats purr when happy.', undefined]]); // before the rest is there
+  assert.equal(states.at(-1).thinking, false);
+  part({ text: 'It calms them.' }); part({ text: 'Mine does it too.' });
+  assert.deepEqual(prepared, ['It calms them.', 'Mine does it too.']);
+  assert.equal(said.length, 3); // one voice at a time
+  finish(); done(); await tick(); done(); await tick();
+  assert.equal(chat.busy, true); // still saying the last one
+  done();
+  assert.deepEqual(await turn, { ok: true, text: 'Cats purr when happy. It calms them. Mine does it too.', mood: 'happy', reaction: null, spoken: true });
+  assert.deepEqual(said.slice(3), [['It calms them.', 'It calms them.'], ['Mine does it too.', 'Mine does it too.']]);
+  assert.equal(chat.messages.length, 2);
+  assert.equal(chat.busy, false);
+});
+
+test('Stop in the middle: the model is told, sentences not said yet are dropped, and a new question works', async () => {
+  const said = [], dropped = [];
+  let part, done, signal;
+  const chat = createChatSession({
+    send: (m, o) => new Promise((res) => { part = o.onPart; signal = o.signal; o.signal.addEventListener('abort', () => res({ ok: false, body: { error: { message: 'Stopped.' } } })); }),
+    speak: (text) => { said.push(text); return new Promise((res) => { done = () => res(true); }); }, prepare: (text) => ({ drop: () => dropped.push(text) }),
+  });
+  const turn = chat.ask('Tell me a story.');
+  part({ text: 'Once upon a time.' }); part({ text: 'There was a fox.' });
+  chat.stop(); done(); // the page stops the voice too
+  assert.equal(signal.aborted, true);
+  assert.equal((await turn).message, 'Stopped.');
+  part({ text: 'Too late.' }); await tick();
+  assert.deepEqual([said, dropped], [['Once upon a time.'], ['There was a fox.']]);
+  chat.ask('Again?'); part({ text: 'Yes, of course.' });
+  assert.equal(said.at(-1), 'Yes, of course.');
+});
+
+test('an answer cut off half way: what was said stands', async () => {
+  const chat = createChatSession({ send: async (m, { onPart }) => { onPart({ text: 'First half.' }); return { ok: false, body: { error: { message: 'cut' } } }; }, speak: async () => true });
+  const r = await chat.ask('hello');
+  assert.deepEqual([r.ok, r.text, chat.messages.length, chat.busy], [true, 'First half.', 2, false]);
+});
+
+test('streamChat: lines split anywhere, errors before and after the first sentence', async () => {
+  const real = globalThis.fetch, bytes = new TextEncoder();
+  const answer = (text, cut, status = 200) => { globalThis.fetch = async () => new Response(new ReadableStream({ start(c) { const b = bytes.encode(text); for (let i = 0; i < b.length; i += cut) c.enqueue(b.slice(i, i + cut)); c.close(); } }), { status }); };
+  try {
+    const good = '{"text":"Caf\u00e9s are nice.","mood":"happy","reaction":null}\n{"text":"Yes.","mood":null,"reaction":null}\n{"done":true}\n';
+    for (const cut of [1, 7, 1000]) {
+      const parts = []; answer(good, cut);
+      const r = await streamChat({}, { onPart: (p) => parts.push(p.text) });
+      assert.deepEqual([r.ok, r.body.text, r.body.mood, parts.length], [true, 'Caf\u00e9s are nice. Yes.', 'happy', 2]);
+    }
+    answer('{"error":{"code":"chat_unavailable","message":"Ollama is not running."}}', 9, 503);
+    assert.equal((await streamChat({})).body.error.message, 'Ollama is not running.');
+    answer('{"text":"Half.","mood":null}\n', 5); // no "done"
+    assert.deepEqual([(await streamChat({})).ok], [false]);
+    globalThis.fetch = async () => { throw new TypeError('network'); };
+    assert.equal((await streamChat({})).status, 0);
+  } finally { globalThis.fetch = real; }
 });

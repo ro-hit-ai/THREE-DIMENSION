@@ -1,7 +1,7 @@
 // The AI chat panel: type or say something, the avatar answers out loud with lip sync and a mood (docs/AI_CHAT.md).
 // The panel is made here, so index.html only has the button that opens it. The model is set in .env (backend/app/chat.py).
 import './chat.css';
-import { getChatStatus, sendChat } from '../api.js';
+import { getChatStatus, streamChat, warmChat } from '../api.js';
 import { createChatSession, describeStatus } from './session.js';
 import { createListener } from './listen.js';
 
@@ -46,8 +46,9 @@ export function initChatPanel(toggle, { speech, getAvatar }) {
 
   const figure = () => { const k = getAvatar().kind; return k === 'female' || k === 'male' ? k : undefined; };
   const chat = createChatSession({
-    send: (messages) => sendChat({ messages, figure: figure() }),
-    speak: (words) => speech.speakText(words),
+    send: (messages, opts) => streamChat({ messages, figure: figure() }, opts),
+    speak: (words, voice) => speech.speakText(words, voice),
+    prepare: (words) => speech.prepareText(words),
     setMood: (name, opts) => getAvatar().setMood?.(name, opts), // the mood buttons' hook, when this body has moods
     play: (name) => { const a = getAvatar(); return a.reactionNames?.includes(name) ? a.play(name) : undefined; },
     onChange: render,
@@ -81,7 +82,7 @@ export function initChatPanel(toggle, { speech, getAvatar }) {
     log.scrollTop = log.scrollHeight;
     send.disabled = busy || !ready;
     stop.disabled = !busy;
-    if (thinking) say('Thinking...');
+    if (thinking) say('Thinking...'); else if (busy) say(''); // it is talking
   }
   render({ messages: [], busy: false, thinking: false });
 
@@ -143,6 +144,7 @@ export function initChatPanel(toggle, { speech, getAvatar }) {
     privacy.hidden = !(r.ok && r.body.leaves_computer);
     if (!privacy.hidden) privacy.textContent = 'This model is not on your computer: what you say is sent to that company, and it may charge for it.';
     send.disabled = chat.busy || !ready;
+    if (ready && !r.body.leaves_computer) warmChat({ figure: figure() }); // while the first question is being typed
     if (ear.supported) {
       const where = await ear.where();
       micNote.hidden = false;

@@ -69,16 +69,19 @@ export function initSpeechPanel(root, { getAvatar, getAvatarId }) {
     stop.disabled = true;
   }
 
+  function request(words) {
+    const body = { text: words, voice: voice.value || null }, id = getAvatarId();
+    if (id) body.avatar_id = id;
+    return createSpeech(body);
+  }
+
   /** Makes the speech for the text in the box; null when there is none (the reason is shown). */
-  async function make(value = text.value.trim()) {
+  async function make(value = text.value.trim(), prepared = null) {
     if (!value || busy) return null;
     if (current) finish(current);
     busy = true; speak.disabled = true;
     say('Making the speech...');
-    const body = { text: value, voice: voice.value || null };
-    const id = getAvatarId();
-    if (id) body.avatar_id = id;
-    const r = await createSpeech(body);
+    const r = await (prepared?.made ?? request(value));
     busy = false; speak.disabled = false;
     if (!r.ok) {
       // a deleted avatar must not block speaking
@@ -88,9 +91,9 @@ export function initSpeechPanel(root, { getAvatar, getAvatarId }) {
     return { ...r.body, said: value };
   }
 
-  async function start(words) {
+  async function start(words, prepared) {
     if (current && !current.audio) return; // a video is being made with the speech
-    const made = await make(words);
+    const made = await make(words, prepared);
     if (!made) return;
     if (!hasSaved()) { const m = estimateOutputDelay(); if (m !== null) { delayMs = Math.round(m * 1000 / 10) * 10; showDelay(); } }
     const audio = new Audio(made.audio_url);
@@ -149,11 +152,16 @@ export function initSpeechPanel(root, { getAvatar, getAvatarId }) {
     setGender(g) { gender = g; matchVoice(); },
     get speaking() { return !!current; },
     stop() { if (current) finish(current); },
+    /** Makes the voice for words that will be said soon (hand it to speakText), so they follow without a pause. drop(): they will not be said after all. */
+    prepareText(words) {
+      const made = request(String(words).trim());
+      return { made, drop() { made.then((r) => { if (r.ok) deleteSpeech(r.body.id); }); } };
+    },
     /** Says these words (not the text box's) with the chosen voice and lip sync. Resolves when it has been said or was stopped; false when it could not start. */
-    async speakText(words) {
+    async speakText(words, prepared) {
       const value = String(words ?? '').trim();
       if (!value) return false;
-      const started = await start(value);
+      const started = await start(value, prepared);
       if (!started) return false;
       await started.ended;
       return true;

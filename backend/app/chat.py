@@ -19,9 +19,12 @@ from __future__ import annotations
 import json
 import re
 import socket
+import threading
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 
 # The moods the page knows (frontend/src/avatar/moods.js), and 'laugh', which the page plays once as a reaction with a happy mood.
@@ -40,6 +43,7 @@ MAX_MESSAGES = 20  # of the conversation sent to the model (the page keeps the r
 MAX_MESSAGE_CHARS = 1000
 MAX_REPLY_CHARS = 600  # spoken: a few sentences; well under the speech limit of 1000
 DEFAULT_NAME = "Ava"
+KEEP_LOADED = "15m"  # how long Ollama keeps the model in memory after an answer (about 2.6 GB for llama3.2); its own default is 5 minutes
 
 SYSTEM_PROMPT = """You are {name}, a friendly 3D avatar in an app called Avatar Studio. You talk out loud with the person in front of the \
 screen, like a person in a conversation, and your words are spoken by a voice.
@@ -150,9 +154,32 @@ def _scrub(text: str, secret: str) -> str:
 
 def _send(req: urllib.request.Request, timeout: float, secret: str) -> dict:
     host = urllib.parse.urlsplit(req.full_url).netloc
+    with _plain_errors(host, timeout, secret), urllib.request.urlopen(req, timeout=timeout) as res:
+        data = res.read()
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as res:
-            data = res.read()
+        return json.loads(data)
+    except ValueError:
+        raise ChatError(f"{host} answered with something that is not JSON.") from None
+
+
+def _post_lines(url: str, body: dict, timeout: float) -> Iterator[dict]:
+    """POST JSON, yield the answer's JSON lines as they arrive. Closing the generator closes the connection."""
+    req = urllib.request.Request(url, data=json.dumps(body).encode(), method="POST", headers={"Content-Type": "application/json"})
+    host = urllib.parse.urlsplit(url).netloc
+    with _plain_errors(host, timeout, ""), urllib.request.urlopen(req, timeout=timeout) as res:
+        for line in res:
+            if line.strip():
+                try:
+                    yield json.loads(line)
+                except ValueError:
+                    raise ChatError(f"{host} answered with something that is not JSON.") from None
+
+
+@contextmanager
+def _plain_errors(host: str, timeout: float, secret: str):
+    """What goes wrong on the way to the model's server, as ChatUnavailable or ChatError."""
+    try:
+        yield
     except urllib.error.HTTPError as e:
         detail = ""
         try:
@@ -170,10 +197,6 @@ def _send(req: urllib.request.Request, timeout: float, secret: str) -> dict:
         if isinstance(reason, (TimeoutError, socket.timeout)):
             raise ChatUnavailable(f"{host} did not answer within {timeout:.0f} s. A model on a CPU can be slow the first time; try again, or use a smaller model.") from None
         raise ChatUnavailable(f"Could not reach {host} ({_scrub(str(reason), secret)[:120]}).") from None
-    try:
-        return json.loads(data)
-    except ValueError:
-        raise ChatError(f"{host} answered with something that is not JSON.") from None
 
 
 @dataclass
@@ -189,6 +212,13 @@ class ChatEngine:
 
     def complete(self, messages: list[dict]) -> str:
         raise NotImplementedError
+
+    def stream(self, messages: list[dict]) -> Iterator[str]:
+        """The answer in pieces, as the model writes it. An engine that cannot do that gives it whole."""
+        yield self.complete(messages)
+
+    def warm(self, messages: list[dict]) -> None:
+        """Gets a model on this computer ready, so the first answer does not wait for it. Nothing to do for a hosted one."""
 
     def describe(self) -> dict:
         return {"engine": self.name, "model": self.model, "leaves_computer": self.leaves_computer}
@@ -213,9 +243,22 @@ class OllamaEngine(ChatEngine):
             return f"The model {self.model} is not on this computer yet. Run: ollama pull {self.model}"
         return None
 
+    def _body(self, messages: list[dict], stream: bool, max_tokens: int | None = None) -> dict:
+        return {"model": self.model, "messages": messages, "stream": stream, "keep_alive": KEEP_LOADED, "options": {"temperature": 0.7, "num_predict": max_tokens or self.max_tokens}}
+
+    def warm(self, messages: list[dict]) -> None:
+        _post_json(self.url.rstrip("/") + "/api/chat", self._body(messages, False, 1), {}, self.timeout)  # one word: loads the model and reads the instructions
+
+    def stream(self, messages: list[dict]) -> Iterator[str]:
+        for j in _post_lines(self.url.rstrip("/") + "/api/chat", self._body(messages, True), self.timeout):
+            if "error" in j:
+                raise ChatError(f"Ollama: {str(j['error'])[:300]}")
+            piece = (j.get("message") or {}).get("content")
+            if isinstance(piece, str) and piece:
+                yield piece
+
     def complete(self, messages: list[dict]) -> str:
-        body = {"model": self.model, "messages": messages, "stream": False, "options": {"temperature": 0.7, "num_predict": self.max_tokens}}
-        j = _post_json(self.url.rstrip("/") + "/api/chat", body, {}, self.timeout)
+        j = _post_json(self.url.rstrip("/") + "/api/chat", self._body(messages, False), {}, self.timeout)
         if "error" in j:
             raise ChatError(f"Ollama: {str(j['error'])[:300]}")
         text = (j.get("message") or {}).get("content")
@@ -318,3 +361,53 @@ def answer(engine: ChatEngine, history: list[dict], name: str = DEFAULT_NAME, pe
     if not reply.text:
         raise ChatError("The model gave an empty answer.")
     return reply
+
+
+_SENTENCE_END = re.compile(r"[.!?]+[\"')\]*_]*\s+")
+_NOT_AN_END = re.compile(r"(\b(Mr|Mrs|Ms|Dr|Prof|St|vs|etc|e\.g|i\.e)|(^|\s)\d+|\b[A-Z])\.\s+$")  # "Dr. ", "2. ", "J. "
+MIN_PART = 12  # characters: "Hi!" is said together with what follows
+
+
+def _first_sentence(text: str) -> int:
+    """Where the first whole sentence of the text ends (0: there is none yet). A sentence is whole when something follows it."""
+    if text.count("```") % 2 or (re.search(r"<think>", text, re.I) and not re.search(r"</think>", text, re.I)):
+        return 0  # inside a code block or the model's own thoughts
+    for m in _SENTENCE_END.finditer(text):
+        if not _NOT_AN_END.search(text[: m.end()]) and len(parse_reply(text[: m.end()]).text) >= MIN_PART:
+            return m.end()
+    return 0
+
+
+def answer_parts(engine: ChatEngine, history: list[dict], name: str = DEFAULT_NAME, persona: str = "", stopped: threading.Event | None = None) -> Iterator[Reply]:
+    """The same answer sentence by sentence, each as soon as the model has written it, so the avatar can start talking.
+    The mood and reaction come with the first part. Closing the generator stops the model; so does setting `stopped` from another
+    thread, also in the middle of a sentence."""
+    waiting, said, first = "", 0, True
+    pieces = engine.stream(build_messages(history, name, persona))
+    try:
+        for piece in pieces:
+            if stopped and stopped.is_set():
+                return
+            waiting += piece
+            while end := _first_sentence(waiting):
+                part, waiting = _part(waiting[:end], first, said), waiting[end:]
+                if part.text:
+                    yield part
+                    said, first = said + len(part.text) + 1, False
+                if said >= MAX_REPLY_CHARS - MIN_PART:
+                    return
+        part = _part(waiting, first, said)
+        if part.text:
+            yield part
+        elif first:
+            raise ChatError("The model gave an empty answer.")
+    finally:
+        pieces.close()
+
+
+def _part(raw: str, first: bool, said: int) -> Reply:
+    room = MAX_REPLY_CHARS - 3 - said  # 3: the dots of a sentence that is cut
+    if first:
+        reply = parse_reply(raw)
+        return Reply(clean_for_speech(reply.text, room), reply.mood, reply.reaction)
+    return Reply(clean_for_speech(raw, room))

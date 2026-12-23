@@ -52,5 +52,36 @@ export const putHeadModel = (id, file) => call(`/api/heads/${id}/model`, { metho
 export const deleteHead = (id) => call(`/api/heads/${id}`, { method: 'DELETE' });
 // ---- AI chat: the avatar answers with a language model (docs/AI_CHAT.md) ----
 export const getChatStatus = () => call('/api/chat/status', { cache: 'no-store' });
+/** Loads a model on this computer, so the first answer does not wait for it. */
+export const warmChat = (body) => call('/api/chat/warm', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+/**
+ * Asks the model and hands over each sentence as soon as it is written: onPart({ text, mood, reaction }); mood and reaction come with the first.
+ * @returns like sendChat: { ok, status, body: { text, mood, reaction } } with the whole answer, or the error
+ */
+export async function streamChat(body, { onPart = () => {}, signal } = {}) {
+  const parts = [], whole = () => ({ text: parts.map((p) => p.text).join(' '), mood: parts[0]?.mood ?? null, reaction: parts[0]?.reaction ?? null });
+  const failed = (message, status = 0) => ({ ok: false, status, body: { error: { message } } });
+  let done = false, error = null;
+  const line = (text) => {
+    if (!text.trim()) return;
+    const j = JSON.parse(text);
+    if (j.done) done = true; else if (j.error) error = j.error; else { parts.push(j); onPart(j); }
+  };
+  try {
+    const res = await fetch('/api/chat/stream', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal });
+    if (!res.ok) return { ok: false, status: res.status, body: await res.json().catch(() => null) };
+    const reader = res.body.getReader(), decoder = new TextDecoder();
+    for (let rest = ''; ;) {
+      const { value, done: end } = await reader.read();
+      const lines = (rest + (end ? decoder.decode() : decoder.decode(value, { stream: true }))).split('\n');
+      rest = lines.pop();
+      lines.forEach(line);
+      if (end) { line(rest); break; }
+    }
+  } catch {
+    return failed(signal?.aborted ? 'Stopped.' : parts.length ? 'The answer was cut off.' : 'Could not reach the backend. Is it running?');
+  }
+  return done ? { ok: true, status: 200, body: whole() } : failed(error?.message ?? 'The answer was cut off.', 200);
+}
 export const sendChat = (body) =>
   call('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
