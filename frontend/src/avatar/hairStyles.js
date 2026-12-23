@@ -210,6 +210,8 @@ const CURVE = { from: 0.035, to: 0.07 };
  * The hairline follows the measured curve; length and stand follow how far the hair's outline is from the head; thin or faded hair gets a softer edge.
  */
 export function planPhotoHair(m, figure = 'male') {
+  // Hair cannot be narrower than the skull under it: such a reading means dark hair ran into a dark wall. It counts as not measured, not as a shaved head
+  if (m && Number.isFinite(m.volume) && m.volume < 0.75 * BARE.volume) m = { ...m, volume: null, outline: null, side: m.side >= BARE.side ? m.side : null };
   const num = (v, d) => (Number.isFinite(v) ? v : d), lim = (v, a, b) => Math.max(a, Math.min(b, v));
   const four = (v) => (Array.isArray(v) && v.length === 4 && v.every(Number.isFinite) ? v : null);
   const line = four(m?.line) ?? [1.08, 1.06, 1.0, 0.8], middle = lim(line[0], 0.88, 1.2);
@@ -218,7 +220,7 @@ export function planPhotoHair(m, figure = 'male') {
   const thick = lim((num(m?.volume, 1.0) - BARE.volume) * EYE, 0.002, 0.04), sides = lim((num(m?.side, 1.14) - BARE.side) * EYE, 0.002, 0.005); // metres
   const soft = lim(num(m?.soft, 0.12) * EYE * 1.5, 0.006, 0.028), streaks = lim((num(m?.light, 10) - 13) / 60, 0, 0.12);
   // In dark hair the strands that are much lighter than the rest are grey ones. A front photo cannot say where on the head they are; hair greys at the temples first.
-  const dark = !Array.isArray(m?.color) || num(m.color[0], 30) < 38, silver = dark ? lim((num(m?.light, 10) - 13) / 16, 0, 0.6) : 0;
+  const dark = !Array.isArray(m?.color) || num(m.color[0], 30) < 38, silver = dark ? lim((num(m?.light, 10) - 13) / 16, 0, 0.6) * (1 - smooth(6, 11, Math.hypot(num(m?.color?.[1], 0), num(m?.color?.[2], 0)))) : 0; // in clearly brown hair the light strands are shine
   const base = { skull: HEAD_TOP, start: 1.01, capGrow: 1.015, offset: 1.03, waveLength: 0.05, curve, streaks, silver };
   const sideRise = lim(EYE_Y - EYE * num(m?.low, -0.4) - 1.69, -0.004, 0.016); // how far down the sides the hair reaches
   const sideburn = lim(EYE_Y - EYE * (num(m?.low, -0.4) + 0.1), 1.645, 1.7);

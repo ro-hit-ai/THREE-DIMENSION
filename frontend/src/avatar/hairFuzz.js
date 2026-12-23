@@ -6,7 +6,7 @@ import { CURVE_GLSL, HEAD_TOP, curveOf, edgesOf, fuzzOf, hairHigher, skinAlong }
 import { HAIR_LIGHT } from './surface.js';
 
 export const LAYERS = 18;
-const BEARD = { top: 0.004, sides: 0.004, front: 0, higher: 0, sideRise: 0, recede: 0, soft: 0.009, width: 1, comb: [0, -0.7, 0.25], grey: 0.14, full: 0.72 };
+const BEARD = { top: 0.004, sides: 0.004, front: 0, higher: 0, sideRise: 0, recede: 0, soft: 0.009, width: 1, comb: [0, -0.7, 0.25], grey: 0.02, full: 0.72 };
 /** Soft edges without sorting: the hair's alpha only decides how many samples of a pixel it covers. The picture's own alpha is left alone, or the page would shine through. */
 export const HAIR_BLEND = {
   alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
@@ -147,5 +147,7 @@ export function buildFuzz(head, style) {
   mesh.morphTargetDictionary = head.morphTargetDictionary;
   mesh.morphTargetInfluences = head.morphTargetInfluences; // the same list: shape changes of the head move the hair
   mesh.frustumCulled = false; mesh.receiveShadow = true;
+  /** 0.2 (a few days' growth) .. 1 (full): shorter hairs with more skin between them. */
+  mesh.userData.density = (d) => { uniforms.fuzzFull.value = (f.full ?? 1) * d ** 0.8; uniforms.fuzzLength.value.set(f.sides * d ** 1.3, f.top * d ** 1.3, f.front, f.width); };
   return mesh;
 }

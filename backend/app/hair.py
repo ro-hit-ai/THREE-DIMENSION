@@ -248,7 +248,9 @@ def measure_hair(image: np.ndarray, right_eye, left_eye, cut=None) -> dict | Non
         soft = float((np.argmax(fall < 0.2) - np.argmax(fall < 0.8)) / PX)
 
     main = np.median(lab[upper], axis=0)
-    lit = float(np.percentile(lab[..., 0][upper], 92) - main[0])
+    # grey or sun-bleached strands are on both sides of the head, the shine of a lamp from one side is not: the side with less of it counts
+    halves = [lab[..., 0][upper & half] for half in (x < 0, x > 0)]
+    lit = min((float(np.percentile(v, 92) - np.median(v)) for v in halves if v.size > 0.1 * PX * PX), default=float(np.percentile(lab[..., 0][upper], 92) - main[0]))
     comb, contrast = measure_comb(image, right_eye, left_eye, hair)
     r2 = lambda v: None if v is None else round(float(v), 3)
     return {

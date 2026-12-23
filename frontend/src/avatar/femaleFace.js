@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { refineEyesIn } from './findEyes.js';
 import { IRIS_RADIUS, eyeballRadius, irisLift } from './eyes.js';
 import { colorGains, hexToRgb } from './faceCanvas.js';
-import { AVERAGE_OUTLINE, fitOutline, measureHardLight, measureOutline } from './faceOutline.js';
+import { AVERAGE_OUTLINE, fitOutline, withFaceEdge, measureHardLight, measureSideLight, measureOutline } from './faceOutline.js';
 import { FEATURE_POINTS, featurePairs, placeFeatures, planProfile, profileOffset } from './faceProfile.js';
 import { addFitMorph, chinRow, chinZone, fitDeltas, moveWithSkin, photoLift, planFit, setFitDeltas, skinMoves, trimToOutline } from './headFit.js';
 import { checkFit, fitFace, meshPoints, shapeDeltas, usedWeights } from './faceModel.js';
@@ -133,7 +133,7 @@ export function createFemaleFace({ head, hair, model, textures, renderer, faceMo
     const rest = skinC ? colorGains(hexToRgb(skinC), hexToRgb(look.skin), photo.match ?? 1).map((g) => g ** 2.2) : [1, 1, 1];
     const c = skinC && new THREE.Color(skinC);
     painter.paint({ tone: look.tone, photo: photo?.texture ?? null, gain: rest.map((g, i) => g * cast[i]), photoSkin: c && new THREE.Vector3(c.r, c.g, c.b),
-      facialPhoto: { none: 0, moustache: 1, beard: 2 }[photo?.baseline?.facial_hair] ?? 0, hardLight: photo?.hardLight ?? 0 });
+      facialPhoto: { none: 0, moustache: 1, beard: 2 }[photo?.baseline?.facial_hair] ?? 0, hardLight: photo?.hardLight ?? 0, sideLight: photo?.sideLight ?? 0 });
     eyes.eyePhoto.value = photo?.texture ?? null;
     eyes.eyesOn.value = photo ? 1 : 0;
     const bright = rest[0] * 0.3 + rest[1] * 0.5 + rest[2] * 0.2; // eyes keep their own colour: only the brightness follows the skin
@@ -175,10 +175,10 @@ export function createFemaleFace({ head, hair, model, textures, renderer, faceMo
     if (photo.skinMedian) {
       const { pixels, size } = readPhoto(renderer, photo.texture), skin = hexToRgb(photo.skinMedian);
       outline = measureOutline(pixels, size, landmarks, skin);
-      photo.hardLight = measureHardLight(pixels, size, landmarks);
+      photo.hardLight = measureHardLight(pixels, size, landmarks); photo.sideLight = measureSideLight(pixels, size, landmarks);
       lips = measureLips(pixels, size, landmarks, skin);
     }
-    painter.aim({ ...fitOutline(warp, outline, { between: EYES_BETWEEN, y: EYE_Y }, landmarks, HAIRLINE, herHalfWidth), eyeCentres: [aimed.right_eye, aimed.left_eye], brows: browsOf(opts.faceMesh, landmarks) }, (x, y, z, i) => shown[i]);
+    painter.aim({ ...fitOutline(warp, withFaceEdge(outline, opts.faceMesh), { between: EYES_BETWEEN, y: EYE_Y }, landmarks, HAIRLINE, herHalfWidth), eyeCentres: [aimed.right_eye, aimed.left_eye], brows: browsOf(opts.faceMesh, landmarks) }, (x, y, z, i) => shown[i]);
     mouthFromPhoto(eyes, geometry, at, landmarks, lips, placed);
     eyes.irisR.value.set(...landmarks.right_eye); eyes.irisL.value.set(...landmarks.left_eye);
     eyes.irisSize.value = landmarks.iris ?? IRIS_RADIUS;
