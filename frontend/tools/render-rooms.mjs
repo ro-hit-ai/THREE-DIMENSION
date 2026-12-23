@@ -132,7 +132,9 @@ for (const p of g.slice(1)) check("Asha's wave plays on her avatar on each other
 for (const p of g) await p.evaluate(() => { window.roomsTest.resetSeen(); window.roomsTest.seen.mouth = 0; window.roomsTest.seen.level = 0; });
 await g[0].evaluate(() => window.roomsTest.speak());
 const turned = await Promise.all(g.slice(1).map((p) => until(p, (id) => window.roomsTest.speaker() === id, id1, 6000)));
-check('while Asha talks, the others see her as the one talking (their avatars turn to her where the avatars can turn their heads)', turned.every(Boolean));
+check('while Asha talks, the others see her as the one talking', turned.every(Boolean));
+const heads = await g[1].evaluate((id) => ({ chitra: window.roomsTest.seen.by[id]?.look ?? null, own: window.roomsTest.seen.ownLook ?? null }), id3);
+check("on Ben's page, Chitra's avatar and his own turn their heads toward Asha", heads.chitra && heads.own && Math.abs(heads.chitra.yaw) > 0.05 && Math.abs(heads.own.yaw) > 0.05, JSON.stringify(heads));
 await g[1].waitForTimeout(3500);
 for (const [i, p] of g.slice(1).entries()) {
   const heard = await p.evaluate((id) => ({ level: window.roomsTest.seen.by[id]?.level ?? 0, mouth: window.roomsTest.seen.by[id]?.mouth ?? 0 }), id1);
