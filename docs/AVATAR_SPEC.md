@@ -28,6 +28,7 @@
 ## AvatarSpec fields and ranges (backend `spec.py` = frontend `avatar/spec.js`)
 `skin_tone`, `hair_color`, `shirt_color`, `trouser_color` (`#rrggbb`), `hair_style` (short, buzz, long, bun, bald),
 `face_ratio` 0.70-1.00, `eye_spacing` 0.30-0.60, `mouth_width` 0.25-0.60, `build` 0.85-1.15, `height` 0.85-1.15.
+`figure` (male, female): the realistic body's shape, see [FEMALE_BODY.md](FEMALE_BODY.md). Chosen by the user, never read from the photo; the browser keeps it, so a new photo or a reset keeps it too.
 
 ## Frontend
 - `buildStyledRig(spec)` has the same joints, joint positions and rest pose as the mannequin (tested), so gestures are unchanged.

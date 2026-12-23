@@ -9,8 +9,9 @@ speech with lip sync) and M4 (recording to video) are built. M5 (trying open-sou
 
 ## What it does
 
-- **Avatar:** a realistic male body (Microsoft Rocketbox "Male_Adult_08", MIT licence, see [docs/MALE_BODY.md](docs/MALE_BODY.md)), plus a stylised
-  character and a mannequin. Gestures work on named joints, so the body can be swapped without changing them.
+- **Avatar:** a realistic body (Microsoft Rocketbox "Male_Adult_08", MIT licence, see [docs/MALE_BODY.md](docs/MALE_BODY.md)) for a man or a woman
+  (Body: Man / Woman in the character panel; the woman is shaped from the same model in code, with long hair styles, see [docs/FEMALE_BODY.md](docs/FEMALE_BODY.md)),
+  plus a stylised character and a mannequin. Gestures work on named joints, so the body can be swapped without changing them.
 - **Photo upload:** the photo goes to the local backend, a face detector (OpenCV YuNet) finds the face, and checks tell you if there is not exactly one face, or the face is too small,
   too soft, badly lit or badly exposed, not facing the camera, or has an open mouth. See [docs/PHOTO_CHECKS.md](docs/PHOTO_CHECKS.md).
 - **Photo-driven character:** skin tone (corrected for exposure), hair colour, face proportions, facial hair and mouth width are measured from the photo and

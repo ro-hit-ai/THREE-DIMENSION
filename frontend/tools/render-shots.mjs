@@ -10,8 +10,8 @@ fs.mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 1320, height: 900 }, deviceScaleFactor: 1 });
 const log = [];
-page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') log.push(`${m.type()}: ${m.text()}`); });
-page.on('pageerror', (e) => log.push(`pageerror: ${e.message}`));
+page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') { log.push(`${m.type()}: ${m.text()}`); console.log(`page ${m.type()}: ${m.text().slice(0, 400)}`); } });
+page.on('pageerror', (e) => { log.push(`pageerror: ${e.message}`); console.log(`pageerror: ${e.message}`); });
 await page.goto(`${base}/body-test.html`);
 await page.waitForFunction(() => window.bodyTest, null, { timeout: 120000 });
 await page.addStyleTag({ content: '#fps, aside { display: none !important; } body { grid-template-columns: 1fr !important; }' });
@@ -98,7 +98,9 @@ for (const [face, given] of Object.entries(FACES)) {
       }, [view, side]);
       await page.waitForTimeout(300);
       const file = `${out}/${face}-${name}${side < 0 ? '-other' : ''}.png`;
-      await page.locator('#stage').screenshot({ path: file });
+      const t0 = Date.now();
+      await page.locator('#stage').screenshot({ path: file, timeout: 180000 }); // software drawing: long hair takes a while
+      if (Date.now() - t0 > 10000) console.log(`(${((Date.now() - t0) / 1000).toFixed(0)} s)`);
       console.log('saved', file);
     }
   }
