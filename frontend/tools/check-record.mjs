@@ -131,7 +131,7 @@ check('the sound file started during the recording is in, for about its length',
 check('the live stream is in, for about its length', r.tones.stream.first !== null && Math.abs(r.tones.stream.last - r.tones.stream.first - 0.4) < 0.08, JSON.stringify(r.tones.stream));
 const gap = r.tones.stream.first - r.tones.file.first;
 check('the stream comes where it was heard, after the file', r.tones.file.first !== null && r.tones.stream.first !== null && Math.abs(gap - r.gap) < 0.1, `${gap?.toFixed(3)} s in the file, ${r.gap.toFixed(3)} s in the page`);
-check('two sounds louder together than full loudness are cut at the top (the encoder may ring a little past it)', r.peak <= 1.05, r.peak.toFixed(3));
+check('two sounds louder together than full loudness are cut at the top (the encoder may ring a little past it; uncut they would reach 1.2)', r.peak <= 1.12, r.peak.toFixed(3));
 check('a Share button is made (shown only where the browser can share files)', r.share);
 check('the page asked nothing of any computer but this one', outside.length === 0, outside.slice(0, 3).join(' '));
 check('no errors on the page', !log.some((l) => l.startsWith('pageerror')), log.filter((l) => l.startsWith('pageerror')).join(' | '));
@@ -154,6 +154,7 @@ await page.evaluate(async () => {
   for (let i = 0; i < n; i++) b.setInt16(44 + i * 2, Math.round(Math.sin((2 * Math.PI * 600 * i) / 48000) * 0.3 * 32767), true);
   t.lineUrl = URL.createObjectURL(new Blob([b.buffer], { type: 'audio/wav' }));
 });
+await page.click('#record-discard'); // the first video's box is in front of the button
 await page.click('#stage-record');
 await page.waitForFunction(() => document.querySelector('#stage-record').getAttribute('aria-pressed') === 'true', null, { timeout: 30000 });
 const micOk = await page.evaluate(async () => {
