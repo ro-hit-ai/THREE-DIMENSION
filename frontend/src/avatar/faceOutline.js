@@ -129,9 +129,10 @@ export const AVERAGE_OUTLINE = { left: modelHalfWidth, right: modelHalfWidth, ha
  * @param warp (x, y) metres -> picture fractions
  * @param eyes { between, y } of the model in metres
  * @returns { look(x, y) -> [u, v, edge], top }: edge is 1 on the outline of the face; top = how far up the photo's forehead reaches
+ * @param width half width of the head's face by row, when it is not the man's
  * @param goalLine where the avatar's hair starts, in eye distances above the eyes
  */
-export function fitOutline(warp, outline, eyes, landmarks, goalLine = MODEL_HAIRLINE) {
+export function fitOutline(warp, outline, eyes, landmarks, goalLine = MODEL_HAIRLINE, width = modelHalfWidth) {
   const { right_eye: re, left_eye: le } = landmarks, e = Math.hypot(le[0] - re[0], le[1] - re[1]);
   const midU = (re[0] + le[0]) / 2, midV = (re[1] + le[1]) / 2;
   // forehead: stretched up to the model's hairline, but a low fringe is not drawn out into streaks
@@ -144,7 +145,7 @@ export function fitOutline(warp, outline, eyes, landmarks, goalLine = MODEL_HAIR
     return [u, v - ((y - browY) / eyes.between) * squeeze * e];
   };
   const look = (x, y) => {
-    const down = (eyes.y - y) / eyes.between, half = modelHalfWidth(down), edge = Math.abs(x) / eyes.between / half;
+    const down = (eyes.y - y) / eyes.between, half = width(down), edge = Math.abs(x) / eyes.between / half;
     const dir = x < 0 ? -1 : 1, inside = Math.min(Math.abs(x), half * eyes.between) * dir; // past the outline: repeat its colour
     const [u, v] = base(inside, y), inPhoto = (dir < 0 ? outline.left : outline.right)((v - midV) / e);
     const now = (base(dir * half * eyes.between, y)[0] - midU) * dir;
