@@ -82,7 +82,7 @@ async function start() {
     rooms.tick(dt);
     watch();
     seen.level = Math.max(seen.level, rooms.debug.voice.remoteLevel());
-    if (window.roomsTest?.full !== false || loops % 6 === 0) stage.render(); // in software, drawing is what takes the time: between screenshots the room's own work runs at full speed
+    if (window.roomsTest?.full !== false) stage.render(); // in software one picture takes most of a second: between screenshots nothing is drawn, so the room's own work runs at full speed
   })();
   document.getElementById('message').textContent = '';
   window.roomsTest = {
