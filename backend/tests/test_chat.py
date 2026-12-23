@@ -8,7 +8,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import pytest
 
 from app.chat import (MAX_MESSAGES, MAX_REPLY_CHARS, ChatError, ChatUnavailable, FakeChatEngine, OllamaEngine, OpenAICompatEngine,
-                      answer, build_chat_engine, build_messages, clean_for_speech, parse_reply)
+                      answer, answer_parts, build_chat_engine, build_messages, clean_for_speech, parse_reply)
 
 KEY = "sk-test-0123456789abcdefghij"
 
@@ -194,3 +194,98 @@ def test_timeout(fake):
     e = OllamaEngine(model="m", url=srv.url, timeout=0.3)
     with pytest.raises(ChatUnavailable, match="did not answer"):
         e.complete([{"role": "user", "content": "hi"}])
+
+
+# ---------------------------------------------------------------- sentence by sentence
+
+class Pieces(FakeChatEngine):
+    """Writes its answer a few letters at a time, and counts how many pieces were asked for."""
+
+    def __init__(self, text, size=3):
+        super().__init__()
+        self.text, self.size, self.given, self.closed = text, size, 0, False
+
+    def stream(self, messages):
+        try:
+            for i in range(0, len(self.text), self.size):
+                self.given += 1
+                yield self.text[i:i + self.size]
+        finally:
+            self.closed = True
+
+
+USER = [{"role": "user", "content": "hi"}]
+
+
+@pytest.mark.parametrize("size", [1, 4, 1000])
+@pytest.mark.parametrize("raw, parts", [
+    ("[happy] Cats purr when they are happy. It calms them too.", ["Cats purr when they are happy.", "It calms them too."]),
+    ("[neutral] Hi! I am Ava, your avatar. How are you?", ["Hi! I am Ava, your avatar.", "How are you?"]),
+    ("Ask Dr. Smith about 3.5 litres of it. He knows.", ["Ask Dr. Smith about 3.5 litres of it.", "He knows."]),
+    ("<think>Hmm. Let me see. Well.</think>[thinking] I am not quite sure. Sorry!", ["I am not quite sure.", "Sorry!"]),
+    ("[happy] No full stop at all", ["No full stop at all"]),
+])
+def test_parts_are_whole_sentences(raw, parts, size):
+    got = list(answer_parts(Pieces(raw, size), USER))
+    assert [p.text for p in got] == parts
+    whole = parse_reply(raw)
+    assert " ".join(parts) == whole.text and (got[0].mood, got[0].reaction) == (whole.mood, whole.reaction)
+
+
+def test_the_first_part_does_not_wait_for_the_rest_and_closing_stops_the_model():
+    e = Pieces("[happy] This is the first sentence. " + "And so it goes on and on. " * 10)
+    parts = answer_parts(e, USER)
+    assert next(parts).text == "This is the first sentence." and e.given < 15
+    parts.close()
+    assert e.closed and e.given < 15
+
+
+def test_stopping_in_the_middle_of_a_sentence():
+    e, stopped = Pieces("This is the first sentence. And this one is never finished"), threading.Event()
+    parts = answer_parts(e, USER, stopped=stopped)
+    next(parts)
+    given = e.given
+    stopped.set()
+    assert list(parts) == [] and e.closed and e.given <= given + 1
+
+
+def test_parts_stay_within_the_length_of_an_answer():
+    e = Pieces("This sentence is said again and again. " * 60)
+    assert len(" ".join(p.text for p in answer_parts(e, USER))) <= 600
+    assert e.closed and e.given < 60 * 39 / 3  # the model did not write to the end
+
+
+def test_ollama_stream_and_warm():
+    class H(BaseHTTPRequestHandler):
+        seen = []
+
+        def log_message(self, *a):
+            pass
+
+        def do_POST(self):
+            H.seen.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
+            self.send_response(200)
+            self.end_headers()
+            for w in ["[happy] Hel", "lo there, you. ", "Nice day!"]:
+                self.wfile.write(json.dumps({"message": {"content": w}, "done": False}).encode() + b"\n")
+            self.wfile.write(b'{"message": {"content": ""}, "done": true}\n' if H.seen[-1]["messages"][-1]["content"] != "bad" else b'{"error": "out of memory"}\n')
+
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        e = OllamaEngine(model="m", url=f"http://127.0.0.1:{srv.server_port}")
+        assert [p.text for p in answer_parts(e, USER)] == ["Hello there, you.", "Nice day!"]
+        assert H.seen[-1]["stream"] is True and H.seen[-1]["keep_alive"] == "15m"
+        with pytest.raises(ChatError, match="out of memory"):
+            list(answer_parts(e, [{"role": "user", "content": "bad"}]))
+    finally:
+        srv.shutdown()
+        srv.server_close()
+    with pytest.raises(ChatUnavailable):
+        list(answer_parts(OllamaEngine(model="m", url="http://127.0.0.1:9"), USER))
+
+
+def test_ollama_warm(fake):
+    srv = fake({("POST", "/api/chat"): (200, {"message": {"content": "x"}, "done": True})})
+    OllamaEngine(model="m", url=srv.url).warm([{"role": "system", "content": "rules"}])
+    assert srv.seen[-1]["body"]["options"]["num_predict"] == 1 and srv.seen[-1]["body"]["stream"] is False
