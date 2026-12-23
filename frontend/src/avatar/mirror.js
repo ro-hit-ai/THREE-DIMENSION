@@ -12,8 +12,8 @@ const clamp01 = (v) => clamp(v, 0, 1);
 /** 0 below a, 1 above b, straight in between. */
 export const ramp = (a, b, v) => clamp01((v - a) / (b - a));
 
-// MediaPipe names its blendshapes after ARKit's. Its "Left" is the person's own left eye (the one on the right of the camera picture);
-// tools/render-mirror.mjs checks this on every run by closing one eye of a rendered face and seeing which score rises.
+// MediaPipe names its blendshapes after ARKit's. Its "Left" is the person's own left eye (the one on the right of the camera picture), as the
+// bodies' morph eyeBlinkLeft is the avatar's own left; tools/render-mirror.mjs checks this on every run by closing one eye of a rendered face.
 export const TRACKER_LEFT_IS_OWN_LEFT = true;
 
 // How far the avatar turns, in radians: a little short of the person at the extremes, as the neck of the model stretches badly past these.
@@ -73,8 +73,9 @@ const PAIRS = ['eyeBlink', 'mouthSmile', 'mouthStretch'];
 const SINGLE = ['jawOpen', 'mouthPucker', 'mouthFunnel'];
 
 /**
- * The avatar's own face from the tracker's scores. Blinks: the tracker rarely reports a closed eye above 0.7 or an open one below 0.1,
- * and looking down raises the score, so the lid follows a ramp between learnt open and shut. Smiles and the jaw lose the person's resting value.
+ * The avatar's own face from the tracker's scores. Blinks: the tracker seldom reports a shut eye near 1 (a rendered face with its lids fully shut
+ * read 0.35-0.4) and an open eye is 0.05-0.15, so the lid follows a ramp up from the person's own open value. Smiles and the jaw lose the person's
+ * resting value.
  * @param s scores by name; @param rest the resting scores (learnt while centring), @param mirrored see the top of the file
  */
 export function faceFromScores(s, rest = {}, mirrored = true) {
@@ -89,9 +90,10 @@ export function faceFromScores(s, rest = {}, mirrored = true) {
     // the avatar's left copies the person's left, or their right in a mirror
     const avatarSide = mirrored ? (side === 'L' ? 'Right' : 'Left') : (side === 'L' ? 'Left' : 'Right');
     const name = own(base, side);
-    out[`${base}${avatarSide}`] = base === 'eyeBlink'
-      ? ramp(Math.max(0.12, (rest[name] ?? 0.1) + 0.12), Math.max(0.45, (rest[name] ?? 0.1) + 0.42), v(name))
-      : less(name, 0.8);
+    const r = rest[name] ?? 0.1;
+    out[`${base}${avatarSide}`] = base === 'eyeBlink' ? ramp(r + 0.1, Math.max(0.4, r + 0.28), v(name)) // shut well before the score reaches 1
+      : base === 'mouthSmile' ? ramp(0.8 * (rest[name] ?? 0) + 0.03, 0.6, v(name)) // a broad smile scores about 0.6 and up
+        : less(name, 0.8);
   }
   out.jawOpen = ramp(0.04 + 0.6 * (rest.jawOpen ?? 0), 0.6, v('jawOpen'));
   out.mouthPucker = ramp(0.25, 0.9, v('mouthPucker'));

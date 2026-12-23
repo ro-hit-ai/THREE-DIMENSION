@@ -1,6 +1,6 @@
 // Test page for mirror mode (mirror-test.html, used by tools/render-mirror.mjs). A rendered face (the Male body, its own shipped face, no photo)
 // takes known poses: turns, nods, blinks, a wink, smiles, an open mouth. Its picture goes to the real face tracker as a webcam frame would, and what
-// the tracker reads drives a Male and a Character > Female avatar through mirror mode. Every frame is stepped by hand, so a run is repeatable.
+// the tracker reads drives a Male, a Character > Female and a Male with a photo face (the drawn test face) through mirror mode. Every frame is stepped by hand, so a run is repeatable.
 import { createStage } from '../stage.js';
 import { createAvatar } from '../avatar/index.js';
 import { buildMaleRig, loadMaleBody } from '../avatar/maleRig.js';
@@ -8,6 +8,8 @@ import { buildFemaleRig, loadFemaleBody } from '../avatar/femaleRig.js';
 import { DEFAULT_SPEC } from '../avatar/spec.js';
 import { createMirror, headAngles, scoresOf } from '../avatar/mirror.js';
 import { loadTracker } from '../mirror/tracker.js';
+import { drawTestFace, TEST_FACE_LANDMARKS } from './testFace.js';
+import { CanvasTexture, SRGBColorSpace } from 'three';
 
 const $ = (id) => document.getElementById(id);
 const FPS = 15;
@@ -40,15 +42,21 @@ function viewOf(id, build) {
 }
 
 async function start() {
-  const [maleA, maleB, femaleB] = await Promise.all([loadMaleBody(), loadMaleBody(), loadFemaleBody()]);
+  const [maleA, maleB, femaleB, maleC] = await Promise.all([loadMaleBody(), loadMaleBody(), loadFemaleBody(), loadMaleBody()]);
   const spec = { ...DEFAULT_SPEC };
   const views = {
     actor: viewOf('actor', (renderer) => buildMaleRig(maleA, { renderer, spec })),
     male: viewOf('male', (renderer) => buildMaleRig(maleB, { renderer, spec })),
     female: viewOf('female', (renderer) => buildFemaleRig(femaleB, { renderer, spec })),
+    photo: viewOf('photo', (renderer) => { // the Male body with the drawn test face on, as a photo face (its mouth is drawn in the picture)
+      const rig = buildMaleRig(maleC, { renderer, spec: { ...spec, skin_tone: '#b27c5d' } });
+      const texture = new CanvasTexture(drawTestFace(1024)); texture.colorSpace = SRGBColorSpace;
+      rig.setPhotoFace({ texture, landmarks: TEST_FACE_LANDMARKS, skinMedian: '#b97f5c', match: 0.9 });
+      return rig;
+    }),
   };
   const stages = Object.fromEntries(Object.entries(views).map(([k, v]) => [k, v.stage]));
-  const [actor, male, female] = ['actor', 'male', 'female'].map((k) => views[k].avatar);
+  const actor = views.actor.avatar;
   // the tracker gets a copy of the rendered picture, as a webcam frame in a canvas of its own
   const frame = document.createElement('canvas');
   frame.width = stages.actor.renderer.domElement.width; frame.height = stages.actor.renderer.domElement.height;
@@ -67,9 +75,7 @@ async function start() {
     g.drawImage(stages.actor.renderer.domElement, 0, 0, frame.width, frame.height);
     const seen = tracker.detect(frame, clock * 1000);
     const states = { mirrored: mirrors.mirrored.update(seen, dt), same: mirrors.same.update(seen, dt) };
-    male.setMirror(states.mirrored); female.setMirror(states.mirrored);
-    male.update(dt); female.update(dt);
-    stages.male.render(dt); stages.female.render(dt);
+    for (const k of ['male', 'female', 'photo']) { views[k].avatar.setMirror(states.mirrored); views[k].avatar.update(dt); stages[k].render(dt); }
     return { seen, states };
   }
 
