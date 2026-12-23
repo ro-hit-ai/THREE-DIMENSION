@@ -1,7 +1,10 @@
 /* What is in the Dress-up panel (where it stands: style.css). */
-#dress-panel { overflow: hidden; }
+#dress-panel { overflow: hidden; padding-bottom: 8px; }
+.dress-head { order: 3; flex: none; }
+.dress-head h2, .dress-close { display: none; } /* the drawer has these */
 .dress-surprise { background: #ffcf33; border-color: #ffcf33; color: #3a2700; font-weight: 700; }
-.dress-surprise { margin-left: auto; }
+.dress-surprise { width: 100%; }
+.dress-surprise:hover:not(:disabled) { background: #ffdb66; }
 .dress-tabs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
 .dress-tab { display: flex; flex-direction: column; align-items: center; padding: 6px 0; font-size: 10.5px; border: 0; border-radius: 12px; background: var(--soft); }
 .dress-tab .dress-icon { font-size: 19px; }
@@ -9,20 +12,21 @@
 .dress-page > * { flex: none; }
 .dress-page h3 { margin: 6px 0 0; font-size: 14px; }
 .dress-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 7px; }
-.dress-tile { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 2px; font-size: 11px; line-height: 1.15; border-radius: 14px; border: 2px solid var(--line); background: #fff; }
+.dress-tile { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 2px; font-size: 11px; line-height: 1.15; border-radius: 14px; border: 2px solid transparent; background: var(--soft); }
 .dress-tile .dress-icon { font-size: 25px; line-height: 1.2; }
-.dress-tile[aria-pressed='true'], .dress-tile[aria-pressed='true']:hover:not(:disabled) { background: var(--accent-soft); border-color: var(--accent); color: var(--ink); font-weight: 700; }
+.dress-tile[aria-pressed='true'], .dress-tile[aria-pressed='true']:hover:not(:disabled) { background: var(--accent-soft); border-color: var(--accent); color: #fff; font-weight: 700; }
+.dress-tile img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; }
 .dress-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .dress-colour { display: flex; align-items: center; gap: 8px; }
 .dress-colour > span { min-width: 74px; }
-.dress-colour input[type='color'] { width: 54px; height: 32px; padding: 2px; border: 2px solid var(--line); border-radius: 10px; background: #fff; cursor: pointer; }
+.dress-colour input[type='color'] { width: 54px; height: 32px; padding: 2px; border: 2px solid var(--line); border-radius: 10px; background: var(--soft); cursor: pointer; }
 .dress-colour input[type='text'] { flex: 1; min-width: 0; font: inherit; padding: 7px 10px; border: 2px solid var(--line); border-radius: 10px; }
 .dress-small { font-size: 12px; padding: 5px 10px; }
 .dress-swatches { display: flex; flex-wrap: wrap; gap: 6px; }
 .dress-swatch, .dress-remove { min-height: 0; }
-.dress-swatch { width: 30px; height: 30px; padding: 0; border: 2px solid #fff; box-shadow: 0 0 0 1px #cbbce6; }
-.dress-swatch[aria-pressed='true'] { box-shadow: 0 0 0 3px var(--accent); }
+.dress-swatch { width: 30px; height: 30px; padding: 0; border: 1px solid rgba(255, 255, 255, 0.25); }
+.dress-swatch[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent-hover); }
 .dress-emoji { font-size: 17px; padding: 3px 8px; }
 .dress-saved { position: relative; display: grid; }
 .dress-remove { position: absolute; right: -4px; top: -4px; width: 24px; height: 24px; padding: 0; line-height: 1; }
-.dress-say { margin: 0; min-height: 1.2em; color: #5a2bb8; }
+.dress-say { margin: 0; min-height: 1.2em; color: var(--accent-ink); }

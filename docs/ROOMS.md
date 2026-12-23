@@ -42,6 +42,9 @@ stored there or on the room server.
   play each other's voices, because the microphone would hear itself from the loudspeakers over and over. Only one of them can have the
   microphone on; the last one to turn it on gets it. The panel says so. Two different browsers, or a private window, do not find
   each other: use headphones there.
+- **The wrong microphone**: once the microphone was allowed, the panel lists the microphones to choose from. A continuous stutter that starts with
+  the microphone, even alone, can mean the computer's usual "microphone" is its own sound output (seen with Bluetooth earbuds on Linux):
+  choose the real one, here or in the sound settings.
 - **Two computers in one room**: use headphones. The browser can only cancel the sound of its own computer.
 - **Lips** (`timeline.js` `createMicListener`): the quiet moments of the last 3 seconds are taken as the room's noise, and only sound 10 dB over it (more while
   someone else's voice is playing) counts as talking, held 0.35 s so short gaps do not flicker.

@@ -59,6 +59,7 @@ const app = await chromium.launch({ args: [...ARGS, '--use-fake-ui-for-media-str
 const ctx = await app.newContext({ viewport: { width: 1320, height: 860 }, deviceScaleFactor: 1, permissions: ['camera'] });
 const appPage = await ctx.newPage();
 watch(appPage, 'app');
+await appPage.addInitScript(() => localStorage.setItem('studioWelcomed', 'yes')); // without the first-visit steps
 await appPage.goto(`${base}/index.html`);
 await appPage.waitForSelector('#mirror-toggle', { state: 'attached', timeout: 120000 });
 await appPage.waitForFunction(() => !document.getElementById('spec-status')?.textContent.includes('Loading'), null, { timeout: 180000 }).catch(() => {});

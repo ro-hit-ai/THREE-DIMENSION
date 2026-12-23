@@ -3,16 +3,17 @@
 #rooms-panel .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 #rooms-code-in { width: 92px; text-transform: uppercase; letter-spacing: 0.08em; }
 #rooms-code { font-size: 22px; font-weight: 800; letter-spacing: 0.08em; font-variant-numeric: tabular-nums; }
-#rooms-status[data-kind='error'] { color: #b3261e; }
+#rooms-status[data-kind='error'] { color: var(--bad); }
 #rooms-log { list-style: none; margin: 0; padding: 6px 8px; min-height: 60px; overflow-y: auto; border-radius: 10px; background: var(--soft); }
 #rooms-panel > #rooms-log { flex: 1 0 60px; max-height: 220px; }
+#rooms-log:empty { display: none; }
 #rooms-log li { margin: 2px 0; overflow-wrap: anywhere; }
-#rooms-log .from-me { color: #2f4f7a; }
-#rooms-log .from-them, #rooms-log .from-them-said { color: #5a2bb8; }
+#rooms-log .from-me { color: var(--ink); }
+#rooms-log .from-them, #rooms-log .from-them-said { color: var(--accent-ink); }
 #rooms-log .from-note { color: var(--muted); font-style: italic; }
 #rooms-chat input { flex: 1; }
 .rooms-field { display: flex; gap: 8px; align-items: center; margin-top: 6px; }
 .rooms-field span { min-width: 92px; }
 .rooms-field input { flex: 1; }
 #rooms-people { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; }
-#rooms-people li { padding: 2px 8px; border-radius: 999px; background: #eef2f8; color: #2f3b4c; }
+#rooms-people li { padding: 2px 8px; border-radius: 999px; background: var(--soft); color: var(--ink); }

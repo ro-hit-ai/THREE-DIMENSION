@@ -25,6 +25,7 @@ export function createParty({ scene, camera }) {
   function backdrop(name) {
     const b = BACKDROPS[name];
     picture?.dispose(); picture = null;
+    if (ground) { ground.material.transparent = !b; ground.material.needsUpdate = true; } // the studio's floor fades out; a backdrop's is whole
     if (!b) { scene.background = plain.background; if (scene.fog) scene.fog.color.copy(plain.fog); ground?.material.color.copy(plain.ground); return; }
     const c = document.createElement('canvas'); c.width = W; c.height = H; b.draw(c.getContext('2d'), seeded(name.length * 97));
     picture = new THREE.CanvasTexture(c); picture.colorSpace = THREE.SRGBColorSpace;

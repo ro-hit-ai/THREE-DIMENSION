@@ -67,12 +67,12 @@ export function createRoomVoice({ spatial = true } = {}) {
     /** The others who are windows on this computer: their voices are not played here. */
     setNear(ids) { near = new Set(ids); routeAll(); },
     get spatial() { return placeVoices; },
-    /** The microphone on or off. Throws when the browser or the person refuses it. */
-    async setMic(on) {
+    /** The microphone on or off; device: which one ('': the computer's usual one). Throws when the browser or the person refuses it. */
+    async setMic(on, device = '') {
       const ask = ++micAsked;
       if (!on) { unrecordMic(); unrecordMic = () => {}; micStream?.getTracks().forEach((t) => t.stop()); micStream = micTrack = micAnalyser = null; listener = null; micTalking = false; routeAll(); changed(); return; }
       if (micStream) return;
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { ...(device && { deviceId: { ideal: device } }), echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
       if (ask !== micAsked) { stream.getTracks().forEach((t) => t.stop()); return; } // turned off, or asked again, while the browser was asking
       micStream = stream;
       micTrack = micStream.getAudioTracks()[0] ?? null;

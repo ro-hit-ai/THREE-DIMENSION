@@ -10,15 +10,13 @@
   </head>
   <body>
     <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-      <symbol id="i-speak" viewBox="0 0 24 24"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 10v4"/></symbol>
       <symbol id="i-character" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></symbol>
       <symbol id="i-moves" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c1 1.3 2.2 2 3.5 2s2.5-.7 3.5-2M9 9.5h.01M15 9.5h.01"/></symbol>
       <symbol id="i-dress" viewBox="0 0 24 24"><path d="M9 3 4 6 2.5 11 6 12v9h12v-9l3.5-1L20 6l-5-3c-.5 1.5-1.6 2.3-3 2.3S9.5 4.5 9 3Z"/></symbol>
       <symbol id="i-photo" viewBox="0 0 24 24"><path d="M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.8"/></symbol>
       <symbol id="i-chat" viewBox="0 0 24 24"><path d="M20 4H4a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h3v4l5-4h8a1 1 0 0 0 1-1V5a1 1 0 0 0-1-1ZM8 10.5h.01M12 10.5h.01M16 10.5h.01"/></symbol>
-      <symbol id="i-talk" viewBox="0 0 24 24"><circle cx="8" cy="8" r="3.2"/><circle cx="16.5" cy="9" r="2.7"/><path d="M2 20c0-3.7 2.5-6 6-6s6 2.3 6 6M16 14.5c3.5-.3 6 1.7 6 5"/></symbol>
-      <symbol id="i-rooms" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 3.7 5.5 3.7 9s-1.2 6.5-3.7 9c-2.5-2.5-3.7-5.5-3.7-9S9.5 5.5 12 3Z"/></symbol>
-      <symbol id="i-more" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01"/></symbol>
+      <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5Z" /></symbol>
+      <symbol id="i-gear" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9" /><circle cx="16" cy="7" r="2.6" /><circle cx="8" cy="17" r="2.6" /></symbol>
     </svg>
 
     <header id="topbar">
@@ -30,20 +28,16 @@
 
       <div id="fps" class="badge" title="Frames per second in this browser window">- fps</div>
       </div>
+      <button id="welcome-open" class="round" type="button" title="Show the three steps again" aria-label="Show the three steps again">?</button>
     </header>
 
     <!-- The main menu: a bar on the left, or along the bottom on a phone (src/ui/shell.js, docs/LAYOUT.md). Opens one panel at a time. -->
     <nav id="rail" aria-label="Main menu">
-      <button id="nav-speak" class="nav-btn" type="button" aria-controls="speech-panel" aria-expanded="false"><svg aria-hidden="true"><use href="#i-speak" /></svg><span>Speak</span></button>
       <button id="nav-character" class="nav-btn" type="button" aria-controls="spec-panel" aria-expanded="false"><svg aria-hidden="true"><use href="#i-character" /></svg><span>Character</span></button>
       <button id="nav-moves" class="nav-btn" type="button" aria-controls="panel" aria-expanded="false"><svg aria-hidden="true"><use href="#i-moves" /></svg><span>Moves</span></button>
       <button id="dress-toggle" class="nav-btn" type="button" aria-controls="dress-panel" aria-expanded="false"><svg aria-hidden="true"><use href="#i-dress" /></svg><span>Dress up</span></button>
-      <div id="nav-rest">
-        <button id="nav-photo" class="nav-btn" type="button" aria-controls="upload-panel" aria-expanded="false"><svg aria-hidden="true"><use href="#i-photo" /></svg><span>Photo</span></button>
-        <button id="chat-toggle" class="nav-btn" type="button" aria-controls="chat-panel" aria-expanded="false" title="Talk with the avatar: it answers out loud, using an AI model you set up (docs/AI_CHAT.md)"><svg aria-hidden="true"><use href="#i-chat" /></svg><span>AI chat</span></button>
-        <button id="talk-toggle" class="nav-btn" type="button" aria-controls="talk-panel" aria-expanded="false"><svg aria-hidden="true"><use href="#i-talk" /></svg><span>Conversation</span></button>
-      </div>
-      <button id="nav-more" class="nav-btn" type="button" aria-controls="nav-rest" aria-expanded="false"><svg aria-hidden="true"><use href="#i-more" /></svg><span>More</span></button>
+      <button id="nav-photo" class="nav-btn" type="button" aria-controls="upload-panel" aria-expanded="false"><svg aria-hidden="true"><use href="#i-photo" /></svg><span>Photo</span></button>
+      <button id="nav-talk" class="nav-btn" type="button" aria-controls="talk-tabs" aria-expanded="false"><svg aria-hidden="true"><use href="#i-chat" /></svg><span>Talk</span></button>
     </nav>
 
     <div id="stage" aria-label="3D avatar stage. Drag to rotate, scroll to zoom."></div>
@@ -56,8 +50,19 @@
       <button id="reset-view" type="button">Reset view</button>
     </div>
 
+    <!-- One drawer for every panel; the chat and Live room panels are put in by src/ui/shell.js -->
+    <div id="drawer">
+    <header id="drawer-head">
+      <h2 id="drawer-title"></h2>
+      <button id="drawer-help" class="round" type="button" aria-pressed="false" title="What is this?" aria-label="What is this?">?</button>
+      <button id="drawer-close" class="round" type="button" aria-label="Close">×</button>
+    </header>
+    <div id="talk-tabs" role="group" aria-label="Ways to talk" hidden>
+      <button id="tab-speak" type="button" aria-controls="speech-panel" aria-expanded="false">Speak</button>
+      <button id="chat-toggle" type="button" aria-controls="chat-panel" aria-expanded="false" title="Talk with the avatar: it answers out loud, using an AI model you set up (docs/AI_CHAT.md)">AI chat</button>
+      <button id="talk-toggle" type="button" aria-controls="talk-panel" aria-expanded="false" title="The man and the woman talk with each other">Conversation</button>
+    </div>
     <aside id="panel" aria-label="Moves and moods" hidden>
-      <h2>Moves and moods</h2>
       <h3>Gestures</h3>
       <div class="row" id="gestures" role="group" aria-label="Gestures"></div>
       <h3>Mood and reactions</h3>
@@ -66,19 +71,18 @@
     </aside>
 
     <aside id="spec-panel" aria-label="Character" hidden>
-      <h2>Character</h2>
       <div class="row" role="group" aria-label="Character type">
-        <button id="kind-male" type="button" aria-pressed="true">Male</button>
-        <button id="kind-female" type="button" aria-pressed="false">Female</button>
-        <button id="kind-styled" type="button" aria-pressed="false">Stylised</button>
-        <button id="kind-mannequin" type="button" aria-pressed="false">Mannequin</button>
+        <button id="kind-male" type="button" aria-pressed="true"><img src="/ui/kind-male.webp" alt="" />Male</button>
+        <button id="kind-female" type="button" aria-pressed="false"><img src="/ui/kind-female.webp" alt="" />Female</button>
+        <button id="kind-styled" type="button" aria-pressed="false"><img src="/ui/kind-styled.webp" alt="" />Stylised</button>
+        <button id="kind-mannequin" type="button" aria-pressed="false"><img src="/ui/kind-mannequin.webp" alt="" />Mannequin</button>
       </div>
       <button id="photo-face" type="button" aria-pressed="false" disabled>Photo face: off</button>
       <label id="photo-match-row" class="spec-row" hidden>
         <span>Match patch to skin</span><input id="photo-match" type="range" min="0" max="1" step="0.05" value="0.9" /><output id="photo-match-out">0.90</output>
       </label>
-      <p id="photo-face-hint" class="hint">Build an avatar from a photo to use your face on the character.</p>
-      <p id="spec-fixed" class="hint" hidden>Hair, clothes and body shape are fixed on this body. Skin and height can be changed.</p>
+      <p id="photo-face-hint" class="hint help">Build an avatar from a photo to use your face on the character.</p>
+      <p id="spec-fixed" class="hint help" hidden>Hair, clothes and body shape are fixed on this body. Skin and height can be changed.</p>
       <div id="spec-controls">
         <div id="skin-note" hidden>
           <p class="hint">This colour is far from the skin in your photo, so the avatar stays close to the photo. Turn Photo face off to use it fully.</p>
@@ -100,7 +104,6 @@
     <aside id="dress-panel" aria-label="Dress up" hidden></aside>
 
     <aside id="upload-panel" aria-label="Photo upload" hidden>
-      <h2>Your photo</h2>
       <label id="dropzone" for="photo-input">
         <span>Drop a photo here or <u>choose a file</u></span>
         <small>JPG, PNG or WebP, up to 10 MB, one face looking at the camera</small>
@@ -155,22 +158,20 @@
       </details>
     </aside>
 
-    <aside id="speech-panel" aria-label="Speech" data-collapsed="false">
-      <div id="speech-head">
-        <h2>Speak</h2>
-        <p id="speech-status" role="status" aria-live="polite"></p>
-        <button id="speech-toggle" type="button" aria-expanded="true" aria-controls="speech-body">Hide</button>
-      </div>
+    <aside id="speech-panel" aria-label="Speak" data-collapsed="false" hidden>
+      <p class="hint help">Type something and the avatar says it. Put *stars* around a word to stress it.</p>
       <div id="speech-body">
-        <textarea id="speech-text" rows="2" maxlength="1000" aria-label="Text to speak"
-          placeholder="Type something for the avatar to say. Use *stars* around a word to stress it.">Hello! I am your avatar. Nice to meet you, and welcome to the studio.</textarea>
-        <div class="speech-controls">
-          <label id="speech-voice-row" hidden>Voice <select id="speech-voice"></select></label>
+        <div class="composer">
+          <textarea id="speech-text" rows="3" maxlength="1000" aria-label="Text to speak"
+            placeholder="Type something for the avatar to say">Hello! I am your avatar. Nice to meet you, and welcome to the studio.</textarea>
           <button id="speech-stop" type="button" disabled>Stop</button>
-          <button id="speech-speak" class="primary" type="button">Speak</button>
+          <button id="speech-speak" class="primary go" type="button" title="Speak"><svg aria-hidden="true"><use href="#i-play" /></svg><span class="sr">Speak</span></button>
         </div>
+        <p id="speech-status" role="status" aria-live="polite"></p>
+        <button id="speech-toggle" type="button" hidden>Hide</button>
         <details id="speech-options">
-        <summary>Make a video, lip timing</summary>
+        <summary><svg aria-hidden="true"><use href="#i-gear" /></svg>Voice and video</summary>
+        <label id="speech-voice-row" hidden>Voice <select id="speech-voice"></select></label>
         <div class="record-controls" role="group" aria-label="Recording">
           <button id="record" type="button" aria-pressed="false">Record video</button>
           <label title="3D avatar: the avatar on the stage, made in this browser. Photo: your uploaded photo itself speaks the text, moved by a neural model on this computer (realistic, but slow without an NVIDIA graphics card, and it cannot turn the head around).">Of <select id="record-mode"><option value="avatar">3D avatar</option><option value="photo">Photo (realistic, slow)</option></select></label>
@@ -186,8 +187,7 @@
     </aside>
 
     <section id="talk-panel" aria-label="Conversation" hidden>
-      <h2>Conversation</h2>
-      <p class="hint">The man and the woman stand together and take turns, each in their own voice. Start each line with who says it: Him: or Her: (or two names).</p>
+      <p class="hint help">The man and the woman stand together and take turns, each in their own voice. Start each line with who says it: Him: or Her: (or two names).</p>
       <textarea id="talk-script" rows="7" aria-label="Conversation script"></textarea>
       <div class="talk-voices">
         <label>His voice <select id="talk-voice-male"></select></label>
@@ -197,6 +197,7 @@
       <div class="row"><button id="talk-play" class="primary" type="button">Play conversation</button><button id="talk-stop" type="button" disabled>Stop</button></div>
       <p id="talk-status" role="status" aria-live="polite"></p>
     </section>
+    </div>
 
     <section id="record-result" role="dialog" aria-label="Your recording" hidden>
       <h2>Your recording</h2>

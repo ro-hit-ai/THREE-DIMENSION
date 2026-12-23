@@ -22,7 +22,9 @@ test('one panel at a time, for panels opened here and by their own code', () => 
   a.button.click(); assert.equal(open(), 'a'); assert.equal(a.button.attrs['aria-expanded'], 'true');
   b.button.click(); assert.equal(open(), 'b'); assert.equal(a.button.attrs['aria-expanded'], 'false');
   c.root.hidden = false; assert.equal(open(), 'c', 'opened from code, not by its button');
-  c.button.click(); assert.equal(open(), ''); assert.equal(panels.open, null); assert.equal(said.at(-1), null);
+  let from = null; b.button.addEventListener('click', () => { from = panels.pressing; });
+  panels.show(b.root); assert.equal(from, true, 'pressed by the page'); c.root.hidden = false; b.button.click(); assert.equal(from, false, 'pressed by a person');
+  c.root.hidden = false; c.button.click(); assert.equal(open(), ''); assert.equal(panels.open, null); assert.equal(said.at(-1), null);
   panels.show(a.root); panels.show(a.root); assert.equal(open(), 'a');
   assert.equal(panels.close(), a.button); assert.equal(open(), ''); assert.equal(panels.close(), null);
 });

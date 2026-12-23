@@ -8,10 +8,13 @@
  * @param onChange (root | null): the open panel changed
  */
 export function createPanels(panels, { watch, onChange = () => {} }) {
-  let open = null;
+  let open = null, pressing = false;
   const show = (p, on) => {
     if (p.root.hidden === !on) return;
-    if (p.own) p.button.click(); else p.root.hidden = !on;
+    if (!p.own) { p.root.hidden = !on; return; }
+    const before = pressing; // closing the panel before presses inside this press
+    pressing = true;
+    try { p.button.click(); } finally { pressing = before; }
   };
   function changed(p) {
     if (!p.own) p.button.setAttribute('aria-expanded', String(!p.root.hidden));
@@ -25,6 +28,8 @@ export function createPanels(panels, { watch, onChange = () => {} }) {
   }
   return {
     get open() { return open?.root ?? null; },
+    /** True while a button is pressed from here and not by a person. */
+    get pressing() { return pressing; },
     show(root) { const p = panels.find((x) => x.root === root); if (p) show(p, true); },
     /** Closes the open panel; returns the button that opens it, or null when none was open. */
     close() { const p = open; if (!p) return null; show(p, false); return p.button; },

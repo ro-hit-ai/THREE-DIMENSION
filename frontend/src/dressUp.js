@@ -1,4 +1,5 @@
 // The Dress-up panel: ready-made looks, hair, clothes, accessories, jewellery and backdrops. The look is kept in this browser.
+import { hairPicture, picture } from './ui/pictures.js';
 import { FIGURES, MALE_HAIR_STYLES } from './avatar/spec.js';
 import { DEFAULT_LOOK, LOOKS, PRINT_LENGTH, WARDROBE, normalizeLook, surpriseLook } from './avatar/wardrobe.js';
 
@@ -62,6 +63,7 @@ export function initDressUp(root, toggle, { onWear, onHair, onParty, onSnapshot,
     const b = el('button', { type: 'button', className: 'dress-tile', title: label }, el('span', { className: 'dress-icon', textContent: icon }), el('span', { textContent: label }));
     b.querySelector('.dress-icon').setAttribute('aria-hidden', 'true'); b.setAttribute('aria-pressed', String(on)); b.addEventListener('click', fn); return b;
   }
+  function withPicture(b, src) { if (src) { const icon = b.querySelector('.dress-icon'), img = picture(src); icon.hidden = true; img.addEventListener('error', () => { icon.hidden = false; }); b.prepend(img); } return b; }
   const grid = (label, ...tiles) => { const g = el('div', { className: 'dress-grid' }, ...tiles); g.setAttribute('role', 'group'); g.setAttribute('aria-label', label); return g; };
   function set(patch, redraw = true) { look = normalizeLook({ ...look, ...patch }); keep(storage, KEY, look); onWear(look); if (redraw) render(); }
   function apply(l, hair) { set({ ...DEFAULT_LOOK, ...l }, false); if (hair) onHair(hair); render(); }
@@ -94,7 +96,7 @@ export function initDressUp(root, toggle, { onWear, onHair, onParty, onSnapshot,
   }
   function hairRow() {
     const spec = getSpec(), sw = HAIR_COLOURS.map((c) => { const b = button('', () => { onHair({ hair_color: c }); render(); }, 'dress-swatch'); b.style.background = c; b.setAttribute('aria-label', `Hair colour ${c}`); b.setAttribute('aria-pressed', String(spec.hair_color === c)); return b; });
-    return [grid('Hair style', ...hairStyles().map(([v, l]) => tile(HAIR_ICONS[v] ?? '💇', v === 'photo' ? 'My own' : l, spec.hair_style === v, () => { onHair({ hair_style: v }); render(); }))), el('h3', { textContent: 'Colour' }), el('div', { className: 'dress-swatches' }, ...sw), colourRow('Any colour', spec.hair_color, (v, done) => { onHair({ hair_color: v }); if (done) render(); })];
+    return [grid('Hair style', ...hairStyles().map(([v, l]) => withPicture(tile(HAIR_ICONS[v] ?? '💇', v === 'photo' ? 'My own' : l, spec.hair_style === v, () => { onHair({ hair_style: v }); render(); }), hairPicture(v)))), el('h3', { textContent: 'Colour' }), el('div', { className: 'dress-swatches' }, ...sw), colourRow('Any colour', spec.hair_color, (v, done) => { onHair({ hair_color: v }); if (done) render(); })];
   }
   function printRow() {
     const input = el('input', { type: 'text', maxLength: 2 * PRINT_LENGTH, value: look.print, placeholder: 'Name or emoji' });
