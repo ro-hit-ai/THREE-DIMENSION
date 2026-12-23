@@ -21,6 +21,8 @@ Now a statistical 3D face model is fitted to the photo's 3D points and the head 
      the ears the head only follows the width of the face and keeps its own height and depth; the back of the neck keeps its place.
    - Around the eyes nothing moves (the lids stay round the eyeballs); the end of the neck stays joined to the body.
    - The result is symmetric (a slightly turned head or uneven light must not bend the face).
+   - The edge of the face is held to the outline measured in the photo (`trimToOutline`, `headFit.js`): the model's points are least certain there, and a face
+     that was right in front could bulge at the jaw corners below the ears. The face narrows from the cheekbones to the chin as in the photo; it is never made wider.
 4. The photo is painted on as before (the eyes, nose and mouth of the photo on those of the head); on the chin and jaw it is looked up where each vertex is shown, so the chin is not moved twice (`photoLift`).
 5. When the model shapes the head, the outline fit and the fullness step aside (the model has both), and the backend sets the landmark width and jaw estimates back to the base head, as it does for the outline. Ears and the side photo's profile still apply on top.
 

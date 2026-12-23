@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { buildMaleRig } from '../src/avatar/maleRig.js';
 import { parseFaceModel, shapeDeltas, syntheticMesh } from '../src/avatar/faceModel.js';
-import { FIT_MORPH } from '../src/avatar/headFit.js';
+import { FIT_MORPH, trimToOutline } from '../src/avatar/headFit.js';
 
 const file = fs.readFileSync(new URL('../public/models/male08/male08.glb', import.meta.url));
 const load = async () => (await new GLTFLoader().parseAsync(file.buffer.slice(file.byteOffset, file.byteOffset + file.length), '')).scene;
@@ -21,19 +21,21 @@ const shown = (mesh) => { // where each vertex is drawn: rest position plus the 
   return Float32Array.from(p, (v, i) => v + w * m[i]);
 };
 
-test('with 3D points the head is drawn exactly in the face model\'s shape, and the panel is told', async () => {
+for (const [outline, fit] of [['no measured outline: exactly that', null], ['a measured outline: with its edge held to it', OVAL]]) test(`with 3D points the head is drawn in the face model's shape (${outline}), and the panel is told`, async () => {
   const r = buildMaleRig({ model: await load(), faceModel }), head = r.parts.head, shipped = head.geometry.attributes.position.array.slice();
-  r.setPhotoFace({ texture: new THREE.Texture(), landmarks: LM, fit: OVAL, faceMesh: syntheticMesh(faceModel, round), baseline: { face_ratio: 0.9 } });
+  r.setPhotoFace({ texture: new THREE.Texture(), landmarks: LM, fit, faceMesh: syntheticMesh(faceModel, round), baseline: { face_ratio: 0.9 } });
   const state = r.faceShape();
   assert.equal(state.used, true, JSON.stringify(state));
-  const want = shapeDeltas(faceModel, state.fit.id.map((v) => Math.max(-3.5, Math.min(3.5, v))), 'head', shipped), now = shown(head);
+  const want = shapeDeltas(faceModel, state.fit.id.map((v) => Math.max(-3.5, Math.min(3.5, v))), 'head', shipped), now = shown(head), trim = trimToOutline(shipped, want, head.geometry.index.array, fit);
+  assert.equal(trim !== null, fit !== null);
+  trim?.forEach((v, i) => { want[i] += v; });
   let off = 0, moved = 0;
   for (let i = 0; i < now.length; i++) {
     moved = Math.max(moved, Math.abs(want[i]));
     if (shipped[i - (i % 3) + 2] > 0.06) off = Math.max(off, Math.abs(now[i] - shipped[i] - want[i])); // the face (the ears get their own fit on top)
   }
   assert.ok(moved > 0.003, `the head changes (${moved})`);
-  assert.ok(off < 1e-5, `the face is drawn ${off} m from the model's shape`);
+  assert.ok(off < 1e-5, `the face is drawn ${off} m from where it should be`);
   assert.equal(head.morphTargetInfluences[head.morphTargetDictionary.shape_full], 0, 'no extra fullness on top of the model');
   r.setPhotoFace(null);
   assert.equal(r.faceShape(), null);

@@ -23,7 +23,7 @@ import { DEFAULT_SPEC, SHAPE_REACH, fullnessOf, normalizeSpec, shapeWeights } fr
 import { LENGTH_REACH, addShapeMorphs } from './headShape.js';
 import { buildGlasses, planGlasses, sideFinder } from './glasses.js';
 import { FEATURE_POINTS, featurePairs, placeFeatures, planProfile, profileOffset } from './faceProfile.js';
-import { addFitMorph, chinRow, chinZone, earOffset, fitDeltas, photoLift, planEars, planFit, setFit, setFitDeltas } from './headFit.js';
+import { addFitMorph, chinRow, chinZone, earOffset, fitDeltas, photoLift, planEars, planFit, setFit, setFitDeltas, trimToOutline } from './headFit.js';
 import { checkFit, fitFace, loadFaceModel, meshPoints, shapeDeltas, templeHalf, usedWeights } from './faceModel.js';
 import { fitAffineRobust, invertAffine, measureLips, placeLips } from './mouthMap.js';
 import { tintHex, validGains } from './colourCast.js';
@@ -603,14 +603,15 @@ export function buildMaleRig({ model, textures, faceModel = null }, { renderer =
   let shaped = null, shapeState = null; // the face model fitted to the photo ({ head, hair, temple } offsets), and why it is or is not used
   let headMoved = null; // what the fit morph moves each head vertex by, as set last
   /** Fits the 3D face model to the photo's points (measurements.face_mesh). The offsets are from the shipped head, before the photo fit. */
-  function fitModel(faceMesh) {
+  function fitModel(faceMesh, oval) {
     if (!faceModel) return { reason: 'the face model file could not be loaded' };
     const points = meshPoints(faceMesh);
     if (!points) return { reason: faceMesh ? 'the 3D points from the photo could not be read' : 'the photo has no 3D points: measure it again with the face outline set up' };
     const f = fitFace(faceModel, points), check = checkFit(f);
     if (!check.ok) return { reason: check.reason };
-    const w = usedWeights(f), head = shapeDeltas(faceModel, w, 'head', shippedHead);
-    return { head, hair: shapeDeltas(faceModel, w, 'hair', shippedHair), temple: templeHalf(shippedHead, head) / templeHalf(shippedHead), fit: f };
+    const w = usedWeights(f), moved = shapeDeltas(faceModel, w, 'head', shippedHead), trim = trimToOutline(shippedHead, moved, head.geometry.index.array, oval); // the edge of the face: as measured in the photo
+    if (trim) for (let i = 0; i < moved.length; i++) moved[i] += trim[i];
+    return { head: moved, hair: shapeDeltas(faceModel, w, 'hair', shippedHair), temple: templeHalf(shippedHead, moved) / templeHalf(shippedHead), fit: f };
   }
   const hairShipped = new THREE.Color(DEFAULT_SPEC.hair_color); // the colour the shipped hair texture stands for
   const bodyTone = { value: vec(BODY_SKIN) };
@@ -822,7 +823,7 @@ export function buildMaleRig({ model, textures, faceModel = null }, { renderer =
         const warp = thinPlateWarp(names.map((n) => points[n]), names.map((n) => aimed[n]));
         reshape(position.array, shippedHead, points);
         // the 3D face model, fitted to the photo's points, shapes the whole face; without it the outline fit does what it can
-        const model = fitModel(opts.faceMesh);
+        const model = fitModel(opts.faceMesh, opts.fit);
         shapeState = model.head ? { used: true, fit: model.fit } : { used: false, reason: model.reason };
         if (model.head) shaped = model;
         // the fit plans the chin from where the photo fit left it
