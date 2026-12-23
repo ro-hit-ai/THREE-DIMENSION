@@ -1,4 +1,5 @@
 import { herStyleFromPhoto } from './avatar/herHair.js';
+import { initConversation } from './conversation/panel.js';
 import * as THREE from 'three';
 import { createStage } from './stage.js';
 import { createAvatar, createStyledAvatar } from './avatar/index.js';
@@ -21,6 +22,7 @@ import { createParty } from './party.js';
 import { buildSplatHeadRig } from './heads/headRig.js';
 
 let dressing = null; // the dress-up panel, made further down
+let conversation = null; // the two avatars talking (conversation/), made further down
 const stage = createStage(document.getElementById('stage'));
 const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -69,6 +71,7 @@ function clearPhotoTexture() {
 
 let headRig = null, headId = null; // the photo-real 3D head on the stage, if any (heads/)
 function useAvatar(next) {
+  conversation?.stop(); // one avatar on the stage again first
   stage.scene.remove(avatar.object3d);
   if (headRig && avatar.kind === 'head3d') { headRig.dispose(); headRig = null; headId = null; } // a head is only kept while it is shown
   next.setMood?.(avatar.mood ?? null, { gesture: false }); // the new body keeps the mood
@@ -355,6 +358,22 @@ party.backdrop(dressing.getLook().backdrop);
 const speech = initSpeechPanel(document.getElementById('speech-panel'), { getAvatar: () => avatar, getAvatarId: () => linkedAvatarId });
 const recording = initRecordPanel({ stage, speech, advance, getAvatarId: () => linkedAvatarId });
 
+// ---- conversation: the man and the woman on the stage together, taking turns to say the lines of a script ----
+conversation = initConversation(document.getElementById('talk-panel'), document.getElementById('talk-toggle'), {
+  stage, speech,
+  async cast() { // the body on the stage stays as it is (photo face, clothes); the other one comes in its standard look
+    const mainKind = avatar.kind === 'female' ? 'female' : 'male', otherKind = mainKind === 'male' ? 'female' : 'male';
+    if (avatar.kind !== mainKind || !avatar.object3d.parent) await showKind(mainKind); // stylised, mannequin or 3D head: the man comes on
+    const [male, female] = await Promise.all([loadBody('male'), loadBody('female')]);
+    const main = mainKind === 'male' ? male : female, other = mainKind === 'male' ? female : male;
+    if (avatar !== main) throw new Error('the realistic body is not on the stage');
+    other.setPhotoFace(null); other.applySpec(standardSpec(otherKind)); other.wear({}); other.setReducedMotion(mq.matches);
+    setFaceView(false);
+    return { male, female, main };
+  },
+  onEnd() { faceBtn.setAttribute('aria-pressed', 'false'); faceBtn.textContent = 'Face view'; },
+});
+
 // ---- backend health badge ----
 const badge = document.getElementById('health');
 const badgeText = document.getElementById('health-text');
@@ -395,6 +414,7 @@ const timer = new THREE.Timer();
 /** One step of everything that moves, and the picture. step: see stage.render. */
 function advance(dt, step) {
   speech.tick(dt);
+  conversation?.tick(dt); // before the avatar's update: where both look and whose mouth moves
   avatar.update(dt);
   party.update(dt);
   stage.followHeight(avatar.viewScale);

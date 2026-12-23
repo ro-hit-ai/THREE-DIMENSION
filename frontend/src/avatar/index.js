@@ -7,6 +7,7 @@
 //   avatar.play('wave')                    // Promise, resolves when the avatar is back at idle
 //   avatar.setReducedMotion(true)          // honour prefers-reduced-motion
 //   avatar.update(dtSeconds)               // call every frame
+//   avatar.setLookAt({yaw, pitch, eyes?} | null)  // turn the head (with neck and spine) by these radians, eased, and the eyes [yaw, pitch] further: to look at someone (conversation/)
 //   avatar.applySpec(spec)                 // styled rigs only: live-update colours and proportions
 //   avatar.setPhotoFace({texture, landmarks} | null)  // styled rigs only: project the photo face
 //   avatar.faceShape()                     // realistic body: { used, reason } of the 3D face model fitted to the photo, or null
@@ -43,6 +44,7 @@ const GLANCE_BLINK = 0.4; // share of glances away that come with a blink
 export function createAvatar(rig = buildRig()) {
   const { root, joints, rest } = rig;
   const ctx = { reduced: false };
+  const lookAt = { want: [0, 0], now: [0, 0], eyes: [0, 0] }; // setLookAt: yaw and pitch the head is turned to, on top of everything else; eyes: how much further the eyes look
   let time = 0;
   let layers = [];
 
@@ -62,6 +64,10 @@ export function createAvatar(rig = buildRig()) {
       layers.push({ gesture, pose: rig.poses?.[name] ?? gesture.pose, opts, quiet, t: 0, k: 0, state: 'in', outRate: 1 / gesture.fadeOut, interrupted: false, resolve });
     });
   }
+
+  // setLookAt: the eyes hold the one looked at as they would hold the viewer (they take the turned head and lookAt.eyes as their front)
+  const ownGaze = gaze.update;
+  gaze.update = (dt, head, reduced) => ownGaze(dt, [head[0] - lookAt.now[0] - lookAt.eyes[0], head[1] - lookAt.now[1] - lookAt.eyes[1]], reduced);
 
   function advance(layer, dt) {
     const g = layer.gesture;
@@ -120,6 +126,14 @@ export function createAvatar(rig = buildRig()) {
     }
     layers = layers.filter((l) => !(l.state === 'out' && l.k <= 0));
 
+    // looking at someone: added after the gestures, so a talking beat does not turn the head back to the front
+    lookAt.now = lookAt.now.map((v, i) => v + (lookAt.want[i] - v) * (1 - Math.exp(-dt / 0.3)));
+    const [ly, lp] = lookAt.now;
+    if (Math.abs(ly) + Math.abs(lp) > 1e-5) {
+      rot.spine[1] += 0.2 * ly; rot.neck[1] += 0.3 * ly; rot.head[1] += 0.5 * ly;
+      rot.neck[0] += 0.4 * lp; rot.head[0] += 0.6 * lp;
+    }
+
     for (const n of JOINT_NAMES) {
       const r = rest[n];
       const v = rot[n];
@@ -164,6 +178,7 @@ export function createAvatar(rig = buildRig()) {
     /** Dress-up (wardrobe.js, realistic body only): clothes, hats, jewellery. */
     wear(look) { rig.wear?.(look); },
     canWear: !!rig.wear,
+    setLookAt(angles) { lookAt.want = angles ? [angles.yaw ?? 0, angles.pitch ?? 0] : [0, 0]; lookAt.eyes = angles?.eyes ?? [0, 0]; },
     get viewScale() { return root.scale.y * (rig.faceHeight ?? 1); },
     /** Whether the 3D face model shapes the head ({ used, reason }), or null when there is no photo face (realistic body only). */
     faceShape() { return rig.faceShape?.() ?? null; },

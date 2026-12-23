@@ -7,11 +7,15 @@ const BG = 0xe9eef5;
 const TARGET = new THREE.Vector3(0, 0.95, 0);
 const HOME = new THREE.Vector3(0, 1.3, 3.25); // the whole body, shoes included, fits the stage at its default size
 
+// Two avatars side by side, from the knees up
+const PAIR_TARGET = new THREE.Vector3(0, 1.38, 0), PAIR_HOME = new THREE.Vector3(0, 1.55, 2.65);
+
 // Face view: head and shoulders, turning around the head. Heights are for a body of standard height and scale with it.
 const FACE_Y = 1.64, FACE_DISTANCE = 0.9, MOVE_SECONDS = 0.5;
 
 /** Camera place, orbit centre and zoom limits for a view. `scale` is the body's height scale. */
 export function viewPose(view, scale = 1) {
+  if (view === 'pair') return { position: PAIR_HOME.clone(), target: PAIR_TARGET.clone(), min: 1.5, max: 8 }; // two avatars talking (conversation/)
   if (view !== 'face') return { position: HOME.clone(), target: TARGET.clone(), min: 1.5, max: 8 };
   const target = new THREE.Vector3(0, FACE_Y * scale, 0.02);
   return { position: target.clone().add(new THREE.Vector3(0, 0.03, FACE_DISTANCE)), target, min: 0.3, max: 2.5 };
