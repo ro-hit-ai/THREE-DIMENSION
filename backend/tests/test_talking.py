@@ -218,7 +218,7 @@ def test_one_video_at_a_time(tclient, avatar, talking):
     talking.hold = threading.Event()
     first = tclient.post("/api/talking/jobs", json={"avatar_id": avatar, "speech_id": speech_id(tclient, avatar)}).json()
     r = tclient.post("/api/talking/jobs", json={"avatar_id": avatar, "speech_id": speech_id(tclient, avatar)})
-    assert r.status_code == 409 and r.json()["error"]["job_id"] == first["id"]
+    assert r.status_code == 409 and r.json()["job_id"] == first["id"]
     assert tclient.get("/api/talking/status").json()["busy"] == first["id"]
     assert tclient.get(f"/api/talking/jobs/{first['id']}/video").status_code == 404  # not ready
     talking.hold.set()
