@@ -23,7 +23,7 @@
 | --- | --- | --- |
 | `one_face` | exactly one face | yes |
 | `face_size` | face width >= 18% of the image and >= 120 px | yes |
-| `sharpness` | variance of the Laplacian of the face crop (normalised to 256 px wide) >= 40 | yes |
+| `sharpness` | variance of the Laplacian of the face crop (normalised to 256 px wide) >= 12; under 120 only a warning | yes |
 | `lighting` | mean gray of the face between 50 and 215 | yes |
 | `frontal` | nose offset from the eye midpoint <= 0.30 of the eye distance, eye line tilt <= 20 deg; skipped if no landmarks | yes |
 

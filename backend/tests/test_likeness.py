@@ -353,7 +353,40 @@ def test_a_soft_face_gets_a_warning_that_says_how_to_fix_it_and_never_blocks():
 
 
 def test_a_blurry_photo_is_still_rejected():
-    assert warns(noisy(1.5))["sharpness"].status == "fail"
+    assert warns(noisy(3.0))["sharpness"].status == "fail"
+
+
+def test_a_soft_but_usable_photo_is_accepted_with_a_warning():
+    assert warns(noisy(1.5))["sharpness"].status == "warn"
+
+
+def lower_face(chin, jaw_left, jaw_right, rough):
+    """What detect_facial_hair sees: a level window of plain skin whose chin and jaw sides have the given lightness (Lab L) and roughness."""
+    from app.analysis import WINDOW_EYES_DOWN, WINDOW_PX_PER_EYE as P
+    size, rng = 512, np.random.default_rng(3)
+    light = np.full((size, size), 70.0)
+    mouth = WINDOW_EYES_DOWN * size + 1.0 * P
+    def fill(x0, x1, y0, y1, value):
+        r, c = slice(int(mouth + y0 * P), int(mouth + y1 * P)), slice(int(size / 2 + x0 * P), int(size / 2 + x1 * P))
+        light[r, c] = value + rng.normal(0, rough, light[r, c].shape)
+    fill(-0.85, -0.45, 0.0, 0.4, jaw_left)
+    fill(0.45, 0.85, 0.0, 0.4, jaw_right)
+    fill(-0.4, 0.4, 0.2, 0.7, chin)
+    lab = np.dstack([light, np.zeros_like(light), np.zeros_like(light)]).astype(np.float32)
+    window = (cv2.cvtColor(lab, cv2.COLOR_Lab2BGR) * 255).clip(0, 255).astype(np.uint8)
+    face = Face(box=(0, 0, 1, 1), score=1.0, landmarks={"right_eye": (-0.5, 0), "left_eye": (0.5, 0), "nose": (0, 0.6), "mouth_right": (-0.4, 1.0), "mouth_left": (0.4, 1.0)})
+    return detect_facial_hair(window, lambda p: p, face, np.array([70.0, 0.0, 0.0]))
+
+
+def test_a_short_beard_is_found_and_measured_thinner_than_a_full_one():
+    kind, info = lower_face(50, 45, 45, 9)
+    full, dark = lower_face(20, 20, 20, 4)
+    assert (kind, full) == ("beard", "beard") and 0.2 <= info["beard_density"] < 0.7 < dark["beard_density"] <= 1
+
+
+def test_a_shadow_is_not_a_short_beard():
+    assert lower_face(50, 45, 70, 9)[0] == "none"  # a lamp from one side: only one jaw side is dark
+    assert lower_face(50, 45, 45, 0)[0] == "none"  # smooth: shade, not hair
 
 
 def test_the_threshold_is_a_setting_and_a_lower_one_lets_the_soft_face_pass():

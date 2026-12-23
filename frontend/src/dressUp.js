@@ -1,9 +1,9 @@
 // The Dress-up panel: ready-made looks, hair, clothes, accessories, jewellery and backdrops. The look is kept in this browser.
-import { MALE_HAIR_STYLES } from './avatar/spec.js';
+import { FIGURES, MALE_HAIR_STYLES } from './avatar/spec.js';
 import { DEFAULT_LOOK, LOOKS, PRINT_LENGTH, WARDROBE, normalizeLook, surpriseLook } from './avatar/wardrobe.js';
 
 const KEY = 'avatar-studio-look', SAVED = 'avatar-studio-looks', MOST_SAVED = 12;
-const HAIR_ICONS = { photo: '📷', short: '👦', wavy: '🌊', quiff: '💈', swept: '💨', cropped: '✂️', bald: '🥚', afro: '🌳', curly: '🍝', spiky: '🦔', mohawk: '🐓', bob: '💁', ponytail: '🐴', topknot: '🍡' };
+const HAIR_ICONS = { photo: '📷', short: '👦', wavy: '🌊', quiff: '💈', swept: '💨', cropped: '✂️', bald: '🥚', afro: '🌳', curly: '🍝', spiky: '🦔', mohawk: '🐓', bob: '💁', long: '👩', longwavy: '👸', ponytail: '🐴', topknot: '🍡' };
 export const HAIR_COLOURS = ['#17110e', '#2b1f1a', '#5a3825', '#a0522d', '#c99a5b', '#e8d3a0', '#b9bcc2', '#d6303a', '#ff4fa3', '#8b3ff2', '#2f7de0', '#18b59b', '#4cc46a'];
 
 const HAIR = 'avatar-studio-hair';
@@ -15,6 +15,11 @@ export function keptHair(storage) {
   if (/^#[0-9a-f]{6}$/i.test(h?.hair_color ?? '')) out.hair_color = h.hair_color;
   return out;
 }
+
+const FIGURE = 'avatar-studio-figure';
+/** The body's shape (a man or a woman) is the person's choice, not the photo's: the browser keeps it, and a new photo or "Reset to photo" keeps it too. */
+export function keepFigure(storage, { figure }) { if (FIGURES.includes(figure)) keep(storage, FIGURE, figure); }
+export function keptFigure(storage) { const f = kept(storage, FIGURE, null); return FIGURES.includes(f) ? { figure: f } : {}; }
 
 /** What the browser kept, or `otherwise` when there is none or it cannot be read. */
 export function kept(storage, key, otherwise) { try { return JSON.parse(storage.getItem(key)) ?? otherwise; } catch { return otherwise; } }
@@ -118,6 +123,6 @@ export function initDressUp(root, toggle, { onWear, onHair, onParty, onSnapshot,
   toggle.addEventListener('click', () => open(root.hidden));
   root.hidden = true; toggle.setAttribute('aria-expanded', 'false');
   /** Off for a body the clothes do not fit. */
-  function setAvailable(on) { toggle.disabled = !on; toggle.title = on ? '' : 'Dress up does not fit the female body yet'; if (!on && !root.hidden) open(false); }
+  function setAvailable(on) { toggle.disabled = !on; toggle.title = on ? '' : 'Dress up does not fit this body'; if (!on && !root.hidden) open(false); }
   return { getLook: () => look, open, setAvailable, refresh() { if (!root.hidden) render(); } };
 }

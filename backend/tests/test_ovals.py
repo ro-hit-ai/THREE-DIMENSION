@@ -155,6 +155,12 @@ def test_good_3d_points_are_kept():
     assert why is None and len(mesh) == MESH_POINTS and mesh[454] == [1.1, 0.5, 0.3]
 
 
+def test_a_slightly_turned_head_is_kept():
+    """About 17 degrees: the fit finds the turn itself (faceModel.js), so the shape can still be read."""
+    mesh, why = check_mesh(face_mesh(turn=0.49), 0.01)
+    assert why is None and len(mesh) == MESH_POINTS
+
+
 @pytest.mark.parametrize("pts,spread,why", [
     (None, 0.01, "no 3D points"),
     (face_mesh()[:400], 0.01, "no 3D points"),
@@ -162,7 +168,7 @@ def test_good_3d_points_are_kept():
     ([[float("nan"), 0, 0]] * MESH_POINTS, 0.01, "unreadable"),
     (face_mesh(), None, "stability"),
     (face_mesh(), 0.2, "not stable"),
-    (face_mesh(turn=0.5), 0.01, "turned"),
+    (face_mesh(turn=0.6), 0.01, "turned"),
     ([[0, 0, 0]] * MESH_POINTS, 0.01, "do not look like a face"),
 ])
 def test_doubtful_3d_points_are_refused_with_a_reason(pts, spread, why):

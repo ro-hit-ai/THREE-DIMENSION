@@ -88,3 +88,18 @@ Dark pixels of the photo above the eyes are painted over with skin, because they
 shade or hair hangs beside it: then half a brow was erased, and the shade of the eye socket with it (it looked like a crease between the brows). The face points say where the brows are
 (`browsOf` in `maleRig.js`): the brows and everything below them stay, and only what is above them can be hair. Without the face points the old rule applies.
 Still visible: a faint line where a lock of hair crossed the forehead, and a hard shadow on the face stays in the picture.
+
+## What ten real photos changed (2026-12)
+
+Tried with ten press-style photos (five men, five women; not in the repository). What was wrong and what the code does now:
+
+- **Eyes too dark** (blue eyes looked black, everybody looked stern): the contrast of the eye is now turned around the brightness of an iris, the lids shade a photo's eye only a quarter,
+  and a lamp's reflection is replaced by the usual colour of the iris instead of the darkest spot near it (`eyes.js`, `addEyes` in `maleRig.js`).
+- **Brows and lashes drawn out into streaks at the temple**: the edge of the face was read from colours and stopped too early in shade. It is now never narrower than the face points say (`withFaceEdge`).
+- **Short beards** were missed or became full ones: `detect_facial_hair` looks at both jaw sides and the roughness of the chin, and `beard_density` (0.2 to 1) sets how long and dense the 3D beard is. Fewer grey hairs.
+- **Light from one side** (`measureSideLight`): the dark half is brought to the skin's brightness. A hard shadow beside the nose still shows.
+- **Flash highlights** no longer end as grey patches: they take the skin's colour.
+- **Hair**: a rim light on one side is not grey hair any more, and hair that merges with a dark wall is no longer read as shaved.
+- A head turned up to about 17 degrees keeps its 3D points; a soft photo gives a warning, only a really blurred one is refused.
+
+**Limits**: thresholds come from these ten photos only. An open, laughing mouth looks odd at rest (the photo check warns about it). Ears, back of the head and the far sides of the face are not in a front photo.

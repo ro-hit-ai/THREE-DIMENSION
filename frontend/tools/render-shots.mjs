@@ -5,13 +5,13 @@
 import fs from 'node:fs';
 import { chromium } from 'playwright';
 
-const [base = 'http://localhost:5190', out = 'shots', only = ''] = process.argv.slice(2); // only: a comma list of the faces to render (default all)
+const [base = 'http://localhost:5190', out = 'shots', only = '', herOnly = ''] = process.argv.slice(2); // only: a comma list of the faces to render (default all); herOnly: the same for Character > Female (HER below; 'none' for none)
 fs.mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 1320, height: 900 }, deviceScaleFactor: 1 });
 const log = [];
-page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') log.push(`${m.type()}: ${m.text()}`); });
-page.on('pageerror', (e) => log.push(`pageerror: ${e.message}`));
+page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') { log.push(`${m.type()}: ${m.text()}`); console.log(`page ${m.type()}: ${m.text().slice(0, 400)}`); } });
+page.on('pageerror', (e) => { log.push(`pageerror: ${e.message}`); console.log(`pageerror: ${e.message}`); });
 await page.goto(`${base}/body-test.html`);
 await page.waitForFunction(() => window.bodyTest, null, { timeout: 120000 });
 await page.addStyleTag({ content: '#fps, aside { display: none !important; } body { grid-template-columns: 1fr !important; }' });
@@ -42,6 +42,16 @@ FACES.wavy = { hard: true, style: 'wavy' }; // a built-in style with long ribbon
 const HAIR_BASE = { line: [1.1, 1.1, 1.0, 0.85], top: 1.82, low: -0.5, soft: 0.08, light: 15, color: [24, 4, 6] };
 FACES['flat-hair'] = { hair: { ...HAIR_BASE, volume: 1.0, side: 1.14, outline: [1.2, 1.25, 1.25, 1.25, 1.25, 1.25, 1.2] } };
 FACES['full-hair'] = { hair: { ...HAIR_BASE, volume: 1.35, side: 1.45, outline: [1.55, 1.58, 1.5, 1.45, 1.5, 1.58, 1.55] } };
+// women, with the drawn woman's face (testFace.js) and hair as hair.py would read it at three lengths: short (ends above the ears), to the chin, and long
+// (beside the face down to where the photo's window ends, 1.6 eye distances below the eyes); `spec` is more of the spec (figure: the body's shape)
+const WOMAN_HAIR = { line: [1.02, 0.98, 0.9, 0.74], top: 1.84, soft: 0.07, light: 14, color: [22, 5, 8], volume: 1.12, side: 1.26, outline: [1.32, 1.36, 1.3, 1.26, 1.3, 1.36, 1.32], contrast: 4 };
+const WOMAN = { woman: true, spec: { figure: 'female' } };
+Object.assign(FACES, {
+  'woman-long': { ...WOMAN, hair: { ...WOMAN_HAIR, low: 1.58 } }, 'woman-chin': { ...WOMAN, hair: { ...WOMAN_HAIR, low: 1.05 } }, 'woman-short': { ...WOMAN, hair: { ...WOMAN_HAIR, low: 0.25, volume: 1.02, side: 1.16, outline: [1.22, 1.26, 1.24, 1.2, 1.24, 1.26, 1.22] } },
+  'woman-styled': { ...WOMAN, style: 'long' }, 'woman-wavy': { ...WOMAN, style: 'longwavy' }, 'woman-ponytail': { ...WOMAN, style: 'ponytail' }, 'woman-body': { body: true, spec: { figure: 'female', hair_style: 'long' } },
+});
+const WOMAN_VIEWS = { 'woman-long': ['front', 'three', 'side', 'body', 'back', 'close-three'], 'woman-chin': ['front', 'three', 'side', 'back'], 'woman-short': ['front', 'three', 'side'],
+  'woman-styled': ['front', 'three', 'side', 'body', 'back'], 'woman-wavy': ['front', 'three', 'back'], 'woman-ponytail': ['three', 'side'], 'woman-body': ['body', 'side', 'three'] };
 Object.assign(VIEWS, { pores: [28, 0.17], 'hair-close': [65, 0.3, 0.07] }); // pores: the cheek and nose up close; hair-close: the side of the hair from above the ear
 const shapes = [];
 for (const [face, given] of Object.entries(FACES)) {
@@ -52,22 +62,24 @@ for (const [face, given] of Object.entries(FACES)) {
     opts = { hard: true, fit: ovalOf(mesh), faceMesh: given.model ? mesh : null };
   }
   await page.evaluate((o) => {
-    document.getElementById('face').checked = !!o && !o.hair;
+    document.getElementById('face').checked = !!o && (!o.hair || !!o.woman) && !o.body;
     document.getElementById('hard').checked = !!o?.hard;
+    document.getElementById('woman').checked = !!o?.woman;
     const t = window.bodyTest;
     t.fit = o?.fit ?? null;
     t.faceMesh = o?.faceMesh ?? null;
     t.baseline = o?.baseline ?? null;
+    t.spec = o?.spec ?? null;
     t.rig.setPhotoHair?.(o?.hair ?? null);
     t.look();
-    if (o?.hair || o?.style) t.rig.applySpec({ skin_tone: document.getElementById('skin').value, hair_style: o.style ?? 'photo', hair_color: '#2b211c' });
+    if (o?.hair || o?.style) t.rig.applySpec({ ...(o.spec ?? {}), skin_tone: document.getElementById('skin').value, hair_style: o.style ?? 'photo', hair_color: '#2b211c' });
   }, opts);
   if (given?.person) { // whether the face model shaped the head, for the record next to the pictures
     const state = await page.evaluate(() => { const s = window.bodyTest.faceShape(); return s && { used: s.used, reason: s.reason ?? null, rms: s.fit?.rms ?? null, yaw: s.fit?.yaw ?? null }; });
     shapes.push(`${face}: ${JSON.stringify(state)}`);
   }
   for (const [name, view] of Object.entries(VIEWS)) {
-    if (['body', 'back', 'close-three'].includes(name) && !['shipped', 'combed'].includes(face) && !face.endsWith('-hair')) continue;
+    if (WOMAN_VIEWS[face]) { if (!WOMAN_VIEWS[face].includes(name)) continue; } else if (['body', 'back', 'close-three'].includes(name) && !['shipped', 'combed'].includes(face) && !face.endsWith('-hair')) continue;
     if ((['fitted', 'round', 'short'].includes(face) || FACES[face]?.person) && !['front', 'three', 'side', 'close'].includes(name)) continue;
     if ((face === 'combed' || face.endsWith('-hair')) && ['close', 'body'].includes(name)) continue;
     if (name === 'pores' && !['shipped', 'hard'].includes(face)) continue;
@@ -86,7 +98,53 @@ for (const [face, given] of Object.entries(FACES)) {
       }, [view, side]);
       await page.waitForTimeout(300);
       const file = `${out}/${face}-${name}${side < 0 ? '-other' : ''}.png`;
-      await page.locator('#stage').screenshot({ path: file });
+      const t0 = Date.now();
+      await page.locator('#stage').screenshot({ path: file, timeout: 180000 }); // software drawing: long hair takes a while
+      if (Date.now() - t0 > 10000) console.log(`(${((Date.now() - t0) / 1000).toFixed(0)} s)`);
+      console.log('saved', file);
+    }
+  }
+}
+// ---- Character > Female (body-test.html?body=female): her own hair, the built styles hung on her, and Dress up. Her head is lower than his: the
+// close views look 7 cm lower. `look`: a Dress-up look (wardrobe.js); `woman`: the drawn woman's face as the photo face.
+const DRESS = { layer: 'jacket', layerColor: '#2f4f7a', hat: 'beanie', hatColor: '#c0392b', necklace: 'pearls', earrings: 'hoops', bottom: 'skirt', bottomColor: '#3b2a4a', legs: 'bare', shoeColor: '#8a1c2b', wrist: 'bangles' };
+const DRESS2 = { topColor: '#e8e1d0', topPattern: 'stripes', topColor2: '#1f3b73', bottomColor: '#24262b', shoeColor: '#f2f2f2', hat: 'cap', hatColor: '#18b59b', eyewear: 'round', eyeColor: '#1b1d22', wrist: 'watch', rings: 'band', print: 'HELLO' };
+const HER = {
+  'her-own': { views: ['front', 'three', 'side', 'back', 'body'] }, 'her-long': { style: 'long', views: ['front', 'three', 'side', 'back', 'body', 'body-back'] },
+  'her-longwavy': { style: 'longwavy', views: ['three', 'back', 'body'] }, 'her-bob': { style: 'bob', views: ['front', 'three', 'side', 'back'] },
+  'her-photo-long': { style: 'long', woman: true, views: ['front', 'three'] }, 'her-dress': { style: 'long', look: DRESS, views: ['body', 'body-three', 'body-back', 'three'] },
+  'her-dress2': { look: DRESS2, views: ['body', 'body-three', 'front', 'close-three'] }, 'her-hoodie': { look: { layer: 'hoodie', layerColor: '#4cc46a', bottom: 'longskirt', bottomColor: '#5a3825', neckwear: 'scarf' }, views: ['body', 'body-three'] },
+};
+const HER_VIEWS = { front: [0, 0.62], three: [40, 0.62], side: [90, 0.62], back: [150, 0.45], 'close-three': [35, 0.3], body: 'Front', 'body-three': 'Three-quarter', 'body-back': 'Back' };
+const herScenes = Object.keys(HER).filter((k) => herOnly !== 'none' && (!herOnly ? !only : herOnly.split(',').includes(k)));
+if (herScenes.length) {
+  await page.goto(`${base}/body-test.html?body=female`);
+  await page.waitForFunction(() => window.bodyTest, null, { timeout: 120000 });
+  await page.addStyleTag({ content: '#fps, aside { display: none !important; } body { grid-template-columns: 1fr !important; }' });
+  await page.evaluate(() => { window.bodyTest.pause(); window.bodyTest.avatar.setReducedMotion(true); window.dispatchEvent(new Event('resize')); });
+}
+for (const name of herScenes) {
+  const o = HER[name];
+  await page.evaluate((o) => {
+    const t = window.bodyTest;
+    document.getElementById('face').checked = !!o.woman; document.getElementById('woman').checked = !!o.woman; document.getElementById('hard').checked = false;
+    t.spec = { hair_style: o.style ?? 'ponytail', hair_color: '#2b211c' };
+    t.look();
+    t.rig.wear(o.look ?? {});
+  }, o);
+  for (const view of o.views) {
+    for (const side of view === 'side' ? [1, -1] : [1]) {
+      await page.evaluate(([v, s]) => {
+        const t = window.bodyTest, c = t.stage.camera, ctl = t.stage.controls;
+        if (Array.isArray(v)) { const [az, d] = v, a = az * s * Math.PI / 180; c.near = 0.01; c.updateProjectionMatrix(); ctl.target.set(0, 1.6, 0.08); c.position.set(d * Math.sin(a), 1.61, 0.08 + d * Math.cos(a)); ctl.update(); }
+        else t.setView(t.VIEWS[v]);
+        for (let i = 0; i < 6; i++) t.step(1 / 30);
+        t.draw();
+      }, [HER_VIEWS[view], side]);
+      await page.waitForTimeout(300);
+      const file = `${out}/${name}-${view}${side < 0 ? '-other' : ''}.png`, t0 = Date.now();
+      await page.locator('#stage').screenshot({ path: file, timeout: 180000 });
+      if (Date.now() - t0 > 10000) console.log(`(${((Date.now() - t0) / 1000).toFixed(0)} s)`);
       console.log('saved', file);
     }
   }

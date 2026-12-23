@@ -96,7 +96,7 @@ test('spec and photo calls are safe: height scales, odd landmarks keep the shipp
   r.setPhotoFace({ texture: new THREE.Texture(), landmarks: { ...lm, nose: undefined } });
   assert.ok(!r.hasPhoto);
   r.setPhotoFace(null);
-  assert.deepEqual(EDITABLE.male, ['skin_tone', 'colour_cast', 'hair_color', 'hair_style', 'facial_hair', 'height', 'face_ratio', 'jaw_width', 'chin', 'chin_shorten', 'eye_spacing', 'nose_width', 'mouth_width']);
+  assert.deepEqual(EDITABLE.male, ['figure', 'skin_tone', 'colour_cast', 'hair_color', 'hair_style', 'facial_hair', 'height', 'face_ratio', 'jaw_width', 'chin', 'chin_shorten', 'eye_spacing', 'nose_width', 'mouth_width']);
 });
 
 test('the head takes the proportions of the photo, within limits, and goes back when the photo is off', async () => {
@@ -164,4 +164,27 @@ test('eyes are looked up magnified: points near an eye move towards its centre, 
   assert.equal(mouthSpeech(0), 0);
   assert.equal(mouthSpeech(1), 1);
   assert.ok(mouthSpeech(0.2) > 0.3 && mouthSpeech(0.2) < 0.6, 'quiet speech still shows a gap');
+});
+
+test('a woman: her shape on the body with her arms and their bones, long hair on the body; back to a man is his shape exactly', async () => {
+  const r = await rig(), a = createAvatar(r), body = r.parts.body, p = body.geometry.attributes.position.array, shipped = p.slice();
+  const skinned = (i) => { r.root.updateMatrixWorld(true); return body.getVertexPosition(i, new THREE.Vector3()); };
+  let handVertex = 0; for (let i = 0; i < p.length / 3; i++) if (p[3 * i] > p[3 * handVertex]) handVertex = i; // the tip of the left hand
+  const hand = skinned(handVertex), wrist = at(r, 'wrist_l');
+  r.applySpec({ ...DEFAULT_SPEC, figure: 'female', hair_style: 'long' });
+  assert.ok(p.some((v, i) => Math.abs(v - shipped[i]) > 0.01), 'the body has her shape');
+  const handNow = skinned(handVertex), wristNow = at(r, 'wrist_l');
+  assert.ok(wristNow.x < wrist.x - 0.015 && Math.abs(wristNow.y - wrist.y) < 0.002, `the arm comes in with its bones (${wrist.x} -> ${wristNow.x})`);
+  assert.ok(Math.abs(handNow.x - hand.x - (wristNow.x - wrist.x)) < 0.002, 'and the hand with it: skin and bones agree');
+  const long = [];
+  r.root.traverse((o) => { if (o.isSkinnedMesh && o.name === 'hair-long-long') long.push(o); });
+  assert.equal(long.length, 1, 'long hair is bound to the body');
+  assert.ok(long[0].visible);
+  for (const g of ['wave', 'nod']) { a.play(g); run(a, 3); }
+  assert.ok(Number.isFinite(at(r, 'wrist_l').x));
+  r.applySpec({ ...DEFAULT_SPEC });
+  assert.deepEqual(Array.from(p), Array.from(shipped), "his body exactly as shipped");
+  const back = skinned(handVertex), wristBack = at(r, 'wrist_l');
+  assert.ok(back.clone().sub(wristBack).distanceTo(hand.clone().sub(wrist)) < 0.01, 'his hand sits on his wrist again'); // after the gestures the arm itself may stand a little elsewhere
+  assert.ok(!long[0].visible, 'her hair is not shown');
 });

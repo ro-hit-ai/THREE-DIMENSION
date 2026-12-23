@@ -105,6 +105,30 @@ export function measureHardLight(px, size, { right_eye: re, left_eye: le }) {
 }
 
 /**
+ * Light from one side: how much darker one half of the face is, -1..1 (negative: the left half of the photo, positive: the right half, 0: even light).
+ * Compares the same places left and right on forehead and cheeks, where no beard or brow is.
+ */
+export function measureSideLight(px, size, { right_eye: re, left_eye: le }) {
+  const ux = (le[0] - re[0]) * size, uy = (le[1] - re[1]) * size, cx = ((re[0] + le[0]) / 2) * size, cy = ((re[1] + le[1]) / 2) * size;
+  const light = (x, y) => {
+    const c0 = Math.round(cx + x * ux - y * uy), r0 = Math.round(cy + x * uy + y * ux); let s = 0;
+    for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) {
+      const c = c0 + i, r = r0 + j;
+      if (c < 0 || r < 0 || c >= size || r >= size) return null;
+      for (let k = 0; k < 3; k++) s += (px[4 * (r * size + c) + k] / 255) ** 2.2 / 75;
+    }
+    return s;
+  };
+  const logs = [[0.35, -0.6], [0.3, -0.7], [0.4, 0.35], [0.5, 0.4], [0.45, 0.5], [0.35, 0.45], [0.55, 0.5]].map(([x, y]) => {
+    const l = light(-x, y), r = light(x, y);
+    return l === null || r === null ? null : Math.log((l + 0.004) / (r + 0.004));
+  }).filter((v) => v !== null).sort((a, b) => a - b);
+  if (logs.length < 5) return 0;
+  const v = logs[logs.length >> 1];
+  return Math.sign(v) * Math.max(0, Math.min(1, (Math.abs(v) - 0.35) / 0.7)); // up to 1.4 times is any window; three times as dark is a lamp from the side
+}
+
+/**
  * Where the chin ends, in eye distances below the eyes: the first row below the mouth where the width of the face drops
  * to the neck (a face is a good deal wider than its neck). Not found (hidden by the beard's edge, a high collar): an average face.
  */
@@ -120,6 +144,30 @@ export function findChin(left, right) {
     if (y > 1.0 && a !== null && b !== null && (a + b) / 2 < widest * 0.78) return Math.max(1.35, Math.min(2.1, y));
   }
   return AVERAGE_CHIN;
+}
+
+const OVAL = [10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378, 400, 377, 152, 148, 176, 149, 150, 136, 172, 58, 132, 93, 234, 127, 162, 21, 54, 103, 67, 109]; // the edge of the face in the landmark model
+
+/**
+ * The measured outline, never narrower than the edge of the face that the landmark model found (faceMesh: 468 points in eye distances from the middle of the irises).
+ * The colours alone stop too early where the side of the face lies in shade or hair hangs over it, and what was left was drawn out into streaks at the temple.
+ */
+export function withFaceEdge(outline, faceMesh) {
+  if (!Array.isArray(faceMesh) || faceMesh.length < 468 || !OVAL.every((a) => Array.isArray(faceMesh[a]) && faceMesh[a].every(Number.isFinite))) return outline;
+  const edge = (dir) => {
+    const rows = [];
+    for (let y = -1; y <= 1.8; y += 0.05) {
+      let far = 0;
+      OVAL.forEach((a, i) => {
+        const p = faceMesh[a], q = faceMesh[OVAL[(i + 1) % OVAL.length]];
+        if ((p[1] - y) * (q[1] - y) <= 0 && p[1] !== q[1]) far = Math.max(far, dir * (p[0] + ((q[0] - p[0]) * (y - p[1])) / (q[1] - p[1])));
+      });
+      rows.push([y, Number.isFinite(far) ? far : 0]);
+    }
+    return table(rows);
+  };
+  const l = edge(-1), r = edge(1);
+  return { ...outline, left: (y) => Math.max(outline.left(y), l(y)), right: (y) => Math.max(outline.right(y), r(y)) };
 }
 
 export const AVERAGE_OUTLINE = { left: modelHalfWidth, right: modelHalfWidth, hairline: 1.05, chin: 1.75 };

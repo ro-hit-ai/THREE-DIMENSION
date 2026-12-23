@@ -374,6 +374,7 @@ def measure_jaw(window: np.ndarray, skin_lab: np.ndarray) -> tuple[float | None,
 
 
 FACIAL_HAIR_DARK = 0.40  # share of dark pixels in the area that makes it "hair"
+SHORT_BEARD_JAW, SHORT_BEARD_CHIN, SHORT_BEARD_ROUGH = 0.5, 0.3, 5.0  # shaded share of both jaw sides and of the chin, roughness of the chin (Lab L*); ten real photos: beards 0.56+/0.32+/5.4+, bare faces fail at least one
 
 
 def detect_facial_hair(window: np.ndarray, to_window, face: Face, skin_lab: np.ndarray) -> tuple[str, dict]:
@@ -391,12 +392,32 @@ def detect_facial_hair(window: np.ndarray, to_window, face: Face, skin_lab: np.n
         box = dark[max(0, r0):min(size, r1), max(0, c0):min(size, c1)]
         return float(box.mean()) if box.size else 0.0
 
+    def shaded(x0, x1, y0, y1):
+        """(share of the box that is clearly darker than the skin, how rough it is: hairs are, a shadow is smooth)"""
+        c = np.clip(np.round(size / 2 + np.array([x0, x1]) * WINDOW_PX_PER_EYE).astype(int), 0, size)
+        r = np.clip(np.round(WINDOW_EYES_DOWN * size + np.array([y0, y1]) * WINDOW_PX_PER_EYE).astype(int), 0, size)
+        box = lab[r[0]:r[1], c[0]:c[1], 0]
+        return (float((box < skin_lab[0] * 0.75).mean()), float((box - cv2.GaussianBlur(box, (0, 0), 3)).std())) if box.size else (0.0, 0.0)
+
     half = 0.35 * abs(ml[0] - mr[0])
     gap = max(mouth[1] - nose[1], 0.2)
     lip = share(mouth[0] - half, mouth[0] + half, nose[1] + 0.35 * gap, mouth[1] - 0.10 * gap)
     chin = share(mouth[0] - 0.32, mouth[0] + 0.32, mouth[1] + 0.28, mouth[1] + 0.62)
-    kind = "beard" if chin > FACIAL_HAIR_DARK else "moustache" if lip > FACIAL_HAIR_DARK else "none"
-    return kind, {"lip_dark": round(lip, 2), "chin_dark": round(chin, 2)}
+    # a short or fair beard is not that dark, but it is on both sides of the jaw and on the chin, and rough; the shade of a lamp is on one side
+    jaw = min(shaded(mouth[0] + a, mouth[0] + a + 0.25, mouth[1] + 0.05, mouth[1] + 0.35)[0] for a in (-0.75, 0.5))
+    chin_shade, chin_rough = shaded(mouth[0] - 0.32, mouth[0] + 0.32, mouth[1] + 0.28, mouth[1] + 0.62)
+    short_beard = jaw > SHORT_BEARD_JAW and chin_shade > SHORT_BEARD_CHIN and chin_rough > SHORT_BEARD_ROUGH
+    kind = "beard" if chin > FACIAL_HAIR_DARK or short_beard else "moustache" if lip > FACIAL_HAIR_DARK else "none"
+    info = {"lip_dark": round(lip, 2), "chin_dark": round(chin, 2)}
+    if kind == "beard":  # how thick it looks: skin showing between short hairs keeps the area light (0.2 a few days' growth .. 1 a full dark beard)
+        def level(x0, x1, y0, y1):
+            c = np.clip(np.round(size / 2 + np.array([x0, x1]) * WINDOW_PX_PER_EYE).astype(int), 0, size)
+            r = np.clip(np.round(WINDOW_EYES_DOWN * size + np.array([y0, y1]) * WINDOW_PX_PER_EYE).astype(int), 0, size)
+            box = lab[r[0]:r[1], c[0]:c[1], 0]
+            return float(np.median(box) / max(skin_lab[0], 1.0)) if box.size else 0.6
+        sides = max(level(mouth[0] + a, mouth[0] + a + 0.25, mouth[1] + 0.05, mouth[1] + 0.35) for a in (-0.75, 0.5))
+        info["beard_density"] = round(float(np.clip((0.95 - (sides + level(mouth[0] - 0.32, mouth[0] + 0.32, mouth[1] + 0.28, mouth[1] + 0.62)) / 2) / 0.6, 0.2, 1.0)), 2)
+    return kind, info
 
 
 def sample_skin(image: np.ndarray, face: Face) -> tuple[np.ndarray, list[np.ndarray], int]:

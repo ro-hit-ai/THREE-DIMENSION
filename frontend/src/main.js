@@ -1,3 +1,4 @@
+import { herStyleFromPhoto } from './avatar/herHair.js';
 import * as THREE from 'three';
 import { createStage } from './stage.js';
 import { createAvatar, createStyledAvatar } from './avatar/index.js';
@@ -15,7 +16,7 @@ import { initRecordPanel } from './record/panel.js';
 import { createFpsMeter, graphicsName } from './stats.js';
 import { buildFaceTexture, buildSpec, saveSpec } from './api.js';
 import { initHeadPanel } from './heads/panel.js';
-import { initDressUp, keepHair, keptHair } from './dressUp.js';
+import { initDressUp, keepFigure, keepHair, keptFigure, keptHair } from './dressUp.js';
 import { createParty } from './party.js';
 import { buildSplatHeadRig } from './heads/headRig.js';
 
@@ -34,6 +35,7 @@ let faceRatioRaw = null; // width / height of the face in the photo, from the la
 let faceMesh = null, outlineNow = null; // the 468 points of the face in 3D from the same landmark model (measurements.face_mesh), and the panel's line about the outline
 let faceOval = null; // the outline of the face from the optional landmark model (null: not available, the head keeps the landmark estimate)
 let glassesMeasured = null; // the frame of the glasses in the photo (measurements.glasses); null: none
+let beardMeasured = null; // how thick the beard in the photo is (measurements.beard_density)
 let lipsMeasured = null, earsMeasured = null; // where the lips meet and where the ears are in the photo (measurements.lips, .ears)
 let featuresMeasured = null, sideProfile = null; // nose, lips and chin in the front photo (measurements.features); the profile from the optional side photo
 let skinInPhoto = null; // the skin tone as the photo shows it, measured the same way as the avatar's tone (measurements.skin_in_photo)
@@ -57,7 +59,7 @@ function applyPhotoFace() {
   if (avatar.kind === 'mannequin') { editor.setSkinNote(false); return; }
   avatar.setPhotoHair(hairMeasured);
   avatar.applySpec(shown(editor.getSpec()));
-  avatar.setPhotoFace(photo.on && photo.texture ? { texture: photo.texture, landmarks: photo.landmarks, skinMedian: photo.skinMedian, fit: faceOval, faceMesh, features: featuresMeasured, profile: sideProfile, lips: lipsMeasured, ears: earsMeasured, glasses: glassesMeasured, cast: castGainsNow(), baseline: { mouth_width: measured?.mouth_width, facial_hair: measured?.facial_hair, face_ratio: faceRatioRaw }, match: editor.getMatch(), lighting: photoLighting, emissive: photoEmissive } : null);
+  avatar.setPhotoFace(photo.on && photo.texture ? { texture: photo.texture, landmarks: photo.landmarks, skinMedian: photo.skinMedian, fit: faceOval, faceMesh, features: featuresMeasured, profile: sideProfile, lips: lipsMeasured, ears: earsMeasured, glasses: glassesMeasured, cast: castGainsNow(), baseline: { mouth_width: measured?.mouth_width, facial_hair: measured?.facial_hair, beard_density: beardMeasured, face_ratio: faceRatioRaw }, match: editor.getMatch(), lighting: photoLighting, emissive: photoEmissive } : null);
   if (outlineNow) editor.setOutline(shapeStatus(outlineNow, avatar.faceShape?.() ?? null)); // the realistic body says whether the 3D face model shaped the head
 }
 function clearPhotoTexture() {
@@ -96,7 +98,6 @@ async function showKind(kind) {
   wanted = kind;
   editor.setKind(kind);
   swapStandardHair(kind);
-  dressing?.setAvailable(kind !== 'female');
   if (avatar.kind === kind && avatar.object3d.parent) { avatar.applySpec(shown(editor.getSpec())); return; }
   if (kind === 'mannequin') { useAvatar(createAvatar()); return; }
   if (kind === 'styled') { useAvatar(createStyledAvatar(editor.getSpec())); return; }
@@ -191,6 +192,7 @@ const editor = initSpecEditor(document.getElementById('spec-panel'), {
       editor.setSpec(spec);
       avatar.setPhotoCast(castGainsNow());
     }
+    keepFigure(localStorage, spec);
     avatar.applySpec(shown(spec));
   },
   getPhotoSkin: () => measured?.skin_tone ?? photo.skinMedian,
@@ -220,17 +222,19 @@ const editor = initSpecEditor(document.getElementById('spec-panel'), {
 function showPhotoSpec({ id, spec, notes = [], measurements = {} }) {
   if (id !== linkedAvatarId) sideProfile = null; // another person
   linkedAvatarId = id;
-  const s = normalizeSpec(spec);
+  const s = normalizeSpec({ ...spec, ...keptFigure(localStorage) }); // a man or a woman is the person's choice: a new photo or a reset keeps it
   measured = s;
   faceOval = measurements.face_oval ?? null;
   faceMesh = measurements.face_mesh ?? null;
   faceRatioRaw = measurements.face_ratio_raw ?? null; // how round the face is in the photo: sets how full the head is
+  beardMeasured = measurements.beard_density ?? null;
   lipsMeasured = measurements.lips ?? null;
   featuresMeasured = measurements.features ?? null;
   earsMeasured = measurements.ears ?? null;
   glassesMeasured = measurements.glasses ?? null;
   skinInPhoto = /^#[0-9a-f]{6}$/i.test(measurements.skin_in_photo ?? '') ? measurements.skin_in_photo : null;
   hairMeasured = measurements.hair?.kind === 'hair' ? measurements.hair : null;
+  editor.setHerStyle(herStyleFromPhoto(measurements.hair)); // what Character > Female starts with
   editor.setOutline(outlineNow = outlineStatus(measurements));
   cast = validGains(measurements.cast_gains) && /^#[0-9a-f]{6}$/i.test(measurements.skin_before_cast ?? '') ? { gains: measurements.cast_gains, skinBefore: measurements.skin_before_cast } : null;
   castShare = s.colour_cast;
@@ -257,14 +261,15 @@ initUploadPanel(document.getElementById('upload-panel'), {
     linkedAvatarId = null;
     clearPhotoTexture();
     measured = null;
-    faceOval = faceMesh = outlineNow = faceRatioRaw = lipsMeasured = earsMeasured = glassesMeasured = featuresMeasured = sideProfile = null;
+    faceOval = faceMesh = outlineNow = faceRatioRaw = beardMeasured = lipsMeasured = earsMeasured = glassesMeasured = featuresMeasured = sideProfile = null;
     hairMeasured = null;
+    editor.setHerStyle('ponytail');
     avatar.setPhotoHair(null);
     editor.setOutline(null);
     cast = null;
     editor.setCastAvailable(false);
     editor.setPhotoFace(false, false);
-    const plain = { ...standardSpec(wanted), ...keptHair(localStorage) };
+    const plain = { ...standardSpec(wanted), ...keptHair(localStorage), ...keptFigure(localStorage) };
     editor.setSpec(plain); // the spec went with the photo
     avatar.setPhotoFace(null);
     avatar.applySpec(plain);
@@ -275,7 +280,7 @@ initUploadPanel(document.getElementById('upload-panel'), {
   },
 });
 
-editor.setSpec({ ...editor.getSpec(), ...keptHair(localStorage) }); // a photo loaded later brings its own hair
+editor.setSpec({ ...editor.getSpec(), ...keptHair(localStorage), ...keptFigure(localStorage) }); // a photo loaded later brings its own hair
 showKind('male');
 
 // ---- photo-real 3D head from a video (heads/, docs/HEAD_3D.md) ----

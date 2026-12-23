@@ -1,12 +1,14 @@
 // Test page for the realistic male body (docs/MALE_BODY.md). It uses the same rig as the app, src/avatar/maleRig.js.
+// ?body=female: Character > Female instead (src/avatar/femaleRig.js).
 import * as THREE from 'three';
 import { createStage } from '../stage.js';
 import { createAvatar } from '../avatar/index.js';
 import { buildMaleRig, loadMaleBody } from '../avatar/maleRig.js';
+import { buildFemaleRig, loadFemaleBody } from '../avatar/femaleRig.js';
 import { DEFAULT_SPEC } from '../avatar/spec.js';
 import { createLipSync, pickBeatGesture } from '../speech/sync.js';
 import { createFpsMeter, graphicsName, modelReport } from '../stats.js';
-import { drawHardFace, drawTestFace, HARD_FACE_LANDMARKS, TEST_FACE_LANDMARKS } from './testFace.js';
+import { drawHardFace, drawTestFace, drawWomanFace, HARD_FACE_LANDMARKS, TEST_FACE_LANDMARKS, WOMAN_FACE_LANDMARKS } from './testFace.js';
 import { demoTrack } from './demoTrack.js';
 import { syntheticMesh } from '../avatar/faceModel.js';
 
@@ -28,8 +30,9 @@ function setView([az, face]) {
 
 async function start() {
   const t0 = performance.now();
-  const assets = await loadMaleBody();
-  const rig = buildMaleRig(assets, { renderer: stage.renderer, spec: { ...DEFAULT_SPEC, skin_tone: $('skin').value } });
+  const female = new URLSearchParams(location.search).get('body') === 'female';
+  const assets = await (female ? loadFemaleBody() : loadMaleBody());
+  const rig = (female ? buildFemaleRig : buildMaleRig)(assets, { renderer: stage.renderer, spec: { ...DEFAULT_SPEC, skin_tone: $('skin').value } });
   const report = modelReport(assets.model);
   const manual = { blink: 0, open: 0, widthFactor: 1 };
   const own = rig.setExpression;
@@ -52,13 +55,14 @@ async function start() {
   $('blink').oninput = () => { manual.blink = +$('blink').value; };
   $('open').oninput = () => { manual.open = +$('open').value; };
   const look = () => {
-    rig.applySpec({ ...DEFAULT_SPEC, skin_tone: $('reach').checked ? '#262322' : $('skin').value });
+    rig.applySpec({ ...DEFAULT_SPEC, ...(window.bodyTest?.spec ?? {}), skin_tone: $('reach').checked ? '#262322' : $('skin').value }); // bodyTest.spec: more of the spec, for the renders (tools/render-shots.mjs)
     if (!$('face').checked) { rig.setPhotoFace(null); return; }
-    const texture = new THREE.CanvasTexture($('hard').checked ? drawHardFace(1024, $('beard').checked ? { hairline: 0.08, beard: true } : {}) : drawTestFace(1024, { grid: $('grid').checked }));
+    const woman = $('woman').checked, hard = !woman && $('hard').checked;
+    const texture = new THREE.CanvasTexture(woman ? drawWomanFace(1024) : hard ? drawHardFace(1024, $('beard').checked ? { hairline: 0.08, beard: true } : {}) : drawTestFace(1024, { grid: $('grid').checked }));
     texture.colorSpace = THREE.SRGBColorSpace;
-    rig.setPhotoFace({ texture, landmarks: $('hard').checked ? HARD_FACE_LANDMARKS : TEST_FACE_LANDMARKS, skinMedian: $('hard').checked ? '#c98d66' : '#b97f5c', match: $('reach').checked ? 0 : 0.9, fit: window.bodyTest?.fit ?? null, faceMesh: window.bodyTest?.faceMesh ?? null, baseline: window.bodyTest?.baseline ?? null });
+    rig.setPhotoFace({ texture, landmarks: woman ? WOMAN_FACE_LANDMARKS : hard ? HARD_FACE_LANDMARKS : TEST_FACE_LANDMARKS, skinMedian: woman ? '#d9a27f' : hard ? '#c98d66' : '#b97f5c', match: $('reach').checked ? 0 : 0.9, fit: window.bodyTest?.fit ?? null, faceMesh: window.bodyTest?.faceMesh ?? null, baseline: window.bodyTest?.baseline ?? null });
   };
-  for (const id of ['skin', 'face', 'hard', 'beard', 'reach', 'grid']) $(id).oninput = look;
+  for (const id of ['skin', 'face', 'hard', 'beard', 'woman', 'reach', 'grid']) $(id).oninput = look;
 
   let talk = null, beats = 0;
   $('demo').onclick = () => { const track = demoTrack(), s = talk = { t: 0, end: track.duration }; s.sync = createLipSync(track, { time: () => s.t, playing: () => s.t < s.end }); };

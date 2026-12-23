@@ -3,18 +3,26 @@
 //
 //   const avatar = createAvatar(buildFemaleRig(await loadFemaleBody()));
 //
-// She has a file of her own because maleRig.js is measured on the man's head and body: hair styles and dress-up do not fit her yet
-// (docs/FEMALE_BODY.md). What can be changed: skin tone, hair colour, height and the face from a photo (femaleFace.js). A mask
-// (tools/make-female-mask.py) says where skin and hair are.
+// She has a file of her own because maleRig.js is measured on the man's head and body. What can be changed: skin tone, hair colour, height,
+// the face from a photo (femaleFace.js), long hair and a bob (hairStyles.js) and Dress up (outfit.js, cloth.js). Built hair and clothes are made
+// in the man's measures and hung on her bones as his (womanFit.js). A mask (tools/make-female-mask.py) says where skin and hair are.
 import * as THREE from 'three';
 import { createEyeTurner } from './eyeBones.js';
 import { lidFollow } from './eyes.js';
 import { createFemaleFace, loadFaceMap } from './femaleFace.js';
 import { loadFaceModel } from './faceModel.js';
 import { morphWeights } from './faceMorphs.js';
-import { FACE_MODEL_URL, SKIN_GLSL, THINK, mouthSpeech, mouthWidth } from './maleRig.js';
+import { FACE_MODEL_URL, SKIN_GLSL, THINK, mouthSpeech, mouthWidth, strandMaterial } from './maleRig.js';
 import { BIPED, createRetarget, proxyJoints } from './retarget.js';
-import { DEFAULT_SPEC, FEMALE_HAIR, normalizeSpec } from './spec.js';
+import { DEFAULT_SPEC, FEMALE_HAIR, FEMALE_HAIR_STYLES, normalizeSpec } from './spec.js';
+import { bodyDress } from './cloth.js';
+import { createOutfit, planShades, printTexture } from './outfit.js';
+import { DEFAULT_LOOK, WARDROBE, normalizeLook } from './wardrobe.js';
+import { buildGlasses, sideFinder } from './glasses.js';
+import { HEAD_TOP, buildHair, buildScalp, capGrow, fuzzOf, fuzzOnly, hairHigher, hairTint, scalpDarkness, skinAlong } from './hairStyles.js';
+import { buildFuzz } from './hairFuzz.js';
+import { HER_HAIR, buildHerHair } from './herHair.js';
+import { createWomanFit, manBone } from './womanFit.js';
 import { RELIEF_GLSL, reliefFragment, skinScatter } from './surface.js';
 
 export const MODEL_URL = '/models/female01/';
@@ -49,16 +57,19 @@ export async function loadFemaleBody(url = MODEL_URL, faceUrl = FACE_MODEL_URL) 
   return { model: gltf.scene, textures: { head, body, hair, mask }, faceModel, faceMap };
 }
 
-/** The body: skin moves to the wanted tone, clothes stay. The head is painted by femaleFace.js. */
-function bodyMaterial({ map, mask, tone }) {
+/** The body: skin moves to the wanted tone; her shirt, jeans and shoes take the colours of Dress up (cloth.js, bodyDress). The head is painted by femaleFace.js. */
+function bodyMaterial({ map, mask, tone, dress }) {
   const m = new THREE.MeshStandardMaterial({ name: 'body', map, roughness: 0.85 });
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { skinTone: tone, skinShipped: { value: vec(BODY_SKIN) }, skinMask: { value: mask } });
-    s.fragmentShader = `uniform vec3 skinTone, skinShipped; uniform sampler2D skinMask; float skinPart = 0.0;\n${SKIN_GLSL}\n${RELIEF_GLSL}\n${s.fragmentShader}`
+    Object.assign(s.uniforms, dress.uniforms, { skinTone: tone, skinShipped: { value: vec(BODY_SKIN) }, skinMask: { value: mask } });
+    s.vertexShader = dress.vertex(s.vertexShader);
+    s.fragmentShader = `uniform vec3 skinTone, skinShipped; uniform sampler2D skinMask; float skinPart = 0.0;\n${dress.head}\n${SKIN_GLSL}\n${RELIEF_GLSL}\n${s.fragmentShader}`
       .replace('#include <map_fragment>', `#include <map_fragment>
         skinPart = texture2D(skinMask, vMapUv).g;
-        diffuseColor.rgb = toTone(diffuseColor.rgb, skinTone, skinShipped, skinPart);`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, 0.55, skinPart);')
+        diffuseColor.rgb = toTone(diffuseColor.rgb, skinTone, skinShipped, skinPart);
+        diffuseColor.rgb = dress(diffuseColor.rgb, vMapUv, skinPart); skinPart = max(skinPart, legSkin);`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(mix(roughnessFactor, 0.3, clothShine), 0.55, skinPart);')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = 0.6 * clothShine;')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${reliefFragment({ map: 'map', uv: 'vMapUv', pores: 900, poreDepth: 0.00004, detailDepth: 0.0016 })}`)
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularColor *= mix(0.5, 0.7, skinPart);')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${skinScatter('skinPart')}`);
@@ -93,11 +104,127 @@ export function buildFemaleRig({ model, textures, faceModel = null, faceMap = nu
 
   const tone = { value: vec(spec.skin_tone) }, headHair = { value: new THREE.Vector3(1, 1, 1) }, looseHair = { value: new THREE.Vector3(1, 1, 1) };
   for (const m of [head, body, hair]) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; }
+  // ---- her body in the man's measures (womanFit.js): what is built for him is built there and hung on her bones ----
+  const fit = createWomanFit(model), part = fit.parts(body), place = fit.inMan(body);
+  body.geometry.setAttribute('clothAt', new THREE.BufferAttribute(place, 3)); // where the cloth patterns are drawn (cloth.js)
+  body.geometry.setAttribute('clothPart', new THREE.BufferAttribute(Float32Array.from(part), 1));
+  const dress = bodyDress({ woman: true });
   if (textures) {
-    body.material = bodyMaterial({ map: textures.body, mask: textures.mask, tone });
+    body.material = bodyMaterial({ map: textures.body, mask: textures.mask, tone, dress });
     hair.material = hairMaterial(textures.hair, looseHair);
   }
   const face = createFemaleFace({ head, hair, model, textures, renderer, faceModel, faceMap, shipped: HEAD_SKIN, hairGain: headHair, roughness: 0.6 }), { eyes } = face;
+
+  // ---- hair: her own (tied back), or long hair or a bob built in code (hairStyles.js, in the man's measures) ----
+  const ownTail = herTail(head), headIndex = { all: head.geometry.index, bare: dropTriangles(head.geometry.index, (i) => ownTail[i]) }; // under built hair her own ponytail goes
+  const lashesOnly = hair.geometry.attributes.uv ? dropTriangles(hair.geometry.index, (i) => !isLash(hair.geometry.attributes.uv, i)) : hair.geometry.index, looseIndex = hair.geometry.index;
+  const headPlace = fit.inMan(head), headBone = model.getObjectByName('Bip01_Head'), onHead = fit.jointTo('Bip01_Head'), manSkeleton = fit.skeleton(body.skeleton);
+  const under = underHair(head, headPlace, ownTail, fit.toHer('Bip01_Head', head.skeleton)); // her tied-back hair stands off her scalp: under built hair it lies down
+  // her head in his measures, for the short hair on the scalp (hairFuzz.js): his hairline, her skin
+  const scalp = new THREE.BufferGeometry();
+  scalp.setAttribute('position', new THREE.BufferAttribute(headPlace, 3)); scalp.setAttribute('normal', new THREE.BufferAttribute(fit.normalsInMan(head), 3));
+  for (const n of ['skinIndex', 'skinWeight']) scalp.setAttribute(n, head.geometry.attributes[n]);
+  scalp.setIndex(headIndex.bare); scalp.morphAttributes = head.geometry.morphAttributes; scalp.morphTargetsRelative = head.geometry.morphTargetsRelative;
+  const scalpHead = { geometry: scalp, skeleton: fit.skeleton(head.skeleton), bindMatrix: head.bindMatrix, morphTargetDictionary: head.morphTargetDictionary, morphTargetInfluences: head.morphTargetInfluences };
+  const hairBones = ['Bip01_Head', 'Bip01_Spine2'].map((n) => body.skeleton.bones.findIndex((b) => b.name === n));
+  const hairDye = { hairFx: { value: 0 }, hairFxColor: { value: new THREE.Color() }, hatPlane: { value: new THREE.Vector4(0, 0, 0, 9) }, hatPress: { value: 0 } };
+  const made = {};
+  let style = 'ponytail', hairHex = spec.hair_color;
+  function built(name) {
+    if (made[name]) return made[name];
+    const h = name in HER_HAIR ? buildHerHair(name) : buildHair(name, { figure: 'her' }), cap = buildScalp(capGrow(name), hairHigher(name), name), g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(h.positions, 3));
+    const grey = new Float32Array(h.shade.length * 3);
+    h.shade.forEach((v, i) => grey.fill(v, i * 3, i * 3 + 3));
+    g.setAttribute('color', new THREE.BufferAttribute(grey, 3));
+    g.setIndex(new THREE.BufferAttribute(h.indices, 1));
+    for (const [n, a, k] of [['normal', h.normals, 3], ['along', h.along, 3], ['card', h.card, 3], ['silver', h.silver, 1], ['hairs', h.hairs, 1]]) g.setAttribute(n, new THREE.BufferAttribute(a, k));
+    const cg = new THREE.BufferGeometry();
+    cg.setAttribute('position', new THREE.BufferAttribute(cap.positions, 3)); cg.setIndex(new THREE.BufferAttribute(cap.indices, 1)); cg.computeVertexNormals();
+    const strands = strandMaterial(hairDye), scalp = new THREE.MeshStandardMaterial({ roughness: 0.8, side: THREE.DoubleSide }), group = new THREE.Group();
+    group.name = `hair-${name}`; group.matrixAutoUpdate = false; group.matrix.copy(onHead);
+    const capMesh = new THREE.Mesh(cg, scalp);
+    let strandMesh;
+    if (h.head && hairBones.every((i) => i >= 0)) { // long hair: with her head above the jaw and her chest below it
+      const n = h.head.length, index = new Uint16Array(4 * n), weight = new Float32Array(4 * n);
+      for (let i = 0; i < n; i++) { index[4 * i] = hairBones[0]; index[4 * i + 1] = hairBones[1]; weight[4 * i] = h.head[i]; weight[4 * i + 1] = 1 - h.head[i]; }
+      g.setAttribute('skinIndex', new THREE.BufferAttribute(index, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(weight, 4));
+      strandMesh = new THREE.SkinnedMesh(g, strands); strandMesh.bind(manSkeleton, body.bindMatrix); strandMesh.name = `hair-${name}-long`;
+      body.parent.add(strandMesh);
+    } else { strandMesh = new THREE.Mesh(g, strands); group.add(strandMesh); }
+    for (const m of [capMesh, strandMesh]) { m.castShadow = true; m.frustumCulled = false; }
+    group.add(capMesh); headBone.add(group);
+    let fuzz = null;
+    if (fuzzOf(name) && textures) { fuzz = buildFuzz(scalpHead, name); head.parent.add(fuzz); capMesh.visible = false; } // short hair on her scalp in place of the cap, as on the man
+    return (made[name] = { group, strands, scalp, strandMesh, fuzz, only: fuzzOnly(name) });
+  }
+  function showHair(name) {
+    style = FEMALE_HAIR_STYLES.includes(name) && name !== 'ponytail' ? name : 'ponytail';
+    const own = style === 'ponytail';
+    head.geometry.setIndex(own ? headIndex.all : headIndex.bare);
+    hair.geometry.setIndex(own ? looseIndex : lashesOnly);
+    if (under !== null) head.morphTargetInfluences[under] = own ? 0 : 1;
+    for (const [n, m] of Object.entries(made)) { const on = n === style; m.group.visible = on; m.strandMesh.visible = on && !m.only; if (m.fuzz) m.fuzz.visible = on; }
+    if (own) return;
+    const m = built(style), target = new THREE.Color(hairHex);
+    m.group.visible = true; m.strandMesh.visible = !m.only;
+    if (m.fuzz) { m.fuzz.visible = true; m.fuzz.material.color.copy(target).multiplyScalar(1.4); }
+    m.strands.color.copy(target).multiplyScalar(hairTint(style));
+    m.scalp.color.copy(target).multiplyScalar(scalpDarkness(style) * hairTint(style));
+  }
+
+  // ---- Dress up (outfit.js): built in the man's measures, measured on her body and head moved into them ----
+  const solid = new THREE.BufferGeometry(), both = new Float32Array(place.length + headPlace.length);
+  both.set(place); both.set(headPlace, place.length);
+  const bare = headIndex.bare.array, rays = new Uint32Array(body.geometry.index.count + bare.length);
+  rays.set(body.geometry.index.array); for (let i = 0; i < bare.length; i++) rays[body.geometry.index.count + i] = bare[i] + body.geometry.attributes.position.count;
+  solid.setAttribute('position', new THREE.BufferAttribute(both, 3)); solid.setIndex(new THREE.BufferAttribute(rays, 1));
+  const outfit = createOutfit({ body, head, bones: follow.bones, model, fit: { place, part, solid, skeleton: manSkeleton, jointTo: fit.jointTo, boneAt: (n) => fit.boneAt(n) } });
+  head.userData.shippedPosition = headPlace;
+  let worn = { ...DEFAULT_LOOK }, printed = null, glasses = null;
+  /** How far the hair stands off the skull, for hats: { top, wide } in metres (as on the man). */
+  function hairSize() {
+    if (style === 'ponytail') return { top: 0.006, wide: 0.006 }; // her own hair lies close: the tail is behind, under the brim
+    const p = built(style).strandMesh.geometry.attributes.position.array, high = [], wide = [];
+    for (let i = 0; i < p.length; i += 3 * 37) { if (Math.hypot(p[i], p[i + 2] - 0.025) < 0.05) high.push(p[i + 1]); if (Math.abs(p[i + 1] - 1.768) < 0.012 && Math.abs(p[i + 2] - 0.025) < 0.05) wide.push(Math.abs(p[i])); }
+    const at = (a, q, none) => (a.length ? a.sort((x, y) => x - y)[Math.floor(q * (a.length - 1))] : none);
+    return { top: Math.max(0, at(high, 0.97, 1.811) - 1.811), wide: Math.max(0, at(wide, 0.95, 0.067) - 0.067) };
+  }
+  const eyeDrop = fit.boneAt('Bip01_LEye') && herEyeInMan(fit, model) - fit.boneAt('Bip01_LEye').y; // her eyes sit a little lower on the head than his: glasses follow them
+  function wearGlasses() {
+    if (glasses) { glasses.removeFromParent(); for (const m of glasses.children) { m.geometry.dispose(); m.material.dispose(); } glasses = null; }
+    const plan = ['photo', 'none'].includes(worn.eyewear) ? null : planShades(worn.eyewear, worn.eyeColor);
+    if (!plan) return;
+    const at = Float32Array.from(headPlace), sideAt = sideFinder(at, (y, z) => (z < 0.034 ? (y > 1.695 ? 0.084 : 0.0765) : Infinity));
+    let noseZ = 0.13;
+    for (let i = 0; i < at.length; i += 3) if (Math.abs(at[i]) < 0.005 && Math.abs(at[i + 1] - plan.bridge.y - eyeDrop) < 0.005) noseZ = Math.max(noseZ, at[i + 2]);
+    const made = buildGlasses(plan, { sideAt, noseZ: Math.min(noseZ, 0.148), ear: { y: 1.689, z: 0.012 } });
+    const mesh = ({ position, index }, material) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3)); g.setIndex(index); g.computeVertexNormals(); const m = new THREE.Mesh(g, material); m.frustumCulled = false; return m; };
+    const frame = mesh(made.frame, new THREE.MeshStandardMaterial({ color: plan.color, roughness: 0.38 }));
+    frame.castShadow = frame.receiveShadow = true;
+    const lenses = mesh(made.lenses, new THREE.MeshStandardMaterial({ color: plan.lens?.color ?? '#dfe8ee', roughness: 0.08, transparent: true, opacity: plan.lens?.opacity ?? 0.07, depthWrite: false, side: THREE.DoubleSide }));
+    glasses = new THREE.Group(); glasses.name = 'glasses'; glasses.matrixAutoUpdate = false;
+    glasses.matrix.copy(onHead).multiply(new THREE.Matrix4().makeTranslation(0, eyeDrop, 0));
+    glasses.add(frame, lenses); headBone.add(glasses);
+  }
+  function dressUp() {
+    const u = dress.uniforms, kinds = WARDROBE.pattern.map(([v]) => v);
+    u.dressOn.value.set(worn.topColor || worn.topPattern !== 'plain' ? 1 : 0, worn.bottomColor || worn.bottomPattern !== 'plain' ? 1 : 0, worn.shoeColor ? 1 : 0);
+    u.topA.value.set(worn.topColor ?? '#c4687e'); u.topB.value.set(worn.topColor2); u.legA.value.set(worn.bottomColor ?? '#3a5174'); u.legB.value.set(worn.bottomColor2);
+    u.legStyle.value = worn.bottom === 'trousers' ? 0 : { trousers: 0, bare: 1, leggings: 2 }[worn.legs];
+    u.legC.value.set(worn.legs === 'leggings' ? worn.legColor : worn.bottomColor ?? '#34405a').multiplyScalar(worn.legs === 'leggings' ? 1 : 0.35); if (worn.shoeColor) u.shoeA.value.set(worn.shoeColor);
+    u.topKind.value = kinds.indexOf(worn.topPattern); u.legKind.value = kinds.indexOf(worn.bottomPattern);
+    hairDye.hairFx.value = WARDROBE.hairFx.findIndex(([v]) => v === worn.hairFx); hairDye.hairFxColor.value.set(worn.hairFxColor);
+    const c = new THREE.Color(worn.layer === 'hoodie' || worn.layer === 'kurta' || worn.layer === 'sherwani' ? worn.layerColor : worn.topColor ?? '#c4687e'), ink = 0.3 * c.r + 0.59 * c.g + 0.11 * c.b > 0.3 ? '#1b1d24' : '#ffffff';
+    if (printed?.text !== worn.print || printed?.ink !== ink) { printed?.map?.dispose(); printed = { text: worn.print, ink, map: printTexture(worn.print, ink) }; }
+    const { hatPlane, grow } = outfit.wear(worn, { at: headPlace, hair: hairSize(), print: printed.map });
+    hairDye.hatPlane.value.copy(hatPlane); hairDye.hatPress.value = hatPlane.w < 9 && style !== 'ponytail' ? grow : 0;
+    u.printMap.value = printed.map; u.printOn.value = printed.map ? 1 : 0;
+    // a hat that covers the head hides her own tied-back hair on top; the tail stays
+    wearGlasses();
+  }
+  /** @param next a look from wardrobe.js; missing values are the default ones */
+  function wear(next) { worn = normalizeLook(next); dressUp(); }
 
   function applySpec(input) {
     const s = normalizeSpec(input);
@@ -106,6 +233,10 @@ export function buildFemaleRig({ model, textures, faceModel = null, faceMap = nu
     looseHair.value.copy(hairGain(s.hair_color, LOOSE_HAIR));
     root.scale.setScalar(s.height);
     face.setLook(tone.value, s.skin_tone);
+    const before = style;
+    hairHex = s.hair_color;
+    showHair(s.hair_style);
+    if (style !== before) dressUp(); // a hat sits on the new hair
   }
 
   const shapes = [head, hair].filter((m) => m.morphTargetDictionary);
@@ -125,6 +256,55 @@ export function buildFemaleRig({ model, textures, faceModel = null, faceMap = nu
   }
   applySpec(spec);
 
-  return { root, joints, rest, kind: 'female', poses: THINK, faceHeight: FACE_HEIGHT, applySpec, setExpression, bones: follow.bones, parts: { head, body, hair }, colours: { tone, headHair, looseHair },
+  return { root, joints, rest, kind: 'female', poses: THINK, faceHeight: FACE_HEIGHT, applySpec, setExpression, wear, bones: follow.bones, parts: { head, body, hair }, colours: { tone, headHair, looseHair },
+    get hairStyle() { return style; }, outfit,
     setPhotoFace: face.setPhoto, setPhotoMatch: face.setMatch, setPhotoCast: face.setCast, faceShape: face.faceShape, get hasPhoto() { return !!face.photo; } };
+}
+
+const UNDER_HAIR = 'underHair';
+/**
+ * A shape of her head (a morph target) that lays her tied-back hair down on the man's skull: where her scalp, moved into his measures, stands off
+ * his skin (her hair gathered at the back, up to 2 cm), it is brought onto it. @returns the shape's place among the head's shapes, or null
+ */
+function underHair(head, place, tail, toHer) {
+  const geo = head.geometry, n = geo.attributes.position.count, delta = new Float32Array(3 * n), m = new THREE.Matrix3().setFromMatrix4(toHer), d = new THREE.Vector3();
+  const { c, r } = HEAD_TOP;
+  let moved = 0;
+  for (let i = 0; i < n; i++) {
+    const x = place[3 * i], y = place[3 * i + 1], z = place[3 * i + 2];
+    if (tail[i] || y < 1.6 || (z > 0.06 && y < 1.74)) continue; // the face and her ponytail (hidden) stay
+    const q = [x / r[0], (y - c[1]) / r[1], (z - c[2]) / r[2]], len = Math.hypot(...q), skin = skinAlong(q.map((v) => v / len));
+    if (len <= skin) continue;
+    const k = skin / len - 1; // in his measures: onto his skin, towards the middle
+    d.set(x * k, (y - c[1]) * k, (z - c[2]) * k).applyMatrix3(m).toArray(delta, 3 * i); moved++;
+  }
+  if (!moved) return null;
+  geo.morphAttributes.position ??= []; head.morphTargetDictionary ??= {}; head.morphTargetInfluences ??= [];
+  if (!geo.morphAttributes.position.length) geo.morphTargetsRelative = true;
+  if (!geo.morphTargetsRelative) return null; // (the shipped head's shapes are offsets: always so)
+  geo.morphAttributes.position.push(new THREE.Float32BufferAttribute(delta, 3));
+  if (geo.morphAttributes.normal) geo.morphAttributes.normal.push(new THREE.Float32BufferAttribute(new Float32Array(3 * n), 3));
+  head.morphTargetDictionary[UNDER_HAIR] = head.morphTargetInfluences.length;
+  head.morphTargetInfluences.push(0);
+  return head.morphTargetDictionary[UNDER_HAIR];
+}
+
+/** Her own ponytail: two pieces of the head mesh behind it, in a corner of the head picture (they show nothing else). */
+export function herTail(head) {
+  const { uv, position } = head.geometry.attributes, out = new Uint8Array(position.count);
+  if (uv) for (let i = 0; i < position.count; i++) out[i] = uv.getX(i) > 0.5 && uv.getY(i) < 0.4 && position.getZ(i) < -0.14 ? 1 : 0;
+  return out;
+}
+const isLash = (uv, i) => uv.getX(i) > 0.74 && uv.getY(i) < 0.15; // the lashes' corner of the hair picture (hairMaterial)
+/** The triangles of an index, without those whose three corners all pass `gone`. */
+function dropTriangles(index, gone) {
+  const a = index.array, kept = [];
+  for (let t = 0; t < a.length; t += 3) if (!(gone(a[t]) && gone(a[t + 1]) && gone(a[t + 2]))) kept.push(a[t], a[t + 1], a[t + 2]);
+  return new THREE.BufferAttribute(a instanceof Uint32Array || a.length > 65535 ? Uint32Array.from(kept) : Uint16Array.from(kept), 1);
+}
+/** Her left eye's height once her head is moved into the man's measures. */
+function herEyeInMan(fit, model) {
+  const eye = model.getObjectByName('Bip01_LEye'), head = model.getObjectByName('Bip01_Head'), inModel = (o) => new THREE.Matrix4().copy(model.matrixWorld).invert().multiply(o.matrixWorld);
+  const m = manBone('Bip01_Head').multiply(inModel(head).invert()).multiply(inModel(eye));
+  return new THREE.Vector3().setFromMatrixPosition(m).y;
 }

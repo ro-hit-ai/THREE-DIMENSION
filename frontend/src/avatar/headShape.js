@@ -1,7 +1,8 @@
-// Head-shape morph targets for the realistic head: face width, jaw, chin, eye spacing, mouth width, nose width.
+// Head-shape morph targets for the realistic head: face width, jaw, chin, eye spacing, mouth width, nose width, and a woman's neck and brow.
 // Each is a relative morph target (what a vertex moves by at weight 1), so it adds to the photo fit and to lip sync.
 // Pure maths on position arrays; addShapeMorphs puts them on a three.js mesh. Coordinates are the model's (metres, y up, face towards +z).
 import { SHAPE_REACH } from './spec.js';
+import { femaleHeadOffset } from './female.js';
 
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const blob = (dx, dy, rx, ry) => Math.exp(-((dx / rx) ** 2 + (dy / ry) ** 2));
@@ -30,6 +31,8 @@ const SHAPES = {
   // the chin); a fuller face is not wider at the bone but carries more over it. Cheeks and jaw come outwards and forwards, the hollow under
   // the chin fills; eyes, nose, lips and the back of the head stay. Weight 1 = up to FULL_REACH (metres).
   shape_full: (x, y, z) => fullOffset(x, y, z),
+  // a woman (female.js): a slimmer neck without an Adam's apple and a softer brow ridge; 0 or 1
+  shape_female: (x, y, z) => femaleHeadOffset(x, y, z),
 };
 export const FULL_REACH = 0.009;
 /** Where fullness moves a vertex at weight 1 (metres), outwards from the middle of the head and a little down under the chin. */

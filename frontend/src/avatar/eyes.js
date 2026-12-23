@@ -98,17 +98,18 @@ export const EYE_GLSL = /* glsl */`
   // eye distances, r: its length as a share of the iris radius. Brightness here is linear light (a white is about 0.4, a brown iris 0.02).
   vec3 eyeNoGlint(sampler2D t, vec2 centre, vec3 c, vec2 q, float r, float unit, vec2 dx, vec2 dy) {
     if (r > 1.0) return c;
-    vec3 k[7]; float darkest = 1.0;
+    vec3 k[7]; float usual = 0.0;
     for (int i = 0; i < 7; i++) {
       float a = 0.17 + float(i) * 0.467; // 10 to 170 degrees
       vec2 p = centre + unit * max(length(q), 0.3 * length(q) / max(r, 1e-4)) * vec2(cos(a), sin(a));
       k[i] = textureGrad(t, vec2(p.x, 1.0 - p.y), dx, dy).rgb;
-      darkest = min(darkest, eyeLum(k[i]));
     }
+    // the middle one of the seven: lamps cover fewer than half of them, and the darkest (a lash, the edge) made pale eyes dark
+    for (int i = 0; i < 7; i++) { int less = 0; for (int j = 0; j < 7; j++) if (eyeLum(k[j]) < eyeLum(k[i]) || (j < i && eyeLum(k[j]) == eyeLum(k[i]))) less++; if (less == 3) usual = eyeLum(k[i]); }
     vec3 sum = vec3(0.0); float w = 0.0;
-    for (int i = 0; i < 7; i++) { float wi = 1.0 - smoothstep(darkest * 1.5, darkest * 3.0 + 0.03, eyeLum(k[i])) + 0.001; sum += k[i] * wi; w += wi; }
+    for (int i = 0; i < 7; i++) { float wi = 1.0 - smoothstep(usual * 1.3, usual * 2.2 + 0.03, eyeLum(k[i])) + 0.001; sum += k[i] * wi; w += wi; }
     vec3 plain = sum / w;
-    plain *= mix(1.1, 0.5, smoothstep(-0.1, 0.45, -q.y / max(length(q), 1e-4) * r)) * mix(0.35, 1.0, smoothstep(0.22, 0.42, r)); // the upper half lies in the shade of the lid; the pupil is black
+    plain *= mix(1.1, 0.7, smoothstep(-0.1, 0.45, -q.y / max(length(q), 1e-4) * r)) * mix(0.35, 1.0, smoothstep(0.22, 0.42, r)); // the upper half lies in the shade of the lid; the pupil is black
     // whatever is brighter is brought down to exactly this brightness: no step, so no outline where the highlight was
     float over = eyeLum(c) / max(eyeLum(plain), 1e-4);
     vec3 calm = mix(c / max(over, 1.0), plain, smoothstep(1.0, 1.6, over));

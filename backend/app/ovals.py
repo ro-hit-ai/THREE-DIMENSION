@@ -28,7 +28,7 @@ MAX_SPREAD = 0.06  # the outline of the same face at two sizes may differ by thi
 MAX_OFF_CENTRE = 0.15  # head turned: the middle of the face's outline is this far (as a share of its half width) from the eye midpoint
 MESH_POINTS = 468  # the face points in 3D (without the irises); must match tools/oval_worker.py and frontend/src/avatar/faceModel.js
 MAX_MESH_SPREAD = 0.04  # the 3D points of the same face at two sizes may differ by this much (median, eye distances) at most
-MAX_MESH_TURN = 0.25  # head turned: the nose tip is this far (as a share of the half width at the cheekbones) from the middle of the face
+MAX_MESH_TURN = 0.46  # head turned: the nose tip is this far (as a share of the half width at the cheekbones) from the middle of the face
 
 
 @dataclass

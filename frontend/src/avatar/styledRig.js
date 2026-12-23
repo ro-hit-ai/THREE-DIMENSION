@@ -253,7 +253,7 @@ export function buildStyledRig(initialSpec = DEFAULT_SPEC) {
       return;
     }
     hairGroup.add(cap(1.07, TILT, Math.PI / 2));
-    if (style === 'long') {
+    if (style === 'long' || style === 'longwavy') { // the stylised body has one long shape for both
       const geo = new THREE.CylinderGeometry(1, 1, 0.32, 28, 1, true, Math.PI / 2, Math.PI);
       const curtain = shadowed(new THREE.Mesh(geo, m.hair));
       curtain.scale.set(a * 1.08, 1, bz * 1.08);

@@ -13,9 +13,10 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from .analysis import Analysis
 from .ovals import FaceOval
 
-HAIR_STYLES = ("short", "buzz", "long", "bun", "bald", "wavy", "quiff", "swept", "cropped", "afro", "curly", "spiky", "mohawk", "bob", "ponytail", "topknot", "photo")  # photo: built from measurements["hair"] (hair.py)
-HairStyle = Literal["short", "buzz", "long", "bun", "bald", "wavy", "quiff", "swept", "cropped", "afro", "curly", "spiky", "mohawk", "bob", "ponytail", "topknot", "photo"]
+HAIR_STYLES = ("short", "buzz", "long", "bun", "bald", "wavy", "quiff", "swept", "cropped", "afro", "curly", "spiky", "mohawk", "bob", "ponytail", "topknot", "longwavy", "photo")  # photo: built from measurements["hair"] (hair.py)
+HairStyle = Literal["short", "buzz", "long", "bun", "bald", "wavy", "quiff", "swept", "cropped", "afro", "curly", "spiky", "mohawk", "bob", "ponytail", "topknot", "longwavy", "photo"]
 FacialHair = Literal["none", "stubble", "moustache", "beard"]
+Figure = Literal["male", "female"]  # the realistic body's shape; chosen by the user, never read from the photo
 
 _HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 
@@ -48,6 +49,7 @@ class AvatarSpec(BaseModel):
     chin_shorten: Annotated[float, Field(ge=RANGES["chin_shorten"][0], le=RANGES["chin_shorten"][1])] = 0.1
     colour_cast: Annotated[float, Field(ge=RANGES["colour_cast"][0], le=RANGES["colour_cast"][1])] = 0.5
     facial_hair: FacialHair = "none"
+    figure: Figure = "male"
     build: Annotated[float, Field(ge=RANGES["build"][0], le=RANGES["build"][1])] = 1.0
     height: Annotated[float, Field(ge=RANGES["height"][0], le=RANGES["height"][1])] = 1.0
     shirt_color: str = "#3b6ea5"

@@ -11,7 +11,7 @@ BACKEND_ROOT = REPO_ROOT / "backend"
 
 # The API contract the page depends on (spec fields, response fields). Bump it here AND in frontend/src/apiSchema.js whenever one changes, so a backend
 # that was started before the change is noticed (it reports an older number, or none) instead of failing in odd ways. Not a setting: it describes the code.
-API_SCHEMA = 11  # 11: /api/talking (the talking photo); 10: side photo, and the measurements carry features; 9: speech carries mouth_open and mouth_width; 8: the measurements carry glasses; 7: measurements.hair carries comb and contrast; 6: the measurements carry lips and ears; 5: hair style 'photo', built from measurements.hair; 4: the spec has hair style 'cropped'; 3: the spec has hair style 'swept' and facial hair 'stubble'; 2: measurements may carry face_oval (the outline of the face from the optional landmark model)
+API_SCHEMA = 12  # 12: the spec has figure (male / female) and hair 'longwavy'; 11: /api/talking (the talking photo); 10: side photo, and the measurements carry features; 9: speech carries mouth_open and mouth_width; 8: the measurements carry glasses; 7: measurements.hair carries comb and contrast; 6: the measurements carry lips and ears; 5: hair style 'photo', built from measurements.hair; 4: the spec has hair style 'cropped'; 3: the spec has hair style 'swept' and facial hair 'stubble'; 2: measurements may carry face_oval (the outline of the face from the optional landmark model)
 
 
 class Settings(BaseSettings):
@@ -63,7 +63,7 @@ class Settings(BaseSettings):
     # --- photo checks ---
     min_face_width_px: int = 120  # narrower than this: rejected ("too small")
     soft_face_width_px: int = 240  # narrower than this: accepted with a warning ("texture will be soft")
-    min_sharpness: float = 40.0  # variance of Laplacian on the face, measured at a normalised size
+    min_sharpness: float = 12.0  # below this the face is refused, between this and warn_soft_detail there is a warning (a soft photo at 16 was still measured well); variance of Laplacian on the face, measured at a normalised size
     warn_soft_detail: float = 120.0  # warning (never a rejection): fine detail of the middle of the face (same scale as min_sharpness) below this. Reference: a hazy real photo 83, a sharp one 182
     min_brightness: float = 50.0  # mean gray level 0..255 over the face
     max_brightness: float = 215.0
