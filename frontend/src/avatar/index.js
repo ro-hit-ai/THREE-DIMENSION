@@ -7,12 +7,12 @@
 //   avatar.play('wave')                    // Promise, resolves when the avatar is back at idle
 //   avatar.setReducedMotion(true)          // honour prefers-reduced-motion
 //   avatar.update(dtSeconds)               // call every frame
+//   avatar.setLookAt({yaw, pitch, eyes?} | null)  // turn the head (with neck and spine) by these radians, eased, and the eyes [yaw, pitch] further: to look at someone (conversation/)
 //   avatar.applySpec(spec)                 // styled rigs only: live-update colours and proportions
 //   avatar.setPhotoFace({texture, landmarks} | null)  // styled rigs only: project the photo face
 //   avatar.faceShape()                     // realistic body: { used, reason } of the 3D face model fitted to the photo, or null
 //   avatar.setSpeaking(on)                 // talking: small head movement (eased in/out)
 //   avatar.setMouth({open, widthFactor, shape})  // 0..1 mouth opening from the audio; the face follows (styled rigs)
-//   avatar.setLookAt({yaw, pitch, eyes?} | null)  // turn the head (with neck and spine) by these radians, eased, and the eyes [yaw, pitch] further: to look at someone (conversation/)
 //   avatar.play(name, {strength, quiet})   // talking beats: 'beat_r' | 'beat_l' | 'beat_both'; quiet = never interrupt
 //   avatar.setPhotoMatch(0..1)             // styled rigs: how far the photo's skin colour is moved to the body skin tone
 //   avatar.wear(look)                      // realistic body: clothes, hats, jewellery, dyed hair (wardrobe.js); avatar.canWear says whether it can
@@ -36,12 +36,12 @@ const GLANCE_BLINK = 0.4; // share of glances away that come with a blink
 export function createAvatar(rig = buildRig()) {
   const { root, joints, rest } = rig;
   const ctx = { reduced: false };
+  const lookAt = { want: [0, 0], now: [0, 0], eyes: [0, 0] }; // setLookAt: yaw and pitch the head is turned to, on top of everything else; eyes: how much further the eyes look
   let time = 0;
   let layers = [];
 
   const talk = { target: 0, k: 0, mouth: { open: 0, widthFactor: 1, shape: 0 } };
   const blinker = createBlinker(), gaze = createGaze();
-  const look = { want: [0, 0], now: [0, 0], eyes: [0, 0] }; // setLookAt: yaw and pitch the head is turned to, on top of everything else; eyes: how much further the eyes look
 
   function play(name, opts = {}) {
     const gesture = GESTURES[name];
@@ -56,6 +56,10 @@ export function createAvatar(rig = buildRig()) {
       layers.push({ gesture, pose: rig.poses?.[name] ?? gesture.pose, opts, quiet, t: 0, k: 0, state: 'in', outRate: 1 / gesture.fadeOut, interrupted: false, resolve });
     });
   }
+
+  // setLookAt: the eyes hold the one looked at as they would hold the viewer (they take the turned head and lookAt.eyes as their front)
+  const ownGaze = gaze.update;
+  gaze.update = (dt, head, reduced) => ownGaze(dt, [head[0] - lookAt.now[0] - lookAt.eyes[0], head[1] - lookAt.now[1] - lookAt.eyes[1]], reduced);
 
   function advance(layer, dt) {
     const g = layer.gesture;
@@ -105,8 +109,8 @@ export function createAvatar(rig = buildRig()) {
     layers = layers.filter((l) => !(l.state === 'out' && l.k <= 0));
 
     // looking at someone: added after the gestures, so a talking beat does not turn the head back to the front
-    look.now = look.now.map((v, i) => v + (look.want[i] - v) * (1 - Math.exp(-dt / 0.3)));
-    const [ly, lp] = look.now;
+    lookAt.now = lookAt.now.map((v, i) => v + (lookAt.want[i] - v) * (1 - Math.exp(-dt / 0.3)));
+    const [ly, lp] = lookAt.now;
     if (Math.abs(ly) + Math.abs(lp) > 1e-5) {
       rot.spine[1] += 0.2 * ly; rot.neck[1] += 0.3 * ly; rot.head[1] += 0.5 * ly;
       rot.neck[0] += 0.4 * lp; rot.head[0] += 0.6 * lp;
@@ -119,9 +123,9 @@ export function createAvatar(rig = buildRig()) {
     }
     root.position.y = rootY;
     const turned = (i) => ['spine', 'neck', 'head'].reduce((sum, n) => sum + rot[n][i], 0);
-    const eyes = gaze.update(dt, [turned(1) - ly - look.eyes[0], turned(0) - lp - look.eyes[1]], ctx.reduced); // the eyes hold the one looked at as they would the viewer
+    const look = gaze.update(dt, [turned(1), turned(0)], ctx.reduced);
     if (gaze.jumped && Math.random() < GLANCE_BLINK) blinker.trigger(); // a glance away often comes with a blink
-    rig.setExpression?.({ blink: blinker.update(dt), gaze: eyes, ...talk.mouth, talk: talk.k * (0.5 + 0.5 * Math.sin(time * 1.7) * Math.sin(time * 0.6)) });
+    rig.setExpression?.({ blink: blinker.update(dt), gaze: look, ...talk.mouth, talk: talk.k * (0.5 + 0.5 * Math.sin(time * 1.7) * Math.sin(time * 0.6)) });
   }
 
   update(0);
@@ -144,12 +148,12 @@ export function createAvatar(rig = buildRig()) {
     /** Dress-up (wardrobe.js, realistic body only): clothes, hats, jewellery. */
     wear(look) { rig.wear?.(look); },
     canWear: !!rig.wear,
+    setLookAt(angles) { lookAt.want = angles ? [angles.yaw ?? 0, angles.pitch ?? 0] : [0, 0]; lookAt.eyes = angles?.eyes ?? [0, 0]; },
     get viewScale() { return root.scale.y * (rig.faceHeight ?? 1); },
     /** Whether the 3D face model shapes the head ({ used, reason }), or null when there is no photo face (realistic body only). */
     faceShape() { return rig.faceShape?.() ?? null; },
     setPhotoMatch(strength) { rig.setPhotoMatch?.(strength); },
     setSpeaking(on) { talk.target = on ? 1 : 0; },
-    setLookAt(angles) { look.want = angles ? [angles.yaw ?? 0, angles.pitch ?? 0] : [0, 0]; look.eyes = angles?.eyes ?? [0, 0]; },
     setMouth(m) { talk.mouth = { open: m.open ?? 0, widthFactor: m.widthFactor ?? 1, shape: m.shape ?? 0, exact: !!m.exact }; },
     get isPlaying() { return layers.some((l) => !l.quiet); },
   };

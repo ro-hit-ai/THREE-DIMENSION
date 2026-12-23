@@ -1,4 +1,5 @@
 import { herStyleFromPhoto } from './avatar/herHair.js';
+import { initConversation } from './conversation/panel.js';
 import * as THREE from 'three';
 import { createStage } from './stage.js';
 import { createAvatar, createStyledAvatar } from './avatar/index.js';
@@ -19,7 +20,6 @@ import { initHeadPanel } from './heads/panel.js';
 import { initDressUp, keepFigure, keepHair, keptFigure, keptHair } from './dressUp.js';
 import { createParty } from './party.js';
 import { buildSplatHeadRig } from './heads/headRig.js';
-import { initConversation } from './conversation/panel.js';
 
 let dressing = null; // the dress-up panel, made further down
 let conversation = null; // the two avatars talking (conversation/), made further down
