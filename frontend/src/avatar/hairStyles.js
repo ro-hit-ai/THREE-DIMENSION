@@ -420,17 +420,20 @@ function strand(style, d, rand, figure = 'male') {
     if (cfg.toward) dir = norm(cfg.toward.map((v, k) => c[k] + v * r[k] * off - p[k])); // tied hair runs to its knot over the head
     // a strand that reaches the face from the hairline goes round the temple instead of hanging in front of the eyes
     if ((!cfg.skull || cfg.aside) && p[2] > 0.03 && p[1] < 1.745 && Math.abs(p[0]) < 0.08) dir = norm(cfg.aside ? [side * 0.8, 0.6, -0.75] : [side * 0.9, 0.05, -0.35]);
-    const wave = Math.sin(phase + ((i * h) / cfg.waveLength) * 6.283) * cfg.wave;
-    dir = norm([dir[0] + across[0] * wave * 4, dir[1] - cfg.gravity + across[1] * wave * 4, dir[2] + across[2] * wave * 4]);
+    // long hair never falls over the face: from the forehead it goes round to the temple first, and only falls beside the face
+    const overFace = hang && p[2] > 0.02 && Math.abs(p[0]) < 0.09 && p[1] < 1.78 && p[1] > 1.56;
+    if (overFace) dir = norm([side, -0.15, -0.1 - 0.3 * smooth(0.05, 0.09, Math.abs(p[0]))]);
+    const wave = Math.sin(phase + ((i * h) / cfg.waveLength) * 6.283) * cfg.wave * (overFace ? 0.3 : 1);
+    dir = norm([dir[0] + across[0] * wave * 4, dir[1] - (overFace ? 0.2 : 1) * cfg.gravity + across[1] * wave * 4, dir[2] + across[2] * wave * 4]);
     p = [p[0] + dir[0] * h, p[1] + dir[1] * h, p[2] + dir[2] * h];
     // stay outside the skull: pushed out of a slightly bigger ellipsoid, so the hair lies on the head and slides down along it
     const q = [(p[0] - c[0]) / (r[0] * off), (p[1] - c[1]) / (r[1] * off), (p[2] - c[2]) / (r[2] * off)], m = Math.hypot(...q);
     if (m < 1) p = [c[0] + (q[0] / m) * r[0] * off, c[1] + (q[1] / m) * r[1] * off, c[2] + (q[2] / m) * r[2] * off];
     if (cfg.aside && Math.abs(p[0]) > 0.092) p[0] = Math.sign(p[0]) * (0.092 + 0.3 * (Math.abs(p[0]) - 0.092)); // hangs straight down beside the face
     if (hang && p[1] < 1.645 && p[2] > -0.03 && Math.abs(p[0]) < 0.075) p[0] = (Math.sign(p[0]) || side) * 0.075; // not under the jaw: beside it
-    if (hang) { // long hair is pulled in beside the face over many steps: it is kept outside the skull after that too
+    if (hang) { // long hair is pulled in beside the face over many steps: it is kept outside the skull after that too, and on it above the ears (not left in the air at the corners of the forehead)
       const q2 = [(p[0] - c[0]) / (r[0] * off), (p[1] - c[1]) / (r[1] * off), (p[2] - c[2]) / (r[2] * off)], m2 = Math.hypot(...q2);
-      if (m2 < 1) p = [c[0] + (q2[0] / m2) * r[0] * off, c[1] + (q2[1] / m2) * r[1] * off, c[2] + (q2[2] / m2) * r[2] * off];
+      if (m2 < 1 || (m2 > 1.02 && p[1] > 1.66)) p = [c[0] + (q2[0] / m2) * r[0] * off * (m2 < 1 ? 1 : 1.02), c[1] + (q2[1] / m2) * r[1] * off * (m2 < 1 ? 1 : 1.02), c[2] + (q2[2] / m2) * r[2] * off * (m2 < 1 ? 1 : 1.02)];
     }
     pts.push(p);
     if (hang && p[1] < HANG_FROM) break;
