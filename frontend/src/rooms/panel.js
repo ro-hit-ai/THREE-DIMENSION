@@ -5,6 +5,7 @@ import './rooms.css';
 import { createMeet } from './meet.js';
 import { createRemoteStage } from './remote.js';
 import { createRoomVoice } from './voice.js';
+import { createNear } from './near.js';
 import { recordRoomVoices } from './record.js';
 import { normalizeCode, roomServerUrl, showCode, validCode } from './protocol.js';
 
@@ -55,6 +56,7 @@ export function initRooms({ stage, speech, getAvatar, describe, reducedMotion = 
   const people = el('ul', { id: 'rooms-people', hidden: true });
   const micBtn = el('button', { type: 'button', textContent: '🎤 Talk with my microphone' });
   micBtn.setAttribute('aria-pressed', 'false');
+  const micNote = el('p', { id: 'rooms-mic-note', className: 'hint', hidden: true });
   const log = el('ul', { id: 'rooms-log' }); log.setAttribute('aria-live', 'polite');
   const chatIn = el('input', { type: 'text', maxLength: 500, placeholder: 'Write to everyone in the room', autocomplete: 'off' });
   chatIn.setAttribute('aria-label', 'Message');
@@ -70,8 +72,9 @@ export function initRooms({ stage, speech, getAvatar, describe, reducedMotion = 
     el('div', { className: 'row' }, startBtn, codeIn, joinBtn),
     codeOut, status, people,
     el('div', { className: 'row' }, micBtn, leaveBtn),
+    micNote,
     el('label', { className: 'consent' }, share, el('span', { textContent: 'Show my photo face to the others (it is sent to their computers while we are in the room; off: they see the avatar without it)' })),
-    el('label', { className: 'consent' }, spatial, el('span', { textContent: 'Play each voice from the side its avatar stands on (headphones make it clearest)' })),
+    el('label', { className: 'consent' }, spatial, el('span', { textContent: 'Play each voice from the side its avatar stands on (headphones make it clearest; in the middle while your microphone is on)' })),
     log,
     el('form', { className: 'row', id: 'rooms-chat' }, chatIn, sendBtn),
     el('details', {},
@@ -102,8 +105,25 @@ export function initRooms({ stage, speech, getAvatar, describe, reducedMotion = 
   const remote = createRemoteStage({ stage, reducedMotion });
   let meet = null, view = null;
 
+  // other windows on this computer in the same room (near.js)
+  let nearIds = [];
+  const near = createNear({
+    near(ids) { nearIds = ids; voice.setNear(ids); showMic(); },
+    micElsewhere() { voice.setMic(false); showMic(); },
+  });
+  window.addEventListener('pagehide', (e) => { if (!e.persisted) near.close(); });
+  function showMic() {
+    const on = voice.micOn;
+    micBtn.setAttribute('aria-pressed', String(on));
+    micBtn.textContent = on ? '🎤 Microphone on' : '🎤 Talk with my microphone';
+    const text = nearIds.length ? 'Another window on this computer is in this room too. Its voice is not played here, so the microphone does not echo, and only one window can use the microphone at a time.'
+      : on ? 'If you hear an echo, or the other person is in the same room as you, use headphones.' : '';
+    micNote.hidden = !text; micNote.textContent = text;
+  }
+
   function render(v) {
     view = v;
+    near.set(v.room, v.me);
     const inRoom = !!v.room;
     codeOut.hidden = !inRoom;
     codeOut.textContent = inRoom ? `Room code: ${showCode(v.room)}` : '';
@@ -168,8 +188,8 @@ export function initRooms({ stage, speech, getAvatar, describe, reducedMotion = 
     const on = micBtn.getAttribute('aria-pressed') !== 'true';
     try {
       await voice.setMic(on);
-      micBtn.setAttribute('aria-pressed', String(on));
-      micBtn.textContent = on ? '🎤 Microphone on' : '🎤 Talk with my microphone';
+      if (voice.micOn) near.micOn();
+      showMic();
     } catch (e) {
       status.textContent = e?.name === 'NotAllowedError' ? 'The browser was not allowed to use the microphone.' : 'No microphone could be used here.';
       status.dataset.kind = 'error';

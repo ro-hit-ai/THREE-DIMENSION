@@ -4,7 +4,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CODE_ALPHABET, PART, checkEvent, createAssembler, decodeFrame, encodeFrame, normalizeCode, photoParts, roomServerUrl, showCode, validCode, cleanMirror } from '../src/rooms/protocol.js';
-import { createClockSync, createEventQueue, createFrameBuffer, inboundAudio, lagFromStats, levelToMouth, playoutDelay, rmsOf } from '../src/rooms/timeline.js';
+import { createClockSync, createEventQueue, createFrameBuffer, createMicListener, inboundAudio, lagFromStats, levelToMouth, playoutDelay, rmsOf } from '../src/rooms/timeline.js';
+import { createNear } from '../src/rooms/near.js';
+import { createRoomVoice } from '../src/rooms/voice.js';
 import { tapAvatar } from '../src/rooms/tap.js';
 import { ME, createMeet } from '../src/rooms/meet.js';
 import { PAIR, byArrival, cleanName, createFocus, frameFor, labelFor, looksFor, panFor, placeAll } from '../src/rooms/group.js';
@@ -125,6 +127,121 @@ test('microphone loudness to mouth: shut in room noise, open when speaking, ease
   const after = levelToMouth(0, m, 1 / 60);
   assert.ok(after < m && after > 0.5, 'closes a little slower than it opens');
   close(rmsOf(new Float32Array([0.5, -0.5, 0.5, -0.5])), 0.5);
+});
+
+/** Feeds levels (dB, seconds) to a listener at 60 frames a second; returns what it said, frame by frame. */
+function listen(l, parts, others = 0) {
+  const out = [];
+  for (const [db, seconds] of parts) for (let i = 0; i < Math.round(seconds * 60); i++) out.push(l.update(10 ** ((db + (i % 3) - 1) / 20), 1 / 60, others));
+  return out;
+}
+const starts = (said) => said.filter((s, i) => s.talking && !said[i - 1]?.talking).length;
+
+test('microphone: room noise, even loud, does not move the lips once it is known; speech over it does', () => {
+  const l = createMicListener();
+  listen(l, [[-42, 6]]); // a fan, or a sensitive microphone: over the old fixed level of -50 dB
+  const noise = listen(l, [[-42, 3]]);
+  assert.ok(noise.every((s) => s.open === 0 && !s.talking));
+  const hi = listen(l, [[-22, 0.3], [-42, 1]]);
+  assert.ok(Math.max(...hi.map((s) => s.open)) > 0.5);
+  assert.equal(starts(hi), 1);
+  assert.ok(!hi.at(-1).talking && hi.at(-1).open === 0);
+});
+
+test('microphone: the complete silence it starts with, or a dropped moment, is not taken for a quiet room', () => {
+  // as Chrome gave it: silence first, then steady noise at -41 dB, one "hi", and dropped moments
+  const l = createMicListener(), silence = [-Infinity, 0.3];
+  const said = listen(l, [silence, [-41, 5], silence, [-41, 2], [-16, 0.4], [-41, 2], [-50, 0.05], [-41, 3]]);
+  assert.equal(starts(said), 1, 'only the hi');
+  const slow = createMicListener(); let n = 0, was = false; // the same at 13 frames a second, as on a busy laptop
+  for (let i = 0; i < 130; i++) { const s = slow.update(i === 0 ? 0 : 10 ** ((i > 80 && i < 86 ? -16 : -41) / 20), 1 / 13); if (s.talking && !was) n++; was = s.talking; }
+  assert.equal(n, 1);
+});
+
+test('microphone: a simple "hi" is one stretch of talking, right after turning it on too; gaps in a sentence do not flicker', () => {
+  assert.equal(starts(listen(createMicListener(), [[-65, 0.2], [-24, 0.12], [-46, 0.08], [-26, 0.15], [-65, 1]])), 1);
+  const said = listen(createMicListener(), [[-24, 0.3], [-65, 1]]);
+  assert.ok(said[1].talking, 'heard from the first word');
+  const l = createMicListener(), words = [];
+  for (let i = 0; i < 30; i++) words.push([-25, 0.35], [-62, 0.2]);
+  const long = listen(l, words);
+  assert.equal(starts(long), 1);
+  assert.ok(long.slice(-60).some((s) => s.open > 0.5), 'speech is not taken for noise after 16 seconds of it');
+});
+
+test('microphone: what is left of the others from the loudspeakers does not count as talking; talking over them does', () => {
+  assert.equal(starts(listen(createMicListener(), [[-65, 0.5], [-38, 1]], 0.1)), 0);
+  assert.equal(starts(listen(createMicListener(), [[-65, 0.5], [-38, 1]], 0)), 1);
+  assert.equal(starts(listen(createMicListener(), [[-65, 0.5], [-22, 1]], 0.1)), 1);
+});
+
+/** Stand-in BroadcastChannel: messages reach every other open one, at once. */
+function fakeChannels() {
+  const all = new Set();
+  return class { constructor() { all.add(this); } postMessage(data) { for (const c of all) if (c !== this) c.onmessage?.({ data }); } close() { all.delete(this); } };
+}
+
+test('windows on one computer find each other in the same room only, and one microphone turns the others off', () => {
+  const Channel = fakeChannels(), near = [[], [], []], off = [0, 0, 0];
+  const [a, b, c] = [0, 1, 2].map((i) => createNear({ near: (ids) => { near[i] = ids; }, micElsewhere: () => { off[i]++; } }, { Channel }));
+  a.set('K7P2QX', 'p1'); c.set('ABCDEF', 'p3'); b.set('K7P2QX', 'p2'); b.set('K7P2QX', 'p2');
+  assert.deepEqual(near, [['p2'], ['p1'], []]);
+  b.micOn();
+  assert.deepEqual(off, [1, 0, 0]);
+  b.set(null, null);
+  assert.deepEqual(near, [[], [], []]);
+  b.set('K7P2QX', 'p4'); b.close();
+  assert.deepEqual(near[0], []);
+  createNear({}, { Channel: null }).set('K7P2QX', 'p1'); // a browser without it: nothing breaks
+});
+
+/** Enough of a browser's sound for createRoomVoice. */
+function fakeSound(t) {
+  const els = [], made = { tracks: [], waiting: [] };
+  const node = () => ({ outs: new Set(), connect(x) { this.outs.add(x); }, disconnect() { this.outs.clear(); } });
+  const panners = [];
+  class AudioContext {
+    state = 'running'; destination = {}; currentTime = 0;
+    createAnalyser() { return { ...node(), getFloatTimeDomainData(b) { b.fill(0); } }; }
+    createMediaStreamSource() { return node(); }
+    createStereoPanner() { const p = { ...node(), pan: { value: 0, setTargetAtTime() {} } }; panners.push(p); return p; }
+    resume() { return Promise.resolve(); } close() {}
+  }
+  const track = () => { const k = { readyState: 'live', stop() { this.readyState = 'ended'; } }; made.tracks.push(k); return k; };
+  const getUserMedia = () => new Promise((r) => { const k = track(); made.waiting.push(() => r({ getTracks: () => [k], getAudioTracks: () => [k] })); });
+  const document = { body: { appendChild() {} }, createElement: () => { const e = { dataset: {}, muted: false, play: () => Promise.resolve(), remove() {} }; els.push(e); return e; } };
+  const was = {};
+  for (const [k, v] of Object.entries({ AudioContext, document, navigator: { mediaDevices: { getUserMedia } } })) {
+    was[k] = Object.getOwnPropertyDescriptor(globalThis, k);
+    Object.defineProperty(globalThis, k, { value: v, configurable: true, writable: true });
+  }
+  t.after(() => { for (const [k, d] of Object.entries(was)) if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k]; });
+  return { els, panners, made };
+}
+
+test('voices: placed by the panner, plain while the microphone is on, silent from a window on this computer', async (t) => {
+  const { els, panners, made } = fakeSound(t), v = createRoomVoice();
+  const heardFrom = (i) => (panners[i].outs.size ? 'panner' : els[i].muted ? 'nothing' : 'element');
+  v.playRemote('p2', {}); v.playRemote('p3', {});
+  assert.deepEqual([heardFrom(0), heardFrom(1)], ['panner', 'panner']);
+  const on = v.setMic(true); made.waiting.shift()(); await on;
+  assert.deepEqual([heardFrom(0), heardFrom(1)], ['element', 'element']);
+  v.setNear(['p2']);
+  assert.deepEqual([heardFrom(0), heardFrom(1)], ['nothing', 'element']);
+  await v.setMic(false);
+  assert.deepEqual([heardFrom(0), heardFrom(1)], ['nothing', 'panner']);
+  v.close();
+});
+
+test('microphone: pressed twice while the browser asks, or turned off meanwhile: none is left open', async (t) => {
+  const { made } = fakeSound(t), v = createRoomVoice();
+  const both = [v.setMic(true), v.setMic(true)];
+  for (const go of made.waiting.splice(0)) go();
+  await Promise.all(both);
+  assert.deepEqual(made.tracks.map((k) => k.readyState), ['ended', 'live']);
+  await v.setMic(false);
+  const late = v.setMic(true); await v.setMic(false); made.waiting.shift()(); await late;
+  assert.ok(made.tracks.every((k) => k.readyState === 'ended') && !v.micOn);
 });
 
 // ---------- listening in on our avatar ----------
@@ -323,6 +440,21 @@ test("their gesture, mouth and talking play on our copy of their avatar, as late
   assert.ok(b.remoteAvatar.calls.some((c) => c[0] === 'speaking' && c[1] === true));
   assert.ok(b.meet.lag > 0.09 && b.meet.lag < 0.11, `voice buffer read from the stats: ${b.meet.lag}`);
   assert.ok(clock.t - at > 0.06);
+  a.meet.close(); b.meet.close();
+});
+
+test('turning the microphone off mid-word shuts the mouth, here and on the other page', async () => {
+  const { a, b, clock } = await meetUp();
+  await run([a, b], clock, 1.2);
+  a.voice.mic = 0.8;
+  await run([a, b], clock, 0.6);
+  assert.ok(b.remoteAvatar.calls.filter((c) => c[0] === 'mouth').at(-1)[1].open > 0.7);
+  a.voice.mic = null;
+  await run([a, b], clock, 0.6);
+  for (const who of [a.avatar, b.remoteAvatar]) {
+    assert.equal(who.calls.filter((c) => c[0] === 'mouth').at(-1)[1].open, 0);
+    assert.equal(who.calls.filter((c) => c[0] === 'speaking').at(-1)[1], false);
+  }
   a.meet.close(); b.meet.close();
 });
 
