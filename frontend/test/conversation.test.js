@@ -8,6 +8,7 @@ import { defaultVoices } from '../src/conversation/voices.js';
 import { createPairScene } from '../src/conversation/scene.js';
 import { createAvatar } from '../src/avatar/index.js';
 import { buildRig } from '../src/avatar/rig.js';
+import { proxyJoints } from '../src/avatar/retarget.js';
 import { viewPose } from '../src/stage.js';
 
 const near = (a, b, tol, msg = '') => assert.ok(Math.abs(a - b) <= tol, `${msg} ${a} vs ${b}`);
@@ -200,6 +201,18 @@ test('in the scene the listener looks at the speaker and only the speaker\'s mou
   scene.release();
   assert.equal(cast.male.object3d.position.x, 0); assert.equal(cast.female.object3d.rotation.y, 0);
   assert.equal(scene.cast, null);
+});
+
+test('the realistic bodies, whose joints are not in the scene, still look at each other', () => {
+  // like maleRig / femaleRig: 16 joints that only drive the bones; she is shorter (faceHeight)
+  const body = (faceHeight) => { const a = createAvatar({ root: new THREE.Group(), ...proxyJoints(), faceHeight }); const looks = []; const set = a.setLookAt; a.setLookAt = (l) => { looks.push(l); set(l); }; return { a, looks }; };
+  const him = body(1), her = body(0.956), scene = createPairScene();
+  scene.place({ male: him.a, female: her.a });
+  scene.update(null, 'female');
+  const full = Math.PI / 2 - PAIR.turn;
+  near(him.looks[0].yaw, Math.min(full * LOOK.listener, LOOK.maxYaw), 1e-6, 'he listens: turned to her');
+  near(her.looks[0].yaw, -full * LOOK.speaker, 1e-6, 'she speaks: turned to him, the other way');
+  assert.ok(him.looks[0].pitch > 0.01 && her.looks[0].pitch < -0.01, 'he looks down to her, she up to him');
 });
 
 test('the stage has a view for the two of them, wider than the body view', () => {

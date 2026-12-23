@@ -1,15 +1,17 @@
 // The two avatars of a conversation on the stage: puts them in their places, turns their heads to each other every frame, and moves the
 // speaker's lips (the frame from player.js). Talks to the avatars only through their interface (avatar/index.js).
-import * as THREE from 'three';
 import { attention, lookAngles, nodAt, nodTimes, placeFor } from './pair.js';
 import { pickBeatGesture } from '../speech/sync.js';
 
 const WHO = ['male', 'female'];
 const otherOf = (who) => (who === 'male' ? 'female' : 'male');
 
+/** Where the eyes are: above the avatar's place, at eye height (1.686 m for the man at standard height; viewScale scales it, so hers is lower). The joints of the
+ * realistic bodies are not in the scene, so their world positions cannot be asked. */
+export const EYE_HEIGHT = 1.686;
+const headOf = (a) => [a.object3d.position.x, EYE_HEIGHT * a.viewScale, a.object3d.position.z];
+
 export function createPairScene() {
-  const v = new THREE.Vector3();
-  const headOf = (a) => { a.joints.head.getWorldPosition(v); return [v.x, v.y, v.z]; };
   let cast = null, beatCount = 0, nods = [], lastT = Infinity;
 
   return {

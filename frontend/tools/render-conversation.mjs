@@ -22,8 +22,8 @@ const VIEWS = {
   pair: null, // the stage's own view for two ('pair')
   three: [[1.9, 1.55, 2.3], [0, 1.3, 0]],
   top: [[0, 3.3, 1.2], [0, 1.45, 0]], // from above: which way the heads point
-  'close-him': [[-0.05, 1.68, 1.05], [-0.42, 1.64, 0]], // his face, from in front and a little to her side
-  'close-her': [[0.1, 1.58, 1.0], [0.42, 1.55, 0]],
+  'close-him': [[0.05, 1.7, 0.75], [-0.42, 1.66, 0]], // his face, from in front and a little to her side
+  'close-her': [[-0.05, 1.62, 0.75], [0.42, 1.58, 0]], // hers, from his side
 };
 async function shoot(name, views) {
   for (const v of views) {
