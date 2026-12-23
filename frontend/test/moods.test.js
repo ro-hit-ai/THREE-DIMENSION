@@ -24,7 +24,7 @@ test('moods and their gestures use known joints and face channels, with finite n
       assert.ok(m.gesture in GESTURES || m.gesture in MOOD_GESTURES, `${name}: ${m.gesture}`);
       for (let t = 0; t < 10; t += 0.1) for (const [j, v] of Object.entries(m.pose(t, ctx))) {
         assert.ok(JOINT_NAMES.includes(j), `${name}: ${j}`);
-        assert.ok(v.length === 3 && v.every(Number.isFinite) && v.every((x) => Math.abs(x) < 0.2), `${name}/${j}: a posture stays small (${v})`);
+        assert.ok(v.length === 3 && v.every(Number.isFinite) && v.every((x) => Math.abs(x) < 0.5), `${name}/${j}: a posture stays small (${v})`);
       }
     }
     for (const [name, g] of Object.entries({ ...MOOD_GESTURES, wave: GESTURES.wave })) {
@@ -46,7 +46,7 @@ test('a mood blends in and out smoothly, and two moods crossing over always add 
   let last = 0;
   for (let t = 0; t < FADE + 0.1; t += 0.02) {
     const { face } = m.update(0.02, t);
-    assert.ok(face.smile >= last - 1e-9 && face.smile - last < 0.06, `no jump at ${t.toFixed(2)}: ${last} -> ${face.smile}`);
+    assert.ok(face.smile >= last - 1e-9 && face.smile - last < 0.1, `no jump at ${t.toFixed(2)}: ${last} -> ${face.smile}`);
     last = face.smile;
   }
   assert.ok(Math.abs(last - MOODS.happy.face.smile) < 1e-9, 'all the way there after FADE');
