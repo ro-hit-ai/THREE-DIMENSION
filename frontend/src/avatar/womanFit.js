@@ -33,6 +33,18 @@ export function createWomanFit(model) {
     }
     return out;
   }
+  /** Her mesh's normals turned into his rest pose. */
+  function normalsInMan(mesh) {
+    const mats = matsOf(mesh.skeleton).map((m) => new THREE.Matrix3().setFromMatrix4(m)), n = mesh.geometry.attributes.normal, si = mesh.geometry.attributes.skinIndex, sw = mesh.geometry.attributes.skinWeight, out = new Float32Array(n.count * 3), v = new THREE.Vector3(), q = new THREE.Vector3();
+    for (let i = 0; i < n.count; i++) {
+      v.fromBufferAttribute(n, i); const sum = new THREE.Vector3();
+      for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k); if (w) sum.addScaledVector(q.copy(v).applyMatrix3(mats[si.getComponent(i, k)]), w); }
+      (sum.lengthSq() ? sum.normalize() : v).toArray(out, 3 * i);
+    }
+    return out;
+  }
+  /** His rest pose back to hers, for a point on one of her bones: her bone x his bone^-1. */
+  function toHer(name, skeleton) { const i = skeleton.bones.findIndex((b) => b.name === name); return matsOf(skeleton)[i].clone().invert(); }
   const skeletons = new Map();
   /** Her bones, but bound as his: what is bound to this skeleton was built in his rest pose. */
   function skeleton(of) {
@@ -53,5 +65,5 @@ export function createWomanFit(model) {
     return out;
   }
   model.updateMatrixWorld(true);
-  return { inMan, skeleton, jointTo, boneAt, parts };
+  return { inMan, normalsInMan, toHer, skeleton, jointTo, boneAt, parts };
 }

@@ -123,7 +123,7 @@ const HER_DRESS = /* glsl */`
       made = shoeA * clamp(0.62 + lum * 9.0, 0.0, 1.5); made = mix(made, vec3(0.012), 1.0 - smoothstep(0.012, 0.02, vCloth.y)); clothShine = 0.35 * dressOn.z;
       return mix(made, c, skinHere);
     }
-    if (part == 2 || (vCloth.y < 1.0 && !pink && part == 0)) { // jeans
+    if (part == 2 || blue || (vCloth.y < 1.05 && !pink && part == 0)) { // jeans (her shirt has no blue)
       float fold = lum / ${HER_JEANS.toFixed(3)};
       if (legStyle > 0) { // under a skirt: 1 bare (with shorts high up), 2 leggings
         if (legStyle == 1 && vCloth.y < 0.64) { legSkin = 1.0; return skinTone * clamp(pow(fold, 0.12), 0.88, 1.06); }

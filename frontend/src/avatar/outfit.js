@@ -72,7 +72,7 @@ export function createOutfit({ body, head, bones, model, fit = null }) {
   function shell() {
     if (shellBase) return shellBase;
     const arm = Array.from({ length: position.count }, (_, i) => isArm(i)), torso = Array.from({ length: position.count }, (_, i) => isBody(i)), src = body.geometry.index, index = [];
-    for (let t = 0; t < src.count; t += 3) { const v = [src.getX(t), src.getX(t + 1), src.getX(t + 2)]; if (v.every((i) => arm[i]) || v.every((i) => torso[i])) index.push(...v); }
+    for (let t = 0; t < src.count; t += 3) { const v = [src.getX(t), src.getX(t + 1), src.getX(t + 2)]; if (v.every((i) => arm[i]) || v.every((i) => torso[i]) || (fit && v.every((i) => arm[i] || torso[i]))) index.push(...v); } // her sleeves and body are told apart by bones, not by pieces of the picture: the triangles between them are kept
     // vertices at the same place (picture seams) move the same way, or the garment would tear there
     const key = (i) => `${position.getX(i).toFixed(4)},${position.getY(i).toFixed(4)},${position.getZ(i).toFixed(4)}`, sums = new Map(), e1 = V(), e2 = V(), at = (i) => V().fromBufferAttribute(position, i);
     for (let t = 0; t < index.length; t += 3) {
