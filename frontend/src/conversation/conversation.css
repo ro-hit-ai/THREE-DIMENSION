@@ -1,0 +1,12 @@
+/* The Conversation panel (conversation/panel.js): above the speech dock, on the left of the stage. */
+#talk-toggle { padding: 3px 12px; font-size: 13px; }
+#talk-panel { position: fixed; left: 12px; bottom: calc(var(--dock-h, 0px) + 10px); z-index: 6; width: 360px; max-width: calc(100vw - 24px); display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 18px; background: rgba(255, 255, 255, 0.96); box-shadow: 0 6px 28px rgba(30, 50, 90, 0.22); font-size: 13px; }
+#talk-panel[hidden] { display: none; }
+#talk-panel h2 { margin: 0; font-size: 16px; }
+#talk-script { font: inherit; padding: 6px 8px; border: 1px solid #b9c4d0; border-radius: 8px; resize: vertical; min-height: 7.5em; }
+.talk-voices { display: grid; gap: 6px; }
+.talk-voices label { display: flex; align-items: center; gap: 6px; }
+.talk-voices select { flex: 1; min-width: 0; font: inherit; padding: 4px 6px; }
+#talk-status { margin: 0; min-height: 1.2em; }
+#talk-status[data-kind='error'] { color: #b42318; }
+#speech-head #talk-toggle + #speech-toggle { margin-left: 0; }

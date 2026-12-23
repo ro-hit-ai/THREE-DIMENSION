@@ -6,6 +6,7 @@
     <title>Avatar Studio</title>
     <link rel="stylesheet" href="/src/style.css" />
     <link rel="stylesheet" href="/src/dressUp.css" />
+    <link rel="stylesheet" href="/src/conversation/conversation.css" />
   </head>
   <body>
     <div id="stage" aria-label="3D avatar stage. Drag to rotate, scroll to zoom."></div>
@@ -126,6 +127,7 @@
       <div id="speech-head">
         <h2>Speak</h2>
         <p id="speech-status" role="status" aria-live="polite"></p>
+        <button id="talk-toggle" type="button" aria-expanded="false" aria-controls="talk-panel">💬 Conversation</button>
         <button id="speech-toggle" type="button" aria-expanded="true" aria-controls="speech-body">Hide</button>
       </div>
       <div id="speech-body">
@@ -148,6 +150,19 @@
         </div>
       </div>
     </aside>
+
+    <section id="talk-panel" aria-label="Conversation" hidden>
+      <h2>Conversation</h2>
+      <p class="hint">The man and the woman stand together and take turns, each in their own voice. Start each line with who says it: Him: or Her: (or two names).</p>
+      <textarea id="talk-script" rows="7" aria-label="Conversation script"></textarea>
+      <div class="talk-voices">
+        <label>His voice <select id="talk-voice-male"></select></label>
+        <label>Her voice <select id="talk-voice-female"></select></label>
+      </div>
+      <p id="talk-voice-note" class="hint" hidden></p>
+      <div class="row"><button id="talk-play" type="button">Play conversation</button><button id="talk-stop" type="button" disabled>Stop</button></div>
+      <p id="talk-status" role="status" aria-live="polite"></p>
+    </section>
 
     <section id="record-result" role="dialog" aria-label="Your recording" hidden>
       <h2>Your recording</h2>
