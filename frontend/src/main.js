@@ -14,7 +14,7 @@ import { initRecordPanel } from './record/panel.js';
 import { createFpsMeter, graphicsName } from './stats.js';
 import { buildFaceTexture, buildSpec, saveSpec } from './api.js';
 import { initHeadPanel } from './heads/panel.js';
-import { initDressUp, keepHair, keptHair } from './dressUp.js';
+import { initDressUp, keepFigure, keepHair, keptFigure, keptHair } from './dressUp.js';
 import { createParty } from './party.js';
 import { buildSplatHeadRig } from './heads/headRig.js';
 
@@ -176,6 +176,7 @@ const editor = initSpecEditor(document.getElementById('spec-panel'), {
       editor.setSpec(spec);
       avatar.setPhotoCast(castGainsNow());
     }
+    keepFigure(localStorage, spec);
     avatar.applySpec(shown(spec));
   },
   getPhotoSkin: () => measured?.skin_tone ?? photo.skinMedian,
@@ -205,7 +206,7 @@ const editor = initSpecEditor(document.getElementById('spec-panel'), {
 function showPhotoSpec({ id, spec, notes = [], measurements = {} }) {
   if (id !== linkedAvatarId) sideProfile = null; // another person
   linkedAvatarId = id;
-  const s = normalizeSpec(spec);
+  const s = normalizeSpec({ ...spec, ...keptFigure(localStorage) }); // a man or a woman is the person's choice: a new photo or a reset keeps it
   measured = s;
   faceOval = measurements.face_oval ?? null;
   faceMesh = measurements.face_mesh ?? null;
@@ -249,7 +250,7 @@ initUploadPanel(document.getElementById('upload-panel'), {
     cast = null;
     editor.setCastAvailable(false);
     editor.setPhotoFace(false, false);
-    const plain = { ...DEFAULT_SPEC, ...keptHair(localStorage) };
+    const plain = { ...DEFAULT_SPEC, ...keptHair(localStorage), ...keptFigure(localStorage) };
     editor.setSpec(plain); // the spec went with the photo
     avatar.setPhotoFace(null);
     avatar.applySpec(plain);
@@ -260,7 +261,7 @@ initUploadPanel(document.getElementById('upload-panel'), {
   },
 });
 
-editor.setSpec({ ...editor.getSpec(), ...keptHair(localStorage) }); // a photo loaded later brings its own hair
+editor.setSpec({ ...editor.getSpec(), ...keptHair(localStorage), ...keptFigure(localStorage) }); // a photo loaded later brings its own hair
 showKind('male');
 
 // ---- photo-real 3D head from a video (heads/, docs/HEAD_3D.md) ----

@@ -27,6 +27,7 @@ export function createOutfit({ body, head, bones, model }) {
   }
   const where = (n) => model.worldToLocal(model.getObjectByName(n).getWorldPosition(V(0, 0, 0)));
   const fingers = Object.fromEntries(['L', 'R'].flatMap((s) => [1, 2, 3].map((f) => [`${s}${f}`, [where(`Bip01_${s}_Finger${f}`), where(`Bip01_${s}_Finger${f}1`)]])));
+  const shipped = { joints: Object.fromEntries(Object.entries(joints).map(([k, j]) => [k, j.to.clone()])), fingers: Object.fromEntries(Object.entries(fingers).map(([k, f]) => [k, f.map((v) => v.clone())])) };
 
   // ---- the body's surface in the rest pose ----
   const solid = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', position).setIndex(body.geometry.index), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
@@ -394,7 +395,19 @@ export function createOutfit({ body, head, bones, model }) {
     slimLegs(look.bottom !== 'trousers' && look.legs !== 'trousers');
     return { grow, hatPlane: wearHat(look.hat, look.hatColor, hair, grow), covered: !!def?.closed };
   }
-  return { wear, clear, get count() { return group.list.length; } };
+  /** Before the body's vertices change (another figure, female.js): takes everything off and gives the legs back their own shape. */
+  function release() { clear(); slimLegs(false); }
+  /**
+   * After the body's vertices changed: what is measured on it is measured again. `shiftOf(bone)`: how far (model space, [x, y, z]) a bone's rest place
+   * moved with them (the arms of a narrower body), or null; things worn on that bone are made for the new place.
+   */
+  function refit(shiftOf = null) {
+    shippedLegs.position.set(position.array); shippedLegs.normal.set(body.geometry.attributes.normal.array);
+    shellBase = null; girths.clear(); solid.geometry.boundingSphere = solid.geometry.boundingBox = null;
+    for (const [k, j] of Object.entries(joints)) { const d = shiftOf?.(j.bone.name); j.to.copy(shipped.joints[k]); if (d) j.to.multiply(new THREE.Matrix4().makeTranslation(-d[0], -d[1], -d[2])); }
+    for (const [k, f] of Object.entries(fingers)) f.forEach((v, i) => { const d = shiftOf?.(`Bip01_${k[0]}_Finger${k[1]}${i ? '1' : ''}`); v.copy(shipped.fingers[k][i]); if (d) v.add(V(...d)); });
+  }
+  return { wear, clear, release, refit, get count() { return group.list.length; } };
 }
 
 const starShape = (R, r, n) => { const s = new THREE.Shape(); for (let i = 0; i < 2 * n; i++) { const a = (i / (2 * n)) * 2 * Math.PI, d = i % 2 ? r : R; s[i ? 'lineTo' : 'moveTo'](Math.sin(a) * d, Math.cos(a) * d); } return s; };

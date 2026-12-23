@@ -1,9 +1,9 @@
 // Character panel: realistic / stylised / mannequin switch and the spec editor (colour pickers, sliders, hair style).
-import { HAIR_STYLES, MALE_HAIR_STYLES, FACIAL_HAIR, SPEC_RANGES, DEFAULT_SPEC, normalizeSpec } from './avatar/spec.js';
+import { HAIR_STYLES, MALE_HAIR_STYLES, FACIAL_HAIR, FIGURES, SPEC_RANGES, DEFAULT_SPEC, normalizeSpec } from './avatar/spec.js';
 
 // Which controls do something on each body.
 export const EDITABLE = {
-  male: ['skin_tone', 'colour_cast', 'hair_color', 'hair_style', 'facial_hair', 'height'],
+  male: ['figure', 'skin_tone', 'colour_cast', 'hair_color', 'hair_style', 'facial_hair', 'height'],
   styled: ['skin_tone', 'hair_color', 'hair_style', 'shirt_color', 'trouser_color', 'face_ratio', 'eye_spacing', 'mouth_width', 'build', 'height'],
   mannequin: [],
 };
@@ -11,6 +11,9 @@ export const EDITABLE = {
 export const FINE_TUNE = ['face_ratio', 'jaw_width', 'chin', 'chin_shorten', 'eye_spacing', 'nose_width', 'mouth_width'];
 EDITABLE.male.push(...FINE_TUNE);
 const FACIAL_LABELS = { none: 'None', stubble: 'Stubble', moustache: 'Moustache', beard: 'Full beard' };
+const FIGURE_LABELS = { male: 'Man', female: 'Woman' };
+/** Men's short cuts: choosing a woman's body while one of these is on puts long hair on instead (the photo's own hair stays). */
+const SHORT_CUTS = ['short', 'buzz', 'quiff', 'swept', 'cropped', 'spiky', 'mohawk'];
 
 const COLORS = [
   ['skin_tone', 'Skin'], ['hair_color', 'Hair'], ['shirt_color', 'T-shirt'], ['trouser_color', 'Trousers'],
@@ -44,6 +47,16 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
     controls.appendChild(wrap);
   };
 
+  // the body's shape comes first: it is the person, and it changes the hair it starts with
+  const figure = document.createElement('select');
+  for (const f of FIGURES) figure.add(new Option(FIGURE_LABELS[f], f));
+  inputs.figure = figure;
+  row('Body', figure);
+  figure.addEventListener('input', () => { // runs before the shared listener below, which then reads these too
+    if (figure.value !== 'female') return;
+    if (SHORT_CUTS.includes(inputs.hair_style.value)) inputs.hair_style.value = 'long';
+    inputs.facial_hair.value = 'none';
+  });
   for (const [key, label] of COLORS) {
     const el = document.createElement('input');
     el.type = 'color';
@@ -52,7 +65,7 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
     if (key === 'skin_tone') controls.append($('#skin-note'));
   }
   const select = document.createElement('select');
-  const HAIR_LABELS = { wavy: 'Medium wavy', quiff: 'Swept up', swept: 'Swept back', cropped: 'Cropped, receding', photo: 'From the photo', topknot: 'Top knot' };
+  const HAIR_LABELS = { long: 'Long', longwavy: 'Long, wavy', wavy: 'Medium wavy', quiff: 'Swept up', swept: 'Swept back', cropped: 'Cropped, receding', photo: 'From the photo', topknot: 'Top knot' };
   for (const s of HAIR_STYLES) select.add(new Option(HAIR_LABELS[s] ?? s[0].toUpperCase() + s.slice(1), s));
   inputs.hair_style = select;
   row('Hair style', select);
@@ -120,7 +133,7 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
     if (kind !== 'male') inputs.facial_hair.disabled = true;
     controls.dataset.disabled = String(kind === 'mannequin');
     $('#spec-fixed').hidden = kind !== 'male';
-    $('#spec-fixed').textContent = 'Clothes are under Dress up; the body build is fixed on this body. Skin, hair, face shape and height can be changed.';
+    $('#spec-fixed').textContent = 'Clothes are under Dress up. Body (a man or a woman), skin, hair, face shape and height can be changed here.';
   }
   for (const [k, b] of Object.entries(kindButtons)) b.addEventListener('click', () => onKind(k));
   resetBtn.addEventListener('click', () => onReset());
