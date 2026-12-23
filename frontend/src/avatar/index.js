@@ -15,7 +15,8 @@
 //   avatar.play(name, {strength, quiet})   // talking beats: 'beat_r' | 'beat_l' | 'beat_both'; quiet = never interrupt
 //   avatar.setPhotoMatch(0..1)             // styled rigs: how far the photo's skin colour is moved to the body skin tone
 //   avatar.wear(look)                      // realistic body: clothes, hats, jewellery, dyed hair (wardrobe.js); avatar.canWear says whether it can
-//   avatar.kind                            // 'mannequin' | 'styled' | 'male' (maleRig.js, loaded from files)
+//   avatar.kind                            // 'mannequin' | 'styled' | 'male' | 'female' (maleRig.js, femaleRig.js, loaded from files)
+//   avatar.viewScale                       // how high the face is, 1 = the man at standard height: where the face view looks
 //
 // To swap the stand-in for a photo-based avatar, return the same shape from another
 // factory (object3d + joints for JOINT_NAMES + rest). The gestures and animator stay as is.
@@ -133,6 +134,7 @@ export function createAvatar(rig = buildRig()) {
     /** Dress-up (wardrobe.js, realistic body only): clothes, hats, jewellery. */
     wear(look) { rig.wear?.(look); },
     canWear: !!rig.wear,
+    get viewScale() { return root.scale.y * (rig.faceHeight ?? 1); },
     /** Whether the 3D face model shapes the head ({ used, reason }), or null when there is no photo face (realistic body only). */
     faceShape() { return rig.faceShape?.() ?? null; },
     setPhotoMatch(strength) { rig.setPhotoMatch?.(strength); },

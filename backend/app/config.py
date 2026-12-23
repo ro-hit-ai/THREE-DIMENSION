@@ -1,5 +1,6 @@
 """Application configuration, read from environment variables / the git-ignored .env at the repo root."""
 
+import sys
 from functools import lru_cache
 from pathlib import Path
 
@@ -50,7 +51,14 @@ class Settings(BaseSettings):
     talking_worker: Path = BACKEND_ROOT / "tools" / "talking_worker.py"
     talking_device: str = "auto"  # auto (an NVIDIA graphics card when there is one, else the CPU), cpu or cuda
     talking_size: int = 256  # the model's face size: 256, or 512 (needs SadTalker_V0.0.2_512.safetensors; sharper, about 4x slower)
+    talking_threads: int = 0  # CPU threads for the model; 0 = PyTorch's choice (one per physical core, usually the fastest)
+    talking_batch: int = 0  # frames drawn together; 0 = 1 on the CPU, 8 on an NVIDIA card (lower it if the card runs out of memory)
+    talking_openvino: str = "auto"  # auto: Intel's OpenVINO for the heaviest parts on the CPU when it is installed (setup --openvino); off; gpu (Intel graphics, not tested)
     talking_max_side: int = 1024  # the photo is scaled down to this before the video is made (the video has the photo's size)
+
+    # --- natural voices (optional; see docs/SPEECH.md). Used when both are there ---
+    piper_python: Path = BACKEND_ROOT / ".venv-piper" / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python")
+    piper_voices: Path = BACKEND_ROOT / "models" / "piper"  # git-ignored: NAME.onnx and NAME.onnx.json of each voice
 
     # --- photo checks ---
     min_face_width_px: int = 120  # narrower than this: rejected ("too small")

@@ -1,10 +1,11 @@
-// Character panel: realistic / stylised / mannequin switch and the spec editor (colour pickers, sliders, hair style).
+// Character panel: male / female / stylised / mannequin switch and the spec editor (colour pickers, sliders, hair style).
 import { HAIR_STYLES, MALE_HAIR_STYLES, FACIAL_HAIR, FIGURES, SPEC_RANGES, DEFAULT_SPEC, normalizeSpec } from './avatar/spec.js';
 
 // Which controls do something on each body.
 export const EDITABLE = {
   male: ['figure', 'skin_tone', 'colour_cast', 'hair_color', 'hair_style', 'facial_hair', 'height'],
   styled: ['skin_tone', 'hair_color', 'hair_style', 'shirt_color', 'trouser_color', 'face_ratio', 'eye_spacing', 'mouth_width', 'build', 'height'],
+  female: ['skin_tone', 'hair_color', 'height'],
   mannequin: [],
 };
 // Sliders that shape the head: on the realistic body they sit under "Fine-tune"; the stylised body keeps them where they were.
@@ -22,7 +23,7 @@ const COLORS = [
 export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPhotoFace, onPhotoMatch = () => {}, getPhotoSkin = () => null }) {
   const $ = (s) => root.querySelector(s);
   const controls = $('#spec-controls');
-  const kindButtons = { male: $('#kind-male'), styled: $('#kind-styled'), mannequin: $('#kind-mannequin') };
+  const kindButtons = { male: $('#kind-male'), female: $('#kind-female'), styled: $('#kind-styled'), mannequin: $('#kind-mannequin') };
   const status = $('#spec-status');
   const notes = $('#spec-notes');
   const resetBtn = $('#spec-reset');
@@ -51,7 +52,7 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
   const figure = document.createElement('select');
   for (const f of FIGURES) figure.add(new Option(FIGURE_LABELS[f], f));
   inputs.figure = figure;
-  row('Body', figure);
+  row('Shape', figure); // on the Male body: a woman made from him keeps everything the photo gives (female.js); the Female button is a woman's own model
   figure.addEventListener('input', () => { // runs before the shared listener below, which then reads these too
     if (figure.value !== 'female') return;
     if (SHORT_CUTS.includes(inputs.hair_style.value)) inputs.hair_style.value = 'long';
@@ -110,13 +111,13 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
     onInput(spec); onCommit(spec);
   });
 
-  let kindNow = 'male', castOn = false, hairMeasured = false;
+  let kindNow = 'male', photoOn = false, castOn = false, hairMeasured = false;
   function setKind(kind) {
     kindNow = kind;
     for (const [k, b] of Object.entries(kindButtons)) b.setAttribute('aria-pressed', String(k === kind));
     for (const [key, el] of Object.entries(inputs)) {
       el.disabled = !(EDITABLE[kind]?.includes(key) ?? true);
-      el.closest('label').hidden = kind === 'male' && el.disabled; // nothing to show for what this body cannot change
+      el.closest('label').hidden = (kind === 'male' || kind === 'female') && el.disabled; // nothing to show for what this body cannot change
     }
     // hair and facial hair choices: the realistic body has fewer styles; the stylised one has no facial hair
     for (const o of select.options) o.hidden = o.disabled = o.value === 'photo' ? !(kind === 'male' && hairMeasured) && select.value !== 'photo' : kind === 'male' && !MALE_HAIR_STYLES.includes(o.value);
@@ -124,7 +125,7 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
     for (const [i, k] of FINE_TUNE.entries()) {
       const label = fineLabels[i];
       if (kind === 'male') fineRows.append(label); else controls.insertBefore(label, inputs.build.closest('label')); // the stylised body keeps the old order
-      label.hidden = kind === 'male' ? false : ['jaw_width', 'chin', 'chin_shorten', 'nose_width'].includes(k);
+      label.hidden = kind === 'male' ? false : kind === 'female' || ['jaw_width', 'chin', 'chin_shorten', 'nose_width'].includes(k);
       if (kind !== 'male') inputs[k].disabled = ['jaw_width', 'chin', 'chin_shorten', 'nose_width'].includes(k) || !(EDITABLE[kind]?.includes(k) ?? true);
     }
     inputs.colour_cast.disabled = inputs.colour_cast.disabled || !castOn; // nothing to correct without the whites of the eyes
@@ -132,17 +133,23 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
     inputs.facial_hair.closest('label').hidden = kind !== 'male';
     if (kind !== 'male') inputs.facial_hair.disabled = true;
     controls.dataset.disabled = String(kind === 'mannequin');
-    $('#spec-fixed').hidden = kind !== 'male';
-    $('#spec-fixed').textContent = 'Clothes are under Dress up. Body (a man or a woman), skin, hair, face shape and height can be changed here.';
+    $('#spec-fixed').hidden = kind !== 'male' && kind !== 'female';
+    $('#spec-fixed').textContent = kind === 'female' ? 'Skin, hair colour and height can be changed. Photo face and Dress up do not fit the female body yet.'
+      : 'Clothes are under Dress up. Shape (a man, or a woman shaped from him: photo face, hair from the photo and Dress up all work), skin, hair, face shape and height can be changed here.';
+    renderPhotoBtn(photoOn);
   }
   for (const [k, b] of Object.entries(kindButtons)) b.addEventListener('click', () => onKind(k));
   resetBtn.addEventListener('click', () => onReset());
   photoBtn.addEventListener('click', () => onPhotoFace(photoBtn.getAttribute('aria-pressed') !== 'true'));
-  const renderPhotoBtn = (on) => {
+  function renderPhotoBtn(on) {
+    photoOn = on;
+    if (kindNow === 'female') on = false; // the photo is kept for the other bodies
+    matchRow.hidden = !on;
+    photoHint.hidden = kindNow === 'female';
     photoBtn.setAttribute('aria-pressed', String(on));
     photoBtn.textContent = `Photo face: ${on ? 'on' : 'off'}`;
-    photoBtn.disabled = !photoAvailable;
-  };
+    photoBtn.disabled = !photoAvailable || kindNow === 'female';
+  }
 
   write(spec);
   setKind('male');
@@ -194,7 +201,6 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
     setPhotoFace(available, on, hint) {
       photoAvailable = available;
       renderPhotoBtn(available && on);
-      matchRow.hidden = !(available && on);
       photoHint.textContent = hint ?? (available ? 'Projects your photo onto the front of the head. Sides and back stay skin and hair colour.'
         : 'Build an avatar from a photo to use your face on the character.');
     },

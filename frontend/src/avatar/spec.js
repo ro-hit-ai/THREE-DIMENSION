@@ -39,6 +39,9 @@ export const DEFAULT_SPEC = Object.freeze({
   trouser_color: '#34405a',
 });
 
+/** The hair colour the female body comes with (the mean of her picture): her standard, as DEFAULT_SPEC.hair_color is the man's. */
+export const FEMALE_HAIR = '#9a7550';
+
 const HEX = /^#[0-9a-fA-F]{6}$/;
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 

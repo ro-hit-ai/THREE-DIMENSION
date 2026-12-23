@@ -200,7 +200,7 @@ def test_make_a_talking_video(tclient, avatar, storage, talking):
     r = tclient.post("/api/talking/jobs", json={"avatar_id": avatar, "speech_id": sid, "sharpen": True})
     assert r.status_code == 202, r.text
     job = r.json()
-    assert job["sharpen"] is True and job["speech_seconds"] > 0.5
+    assert job["sharpen"] is True and job["speed"] == "normal" and job["speech_seconds"] > 0.5
     folder = storage / "avatars" / avatar / "talking" / job["id"]
     tclient.delete(f"/api/speech/{sid}")  # the page deletes its speech at once; the job has its own copy
     j = finished(tclient, job["id"])
@@ -218,7 +218,7 @@ def test_one_video_at_a_time(tclient, avatar, talking):
     talking.hold = threading.Event()
     first = tclient.post("/api/talking/jobs", json={"avatar_id": avatar, "speech_id": speech_id(tclient, avatar)}).json()
     r = tclient.post("/api/talking/jobs", json={"avatar_id": avatar, "speech_id": speech_id(tclient, avatar)})
-    assert r.status_code == 409 and r.json()["error"]["job_id"] == first["id"]
+    assert r.status_code == 409 and r.json()["job_id"] == first["id"]
     assert tclient.get("/api/talking/status").json()["busy"] == first["id"]
     assert tclient.get(f"/api/talking/jobs/{first['id']}/video").status_code == 404  # not ready
     talking.hold.set()
@@ -277,8 +277,8 @@ def test_worker_reporter_counts_the_stage(capsys):
     assert lines[0] == {"event": "progress", "stage": "render", "done": 0, "total": 250}
     assert lines[-1]["done"] == 250 and len(lines) <= 102
     lines.clear()
-    frames = w.counted("sharpen", (x for x in range(3)))  # a generator without a length still works
-    assert list(frames) == [0, 1, 2]
+    assert list(w.reporter("sharpen")(x for x in range(3))) == [0, 1, 2]  # a generator without a length still works
+    assert lines[-1] == {"event": "progress", "stage": "sharpen", "done": 3, "total": 3}
 
 
 def test_worker_says_what_is_missing(tmp_path):
@@ -286,3 +286,70 @@ def test_worker_says_what_is_missing(tmp_path):
     (tmp_path / "src").mkdir()
     out = w.run({"sadtalker_dir": str(tmp_path), "work_dir": str(tmp_path / "w"), "photo": "p.png", "audio": "a.wav", "out": "v.mp4", "sharpen": True})
     assert out["ok"] is False and "SadTalker_V0.0.2_256.safetensors" in out["reason"] and "GFPGANv1.4.pth" in out["reason"]
+
+
+def test_quick_speed_reaches_the_worker(tclient, avatar, jobs):
+    r = tclient.post("/api/talking/jobs", json={"avatar_id": avatar, "speech_id": speech_id(tclient, avatar), "speed": "quick"})
+    assert r.status_code == 202 and r.json()["speed"] == "quick"
+    spec = jobs.get(r.json()["id"]).task.to_worker(Path("sad"))
+    assert spec["speed"] == "quick" and spec["fast"] is True and spec["threads"] == 0 and spec["batch_size"] == 0
+    finished(tclient, r.json()["id"])
+    bad = tclient.post("/api/talking/jobs", json={"avatar_id": avatar, "speech_id": speech_id(tclient, avatar), "speed": "turbo"})
+    assert bad.status_code == 422
+
+
+# ---------- the faster drawing and the setup's choice of PyTorch ----------
+
+def load_tool(name, folder="tools"):
+    path = Path(__file__).resolve().parents[1] / folder / f"{name}.py"
+    spec = importlib.util.spec_from_file_location(f"{name}_under_test", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_quick_speed_draws_every_second_frame_and_blends_the_rest():
+    fast = load_tool("talking_fast")
+    assert fast.frames_to_draw(7, 1) == [0, 1, 2, 3, 4, 5, 6]
+    assert fast.frames_to_draw(7, 2) == [0, 2, 4, 6]
+    assert fast.frames_to_draw(6, 2) == [0, 2, 4, 5]  # the last frame is always drawn
+    assert fast.frames_to_draw(1, 2) == [0] and fast.frames_to_draw(0, 2) == []
+    drawn = {i: float(i * 10) for i in fast.frames_to_draw(6, 2)}
+    assert fast.fill_between(drawn, 6) == [0.0, 10.0, 20.0, 30.0, 40.0, 50.0]
+    assert fast.fill_between({0: 1.0}, 1) == [1.0]
+
+
+def test_worker_device_choice_and_running_out_of_gpu_memory():
+    w = load_worker()
+    cuda = type("T", (), {"cuda": type("C", (), {"is_available": staticmethod(lambda: True)})})
+    none = type("T", (), {"cuda": type("C", (), {"is_available": staticmethod(lambda: False)})})
+    assert w.pick_device("auto", cuda) == "cuda" and w.pick_device("auto", none) == "cpu"
+    assert w.pick_device("cpu", cuda) == "cpu" and w.pick_device("cuda", none) is None
+    assert w.out_of_gpu_memory(RuntimeError("CUDA out of memory. Tried to allocate 2.00 GiB"))
+    assert not w.out_of_gpu_memory(RuntimeError("shape mismatch"))
+
+
+def test_setup_picks_the_nvidia_build_only_with_a_card_and_a_new_enough_driver():
+    st = load_tool("setup_talking", "scripts")
+    assert st.choose_torch(False, False, None)[0] is False
+    assert st.choose_torch(False, False, ("NVIDIA GeForce RTX 3060", "551.86"))[0] is True
+    old = st.choose_torch(False, False, ("NVIDIA GeForce GTX 1050", "472.12"))
+    assert old[0] is False and "driver" in old[1]
+    assert st.choose_torch(False, True, ("NVIDIA GeForce RTX 3060", "551.86"))[0] is False  # --cpu
+    assert st.choose_torch(True, False, None)[0] is True  # --gpu
+    assert st.driver_ok("527.41", "nt") and not st.driver_ok("527.27", "nt") and st.driver_ok("535.104.05", "posix")
+    assert not st.driver_ok("unknown")
+
+    class Out:
+        def __init__(self, code, text):
+            self.returncode, self.stdout = code, text
+
+    real_which = st.shutil.which
+    try:
+        st.shutil.which = lambda name: "/usr/bin/nvidia-smi"
+        assert st.find_nvidia(lambda *a, **k: Out(0, "NVIDIA GeForce RTX 3060, 551.86\n")) == ("NVIDIA GeForce RTX 3060", "551.86")
+        assert st.find_nvidia(lambda *a, **k: Out(9, "")) is None  # nvidia-smi there but no working card
+        st.shutil.which = lambda name: None
+        assert st.find_nvidia(lambda *a, **k: Out(0, "x, 1")) is None
+    finally:
+        st.shutil.which = real_which

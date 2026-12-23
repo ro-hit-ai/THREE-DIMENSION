@@ -17,8 +17,23 @@ export function viewPose(view, scale = 1) {
   return { position: target.clone().add(new THREE.Vector3(0, 0.03, FACE_DISTANCE)), target, min: 0.3, max: 2.5 };
 }
 
+/** Says on the page why the stage is empty. */
+function showNoGraphics(container) {
+  const p = document.createElement('p');
+  p.className = 'no-graphics';
+  p.setAttribute('role', 'alert');
+  p.textContent = '3D graphics are turned off in this browser, so the avatar cannot be shown. Close the browser completely, open it again and reload this page. If that does not help, turn on graphics acceleration in the browser settings.';
+  container.appendChild(p);
+}
+
 export function createStage(container) {
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ antialias: true });
+  } catch (e) { // the browser has 3D graphics (WebGL) off, for example after its graphics process crashed
+    showNoGraphics(container);
+    throw e;
+  }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;

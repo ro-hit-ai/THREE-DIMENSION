@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import re
+import sys
 import uuid
 from functools import lru_cache
 from pathlib import Path
@@ -21,7 +22,7 @@ from .beats import clean_text, compute_beats
 from .config import Settings, get_settings
 from .lipsync import WavError, analyse_wav
 from .visemes import mouth_track
-from .tts import SapiEngine, SpeechEngine, SpeechUnavailable
+from .tts import EspeakEngine, PiperEngine, SapiEngine, SpeechEngine, SpeechUnavailable, Voices
 
 router = APIRouter(prefix="/api/speech", tags=["speech"])
 
@@ -30,13 +31,15 @@ MAX_AUDIO_SECONDS = 180
 
 
 @lru_cache
-def _sapi(work_dir: Path) -> SapiEngine:
-    return SapiEngine(work_dir)
+def _system_engine(work_dir: Path, piper_python: Path, piper_voices: Path) -> SpeechEngine:
+    """The voices this computer already has (Windows' own, eSpeak NG elsewhere), after Piper's when those were added."""
+    system = SapiEngine(work_dir) if sys.platform == "win32" else EspeakEngine()
+    return Voices(PiperEngine(piper_python, piper_voices), system)
 
 
 def get_engine(s: Settings = Depends(get_settings)) -> SpeechEngine:
     """Dependency. Tests override this with FakeSpeechEngine."""
-    return _sapi(s.storage_dir / "speech_work")
+    return _system_engine(s.storage_dir / "speech_work", s.piper_python, s.piper_voices)
 
 
 class SpeechRequest(BaseModel):

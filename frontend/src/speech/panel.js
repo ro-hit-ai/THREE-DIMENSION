@@ -32,13 +32,24 @@ export function initSpeechPanel(root, { getAvatar, getAvatarId }) {
 
   const say = (msg, kind = '') => { status.textContent = msg; status.dataset.kind = kind; };
 
+  // a male body speaks with a male voice and a female body with a female one; the last voice picked for each comes back with it
+  let gender = null;
+  const picked = {};
+  function matchVoice() {
+    if (!gender || voice.selectedOptions[0]?.dataset.gender === gender) return;
+    const fitting = [...voice.options].filter((o) => o.dataset.gender === gender), next = fitting.find((o) => o.value === picked[gender]) ?? fitting[0];
+    if (next) voice.value = next.value; // none: the voice stays
+  }
+  voice.addEventListener('change', () => { picked[voice.selectedOptions[0]?.dataset.gender] = voice.value; });
+
   getVoices().then((r) => {
     if (!r.ok) { say(r.body?.error?.message ?? 'Speech is not available.', 'error'); speak.disabled = true; return; }
     for (const v of r.body.voices) {
       const o = document.createElement('option');
-      o.value = v.id; o.textContent = `${v.name} (${v.gender.toLowerCase()}, ${v.culture})`;
+      o.value = v.id; o.dataset.gender = v.gender.toLowerCase(); o.textContent = `${v.name} (${v.gender.toLowerCase()}, ${v.culture})`;
       voice.appendChild(o);
     }
+    matchVoice();
     voiceRow.hidden = r.body.voices.length < 2; // a picker only makes sense with several voices
   });
 
@@ -131,6 +142,8 @@ export function initSpeechPanel(root, { getAvatar, getAvatarId }) {
       say('');
       return { id: made.id, url: made.audio_url, duration: made.duration, moveTo(t) { at = t; }, end() { finish(c); speak.disabled = false; } };
     },
+    /** 'male' | 'female': the body on the stage. Picks a fitting voice when the chosen one is not. */
+    setGender(g) { gender = g; matchVoice(); },
     get speaking() { return !!current; },
     stop() { if (current) finish(current); },
   };

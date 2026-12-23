@@ -11,7 +11,7 @@ class Cancelled extends Error {}
 export function initRecordPanel({ stage, speech, advance, getAvatarId = () => null }) {
   const $ = (id) => document.getElementById(id);
   const button = $('record'), size = $('record-size'), speak = $('record-speak'), status = $('record-status'), box = $('record-result'), video = $('record-video'), info = $('record-info'), save = $('record-save');
-  const mode = $('record-mode'), sharpen = $('record-sharpen');
+  const mode = $('record-mode'), sharpen = $('record-sharpen'), speed = $('record-speed');
   let talkingStatus = null; // the backend's answer to /api/talking/status, once it has come
   const photoMode = () => mode.value === 'photo';
   for (const [k, f] of Object.entries(FORMATS)) size.add(new Option(f.label, k));
@@ -26,7 +26,7 @@ export function initRecordPanel({ stage, speech, advance, getAvatarId = () => nu
     button.textContent = next === 'recording' ? 'Stop recording' : next === 'making' ? 'Cancel' : next === 'preparing' ? 'Preparing...' : next === 'stopping' ? 'Making the file...' : 'Record video';
     button.disabled = (!can && !photoMode()) || next === 'preparing' || next === 'stopping'; // the photo video is made by the backend
     button.setAttribute('aria-pressed', String(next === 'recording' || next === 'making'));
-    size.disabled = speak.disabled = mode.disabled = sharpen.disabled = next !== 'idle';
+    size.disabled = speak.disabled = mode.disabled = sharpen.disabled = speed.disabled = next !== 'idle';
   }
   async function refreshTalking() {
     const r = await getTalkingStatus();
@@ -36,7 +36,7 @@ export function initRecordPanel({ stage, speech, advance, getAvatarId = () => nu
   function explainMode() {
     const photo = photoMode();
     $('record-size-row').hidden = $('record-speak-row').hidden = photo;
-    $('record-sharpen-row').hidden = !photo;
+    $('record-sharpen-row').hidden = $('record-speed-row').hidden = !photo;
     if (state !== 'idle') return;
     const choice = talkingChoice(talkingStatus, getAvatarId());
     if (photo) say(choice.why, choice.ok || !talkingStatus ? '' : 'error');
@@ -127,7 +127,7 @@ export function initRecordPanel({ stage, speech, advance, getAvatarId = () => nu
     let job;
     try {
       job = await runTalkingJob({
-        api: { createTalkingJob, getTalkingJob, deleteTalkingJob, fetchBlob }, avatarId: getAvatarId(), speechId: said.id, sharpen: sharpen.checked,
+        api: { createTalkingJob, getTalkingJob, deleteTalkingJob, fetchBlob }, avatarId: getAvatarId(), speechId: said.id, sharpen: sharpen.checked, speed: speed.value,
         onProgress: (j) => { said.end(); say(progressText(j)); }, // the backend has its own copy of the speech once the job exists
         isCancelled: () => cancelled,
       });
