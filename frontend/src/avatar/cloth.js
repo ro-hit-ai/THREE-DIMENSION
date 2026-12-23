@@ -182,7 +182,10 @@ export function clothMaterial({ a, b, kind = 'plain', cut = [0, 0, 1, -9], neck 
         vec3 made = clothPattern(clothKind, on, clothA, clothB, clothShine);
         if (part == 0) made = withPrint(made, vCloth);
         float open = x - mix(clothCut.x, clothCut.y, smoothstep(0.95, 1.42, vCloth.y));
-        if (clothTrim.z > 0.0 && part == 0 && vCloth.z > 0.0 && vCloth.y > 1.17) { float w = clothTrim.z * smoothstep(1.17, 1.4, vCloth.y); made = mix(made, clothB, clothEdge(open - w)); made *= 1.0 - 0.6 * clothEdge(abs(open - w) - 0.0012); }
+        // the lapel's edges are worked out for every pixel and only then used or not: clothEdge compares neighbouring pixels, and inside the
+        // condition a neighbour below the lapel had no value, which drew a dotted line across the stomach
+        float lapel = open - clothTrim.z * smoothstep(1.17, 1.4, vCloth.y), lapelIn = clothEdge(lapel), lapelSeam = clothEdge(abs(lapel) - 0.0012);
+        if (clothTrim.z > 0.0 && part == 0 && vCloth.z > 0.0 && vCloth.y > 1.17) { made = mix(made, clothB, lapelIn); made *= 1.0 - 0.6 * lapelSeam; }
         if (clothTrim.y > 0.0) made = mix(made, clothB, clothEdge(edge - clothTrim.y));
         made *= 0.93 + 0.07 * sin(vCloth.x * 2600.0) * sin(vCloth.y * 2600.0) * (1.0 - smoothstep(0.0003, 0.0009, fwidth(vCloth.y))); // the weave, close up
         if (!gl_FrontFacing) made *= 0.55; // the lining, in the shade
