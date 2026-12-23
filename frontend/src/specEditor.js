@@ -1,11 +1,11 @@
 // Character panel: male / female / stylised / mannequin switch and the spec editor (colour pickers, sliders, hair style).
-import { HAIR_STYLES, MALE_HAIR_STYLES, FACIAL_HAIR, FIGURES, SPEC_RANGES, DEFAULT_SPEC, normalizeSpec } from './avatar/spec.js';
+import { HAIR_STYLES, MALE_HAIR_STYLES, FEMALE_HAIR_STYLES, FACIAL_HAIR, FIGURES, SPEC_RANGES, DEFAULT_SPEC, normalizeSpec } from './avatar/spec.js';
 
 // Which controls do something on each body.
 export const EDITABLE = {
   male: ['figure', 'skin_tone', 'colour_cast', 'hair_color', 'hair_style', 'facial_hair', 'height'],
   styled: ['skin_tone', 'hair_color', 'hair_style', 'shirt_color', 'trouser_color', 'face_ratio', 'eye_spacing', 'mouth_width', 'build', 'height'],
-  female: ['skin_tone', 'colour_cast', 'hair_color', 'height'],
+  female: ['skin_tone', 'colour_cast', 'hair_color', 'hair_style', 'height'],
   mannequin: [],
 };
 // Sliders that shape the head: on the realistic body they sit under "Fine-tune"; the stylised body keeps them where they were.
@@ -111,7 +111,7 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
     onInput(spec); onCommit(spec);
   });
 
-  let kindNow = 'male', photoOn = false, castOn = false, hairMeasured = false;
+  let kindNow = 'male', photoOn = false, castOn = false, hairMeasured = false, herSwap = null;
   function setKind(kind) {
     kindNow = kind;
     for (const [k, b] of Object.entries(kindButtons)) b.setAttribute('aria-pressed', String(k === kind));
@@ -120,7 +120,13 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
       el.closest('label').hidden = (kind === 'male' || kind === 'female') && el.disabled; // nothing to show for what this body cannot change
     }
     // hair and facial hair choices: the realistic body has fewer styles; the stylised one has no facial hair
-    for (const o of select.options) o.hidden = o.disabled = o.value === 'photo' ? !(kind === 'male' && hairMeasured) && select.value !== 'photo' : kind === 'male' && !MALE_HAIR_STYLES.includes(o.value);
+    const own = { male: MALE_HAIR_STYLES, female: FEMALE_HAIR_STYLES }[kind];
+    for (const o of select.options) o.hidden = o.disabled = o.value === 'photo' ? !(kind === 'male' && hairMeasured) && select.value !== 'photo' : !!own && !own.includes(o.value);
+    // Character > Female has a few styles of her own: the man's style is put back when he is shown again, unless it was changed meanwhile
+    // (quietly: the body being shown is still the other one, and the new one is given the spec when it is shown)
+    if (kind === 'male' && herSwap && select.value === herSwap.to) { select.value = herSwap.from; spec = read(); write(spec); }
+    herSwap = null;
+    if (kind === 'female' && !FEMALE_HAIR_STYLES.includes(select.value)) { herSwap = { from: select.value, to: 'ponytail' }; select.value = 'ponytail'; spec = read(); write(spec); }
     if (kind === 'male' && !MALE_HAIR_STYLES.includes(select.value)) { select.value = 'short'; spec = read(); write(spec); onInput(spec); }
     for (const [i, k] of FINE_TUNE.entries()) {
       const label = fineLabels[i];
@@ -134,7 +140,7 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
     if (kind !== 'male') inputs.facial_hair.disabled = true;
     controls.dataset.disabled = String(kind === 'mannequin');
     $('#spec-fixed').hidden = kind !== 'male' && kind !== 'female';
-    $('#spec-fixed').textContent = kind === 'female' ? 'Skin, hair colour, height and the face from a photo can be changed. Hair styles and Dress up do not fit the female body yet.'
+    $('#spec-fixed').textContent = kind === 'female' ? 'Skin, hair colour, a few hair styles, height and the face from a photo can be changed. Clothes are under Dress up.'
       : 'Clothes are under Dress up. Shape (a man, or a woman shaped from him: photo face, hair from the photo and Dress up all work), skin, hair, face shape and height can be changed here.';
     renderPhotoBtn(photoOn);
   }

@@ -569,7 +569,7 @@ ${skinScatter('isEye ? 0.0 : bare')}`);
  * tips, each hair a little lighter or darker than the next and gently curved by itself. Where single hairs would be thinner than about two
  * pixels, neighbours are drawn together as one, so the hair always shows lines along the strands and never shimmers.
  */
-function strandMaterial(fx) {
+export function strandMaterial(fx) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide, ...HAIR_BLEND });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, fx);

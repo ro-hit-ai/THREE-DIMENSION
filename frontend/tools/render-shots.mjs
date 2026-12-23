@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import { chromium } from 'playwright';
 
-const [base = 'http://localhost:5190', out = 'shots', only = ''] = process.argv.slice(2); // only: a comma list of the faces to render (default all)
+const [base = 'http://localhost:5190', out = 'shots', only = '', herOnly = ''] = process.argv.slice(2); // only: a comma list of the faces to render (default all); herOnly: the same for Character > Female (HER below; 'none' for none)
 fs.mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 1320, height: 900 }, deviceScaleFactor: 1 });
@@ -100,6 +100,50 @@ for (const [face, given] of Object.entries(FACES)) {
       const file = `${out}/${face}-${name}${side < 0 ? '-other' : ''}.png`;
       const t0 = Date.now();
       await page.locator('#stage').screenshot({ path: file, timeout: 180000 }); // software drawing: long hair takes a while
+      if (Date.now() - t0 > 10000) console.log(`(${((Date.now() - t0) / 1000).toFixed(0)} s)`);
+      console.log('saved', file);
+    }
+  }
+}
+// ---- Character > Female (body-test.html?body=female): her own hair, the built styles hung on her, and Dress up. Her head is lower than his: the
+// close views look 7 cm lower. `look`: a Dress-up look (wardrobe.js); `woman`: the drawn woman's face as the photo face.
+const DRESS = { layer: 'jacket', layerColor: '#2f4f7a', hat: 'beanie', hatColor: '#c0392b', necklace: 'pearls', earrings: 'hoops', bottom: 'skirt', bottomColor: '#3b2a4a', legs: 'bare', shoeColor: '#8a1c2b', wrist: 'bangles' };
+const DRESS2 = { topColor: '#e8e1d0', topPattern: 'stripes', topColor2: '#1f3b73', bottomColor: '#24262b', shoeColor: '#f2f2f2', hat: 'cap', hatColor: '#18b59b', eyewear: 'round', eyeColor: '#1b1d22', wrist: 'watch', rings: 'band', print: 'HELLO' };
+const HER = {
+  'her-own': { views: ['front', 'three', 'side', 'back', 'body'] }, 'her-long': { style: 'long', views: ['front', 'three', 'side', 'back', 'body', 'body-back'] },
+  'her-longwavy': { style: 'longwavy', views: ['three', 'back', 'body'] }, 'her-bob': { style: 'bob', views: ['front', 'three', 'side', 'back'] },
+  'her-photo-long': { style: 'long', woman: true, views: ['front', 'three'] }, 'her-dress': { style: 'long', look: DRESS, views: ['body', 'body-three', 'body-back', 'three'] },
+  'her-dress2': { look: DRESS2, views: ['body', 'body-three', 'front', 'close-three'] }, 'her-hoodie': { look: { layer: 'hoodie', layerColor: '#4cc46a', bottom: 'longskirt', bottomColor: '#5a3825', neckwear: 'scarf' }, views: ['body', 'body-three'] },
+};
+const HER_VIEWS = { front: [0, 0.62], three: [40, 0.62], side: [90, 0.62], back: [150, 0.45], 'close-three': [35, 0.3], body: 'Front', 'body-three': 'Three-quarter', 'body-back': 'Back' };
+const herScenes = Object.keys(HER).filter((k) => herOnly !== 'none' && (!herOnly ? !only : herOnly.split(',').includes(k)));
+if (herScenes.length) {
+  await page.goto(`${base}/body-test.html?body=female`);
+  await page.waitForFunction(() => window.bodyTest, null, { timeout: 120000 });
+  await page.addStyleTag({ content: '#fps, aside { display: none !important; } body { grid-template-columns: 1fr !important; }' });
+  await page.evaluate(() => { window.bodyTest.pause(); window.bodyTest.avatar.setReducedMotion(true); window.dispatchEvent(new Event('resize')); });
+}
+for (const name of herScenes) {
+  const o = HER[name];
+  await page.evaluate((o) => {
+    const t = window.bodyTest;
+    document.getElementById('face').checked = !!o.woman; document.getElementById('woman').checked = !!o.woman; document.getElementById('hard').checked = false;
+    t.spec = { hair_style: o.style ?? 'ponytail', hair_color: '#2b211c' };
+    t.look();
+    t.rig.wear(o.look ?? {});
+  }, o);
+  for (const view of o.views) {
+    for (const side of view === 'side' ? [1, -1] : [1]) {
+      await page.evaluate(([v, s]) => {
+        const t = window.bodyTest, c = t.stage.camera, ctl = t.stage.controls;
+        if (Array.isArray(v)) { const [az, d] = v, a = az * s * Math.PI / 180; c.near = 0.01; c.updateProjectionMatrix(); ctl.target.set(0, 1.6, 0.08); c.position.set(d * Math.sin(a), 1.61, 0.08 + d * Math.cos(a)); ctl.update(); }
+        else t.setView(t.VIEWS[v]);
+        for (let i = 0; i < 6; i++) t.step(1 / 30);
+        t.draw();
+      }, [HER_VIEWS[view], side]);
+      await page.waitForTimeout(300);
+      const file = `${out}/${name}-${view}${side < 0 ? '-other' : ''}.png`, t0 = Date.now();
+      await page.locator('#stage').screenshot({ path: file, timeout: 180000 });
       if (Date.now() - t0 > 10000) console.log(`(${((Date.now() - t0) / 1000).toFixed(0)} s)`);
       console.log('saved', file);
     }

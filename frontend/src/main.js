@@ -96,7 +96,6 @@ async function showKind(kind) {
   wanted = kind;
   editor.setKind(kind);
   swapStandardHair(kind);
-  dressing?.setAvailable(kind !== 'female');
   if (avatar.kind === kind && avatar.object3d.parent) { avatar.applySpec(shown(editor.getSpec())); return; }
   if (kind === 'mannequin') { useAvatar(createAvatar()); return; }
   if (kind === 'styled') { useAvatar(createStyledAvatar(editor.getSpec())); return; }

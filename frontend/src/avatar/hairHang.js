@@ -2,6 +2,7 @@
 // The body is stood in for by a stack of rounded cross-sections measured on the shipped body (Rocketbox Male_Adult_08, arms left out), and for a
 // woman the same with her shape (female.js). Pure maths. Model coordinates: metres, y up, face towards +z.
 import { BUST, NECK_SLIM, SHOULDER_IN } from './female.js';
+import { HER_BODY } from './herBody.js';
 
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 // height, half width, middle (z), half depth: the outline of the body seen from above at that height (collar and shoulders; the arms hang further out)
@@ -25,8 +26,24 @@ export function rowAt(y, figure = 'male') {
   return { hx, zc: mix(2), hz };
 }
 
-/** How far in front of (front) and behind (back) the body's surface is at x, y; null where x is beside the body. */
+/** Character > Female in the man's rest pose (womanFit.js): her front and back read from the table that tools/measure-her-body.py made. */
+function herSurface(x, y) {
+  const { y: Y, x: X, front, back } = HER_BODY, u = Math.abs(x);
+  if (u > X.at(-1)) return null;
+  const row = (j) => { // front and back across one height, or null beside her
+    const i = Math.min(X.length - 2, Math.floor(u / (X[1] - X[0]))), t = (u - X[i]) / (X[1] - X[0]), f = [front[j][i], front[j][i + 1]], b = [back[j][i], back[j][i + 1]];
+    if (f[0] === null) return null;
+    if (f[1] === null) return t < 0.5 ? { front: f[0], back: b[0] } : null;
+    return { front: f[0] + (f[1] - f[0]) * t, back: b[0] + (b[1] - b[0]) * t };
+  };
+  const j = Math.max(0, Math.min(Y.length - 2, Math.floor((y - Y[0]) / (Y[1] - Y[0])))), t = Math.max(0, Math.min(1, (y - Y[j]) / (Y[1] - Y[0]))), a = row(j), b = row(j + 1);
+  if (!a || !b) return a ?? b;
+  return { front: a.front + (b.front - a.front) * t, back: a.back + (b.back - a.back) * t };
+}
+
+/** How far in front of (front) and behind (back) the body's surface is at x, y; null where x is beside the body. figure 'her': Character > Female. */
 export function surfaceAt(x, y, figure = 'male') {
+  if (figure === 'her') return herSurface(x, y);
   const { hx, zc, hz } = rowAt(y, figure), u = Math.abs(x) / hx;
   if (u >= 1) return null;
   const depth = hz * (1 - u ** P) ** (1 / P);

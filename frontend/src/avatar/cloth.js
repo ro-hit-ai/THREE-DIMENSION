@@ -81,16 +81,11 @@ const PRINT_GLSL = /* glsl */`
     vec4 t = texture2D(printMap, at); return mix(c, t.rgb, t.a);
   }`;
 
-/** What the body's own shader needs to dress shirt, trousers and shoes. On the shipped picture only the colour changes: folds, seams and buttons stay. */
-export function bodyDress() {
-  const uniforms = {
-    dressOn: { value: new THREE.Vector3() }, topA: { value: new THREE.Color() }, topB: { value: new THREE.Color() }, legA: { value: new THREE.Color() }, legB: { value: new THREE.Color() }, shoeA: { value: new THREE.Color() },
-    topKind: { value: 0 }, legKind: { value: 0 }, legStyle: { value: 0 }, legC: { value: new THREE.Color() }, printMap: { value: null }, printOn: { value: 0 },
-  };
-  return {
-    uniforms,
-    vertex: (s) => `varying vec3 vCloth;\n${s}`.replace('#include <begin_vertex>', '#include <begin_vertex>\n vCloth = position;'),
-    head: `${CLOTH_GLSL}\n${PRINT_GLSL}\n uniform vec3 dressOn, topA, topB, legA, legB, shoeA; uniform vec3 legC; uniform int topKind, legKind, legStyle; float clothShine = 0.0, legSkin = 0.0; // needs skinTone
+// Character > Female's picture (Female_Adult_01): mean brightness (linear) of her shirt and her jeans, measured on body.jpg with its skin mask
+const HER_SHIRT = 0.27, HER_JEANS = 0.06;
+
+/** The man's picture: where shirt, trousers and shoes are in it (Male_Adult_08). */
+const MAN_DRESS = `${CLOTH_GLSL}\n${PRINT_GLSL}\n uniform vec3 dressOn, topA, topB, legA, legB, shoeA; uniform vec3 legC; uniform int topKind, legKind, legStyle; float clothShine = 0.0, legSkin = 0.0; // needs skinTone
       vec3 dress(vec3 c, vec2 uv, float skinHere) {
         vec2 at = vec2(min(uv.x, 1.0 - uv.x), 1.0 - uv.y); float lum = dot(c, vec3(0.333)), sh = 0.0; vec3 made = c;
         bool high = vCloth.y > 1.06; // the shoulder seams reach into the trousers' part of the picture
@@ -114,7 +109,51 @@ export function bodyDress() {
           if (part == 0) made = withPrint(made, vCloth);
         }
         clothShine = sh; return mix(made, c, skinHere);
-      }`,
+      }`;
+
+/** Her picture: the shirt is pink, the jeans blue, the shoes nearly black. vClothPart says arm, leg or body. */
+const HER_DRESS = /* glsl */`
+  varying float vClothPart; uniform vec3 dressOn, topA, topB, legA, legB, shoeA; uniform vec3 legC; uniform int topKind, legKind, legStyle; float clothShine = 0.0, legSkin = 0.0; // needs skinTone
+  vec3 dress(vec3 c, vec2 uv, float skinHere) {
+    if (skinHere > 0.98) return c;
+    float lum = dot(c, vec3(0.333)), sh = 0.0; vec3 made = c; int part = int(vClothPart + 0.5);
+    bool blue = c.b > 1.05 * c.r, pink = c.r > 1.4 * c.b && lum > 0.02;
+    if (!blue && !pink && vCloth.y < 0.2) { // shoes
+      if (dressOn.z < 0.5) return c;
+      made = shoeA * clamp(0.62 + lum * 9.0, 0.0, 1.5); made = mix(made, vec3(0.012), 1.0 - smoothstep(0.012, 0.02, vCloth.y)); clothShine = 0.35 * dressOn.z;
+      return mix(made, c, skinHere);
+    }
+    if (part == 2 || (vCloth.y < 1.0 && !pink && part == 0)) { // jeans
+      float fold = lum / ${HER_JEANS.toFixed(3)};
+      if (legStyle > 0) { // under a skirt: 1 bare (with shorts high up), 2 leggings
+        if (legStyle == 1 && vCloth.y < 0.64) { legSkin = 1.0; return skinTone * clamp(pow(fold, 0.12), 0.88, 1.06); }
+        return legC * clamp(pow(fold, 0.3), 0.6, 1.15);
+      }
+      if (dressOn.y < 0.5) return c;
+      made = clothPattern(legKind, clothAt(vCloth, 2), legA, legB, sh) * clamp(pow(fold, 0.55), 0.35, 1.5);
+    } else {
+      int at = part == 1 ? 1 : 0;
+      if (dressOn.x > 0.5) made = clothPattern(topKind, clothAt(vCloth, at), topA, topB, sh) * clamp(lum / ${HER_SHIRT.toFixed(3)}, 0.25, 1.35);
+      if (at == 0) made = withPrint(made, vCloth);
+    }
+    clothShine = sh; return mix(made, c, skinHere);
+  }`;
+
+/**
+ * What the body's own shader needs to dress shirt, trousers and shoes. On the shipped picture only the colour changes: folds, seams and buttons stay.
+ * woman: Character > Female. Her picture is laid out otherwise, so her shirt, jeans and shoes are told apart by their colours and by the bones
+ * a point moves with (attribute clothPart: 0 body, 1 arm, 2 leg); clothAt is where the point is in the man's measures (womanFit.js).
+ */
+export function bodyDress({ woman = false } = {}) {
+  const uniforms = {
+    dressOn: { value: new THREE.Vector3() }, topA: { value: new THREE.Color() }, topB: { value: new THREE.Color() }, legA: { value: new THREE.Color() }, legB: { value: new THREE.Color() }, shoeA: { value: new THREE.Color() },
+    topKind: { value: 0 }, legKind: { value: 0 }, legStyle: { value: 0 }, legC: { value: new THREE.Color() }, printMap: { value: null }, printOn: { value: 0 },
+  };
+  return {
+    uniforms,
+    vertex: woman ? (s) => `varying vec3 vCloth; varying float vClothPart; attribute vec3 clothAt; attribute float clothPart;\n${s}`.replace('#include <begin_vertex>', '#include <begin_vertex>\n vCloth = clothAt; vClothPart = clothPart;')
+      : (s) => `varying vec3 vCloth;\n${s}`.replace('#include <begin_vertex>', '#include <begin_vertex>\n vCloth = position;'),
+    head: woman ? `${CLOTH_GLSL}\n${PRINT_GLSL}\n${HER_DRESS}` : MAN_DRESS,
   };
 }
 
@@ -129,7 +168,8 @@ export function clothMaterial({ a, b, kind = 'plain', cut = [0, 0, 1, -9], neck 
   m.customProgramCacheKey = () => 'wardrobe-cloth';
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms);
-    s.vertexShader = `attribute float part; varying float vPart; varying vec3 vCloth;\n${s.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\n vCloth = position; vPart = part;');
+    // CLOTH_AT (Character > Female, outfit.js): the garment lies on her, its pattern and cut are drawn where it is in the man's measures
+    s.vertexShader = `attribute float part; varying float vPart; varying vec3 vCloth;\n#ifdef CLOTH_AT\nattribute vec3 clothAt;\n#endif\n${s.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef CLOTH_AT\n vCloth = clothAt;\n#else\n vCloth = position;\n#endif\n vPart = part;');
     s.fragmentShader = `varying float vPart; uniform vec3 clothA, clothB, clothTrim; uniform int clothKind; uniform vec4 clothCut; float clothShine = 0.0;\n${CLOTH_GLSL}\n${PRINT_GLSL}\n${s.fragmentShader}`
       .replace('#include <map_fragment>', /* glsl */`
         int part = int(vPart + 0.5); vec2 on = clothAt(vCloth, part); float edge = 9.0, x = abs(vCloth.x);

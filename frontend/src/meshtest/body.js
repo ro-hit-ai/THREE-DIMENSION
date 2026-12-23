@@ -1,8 +1,10 @@
 // Test page for the realistic male body (docs/MALE_BODY.md). It uses the same rig as the app, src/avatar/maleRig.js.
+// ?body=female: Character > Female instead (src/avatar/femaleRig.js).
 import * as THREE from 'three';
 import { createStage } from '../stage.js';
 import { createAvatar } from '../avatar/index.js';
 import { buildMaleRig, loadMaleBody } from '../avatar/maleRig.js';
+import { buildFemaleRig, loadFemaleBody } from '../avatar/femaleRig.js';
 import { DEFAULT_SPEC } from '../avatar/spec.js';
 import { createLipSync, pickBeatGesture } from '../speech/sync.js';
 import { createFpsMeter, graphicsName, modelReport } from '../stats.js';
@@ -28,8 +30,9 @@ function setView([az, face]) {
 
 async function start() {
   const t0 = performance.now();
-  const assets = await loadMaleBody();
-  const rig = buildMaleRig(assets, { renderer: stage.renderer, spec: { ...DEFAULT_SPEC, skin_tone: $('skin').value } });
+  const female = new URLSearchParams(location.search).get('body') === 'female';
+  const assets = await (female ? loadFemaleBody() : loadMaleBody());
+  const rig = (female ? buildFemaleRig : buildMaleRig)(assets, { renderer: stage.renderer, spec: { ...DEFAULT_SPEC, skin_tone: $('skin').value } });
   const report = modelReport(assets.model);
   const manual = { blink: 0, open: 0, widthFactor: 1 };
   const own = rig.setExpression;

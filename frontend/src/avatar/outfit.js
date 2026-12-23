@@ -18,19 +18,25 @@ export const LAYERS = {
   sherwani: { off: 0.01, cut: [0, 0, 0.535, 0.93], neck: 1.545, trim: 0.016, closed: true, skirt: [0.48, 0.04], buttons: true },
 };
 
-export function createOutfit({ body, head, bones, model }) {
+/**
+ * fit (Character > Female, womanFit.js): her body measured in the man's rest pose. Then everything is built in his measures and hung on her bones as his.
+ * { place: her body's vertices in his rest pose, part: 0 body, 1 arm, 2 leg per vertex, solid: what rays meet (her body and head in his pose),
+ *   skeleton: her bones bound as his, jointTo(bone), boneAt(bone): his }
+ */
+export function createOutfit({ body, head, bones, model, fit = null }) {
   const position = body.geometry.attributes.position, uv = body.geometry.attributes.uv, joints = {};
+  const place = fit ? new THREE.BufferAttribute(fit.place, 3) : position; // where things are measured
   model.updateMatrixWorld(true);
   const rest = new THREE.Matrix4().copy(model.matrixWorld);
   for (const [k, n] of Object.entries({ head: 'Bip01_Head', chest: 'Bip01_Spine2', armL: 'Bip01_L_Forearm', armR: 'Bip01_R_Forearm', ringL: 'Bip01_L_Finger3', ringR: 'Bip01_R_Finger3', indexL: 'Bip01_L_Finger1', indexR: 'Bip01_R_Finger1', midL: 'Bip01_L_Finger2', midR: 'Bip01_R_Finger2' })) {
-    const b = model.getObjectByName(n); joints[k] = { bone: b, to: b.matrixWorld.clone().invert().multiply(rest) };
+    const b = model.getObjectByName(n); joints[k] = { bone: b, to: fit?.jointTo(n) ?? b.matrixWorld.clone().invert().multiply(rest) };
   }
-  const where = (n) => model.worldToLocal(model.getObjectByName(n).getWorldPosition(V(0, 0, 0)));
+  const where = (n) => fit?.boneAt(n) ?? model.worldToLocal(model.getObjectByName(n).getWorldPosition(V(0, 0, 0)));
   const fingers = Object.fromEntries(['L', 'R'].flatMap((s) => [1, 2, 3].map((f) => [`${s}${f}`, [where(`Bip01_${s}_Finger${f}`), where(`Bip01_${s}_Finger${f}1`)]])));
   const shipped = { joints: Object.fromEntries(Object.entries(joints).map(([k, j]) => [k, j.to.clone()])), fingers: Object.fromEntries(Object.entries(fingers).map(([k, f]) => [k, f.map((v) => v.clone())])) };
 
   // ---- the body's surface in the rest pose ----
-  const solid = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', position).setIndex(body.geometry.index), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+  const solid = new THREE.Mesh(fit?.solid ?? new THREE.BufferGeometry().setAttribute('position', position).setIndex(body.geometry.index), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
   const ray = new THREE.Raycaster();
   /** Where a ray meets the body: the nearest point, or the last one within `far` (the outside, seen from inside). */
   function hit(from, dir, far, last = false) {
@@ -42,7 +48,7 @@ export function createOutfit({ body, head, bones, model }) {
   const LEG = [[0.06, 0.121, -0.01, 0], [0.115, 0.118, -0.012, 0.041], [0.2, 0.115, -0.012, 0.045], [0.34, 0.112, -0.012, 0.058], [0.44, 0.109, 0.004, 0.054], [0.5, 0.108, 0.012, 0.056], [0.7, 0.098, 0.008, 0.077], [0.84, 0.09, 0.005, 0]]; // height, middle x and z, radius (0: as shipped)
   let slim = false;
   function slimLegs(on) {
-    if (on === slim) return;
+    if (on === slim || fit) return; // her jeans are already narrow
     slim = on;
     const p = position.array, n = body.geometry.attributes.normal.array;
     p.set(shippedLegs.position); n.set(shippedLegs.normal);
@@ -59,8 +65,8 @@ export function createOutfit({ body, head, bones, model }) {
   const frontZ = (x, y) => { const z = hit(V(x, y, 0.5), V(0, 0, -1), 0.6)?.z ?? -1; return z > 0 ? z : y > 1.44 && Math.abs(x) < 0.06 ? 0.07 - 0.65 * (y - 1.47) : 0.11; }, backZ = (x, y) => hit(V(x, y, -0.5), V(0, 0, 1), 0.6)?.z ?? -0.11;
 
   // ---- which garment a vertex belongs to (0 body, 1 arm), from the shipped picture's layout ----
-  const isArm = (i) => { const u = Math.min(uv.getX(i), 1 - uv.getX(i)), v = 1 - uv.getY(i); return u < 0.305 && v > 0.44 && position.getY(i) > 0.85 && Math.abs(position.getX(i)) > 0.15; };
-  const isBody = (i) => { const u = Math.min(uv.getX(i), 1 - uv.getX(i)); return u >= 0.29 && position.getY(i) > 0.85 && Math.abs(position.getX(i)) < 0.3; };
+  const isArm = fit ? (i) => fit.part[i] === 1 && place.getY(i) > 0.85 && Math.abs(place.getX(i)) > 0.15 : (i) => { const u = Math.min(uv.getX(i), 1 - uv.getX(i)), v = 1 - uv.getY(i); return u < 0.305 && v > 0.44 && position.getY(i) > 0.85 && Math.abs(position.getX(i)) > 0.15; };
+  const isBody = fit ? (i) => fit.part[i] === 0 && place.getY(i) > 0.85 && Math.abs(place.getX(i)) < 0.3 : (i) => { const u = Math.min(uv.getX(i), 1 - uv.getX(i)); return u >= 0.29 && position.getY(i) > 0.85 && Math.abs(position.getX(i)) < 0.3; };
   let shellBase = null;
   /** The shirt's own surface with even normals, once: every outer garment is this, pushed outwards. */
   function shell() {
@@ -81,9 +87,10 @@ export function createOutfit({ body, head, bones, model }) {
     for (let i = 0; i < position.count; i++) lie[i] = arm[i] && sewn.get(key(i)) === 1 ? 0.72 : 1;
     return (shellBase = { index, normal, part, lie });
   }
-  function skinned(geometry, material) {
+  /** own: the geometry is on her own body (garment), not built in the man's measures */
+  function skinned(geometry, material, own = false) {
     const m = new THREE.SkinnedMesh(geometry, material);
-    m.bind(body.skeleton, body.bindMatrix); m.frustumCulled = false; m.castShadow = m.receiveShadow = true;
+    m.bind(fit && !own ? fit.skeleton : body.skeleton, body.bindMatrix); m.frustumCulled = false; m.castShadow = m.receiveShadow = true;
     return m;
   }
   function garment(def, material) {
@@ -92,7 +99,12 @@ export function createOutfit({ body, head, bones, model }) {
     g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(s.normal, 3)); g.setAttribute('part', new THREE.BufferAttribute(s.part, 1));
     for (const n of ['uv', 'skinIndex', 'skinWeight']) g.setAttribute(n, body.geometry.attributes[n]);
     g.setIndex(s.index);
-    return skinned(g, material);
+    if (fit) { // on her body as it is; the pattern and the cut are drawn where it is in the man's measures
+      const at = new Float32Array(position.count * 3);
+      for (let i = 0; i < position.count; i++) for (let k = 0; k < 3; k++) at[3 * i + k] = fit.place[3 * i + k] + s.normal[3 * i + k] * s.lie[i] * def.off;
+      g.setAttribute('clothAt', new THREE.BufferAttribute(at, 3)); material.defines = { ...material.defines, CLOTH_AT: '' };
+    }
+    return skinned(g, material, true);
   }
   const boneAt = (n) => body.skeleton.bones.findIndex((b) => b.name === `Bip01_${n}`);
   const girths = new Map();
@@ -388,7 +400,7 @@ export function createOutfit({ body, head, bones, model }) {
     wearNeck(look, closed);
     /** The point of the head as it is now that was at x, y, z on the shipped one. */
     const shipped = head.userData.shippedPosition ?? head.geometry.attributes.position.array;
-    const faceAt = (x, y, z) => { let best = 0, far = Infinity; for (let i = 0; i < shipped.length; i += 3) { const d = (shipped[i] - x) ** 2 + (shipped[i + 1] - y) ** 2 + (shipped[i + 2] - z) ** 2; if (d < far) { far = d; best = i; } } const now = at ?? shipped; return V(x + now[best] - shipped[best], y + now[best + 1] - shipped[best + 1], z + now[best + 2] - shipped[best + 2]); };
+    const faceAt = (x, y, z) => { let best = 0, far = Infinity; for (let i = 0; i < shipped.length; i += 3) { const d = (shipped[i] - x) ** 2 + (shipped[i + 1] - y) ** 2 + (shipped[i + 2] - z) ** 2; if (d < far) { far = d; best = i; } } const now = at ?? shipped; return fit ? V(now[best], now[best + 1], now[best + 2]) : V(x + now[best] - shipped[best], y + now[best + 1] - shipped[best + 1], z + now[best + 2] - shipped[best + 2]); }; // her ear and nose are a few millimetres from his: on her, the point of her own skin nearest to his
     wearJewellery(look, closed, faceAt);
     let grow = 1;
     if (at) { let a = 0, b = 0; for (let i = 0; i < shipped.length; i += 3) if (shipped[i + 1] > 1.72) { a = Math.max(a, Math.abs(shipped[i])); b = Math.max(b, Math.abs(at[i])); } grow = Math.max(0.95, Math.min(1.12, b / a)); }

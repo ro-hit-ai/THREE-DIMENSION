@@ -37,5 +37,9 @@ export function readBody(url = new URL('../public/models/male08/male08.glb', imp
     },
     boneNames(name) { const node = j.nodes[nodeOf(name)]; return j.skins[node.skin].joints.map((i) => j.nodes[i].name); },
     boneAt(name) { const m = world(nodeOf(name)); return [m[12], m[13], m[14]]; },
+    /** The whole rest-pose matrix of a node, column-major. */
+    worldOf(name) { return world(nodeOf(name)); },
+    /** Every bone of the skin that a mesh is bound to. */
+    bones() { return [...new Set(j.skins.flatMap((s) => s.joints))].map((i) => j.nodes[i].name); },
   };
 }
