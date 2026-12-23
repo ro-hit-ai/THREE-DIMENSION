@@ -50,3 +50,7 @@ export const uploadHeadVideo = (file) => call('/api/heads', { method: 'POST', bo
 export const importHead = (file) => call('/api/heads/import', { method: 'POST', body: fileForm(file) });
 export const putHeadModel = (id, file) => call(`/api/heads/${id}/model`, { method: 'PUT', body: fileForm(file, false) });
 export const deleteHead = (id) => call(`/api/heads/${id}`, { method: 'DELETE' });
+// ---- AI chat: the avatar answers with a language model (docs/AI_CHAT.md) ----
+export const getChatStatus = () => call('/api/chat/status', { cache: 'no-store' });
+export const sendChat = (body) =>
+  call('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
