@@ -15,6 +15,7 @@ import { initChatPanel } from './chat/panel.js';
 import { initSpecEditor } from './specEditor.js';
 import { initSpeechPanel } from './speech/panel.js';
 import { initRecordPanel } from './record/panel.js';
+import { initRooms } from './rooms/panel.js';
 import { createFpsMeter, graphicsName } from './stats.js';
 import { buildFaceTexture, buildSpec, saveSpec } from './api.js';
 import { initHeadPanel } from './heads/panel.js';
@@ -59,11 +60,13 @@ function shown(spec) {
   editor.setSkinNote(limited !== spec.skin_tone);
   return limited === spec.skin_tone ? spec : { ...spec, skin_tone: limited };
 }
+/** What the photo face is put on the head with, apart from the picture itself (also sent to the other page in a live room). */
+const photoFaceOptions = () => ({ landmarks: photo.landmarks, skinMedian: photo.skinMedian, fit: faceOval, faceMesh, features: featuresMeasured, profile: sideProfile, lips: lipsMeasured, ears: earsMeasured, glasses: glassesMeasured, cast: castGainsNow(), baseline: { mouth_width: measured?.mouth_width, facial_hair: measured?.facial_hair, beard_density: beardMeasured, face_ratio: faceRatioRaw }, match: editor.getMatch(), lighting: photoLighting, emissive: photoEmissive });
 function applyPhotoFace() {
   if (avatar.kind === 'mannequin') { editor.setSkinNote(false); return; }
   avatar.setPhotoHair(hairMeasured);
   avatar.applySpec(shown(editor.getSpec()));
-  avatar.setPhotoFace(photo.on && photo.texture ? { texture: photo.texture, landmarks: photo.landmarks, skinMedian: photo.skinMedian, fit: faceOval, faceMesh, features: featuresMeasured, profile: sideProfile, lips: lipsMeasured, ears: earsMeasured, glasses: glassesMeasured, cast: castGainsNow(), baseline: { mouth_width: measured?.mouth_width, facial_hair: measured?.facial_hair, beard_density: beardMeasured, face_ratio: faceRatioRaw }, match: editor.getMatch(), lighting: photoLighting, emissive: photoEmissive } : null);
+  avatar.setPhotoFace(photo.on && photo.texture ? { texture: photo.texture, ...photoFaceOptions() } : null);
   if (outlineNow) editor.setOutline(shapeStatus(outlineNow, avatar.faceShape?.() ?? null)); // the realistic body says whether the 3D face model shaped the head
 }
 function clearPhotoTexture() {
@@ -404,6 +407,15 @@ async function checkHealth() {
 checkHealth();
 setInterval(checkHealth, 5000);
 
+// ---- live rooms: the avatar of someone on another computer next to this one, live (rooms/, docs/ROOMS.md) ----
+const rooms = initRooms({
+  stage, speech, getAvatar: () => avatar, reducedMotion: () => mq.matches,
+  describe: () => ({ // how this avatar looks, for the other page; the photo face goes only when the person ticks it in the panel
+    kind: ['male', 'female', 'styled', 'mannequin'].includes(avatar.kind) ? avatar.kind : 'male', spec: shown(editor.getSpec()), look: dressing.getLook(), hair: hairMeasured,
+    photo: photo.on && photo.texture ? { id: photo.texture.uuid, options: photoFaceOptions(), image: photo.texture.image } : null,
+  }),
+});
+
 // ---- render loop ----
 const meter = createFpsMeter();
 const fpsText = document.getElementById('fps');
@@ -421,6 +433,7 @@ function advance(dt, step) {
   speech.tick(dt);
   conversation?.tick(dt); // before the avatar's update: where both look and whose mouth moves
   avatar.update(dt);
+  rooms.tick(dt); // the other person's avatar, and what this one did, for them
   party.update(dt);
   stage.followHeight(avatar.viewScale);
   stage.render(step);

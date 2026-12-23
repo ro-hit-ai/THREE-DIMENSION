@@ -32,6 +32,7 @@ speech with lip sync) and M4 (recording to video) are built. M5 (trying open-sou
 - **3D head from a video (beta, optional):** a photo-real head that turns all the way round, talks and blinks, built from a short video of you turning your head.
   The video is checked in the app; the head is built on a computer with an NVIDIA graphics card (free in Google Colab, nothing on yours) and added as a file.
   Personal, non-commercial use only (FLAME, VHAP and GaussianAvatars licences). See [docs/HEAD_3D.md](docs/HEAD_3D.md).
+- **Live room:** two people, each with Avatar Studio on their own computer, meet in a room with a 6-letter code (🌐 Live room) and see each other's avatar next to their own, live: gestures, lips and voice (the Speak button, or a microphone), the photo face if they allow it, and a chat. Direct between the browsers (WebRTC) on the same network; the backend's room server only introduces them. See [docs/ROOMS.md](docs/ROOMS.md).
 
 ## Requirements
 
