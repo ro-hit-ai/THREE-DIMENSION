@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { isRecording, onRecording, playingNow, recordAudio, recordStream, resetHooks, setControl, setSink, startLiveRecording, stopLiveRecording } from '../src/record/hooks.js';
 import { joinChunks, streamStart } from '../src/record/capture.js';
 import { limit } from '../src/record/recorder.js';
+import { recordRoomVoices } from '../src/rooms/record.js';
 
 /** Stand-ins for an audio element and a MediaStream: only what hooks.js uses. */
 class FakeAudio extends EventTarget { constructor(src = 'blob:voice') { super(); this.src = src; this.srcObject = null; } }
@@ -98,4 +99,28 @@ test('a live stream is put where its first sample was heard, even when some chun
 
 test('two loud voices together are cut at full loudness, not wrapped round', () => {
   assert.deepEqual([...limit(new Float32Array([0.5, 1.6, -2, -0.25]))], [0.5, 1, -1, -0.25]);
+});
+
+test('a live room: each other person\'s voice goes in while it comes in, for one person (stream) or several (id, stream)', () => {
+  resetHooks();
+  const sink = fakeSink(); setSink(sink);
+  const calls = [], voice = { playRemote(...args) { calls.push(args); return 'played'; } };
+  const undo = recordRoomVoices(voice);
+  const a = new FakeStream(), b = new FakeStream(), c = new FakeStream();
+  assert.equal(voice.playRemote(a), 'played');
+  voice.playRemote(a); // the same stream again: nothing new
+  assert.deepEqual(sink.log, [['add', 'stream', a, 0]]);
+  voice.playRemote(b); // a new line for them: the old one is let go
+  assert.deepEqual(sink.log.slice(1), [['remove', 'stream', a], ['add', 'stream', b, 0]]);
+  voice.playRemote(null);
+  assert.deepEqual(sink.log.at(-1), ['remove', 'stream', b]);
+  voice.playRemote(7, c); voice.playRemote(8, a);
+  assert.equal(playingNow().length, 2, 'two people, two voices');
+  voice.playRemote(7, null);
+  assert.deepEqual(playingNow().map((x) => x.target), [a]);
+  assert.deepEqual(calls.map((x) => x.length), [1, 1, 1, 1, 2, 2, 2], 'every call still reaches the voice as it was');
+  undo();
+  assert.equal(playingNow().length, 0);
+  voice.playRemote(9, c);
+  assert.equal(playingNow().length, 0, 'after undo nothing is wrapped');
 });

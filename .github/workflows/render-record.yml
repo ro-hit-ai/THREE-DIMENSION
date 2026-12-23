@@ -6,7 +6,7 @@ name: Record to video in Chrome
 on:
   workflow_dispatch:
   push:
-    branches: [record-anything]
+    branches: [record-anything, record-voices]
     paths: ['frontend/**', '.github/workflows/render-record.yml']
 
 permissions:

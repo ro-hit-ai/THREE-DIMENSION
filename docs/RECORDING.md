@@ -47,12 +47,12 @@ Where it cannot, save the file and share it from the folder.
 | `startLiveRecording({ seconds })`, `stopLiveRecording()` | a feature records the stage itself, for example a few seconds of a mood. |
 
 Each call returns `forget()`; a sound also forgets itself when it ends. Nothing happens outside a recording, so the calls can always be made.
-The Speak panel's voice goes through `recordAudio` already. How the features still being built plug in (one line each):
+What goes into a recording now:
 
-- **Conversation** (`conversation/panel.js`, `openAudio`): `recordAudio(audio, { delay, label: 'conversation' })` before `audio.play()`.
-- **Live rooms** (`rooms/voice.js`): `recordAudio(remoteEl, { label: 'their voice' })` in `playRemote`, `recordStream(micStream, { label: 'microphone' })` in `setMic`,
-  and `recordAudio(audio, { delay: out })` in `speak` (their speech said here). In `rooms/panel.js`, `onRecording` can tell the other person that the call is being recorded.
-- **Moods**: nothing is needed to record one with the button (a mood has no sound); a "record this mood" button would call `startLiveRecording({ seconds: 4 })`.
+- **Speak panel**: its voice, through `recordAudio` (`record/panel.js`); so do the AI chat's answers, which it speaks.
+- **Conversation** (`conversation/panel.js`, `openAudio`): each line, in the voice of whoever says it.
+- **Live rooms**: the other person's voice as it comes in on their line (`rooms/record.js` wraps `voice.playRemote`; it takes one stream, or someone's id and a stream), your microphone while it is on, and their speech said here when there is no direct line (`rooms/voice.js`). The other person is not told that you are recording.
+- **Moods and mirror mode**: they have no sound of their own, so the button records them as they are. A "record this mood" button would call `startLiveRecording({ seconds: 4 })`.
 
 When several sounds play at once they are added together, and anything louder than full loudness is cut off at the top. A sound that was heard
 but could not be read again (for example its file was deleted meanwhile) is left out, and the result box says so; the video is still made.
