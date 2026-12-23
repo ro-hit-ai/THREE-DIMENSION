@@ -27,8 +27,8 @@ stored there or on the room server.
   for 0.6 s after, so the gaps between words do not count as silence. When two talk at once, the one who started last is "the speaker".
   After everyone falls quiet the last speaker stays in focus for 2.5 s.
 - **Turning to the speaker** (`looksFor`): everyone else turns their head toward the speaker, yours included, and the speaker looks at
-  whoever spoke before them. Two people simply look at each other, as before. This uses the avatar's `setLookAt` from the conversation pull
-  request: until that is merged the avatars keep facing the middle, and everything else works.
+  whoever spoke before them. Two people simply look at each other, as before. This uses the avatar's `setLookAt` (from the conversation
+  work); an avatar without it keeps facing the middle, and everything else works.
 - **Voices from the avatars** (`voice.js`): each person's voice is its own line, played through a stereo panner set by where their avatar
   stands in your picture (left, middle, right; never fully in one ear). Headphones make it clearest. **Play each voice from the side its
   avatar stands on** in the panel turns this off (every voice in the middle, as with two). Until the browser lets the page play sound (the
@@ -92,8 +92,8 @@ browser shows their own app from `localhost`.
 
 ### Moods, mirror mode and looking at each other
 
-The pull requests for moods (`avatar.setMood`), mirror mode (`avatar.setMirror`) and the two-avatar conversation (`avatar.setLookAt`) were not
-merged when this was written. This code uses them when the avatar has them and does nothing for them when it does not:
+Moods (`avatar.setMood`), mirror mode (`avatar.setMirror`) and the two-avatar conversation (`avatar.setLookAt`) were separate pull requests
+when this was written; all three are in `main` now. This code uses them when the avatar has them and does nothing for them when it does not:
 
 - a mood chosen on one side is set on the other side's copy (`setMood(name, { gesture })`), at the same moment as the voice;
 - mirror mode's state (head turn, blinks, gaze, mouth, blendshape scores; numbers only, never the camera picture) goes in the frames and is
@@ -126,7 +126,8 @@ Checked:
   connect directly; six filling a room, a seventh turned away, one leaving and a newcomer taking the place. The places on the arc, who is
   talking, where each looks and the names, on their own.
 - Three real headless Chrome pages in one room (`tools/render-rooms.mjs`): direct lines to both others, names, chat, a gesture, one person's
-  speech heard by both on its own line with the lips moving, a microphone heard from the side its avatar stands on, and one leaving (light
+  speech heard by both on its own line with the lips moving, the listeners' heads turning to the one talking, a microphone heard from the
+  side its avatar stands on, and one leaving (light
   stand-in bodies, because three pages drawing in software are slow). These tests need only the standard
   library and pytest: `python -m pytest --noconftest tests/test_rooms.py`.
 - Two simulated pages meeting (`frontend/test/rooms.test.js`, part of `npm test`): gestures, mouth and talking played as late as the voice,
@@ -138,8 +139,6 @@ Checked:
 Not checked:
 - **A group on real computers**: whether six bodies and five voices keep a laptop with integrated graphics smooth (the limit of six is a
   reasoned guess, not measured), and five voice lines on real Wi-Fi.
-- The heads turning toward the speaker in a browser: the avatars only have `setLookAt` once the conversation pull request is merged (the
-  choice of who looks at whom is tested; the turning itself is that pull request's).
 - Whether Chrome's echo cancelling works as well for voices played through the stereo panner (Web Audio) as for plain audio elements, with
   loudspeakers and a microphone. If there is echo, turn off **Play each voice from the side its avatar stands on**, or use headphones.
 - **Two real computers**, Windows' firewall prompt, Wi-Fi with "client isolation" (some guest networks block computers from reaching each
