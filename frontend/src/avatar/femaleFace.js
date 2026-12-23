@@ -136,6 +136,7 @@ export function createFemaleFace({ head, hair, model, textures, renderer, faceMo
       facialPhoto: { none: 0, moustache: 1, beard: 2 }[photo?.baseline?.facial_hair] ?? 0, hardLight: photo?.hardLight ?? 0, sideLight: photo?.sideLight ?? 0 });
     eyes.eyePhoto.value = photo?.texture ?? null;
     eyes.eyesOn.value = photo ? 1 : 0;
+    eyes.eyeSide.value = photo?.sideLight ?? 0;
     const bright = rest[0] * 0.3 + rest[1] * 0.5 + rest[2] * 0.2; // eyes keep their own colour: only the brightness follows the skin
     eyes.eyeGain.value.set(bright * cast[0], bright * cast[1], bright * cast[2]);
   }

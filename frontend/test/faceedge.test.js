@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { measureSideLight, withFaceEdge } from '../src/avatar/faceOutline.js';
+import { FACE_POINTS, eyeballU } from '../src/avatar/maleRig.js';
 import { planPhotoHair } from '../src/avatar/hairStyles.js';
 
 const OVAL = [10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378, 400, 377, 152, 148, 176, 149, 150, 136, 172, 58, 132, 93, 234, 127, 162, 21, 54, 103, 67, 109];
@@ -50,4 +51,12 @@ test('light strands are grey only in hair without much colour', () => {
   const silver = (color) => planPhotoHair({ line: [1.1, 1.1, 1, 0.9], volume: 1.3, side: 1.3, light: 22, color }).silver;
   assert.ok(silver([15, 1, 2]) > 0.4);
   assert.equal(silver([20, 7, 10]), 0);
+});
+
+test('an eyeball looks the photo up at the photo\'s own scale from its iris', () => {
+  const eyes = [[0.33, 0.42], [0.67, 0.42]], unit = 0.34, half = FACE_POINTS.left_eye[0];
+  assert.ok(Math.abs(eyeballU(half, eyes, unit) - 0.67) < 1e-9 && Math.abs(eyeballU(-half, eyes, unit) - 0.33) < 1e-9); // the middle of each eye is its iris
+  const step = 0.005, wide = eyeballU(half + step, eyes, unit) - eyeballU(half, eyes, unit), other = eyeballU(-half + step, eyes, unit) - eyeballU(-half, eyes, unit);
+  assert.ok(Math.abs(wide - (step / (2 * half)) * unit) < 1e-9 && Math.abs(wide - other) < 1e-9); // the same on both sides, also when the head is turned
+  assert.equal(eyeballU(half, undefined, unit), null);
 });
