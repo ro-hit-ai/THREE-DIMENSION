@@ -42,6 +42,16 @@ FACES.wavy = { hard: true, style: 'wavy' }; // a built-in style with long ribbon
 const HAIR_BASE = { line: [1.1, 1.1, 1.0, 0.85], top: 1.82, low: -0.5, soft: 0.08, light: 15, color: [24, 4, 6] };
 FACES['flat-hair'] = { hair: { ...HAIR_BASE, volume: 1.0, side: 1.14, outline: [1.2, 1.25, 1.25, 1.25, 1.25, 1.25, 1.2] } };
 FACES['full-hair'] = { hair: { ...HAIR_BASE, volume: 1.35, side: 1.45, outline: [1.55, 1.58, 1.5, 1.45, 1.5, 1.58, 1.55] } };
+// women, with the drawn woman's face (testFace.js) and hair as hair.py would read it at three lengths: short (ends above the ears), to the chin, and long
+// (beside the face down to where the photo's window ends, 1.6 eye distances below the eyes); `spec` is more of the spec (figure: the body's shape)
+const WOMAN_HAIR = { line: [1.02, 0.98, 0.9, 0.74], top: 1.84, soft: 0.07, light: 14, color: [22, 5, 8], volume: 1.12, side: 1.26, outline: [1.32, 1.36, 1.3, 1.26, 1.3, 1.36, 1.32], contrast: 4 };
+const WOMAN = { woman: true, spec: { figure: 'female' } };
+Object.assign(FACES, {
+  'woman-long': { ...WOMAN, hair: { ...WOMAN_HAIR, low: 1.58 } }, 'woman-chin': { ...WOMAN, hair: { ...WOMAN_HAIR, low: 1.05 } }, 'woman-short': { ...WOMAN, hair: { ...WOMAN_HAIR, low: 0.25, volume: 1.02, side: 1.16, outline: [1.22, 1.26, 1.24, 1.2, 1.24, 1.26, 1.22] } },
+  'woman-styled': { ...WOMAN, style: 'long' }, 'woman-wavy': { ...WOMAN, style: 'longwavy' }, 'woman-ponytail': { ...WOMAN, style: 'ponytail' }, 'woman-body': { body: true, spec: { figure: 'female', hair_style: 'long' } },
+});
+const WOMAN_VIEWS = { 'woman-long': ['front', 'three', 'side', 'body', 'back', 'close-three'], 'woman-chin': ['front', 'three', 'side', 'back'], 'woman-short': ['front', 'three', 'side'],
+  'woman-styled': ['front', 'three', 'side', 'body', 'back'], 'woman-wavy': ['front', 'three', 'back'], 'woman-ponytail': ['three', 'side'], 'woman-body': ['body', 'side', 'three'] };
 Object.assign(VIEWS, { pores: [28, 0.17], 'hair-close': [65, 0.3, 0.07] }); // pores: the cheek and nose up close; hair-close: the side of the hair from above the ear
 const shapes = [];
 for (const [face, given] of Object.entries(FACES)) {
@@ -52,22 +62,24 @@ for (const [face, given] of Object.entries(FACES)) {
     opts = { hard: true, fit: ovalOf(mesh), faceMesh: given.model ? mesh : null };
   }
   await page.evaluate((o) => {
-    document.getElementById('face').checked = !!o && !o.hair;
+    document.getElementById('face').checked = !!o && (!o.hair || !!o.woman) && !o.body;
     document.getElementById('hard').checked = !!o?.hard;
+    document.getElementById('woman').checked = !!o?.woman;
     const t = window.bodyTest;
     t.fit = o?.fit ?? null;
     t.faceMesh = o?.faceMesh ?? null;
     t.baseline = o?.baseline ?? null;
+    t.spec = o?.spec ?? null;
     t.rig.setPhotoHair?.(o?.hair ?? null);
     t.look();
-    if (o?.hair || o?.style) t.rig.applySpec({ skin_tone: document.getElementById('skin').value, hair_style: o.style ?? 'photo', hair_color: '#2b211c' });
+    if (o?.hair || o?.style) t.rig.applySpec({ ...(o.spec ?? {}), skin_tone: document.getElementById('skin').value, hair_style: o.style ?? 'photo', hair_color: '#2b211c' });
   }, opts);
   if (given?.person) { // whether the face model shaped the head, for the record next to the pictures
     const state = await page.evaluate(() => { const s = window.bodyTest.faceShape(); return s && { used: s.used, reason: s.reason ?? null, rms: s.fit?.rms ?? null, yaw: s.fit?.yaw ?? null }; });
     shapes.push(`${face}: ${JSON.stringify(state)}`);
   }
   for (const [name, view] of Object.entries(VIEWS)) {
-    if (['body', 'back', 'close-three'].includes(name) && !['shipped', 'combed'].includes(face) && !face.endsWith('-hair')) continue;
+    if (WOMAN_VIEWS[face]) { if (!WOMAN_VIEWS[face].includes(name)) continue; } else if (['body', 'back', 'close-three'].includes(name) && !['shipped', 'combed'].includes(face) && !face.endsWith('-hair')) continue;
     if ((['fitted', 'round', 'short'].includes(face) || FACES[face]?.person) && !['front', 'three', 'side', 'close'].includes(name)) continue;
     if ((face === 'combed' || face.endsWith('-hair')) && ['close', 'body'].includes(name)) continue;
     if (name === 'pores' && !['shipped', 'hard'].includes(face)) continue;
