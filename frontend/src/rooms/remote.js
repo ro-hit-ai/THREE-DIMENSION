@@ -9,7 +9,7 @@ import { buildFemaleRig, loadFemaleBody } from '../avatar/femaleRig.js';
 import { normalizeSpec } from '../avatar/spec.js';
 import { normalizeLook } from '../avatar/wardrobe.js';
 
-export const PLACE = { gap: 0.45, turn: 0.35 }; // metres from the middle; radians each turns toward the other
+export const PLACE = { gap: 0.45, turn: 0.5 }; // metres from the middle; radians each turns toward the other
 const LOOK_SHARE = 0.45, MAX_YAW = 0.8, EYE_HEIGHT = 1.686; // eye height of the man at standard height; viewScale scales it
 
 /** Where each one stands: ours on the left as we see it (-x), theirs on the right. */

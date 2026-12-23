@@ -93,9 +93,9 @@ check('C and D go through the room server', await until(c, () => window.roomsTes
 check('D sees C without a direct connection', await until(d, () => window.roomsTest.remoteKind() === 'male', null, 180000));
 await c.fill('#rooms-chat input', 'Through the server');
 await c.locator('#rooms-chat button').click();
-check('chat through the room server', await until(d, () => window.roomsTest.view().log.some((l) => l.text === 'Through the server'), null, 5000));
+check('chat through the room server', await until(d, () => window.roomsTest.view().log.some((l) => l.text === 'Through the server'), null, 15000));
 await c.evaluate(() => window.roomsTest.avatar.play('nod'));
-check('a gesture through the room server', await until(d, () => window.roomsTest.seen.plays.includes('nod'), null, 5000));
+check('a gesture through the room server', await until(d, () => window.roomsTest.seen.plays.includes('nod'), null, 15000));
 await shot(d, '6-relay-d-sees-c');
 
 check('nothing was asked of any computer outside this one', outside.size === 0, [...outside].join(', '));

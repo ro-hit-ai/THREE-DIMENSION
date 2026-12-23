@@ -24,7 +24,10 @@ export function createPeer({ send, on, offerer, iceServers = [], RTCPeerConnecti
   }
   pc.ondatachannel = (ev) => wire(ev.channel);
   pc.onicecandidate = (ev) => { if (ev.candidate) send({ candidate: ev.candidate.toJSON?.() ?? ev.candidate }); };
-  pc.ontrack = (ev) => { on.track?.(ev.streams?.[0] ?? null, ev.track); };
+  pc.ontrack = (ev) => { // a track put on the line with replaceTrack comes without a stream of its own: make one to play it in
+    const stream = ev.streams?.[0] ?? (globalThis.MediaStream ? new MediaStream([ev.track]) : null);
+    on.track?.(stream, ev.track);
+  };
   pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed') setState('failed'); };
 
   async function useAudio(t) {
