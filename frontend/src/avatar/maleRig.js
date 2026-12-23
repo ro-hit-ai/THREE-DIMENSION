@@ -21,6 +21,7 @@ import * as THREE from 'three';
 import { colorGains, hexToRgb } from './faceCanvas.js';
 import { AVERAGE_OUTLINE, fitOutline, withFaceEdge, measureHardLight, measureSideLight, measureOutline, modelHalfWidth } from './faceOutline.js';
 import { morphWeights } from './faceMorphs.js';
+import { createFaceBones, expressionOffsets, squintLid } from './faceBones.js';
 import { BIPED, createRetarget, proxyJoints } from './retarget.js';
 import { DEFAULT_SPEC, SHAPE_REACH, fullnessOf, normalizeSpec, shapeWeights } from './spec.js';
 import { LENGTH_REACH, addShapeMorphs } from './headShape.js';
@@ -694,6 +695,7 @@ export function buildMaleRig({ model, textures, faceModel = null }, { renderer =
   const { joints, rest } = proxyJoints();
   const follow = createRetarget(model, BIPED);
   if (follow.missing.length) throw new Error(`The body is missing bones: ${follow.missing.join(', ')}`);
+  const faceBones = createFaceBones(model, THREE); // moods move the face's own bones (faceBones.js); measured here, in the rest pose
 
   const eyes = eyeUniforms(FACE_POINTS.left_eye[1] - 0.8 * 2 * FACE_POINTS.left_eye[0]);
   const shippedHead = head.geometry.attributes.position.array.slice();
@@ -1090,7 +1092,8 @@ export function buildMaleRig({ model, textures, faceModel = null }, { renderer =
     if (drawn) { w.jawOpen *= 0.1; w.mouthPucker = w.mouthFunnel = w.mouthStretchLeft = w.mouthStretchRight = w.mouthSmileLeft = w.mouthSmileRight = 0; }
     eyes.shut.value = ramp(0.1, 0.5, w.eyeBlinkLeft);
     eyes.blink.value = w.eyeBlinkLeft;
-    const lowered = lidFollow(e.gaze?.[1] ?? 0); // the upper lids follow the eyes down (the shape only: the plain closed lids stay away)
+    faceBones?.set(expressionOffsets(e.face, { blink: e.blink })); // the mood's face (brows, lids, cheeks, mouth corners)
+    const lowered = lidFollow(e.gaze?.[1] ?? 0) + squintLid(e.face, e.blink); // the upper lids follow the eyes down (the shape only: the plain closed lids stay away), and narrow in a squint
     w.eyeBlinkLeft = Math.min(1, w.eyeBlinkLeft + lowered); w.eyeBlinkRight = Math.min(1, w.eyeBlinkRight + lowered);
     for (const m of shapes) for (const n in w) if (n in m.morphTargetDictionary) m.morphTargetInfluences[m.morphTargetDictionary[n]] = w[n];
     look(e.gaze ?? [0, 0]);

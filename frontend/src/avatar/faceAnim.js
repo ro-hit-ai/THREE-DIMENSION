@@ -48,7 +48,7 @@ export function createBlinker({ rng = Math.random, min = 3, max = 6, close = 0.0
   };
 }
 
-const GAZE_LIMIT = [0.1, 0.07]; // radians, sideways and up/down: more would show the edge of the photo's eye
+export const GAZE_LIMIT = [0.1, 0.07]; // radians, sideways and up/down: more would show the edge of the photo's eye
 /**
  * Where the eyes look. They hold the viewer while the head drifts (people do this without noticing), leave for a moment now and then in a quick
  * jump, and make tiny jumps in between. Returns [yaw, pitch] of the eyes against the head, in radians; `head` = the head's own [yaw, pitch].

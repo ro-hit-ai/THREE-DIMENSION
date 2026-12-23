@@ -51,6 +51,8 @@ async function start() {
   const button = (row, text, fn) => { const b = document.createElement('button'); b.textContent = text; b.onclick = fn; $(row).append(b); };
   for (const [k, v] of Object.entries(VIEWS)) button('views', k, () => setView(v));
   for (const g of avatar.gestureNames) button('gestures', g, () => avatar.play(g));
+  for (const m of ['neutral', ...avatar.moodNames]) button('moods', m, () => avatar.setMood(m === 'neutral' ? null : m));
+  for (const r of avatar.reactionNames) button('moods', r, () => avatar.play(r));
   $('spin').onchange = () => stage.setAutoRotate($('spin').checked);
   $('blink').oninput = () => { manual.blink = +$('blink').value; };
   $('open').oninput = () => { manual.open = +$('open').value; };
