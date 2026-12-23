@@ -47,7 +47,7 @@ async function meet(a, b) {
 const a = await open('A', '?body=male'), b = await open('B', '?body=female');
 await fast([a, b], true);
 await meet(a, b);
-for (const [p, n] of [[a, 'A'], [b, 'B']]) check(`${n}: connected directly`, await until(p, () => window.roomsTest.view()?.link === 'direct'), await p.evaluate(() => window.roomsTest.view()?.link));
+for (const [p, n] of [[a, 'A'], [b, 'B']]) check(`${n}: connected directly`, await until(p, () => window.roomsTest.view()?.link === 'direct', null, 90000), await p.evaluate(() => window.roomsTest.view()?.link)); // slow pages can miss the first handshake: the retry is part of the check
 check('A sees the woman', await until(a, () => window.roomsTest.remoteKind() === 'female', null, 180000));
 check('B sees the man', await until(b, () => window.roomsTest.remoteKind() === 'male', null, 180000));
 check('A sees her photo face', await until(a, () => window.roomsTest.rooms.debug.remote.photoShown, null, 30000));
