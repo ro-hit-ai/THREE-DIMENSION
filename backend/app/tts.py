@@ -1,7 +1,8 @@
 """Text-to-speech engines behind a small interface.
 
 SapiEngine uses the Windows voices that are already installed (System.Speech, driven through a short PowerShell call).
-No Python package and no download is needed. FakeSpeechEngine makes speech-like tones and is what the tests use.
+No Python package and no download is needed. EspeakEngine is the same idea on Linux: the eSpeak NG library that comes with
+the system. FakeSpeechEngine makes speech-like tones and is what the tests use.
 
 Text is never interpolated into a command line: it goes to PowerShell through a temporary file, and the voice and output
 path through environment variables, so nothing a user types can be executed.
@@ -10,11 +11,13 @@ path through environment variables, so nothing a user types can be executed.
 from __future__ import annotations
 
 import io
+import json
 import math
 import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import wave
 from dataclasses import dataclass
@@ -164,14 +167,168 @@ class SapiEngine:
                     pass
 
 
+# ---------- eSpeak NG (Linux) ----------
+
+_WORKER = Path(__file__).resolve().parents[1] / "tools" / "espeak_worker.py"
+
+# phonetic symbols -> the mouth shape numbers of visemes.py; the longest match at the start of a sound counts
+_IPA_VISEMES = {
+    "aɪ": 11, "aʊ": 9, "ɔɪ": 10, "oʊ": 8, "əʊ": 8,
+    **dict.fromkeys(["æ", "ə", "ʌ", "ɐ"], 1), **dict.fromkeys(["a", "ɑ"], 2), **dict.fromkeys(["ɔ", "ɒ"], 3),
+    **dict.fromkeys(["e", "ɛ", "ʊ"], 4), **dict.fromkeys(["ɜ", "ɚ", "ɝ"], 5), **dict.fromkeys(["i", "ɪ", "j", "ᵻ"], 6),
+    **dict.fromkeys(["w", "u"], 7), "o": 8, "h": 12, **dict.fromkeys(["ɹ", "r", "ɾ"], 13), **dict.fromkeys(["l", "ɫ"], 14),
+    **dict.fromkeys(["s", "z"], 15), **dict.fromkeys(["ʃ", "ʒ", "tʃ", "dʒ"], 16), **dict.fromkeys(["θ", "ð"], 17),
+    **dict.fromkeys(["f", "v"], 18), **dict.fromkeys(["t", "d", "n"], 19), **dict.fromkeys(["k", "ɡ", "g", "ŋ", "x"], 20),
+    **dict.fromkeys(["p", "b", "m"], 21),
+}
+
+
+def ipa_viseme(sound: str) -> int | None:
+    """The mouth shape of a phonetic symbol; 0 for a pause, None for one that is not known (the shape before it stays)."""
+    sound = sound.strip().lstrip("ˈˌ")
+    if not sound:
+        return 0
+    return _IPA_VISEMES.get(sound[:2], _IPA_VISEMES.get(sound[:1]))
+
+
+def _run_worker(command: list[str], text: str, timeout: float, missing: str) -> bytes:
+    """Runs a speech helper. The text goes through standard input, so it is never part of a command line. Exit code 2: `missing`."""
+    try:
+        done = subprocess.run(command, input=text.encode("utf-8", "ignore"), capture_output=True, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        raise SpeechUnavailable("The speech engine took too long.") from None
+    except OSError as e:
+        raise SpeechUnavailable(f"Could not start the speech engine: {e}") from None
+    if done.returncode == 2:
+        raise SpeechUnavailable(missing)
+    if done.returncode != 0:
+        raise SpeechUnavailable("The speech engine reported an error.")
+    return done.stdout
+
+
+def _read_worker(output: bytes) -> tuple[bytes, list[tuple[float, int]]]:
+    """A speech helper's output -> the WAV file, and when each mouth shape (numbers of visemes.py) starts in it."""
+    head, _, pcm = output.partition(b"\n")
+    if len(pcm) < 100:
+        raise SpeechUnavailable("The speech engine produced no audio.")
+    info = json.loads(head)
+    marks = [(sample / info["rate"], ipa_viseme(sound)) for sample, sound in info["sounds"]]
+    return pcm_wav(pcm, info["rate"]), [(t, v) for t, v in marks if v is not None]
+
+
+class EspeakEngine:
+    """The eSpeak NG voices of the system, through tools/espeak_worker.py. Clear, but it sounds like a computer."""
+
+    name = "espeak-ng"
+    _VOICES = {  # eSpeak's own names; the first one speaks when none is asked for (the avatar is a man)
+        "en-us+m3": Voice("en-us+m3", "US English 1", "en-US", "Male"),
+        "en-us+f2": Voice("en-us+f2", "US English 2", "en-US", "Female"),
+        "en+m3": Voice("en+m3", "British English 1", "en-GB", "Male"),
+        "en+f2": Voice("en+f2", "British English 2", "en-GB", "Female"),
+    }
+
+    def __init__(self, timeout: float = 60.0):
+        self.timeout = timeout
+        self._checked = False
+
+    def _run(self, *args: str, text: str = "") -> bytes:
+        return _run_worker([sys.executable, str(_WORKER), *args], text, self.timeout,
+                           "The eSpeak NG voices were not found. Install them (Ubuntu: sudo apt install espeak-ng) and restart the backend.")
+
+    def voices(self) -> list[Voice]:
+        if not self._checked:
+            self._run("--check")
+            self._checked = True
+        return list(self._VOICES.values())
+
+    def synthesize(self, text: str, voice: str | None = None, rate: int = 0) -> bytes:
+        return self.synthesize_timed(text, voice, rate)[0]
+
+    def synthesize_timed(self, text: str, voice: str | None = None, rate: int = 0) -> tuple[bytes, list[tuple[float, int]]]:
+        """The WAV file, and when each mouth shape (numbers of visemes.py) starts in it."""
+        if voice is not None and voice not in self._VOICES:
+            raise ValueError("unknown voice")
+        words_a_minute = round(165 * 1.1 ** max(-10, min(10, rate)))
+        return _read_worker(self._run(voice or next(iter(self._VOICES)), str(words_a_minute), text=text))
+
+
+# ---------- Piper (optional) ----------
+
+_PIPER_WORKER = _WORKER.with_name("piper_worker.py")
+
+
+class PiperEngine:
+    """Natural-sounding neural voices, offline on the CPU. Piper lives in an environment of its own; see docs/SPEECH.md."""
+
+    name = "piper"
+    _GENDER = {"joe": "Male", "norman": "Male"}
+
+    def __init__(self, python: Path, folder: Path, timeout: float = 120.0):
+        self.python, self.folder, self.timeout = Path(python), Path(folder), timeout
+
+    def _files(self) -> dict[str, Path]:
+        """Voice id -> model file, for every voice whose two files are there. None when Piper itself is not installed."""
+        if not self.python.is_file():
+            return {}
+        return {f"piper:{p.stem}": p for p in sorted(self.folder.glob("*.onnx")) if p.with_name(p.name + ".json").is_file()}
+
+    def voices(self) -> list[Voice]:
+        found = []
+        for id_, p in self._files().items():  # en_US-joe-medium
+            culture, _, rest = p.stem.partition("-")
+            person = rest.rpartition("-")[0] or rest or culture
+            found.append(Voice(id_, f"{person.replace('_', ' ').title()}, natural", culture.replace("_", "-"), self._GENDER.get(person, "Unknown")))
+        return found
+
+    def synthesize(self, text: str, voice: str | None = None, rate: int = 0) -> bytes:
+        return self.synthesize_timed(text, voice, rate)[0]
+
+    def synthesize_timed(self, text: str, voice: str | None = None, rate: int = 0) -> tuple[bytes, list[tuple[float, int]]]:
+        files = self._files()
+        if not files or (voice is not None and voice not in files):
+            raise ValueError("unknown voice")
+        model = files[voice or next(iter(files))]
+        slower = 1.1 ** -max(-10, min(10, rate))
+        return _read_worker(_run_worker([str(self.python), str(_PIPER_WORKER), str(model), f"{slower:.3f}"], text, self.timeout,
+                                        "The Piper voice could not be loaded. See docs/SPEECH.md."))
+
+
+class Voices:
+    """Piper's voices, when there are any, before those of the system. The first one speaks when none is asked for."""
+
+    def __init__(self, piper: PiperEngine, system: SpeechEngine):
+        self.piper, self.system = piper, system
+        self.name = system.name
+
+    def voices(self) -> list[Voice]:
+        natural = self.piper.voices()
+        try:
+            return natural + self.system.voices()
+        except SpeechUnavailable:
+            if natural:
+                return natural
+            raise
+
+    def synthesize(self, text: str, voice: str | None = None, rate: int = 0) -> bytes:
+        return self.synthesize_timed(text, voice, rate)[0]
+
+    def synthesize_timed(self, text: str, voice: str | None = None, rate: int = 0) -> tuple[bytes, list[tuple[float, int]]]:
+        natural = self.piper.voices()
+        use_piper = natural if voice is None else voice.startswith("piper:")
+        return (self.piper if use_piper else self.system).synthesize_timed(text, voice, rate)
+
+
 # ---------- fake engine for tests ----------
 
 def make_wav(samples: np.ndarray, sr: int = SAMPLE_RATE) -> bytes:
-    pcm = (np.clip(samples, -1, 1) * 32767).astype("<i2")
+    return pcm_wav((np.clip(samples, -1, 1) * 32767).astype("<i2").tobytes(), sr)
+
+
+def pcm_wav(pcm: bytes, sr: int) -> bytes:
     buf = io.BytesIO()
     with wave.open(buf, "wb") as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr)
-        w.writeframes(pcm.tobytes())
+        w.writeframes(pcm)
     return buf.getvalue()
 
 
