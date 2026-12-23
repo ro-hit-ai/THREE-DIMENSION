@@ -14,6 +14,13 @@ if (rooms) {
   rest.append(rooms);
 }
 
+const record = $('stage-record');
+if (record) $('topbar').append(record); // made by record/panel.js
+
+// a picture on each move and mood (made by main.js from the avatar's own lists; one that is new gets a star)
+const ICONS = { Wave: '👋', Nod: '🙂', Think: '🤔', Success: '🙌', Dance: '💃', Disco: '🕺', Robot: '🤖', Bow: '🙇', Neutral: '😐', Happy: '😊', Surprised: '😮', Angry: '😠', Thinking: '🤔', Laugh: '😂', Sad: '😢' };
+for (const b of document.querySelectorAll('#gestures button, #moods button')) b.dataset.icon = ICONS[b.textContent] ?? '✨';
+
 const list = [
   ['spec-panel', 'nav-character'], ['panel', 'nav-moves'], ['dress-panel', 'dress-toggle', true], ['upload-panel', 'nav-photo'],
   ['chat-panel', 'chat-toggle', true], ['talk-panel', 'talk-toggle', true], ['rooms-panel', 'rooms-toggle', true],

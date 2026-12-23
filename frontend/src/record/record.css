@@ -1,13 +1,8 @@
-/* The stage's Record button (record/panel.js): bottom middle of the 3D view. */
-#stage-record { position: fixed; left: calc((var(--stage-left) + 100vw - var(--gap)) / 2); bottom: calc(var(--stage-bottom) + 14px); transform: translateX(-50%); z-index: 5; display: inline-flex; align-items: center; gap: 8px;
-  padding: 8px 16px 8px 12px; border-radius: 999px; font-variant-numeric: tabular-nums; background: rgba(255, 255, 255, 0.94); box-shadow: 0 3px 14px rgba(20, 30, 50, 0.22); }
+/* The stage's Record button (record/panel.js): in the top bar (ui/shell.js puts it there). */
+#stage-record { display: inline-flex; align-items: center; gap: 8px;
+  padding: 8px 16px 8px 12px; border-radius: 999px; font-variant-numeric: tabular-nums; flex: none; font-weight: 650; }
 #stage-record .dot { width: 14px; height: 14px; border-radius: 50%; background: #c62828; }
 #stage-record[aria-pressed='true'], #stage-record[aria-pressed='true']:hover:not(:disabled) { background: #c62828; border-color: #c62828; color: #fff; }
 #stage-record[aria-pressed='true'] .dot { border-radius: 3px; background: #fff; animation: stage-record-blink 1s steps(2) infinite; }
 @keyframes stage-record-blink { 50% { opacity: 0.35; } }
 @media (prefers-reduced-motion: reduce) { #stage-record[aria-pressed='true'] .dot { animation: none; } }
-@media (max-width: 560px), (max-width: 760px) and (orientation: portrait) { /* beside the avatar, not over the shoes */
-  #stage-record { left: auto; right: 8px; transform: none; bottom: calc(var(--stage-bottom) + 10px); }
-  body[data-panel] #stage-record { bottom: calc(var(--stage-bottom) + 28px); }
-}
-@media (max-height: 520px) and (min-width: 561px) { #stage-record { left: auto; right: calc(var(--gap) + 12px); transform: none; } }
