@@ -17,6 +17,7 @@ function readSkin(mask, uv) {
   for (let i = 0; i < uv.count; i++) out[i] = d[4 * (at(mask.flipY ? 1 - uv.getY(i) : uv.getY(i)) * n + at(uv.getX(i))) + 1] / 255;
   return out;
 }
+const HAIR = PARTS.indexOf('hair');
 const under = (o, test) => { for (let p = o; p; p = p.parent) if (test(p)) return true; return false; };
 const shown = (o) => !under(o, (p) => !p.visible);
 
@@ -31,8 +32,8 @@ function readMesh(mesh) {
   }
   if (name === 'hair' || name.startsWith('fuzz-') || under(mesh, (p) => p.name.startsWith('hair-'))) return { points: POINTS.hair, tag: () => 'hair', strands: position.count > 20000, fuzz: name.startsWith('fuzz-') };
   // the stylised figure: its parts have no names of their own, but its hair and its head do
-  if (under(mesh, (p) => p.isGroup && p.name === 'hair')) return { points: 250, tag: () => 'hair' };
-  if (!mesh.isSkinnedMesh && under(mesh, (p) => p.isGroup && p.name === 'head')) return { points: 250, tag: () => 'face' };
+  if (under(mesh, (p) => p.isGroup && p.name === 'hair')) return { points: position.count > 300 ? 250 : 14, tag: () => 'hair' };
+  if (!mesh.isSkinnedMesh && under(mesh, (p) => p.isGroup && p.name === 'head')) return { points: position.count > 300 ? 250 : 14, tag: () => 'face' };
   if (name === 'wardrobe' && mesh.isSkinnedMesh) { // jackets, skirts; jewellery and hats hang on a bone and are left alone
     if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
     const part = garmentPart(mesh.geometry.boundingBox.max.y);
@@ -117,7 +118,7 @@ export function createTouch({ canvas, camera, getAvatar, allowed = () => true, r
         v.set(0, 0, 0);
         for (let j = 3 * k; j < 3 * k + 3; j++) { const c = 3 * corners[j], w = weights[j]; v.x += w * seen[c]; v.y += w * seen[c + 1]; v.z += w * seen[c + 2]; }
         const depth = -v.z;
-        flat[4 * n] = w / 2 + (v.x * focal) / depth; flat[4 * n + 1] = h / 2 - (v.y * focal) / depth; flat[4 * n + 2] = depth; owner[n] = parts[k];
+        flat[4 * n] = w / 2 + (v.x * focal) / depth; flat[4 * n + 1] = h / 2 - (v.y * focal) / depth; flat[4 * n + 2] = depth - (parts[k] === HAIR ? 0.025 : 0); /* thin hair on a head wins from the head */ owner[n] = parts[k];
       }
     });
     const hit = nearest(flat, n, x, y, (depth) => focal / depth);
