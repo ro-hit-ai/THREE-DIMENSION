@@ -1,0 +1,126 @@
+PASS the browser can record
+PASS the stage button shows that it records
+PASS a video was made
+PASS it is an MP4 file: ftypisom, sound Opus
+PASS 1280 x 720 pictures: 1280 x 720
+PASS features hear the start and the end of the recording, once each: true,false
+PASS as long as the recording, from its first picture: 7.52 s in the file, 8.05 s from start to end, first picture after 0.52 s
+PASS a picture from the middle shows the stage (not one colour): brightness 229 apart
+PASS the sound that was already playing is in from the start: {"first":0,"last":7.51}
+PASS the sound file started during the recording is in, for about its length: {"first":0.89,"last":1.4}
+PASS the live stream is in, for about its length: {"first":1.83,"last":2.24}
+PASS the stream comes where it was heard, after the file: 0.940 s in the file, 1.000 s in the page
+PASS two sounds louder together than full loudness are cut at the top (the encoder may ring a little past it; uncut they would reach 1.2): 1.023
+PASS a Share button is made (shown only where the browser can share files)
+PASS the page asked nothing of any computer but this one
+PASS no errors on the page
+PASS part 2: a video was made
+PASS part 2: the conversation line is in, for about its length: {"first":0.68,"last":1.18}
+PASS part 2: the other person's voice in a live room is in, for about its length: {"first":1.71,"last":2.12}
+PASS part 2: their voice comes where it was heard, after the line: 1.030 s in the file, 1.102 s in the page
+PASS part 2: the microphone is in the video too (three live streams: part 1's, still playing, their voice and the microphone): on; [{"kind":"audio","start":0.685,"seconds":0.5},{"kind":"stream","start":-0.534,"seconds":13.368},{"kind":"stream","start":1.599,"seconds":11.235},{"kind":"stream","start":2.501,"seconds":10.333}]
+PASS part 2: their voice and the microphone are let go when the call ends: before, stream, voice of them, microphone -> before, stream
+
+Page messages:
+{
+ "head": "ftypisom",
+ "codec": "Opus",
+ "width": 1280,
+ "height": 720,
+ "duration": 7.523,
+ "soundSeconds": 7.5165,
+ "spread": 228.66666666666669,
+ "peak": 1.022883415222168,
+ "tones": {
+  "before": {
+   "first": 0,
+   "last": 7.51
+  },
+  "file": {
+   "first": 0.89,
+   "last": 1.4
+  },
+  "stream": {
+   "first": 1.83,
+   "last": 2.24
+  }
+ },
+ "pressedFor": 8.045700000000013,
+ "heard": [
+  true,
+  false
+ ],
+ "gap": 0.9998000000000029,
+ "mb": 0.192635,
+ "share": true,
+ "placed": [
+  {
+   "kind": "audio",
+   "start": -11.28,
+   "seconds": 40
+  },
+  {
+   "kind": "audio",
+   "start": 0.901,
+   "seconds": 0.5
+  },
+  {
+   "kind": "stream",
+   "start": 0.007,
+   "seconds": 16.413
+  }
+ ],
+ "firstPicture": 0.5241,
+ "playing": [
+  "before",
+  "stream"
+ ],
+ "beforeNow": {
+  "paused": false,
+  "time": 18.038779
+ }
+}
+{
+ "micOk": "on",
+ "line": {
+  "first": 0.68,
+  "last": 1.18
+ },
+ "remote": {
+  "first": 1.71,
+  "last": 2.12
+ },
+ "gap": 1.1024000000000234,
+ "placed": [
+  {
+   "kind": "audio",
+   "start": 0.685,
+   "seconds": 0.5
+  },
+  {
+   "kind": "stream",
+   "start": -0.534,
+   "seconds": 13.368
+  },
+  {
+   "kind": "stream",
+   "start": 1.599,
+   "seconds": 11.235
+  },
+  {
+   "kind": "stream",
+   "start": 2.501,
+   "seconds": 10.333
+  }
+ ],
+ "playingBefore": [
+  "before",
+  "stream",
+  "voice of them",
+  "microphone"
+ ],
+ "playingAfter": [
+  "before",
+  "stream"
+ ]
+}
