@@ -2,6 +2,7 @@
 //   node tools/convert-rocketbox.mjs <Male_Adult_08_facial.fbx> <out.glb>
 // Textures are prepared separately by tools/convert-rocketbox-textures.py. See docs/MALE_BODY.md.
 import fs from 'node:fs';
+import path from 'node:path';
 
 // FBXLoader and GLTFExporter expect a few browser objects; no picture is loaded here.
 globalThis.window = globalThis.self = globalThis;
@@ -42,7 +43,7 @@ for (const s of ['L', 'R']) {
 const top = fbx.getObjectByName('Bip01');
 top.traverse((b) => b.position.multiplyScalar(0.01));
 const scene = new THREE.Scene();
-scene.name = 'male08';
+scene.name = path.basename(out, '.glb');
 scene.add(top);
 scene.updateMatrixWorld(true);
 const skeleton = new THREE.Skeleton(mesh.skeleton.bones);

@@ -27,6 +27,10 @@ Without `python3-venv` (Ubuntu): `python3 -m venv --without-pip .venv-piper`, th
 Other voices work the same way (both files of each). **Check a voice's MODEL_CARD first:** Joe is CC0 and Norman public domain, but several
 others (Ryan, HFC) are for non-commercial use only. `onnx` is needed for the times of the sounds, which the lips follow.
 
+### Voice and body
+The male body speaks with a male voice and the female body with a female one: switching the body changes the voice only when the chosen one does not fit.
+The last voice picked for each comes back with it. Another voice can still be picked by hand.
+
 ## API
 - `GET /api/speech/voices` -> installed voices.
 - `POST /api/speech` `{text (max 1000 chars), voice?, rate? (-5..5), avatar_id?}` -> `{id, audio_url, duration, frame_ms (25),

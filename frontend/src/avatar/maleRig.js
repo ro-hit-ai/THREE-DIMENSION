@@ -13,7 +13,8 @@
 // Hair: the shipped short hair (tinted to the wanted colour), medium wavy and swept-up built in code (hairStyles.js), or none.
 // Facial hair (moustache, beard) is painted into the head texture. Clothes and body build are fixed as shipped.
 import { refineEyesIn } from './findEyes.js';
-import { EYE_GLSL, IRIS_RADIUS, eyeAngles, eyeballRadius, irisLift, lidFollow } from './eyes.js';
+import { createEyeTurner } from './eyeBones.js';
+import { EYE_GLSL, IRIS_RADIUS, eyeballRadius, irisLift, lidFollow } from './eyes.js';
 import * as THREE from 'three';
 import { colorGains, hexToRgb } from './faceCanvas.js';
 import { AVERAGE_OUTLINE, fitOutline, measureHardLight, measureOutline, modelHalfWidth } from './faceOutline.js';
@@ -60,7 +61,7 @@ const vec = (hex) => { const c = linear(hex); return new THREE.Vector3(c.r, c.g,
  * Moves shipped skin to the wanted tone. Lighter tones keep less of the texture's contrast, and a pixel that would get
  * too bright is dimmed as a whole: cutting off only its red would turn pale skin green.
  */
-const SKIN_GLSL = /* glsl */`
+export const SKIN_GLSL = /* glsl */`
   vec3 toTone(vec3 c, vec3 tone, vec3 shipped, float amount) {
     float lighter = clamp(dot(tone, vec3(0.33)) / dot(shipped, vec3(0.33)) - 1.0, 0.0, 1.0);
     vec3 t = tone * pow(c / shipped, vec3(1.0 - 0.45 * lighter));
@@ -70,7 +71,7 @@ const SKIN_GLSL = /* glsl */`
 
 // "Think" with the hand under the chin. The shared gesture is made for the simple body; here it folded the arm into the chest.
 const THINK_ARM = { shoulder: [-0.56, 0.67, 0], elbow: [-2.19, 0, 0], wrist: [-0.2, 0, 0] }; // worked out from this body's arm lengths
-const THINK = {
+export const THINK = {
   think(t, ctx) {
     const tilt = Math.sin((Math.PI * 2 * t) / 3) * (ctx.reduced ? 0.3 : 1);
     return {
@@ -928,18 +929,7 @@ export function buildMaleRig({ model, textures, faceModel = null }, { renderer =
   // but the painted head texture has to be painted again.
   if (painter) renderer.domElement.addEventListener('webglcontextrestored', () => setTimeout(repaint));
 
-  // the eyeballs turn on their own bones; the axes are the head's, worked out once from the rest pose
-  const balls = ['Bip01_LEye', 'Bip01_REye'].map((n) => model.getObjectByName(n)).filter(Boolean).map((b) => {
-    const parent = b.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(model.getWorldQuaternion(new THREE.Quaternion()));
-    return { b, side: b.name === 'Bip01_LEye' ? 1 : -1, rest: b.quaternion.clone(), up: new THREE.Vector3(0, 1, 0).applyQuaternion(parent), across: new THREE.Vector3(1, 0, 0).applyQuaternion(parent) };
-  });
-  const yawQ = new THREE.Quaternion(), pitchQ = new THREE.Quaternion();
-  function look(gaze) { // both eyes turn in a little towards the viewer (eyes.js)
-    for (const { b, side, rest, up, across } of balls) {
-      const [yaw, pitch] = eyeAngles(gaze, side);
-      b.quaternion.copy(yawQ.setFromAxisAngle(up, yaw)).multiply(pitchQ.setFromAxisAngle(across, pitch)).multiply(rest);
-    }
-  }
+  const look = createEyeTurner(model);
 
   const shapes = [head, hair].filter((m) => m.morphTargetDictionary);
   function setExpression(e) { // called last in avatar.update, when all joints are set

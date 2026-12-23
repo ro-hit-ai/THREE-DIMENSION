@@ -117,5 +117,7 @@ export function initDressUp(root, toggle, { onWear, onHair, onParty, onSnapshot,
   function open(on) { root.hidden = !on; toggle.setAttribute('aria-expanded', String(on)); document.body.classList.toggle('dressing', on); if (on) render(); }
   toggle.addEventListener('click', () => open(root.hidden));
   root.hidden = true; toggle.setAttribute('aria-expanded', 'false');
-  return { getLook: () => look, open, refresh() { if (!root.hidden) render(); } };
+  /** Off for a body the clothes do not fit. */
+  function setAvailable(on) { toggle.disabled = !on; toggle.title = on ? '' : 'Dress up does not fit the female body yet'; if (!on && !root.hidden) open(false); }
+  return { getLook: () => look, open, setAvailable, refresh() { if (!root.hidden) render(); } };
 }
