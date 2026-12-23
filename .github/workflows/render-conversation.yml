@@ -1,0 +1,57 @@
+# Renders the conversation scene (two avatars taking turns, frontend/conversation-test.html) in headless Chrome (software WebGL) and keeps
+# the screenshots as a run artifact. Drawn test face only. The pictures are also put on the branch render-shots-conversation (one commit,
+# replaced on every run), where the GitHub API can read them. A workflow of its own, so it does not change render.yml.
+name: Render conversation
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [conversation]
+    paths: ['frontend/**', '.github/workflows/render-conversation.yml']
+
+permissions:
+  contents: write # only to replace the render-shots-conversation branch
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm test
+      - name: Install Playwright (outside the project's dependencies)
+        run: |
+          npm install --no-save --no-package-lock playwright@1.49.1
+          npx playwright install --with-deps chromium
+      - name: Start the test page server
+        run: |
+          npx vite --config vite.meshtest.config.js --port 5190 --strictPort > vite.log 2>&1 &
+          for i in $(seq 60); do curl -sf -o /dev/null http://localhost:5190/conversation-test.html && break; sleep 1; done
+      - name: Render
+        run: node tools/render-conversation.mjs http://localhost:5190 shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: conversation-shots
+          path: |
+            frontend/shots
+            frontend/vite.log
+          retention-days: 14
+      - name: Put the pictures on the render-shots-conversation branch
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          cd shots
+          git init -q -b render-shots-conversation
+          echo "Screenshots of ${GITHUB_SHA} (${GITHUB_REF_NAME}), made by .github/workflows/render-conversation.yml. Drawn test face only." > README.md
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Screenshots of ${GITHUB_SHA}"
+          git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" render-shots-conversation

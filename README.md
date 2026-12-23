@@ -21,10 +21,14 @@ speech with lip sync) and M4 (recording to video) are built. M5 (trying open-sou
   shown as sliders you can change. See [docs/AVATAR_SPEC.md](docs/AVATAR_SPEC.md).
 - **Photo on the face:** the photo is painted onto the head's texture (levelled, cropped, fitted to the outline of the face and the hairline), with the photo's own eyes.
   See [docs/PHOTO_FACE.md](docs/PHOTO_FACE.md).
+- **Moods and reactions:** buttons for happy, surprised, angry and thinking, each with its own face (brows, lids, cheeks and mouth move) and posture, which stay until you pick another and keep while the avatar talks; plus a wave and a laugh that play once. On the Male and Female bodies. See [docs/MOODS.md](docs/MOODS.md).
 - **Speech:** typed text is spoken with voices the computer already has (Windows: SAPI, Linux: eSpeak NG) and the mouth follows the audio. See [docs/SPEECH.md](docs/SPEECH.md).
+- **Mirror mode:** press **📷 Mirror me** and the avatar (Male or Character > Female) copies your face through the webcam: head turns, blinks and winks, eyes, smiles and the mouth. The face tracker (MediaPipe, Apache-2.0) runs in the browser; the camera picture never leaves the computer and is not saved. See [docs/MIRROR_MODE.md](docs/MIRROR_MODE.md).
 - **Optional face outline:** makes the head as wide and as long as the face in the photo. Off unless you set it up (below). See [docs/FACE_OVAL.md](docs/FACE_OVAL.md).
+- **AI chat:** type or say something and the avatar answers out loud with lip sync and a fitting mood (💬 Talk to it). The answer comes from a free model on this computer (Ollama, the default) or, if you choose, a hosted model with your own key in `.env`. See [docs/AI_CHAT.md](docs/AI_CHAT.md).
 - **Face shape from a 3D face model:** with the face outline set up, a 3D face model (ICT-FaceKit, MIT) is fitted to the photo's 3D points and the realistic head takes its shape. See [docs/FACE_MODEL.md](docs/FACE_MODEL.md).
 - **Optional talking photo:** a video of the uploaded photo itself speaking the text, made by a neural model (SadTalker, Apache-2.0) on this computer. Realistic, but slow without an NVIDIA graphics card, and the head cannot turn around. Off unless you set it up. See [docs/TALKING_PHOTO.md](docs/TALKING_PHOTO.md).
+- **Conversation:** the man and the woman stand together and take turns saying the lines of a short script (Him: / Her:), each in their own voice with lip sync, the listener looking at the speaker. Speak > 💬 Conversation. See [docs/CONVERSATION.md](docs/CONVERSATION.md).
 - **3D head from a video (beta, optional):** a photo-real head that turns all the way round, talks and blinks, built from a short video of you turning your head.
   The video is checked in the app; the head is built on a computer with an NVIDIA graphics card (free in Google Colab, nothing on yours) and added as a file.
   Personal, non-commercial use only (FLAME, VHAP and GaussianAvatars licences). See [docs/HEAD_3D.md](docs/HEAD_3D.md).
@@ -104,7 +108,7 @@ This is a stylised avatar with a photo painted on it, not a scan of a person.
 - **Lighting is tuned, not general.** The light under the jaw and the skin matching were tuned on a few photos; other skin tones may need more adjustment.
 - **Hair and facial hair are approximate.** Hair styles are a few shipped or generated shapes tinted to the measured colour; facial hair is painted on.
 - **Speech uses the computer's own voices:** SAPI on Windows, eSpeak NG on Linux (which sounds robotic). There is none on macOS unless eSpeak NG is installed.
-- **Recording** needs Chrome or Edge (it uses the browser's own H.264 and AAC encoders). Spoken text is drawn frame by frame, so it is smooth at every size; live recording of gestures can stutter at the large sizes. See [docs/RECORDING.md](docs/RECORDING.md).
+- **Recording** needs Chrome or Edge (it uses the browser's own H.264 and AAC encoders). Spoken text is drawn frame by frame, so it is smooth at every size; live recording of gestures can stutter at the large sizes. The round Record button on the stage records whatever is on it, live, with its sound (a mood, a conversation, a live room call). See [docs/RECORDING.md](docs/RECORDING.md).
 - **Talking photo** (optional) is slow on a CPU: about 67 seconds per second of speech on 4 cloud CPU cores (about 36 with Speed: Quick). It was tested with a computer-generated face, not yet on Windows or with a real photo. See [docs/TALKING_PHOTO.md](docs/TALKING_PHOTO.md).
 - **Not built yet:** the rest of M5. Speed was only looked at in a headless browser and on the owner's laptop; no frame rate is promised.
 - **The 3D head build has not been run yet.** The viewer was checked on a head drawn in code only; the GPU build scripts are untested. See [docs/HEAD_3D.md](docs/HEAD_3D.md).

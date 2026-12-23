@@ -56,6 +56,7 @@ export function initSpeechPanel(root, { getAvatar, getAvatarId }) {
   function finish(c) {
     if (current !== c) return;
     current = null;
+    c.done?.();
     if (c.audio) {
       c.audio.pause();
       c.audio.removeAttribute('src');
@@ -69,8 +70,7 @@ export function initSpeechPanel(root, { getAvatar, getAvatarId }) {
   }
 
   /** Makes the speech for the text in the box; null when there is none (the reason is shown). */
-  async function make() {
-    const value = text.value.trim();
+  async function make(value = text.value.trim()) {
     if (!value || busy) return null;
     if (current) finish(current);
     busy = true; speak.disabled = true;
@@ -88,14 +88,15 @@ export function initSpeechPanel(root, { getAvatar, getAvatarId }) {
     return { ...r.body, said: value };
   }
 
-  async function start() {
+  async function start(words) {
     if (current && !current.audio) return; // a video is being made with the speech
-    const made = await make();
+    const made = await make(words);
     if (!made) return;
     if (!hasSaved()) { const m = estimateOutputDelay(); if (m !== null) { delayMs = Math.round(m * 1000 / 10) * 10; showDelay(); } }
     const audio = new Audio(made.audio_url);
     audio.preload = 'auto';
     const c = { id: made.id, audio, sync: createLipSync(made, audioElementClock(audio, () => delayMs / 1000)) };
+    const ended = new Promise((resolve) => { c.done = resolve; });
     current = c;
     beatCount = 0;
     audio.addEventListener('ended', () => { say(''); finish(c); });
@@ -109,10 +110,12 @@ export function initSpeechPanel(root, { getAvatar, getAvatarId }) {
     } catch {
       say('The browser blocked the audio. Press Speak again.', 'error');
       finish(c);
+      return null;
     }
+    return { ended }; // in an object: an async function would wait for a promise returned as is
   }
 
-  speak.addEventListener('click', start);
+  speak.addEventListener('click', () => start());
   stop.addEventListener('click', () => { if (current) { finish(current); say('Stopped.'); } });
   text.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); start(); } });
   stop.disabled = true;
@@ -146,6 +149,15 @@ export function initSpeechPanel(root, { getAvatar, getAvatarId }) {
     setGender(g) { gender = g; matchVoice(); },
     get speaking() { return !!current; },
     stop() { if (current) finish(current); },
+    /** Says these words (not the text box's) with the chosen voice and lip sync. Resolves when it has been said or was stopped; false when it could not start. */
+    async speakText(words) {
+      const value = String(words ?? '').trim();
+      if (!value) return false;
+      const started = await start(value);
+      if (!started) return false;
+      await started.ended;
+      return true;
+    },
   };
   return api;
 }

@@ -1,0 +1,57 @@
+# Recording to video (docs/RECORDING.md) in the real app page in headless Google Chrome: the stage's Record button records while made-up
+# tones play (no voices, no photos), and the finished MP4 is read back to check its pictures and where each sound is (tools/check-record.mjs).
+# The screenshots and the list of checks go on the branch render-shots-record (one commit, replaced on every run); the run fails when a check fails.
+name: Record to video in Chrome
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [record-anything]
+    paths: ['frontend/**', '.github/workflows/render-record.yml']
+
+permissions:
+  contents: write # only to replace the render-shots-record branch
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm test
+      - name: Install Playwright (outside the project's dependencies; Google Chrome is already on the runner)
+        run: |
+          npm install --no-save --no-package-lock playwright@1.49.1
+          google-chrome --version
+      - name: Start the app's page server (no backend, the recording needs none)
+        run: |
+          npx vite --port 5191 --strictPort > vite.log 2>&1 &
+          for i in $(seq 60); do curl -sf -o /dev/null http://localhost:5191/ && break; sleep 1; done
+      - name: Record and read the video back
+        run: node tools/check-record.mjs http://localhost:5191 shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: record
+          path: |
+            frontend/shots
+            frontend/vite.log
+          retention-days: 14
+      - name: Put the pictures on the render-shots-record branch
+        if: always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p shots && cd shots
+          git init -q -b render-shots-record
+          echo "Screenshots of ${GITHUB_SHA} (${GITHUB_REF_NAME}), made by .github/workflows/render-record.yml. Made-up tones only." > README.md
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Screenshots of ${GITHUB_SHA}"
+          git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" render-shots-record

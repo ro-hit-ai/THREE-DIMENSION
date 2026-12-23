@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Conversation test</title>
+<style>
+  body { margin: 0; height: 100vh; font: 14px/1.45 system-ui, sans-serif; background: #e9eef5; }
+  #stage { position: relative; height: 100vh; overflow: hidden; } #stage canvas { display: block; }
+  #message { position: absolute; inset: 0; display: grid; place-items: center; font-size: 16px; pointer-events: none; }
+  #bar { position: absolute; left: 12px; top: 12px; display: flex; gap: 6px; }
+</style>
+</head>
+<body>
+<div id="stage"><div id="message" role="status">Loading the two bodies...</div></div>
+<div id="bar"><button id="play" type="button">Play a silent conversation</button></div>
+<script type="module" src="/src/meshtest/pair.js"></script>
+</body>
+</html>

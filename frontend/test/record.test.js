@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { runs, writeMp4 } from '../src/record/mp4.js';
-import { FORMATS, bitrate, clockText, fileName, mix, sizeText, startOf } from '../src/record/recorder.js';
+import { FORMATS, bitrate, clockText, fileName, mix, preSkip, sizeText, startOf } from '../src/record/recorder.js';
 
 /** The boxes of an MP4 file as a tree: name -> list of { at, size, data, kids }. */
 const HOLD = new Set(['moov', 'trak', 'mdia', 'minf', 'stbl', 'edts', 'dinf']);
@@ -73,4 +73,20 @@ test('sizes, names and texts', () => {
   assert.equal(fileName(new Date(2026, 0, 5, 9, 7)), 'avatar-2026-01-05-0907.mp4');
   assert.equal(clockText(65.9), '1:05');
   assert.equal(sizeText(2.34e6), '2.3 MB');
+});
+
+test('Opus sound (browsers without an AAC encoder) goes in an Opus entry with its pre-skip, and the edit list skips it', () => {
+  const opus = { codec: 'opus', rate: 48000, channels: 1, bitrate: 128000, frame: 960, skip: 312, samples: Array.from({ length: 100 }, () => ({ data: sample(7, 40) })) };
+  const moov = boxes(whole(writeMp4(video, opus))).moov[0], trak = moov.kids.trak[1];
+  const stsd = trak.kids.mdia[0].kids.minf[0].kids.stbl[0].kids.stsd[0].data, entry = new Uint8Array(stsd.buffer, stsd.byteOffset + 8, stsd.byteLength - 8);
+  assert.equal(String.fromCharCode(...entry.subarray(4, 8)), 'Opus');
+  const dops = entry.subarray(8 + 28); // after the sample entry's own 28 bytes
+  assert.equal(String.fromCharCode(...dops.subarray(4, 8)), 'dOps');
+  assert.deepEqual([...dops.subarray(8, 19)], [0, 1, 1, 56, 0, 0, 187, 128, 0, 0, 0], 'version, one channel, pre-skip 312, 48000 Hz, no gain, family 0');
+  const elst = trak.kids.edts[0].kids.elst[0].data;
+  assert.equal(elst.getUint32(12), 312, 'the pre-skip is not heard');
+  const stts = trak.kids.mdia[0].kids.minf[0].kids.stbl[0].kids.stts[0].data;
+  assert.deepEqual([stts.getUint32(4), stts.getUint32(8), stts.getUint32(12)], [1, 100, 960], 'packets of 20 ms');
+  const head = new Uint8Array([...'OpusHead'].map((c) => c.charCodeAt(0)).concat([1, 1, 0x38, 0x01, 0x80, 0xbb, 0, 0, 0, 0, 0]));
+  assert.equal(preSkip(head), 312); assert.equal(preSkip(new Uint8Array([...head.subarray(0, 10), 0x40, 0])), 64); assert.equal(preSkip(null), 312);
 });

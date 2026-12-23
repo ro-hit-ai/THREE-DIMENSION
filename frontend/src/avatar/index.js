@@ -7,24 +7,35 @@
 //   avatar.play('wave')                    // Promise, resolves when the avatar is back at idle
 //   avatar.setReducedMotion(true)          // honour prefers-reduced-motion
 //   avatar.update(dtSeconds)               // call every frame
+//   avatar.setLookAt({yaw, pitch, eyes?} | null)  // turn the head (with neck and spine) by these radians, eased, and the eyes [yaw, pitch] further: to look at someone (conversation/)
 //   avatar.applySpec(spec)                 // styled rigs only: live-update colours and proportions
 //   avatar.setPhotoFace({texture, landmarks} | null)  // styled rigs only: project the photo face
 //   avatar.faceShape()                     // realistic body: { used, reason } of the 3D face model fitted to the photo, or null
 //   avatar.setSpeaking(on)                 // talking: small head movement (eased in/out)
 //   avatar.setMouth({open, widthFactor, shape})  // 0..1 mouth opening from the audio; the face follows (styled rigs)
 //   avatar.play(name, {strength, quiet})   // talking beats: 'beat_r' | 'beat_l' | 'beat_both'; quiet = never interrupt
+//   avatar.setMirror(state | null)         // mirror mode: copy a face from the webcam (state from mirror.js createMirror().update); null = own life
 //   avatar.setPhotoMatch(0..1)             // styled rigs: how far the photo's skin colour is moved to the body skin tone
 //   avatar.wear(look)                      // realistic body: clothes, hats, jewellery, dyed hair (wardrobe.js); avatar.canWear says whether it can
 //   avatar.kind                            // 'mannequin' | 'styled' | 'male' | 'female' (maleRig.js, femaleRig.js, loaded from files)
 //   avatar.viewScale                       // how high the face is, 1 = the man at standard height: where the face view looks
+//   avatar.moodNames                       // ['happy', 'surprised', 'angry', 'thinking'] (moods.js)
+//   avatar.setMood(name | null, {gesture}) // a face, posture and gaze that stay until changed, blended in; plays a short matching gesture unless gesture: false
+//   avatar.mood                            // the mood chosen last, or null
+//   avatar.reactionNames                   // ['wave', 'laugh']: one-off gestures with a face; avatar.play(name) plays them
 //
 // To swap the stand-in for a photo-based avatar, return the same shape from another
 // factory (object3d + joints for JOINT_NAMES + rest). The gestures and animator stay as is.
 import { buildRig, JOINT_NAMES } from './rig.js';
+import { mirrorJoints } from './mirror.js';
 import { GESTURES, GESTURE_NAMES, idle } from './gestures.js';
 import { easeInOutCubic, lerp } from './ease.js';
 import { buildStyledRig } from './styledRig.js';
-import { createBlinker, createGaze, talkingHead } from './faceAnim.js';
+import { GAZE_LIMIT, createBlinker, createGaze, talkingHead } from './faceAnim.js';
+import { MOODS, MOOD_GESTURES, MOOD_NAMES, REACTION_NAMES, createMoodMixer, gestureFace } from './moods.js';
+
+const ALL_GESTURES = { ...GESTURES, ...MOOD_GESTURES };
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 /** Convenience: an avatar with the stylised rig built from a spec. */
 export const createStyledAvatar = (spec) => createAvatar(buildStyledRig(spec));
@@ -35,14 +46,27 @@ const GLANCE_BLINK = 0.4; // share of glances away that come with a blink
 export function createAvatar(rig = buildRig()) {
   const { root, joints, rest } = rig;
   const ctx = { reduced: false };
+  const lookAt = { want: [0, 0], now: [0, 0], eyes: [0, 0] }; // setLookAt: yaw and pitch the head is turned to, on top of everything else; eyes: how much further the eyes look
   let time = 0;
   let layers = [];
+  // mirror mode (setMirror): the face from the webcam, and how far it has taken over (0..1, eased in and out by the mirror itself)
+  let mirror = null, mk = 0;
+  if (rig.setExpression) { // the lids, eyes and mouth follow the webcam instead of the blinker, the gaze and the lip sync
+    const own = rig.setExpression;
+    rig.setExpression = (e) => {
+      if (!(mk > 0)) return own(e);
+      const mix = (a, b) => a + (b - a) * mk, m = mirror;
+      return own({ ...e, blink: mix(e.blink ?? 0, Math.max(m.face?.eyeBlinkLeft ?? 0, m.face?.eyeBlinkRight ?? 0)),
+        gaze: [mix(e.gaze?.[0] ?? 0, m.gaze?.[0] ?? 0), mix(e.gaze?.[1] ?? 0, m.gaze?.[1] ?? 0)],
+        open: mix(e.open ?? 0, m.open ?? 0), widthFactor: mix(e.widthFactor ?? 1, m.widthFactor ?? 1), exact: true, mirror: { weights: m.face ?? {}, k: mk } });
+    };
+  }
 
   const talk = { target: 0, k: 0, mouth: { open: 0, widthFactor: 1, shape: 0 } };
-  const blinker = createBlinker(), gaze = createGaze();
+  const blinker = createBlinker(), gaze = createGaze(), moods = createMoodMixer();
 
   function play(name, opts = {}) {
-    const gesture = GESTURES[name];
+    const gesture = ALL_GESTURES[name];
     if (!gesture) return Promise.reject(new Error(`Unknown gesture "${name}"`));
     const quiet = !!opts.quiet;
     // a quiet gesture (a talking beat) never cuts off a gesture the user asked for; it is simply skipped
@@ -54,6 +78,10 @@ export function createAvatar(rig = buildRig()) {
       layers.push({ gesture, pose: rig.poses?.[name] ?? gesture.pose, opts, quiet, t: 0, k: 0, state: 'in', outRate: 1 / gesture.fadeOut, interrupted: false, resolve });
     });
   }
+
+  // setLookAt: the eyes hold the one looked at as they would hold the viewer (they take the turned head and lookAt.eyes as their front)
+  const ownGaze = gaze.update;
+  gaze.update = (dt, head, reduced) => ownGaze(dt, [head[0] - lookAt.now[0] - lookAt.eyes[0], head[1] - lookAt.now[1] - lookAt.eyes[1]], reduced);
 
   function advance(layer, dt) {
     const g = layer.gesture;
@@ -77,10 +105,21 @@ export function createAvatar(rig = buildRig()) {
     for (const n of JOINT_NAMES) rot[n] = base.rot[n] ? [...base.rot[n]] : [0, 0, 0];
     let rootY = 0;
 
+    // the mood: a posture added to the idle one, and its face (below)
+    const mood = moods.update(dt, time, ctx);
+    for (const n in mood.rot) if (rot[n]) for (let i = 0; i < 3; i++) rot[n][i] += mood.rot[n][i];
+    const face = { ...mood.face };
+
     // talking: head movement, eased in and out
     talk.k += (talk.target - talk.k) * (1 - Math.exp(-dt / 0.25));
     const th = talkingHead(time, talk.k < 0.01 ? 0 : talk.k, talk.mouth.open, ctx.reduced);
     if (th) for (const n in th) for (let i = 0; i < 3; i++) rot[n][i] += th[n][i];
+    // mirror mode: the person's head turn takes the place of the head's own movements (gestures still play over it; the body keeps breathing)
+    mk = mirror ? Math.max(0, Math.min(1, mirror.strength ?? 0)) : 0;
+    if (mk > 0) {
+      const mj = mirrorJoints(mirror.head, mk);
+      for (const n in mj) for (let i = 0; i < 3; i++) rot[n][i] = rot[n][i] * (1 - mk) + mj[n][i];
+    }
 
     for (const layer of layers) {
       advance(layer, dt);
@@ -95,12 +134,25 @@ export function createAvatar(rig = buildRig()) {
         cur[2] = lerp(cur[2], target[2], w);
       }
       if (pose.rootY !== undefined) rootY = lerp(rootY, pose.rootY, w);
+      const gf = gestureFace(layer.gesture, layer.t); // a gesture with a face of its own (a laugh, a wave) takes over from the mood while it plays
+      if (gf) {
+        const mix = w * (layer.gesture.faceMix ?? 1);
+        for (const c of new Set([...Object.keys(face), ...Object.keys(gf)])) face[c] = lerp(face[c] ?? 0, gf[c] ?? 0, mix);
+      }
     }
 
     for (const layer of layers) {
       if (layer.state === 'out' && layer.k <= 0) layer.resolve();
     }
     layers = layers.filter((l) => !(l.state === 'out' && l.k <= 0));
+
+    // looking at someone: added after the gestures, so a talking beat does not turn the head back to the front
+    lookAt.now = lookAt.now.map((v, i) => v + (lookAt.want[i] - v) * (1 - Math.exp(-dt / 0.3)));
+    const [ly, lp] = lookAt.now;
+    if (Math.abs(ly) + Math.abs(lp) > 1e-5) {
+      rot.spine[1] += 0.2 * ly; rot.neck[1] += 0.3 * ly; rot.head[1] += 0.5 * ly;
+      rot.neck[0] += 0.4 * lp; rot.head[0] += 0.6 * lp;
+    }
 
     for (const n of JOINT_NAMES) {
       const r = rest[n];
@@ -109,9 +161,12 @@ export function createAvatar(rig = buildRig()) {
     }
     root.position.y = rootY;
     const turned = (i) => ['spine', 'neck', 'head'].reduce((sum, n) => sum + rot[n][i], 0);
-    const look = gaze.update(dt, [turned(1), turned(0)], ctx.reduced);
+    const look = gaze.update(dt, [turned(1), turned(0)], ctx.reduced).map((v, i) => clamp(v + mood.gaze[i], -GAZE_LIMIT[i], GAZE_LIMIT[i]));
     if (gaze.jumped && Math.random() < GLANCE_BLINK) blinker.trigger(); // a glance away often comes with a blink
-    rig.setExpression?.({ blink: blinker.update(dt), gaze: look, ...talk.mouth, talk: talk.k * (0.5 + 0.5 * Math.sin(time * 1.7) * Math.sin(time * 0.6)) });
+    // the face's own mouth opening (surprise, a laugh) gives way to speech, so the lips still shape the words
+    const faceOpen = clamp(face.open ?? 0, 0, 1) * (1 - 0.75 * talk.k), mouth = { ...talk.mouth };
+    if (faceOpen > mouth.open) { mouth.open = faceOpen; mouth.widthFactor = lerp(mouth.widthFactor, 0.72, clamp(face.round ?? 0, 0, 1)); } // "oh"
+    rig.setExpression?.({ blink: blinker.update(dt), gaze: look, ...mouth, talk: talk.k * (0.5 + 0.5 * Math.sin(time * 1.7) * Math.sin(time * 0.6)), face });
   }
 
   update(0);
@@ -121,6 +176,15 @@ export function createAvatar(rig = buildRig()) {
     joints,
     jointNames: [...JOINT_NAMES],
     gestureNames: [...GESTURE_NAMES],
+    moodNames: [...MOOD_NAMES],
+    reactionNames: [...REACTION_NAMES],
+    /** Chooses a mood (or null: none). The face and posture blend over moods.FADE; the mood's gesture plays once unless gesture is false. */
+    setMood(name, { gesture = true } = {}) {
+      const before = moods.mood;
+      moods.set(name);
+      return gesture && name && name !== before ? play(MOODS[name].gesture) : Promise.resolve();
+    },
+    get mood() { return moods.mood; },
     play,
     update,
     setReducedMotion(v) { ctx.reduced = !!v; },
@@ -134,11 +198,14 @@ export function createAvatar(rig = buildRig()) {
     /** Dress-up (wardrobe.js, realistic body only): clothes, hats, jewellery. */
     wear(look) { rig.wear?.(look); },
     canWear: !!rig.wear,
+    setLookAt(angles) { lookAt.want = angles ? [angles.yaw ?? 0, angles.pitch ?? 0] : [0, 0]; lookAt.eyes = angles?.eyes ?? [0, 0]; },
     get viewScale() { return root.scale.y * (rig.faceHeight ?? 1); },
     /** Whether the 3D face model shapes the head ({ used, reason }), or null when there is no photo face (realistic body only). */
     faceShape() { return rig.faceShape?.() ?? null; },
     setPhotoMatch(strength) { rig.setPhotoMatch?.(strength); },
     setSpeaking(on) { talk.target = on ? 1 : 0; },
+    /** Mirror mode (mirror.js): the head, eyes, lids and mouth follow the webcam's face; null gives the avatar its own life back. */
+    setMirror(state) { mirror = state ?? null; if (!mirror) mk = 0; },
     setMouth(m) { talk.mouth = { open: m.open ?? 0, widthFactor: m.widthFactor ?? 1, shape: m.shape ?? 0, exact: !!m.exact }; },
     get isPlaying() { return layers.some((l) => !l.quiet); },
   };

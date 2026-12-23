@@ -1,6 +1,10 @@
 // The recording controls in the dock, and the finished video with Save and Discard. Two ways to record:
 // "Speak the text" makes the spoken text into a video frame by frame; without it, what happens on the stage is recorded live until Stop.
 // A third way, "Photo", has the backend make the video from the uploaded photo itself with a neural model (talking.js).
+// The round Record button on the stage records live whatever is on it (a mood, the conversation, a live room call), with every sound that
+// the page reports through hooks.js; it is there while the dock is hidden too.
+import './record.css';
+import { recordAudio, setControl, setLastRecording, setSink } from './hooks.js';
 import { FORMATS, FPS, MAX_SECONDS, canRecord, clockText, fileName, sizeText, startRecording } from './recorder.js';
 import { Cancelled as TalkingCancelled, progressText, runTalkingJob, talkingChoice } from './talking.js';
 import { createTalkingJob, deleteTalkingJob, fetchBlob, getTalkingJob, getTalkingStatus } from '../api.js';
@@ -19,6 +23,8 @@ export function initRecordPanel({ stage, speech, advance, getAvatarId = () => nu
   let drives = false, cancelled = false;
   const say = (msg, kind = '') => { status.textContent = msg; status.dataset.kind = kind; };
   const can = canRecord();
+  const quick = makeStageButton(), share = makeShareButton(save);
+  let until = null; // a recording started by another feature that stops by itself (hooks.startLiveRecording({ seconds }))
   if (!can) { button.disabled = true; say('This browser cannot record video. Use a current Chrome or Edge.', 'error'); }
 
   function show(next) {
@@ -27,6 +33,7 @@ export function initRecordPanel({ stage, speech, advance, getAvatarId = () => nu
     button.disabled = (!can && !photoMode()) || next === 'preparing' || next === 'stopping'; // the photo video is made by the backend
     button.setAttribute('aria-pressed', String(next === 'recording' || next === 'making'));
     size.disabled = speak.disabled = mode.disabled = sharpen.disabled = speed.disabled = next !== 'idle';
+    quick.show(next, can);
   }
   async function refreshTalking() {
     const r = await getTalkingStatus();
@@ -49,30 +56,36 @@ export function initRecordPanel({ stage, speech, advance, getAvatarId = () => nu
     video.pause(); video.removeAttribute('src'); video.load();
     box.hidden = true;
   }
-  async function begin() {
+  async function begin({ seconds = null } = {}) {
     rec = await startRecording({ stage, format: FORMATS[size.value] });
     hidden = document.hidden;
+    until = seconds;
     show('recording');
     say('Recording 0:00');
     ticking = setInterval(() => {
       const s = rec.seconds();
       say(`Recording ${clockText(s)}${hidden ? '. The picture stood still while this tab was in the background.' : ''}`);
-      if (s >= MAX_SECONDS) stop();
+      quick.time(s);
+      if (s >= MAX_SECONDS || (until && s >= until)) stop();
     }, 250);
     rec.fail.then((e) => { if (state === 'recording') broke(e); });
+    const taken = rec; // every sound the page reports goes in (hooks.js), also those already playing
+    setSink({ add: (x) => (x.kind === 'stream' ? taken.addStream(x.target) : taken.addAudio(x.target, x.delay)), remove: (x) => taken.remove(x.target) });
   }
   function stop() {
     if (state !== 'recording') return;
     show('stopping');
     clearInterval(ticking);
+    setSink(null);
     say('Making the file...');
     const made = rec.stop();
-    speech.stop();
+    if (!until) speech.stop(); // a feature's own recording leaves its speech alone
     made.then(finished, broke);
   }
   function broke(e) {
     if (!(e instanceof Cancelled)) console.error(e);
     clearInterval(ticking);
+    setSink(null);
     if (rec) rec.stop().catch(() => {}); // gives the stage its size back
     rec = null;
     show('idle');
@@ -84,7 +97,9 @@ export function initRecordPanel({ stage, speech, advance, getAvatarId = () => nu
     show('idle');
     result = { ...r, url: URL.createObjectURL(r.blob), name: fileName() };
     video.src = result.url;
-    info.textContent = `${clockText(r.seconds)}, ${sizeText(r.blob.size)}${hidden ? '. The picture stands still where the tab was in the background.' : r.missed > 0.1 * r.seconds * 30 ? '. This computer could not keep up, so the picture may stutter; try a smaller size.' : ''}`;
+    info.textContent = `${clockText(r.seconds)}, ${sizeText(r.blob.size)}${hidden ? '. The picture stands still where the tab was in the background.' : r.missed > 0.1 * r.seconds * 30 ? '. This computer could not keep up, so the picture may stutter; try a smaller size.' : ''}${r.leftOut ? `. ${r.leftOut === 1 ? 'One sound' : `${r.leftOut} sounds`} could not be put in.` : ''}`;
+    share.offer(result.blob, result.name);
+    setLastRecording(r);
     box.hidden = false;
     say('');
     save.focus();
@@ -139,6 +154,17 @@ export function initRecordPanel({ stage, speech, advance, getAvatarId = () => nu
     finished({ blob: job.blob, seconds: job.job.speech_seconds, missed: 0 });
   }
 
+  /** The stage's Record button: always live, whatever the dock is set to. */
+  async function live(opts) {
+    if (state === 'recording') { stop(); return; }
+    if (state !== 'idle' || !can) throw new Error(can ? 'a recording is already being made' : 'this browser cannot record video');
+    discard();
+    show('preparing'); say('');
+    try { await begin(opts); } catch (e) { broke(e); throw e; }
+  }
+  quick.button.addEventListener('click', () => { if (state === 'making') { cancelled = true; return; } live().catch(() => {}); });
+  setControl({ start: (opts = {}) => (state === 'recording' ? Promise.resolve() : live(opts)), stop });
+
   button.addEventListener('click', async () => {
     if (state === 'recording') { stop(); return; }
     if (state === 'making') { cancelled = true; return; }
@@ -172,7 +198,7 @@ export function initRecordPanel({ stage, speech, advance, getAvatarId = () => nu
   });
   $('record-discard').addEventListener('click', discard);
   window.addEventListener('beforeunload', (e) => { if (state === 'recording' || state === 'making') e.preventDefault(); });
-  speech.onPlay = (audio, delaySeconds) => { if (state === 'recording') rec.addAudio(audio, delaySeconds); }; // also what is spoken with the Speak button during a recording
+  speech.onPlay = (audio, delaySeconds) => { recordAudio(audio, { delay: delaySeconds, label: 'speech' }); }; // also what is spoken with the Speak button during a recording
   show('idle');
   explainMode();
   refreshTalking();
@@ -182,5 +208,42 @@ export function initRecordPanel({ stage, speech, advance, getAvatarId = () => nu
     /** True while a video is made frame by frame: the page must not move the avatar itself. */
     get drives() { return drives; },
     get state() { return state; },
+  };
+}
+
+/** The round button on the stage that records it live, and the time while it does. */
+function makeStageButton() {
+  const button = Object.assign(document.createElement('button'), { type: 'button', id: 'stage-record', title: 'Record what is on the stage, live, with its sound (a mood, the conversation, a live room call). Press again to stop.' });
+  button.setAttribute('aria-pressed', 'false');
+  button.innerHTML = '<span class="dot" aria-hidden="true"></span><span class="text">Record</span>';
+  document.body.appendChild(button);
+  const text = button.querySelector('.text');
+  return {
+    button,
+    show(state, can) {
+      button.dataset.state = state;
+      button.setAttribute('aria-pressed', String(state === 'recording'));
+      button.disabled = !can || state === 'preparing' || state === 'stopping';
+      text.textContent = state === 'recording' ? 'Stop 0:00' : state === 'making' ? 'Cancel' : state === 'preparing' ? 'Starting...' : state === 'stopping' ? 'Making the file...' : 'Record';
+      if (!can) button.title = 'This browser cannot record video. Use a current Chrome or Edge.';
+    },
+    time(s) { if (button.dataset.state === 'recording') text.textContent = `Stop ${clockText(s)}`; },
+  };
+}
+
+/** Share, beside Save video, where the browser can hand a video file to another app (Windows' share box, a phone's share sheet). */
+function makeShareButton(save) {
+  const button = Object.assign(document.createElement('button'), { type: 'button', id: 'record-share', textContent: 'Share...', hidden: true, title: 'Hand the video to another app (mail, chat) without saving it first' });
+  save.after(button);
+  let file = null;
+  button.addEventListener('click', async () => {
+    if (!file) return;
+    try { await navigator.share({ files: [file], title: 'My avatar video' }); } catch (e) { if (e.name !== 'AbortError') console.warn(e); }
+  });
+  return {
+    offer(blob, name) {
+      file = typeof File === 'function' ? new File([blob], name, { type: blob.type }) : null;
+      button.hidden = !(file && navigator.canShare?.({ files: [file] }));
+    },
   };
 }

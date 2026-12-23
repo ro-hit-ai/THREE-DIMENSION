@@ -37,6 +37,7 @@ export function idle(time, ctx) {
 
 const wave = {
   duration: 2.8, fadeIn: 0.4, fadeOut: 0.5,
+  face: { smile: 0.6, cheek: 0.45, browUp: 0.35 }, faceMix: 0.7, // a friendly face (moods.js channels); faceMix: how far it takes over from the mood
   pose(t, ctx) {
     const a = ctx.reduced ? 0.4 : 1;
     const osc = Math.sin(TAU * 2.1 * t) * smoothstep(0.35, 0.8, t);

@@ -6,6 +6,7 @@
     <title>Avatar Studio</title>
     <link rel="stylesheet" href="/src/style.css" />
     <link rel="stylesheet" href="/src/dressUp.css" />
+    <link rel="stylesheet" href="/src/conversation/conversation.css" />
   </head>
   <body>
     <div id="stage" aria-label="3D avatar stage. Drag to rotate, scroll to zoom."></div>
@@ -23,6 +24,7 @@
       <h1>Avatar Studio</h1>
       <button id="dress-toggle" type="button" aria-controls="dress-panel" aria-expanded="false">👗 Dress up</button>
       <div class="row" id="gestures" role="group" aria-label="Gestures"></div>
+      <div class="row" id="moods" role="group" aria-label="Mood and reactions"></div>
       <div class="row">
         <button id="autorotate" type="button" aria-pressed="false">Auto-rotate: off</button>
         <button id="face-view" type="button" aria-pressed="false">Face view</button>
@@ -126,6 +128,7 @@
       <div id="speech-head">
         <h2>Speak</h2>
         <p id="speech-status" role="status" aria-live="polite"></p>
+        <button id="talk-toggle" type="button" aria-expanded="false" aria-controls="talk-panel">💬 Conversation</button>
         <button id="speech-toggle" type="button" aria-expanded="true" aria-controls="speech-body">Hide</button>
       </div>
       <div id="speech-body">
@@ -134,6 +137,7 @@
         <div class="speech-controls">
           <button id="speech-speak" type="button">Speak</button>
           <button id="speech-stop" type="button" disabled>Stop</button>
+          <button id="chat-toggle" type="button" aria-expanded="false" aria-controls="chat-panel" title="Talk with the avatar: it answers out loud, using an AI model you set up (docs/AI_CHAT.md)">💬 Talk to it</button>
           <label id="speech-voice-row" hidden>Voice <select id="speech-voice"></select></label>
           <label id="speech-delay-row" title="If the lips move before the voice, raise it; if they move after the voice, lower it.">Lip timing <input id="speech-delay" type="range" min="-100" max="400" step="10" value="20" aria-label="Lip timing in milliseconds"> <output id="speech-delay-out">20 ms</output></label>
         </div>
@@ -148,6 +152,19 @@
         </div>
       </div>
     </aside>
+
+    <section id="talk-panel" aria-label="Conversation" hidden>
+      <h2>Conversation</h2>
+      <p class="hint">The man and the woman stand together and take turns, each in their own voice. Start each line with who says it: Him: or Her: (or two names).</p>
+      <textarea id="talk-script" rows="7" aria-label="Conversation script"></textarea>
+      <div class="talk-voices">
+        <label>His voice <select id="talk-voice-male"></select></label>
+        <label>Her voice <select id="talk-voice-female"></select></label>
+      </div>
+      <p id="talk-voice-note" class="hint" hidden></p>
+      <div class="row"><button id="talk-play" type="button">Play conversation</button><button id="talk-stop" type="button" disabled>Stop</button></div>
+      <p id="talk-status" role="status" aria-live="polite"></p>
+    </section>
 
     <section id="record-result" role="dialog" aria-label="Your recording" hidden>
       <h2>Your recording</h2>
