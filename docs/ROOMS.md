@@ -33,7 +33,18 @@ stored there or on the room server.
   stands in your picture (left, middle, right; never fully in one ear). Headphones make it clearest. **Play each voice from the side its
   avatar stands on** in the panel turns this off (every voice in the middle, as with two). Until the browser lets the page play sound (the
   first click on Start or Join does), voices play in the middle.
+  While your microphone is on, voices also play in the middle (see "Microphone and echo").
 - **The chat** shows who wrote each line.
+
+## Microphone and echo
+
+- **Two windows on one computer** (to try it alone): the windows find each other (`near.js`, a BroadcastChannel inside the browser) and do not
+  play each other's voices, because the microphone would hear itself from the loudspeakers over and over. Only one of them can have the
+  microphone on; the last one to turn it on gets it. The panel says so. Two different browsers, or a private window, do not find
+  each other: use headphones there.
+- **Two computers in one room**: use headphones. The browser can only cancel the sound of its own computer.
+- **Lips** (`timeline.js` `createMicListener`): the quiet moments of the last 3 seconds are taken as the room's noise, and only sound 10 dB over it (more while
+  someone else's voice is playing) counts as talking, held 0.35 s so short gaps do not flicker.
 
 ### Why every browser talks to every other one (full mesh), and why six
 
@@ -140,7 +151,7 @@ Not checked:
 - **A group on real computers**: whether six bodies and five voices keep a laptop with integrated graphics smooth (the limit of six is a
   reasoned guess, not measured), and five voice lines on real Wi-Fi.
 - Whether Chrome's echo cancelling works as well for voices played through the stereo panner (Web Audio) as for plain audio elements, with
-  loudspeakers and a microphone. If there is echo, turn off **Play each voice from the side its avatar stands on**, or use headphones.
+  loudspeakers and a microphone. The panner is therefore not used while the microphone is on. If there is still echo, use headphones.
 - **Two real computers**, Windows' firewall prompt, Wi-Fi with "client isolation" (some guest networks block computers from reaching each
   other: then the room server is not reachable at all).
 - **Across the internet**, STUN, any NAT or firewall in between. A TURN server was not set up.
