@@ -8,7 +8,7 @@ import { chromium } from 'playwright';
 
 const [base = 'http://localhost:5190', server = '127.0.0.1:8001', out = 'shots'] = process.argv.slice(2);
 fs.mkdirSync(out, { recursive: true });
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
+const browser = await chromium.launch({ ...(process.env.FULL_CHROME && { channel: 'chromium' }), args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
 const checks = [], outside = new Set();
 const check = (name, ok, detail = '') => { checks.push({ name, ok: !!ok, detail }); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? ` (${detail})` : ''}`); };
 const until = async (page, fn, arg, timeout = 30000) => page.waitForFunction(fn, arg, { timeout, polling: 250 }).then(() => true, () => false);
@@ -19,7 +19,7 @@ async function open(name, query) {
   page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') console.log(`${name} ${m.type()}: ${m.text().slice(0, 300)}`); });
   page.on('pageerror', (e) => console.log(`${name} pageerror: ${e.message}`));
   page.on('request', (r) => { const u = new URL(r.url()); if (!['localhost', '127.0.0.1', ''].includes(u.hostname) && !['blob:', 'data:'].includes(u.protocol)) outside.add(u.hostname); });
-  await page.goto(`${base}/rooms-test.html${query}`);
+  await page.goto(`${base}/rooms-test.html${query}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
   await page.waitForFunction(() => window.roomsTest, null, { timeout: 180000 });
   await page.evaluate((addr) => { // the room server of the test, as a person would type it in Connection settings
     const input = document.querySelector('#rooms-panel details input');
@@ -64,6 +64,8 @@ await b.evaluate(() => { window.roomsTest.seen.mouth = 0; window.roomsTest.seen.
 await a.evaluate(() => window.roomsTest.speak());
 await b.waitForTimeout(1300); await shot(b, '3-b-hears-him-talk');
 await b.waitForTimeout(2200);
+console.log('A sound:', JSON.stringify(await a.evaluate(() => window.roomsTest.diag())));
+console.log('B sound:', JSON.stringify(await b.evaluate(() => window.roomsTest.diag())));
 const heard = await b.evaluate(() => ({ ...window.roomsTest.seen, plays: undefined, lag: window.roomsTest.lag() }));
 check("B hears A's speech on the voice line", heard.level > 0.005, `loudest ${heard.level.toFixed(4)}`);
 check("B sees A's lips move with it", heard.mouth > 0.3, `widest ${heard.mouth.toFixed(2)}`);
@@ -72,6 +74,8 @@ check('the voice delay is read from WebRTC', heard.lag !== null && heard.lag > 0
 await a.evaluate(() => { window.roomsTest.seen.mouth = 0; window.roomsTest.seen.level = 0; });
 await button(b, 'Talk with my microphone');
 await a.waitForTimeout(3500);
+console.log('B sound (mic):', JSON.stringify(await b.evaluate(() => window.roomsTest.diag())));
+console.log('A sound (mic):', JSON.stringify(await a.evaluate(() => window.roomsTest.diag())));
 const mic = await a.evaluate(() => ({ ...window.roomsTest.seen, plays: undefined }));
 check("A hears B's microphone (Chrome's stand-in beeps)", mic.level > 0.005, `loudest ${mic.level.toFixed(4)}`);
 check("B's lips follow her microphone on A's screen", mic.mouth > 0.1, `widest ${mic.mouth.toFixed(2)}`);
@@ -82,6 +86,7 @@ check("B leaving takes her avatar off A's stage", await until(a, () => window.ro
 await shot(a, '5-a-alone-again');
 
 // ---- no WebRTC: everything but the voice through the room server ----
+await a.context().close(); await b.context().close(); // four pages drawing in software at once are too slow to load
 const c = await open('C', '?body=male&noRtc'), d = await open('D', '?body=male&noRtc');
 await meet(c, d);
 check('C and D go through the room server', await until(c, () => window.roomsTest.view()?.link === 'relay' && window.roomsTest.view()?.peer));

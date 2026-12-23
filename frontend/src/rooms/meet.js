@@ -271,6 +271,8 @@ export function createMeet({ url, iceServers = [], getAvatar, describe, photoDat
     get view() { return { ...view, log: [...view.log] }; },
     /** How long their moves wait for their voice (seconds), for the panel and the tests. */
     get lag() { return lag; },
+    /** WebRTC's statistics of the direct line, or null (for checks). */
+    peerStats: () => peer?.stats() ?? Promise.resolve(null),
     close() { api.leave(); signal?.close(); signal = null; tapped?.untap(); tapped = tappedAvatar = null; },
   };
   voice.setOnTrack((track) => peer?.setAudioTrack(track));

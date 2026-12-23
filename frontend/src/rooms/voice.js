@@ -95,6 +95,8 @@ export function createRoomVoice() {
         stop,
       };
     },
+    /** For checks: the state of the sound parts. */
+    debug: () => ({ context: ctx?.state ?? null, mic: !!micStream, micTrack: micTrack?.readyState ?? null, speechTrack: speechTrack?.readyState ?? null, remote: !!remoteEl, remotePaused: remoteEl?.paused ?? null }),
     close() { this.setMic(false); this.playRemote(null); speechTrack = null; ctx?.close?.(); ctx = null; },
   };
 }

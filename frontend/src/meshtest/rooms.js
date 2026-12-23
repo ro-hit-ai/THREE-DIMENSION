@@ -51,6 +51,7 @@ async function start() {
     const tone = talkingTone();
     const audio = new Audio(tone.url);
     talk = { audio, env: tone.env };
+    window.roomsTest.lastAudio = audio;
     speech.speaking = true;
     speech.onPlay?.(audio, 0.02, { text: 'A made-up tone with a talking rhythm.' });
     audio.addEventListener('ended', () => { speech.speaking = false; talk = null; avatar.setMouth({ open: 0 }); avatar.setSpeaking(false); }, { once: true });
@@ -89,6 +90,13 @@ async function start() {
     remoteKind: () => rooms.debug.remote.avatar?.kind ?? null,
     lag: () => rooms.debug.meet?.lag ?? null,
     pause(on) { paused = on; if (!on) timer.update(); },
+    /** What the sound is doing, for the checks' notes: the voice parts, the last Speak audio, and WebRTC's audio numbers. */
+    async diag() {
+      const a = window.roomsTest.lastAudio, out = { voice: rooms.debug.voice.debug(), audio: a ? { time: a.currentTime, paused: a.paused, ready: a.readyState, error: a.error?.code ?? null } : null };
+      const pc = rooms.debug.meet?.peerStats ? await rooms.debug.meet.peerStats() : null;
+      pc?.forEach?.((s) => { if (s.kind === 'audio' && /bound-rtp/.test(s.type)) out[s.type] = { bytes: s.bytesSent ?? s.bytesReceived, packets: s.packetsSent ?? s.packetsReceived, emitted: s.jitterBufferEmittedCount, level: s.audioLevel }; });
+      return out;
+    },
   };
 }
 start().catch((e) => { document.getElementById('message').textContent = `Could not start: ${e.message}`; console.error(e); });
