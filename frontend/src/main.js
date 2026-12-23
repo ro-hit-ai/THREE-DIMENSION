@@ -25,9 +25,11 @@ import { initDressUp, keepFigure, keepHair, keptFigure, keptHair } from './dress
 import { createParty } from './party.js';
 import { buildSplatHeadRig } from './heads/headRig.js';
 import { initMirrorPanel } from './mirror/panel.js';
+import { initLiving } from './living/index.js';
 
 let dressing = null; // the dress-up panel, made further down
 let conversation = null; // the two avatars talking (conversation/), made further down
+let living = null; // touch to change, the film camera and the mood light (living/), made further down
 const stage = createStage(document.getElementById('stage'));
 const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -87,6 +89,7 @@ function useAvatar(next) {
   stage.scene.add(avatar.object3d);
   applyPhotoFace();
   avatar.wear(dressing.getLook()); dressing.refresh();
+  living?.avatarChanged();
 }
 
 const BODIES = { // the realistic bodies, loaded from files
@@ -166,8 +169,8 @@ function setFaceView(on) {
   faceBtn.setAttribute('aria-pressed', String(on));
   faceBtn.textContent = on ? 'Full body' : 'Face view';
 }
-faceBtn.addEventListener('click', () => setFaceView(stage.view !== 'face'));
-document.getElementById('reset-view').addEventListener('click', () => { setFaceView(false); stage.resetView(); });
+faceBtn.addEventListener('click', () => { living?.viewChosen(); setFaceView(stage.view !== 'face'); });
+document.getElementById('reset-view').addEventListener('click', () => { living?.viewChosen(); setFaceView(false); stage.resetView(); });
 mq.addEventListener('change', applyMotion);
 applyMotion();
 
@@ -438,6 +441,7 @@ function advance(dt, step) {
   rooms.tick(dt); // the other person's avatar, and what this one did, for them
   party.update(dt);
   stage.followHeight(avatar.viewScale);
+  living.update(dt);
   stage.render(step);
 }
 let chat = null; // the AI chat panel, made below
@@ -447,6 +451,12 @@ let turning = false, turnedAt = -Infinity;
 stage.controls.addEventListener('start', () => { turning = true; });
 stage.controls.addEventListener('end', () => { turning = false; turnedAt = performance.now(); }); // it glides on for a moment
 const smooth = (now) => turning || now - turnedAt < 700 || isRecording() || recording.drives || mirror.running || !!conversation?.playing || !!rooms.view?.peers.length;
+living = initLiving({
+  stage, container: document.getElementById('stage'), getAvatar: () => avatar, editor, dressing, reducedMotion: () => mq.matches,
+  speaking: () => speech.speaking, writing: () => !!chat?.writing, turning: () => stage.controls.autoRotate,
+  busy: () => isRecording() || recording.drives || mirror.running || !!conversation?.playing || !!rooms.view?.peers.length || avatar.kind === 'head3d' || avatar.kind === 'mannequin',
+  openAt: () => false,
+});
 function frame(now = performance.now()) {
   if (!pacer.due(now, framesPerSecond({ writing: !!chat?.writing, talking: speech.speaking, smooth: smooth(now) }))) { requestAnimationFrame(frame); return; }
   meter.frame(now);

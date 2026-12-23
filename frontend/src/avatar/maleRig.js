@@ -763,6 +763,7 @@ export function buildMaleRig({ model, textures, faceModel = null }, { renderer =
     const painter = renderer && createHeadPainter(renderer, head, textures);
     head.material = new THREE.MeshStandardMaterial({ name: 'head', map: painter ? painter.texture : textures.head, roughness: 0.52 });
     body.material = new THREE.MeshStandardMaterial({ name: 'body', map: textures.body, roughness: 0.85 });
+    body.userData.skinMask = textures.mask; // living/touch.js: where the arms are bare
     body.material.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, dress.uniforms); s.vertexShader = dress.vertex(s.vertexShader);
       s.uniforms.skinTone = bodyTone; s.uniforms.skinShipped = { value: vec(BODY_SKIN) }; s.uniforms.skinMask = { value: textures.mask };

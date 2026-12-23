@@ -115,6 +115,7 @@ export function buildFemaleRig({ model, textures, faceModel = null, faceMap = nu
   if (textures) {
     body.material = bodyMaterial({ map: textures.body, mask: textures.mask, tone, dress });
     hair.material = hairMaterial(textures.hair, looseHair);
+    body.userData.skinMask = textures.mask; // living/touch.js: where the arms are bare
   }
   const face = createFemaleFace({ head, hair, model, textures, renderer, faceModel, faceMap, shipped: HEAD_SKIN, hairGain: headHair, roughness: 0.6 }), { eyes } = face;
 

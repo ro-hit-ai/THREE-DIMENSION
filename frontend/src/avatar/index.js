@@ -75,7 +75,7 @@ export function createAvatar(rig = buildRig()) {
       if (l.state !== 'out') { l.state = 'out'; l.outRate = 1 / (quiet ? 0.2 : INTERRUPT_FADE); l.interrupted = true; }
     }
     return new Promise((resolve) => {
-      layers.push({ gesture, pose: rig.poses?.[name] ?? gesture.pose, opts, quiet, t: 0, k: 0, state: 'in', outRate: 1 / gesture.fadeOut, interrupted: false, resolve });
+      layers.push({ name, gesture, pose: rig.poses?.[name] ?? gesture.pose, opts, quiet, t: 0, k: 0, state: 'in', outRate: 1 / gesture.fadeOut, interrupted: false, resolve });
     });
   }
 
@@ -207,6 +207,8 @@ export function createAvatar(rig = buildRig()) {
     /** Mirror mode (mirror.js): the head, eyes, lids and mouth follow the webcam's face; null gives the avatar its own life back. */
     setMirror(state) { mirror = state ?? null; if (!mirror) mk = 0; },
     setMouth(m) { talk.mouth = { open: m.open ?? 0, widthFactor: m.widthFactor ?? 1, shape: m.shape ?? 0, exact: !!m.exact }; },
+    /** The gesture playing now, or null; talking beats do not count. */
+    get gesture() { return layers.find((l) => !l.quiet && l.state !== 'out')?.name ?? null; },
     get isPlaying() { return layers.some((l) => !l.quiet); },
   };
 }

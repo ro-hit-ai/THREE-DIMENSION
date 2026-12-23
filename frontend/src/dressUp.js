@@ -126,5 +126,8 @@ export function initDressUp(root, toggle, { onWear, onHair, onParty, onSnapshot,
   root.hidden = true; toggle.setAttribute('aria-expanded', 'false');
   /** Off for a body the clothes do not fit. */
   function setAvailable(on) { toggle.disabled = !on; toggle.title = on ? '' : 'Dress up does not fit this body'; if (!on && !root.hidden) open(false); }
-  return { getLook: () => look, open, setAvailable, refresh() { if (!root.hidden) render(); } };
+  return { getLook: () => look, open,
+    /** Changes some of what is worn, as pressing the tiles does (living/). */
+    change(patch) { set(patch, !root.hidden); },
+    setAvailable, refresh() { if (!root.hidden) render(); } };
 }

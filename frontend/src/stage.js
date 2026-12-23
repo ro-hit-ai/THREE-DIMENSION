@@ -151,6 +151,8 @@ export function createStage(container) {
     },
     setAutoRotate(on) { controls.autoRotate = on; },
     get view() { return view; },
+    /** Whether a view asked for with setView is being moved to. */
+    get gliding() { return !!glide; },
     setView,
     /** The body became taller or shorter: keep the face in the middle without touching angle or zoom. */
     followHeight(scale) {
