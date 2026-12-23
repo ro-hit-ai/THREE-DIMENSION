@@ -93,7 +93,7 @@ async function start() {
     pause(on) { paused = on; if (!on) timer.update(); },
     /** What the sound is doing, for the checks' notes: the voice parts, the last Speak audio, and WebRTC's audio numbers. */
     async diag() {
-      const a = window.roomsTest.lastAudio, out = { loops, counts: { ...rooms.debug.meet?.counts }, offset: null, voice: rooms.debug.voice.debug(), audio: a ? { time: a.currentTime, paused: a.paused, ready: a.readyState, error: a.error?.code ?? null } : null };
+      const a = window.roomsTest.lastAudio, out = { loops, talking: !!talk, ours: rooms.debug.meet?.ours(), mouthNow: talk ? talk.env(talk.audio.currentTime) : null, counts: { ...rooms.debug.meet?.counts }, voice: rooms.debug.voice.debug(), audio: a ? { time: a.currentTime, paused: a.paused, ready: a.readyState, error: a.error?.code ?? null } : null };
       const pc = rooms.debug.meet?.peerStats ? await rooms.debug.meet.peerStats() : null;
       pc?.forEach?.((s) => { if (s.kind === 'audio' && /bound-rtp/.test(s.type)) out[s.type] = { bytes: s.bytesSent ?? s.bytesReceived, packets: s.packetsSent ?? s.packetsReceived, emitted: s.jitterBufferEmittedCount, level: s.audioLevel }; });
       return out;

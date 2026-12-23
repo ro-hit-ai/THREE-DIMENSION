@@ -65,7 +65,9 @@ await b.waitForTimeout(600); await shot(b, '2-b-sees-him-wave');
 
 await b.evaluate(() => { window.roomsTest.seen.mouth = 0; window.roomsTest.seen.level = 0; });
 await a.evaluate(() => window.roomsTest.speak());
-await b.waitForTimeout(1300); await shot(b, '3-b-hears-him-talk');
+await b.waitForTimeout(1300);
+console.log('A while talking:', JSON.stringify(await a.evaluate(() => window.roomsTest.diag())));
+await shot(b, '3-b-hears-him-talk');
 await b.waitForTimeout(2200);
 console.log('A sound:', JSON.stringify(await a.evaluate(() => window.roomsTest.diag())));
 console.log('B sound:', JSON.stringify(await b.evaluate(() => window.roomsTest.diag())));

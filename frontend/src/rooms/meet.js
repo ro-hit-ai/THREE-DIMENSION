@@ -276,6 +276,8 @@ export function createMeet({ url, iceServers = [], getAvatar, describe, photoDat
     /** WebRTC's statistics of the direct line, or null (for checks). */
     peerStats: () => peer?.stats() ?? Promise.resolve(null),
     counts,
+    /** What our avatar is doing as the room sees it (for checks). */
+    ours: () => (tapped ? { ...tapped.state, same: tappedAvatar === getAvatar() } : null),
     close() { api.leave(); signal?.close(); signal = null; tapped?.untap(); tapped = tappedAvatar = null; },
   };
   voice.setOnTrack((track) => peer?.setAudioTrack(track));
