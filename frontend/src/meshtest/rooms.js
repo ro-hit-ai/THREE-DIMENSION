@@ -82,11 +82,11 @@ async function start() {
     rooms.tick(dt);
     watch();
     seen.level = Math.max(seen.level, rooms.debug.voice.remoteLevel());
-    stage.render();
+    if (window.roomsTest?.full !== false || loops % 6 === 0) stage.render(); // in software, drawing is what takes the time: between screenshots the room's own work runs at full speed
   })();
   document.getElementById('message').textContent = '';
   window.roomsTest = {
-    stage, avatar, rooms, speak, seen,
+    stage, avatar, rooms, speak, seen, full: true,
     view: () => rooms.view,
     remoteKind: () => rooms.debug.remote.avatar?.kind ?? null,
     lag: () => rooms.debug.meet?.lag ?? null,

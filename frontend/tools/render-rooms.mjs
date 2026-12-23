@@ -29,7 +29,9 @@ async function open(name, query) {
   return page;
 }
 const button = (page, text) => page.locator('#rooms-panel button', { hasText: text }).first().click();
-const shot = (page, name) => page.screenshot({ path: `${out}/${name}.png` });
+// drawing in software is slow: between screenshots the pages draw only now and then, so the room's own work (20 frames a second) keeps its pace
+const fast = (pages, on) => Promise.all(pages.map((p) => p.evaluate((v) => { window.roomsTest.full = v; }, !on)));
+const shot = async (page, name) => { await fast([page], false); await page.waitForTimeout(800); await page.screenshot({ path: `${out}/${name}.png` }); await fast([page], true); };
 
 async function meet(a, b) {
   await button(a, 'Start a room');
@@ -43,6 +45,7 @@ async function meet(a, b) {
 
 // ---- a man and a woman, directly ----
 const a = await open('A', '?body=male'), b = await open('B', '?body=female');
+await fast([a, b], true);
 await meet(a, b);
 for (const [p, n] of [[a, 'A'], [b, 'B']]) check(`${n}: connected directly`, await until(p, () => window.roomsTest.view()?.link === 'direct'), await p.evaluate(() => window.roomsTest.view()?.link));
 check('A sees the woman', await until(a, () => window.roomsTest.remoteKind() === 'female', null, 180000));
@@ -88,6 +91,7 @@ await shot(a, '5-a-alone-again');
 // ---- no WebRTC: everything but the voice through the room server ----
 await a.context().close(); await b.context().close(); // four pages drawing in software at once are too slow to load
 const c = await open('C', '?body=male&noRtc'), d = await open('D', '?body=male&noRtc');
+await fast([c, d], true);
 await meet(c, d);
 check('C and D go through the room server', await until(c, () => window.roomsTest.view()?.link === 'relay' && window.roomsTest.view()?.peer));
 check('D sees C without a direct connection', await until(d, () => window.roomsTest.remoteKind() === 'male', null, 180000));

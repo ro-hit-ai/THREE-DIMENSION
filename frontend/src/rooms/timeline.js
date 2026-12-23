@@ -26,7 +26,7 @@ export function createClockSync({ window = 20 } = {}) {
  * The other avatar's frames, played back late: sample(t) at their time t gives the mouth eased between the two frames around it.
  * A frame older than `keep` seconds is dropped. With nothing for `gap` seconds the mouth shuts (the connection paused, or they stopped).
  */
-export function createFrameBuffer({ keep = 3, gap = 0.5 } = {}) {
+export function createFrameBuffer({ keep = 3, gap = 0.75 } = {}) {
   let frames = [];
   return {
     push(f) {
