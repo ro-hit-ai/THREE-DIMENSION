@@ -1,0 +1,83 @@
+PASS  rest: a face was found  [found in 100% of the frames read]
+PASS  turn-own-left: a face was found  [found in 100% of the frames read]
+PASS  turn-own-right: a face was found  [found in 100% of the frames read]
+PASS  look-down: a face was found  [found in 100% of the frames read]
+PASS  look-up: a face was found  [found in 100% of the frames read]
+PASS  tilt: a face was found  [found in 100% of the frames read]
+PASS  blink: a face was found  [found in 100% of the frames read]
+PASS  wink-morph-left: a face was found  [found in 100% of the frames read]
+PASS  smile: a face was found  [found in 100% of the frames read]
+PASS  smile-morph-left: a face was found  [found in 100% of the frames read]
+PASS  mouth-open: a face was found  [found in 100% of the frames read]
+PASS  kiss: a face was found  [found in 100% of the frames read]
+PASS  rest-again: a face was found  [found in 100% of the frames read]
+PASS  at rest the head is straight  [{"yaw":0.0023797862028620037,"pitch":0.005563151986631329,"roll":-0.001079930181060377}]
+PASS  at rest the eyes are open and the mouth closed  [blink 0.00 0.00, jaw 0.00]
+PASS  a turn to its own left is copied to the same side  [yaw 0.42 (posed 0.40)]
+PASS  in a mirror that turn goes to the avatar's right  [yaw -0.42]
+PASS  a turn to its own right is copied  [yaw -0.43 (posed -0.40)]
+PASS  looking down is copied  [pitch 0.34 (posed 0.30)]
+PASS  looking up is copied  [pitch -0.30 (posed -0.30)]
+PASS  a head tilt is copied  [roll 0.29 (posed 0.30)]
+PASS  in a mirror the tilt goes the other way  [roll -0.29]
+PASS  a blink closes both eyes  [0.92 0.74]
+PASS  a wink is read on the right eye (tracker sides match the rig, TRACKER_LEFT_IS_OWN_LEFT)  [left 0.17, right 0.00; tracker read left 0.25, right 0.11]
+PASS  in a mirror the wink is on the other eye  [left 0.00, right 0.17]
+PASS  a smile is copied  [0.56 0.41]
+PASS  a smile on one side stays on that side  [left 0.12, right 0.00]
+PASS  an open mouth is copied  [jaw 0.50]
+PASS  the app's Mirror me starts the camera and follows the face  [loading centring centring centring centring centring following following following following following following following]
+PASS  Stop mirror turns the camera off  [{"state":"idle","pressed":"false","video":false}]
+PASS  nothing is loaded from outside this computer  [none]
+kiss (not checked: the rendered face's pucker is too slight to read): tracker pucker 0.09, funnel 0.00, width 1.00
+
+Per pose (same side, not mirrored): head yaw/pitch/roll; tracker blink L/R, jaw, smile L/R
+rest               0.00 0.01 -0.00 | 0.12 0.08 0.00 0.00 0.00 | raw -0.00 0.06 0.00
+turn-own-left      0.42 -0.03 0.02 | 0.09 0.06 0.00 0.00 0.00 | raw 0.42 0.03 0.02
+turn-own-right     -0.43 -0.05 -0.02 | 0.15 0.08 0.00 0.01 0.01 | raw -0.43 0.01 -0.01
+look-down          0.01 0.34 0.00 | 0.04 0.04 0.01 0.01 0.00 | raw -0.00 0.40 0.00
+look-up            0.00 -0.30 0.00 | 0.14 0.15 0.00 0.00 0.01 | raw -0.01 -0.24 0.00
+tilt               -0.00 0.02 0.29 | 0.10 0.09 0.00 0.00 0.00 | raw -0.01 0.07 0.29
+blink              0.01 0.01 -0.00 | 0.39 0.34 0.00 0.00 0.00 | raw 0.00 0.07 0.00
+wink-morph-left    0.00 0.01 0.00 | 0.25 0.11 0.00 0.00 0.00 | raw -0.00 0.06 0.01
+smile              0.01 0.03 0.00 | 0.13 0.09 0.00 0.35 0.27 | raw 0.00 0.09 0.00
+smile-morph-left   0.01 0.02 0.01 | 0.14 0.08 0.00 0.10 0.03 | raw 0.01 0.07 0.01
+mouth-open         0.01 0.01 -0.00 | 0.09 0.07 0.32 0.09 0.10 | raw 0.00 0.07 0.00
+kiss               0.01 -0.01 0.00 | 0.12 0.07 0.01 0.00 0.00 | raw -0.00 0.04 0.00
+rest-again         0.00 0.01 -0.00 | 0.12 0.08 0.00 0.00 0.00 | raw -0.00 0.06 0.00
+
+Console:
+test page warning: [.WebGL-0x339400b8a300]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+test page warning: W1223 13:30:58.102000 2136208 face_landmarker_graph.cc:180] Sets FaceBlendshapesGraph acceleration to xnnpack by default.
+test page warning: W1223 13:30:58.239000 2136208 gl_context.cc:1118] OpenGL error checking is disabled
+test page error: INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+test page warning: [.WebGL-0x3394091ddc00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+test page warning: [.WebGL-0x3394091ddc00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app warning: W1223 13:41:45.752000 2136208 face_landmarker_graph.cc:180] Sets FaceBlendshapesGraph acceleration to xnnpack by default.
+app warning: W1223 13:41:49.948999 2136208 gl_context.cc:1118] OpenGL error checking is disabled
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app error: INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+app warning: [.WebGL-0x4fc06238700]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+app warning: [.WebGL-0x4fc06238700]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+app warning: [.WebGL-0x4fc06238700]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+app warning: [.WebGL-0x4fc06238700]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)

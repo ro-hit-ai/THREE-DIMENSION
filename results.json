@@ -1,0 +1,940 @@
+[
+ {
+  "pose": "rest",
+  "actor": {
+   "head": {
+    "yaw": 0,
+    "pitch": 0,
+    "roll": 0
+   },
+   "face": {}
+  },
+  "foundShare": 1,
+  "tracked": {
+   "eyeBlinkLeft": 0.11946585029363632,
+   "eyeBlinkRight": 0.07873168481247765,
+   "jawOpen": 0.0031571914109268357,
+   "mouthSmileLeft": 0.002516936743631959,
+   "mouthSmileRight": 0.0019772977767778294,
+   "mouthPucker": 0.00133190315682441,
+   "mouthFunnel": 0.00010370843249672492,
+   "mouthClose": 0.0006877161213196814
+  },
+  "rawHead": {
+   "yaw": -0.003999450899245728,
+   "pitch": 0.060363729182612666,
+   "roll": 0.0011924302428883988
+  },
+  "same": {
+   "found": true,
+   "strength": 1,
+   "head": {
+    "yaw": 0.0023797862028620037,
+    "pitch": 0.005563151986631329,
+    "roll": -0.001079930181060377
+   },
+   "face": {
+    "eyeBlinkLeft": 0,
+    "eyeBlinkRight": 0,
+    "mouthSmileLeft": 0,
+    "mouthSmileRight": 0,
+    "mouthStretchLeft": 0.0014197089007891245,
+    "mouthStretchRight": 0.0008713755101558897,
+    "jawOpen": 0,
+    "mouthPucker": 0,
+    "mouthFunnel": 0
+   },
+   "open": 0,
+   "widthFactor": 1.0002061975969851
+  },
+  "mirrored": {
+   "found": true,
+   "strength": 1,
+   "head": {
+    "yaw": -0.0023797862028620037,
+    "pitch": 0.005563151986631329,
+    "roll": 0.001079930181060377
+   },
+   "face": {
+    "eyeBlinkRight": 0,
+    "eyeBlinkLeft": 0,
+    "mouthSmileRight": 0,
+    "mouthSmileLeft": 0,
+    "mouthStretchRight": 0.0014197089007891245,
+    "mouthStretchLeft": 0.0008713755101558897,
+    "jawOpen": 0,
+    "mouthPucker": 0,
+    "mouthFunnel": 0
+   },
+   "open": 0,
+   "widthFactor": 1.0002061975969851
+  }
+ },
+ {
+  "pose": "turn-own-left",
+  "actor": {
+   "head": {
+    "yaw": 0.4,
+    "pitch": 0,
+    "roll": 0
+   },
+   "face": {}
+  },
+  "foundShare": 1,
+  "tracked": {
+   "eyeBlinkLeft": 0.0915839212636153,
+   "eyeBlinkRight": 0.0634971143056949,
+   "jawOpen": 0.0007650025460558633,
+   "mouthSmileLeft": 0.0009608752152416855,
+   "mouthSmileRight": 0.0007152474330117305,
+   "mouthPucker": 0.006243541991959016,
+   "mouthFunnel": 0.00019456296528611952,
+   "mouthClose": 0.00007315995753742754
+  },
+  "rawHead": {
+   "yaw": 0.41580837641958673,
+   "pitch": 0.029386689988945253,
+   "roll": 0.02247473910360115
+  },
+  "same": {
+   "found": true,
+   "strength": 1,
+   "head": {
+    "yaw": 0.4220659992761022,
+    "pitch": -0.026986535328925684,
+    "roll": 0.02017962774203276
+   },
+   "face": {
+    "eyeBlinkLeft": 0,
+    "eyeBlinkRight": 0,
+    "mouthSmileLeft": 0,
+    "mouthSmileRight": 0,
+    "mouthStretchLeft": 0.04040365963530418,
+    "mouthStretchRight": 0.0017706337402632684,
+    "jawOpen": 0,
+    "mouthPucker": 0,
+    "mouthFunnel": 0
+   },
+   "open": 0,
+   "widthFactor": 1.0037956864038011
+  },
+  "mirrored": {
+   "found": true,
+   "strength": 1,
+   "head": {
+    "yaw": -0.4220659992761022,
+    "pitch": -0.026986535328925684,
+    "roll": -0.02017962774203276
+   },
+   "face": {
+    "eyeBlinkRight": 0,
+    "eyeBlinkLeft": 0,
+    "mouthSmileRight": 0,
+    "mouthSmileLeft": 0,
+    "mouthStretchRight": 0.04040365963530418,
+    "mouthStretchLeft": 0.0017706337402632684,
+    "jawOpen": 0,
+    "mouthPucker": 0,
+    "mouthFunnel": 0
+   },
+   "open": 0,
+   "widthFactor": 1.0037956864038011
+  }
+ },
+ {
+  "pose": "turn-own-right",
+  "actor": {
+   "head": {
+    "yaw": -0.4,
+    "pitch": 0,
+    "roll": 0
+   },
+   "face": {}
+  },
+  "foundShare": 1,
+  "tracked": {
+   "eyeBlinkLeft": 0.15376533816258112,
+   "eyeBlinkRight": 0.08135627706845601,
+   "jawOpen": 0.0003992673058140402,
+   "mouthSmileLeft": 0.014502810314297676,
+   "mouthSmileRight": 0.012481594613442818,
+   "mouthPucker": 0.00865971747164925,
+   "mouthFunnel": 0.00025726284366101027,
+   "mouthClose": 0.000033999006821735143
+  },
+  "rawHead": {
+   "yaw": -0.43221547606736177,
+   "pitch": 0.007950127257924771,
+   "roll": -0.014787422791011773
+  },
+  "same": {
+   "found": true,
+   "strength": 1,
+   "head": {
+    "yaw": -0.42577942906370814,
+    "pitch": -0.04765981837425018,
+    "roll": -0.016845857375620027
+   },
+   "face": {
+    "eyeBlinkLeft": 0,
+    "eyeBlinkRight": 0,
+    "mouthSmileLeft": 0,
+    "mouthSmileRight": 0,
+    "mouthStretchLeft": 0.00007881814921501609,
+    "mouthStretchRight": 0.034198682136518256,
+    "jawOpen": 0,
+    "mouthPucker": 0,
+    "mouthFunnel": 0
+   },
+   "open": 0,
+   "widthFactor": 1.003084975025716
+  },
+  "mirrored": {
+   "found": true,
+   "strength": 1,
+   "head": {
+    "yaw": 0.42577942906370814,
+    "pitch": -0.04765981837425018,
+    "roll": 0.016845857375620027
+   },
+   "face": {
+    "eyeBlinkRight": 0,
+    "eyeBlinkLeft": 0,
+    "mouthSmileRight": 0,
+    "mouthSmileLeft": 0,
+    "mouthStretchRight": 0.00007881814921501609,
+    "mouthStretchLeft": 0.034198682136518256,
+    "jawOpen": 0,
+    "mouthPucker": 0,
+    "mouthFunnel": 0
+   },
+   "open": 0,
+   "widthFactor": 1.003084975025716
+  }
+ },
+ {
+  "pose": "look-down",
+  "actor": {
+   "head": {
+    "yaw": 0,
+    "pitch": 0.3,
+    "roll": 0
+   },
+   "face": {}
+  },
+  "foundShare": 1,
+  "tracked": {
+   "eyeBlinkLeft": 0.04215777851641178,
+   "eyeBlinkRight": 0.03882022388279438,
+   "jawOpen": 0.006464167730882764,
+   "mouthSmileLeft": 0.005020316302155455,
+   "mouthSmileRight": 0.0035714892825732627,
+   "mouthPucker": 0.002385596550690631,
+   "mouthFunnel": 0.00020322912556972975,
+   "mouthClose": 0.00400232058018446
+  },
+  "rawHead": {
+   "yaw": -0.0000872390323501271,
+   "pitch": 0.3960681108060508,
+   "roll": 0.003612023955441236
+  },
+  "same": {
+   "found": true,
+   "strength": 1,
+   "head": {
+    "yaw": 0.0064552452669223385,
+    "pitch": 0.34159573123754267,
+    "roll": 0.0017180770905538133
+   },
+   "face": {
+    "eyeBlinkLeft": 0,
+    "eyeBlinkRight": 0,
+    "mouthSmileLeft": 0,
+    "mouthSmileRight": 0,
+    "mouthStretchLeft": 0.010358081451171208,
+    "mouthStretchRight": 0.006491483546014167,
+    "jawOpen": 0,
+    "mouthPucker": 0,
+    "mouthFunnel": 0
+   },
+   "open": 0,
+   "widthFactor": 1.0015164608497467
+  },
+  "mirrored": {
+   "found": true,
+   "strength": 1,
+   "head": {
+    "yaw": -0.0064552452669223385,
+    "pitch": 0.34159573123754267,
+    "roll": -0.0017180770905538133
+   },
+   "face": {
+    "eyeBlinkRight": 0,
+    "eyeBlinkLeft": 0,
+    "mouthSmileRight": 0,
+    "mouthSmileLeft": 0,
+    "mouthStretchRight": 0.010358081451171208,
+    "mouthStretchLeft": 0.006491483546014167,
+    "jawOpen": 0,
+    "mouthPucker": 0,
+    "mouthFunnel": 0
+   },
+   "open": 0,
+   "widthFactor": 1.0015164608497467
+  }
+ },
+ {
+  "pose": "look-up",
+  "actor": {
+   "head": {
+    "yaw": 0,
+    "pitch": -0.3,
+    "roll": 0
+   },
+   "face": {}
+  },
+  "foundShare": 1,
+  "tracked": {
+   "eyeBlinkLeft": 0.13770474245150885,
+   "eyeBlinkRight": 0.14752627412478128,
+   "jawOpen": 0.0004905408810979376,
+   "mouthSmileLeft": 0.004935134745513399,
+   "mouthSmileRight": 0.0052460675748686,
+   "mouthPucker": 0.0026318682357668877,
+   "mouthFunnel": 0.00014217953624514243,
+   "mouthClose": 0.00006155674721715816
+  },
+  "rawHead": {
+   "yaw": -0.0063418042443254795,
+   "pitch": -0.24179115358422,
+   "roll": 0.002889437736215645
+  },
+  "same": {
+   "found": true,
+   "strength": 1,
+   "head": {
+    "yaw": 0.00010547461425526972,
+    "pitch": -0.29788451199688715,
+    "roll": 0.0007067593153493319
+   },
+   "face": {
+    "eyeBlinkLeft": 3.837724071225817e-11,
+    "eyeBlinkRight": 1.613363600957821e-10,
+    "mouthSmileLeft": 2.3171639728369772e-7,
+    "mouthSmileRight": 3.770025793086896e-8,
+    "mouthStretchLeft": 0.0003708017608155242,
+    "mouthStretchRight": 0.002795348653908791,
+    "jawOpen": 3.3731116935636375e-8,
+    "mouthPucker": 0,
+    "mouthFunnel": 0
+   },
+   "open": 4.216389616954547e-8,
+   "widthFactor": 1.0002849535373253
+  },
+  "mirrored": {
+   "found": true,
+   "strength": 1,
+   "head": {
+    "yaw": -0.00010547461425526972,
+    "pitch": -0.29788451199688715,
+    "roll": -0.0007067593153493319
+   },
+   "face": {
+    "eyeBlinkRight": 3.837724071225817e-11,
+    "eyeBlinkLeft": 1.613363600957821e-10,
+    "mouthSmileRight": 2.3171639728369772e-7,
+    "mouthSmileLeft": 3.770025793086896e-8,
+    "mouthStretchRight": 0.0003708017608155242,
+    "mouthStretchLeft": 0.002795348653908791,
+    "jawOpen": 3.3731116935636375e-8,
+    "mouthPucker": 0,
+    "mouthFunnel": 0
+   },
+   "open": 4.216389616954547e-8,
+   "widthFactor": 1.0002849535373253
+  }
+ },
+ {
+  "pose": "tilt",
+  "actor": {
+   "head": {
+    "yaw": 0,
+    "pitch": 0,
+    "roll": 0.3
+   },
+   "face": {}
+  },
+  "foundShare": 1,
+  "tracked": {
+   "eyeBlinkLeft": 0.10329182570179303,
+   "eyeBlinkRight": 0.08648800477385521,
+   "jawOpen": 0.003058249829337001,
+   "mouthSmileLeft": 0.0026118169771507382,
+   "mouthSmileRight": 0.0014293667045421898,
+   "mouthPucker": 0.0015886922483332455,
+   "mouthFunnel": 0.00010850370017578825,
+   "mouthClose": 0.0005407170101534575
+  },
+  "rawHead": {
+   "yaw": -0.008154442666703498,
+   "pitch": 0.07184905202001468,
+   "roll": 0.2945996874693422
+  },
+  "same": {
+   "found": true,
+   "strength": 1,
+   "head": {
+    "yaw": -0.0017018151453829817,
+    "pitch": 0.015527986709246318,
+    "roll": 0.292669718387673
+   },
+   "face": {
+    "eyeBlinkLeft": 5.759346923786276e-21,
+    "eyeBlinkRight": 3.9831917562302396e-11,
+    "mouthSmileLeft": 1.0036516032782287e-13,
+    "mouthSmileRight": 1.636409014687615e-14,
+    "mouthStretchLeft": 0.013178097495732597,
+    "mouthStretchRight": 9.067001228803893e-8,
+    "jawOpen": 1.4633691480348466e-14,
+    "mouthPucker": 0,
+    "mouthFunnel": 0
+   },
+   "open": 1.8292114350435584e-14,
+   "widthFactor": 1.001186036934917
+  },
+  "mirrored": {
+   "found": true,
+   "strength": 1,
+   "head": {
+    "yaw": 0.0017018151453829817,
+    "pitch": 0.015527986709246318,
+    "roll": -0.292669718387673
+   },
+   "face": {
+    "eyeBlinkRight": 5.759346923786276e-21,
+    "eyeBlinkLeft": 3.9831917562302396e-11,
+    "mouthSmileRight": 1.0036516032782287e-13,
+    "mouthSmileLeft": 1.636409014687615e-14,
+    "mouthStretchRight": 0.013178097495732597,
+    "mouthStretchLeft": 9.067001228803893e-8,
+    "jawOpen": 1.4633691480348466e-14,
+    "mouthPucker": 0,
+    "mouthFunnel": 0
+   },
+   "open": 1.8292114350435584e-14,
+   "widthFactor": 1.001186036934917
+  }
+ },
+ {
+  "pose": "blink",
+  "actor": {
+   "head": {
+    "yaw": 0,
+    "pitch": 0,
+    "roll": 0
+   },
+   "face": {
+    "eyeBlinkLeft": 1,
+    "eyeBlinkRight": 1
+   }
+  },
+  "foundShare": 1,
+  "tracked": {
+   "eyeBlinkLeft": 0.3874715492129326,
+   "eyeBlinkRight": 0.3410549759864807,
+   "jawOpen": 0.0037065864307805896,
+   "mouthSmileLeft": 0.000960246441536583,
+   "mouthSmileRight": 0.0006790616316720843,
+   "mouthPucker": 0.0037624461110681295,
+   "mouthFunnel": 0.000172516840393655,
+   "mouthClose": 0.0009851993236225098
+  },
+  "rawHead": {
+   "yaw": 0.004514347852472413,
+   "pitch": 0.07024157805654072,
+   "roll": 0.00005832831615523482
+  },
+  "same": {
+   "found": true,
+   "strength": 1,
+   "head": {
+    "yaw": 0.01096995403312988,
+    "pitch": 0.014168200483285346,
+    "roll": -0.0016338808965757345
+   },
+   "face": {
+    "eyeBlinkLeft": 0.9222777518454471,
+    "eyeBlinkRight": 0.73580189525588,
+    "mouthSmileLeft": 5.754935410512032e-18,
+    "mouthSmileRight": 2.8517292177556837e-7,
+    "mouthStretchLeft": 0.0003041490094181581,
+    "mouthStretchRight": 0.0004711834587501183,
+    "jawOpen": 8.390978973137971e-19,
+    "mouthPucker": 0,
+    "mouthFunnel": 0
+   },
+   "open": 1.0488723716422464e-18,
+   "widthFactor": 1.0000697799221352
+  },
+  "mirrored": {
+   "found": true,
+   "strength": 1,
+   "head": {
+    "yaw": -0.01096995403312988,
+    "pitch": 0.014168200483285346,
+    "roll": 0.0016338808965757345
+   },
+   "face": {
+    "eyeBlinkRight": 0.9222777518454471,
+    "eyeBlinkLeft": 0.73580189525588,
+    "mouthSmileRight": 5.754935410512032e-18,
+    "mouthSmileLeft": 2.8517292177556837e-7,
+    "mouthStretchRight": 0.0003041490094181581,
+    "mouthStretchLeft": 0.0004711834587501183,
+    "jawOpen": 8.390978973137971e-19,
+    "mouthPucker": 0,
+    "mouthFunnel": 0
+   },
+   "open": 1.0488723716422464e-18,
+   "widthFactor": 1.0000697799221352
+  }
+ },
+ {
+  "pose": "wink-morph-left",
+  "actor": {
+   "head": {
+    "yaw": 0,
+    "pitch": 0,
+    "roll": 0
+   },
+   "face": {
+    "eyeBlinkLeft": 1
+   }
+  },
+  "foundShare": 1,
+  "tracked": {
+   "eyeBlinkLeft": 0.2493811808526516,
+   "eyeBlinkRight": 0.11453001573681831,
+   "jawOpen": 0.0027844833093695343,
+   "mouthSmileLeft": 0.0010263288859277964,
+   "mouthSmileRight": 0.0008249345846707001,
+   "mouthPucker": 0.003372078819666058,
+   "mouthFunnel": 0.00017409427528036758,
+   "mouthClose": 0.0005585516191786155
+  },
+  "rawHead": {
+   "yaw": -0.0027515332817980858,
+   "pitch": 0.06293688652105286,
+   "roll": 0.005687978096764527
+  },
+  "same": {
+   "found": true,
+   "strength": 1,
+   "head": {
+    "yaw": 0.003772309813616445,
+    "pitch": 0.007300559414700541,
+    "roll": 0.0035984900536321614
+   },
+   "face": {
+    "eyeBlinkLeft": 0.1738934119849043,
+    "eyeBlinkRight": 3.6781588151998285e-9,
+    "mouthSmileLeft": 3.299892770471375e-22,
+    "mouthSmileRight": 1.6345831702185758e-11,
+    "mouthStretchLeft": 1.7341972661537323e-8,
+    "mouthStretchRight": 0.000043487697597268815,
+    "jawOpen": 4.8114062259370224e-23,
+    "mouthPucker": 0,
+    "mouthFunnel": 0
+   },
+   "open": 6.014257782421279e-23,
+   "widthFactor": 1.0000039154535614
+  },
+  "mirrored": {
+   "found": true,
+   "strength": 1,
+   "head": {
+    "yaw": -0.003772309813616445,
+    "pitch": 0.007300559414700541,
+    "roll": -0.0035984900536321614
+   },
+   "face": {
+    "eyeBlinkRight": 0.1738934119849043,
+    "eyeBlinkLeft": 3.6781588151998285e-9,
+    "mouthSmileRight": 3.299892770471375e-22,
+    "mouthSmileLeft": 1.6345831702185758e-11,
+    "mouthStretchRight": 1.7341972661537323e-8,
+    "mouthStretchLeft": 0.000043487697597268815,
+    "jawOpen": 4.8114062259370224e-23,
+    "mouthPucker": 0,
+    "mouthFunnel": 0
+   },
+   "open": 6.014257782421279e-23,
+   "widthFactor": 1.0000039154535614
+  }
+ },
+ {
+  "pose": "smile",
+  "actor": {
+   "head": {
+    "yaw": 0,
+    "pitch": 0,
+    "roll": 0
+   },
+   "face": {
+    "mouthSmileLeft": 1,
+    "mouthSmileRight": 1
+   }
+  },
+  "foundShare": 1,
+  "tracked": {
+   "eyeBlinkLeft": 0.1287598729133606,
+   "eyeBlinkRight": 0.08771665692329407,
+   "jawOpen": 0.0011411025887355208,
+   "mouthSmileLeft": 0.35158470273017883,
+   "mouthSmileRight": 0.2678624153137207,
+   "mouthPucker": 0.00440663006156683,
+   "mouthFunnel": 0.00029386603855527935,
+   "mouthClose": 0.0003221239661797881
+  },
+  "rawHead": {
+   "yaw": 0.0034609456247385747,
+   "pitch": 0.09048266351477333,
+   "roll": 0.004437479879268548
+  },
+  "same": {
+   "found": true,
+   "strength": 1,
+   "head": {
+    "yaw": 0.009862286304586073,
+    "pitch": 0.03480366149869538,
+    "roll": 0.0024505999878060777
+   },
+   "face": {
+    "eyeBlinkLeft": 1.689463786353019e-10,
+    "eyeBlinkRight": 2.120291300870001e-17,
+    "mouthSmileLeft": 0.559294906779914,
+    "mouthSmileRight": 0.4119545585448239,
+    "mouthStretchLeft": 0.001572792326151023,
+    "mouthStretchRight": 0.0009455781508090894,
+    "jawOpen": 2.40074636221394e-28,
+    "mouthPucker": 0,
+    "mouthFunnel": 0
+   },
+   "open": 3.000932952767425e-28,
+   "widthFactor": 1.0874124518792263
+  },
+  "mirrored": {
+   "found": true,
+   "strength": 1,
+   "head": {
+    "yaw": -0.009862286304586073,
+    "pitch": 0.03480366149869538,
+    "roll": -0.0024505999878060777
+   },
+   "face": {
+    "eyeBlinkRight": 1.689463786353019e-10,
+    "eyeBlinkLeft": 2.120291300870001e-17,
+    "mouthSmileRight": 0.559294906779914,
+    "mouthSmileLeft": 0.4119545585448239,
+    "mouthStretchRight": 0.001572792326151023,
+    "mouthStretchLeft": 0.0009455781508090894,
+    "jawOpen": 2.40074636221394e-28,
+    "mouthPucker": 0,
+    "mouthFunnel": 0
+   },
+   "open": 3.000932952767425e-28,
+   "widthFactor": 1.0874124518792263
+  }
+ },
+ {
+  "pose": "smile-morph-left",
+  "actor": {
+   "head": {
+    "yaw": 0,
+    "pitch": 0,
+    "roll": 0
+   },
+   "face": {
+    "mouthSmileLeft": 1
+   }
+  },
+  "foundShare": 1,
+  "tracked": {
+   "eyeBlinkLeft": 0.13527145683765412,
+   "eyeBlinkRight": 0.07758850306272506,
+   "jawOpen": 0.0010368800489231945,
+   "mouthSmileLeft": 0.09723461121320724,
+   "mouthSmileRight": 0.03281016573309899,
+   "mouthPucker": 0.0010822057956829667,
+   "mouthFunnel": 0.00013918456679675728,
+   "mouthClose": 0.00029590127523988486
+  },
+  "rawHead": {
+   "yaw": 0.008627616232779314,
+   "pitch": 0.07275537053376978,
+   "roll": 0.011545262388445715
+  },
+  "same": {
+   "found": true,
+   "strength": 1,
+   "head": {
+    "yaw": 0.014992645936247937,
+    "pitch": 0.017017631159092012,
+    "roll": 0.009537736119891501
+   },
+   "face": {
+    "eyeBlinkLeft": 1.0878214459034798e-18,
+    "eyeBlinkRight": 1.3817528197563254e-25,
+    "mouthSmileLeft": 0.11564765173824297,
+    "mouthSmileRight": 0.0024894381229520783,
+    "mouthStretchLeft": 0.01571347596175515,
+    "mouthStretchRight": 0.014742124494357804,
+    "jawOpen": 1.1978999126311784e-33,
+    "mouthPucker": 0,
+    "mouthFunnel": 0
+   },
+   "open": 1.497374890788973e-33,
+   "widthFactor": 1.0106323380875075
+  },
+  "mirrored": {
+   "found": true,
+   "strength": 1,
+   "head": {
+    "yaw": -0.014992645936247937,
+    "pitch": 0.017017631159092012,
+    "roll": -0.009537736119891501
+   },
+   "face": {
+    "eyeBlinkRight": 1.0878214459034798e-18,
+    "eyeBlinkLeft": 1.3817528197563254e-25,
+    "mouthSmileRight": 0.11564765173824297,
+    "mouthSmileLeft": 0.0024894381229520783,
+    "mouthStretchRight": 0.01571347596175515,
+    "mouthStretchLeft": 0.014742124494357804,
+    "jawOpen": 1.1978999126311784e-33,
+    "mouthPucker": 0,
+    "mouthFunnel": 0
+   },
+   "open": 1.497374890788973e-33,
+   "widthFactor": 1.0106323380875075
+  }
+ },
+ {
+  "pose": "mouth-open",
+  "actor": {
+   "head": {
+    "yaw": 0,
+    "pitch": 0,
+    "roll": 0
+   },
+   "face": {
+    "jawOpen": 1
+   }
+  },
+  "foundShare": 1,
+  "tracked": {
+   "eyeBlinkLeft": 0.09164077788591385,
+   "eyeBlinkRight": 0.06574027389287948,
+   "jawOpen": 0.3210721731185913,
+   "mouthSmileLeft": 0.09456148445606231,
+   "mouthSmileRight": 0.10098197758197784,
+   "mouthPucker": 0.0006342460867017508,
+   "mouthFunnel": 0.007518370728939771,
+   "mouthClose": 0.005676650255918503
+  },
+  "rawHead": {
+   "yaw": 0.003799070735292968,
+   "pitch": 0.06906752138205874,
+   "roll": 0.0001789438063874356
+  },
+  "same": {
+   "found": true,
+   "strength": 1,
+   "head": {
+    "yaw": 0.01015388876746454,
+    "pitch": 0.013388519274870529,
+    "roll": -0.0018308131089273447
+   },
+   "face": {
+    "eyeBlinkLeft": 7.09329555204123e-27,
+    "eyeBlinkRight": 9.010487933980989e-34,
+    "mouthSmileLeft": 0.11876014555624054,
+    "mouthSmileRight": 0.1312884609170093,
+    "mouthStretchLeft": 8.023478461208022e-8,
+    "mouthStretchRight": 0.0005444455540495861,
+    "jawOpen": 0.4972553397920098,
+    "mouthPucker": 0,
+    "mouthFunnel": 0
+   },
+   "open": 0.6215691747400123,
+   "widthFactor": 1.0225043745825926
+  },
+  "mirrored": {
+   "found": true,
+   "strength": 1,
+   "head": {
+    "yaw": -0.01015388876746454,
+    "pitch": 0.013388519274870529,
+    "roll": 0.0018308131089273447
+   },
+   "face": {
+    "eyeBlinkRight": 7.09329555204123e-27,
+    "eyeBlinkLeft": 9.010487933980989e-34,
+    "mouthSmileRight": 0.11876014555624054,
+    "mouthSmileLeft": 0.1312884609170093,
+    "mouthStretchRight": 8.023478461208022e-8,
+    "mouthStretchLeft": 0.0005444455540495861,
+    "jawOpen": 0.4972553397920098,
+    "mouthPucker": 0,
+    "mouthFunnel": 0
+   },
+   "open": 0.6215691747400123,
+   "widthFactor": 1.0225043745825926
+  }
+ },
+ {
+  "pose": "kiss",
+  "actor": {
+   "head": {
+    "yaw": 0,
+    "pitch": 0,
+    "roll": 0
+   },
+   "face": {
+    "mouthPucker": 1,
+    "mouthFunnel": 0.6
+   }
+  },
+  "foundShare": 1,
+  "tracked": {
+   "eyeBlinkLeft": 0.12176608592271805,
+   "eyeBlinkRight": 0.07499105930328369,
+   "jawOpen": 0.005176731571555138,
+   "mouthSmileLeft": 0.00004437959869392216,
+   "mouthSmileRight": 0.000023145650266087615,
+   "mouthPucker": 0.0915788695216179,
+   "mouthFunnel": 0.000645699945744127,
+   "mouthClose": 0.0008949575596489013
+  },
+  "rawHead": {
+   "yaw": -0.0005109596284074607,
+   "pitch": 0.04230583204092776,
+   "roll": 0.004629940329481345
+  },
+  "same": {
+   "found": true,
+   "strength": 1,
+   "head": {
+    "yaw": 0.005993125175814478,
+    "pitch": -0.013241700894502079,
+    "roll": 0.0025076458349990094
+   },
+   "face": {
+    "eyeBlinkLeft": 4.625592282206793e-35,
+    "eyeBlinkRight": 5.875810055093348e-42,
+    "mouthSmileLeft": 2.3356625020899865e-7,
+    "mouthSmileRight": 2.394715645634977e-7,
+    "mouthStretchLeft": 3.998273975698758e-13,
+    "mouthStretchRight": 2.698126059336696e-9,
+    "jawOpen": 1.3387653381998547e-7,
+    "mouthPucker": 0,
+    "mouthFunnel": 0
+   },
+   "open": 1.6734566727498184e-7,
+   "widthFactor": 1.0000000425734032
+  },
+  "mirrored": {
+   "found": true,
+   "strength": 1,
+   "head": {
+    "yaw": -0.005993125175814478,
+    "pitch": -0.013241700894502079,
+    "roll": -0.0025076458349990094
+   },
+   "face": {
+    "eyeBlinkRight": 4.625592282206793e-35,
+    "eyeBlinkLeft": 5.875810055093348e-42,
+    "mouthSmileRight": 2.3356625020899865e-7,
+    "mouthSmileLeft": 2.394715645634977e-7,
+    "mouthStretchRight": 3.998273975698758e-13,
+    "mouthStretchLeft": 2.698126059336696e-9,
+    "jawOpen": 1.3387653381998547e-7,
+    "mouthPucker": 0,
+    "mouthFunnel": 0
+   },
+   "open": 1.6734566727498184e-7,
+   "widthFactor": 1.0000000425734032
+  }
+ },
+ {
+  "pose": "rest-again",
+  "actor": {
+   "head": {
+    "yaw": 0,
+    "pitch": 0,
+    "roll": 0
+   },
+   "face": {}
+  },
+  "foundShare": 1,
+  "tracked": {
+   "eyeBlinkLeft": 0.11983853280544281,
+   "eyeBlinkRight": 0.07901651114225387,
+   "jawOpen": 0.003263995610177517,
+   "mouthSmileLeft": 0.002496267156675458,
+   "mouthSmileRight": 0.0020343031734228133,
+   "mouthPucker": 0.0012073523364961147,
+   "mouthFunnel": 0.00009791629418032244,
+   "mouthClose": 0.0007096805959008635
+  },
+  "rawHead": {
+   "yaw": -0.0033221382329291908,
+   "pitch": 0.06145735999665911,
+   "roll": 0.0011895753124671867
+  },
+  "same": {
+   "found": true,
+   "strength": 1,
+   "head": {
+    "yaw": 0.003012908281035573,
+    "pitch": 0.005848268416285096,
+    "roll": -0.0009398286952238458
+   },
+   "face": {
+    "eyeBlinkLeft": 3.0163851596019563e-43,
+    "eyeBlinkRight": 3.831662023053881e-50,
+    "mouthSmileLeft": 1.1570894079922479e-12,
+    "mouthSmileRight": 1.1856529429914198e-12,
+    "mouthStretchLeft": 0.0011426254045891237,
+    "mouthStretchRight": 0.0011512486949819395,
+    "jawOpen": 6.53247882224804e-13,
+    "mouthPucker": 0,
+    "mouthFunnel": 0
+   },
+   "open": 8.165598527810051e-13,
+   "widthFactor": 1.0002064486689615
+  },
+  "mirrored": {
+   "found": true,
+   "strength": 1,
+   "head": {
+    "yaw": -0.003012908281035573,
+    "pitch": 0.005848268416285096,
+    "roll": 0.0009398286952238458
+   },
+   "face": {
+    "eyeBlinkRight": 3.0163851596019563e-43,
+    "eyeBlinkLeft": 3.831662023053881e-50,
+    "mouthSmileRight": 1.1570894079922479e-12,
+    "mouthSmileLeft": 1.1856529429914198e-12,
+    "mouthStretchRight": 0.0011426254045891237,
+    "mouthStretchLeft": 0.0011512486949819395,
+    "jawOpen": 6.53247882224804e-13,
+    "mouthPucker": 0,
+    "mouthFunnel": 0
+   },
+   "open": 8.165598527810051e-13,
+   "widthFactor": 1.0002064486689615
+  }
+ }
+]
