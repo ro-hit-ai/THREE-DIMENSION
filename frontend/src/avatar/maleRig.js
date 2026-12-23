@@ -746,7 +746,7 @@ export function buildMaleRig({ model, textures, faceModel = null }, { renderer =
       const m = procedural(style);
       m.group.visible = true;
       layHair(m);
-      if (m.fuzz) { m.fuzz.visible = true; m.fuzz.material.color.copy(target).multiplyScalar(style === 'photo' ? 2 : 1.4); }
+      if (m.fuzz) { m.fuzz.visible = true; m.fuzz.material.color.copy(target).multiplyScalar(style === 'photo' ? 2 * hairTint(style) : 1.4); }
       m.strands.color.copy(target).multiplyScalar(hairTint(style));
       m.scalp.color.copy(target).multiplyScalar(scalpDarkness(style) * hairTint(style));
       m.group.matrix.copy(toBone).multiply(new THREE.Matrix4().makeScale(widthScale, 1, 1));

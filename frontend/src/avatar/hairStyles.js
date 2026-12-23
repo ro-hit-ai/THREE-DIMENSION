@@ -154,7 +154,7 @@ export function planPhotoHair(m) {
       fuzz: { top, sides: Math.min(sides, 0.6 * top), front: 0, recede: 0, sideRise, soft, comb: [0, -0.15, 0.5], full: 0.8 } };
   }
   const back = line[3] - line[0] > -0.2, fringe = line[0] < 0.85; // corners as high as the middle: combed back; hair low on the forehead: combed forward
-  const fuzz = { top: back && !fringe ? 0.0015 : 0.0065, sides: back && !fringe ? 0.0015 : sides, front: 0, recede: 0, sideRise: sideRise - 0.016, soft: Math.max(soft, 0.011), comb: fringe ? [0, 0.1, 0.4] : back ? [0, -0.1, -0.9] : [0, 0.2, -0.8] };
+  const fuzz = { behind: back && !fringe ? 0.005 : 0, top: back && !fringe ? 0.0015 : 0.0065, sides: back && !fringe ? 0.0015 : sides, front: 0, recede: 0, sideRise: sideRise - 0.016, soft: Math.max(soft, 0.011), comb: fringe ? [0, 0.1, 0.4] : back ? [0, -0.1, -0.9] : [0, 0.2, -0.8] };
   // (the short hair under the strands goes 1.6 cm further down at the sides, thinning out: a taper, not a bare step above the ear)
   const loose = Math.min(1, thick / 0.017); // 1: hair that stands 1.7 cm off the corners of the head
   // Thickness in metres all round the outline that puts the edge of the hair where the photo has it (standFor); beside the forehead, the measured width there.
@@ -185,7 +185,7 @@ export function planPhotoHair(m) {
   const sideAt = (d) => sides + (full - sides) * smooth(Math.max(-0.12, Math.min(0.1, lowest - 0.15)), 0.22, d[1]), beside = (d) => { const s = sideAt(d); return s + (around(d[0], d[1]) - s) * smooth(0.3, 0.5, d[1]); };
   // full hair lies in locks: neighbours lean the same way, the next lock another
   const tuft = (d) => Math.sin(10 * d[0] + 4 * Math.sin(5 * d[2])) * Math.cos(9 * d[2] - 6 * d[0]);
-  return { ...base, fuzz, tint: 1, strands: 16000, segments: 11, width: 0.0015, fade: 0.002, crown: -0.9, sideRise: Math.min(0.026, sideRise + 0.01), wave: (0.2 + 0.75 * loose) * (1 - 0.5 * up), tuft, long,
+  return { ...base, fuzz, tint: 0.55, strands: 16000, segments: 11, width: 0.0015, fade: 0.002, crown: -0.9, sideRise: Math.min(0.026, sideRise + 0.01), wave: (0.2 + 0.75 * loose) * (1 - 0.5 * up), tuft, long,
     nape: long ? 0.062 : 0.03, sideburn, sideSoft: 2, locks: 440,
     rise: (d) => 0.85 * Math.min(1, 1.5 * up) * rooted(d), vary: lim((num(m?.contrast, 3) - 3) / 5.5, 0, 0.8),
     // how far the hair stands off the head in a direction: as measured all round the outline and beside the forehead, less at the back (no front photo shows it), and with a lift where it leaves the forehead
@@ -287,15 +287,17 @@ function lyingStrand(style, d, rand, locks) {
   for (const l of locks) { const k = l.d[0] * d[0] + l.d[1] * d[1] + l.d[2] * d[2]; if (k > near) { near = k; lock = l; } }
   const root = cfg.rise?.(d) ?? 0, height = Math.sqrt(rand()), reach = 0.72 + 0.28 * rand(), stray = rand() < 0.06 ? 1 : 0, shift = [0, 1, 2].map((k) => d[k] - lock.d[k]), loose = [0, 1, 2].map(() => (rand() - 0.5) * (0.03 + 0.12 * stray));
   const temple = smooth(0.55, 0.85, Math.abs(d[0])) * smooth(-0.35, 0.05, d[2]) * (1 - smooth(0.35, 0.75, d[1]));
-  const tone = 1 + (0.25 + 0.9 * (cfg.vary ?? 0)) * (lock.tone ** 1.5 - 0.35), silver = Math.min(1, (cfg.silver ?? 0) * (0.1 + 1.2 * temple) * (0.5 + rand()));
+  const tone = 1 + (0.25 + 1.3 * (cfg.vary ?? 0)) * (lock.tone ** 1.5 - 0.35), silver = Math.min(1, (cfg.silver ?? 0) * (0.1 + 1.2 * temple) * (0.5 + rand()));
+  // swept-up hair parts into a few broad waves above the forehead: each stands up with its light side and falls off into its own shade
+  const wave = root * Math.sin(17 * lock.d[0] + 6 * lock.d[1] + 1.4 * Math.sin(7 * lock.d[0] + 1)), bold = 1 + 0.75 * (cfg.vary ?? 0) * wave;
   const pts = [], bright = [];
   for (let i = 0; i <= n; i++) {
     const s = i / n, g = along(lock.path, s * reach), together = 1 - 0.7 * smooth(0.1, 1, s) * (1 - stray);
     const u = norm([0, 1, 2].map((k) => g[k] + shift[k] * (k === 1 && shift[1] < 0 ? together * (1 - s) : together) + (k === 1 ? Math.abs(loose[1]) : loose[k]) * s)); // the lock ends above the collar: no strand further down than it
     const up = norm([u[0] / r[0], u[1] / r[1], u[2] / r[2]]), rise = cfg.rise?.(u) ?? 0, away = rise ? norm([up[0] * (1 - 0.5 * rise), up[1] * (1 - rise) + rise, up[2] * (1 - rise)]) : up;
     const crest = Math.sin(7 * s + lock.phase) * cfg.wave, skin = skinAlong(u); // the wave: a lock rises and falls along its length
-    const stand = 0.0022 + cfg.stand(u) * height * (0.85 + 0.32 * lock.high) * smooth(-0.15, 0.4, s) * (1 + 0.16 * crest) * (1 - 0.35 * smooth(0.6, 1, s));
-    bright.push((1 + 0.3 * crest * s) * tone);
+    const stand = 0.0022 + cfg.stand(u) * height * (0.85 + 0.32 * lock.high) * smooth(-0.15, 0.4, s) * (1 + 0.16 * crest) * (1 + 0.3 * wave * smooth(0, 0.3, s)) * (1 - 0.35 * smooth(0.6, 1, s));
+    bright.push((1 + (0.3 + 0.5 * root) * crest * s) * tone * bold);
     pts.push([0, 1, 2].map((k) => c[k] + u[k] * r[k] * skin + away[k] * stand)); // combed-up hair stands up from the hairline, not out over the forehead
   }
   return { pts, height, bright, root, silver };
