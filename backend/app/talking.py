@@ -27,9 +27,9 @@ from typing import Callable, Protocol
 
 log = logging.getLogger("avatar-studio")
 
-# Stages the worker reports, in order, with their share of the time it takes (measured shares are not known yet: these are estimates,
-# rendering the frames is by far the largest part). "sharpen" only happens when the face enhancer is on.
-STAGES = {"start": 1, "load": 4, "face": 3, "motion": 4, "render": 60, "paste": 10, "sharpen": 25, "encode": 3}
+# Stages the worker reports, in order, with their share of the time it takes, measured on a 4-core CPU (2026-12-22, 7 s of speech:
+# drawing the frames about 520 s, the face enhancer about 290 s, everything else under a minute). "sharpen" only with the face enhancer.
+STAGES = {"start": 1, "load": 2, "face": 1, "motion": 1, "render": 50, "paste": 3, "sharpen": 28, "encode": 1}
 STAGE_TEXT = {"start": "starting", "load": "loading the model", "face": "finding the face", "motion": "working out the movement",
               "render": "drawing the frames", "paste": "putting the face back into the photo", "sharpen": "sharpening the face",
               "encode": "writing the video"}
@@ -64,10 +64,15 @@ class RenderTask:
     seconds: float = 0.0  # length of the speech
     size: int = 256  # SadTalker's face size: 256 or 512
     device: str = "auto"  # auto (NVIDIA when there is one), cpu or cuda
+    speed: str = "normal"  # normal (every frame drawn) or quick (every second frame drawn, the ones between blended: about half the time)
+    threads: int = 0  # CPU threads for the model; 0 = PyTorch's own choice (one per physical core)
+    batch_size: int = 0  # frames drawn together; 0 = the worker's choice (1 on the CPU, 8 on an NVIDIA card)
+    openvino: str = "auto"  # auto (Intel's OpenVINO for the heaviest parts on the CPU, when it is installed), off, or gpu (Intel graphics, not tested)
 
     def to_worker(self, sadtalker_dir: Path) -> dict:
         return {"sadtalker_dir": str(sadtalker_dir), "photo": str(self.photo), "audio": str(self.audio), "out": str(self.out),
-                "work_dir": str(self.work), "sharpen": self.sharpen, "size": self.size, "device": self.device,
+                "work_dir": str(self.work), "sharpen": self.sharpen, "size": self.size, "device": self.device, "speed": self.speed,
+                "threads": self.threads, "batch_size": self.batch_size, "openvino": self.openvino, "fast": True,
                 "preprocess": "full", "still": True, "pose_style": 0, "expression_scale": 1.0}
 
 
@@ -183,7 +188,7 @@ class SadTalkerEngine:
             raise TalkingFailed(str(outcome.get("reason") or "the model failed"))
         if not task.out.is_file():
             raise TalkingFailed("the model finished but wrote no video")
-        return {k: outcome[k] for k in ("device", "seconds") if k in outcome}
+        return {k: outcome[k] for k in ("device", "seconds", "speed", "timings", "note") if k in outcome}
 
 
 def parse_event(line: bytes | str) -> dict | None:
@@ -240,7 +245,7 @@ class Job:
     def to_dict(self) -> dict:
         d = {"id": self.id, "avatar_id": self.avatar_id, "state": self.state, "stage": self.stage, "stage_text": STAGE_TEXT.get(self.stage, self.stage),
              "done": self.done, "total": self.total, "percent": self.percent, "error": self.error, "sharpen": self.task.sharpen,
-             "speech_seconds": round(self.task.seconds, 2), "elapsed": round((self.finished or time.time()) - self.created, 1)}
+             "speed": self.task.speed, "speech_seconds": round(self.task.seconds, 2), "elapsed": round((self.finished or time.time()) - self.created, 1)}
         if self.state == "done":
             d["video_url"] = f"/api/talking/jobs/{self.id}/video"
         return d
