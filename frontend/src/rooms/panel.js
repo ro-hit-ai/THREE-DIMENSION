@@ -5,6 +5,7 @@ import './rooms.css';
 import { createMeet } from './meet.js';
 import { createRemoteStage } from './remote.js';
 import { createRoomVoice } from './voice.js';
+import { recordRoomVoices } from './record.js';
 import { normalizeCode, roomServerUrl, showCode, validCode } from './protocol.js';
 
 const KEEP = { server: 'roomServer', stun: 'roomStun', photo: 'roomSharePhoto' };
@@ -156,6 +157,8 @@ export function initRooms({ stage, speech, getAvatar, describe, reducedMotion = 
     }
   });
   panel.querySelector('#rooms-chat').addEventListener('submit', (e) => { e.preventDefault(); if (meet?.chat(chatIn.value)) chatIn.value = ''; });
+
+  recordRoomVoices(voice); // the others' voices go into a video being recorded (record/hooks.js)
 
   // the Speak button: its sound goes on the voice line, its words to the other page
   const before = speech.onPlay;

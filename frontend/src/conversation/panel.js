@@ -2,13 +2,14 @@
 // woman (Character > Female) stand together and say the lines in turn (player.js), each in their own voice, looking at each other (scene.js).
 import { createSpeech, deleteSpeech, getVoices } from '../api.js';
 import { audioElementClock } from '../speech/sync.js';
+import { recordAudio } from '../record/hooks.js';
 import { createConversation } from './player.js';
 import { createPairScene } from './scene.js';
 import { parseScript, SAMPLE_SCRIPT } from './script.js';
 import { defaultVoices } from './voices.js';
 
-/** An audio element for one line, shaped as player.js wants it. */
-function openAudio(track, delay) {
+/** An audio element for one line, shaped as player.js wants it. Its voice goes into a video being recorded (record/hooks.js). */
+export function openAudio(track, delay) {
   const audio = new Audio(track.audio_url);
   audio.preload = 'auto';
   let finish;
@@ -19,7 +20,7 @@ function openAudio(track, delay) {
   });
   return {
     clock: audioElementClock(audio, delay),
-    play: () => audio.play().then(() => heard),
+    play: () => { recordAudio(audio, { delay, label: 'conversation' }); return audio.play().then(() => heard); },
     stop() { finish(); audio.pause(); audio.removeAttribute('src'); audio.load(); },
   };
 }
