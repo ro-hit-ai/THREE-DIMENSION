@@ -4,7 +4,7 @@
 // The round Record button on the stage records live whatever is on it (a mood, the conversation, a live room call), with every sound that
 // the page reports through hooks.js; it is there while the dock is hidden too.
 import './record.css';
-import { recordAudio, setControl, setSink } from './hooks.js';
+import { recordAudio, setControl, setLastRecording, setSink } from './hooks.js';
 import { FORMATS, FPS, MAX_SECONDS, canRecord, clockText, fileName, sizeText, startRecording } from './recorder.js';
 import { Cancelled as TalkingCancelled, progressText, runTalkingJob, talkingChoice } from './talking.js';
 import { createTalkingJob, deleteTalkingJob, fetchBlob, getTalkingJob, getTalkingStatus } from '../api.js';
@@ -99,6 +99,7 @@ export function initRecordPanel({ stage, speech, advance, getAvatarId = () => nu
     video.src = result.url;
     info.textContent = `${clockText(r.seconds)}, ${sizeText(r.blob.size)}${hidden ? '. The picture stands still where the tab was in the background.' : r.missed > 0.1 * r.seconds * 30 ? '. This computer could not keep up, so the picture may stutter; try a smaller size.' : ''}${r.leftOut ? `. ${r.leftOut === 1 ? 'One sound' : `${r.leftOut} sounds`} could not be put in.` : ''}`;
     share.offer(result.blob, result.name);
+    setLastRecording(r);
     box.hidden = false;
     say('');
     save.focus();

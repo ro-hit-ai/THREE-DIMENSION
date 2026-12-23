@@ -70,6 +70,7 @@ await page.evaluate(async () => {
 });
 await page.screenshot({ path: `${out}/recording.png` });
 await page.waitForTimeout(1800);
+const beforeNow = await page.evaluate(() => { const t = window.recordCheck; t.stopped = performance.now(); return { paused: t.before.paused, time: t.before.currentTime }; });
 await page.click('#stage-record');
 await page.waitForFunction(() => !document.getElementById('record-result').hidden || document.getElementById('record-status').dataset.kind === 'error', null, { timeout: 60000 });
 const status = await page.evaluate(() => document.getElementById('record-status').textContent);
@@ -113,13 +114,13 @@ const r = await page.evaluate(async () => {
   };
   let peak = 0; for (const v of s) peak = Math.max(peak, Math.abs(v));
   return { head, codec, width: video.videoWidth, height: video.videoHeight, duration: video.duration, soundSeconds: sound.duration, spread: hi - lo, peak,
-    tones: { before: span(1300), file: span(440), stream: span(880) }, gap: (t.times.stream - t.times.file) / 1000, mb: bytes.byteLength / 1e6,
-    share: !!document.getElementById('record-share'), playing: t.hooks.playingNow().map((x) => x.label) };
+    tones: { before: span(1700), file: span(500), stream: span(1000) }, pressedFor: (t.stopped - t.pressed) / 1000, gap: (t.times.stream - t.times.file) / 1000, mb: bytes.byteLength / 1e6,
+    share: !!document.getElementById('record-share'), placed: t.hooks.lastRecording()?.placed, playing: t.hooks.playingNow().map((x) => x.label) };
 });
 console.log(JSON.stringify(r, null, 1));
 check('it is an MP4 file', r.head.startsWith('ftyp'), `${r.head}, sound ${r.codec}`);
 check('1280 x 720 pictures', r.width === 1280 && r.height === 720, `${r.width} x ${r.height}`);
-check('about as long as the recording', r.duration > 3.6 && r.duration < 6, `${r.duration.toFixed(2)} s`);
+check('about as long as the recording', Math.abs(r.duration - r.pressedFor) < 0.6, `${r.duration.toFixed(2)} s in the file, ${r.pressedFor.toFixed(2)} s between the presses`);
 check('a picture from the middle shows the stage (not one colour)', r.spread > 20, `brightness ${r.spread.toFixed(0)} apart`);
 check('the sound that was already playing is in from the start', r.tones.before.first !== null && r.tones.before.first < 0.1 && r.tones.before.last > r.duration - 0.3, JSON.stringify(r.tones.before));
 check('the sound file started during the recording is in, for about its length', r.tones.file.first !== null && Math.abs(r.tones.file.last - r.tones.file.first - 0.5) < 0.08, JSON.stringify(r.tones.file));
@@ -131,5 +132,6 @@ check('a Share button is made (shown only where the browser can share files)', r
 check('the page asked nothing of any computer but this one', outside.length === 0, outside.slice(0, 3).join(' '));
 check('no errors on the page', !log.some((l) => l.startsWith('pageerror')), log.filter((l) => l.startsWith('pageerror')).join(' | '));
 
-log.unshift(JSON.stringify(r, null, 1));
+log.unshift(JSON.stringify({ ...r, beforeNow }, null, 1));
+console.log('first sound just before Stop:', JSON.stringify(beforeNow));
 await finish();

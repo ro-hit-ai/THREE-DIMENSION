@@ -6,7 +6,7 @@
 
 const playing = new Map(); // what is playing now: target -> { kind: 'audio' | 'stream', target, delay, label }
 const listeners = new Set();
-let sink = null, control = null;
+let sink = null, control = null, last = null;
 
 const isStream = (x) => !!x && typeof x.getAudioTracks === 'function';
 /** An audio or video element that plays a live stream (a call's voice), not a file. */
@@ -81,7 +81,10 @@ export function setSink(next) {
 }
 /** { start({seconds}), stop() } from the record panel. */
 export function setControl(next) { control = next ?? null; }
+/** The last finished recording: { seconds, placed: [{ kind, start, seconds }] } (where each sound went; for checks). */
+export const lastRecording = () => last;
+export function setLastRecording(r) { last = r ? { seconds: r.seconds, placed: r.placed ?? [] } : null; }
 /** What is playing now (for checks). */
 export const playingNow = () => [...playing.values()];
 /** Back to nothing (tests). */
-export function resetHooks() { playing.clear(); listeners.clear(); sink = null; control = null; }
+export function resetHooks() { playing.clear(); listeners.clear(); sink = null; control = null; last = null; }
