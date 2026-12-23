@@ -7,6 +7,7 @@
 // the face from a photo (femaleFace.js), long hair and a bob (hairStyles.js) and Dress up (outfit.js, cloth.js). Built hair and clothes are made
 // in the man's measures and hung on her bones as his (womanFit.js). A mask (tools/make-female-mask.py) says where skin and hair are.
 import * as THREE from 'three';
+import { applyMirror } from './faceMorphs.js';
 import { createEyeTurner } from './eyeBones.js';
 import { lidFollow } from './eyes.js';
 import { createFemaleFace, loadFaceMap } from './femaleFace.js';
@@ -254,6 +255,7 @@ export function buildFemaleRig({ model, textures, faceModel = null, faceMap = nu
     eyes.shut.value = THREE.MathUtils.smoothstep(w.eyeBlinkLeft, 0.1, 0.5);
     eyes.blink.value = w.eyeBlinkLeft;
     w.eyeBlinkLeft = Math.min(1, w.eyeBlinkLeft + lowered); w.eyeBlinkRight = Math.min(1, w.eyeBlinkRight + lowered);
+    applyMirror(w, e.mirror, JAW, { drawn }); // mirror mode: the webcam's lids, smile and mouth (a smile stays on a photo face: the picture moves with the lips)
     for (const m of shapes) for (const n in w) if (n in m.morphTargetDictionary) m.morphTargetInfluences[m.morphTargetDictionary[n]] = w[n];
     look(e.gaze ?? [0, 0]);
   }

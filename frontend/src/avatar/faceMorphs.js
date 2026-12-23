@@ -37,3 +37,21 @@ export function createMorphDriver(model) {
     },
   };
 }
+
+// a mouth opened wide in front of the webcam: further than speech goes, short of a yawn
+const MIRROR_JAW = 1.5;
+/**
+ * Mirror mode (mirror.js, avatar/index.js setMirror): the webcam's face over the weights from morphWeights, each eye and each corner of the mouth
+ * on its own. mirror = { weights: { morphName: 0..1 }, k: 0..1 how far it has taken over }; drawn: the mouth is drawn on the photo, so only the
+ * lids and the smile move the geometry (the picture moves with the lips; the opening itself is drawn). Changes w in place and returns it.
+ */
+export function applyMirror(w, mirror, jawMax = JAW_MAX, { drawn = false } = {}) {
+  if (!mirror?.weights) return w;
+  const f = mirror.weights, k = clamp01(mirror.k ?? 1), mix = (name, v) => { if (v !== undefined) w[name] = (w[name] ?? 0) + (clamp01(v) - (w[name] ?? 0)) * k; };
+  for (const name of ['eyeBlinkLeft', 'eyeBlinkRight', 'mouthSmileLeft', 'mouthSmileRight']) mix(name, f[name]);
+  if (drawn) return w;
+  for (const name of ['mouthStretchLeft', 'mouthStretchRight']) mix(name, f[name] === undefined ? undefined : 0.6 * f[name]);
+  for (const name of ['mouthPucker', 'mouthFunnel']) mix(name, f[name]);
+  if (f.jawOpen !== undefined) w.jawOpen += (clamp01(f.jawOpen) * jawMax * MIRROR_JAW - w.jawOpen) * k;
+  return w;
+}

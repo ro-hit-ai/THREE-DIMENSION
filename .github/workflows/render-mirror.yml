@@ -1,0 +1,62 @@
+# Checks mirror mode in headless Chrome (software WebGL): a rendered face is read by the real face tracker and copied by the Male and the
+# Character > Female avatars, and the app's "Mirror me" runs on Chrome's fake camera (tools/render-mirror.mjs). No real face, no real camera.
+# Also builds the app, so the tracker's files are known to be bundled. The pictures go on the branch render-shots-mirror (replaced each run).
+name: Mirror mode check
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [mirror-mode]
+    paths: ['frontend/**', '.github/workflows/render-mirror.yml']
+
+permissions:
+  contents: write # only to replace the render-shots-mirror branch
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm test
+      - name: Build the app (the tracker's program and model must be in it)
+        run: |
+          npx vite build
+          ls -la dist/assets | grep -i "vision_wasm_internal" && ls -la dist/models/face-tracker/face_landmarker.task
+      - name: Install Playwright (outside the project's dependencies)
+        run: |
+          npm install --no-save --no-package-lock playwright@1.49.1
+          npx playwright install --with-deps chromium
+      - name: Start the test page server
+        run: |
+          npx vite --config vite.meshtest.config.js --port 5190 --strictPort > vite.log 2>&1 &
+          for i in $(seq 60); do curl -sf -o /dev/null http://localhost:5190/mirror-test.html && break; sleep 1; done
+      - name: Check mirror mode
+        run: node tools/render-mirror.mjs http://localhost:5190 mirror-shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mirror-shots
+          path: |
+            frontend/mirror-shots
+            frontend/vite.log
+          retention-days: 14
+      - name: Put the pictures on the render-shots-mirror branch
+        if: always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          cd mirror-shots || exit 0
+          rm -f fake-webcam.y4m
+          git init -q -b render-shots-mirror
+          echo "Mirror mode check of ${GITHUB_SHA} (${GITHUB_REF_NAME}), made by .github/workflows/render-mirror.yml. Rendered faces only." > README.md
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Mirror mode check of ${GITHUB_SHA}"
+          git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" render-shots-mirror

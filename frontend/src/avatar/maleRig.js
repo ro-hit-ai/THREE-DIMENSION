@@ -18,6 +18,7 @@ import { refineEyesIn } from './findEyes.js';
 import { createEyeTurner } from './eyeBones.js';
 import { EYE_GLSL, IRIS_RADIUS, eyeballRadius, irisLift, lidFollow } from './eyes.js';
 import * as THREE from 'three';
+import { applyMirror } from './faceMorphs.js';
 import { colorGains, hexToRgb } from './faceCanvas.js';
 import { AVERAGE_OUTLINE, fitOutline, withFaceEdge, measureHardLight, measureSideLight, measureOutline, modelHalfWidth } from './faceOutline.js';
 import { morphWeights } from './faceMorphs.js';
@@ -1095,6 +1096,7 @@ export function buildMaleRig({ model, textures, faceModel = null }, { renderer =
     faceBones?.set(expressionOffsets(e.face, { blink: e.blink })); // the mood's face (brows, lids, cheeks, mouth corners)
     const lowered = lidFollow(e.gaze?.[1] ?? 0) + squintLid(e.face, e.blink); // the upper lids follow the eyes down (the shape only: the plain closed lids stay away), and narrow in a squint
     w.eyeBlinkLeft = Math.min(1, w.eyeBlinkLeft + lowered); w.eyeBlinkRight = Math.min(1, w.eyeBlinkRight + lowered);
+    applyMirror(w, e.mirror, JAW, { drawn }); // mirror mode: the webcam's lids, smile and mouth (a smile stays on a photo face: the picture moves with the lips)
     for (const m of shapes) for (const n in w) if (n in m.morphTargetDictionary) m.morphTargetInfluences[m.morphTargetDictionary[n]] = w[n];
     look(e.gaze ?? [0, 0]);
   }
