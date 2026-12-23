@@ -85,7 +85,7 @@ export function initSpeechPanel(root, { getAvatar, getAvatarId }) {
       say(r.body?.error?.message ?? 'Could not make the speech.', 'error');
       return null;
     }
-    return r.body;
+    return { ...r.body, said: value };
   }
 
   async function start() {
@@ -102,7 +102,7 @@ export function initSpeechPanel(root, { getAvatar, getAvatarId }) {
     audio.addEventListener('error', () => { say('The audio could not be played.', 'error'); finish(c); });
     stop.disabled = false;
     try {
-      api.onPlay?.(audio, delayMs / 1000);
+      api.onPlay?.(audio, delayMs / 1000, { text: made.said });
       await audio.play();
       getAvatar().setSpeaking?.(true);
       say('Speaking...');
@@ -118,7 +118,7 @@ export function initSpeechPanel(root, { getAvatar, getAvatarId }) {
   stop.disabled = true;
 
   const api = {
-    onPlay: null, // (audio element, how long the lips are held back in seconds): called when a speech begins to play
+    onPlay: null, // (audio element, how long the lips are held back in seconds, { text }): called when a speech begins to play
     /** Call every frame BEFORE avatar.update. */
     tick(dt) {
       if (!current) return;

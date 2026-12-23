@@ -1,3 +1,6 @@
+import logging
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -5,11 +8,29 @@ from fastapi.responses import JSONResponse
 from .avatars import router as avatars_router
 from .config import API_SCHEMA, get_settings
 from .heads import router as heads_router
+from .rooms import start_room_server
 from .speech import router as speech_router
 from .talking_api import router as talking_router
 
 settings = get_settings()
-app = FastAPI(title=settings.app_name, version=settings.version)
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    """The room server (rooms.py) runs next to the API, on its own port, for as long as the backend does."""
+    rooms = None
+    if settings.rooms_port:
+        try:
+            rooms = await start_room_server(settings.rooms_host, settings.rooms_port)
+        except OSError as e:  # the port is taken (another backend running?): the rest of the app still works
+            logging.getLogger("avatar.rooms").warning("Live rooms are off: port %s could not be opened (%s)", settings.rooms_port, e)
+    yield
+    if rooms:
+        rooms.close()
+        await rooms.wait_closed()
+
+
+app = FastAPI(title=settings.app_name, version=settings.version, lifespan=lifespan)
 app.include_router(avatars_router)
 app.include_router(speech_router)
 app.include_router(talking_router)

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Live rooms test</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; font: 14px/1.45 system-ui, sans-serif; color: #1c2430; background: #e9eef5; }
+  #stage { position: fixed; inset: 0; } #stage canvas { display: block; }
+  #panel { position: fixed; left: 12px; top: 12px; z-index: 5; padding: 10px 14px; border-radius: 14px; background: #fff; }
+  #panel h1 { font-size: 16px; margin: 0 0 4px; }
+  #message { position: fixed; left: 12px; bottom: 12px; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="panel"><h1>Live rooms test</h1><p class="hint">Two of these pages, in two browsers, meet in a room (tools/render-rooms.mjs).</p></div>
+<p id="message" role="status">Loading the body...</p>
+<script type="module" src="/src/meshtest/rooms.js"></script>
+</body>
+</html>
