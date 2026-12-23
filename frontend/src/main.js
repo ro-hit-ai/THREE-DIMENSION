@@ -10,6 +10,7 @@ import { checkSchema } from './apiSchema.js';
 import { outlineStatus } from './avatar/headFit.js';
 import { shapeStatus } from './avatar/faceModel.js';
 import { initUploadPanel } from './upload.js';
+import { initChatPanel } from './chat/panel.js';
 import { initSpecEditor } from './specEditor.js';
 import { initSpeechPanel } from './speech/panel.js';
 import { initRecordPanel } from './record/panel.js';
@@ -380,3 +381,6 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 frame();
+
+// ---- AI chat: type or say something and the avatar answers out loud, with a mood (chat/, docs/AI_CHAT.md) ----
+initChatPanel(document.getElementById('chat-toggle'), { speech, getAvatar: () => avatar });

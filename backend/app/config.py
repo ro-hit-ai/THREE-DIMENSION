@@ -4,6 +4,7 @@ import sys
 from functools import lru_cache
 from pathlib import Path
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -74,6 +75,19 @@ class Settings(BaseSettings):
     warn_dark_exposure_gain: float = 2.0  # the eye whites are this much too dark (linear light): underexposed
     warn_backlight_ratio: float = 1.8  # the surroundings are this much brighter than the face: backlit
     warn_mouth_open: float = 0.12  # mouth opening / mouth width
+
+    # --- AI chat (docs/AI_CHAT.md): the avatar answers what you say. local = a model on this computer through Ollama (free, nothing leaves the
+    # computer); api = a hosted model through an OpenAI-compatible API with your own key (the conversation goes to that company; it may cost money); off ---
+    chat_backend: str = "local"
+    chat_local_url: str = "http://127.0.0.1:11434"  # Ollama's address
+    chat_local_model: str = "llama3.2"  # any model you pulled with `ollama pull NAME`
+    chat_api_url: str = ""  # for example https://api.openai.com/v1 (the part before /chat/completions)
+    chat_api_key: SecretStr = SecretStr("")  # only in the git-ignored .env, never in code; never logged or sent to the page
+    chat_api_model: str = ""
+    chat_name: str = ""  # what the avatar calls itself; empty: Max on the male body, Ava on the female one
+    chat_persona: str = ""  # a sentence or two about who the avatar is, added to the instructions
+    chat_timeout_s: float = 120.0  # a local model on a CPU can take a while, above all the first time
+    chat_max_tokens: int = 200  # length of an answer (a few spoken sentences)
 
 
 @lru_cache
