@@ -12,7 +12,7 @@ export const FORMATS = {
   square: { label: 'Square, 1080 x 1080', width: 1080, height: 1080 },
 };
 export const FPS = 30, MAX_SECONDS = 600; // it is kept in memory, so there is an end to it
-const RATE = 48000, SOUND_BITRATE = 160000, KEY_EVERY = 2; // seconds between complete pictures (for jumping in the video)
+const RATE = 48000, SOUND_BITRATE = 160000, OPUS_BITRATE = 128000, KEY_EVERY = 2; // seconds between complete pictures (for jumping in the video)
 const MAX_WAITING = 6; // pictures waiting for the encoder; more than this and it cannot keep up, so pictures are left out
 const CODECS = ['avc1.640028', 'avc1.4d0028', 'avc1.42e028'];
 
@@ -59,11 +59,24 @@ export function limit(data) {
   return data;
 }
 
+/** AAC where the browser has it (Chrome and Edge on Windows and Mac); else Opus (Chrome on Linux), which also goes in an MP4. */
+async function soundConfig() {
+  for (const c of [{ codec: 'mp4a.40.2', sampleRate: RATE, numberOfChannels: 1, bitrate: SOUND_BITRATE }, { codec: 'opus', sampleRate: RATE, numberOfChannels: 1, bitrate: OPUS_BITRATE }])
+    if ((await AudioEncoder.isConfigSupported(c).catch(() => null))?.supported) return c;
+  throw new Error('this browser cannot write AAC or Opus sound (use Chrome or Edge)');
+}
+
 async function encodeSound(pieces, seconds) {
-  const config = { codec: 'mp4a.40.2', sampleRate: RATE, numberOfChannels: 1, bitrate: SOUND_BITRATE };
-  if (!(await AudioEncoder.isConfigSupported(config).catch(() => null))?.supported) throw new Error('this browser cannot write AAC sound (use Chrome or Edge)');
-  const samples = []; let description = null, failed = null;
-  const enc = new AudioEncoder({ output: (c, meta) => { const data = new Uint8Array(c.byteLength); c.copyTo(data); samples.push({ data }); description ??= meta?.decoderConfig?.description; }, error: (e) => { failed = e; } });
+  const config = await soundConfig(), opus = config.codec === 'opus';
+  const samples = []; let description = null, failed = null, frame = 1024;
+  const enc = new AudioEncoder({
+    output: (c, meta) => {
+      const data = new Uint8Array(c.byteLength); c.copyTo(data); samples.push({ data });
+      description ??= meta?.decoderConfig?.description;
+      if (opus && samples.length === 1 && c.duration) frame = Math.round((c.duration * RATE) / 1e6);
+    },
+    error: (e) => { failed = e; },
+  });
   enc.configure(config);
   const total = Math.ceil(seconds * RATE);
   for (let at = 0; at < total && !failed; at += RATE) {
@@ -75,8 +88,14 @@ async function encodeSound(pieces, seconds) {
   if (!failed) await enc.flush();
   if (failed) throw failed;
   enc.close();
-  const bytes = description ? new Uint8Array(description.buffer ?? description, description.byteOffset ?? 0, description.byteLength) : new Uint8Array([0x11, 0x88]); // AAC-LC, 48 kHz, one channel
-  return { rate: RATE, channels: 1, config: bytes, bitrate: SOUND_BITRATE, samples, skip: 0 }; // Chrome's encoder already takes its own delay out (measured: one sample off)
+  const bytes = description ? new Uint8Array(description.buffer ?? description, description.byteOffset ?? 0, description.byteLength) : null;
+  if (opus) return { codec: 'opus', rate: RATE, channels: 1, bitrate: OPUS_BITRATE, samples, frame, skip: preSkip(bytes) };
+  return { rate: RATE, channels: 1, config: bytes ?? new Uint8Array([0x11, 0x88]), bitrate: SOUND_BITRATE, samples, skip: 0 }; // AAC-LC, 48 kHz, one channel; Chrome's encoder already takes its own delay out (measured: one sample off)
+}
+/** Opus's pre-skip from an OpusHead, if the encoder gave one; else libopus's usual 312 samples at 48 kHz. */
+export function preSkip(head) {
+  if (head?.length >= 12 && String.fromCharCode(...head.subarray(0, 8)) === 'OpusHead') return head[10] | (head[11] << 8);
+  return 312;
 }
 
 /**

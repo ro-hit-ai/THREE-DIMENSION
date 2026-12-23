@@ -14,7 +14,7 @@ fs.mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
 const page = await browser.newPage({ viewport: { width: 1320, height: 900 }, deviceScaleFactor: 1 });
 const log = [], outside = [];
-page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') { log.push(`${m.type()}: ${m.text()}`); console.log(`page ${m.type()}: ${m.text().slice(0, 300)}`); } });
+page.on('console', (m) => { if ((m.type() === 'error' || m.type() === 'warning') && !m.text().startsWith('Failed to load resource')) { log.push(`${m.type()}: ${m.text()}`); console.log(`page ${m.type()}: ${m.text().slice(0, 300)}`); } }); // no backend runs: its calls fail
 page.on('pageerror', (e) => { log.push(`pageerror: ${e.message}`); console.log(`pageerror: ${e.message}`); });
 page.on('request', (r) => { const u = new URL(r.url()); if (!['localhost', '127.0.0.1'].includes(u.hostname) && !['blob:', 'data:'].includes(u.protocol)) outside.push(r.url()); });
 
@@ -75,12 +75,21 @@ await page.waitForFunction(() => !document.getElementById('record-result').hidde
 const status = await page.evaluate(() => document.getElementById('record-status').textContent);
 check('a video was made', await page.evaluate(() => !document.getElementById('record-result').hidden), status);
 await page.screenshot({ path: `${out}/result.png` });
+const finish = async () => {
+  fs.writeFileSync(`${out}/checks.txt`, `${checks.map((c) => `${c.ok ? 'PASS' : 'FAIL'} ${c.name}${c.detail ? `: ${c.detail}` : ''}`).join('\n')}\n\nPage messages:\n${log.join('\n')}\n`);
+  await browser.close();
+  const failed = checks.filter((c) => !c.ok);
+  console.log(`${checks.length - failed.length} of ${checks.length} checks pass`);
+  process.exit(failed.length ? 1 : 0);
+};
+if (!checks.at(-1).ok) await finish();
 
 // read the file back: picture size and length, a picture from the middle, and when each tone starts and ends in its sound
 const r = await page.evaluate(async () => {
   const t = window.recordCheck, video = document.getElementById('record-video');
   const bytes = await (await fetch(video.src)).arrayBuffer();
-  const head = new TextDecoder().decode(new Uint8Array(bytes, 4, 8));
+  const head = new TextDecoder().decode(new Uint8Array(bytes, 4, 8)), all = new TextDecoder('latin1').decode(new Uint8Array(bytes, 0, Math.min(bytes.byteLength, 200000)));
+  const codec = all.includes('Opus') && all.includes('dOps') ? 'Opus' : all.includes('mp4a') ? 'AAC' : 'none';
   await new Promise((ok, no) => { if (video.readyState >= 1) ok(); else { video.onloadedmetadata = ok; video.onerror = () => no(new Error('the video does not open')); } });
   video.currentTime = 1.5; await new Promise((ok) => { video.onseeked = ok; });
   const c = Object.assign(document.createElement('canvas'), { width: 64, height: 36 }), g = c.getContext('2d');
@@ -96,12 +105,12 @@ const r = await page.evaluate(async () => {
   };
   const span = (hz) => { let first = null, last = null; for (let at = 0; at + win <= s.length; at += win) if (power(hz, at) > 0.03) { first ??= at / rate; last = (at + win) / rate; } return { first, last }; };
   let peak = 0; for (const v of s) peak = Math.max(peak, Math.abs(v));
-  return { head, width: video.videoWidth, height: video.videoHeight, duration: video.duration, soundSeconds: sound.duration, spread: hi - lo, peak,
+  return { head, codec, width: video.videoWidth, height: video.videoHeight, duration: video.duration, soundSeconds: sound.duration, spread: hi - lo, peak,
     tones: { before: span(1300), file: span(440), stream: span(880) }, gap: (t.times.stream - t.times.file) / 1000, mb: bytes.byteLength / 1e6,
     share: !!document.getElementById('record-share'), playing: t.hooks.playingNow().map((x) => x.label) };
 });
 console.log(JSON.stringify(r, null, 1));
-check('it is an MP4 file', r.head.startsWith('ftyp'), r.head);
+check('it is an MP4 file', r.head.startsWith('ftyp'), `${r.head}, sound ${r.codec}`);
 check('1280 x 720 pictures', r.width === 1280 && r.height === 720, `${r.width} x ${r.height}`);
 check('about as long as the recording', r.duration > 3.6 && r.duration < 6, `${r.duration.toFixed(2)} s`);
 check('a picture from the middle shows the stage (not one colour)', r.spread > 20, `brightness ${r.spread.toFixed(0)} apart`);
@@ -115,8 +124,5 @@ check('a Share button is made (shown only where the browser can share files)', r
 check('the page asked nothing of any computer but this one', outside.length === 0, outside.slice(0, 3).join(' '));
 check('no errors on the page', !log.some((l) => l.startsWith('pageerror')), log.filter((l) => l.startsWith('pageerror')).join(' | '));
 
-fs.writeFileSync(`${out}/checks.txt`, `${checks.map((c) => `${c.ok ? 'PASS' : 'FAIL'} ${c.name}${c.detail ? `: ${c.detail}` : ''}`).join('\n')}\n\n${JSON.stringify(r, null, 1)}\n\nPage messages:\n${log.join('\n')}\n`);
-await browser.close();
-const failed = checks.filter((c) => !c.ok);
-console.log(`${checks.length - failed.length} of ${checks.length} checks pass`);
-process.exit(failed.length ? 1 : 0);
+log.unshift(JSON.stringify(r, null, 1));
+await finish();

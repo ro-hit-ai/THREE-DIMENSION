@@ -1,4 +1,4 @@
-// Writes an MP4 file from encoded H.264 pictures and AAC sound. Only what one video track and one sound track need; the index comes first,
+// Writes an MP4 file from encoded H.264 pictures and AAC sound (or Opus sound, where the browser has no AAC encoder). Only what one video track and one sound track need; the index comes first,
 // so players can start at once. Pure functions on bytes.
 
 const text = (s) => [...s].map((c) => c.charCodeAt(0));
@@ -31,7 +31,8 @@ function esds(config, bitrate) {
 
 /**
  * @param video {width, height, config: avcC bytes, samples: [{data, time (s), key}], end (s), color?: {primaries, transfer, matrix, full}}
- * @param audio {rate, channels, config: AudioSpecificConfig bytes, bitrate, samples: [{data}], frame (samples per packet, 1024), skip (samples the encoder put in front)} or null
+ * @param audio {rate, channels, config: AudioSpecificConfig bytes, bitrate, samples: [{data}], frame (samples per packet, 1024), skip (samples the encoder put in front),
+ *   codec: 'aac' (default) or 'opus' (then config is not used, and skip is Opus's pre-skip)} or null
  * @returns {Uint8Array[]} the parts of the file, in order
  */
 export function writeMp4(video, audio = null) {
@@ -50,7 +51,9 @@ export function writeMp4(video, audio = null) {
     tracks.push({
       samples: audio.samples, time: (i) => (i * f - skip) / audio.rate, scale: audio.rate, ticks: n * f, shown: Math.min((n * f - skip) / audio.rate, videoTicks / VIDEO_SCALE), skip, lengths: new Array(n).fill(f), keys: null,
       head: { size: [0, 0], handler: 'soun', media: full('smhd', 0, 0, zeros(4)) },
-      entry: box('mp4a', zeros(6), u16(1), zeros(8), u16(audio.channels), u16(16), zeros(4), u32(audio.rate * 65536), esds(audio.config, audio.bitrate)),
+      entry: audio.codec === 'opus'
+        ? box('Opus', zeros(6), u16(1), zeros(8), u16(audio.channels), u16(16), zeros(4), u32(audio.rate * 65536), box('dOps', [0, audio.channels], u16(skip), u32(audio.rate), u16(0), [0]))
+        : box('mp4a', zeros(6), u16(1), zeros(8), u16(audio.channels), u16(16), zeros(4), u32(audio.rate * 65536), esds(audio.config, audio.bitrate)),
     });
   }
   // half a second of pictures, then half a second of sound, and so on: a player does not have to jump around in the file
