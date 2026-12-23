@@ -62,6 +62,5 @@ Take the readings again when the landmark model, `FIT` in `faceModel.js` or her 
 - **3D face model:** its shapes exist on the man's vertices. `public/models/female01/face-map.bin` says where each of her vertices lies on his head
   (`node tools/make-female-face-map.mjs`, from the two models in the repository, no download).
 - **Hair:** it is painted on her head, so the photo ends at her hairline, and that hair gets no pores or skin shine.
-- **Known limits:** two of the made-up faces got a crease between the brows and untidy upper lids. The man shows the same with the same faces, so it is in the shared code; the cause was not looked for.
-  With very dark, shiny skin (a render) the landmark model read the face badly, and the likeness suffered on both bodies; the same face in a lighter skin came out as close on her as on him. Long hair or a fringe in the photo is not shown.
+- **Known limits:** With very dark, shiny skin (a render) the landmark model read the face badly, and the likeness suffered on both bodies; the same face in a lighter skin came out as close on her as on him. Long hair or a fringe in the photo is not shown.
 - **Checked** with computer-made faces only (her own, two made by the face model, the man's, a drawn one). Not checked: photos of real people, the side photo, graphics other than the software renderer.

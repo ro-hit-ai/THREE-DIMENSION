@@ -81,3 +81,10 @@ The photo is placed on the head by its eyes, so an eye point that is off shows t
 it starts from the landmark model's irises (`measurements.features.iris_right/left`, only used when near the face detector's points) and corrects them by the edge of the iris.
 Without the landmark model a dark spot is searched near the detector's points. Unless the edge of an iris confirms it, it may move an eye by at most 0.07 eye distances: in a photo with pale eyes under
 shadowed brows the search took the shadow for the iris and moved one eye by 0.18. Photos measured before this need "Build avatar from photo" once more.
+
+## Brows and loose hair
+
+Dark pixels of the photo above the eyes are painted over with skin, because they are usually a fringe. A brow was told apart by the bright skin above it, which fails when that skin is in
+shade or hair hangs beside it: then half a brow was erased, and the shade of the eye socket with it (it looked like a crease between the brows). The face points say where the brows are
+(`browsOf` in `maleRig.js`): the brows and everything below them stay, and only what is above them can be hair. Without the face points the old rule applies.
+Still visible: a faint line where a lock of hair crossed the forehead, and a hard shadow on the face stays in the picture.
