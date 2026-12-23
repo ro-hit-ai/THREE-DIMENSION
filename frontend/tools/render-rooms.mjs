@@ -128,7 +128,7 @@ for (const p of g.slice(1)) check('a chat line reaches everyone, with the name',
 await g[0].evaluate(() => window.roomsTest.avatar.play('wave'));
 for (const p of g.slice(1)) check("Asha's wave plays on her avatar on each other page", await until(p, (id) => window.roomsTest.seen.by[id]?.plays.includes('wave'), id1, 8000));
 
-for (const p of g) await p.evaluate(() => { window.roomsTest.seen.by = {}; window.roomsTest.seen.mouth = 0; window.roomsTest.seen.level = 0; });
+for (const p of g) await p.evaluate(() => { window.roomsTest.resetSeen(); window.roomsTest.seen.mouth = 0; window.roomsTest.seen.level = 0; });
 await g[0].evaluate(() => window.roomsTest.speak());
 const turned = await Promise.all(g.slice(1).map((p) => until(p, (id) => window.roomsTest.speaker() === id, id1, 6000)));
 check('while Asha talks, the others see her as the one talking (their avatars turn to her where the avatars can turn their heads)', turned.every(Boolean));
@@ -140,7 +140,7 @@ for (const [i, p] of g.slice(1).entries()) {
 }
 await shot(g[1], '8-group-2-hears-asha');
 
-for (const p of g) await p.evaluate(() => { window.roomsTest.seen.by = {}; });
+for (const p of g) await p.evaluate(() => { window.roomsTest.resetSeen(); });
 await button(g[2], 'Talk with my microphone');
 await g[0].waitForTimeout(3500);
 const fromRight = await g[0].evaluate((id) => ({ level: window.roomsTest.seen.by[id]?.level ?? 0, voice: window.roomsTest.rooms.debug.voice.debug().remote.find((r) => r.id === id) }), id3);

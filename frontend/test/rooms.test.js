@@ -338,6 +338,11 @@ test('the photo face goes only when allowed, in parts, and comes out whole', asy
   assert.equal(a.photoAsked, 1, 'sent once, not every second');
   a.meet.close(); b.meet.close();
 
+  const back = await meetUp({ b: { look: { kind: 'female' }, share: true, photo } }); // the one who joins shares theirs
+  await run([back.a, back.b], back.clock, 1.5);
+  assert.equal(back.a.shown.at(-1).photo, photo, 'the one who was there first gets it too');
+  back.a.meet.close(); back.b.meet.close();
+
   const off = await meetUp({ a: { share: false, photo } });
   await run([off.a, off.b], off.clock, 1.5);
   assert.equal(off.b.shown.at(-1).profile.photo, null);

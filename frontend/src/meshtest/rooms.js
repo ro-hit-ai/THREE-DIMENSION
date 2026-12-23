@@ -102,6 +102,8 @@ async function start() {
     remoteKind: () => rooms.debug.remote.avatar?.kind ?? null,
     remoteIds: () => rooms.debug.remote.ids,
     speaker: () => rooms.debug.meet?.speaker ?? null,
+    /** Starts counting the loudest voice, widest mouth and gestures again (keeps watching the same avatars). */
+    resetSeen() { seen.mouth = 0; seen.level = 0; seen.plays.length = 0; for (const b of Object.values(seen.by)) { b.mouth = 0; b.level = 0; b.plays.length = 0; } },
     lag: () => rooms.debug.meet?.lag ?? null,
     pause(on) { paused = on; if (!on) timer.update(); },
     /** What the sound is doing, for the checks' notes: the voice parts, the last Speak audio, and WebRTC's audio numbers. */
