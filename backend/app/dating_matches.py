@@ -187,10 +187,6 @@ class DateIn(BaseModel):
     theirs: int = Field(ge=0, le=86400)
 
 
-class ReportIn(BaseModel):
-    reason: Literal["rude", "fake", "unsafe", "other"]
-
-
 class MessageIn(BaseModel):
     text: str
 
@@ -284,19 +280,6 @@ def block(user_id: str, other_id: str, s: Settings = Depends(get_settings), x_pr
             return err
         _part(con, user_id, other_id)
         con.execute("INSERT INTO dating_blocks (from_id, to_id, at) VALUES (?,?,?)", (user_id, other_id, _now()))
-    return Response(status_code=204)
-
-
-@router.put("/reports/{other_id}", status_code=204)
-def report(user_id: str, other_id: str, body: ReportIn, s: Settings = Depends(get_settings), x_profile_key: str | None = Header(None)):
-    """Blocks them, and keeps the report for whoever runs this computer. A date with them counts as 0 for the one who reports; the other is not told."""
-    with db.connect(s.storage_dir) as con:
-        if (err := _owner(con, user_id, x_profile_key) or _other(con, user_id, other_id)) is not None:
-            return err
-        _part(con, user_id, other_id)
-        dating_learn.keep(con, user_id, other_id, 0.0)
-        con.execute("INSERT INTO dating_blocks (from_id, to_id, at) VALUES (?,?,?)", (user_id, other_id, _now()))
-        con.execute("INSERT INTO dating_reports (from_id, to_id, reason, at) VALUES (?,?,?,?)", (user_id, other_id, body.reason, _now()))
     return Response(status_code=204)
 
 

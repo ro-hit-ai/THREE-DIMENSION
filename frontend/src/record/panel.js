@@ -4,7 +4,7 @@
 // The round Record button on the stage records live whatever is on it (a mood, the conversation, a live room call), with every sound that
 // the page reports through hooks.js; it is there while the dock is hidden too.
 import './record.css';
-import { recordAudio, setControl, setLastRecording, setSink } from './hooks.js';
+import { onForbidden, recordAudio, setControl, setLastRecording, setSink, whyNoRecording } from './hooks.js';
 import { FORMATS, FPS, MAX_SECONDS, canRecord, clockText, fileName, sizeText, startRecording } from './recorder.js';
 import { Cancelled as TalkingCancelled, progressText, runTalkingJob, talkingChoice } from './talking.js';
 import { createTalkingJob, deleteTalkingJob, fetchBlob, getTalkingJob, getTalkingStatus } from '../api.js';
@@ -30,10 +30,10 @@ export function initRecordPanel({ stage, speech, advance, getAvatarId = () => nu
   function show(next) {
     state = next;
     button.textContent = next === 'recording' ? 'Stop recording' : next === 'making' ? 'Cancel' : next === 'preparing' ? 'Preparing...' : next === 'stopping' ? 'Making the file...' : 'Record video';
-    button.disabled = (!can && !photoMode()) || next === 'preparing' || next === 'stopping'; // the photo video is made by the backend
+    button.disabled = !!whyNoRecording() || (!can && !photoMode()) || next === 'preparing' || next === 'stopping'; // the photo video is made by the backend
     button.setAttribute('aria-pressed', String(next === 'recording' || next === 'making'));
     size.disabled = speak.disabled = mode.disabled = sharpen.disabled = speed.disabled = next !== 'idle';
-    quick.show(next, can);
+    quick.show(next, can, whyNoRecording());
   }
   async function refreshTalking() {
     const r = await getTalkingStatus();
@@ -58,6 +58,7 @@ export function initRecordPanel({ stage, speech, advance, getAvatarId = () => nu
   }
   async function begin({ seconds = null } = {}) {
     rec = await startRecording({ stage, format: FORMATS[size.value] });
+    if (whyNoRecording()) { const r = rec; rec = null; r.stop().catch(() => {}); throw new Error(whyNoRecording()); } // a date began meanwhile
     hidden = document.hidden;
     until = seconds;
     show('recording');
@@ -173,12 +174,20 @@ export function initRecordPanel({ stage, speech, advance, getAvatarId = () => nu
   /** The stage's Record button: always live, whatever the dock is set to. */
   async function live(opts) {
     if (state === 'recording') { stop(); return; }
+    if (whyNoRecording()) throw new Error(whyNoRecording());
     if (state !== 'idle' || !can) throw new Error(can ? 'a recording is already being made' : 'this browser cannot record video');
     discard();
     show('preparing'); say('');
     try { await begin(opts); } catch (e) { broke(e); throw e; }
   }
   quick.button.addEventListener('click', () => { if (state === 'making') { cancelled = true; return; } live().catch(() => {}); });
+  /** Not on a date: a recording that runs ends with what it had before, one being made is thrown away. */
+  onForbidden((why) => {
+    if (why && state === 'recording') stop();
+    if (why) cancelled = true;
+    show(state);
+    if (why) say(why); else if (state === 'idle') explainMode();
+  });
   setControl({ start: (opts = {}) => (state === 'recording' ? Promise.resolve() : live(opts)), stop });
 
   button.addEventListener('click', async () => {
@@ -224,6 +233,7 @@ export function initRecordPanel({ stage, speech, advance, getAvatarId = () => nu
     /** Several speeches as one video, for the presenter: see draw(). true when it was made, false when it was cancelled; throws when it could not be made. */
     async makeShow(opts) {
       if (!can) throw new Error('this browser cannot record video (use a current Chrome or Edge)');
+      if (whyNoRecording()) throw new Error(whyNoRecording());
       if (state !== 'idle') throw new Error('a recording is already being made');
       discard(); show('preparing'); say('');
       try { await draw(opts); return true; } catch (e) { broke(e); if (e instanceof Cancelled) return false; throw e; }
@@ -241,13 +251,14 @@ function makeStageButton() {
   button.setAttribute('aria-pressed', 'false');
   button.innerHTML = '<span class="dot" aria-hidden="true"></span><span class="text">Record</span>';
   document.body.appendChild(button);
-  const text = button.querySelector('.text');
+  const text = button.querySelector('.text'), usual = button.title;
   return {
     button,
-    show(state, can) {
+    show(state, can, why = null) {
       button.dataset.state = state;
       button.setAttribute('aria-pressed', String(state === 'recording'));
-      button.disabled = !can || state === 'preparing' || state === 'stopping';
+      button.disabled = !can || !!why || state === 'preparing' || state === 'stopping';
+      button.title = why ?? usual;
       text.textContent = state === 'recording' ? 'Stop 0:00' : state === 'making' ? 'Cancel' : state === 'preparing' ? 'Starting...' : state === 'stopping' ? 'Making the file...' : 'Record';
       if (!can) button.title = 'This browser cannot record video. Use a current Chrome or Edge.';
     },

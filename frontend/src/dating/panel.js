@@ -2,7 +2,7 @@
 // made here and put in the drawer by src/ui/shell.js; its menu button is in index.html. Everything is saved on this computer's backend; the key
 // that opens the profile stays in this browser (localStorage), so the profile can be changed only from here.
 import './dating.css';
-import { deleteProfile, getDatingOptions, getProfile, meetAgain, reportPerson, saveProfile, signUpProfile, tellDate } from '../api.js';
+import { blockPerson, deleteProfile, getDatingOptions, getProfile, meetAgain, reportPerson, saveProfile, signUpProfile, tellDate } from '../api.js';
 import { createDateView } from './dateView.js';
 import { createFigure } from './figure.js';
 import { createIntro } from './intro.js';
@@ -106,9 +106,11 @@ export function initDating({ currentAvatarId = () => null, rooms = null, say: sp
     invite: (id, code) => people.write(id, invitation(code)),
     async again(id, yes) { const r = await meetAgain(me, id, yes); return r.ok ? r.body : null; },
     dated: (id, date) => { tellDate(me, id, date); }, // only for the suggestions: nothing to say when it fails
-    async report(id, reason) { return (await reportPerson(me, id, reason)).ok; },
     photo: (id) => people.photoStep(id) >= 3 && !!draft.avatar_id && currentAvatarId() === draft.avatar_id, // the photo they said yes for, not another on the stage
-    onEnd: () => { people.show(); panel.scrollTop = 0; },
+    async block(id) { const r = await blockPerson(me, id); return r.ok || r.status === 404; }, // 404: they blocked first, or are gone
+    async report(id, report) { const r = await reportPerson(me, id, report); return r.ok ? null : r.body?.error?.message ?? 'The report could not be saved. Is the backend running?'; },
+    reasons: () => options?.report_reasons ?? [],
+    onEnd: () => { people.gone(); people.show(); panel.scrollTop = 0; },
   });
   const people = createPeople({ box: peopleBox, dates, portraits, intro, say, me: () => me, options: () => options, shown: () => !panel.hidden && tab !== 'profile' && !dates?.on, view: () => tab, go: (t) => showTab(t), onCount: drawTabs });
   function drawTabs() {
@@ -293,7 +295,7 @@ export function initDating({ currentAvatarId = () => null, rooms = null, say: sp
       if (me) {
         const del = el('button', { type: 'button', className: 'dating-delete', textContent: confirmDelete ? 'Press again to delete it for good' : 'Delete my profile' });
         del.addEventListener('click', remove);
-        out.push(el('div', { className: 'row' }, del), el('p', { className: 'hint', textContent: 'Deleting removes your profile and answers from this computer. Your avatar stays; delete it in the Photo panel.' }));
+        out.push(el('div', { className: 'row' }, del), el('p', { className: 'hint', textContent: 'Deleting removes your profile, answers and messages from this computer; reports about anyone stay for whoever runs this test. Your avatar stays; delete it in the Photo panel.' }));
       }
       return out;
     },

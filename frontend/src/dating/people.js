@@ -1,8 +1,9 @@
 // People and matches in the Dating panel (docs/DATING_MATCHES.md): one suggestion at a time to like or pass, then the matches and their chat, with
 // an invitation to a date (dateView.js). The backend decides who fits; this file shows it. What is new is looked up now and then while the page is open.
-import { blockPerson, choosePerson, forgetPasses, getMessages, getPeople, sendMessage, unblockPerson, undoPass } from '../api.js';
+import { blockPerson, choosePerson, forgetPasses, getMessages, getPeople, reportPerson, sendMessage, unblockPerson, undoPass } from '../api.js';
 import { createFigure } from './figure.js';
 import { createPhotos } from './photos.js';
+import { reportForm } from './report.js';
 import { INVITED_FOR, countNews, fitText, invitedTo, openers, timeText, turnOf } from './talk.js';
 
 const LOOK = 20000, LOOK_CHAT = 4000; // ms between looks for something new: everywhere, and in an open chat
@@ -24,7 +25,7 @@ const p = (text, className = 'hint') => el('p', { textContent: text, className }
  * @param go (tab) opens a tab; say (text, kind) the line under the panel; onCount () when `news` changed
  */
 export function createPeople({ box, me, options, dates, portraits = null, intro = null, say, view, shown, go, onCount = () => {}, storage = window.localStorage }) {
-  let data = null, chat = null, lastPass = null, busy = false, asked = 0, sure = null, allOn = ''; // allOn: the day on which Show more was pressed; chat: { id, last, list }; sure: the button that waits for a second press
+  let data = null, chat = null, lastPass = null, busy = false, asked = 0, sure = null, reporting = false, allOn = ''; // allOn: the day on which Show more was pressed; chat: { id, last, list }; sure: the button that waits for a second press
   const seen = () => { try { return JSON.parse(storage.getItem(SEEN) ?? '[]'); } catch { return []; } };
   const label = (list, id) => options()?.[list]?.find((x) => x.id === id)?.label ?? id;
   const problem = (r) => say(r.body?.error?.message ?? 'The backend does not answer. Is it running?', 'error');
@@ -97,6 +98,24 @@ export function createPeople({ box, me, options, dates, portraits = null, intro 
     chat = null; await load(); draw(); say(`${c.display_name} is blocked. You no longer see each other, and they are not told.`, 'good');
   });
 
+  /** The form in place of the card or the chat. */
+  function reportButton(c) {
+    return button('Report', () => {
+      reporting = true; intro?.stop(); chat?.photos?.close();
+      box.replaceChildren(reportForm({ name: c.display_name, reasons: options()?.report_reasons ?? [],
+        back() { reporting = false; draw(); top(); if (chat) catchUp(); },
+        async send(report) {
+          const r = await reportPerson(me(), c.id, report);
+          if (!r.ok) return r.body?.error?.message ?? 'The report could not be saved. Is the backend running?';
+          reporting = false; if (report.block) chat = null;
+          await load(); draw(); if (chat) catchUp();
+          say(report.block ? `Thank you. Your report is saved, and ${c.display_name} is blocked.` : 'Thank you. Your report is saved.', 'good');
+          return null;
+        } }));
+      top();
+    }, 'dating-delete');
+  }
+
   // ---- People ----
   function drawPeople() {
     const day = new Date().toDateString(), { person: c, left, wildcard, hidden } = turnOf(data, allOn === day), next = left ? data.suggestions[1] : null;
@@ -129,7 +148,7 @@ export function createPeople({ box, me, options, dates, portraits = null, intro 
     return [
       el('article', { className: 'dating-card' }, ...hello(c), about(c), wildcard ? p('Today\u2019s wildcard: not one of your best fits, but who knows?') : null, ...facts(c)),
       el('div', { className: 'row dating-choose' }, button('Pass', () => choose('pass')), button('\u2665 Like', () => choose('like'), 'primary')),
-      el('div', { className: 'row' }, undo, blockButton(c)),
+      el('div', { className: 'row' }, undo, blockButton(c), reportButton(c)),
       left ? p(`${left} more ${hidden ? 'today' : ''} after ${c.display_name}`.replace('  ', ' ')) : null, ...blockedList(),
     ];
   }
@@ -202,7 +221,8 @@ export function createPeople({ box, me, options, dates, portraits = null, intro 
         el('div', { className: 'row' }, twice('End this match', 'Press again: your messages are deleted', async () => {
           const r = await choosePerson(me(), c.id, 'pass'); if (!r.ok) { problem(r); return; }
           chat = null; await load(); draw(); say(`Your match with ${c.display_name} has ended.`, 'good');
-        }), blockButton(c))),
+        }))),
+      el('div', { className: 'row dating-safety' }, blockButton(c), reportButton(c)), // never folded away
     ];
   }
   async function catchUp() {
@@ -215,6 +235,7 @@ export function createPeople({ box, me, options, dates, portraits = null, intro 
   }
 
   function draw() {
+    if (reporting) return; // the form stays until it is sent or left
     if (!data || !me() || view() === 'profile') return;
     sure = null;
     if (view() === 'people') chat = null;
@@ -236,10 +257,12 @@ export function createPeople({ box, me, options, dates, portraits = null, intro 
 
   return {
     /** The tab was opened, or the panel. */
-    async show() { if (!me() || view() === 'profile') return; const had = !!data; if (had) draw(); else box.replaceChildren(p('Looking for people\u2026'));
+    async show() { if (!me() || view() === 'profile') return; reporting = false; const had = !!data; if (had) draw(); else box.replaceChildren(p('Looking for people\u2026'));
       const other = await load();
       if (chat?.list) { news(); await catchUp(); } else if (other || !had) draw(); // an open chat is not drawn twice: someone may be typing in it already
     },
+    /** Whether the open chat is still there is looked up again: a date may have ended with a block. */
+    gone() { if (chat) { const id = chat.id; load().then(() => { if (chat?.id === id && !data?.matches.some((m) => m.id === id)) { chat = null; draw(); } }); } },
     async refresh() { await load(); if (shown() && !chat) draw(); },
     clear() { data = chat = lastPass = null; box.replaceChildren(); onCount(); },
     /** Writes to a match, from outside the chat. */

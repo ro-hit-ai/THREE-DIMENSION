@@ -47,8 +47,7 @@ like the bad ones a little later (`backend/app/dating_learn.py`). How good a dat
 - It uses only what you may know yourself. The other's no, or a yes that was not returned, is never used, or the order would give it away.
 - Stored: seconds together and how long each talked (`dating_dates`), never what was said. When the match ends only the one number stays, until either
   profile is deleted. **Not now** teaches nothing.
-- **Something was wrong**, at the end of a date, reports and blocks: the date counts as 0. The report (`dating_reports`: who, whom, a reason, when) stays in the
-  database for whoever runs the computer; the app shows it to nobody.
+- **Report** (docs/DATING_SAFETY.md) with a block makes the date count as 0.
 
 ## Trying it alone
 
@@ -67,7 +66,7 @@ make yours first. They do not write back. For two real people, use two browsers 
 | `DELETE choices/{other}`, `DELETE passes` | undo one pass, or all |
 | `PUT` / `DELETE blocks/{other}` | block, unblock |
 | `PUT dates/{other}` | `{seconds, mine, theirs}` after a date, from each one's own page (since version 20) |
-| `PUT reports/{other}` | `{reason: 'rude', 'fake', 'unsafe' or 'other'}`: reports and blocks (since version 20) |
+| `POST reports/{other}` | docs/DATING_SAFETY.md (version 21) |
 | `GET messages/{other}?after=id`, `POST messages/{other}` | the messages of a match (`{text}`, up to 1000 characters); reading marks them as seen |
 
 Someone who blocked you, is gone or does not suit is always the same 404 `not_found`. Tables: `dating_choices`, `dating_blocks`, `dating_messages`; deleting a

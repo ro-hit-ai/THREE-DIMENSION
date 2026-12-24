@@ -104,12 +104,12 @@ export const undoPass = (me, id) => mine(me, `choices/${encodeURIComponent(id)}`
 export const forgetPasses = (me) => mine(me, 'passes', 'DELETE');
 export const blockPerson = (me, id) => mine(me, `blocks/${encodeURIComponent(id)}`, 'PUT');
 export const unblockPerson = (me, id) => mine(me, `blocks/${encodeURIComponent(id)}`, 'DELETE');
+export const reportPerson = (me, id, report) => mine(me, `reports/${encodeURIComponent(id)}`, 'POST', report);
 export const getMessages = (me, id, after = 0) => mine(me, `messages/${encodeURIComponent(id)}?after=${after}`);
 export const sendMessage = (me, id, text) => mine(me, `messages/${encodeURIComponent(id)}`, 'POST', { text });
 export const meetAgain = (me, id, again) => mine(me, `again/${encodeURIComponent(id)}`, 'PUT', { again });
 /** After a date: { seconds, mine, theirs }, for this person's own suggestions. */
 export const tellDate = (me, id, date) => mine(me, `dates/${encodeURIComponent(id)}`, 'PUT', date);
-export const reportPerson = (me, id, reason) => mine(me, `reports/${encodeURIComponent(id)}`, 'PUT', { reason });
 export const askPhotoStep = (me, id, step) => mine(me, `photos/${encodeURIComponent(id)}`, 'PUT', { step });
 /** A picture: { ok, blob } or { ok: false, body }. */
 async function pictureOf(me, path) {

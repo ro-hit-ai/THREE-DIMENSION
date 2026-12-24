@@ -70,6 +70,19 @@ export function startLiveRecording({ seconds } = {}) {
 /** Ends a live recording; the result box opens as after Stop recording. */
 export function stopLiveRecording() { control?.stop(); }
 
+const reasons = new Set(), watchers = new Set(); // why there is no recording now (a date: dating/dateView.js)
+const tell = () => { for (const fn of [...watchers]) { try { fn(whyNoRecording()); } catch (e) { console.warn(e); } } };
+/** No recording and no picture of the stage from now on, and a recording that runs ends. why: said on the page. Returns allow(). */
+export function forbidRecording(why) {
+  const entry = { why };
+  reasons.add(entry); tell();
+  return () => { if (reasons.delete(entry)) tell(); };
+}
+/** Why the stage may not be recorded now, or null. */
+export const whyNoRecording = () => [...reasons].at(-1)?.why ?? null;
+/** fn(why | null) whenever that changes. Returns off(). */
+export function onForbidden(fn) { watchers.add(fn); return () => watchers.delete(fn); }
+
 // ---- for the recorder itself (record/panel.js) ----
 
 /** The running recording: { add(entry), remove(entry) }, or null when it ends. Takes in everything already playing. */
@@ -87,4 +100,4 @@ export function setLastRecording(r) { last = r ? { seconds: r.seconds, placed: r
 /** What is playing now (for checks). */
 export const playingNow = () => [...playing.values()];
 /** Back to nothing (tests). */
-export function resetHooks() { playing.clear(); listeners.clear(); sink = null; control = null; last = null; }
+export function resetHooks() { playing.clear(); listeners.clear(); reasons.clear(); watchers.clear(); sink = null; control = null; last = null; }
