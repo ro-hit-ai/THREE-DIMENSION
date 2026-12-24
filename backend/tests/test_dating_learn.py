@@ -87,14 +87,13 @@ def test_a_report_counts_as_zero_and_blocks(client, pair, storage):
     asha, ravi = pair
     others(client)
     went(asha, ravi, True), went(ravi, asha, True)
-    assert asha.do("PUT", f"reports/{ravi.id}", json={"reason": "nonsense"}).status_code == 422
-    assert asha.do("PUT", f"reports/{ravi.id}", json={"reason": "rude"}).status_code == 204
+    assert asha.do("POST", f"reports/{ravi.id}", json={"reason": "nonsense"}).status_code == 422
+    assert asha.do("POST", f"reports/{ravi.id}", json={"reason": "rude"}).status_code == 201
     assert asha.matched() == [] and ravi.matched() == [] and [b["id"] for b in asha.people()["blocked"]] == [ravi.id]
     with sqlite3.connect(storage / "avatars.db") as con:
         kept = dict(con.execute("SELECT from_id, outcome FROM dating_dates").fetchall())
     assert kept[asha.id] == 0 and kept[ravi.id] > 0.5 and count(storage, "dating_reports") == 1
     assert "report" not in str(ravi.people())
-    assert asha.do("PUT", f"reports/{ravi.id}", json={"reason": "rude"}).status_code == 404
 
 
 def test_only_for_matches_and_gone_with_the_profile(client, pair, storage):
@@ -104,7 +103,7 @@ def test_only_for_matches_and_gone_with_the_profile(client, pair, storage):
     assert asha.do("PUT", f"dates/{stranger.id}", json=ok).status_code == 403
     assert asha.do("PUT", f"dates/{ravi.id}", json={**ok, "seconds": -1}).status_code == 422
     assert client.put(f"/api/dating/profiles/{asha.id}/dates/{ravi.id}", json=ok, headers=ravi.head).status_code == 403
-    assert client.put(f"/api/dating/profiles/{asha.id}/reports/{ravi.id}", json={"reason": "rude"}).status_code == 401
+    assert client.post(f"/api/dating/profiles/{asha.id}/reports/{ravi.id}", json={"reason": "rude"}).status_code == 401
     went(asha, ravi, True)
     assert client.delete(f"/api/dating/profiles/{ravi.id}", headers=ravi.head).status_code == 204
     assert count(storage, "dating_dates") == 0

@@ -11,10 +11,12 @@ stays off until both have reached the last photo step (docs/DATING_PHOTOS.md).
 3. **What to do:** *Question cards* (36, who answers first alternates), *This or that* (both pick; the choices show once both have picked) and *Guess me*
    (one picks, the other guesses). Either of you turns the card or skips it. When a pick is the same, the avatars smile.
 4. **Talk** with the microphone, or type a line and your avatar says it. The other person also reads it.
-5. **End the date:** each is asked **Would you like to meet again?** Nobody is told about a no, or about a yes that is not returned. When both say
+5. **Leave the date:** each is asked **Would you like to meet again?** Nobody is told about a no, or about a yes that is not returned. When both say
    yes, the chat of both says so.
 
 If the avatar on the stage is not the body that goes with the gender in the profile, the date offers the other one with one press.
+
+**Block** and **Report** are always there too, and a date is never recorded: docs/DATING_SAFETY.md.
 
 ## How it works
 

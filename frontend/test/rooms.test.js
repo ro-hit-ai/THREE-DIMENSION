@@ -344,7 +344,7 @@ function fakeRtc() {
     async setRemoteDescription(d) {
       this.remoteDescription = d;
       this.partner = all.get(d.sdp.split(' ')[1]);
-      if (d.type === 'offer') this.addTransceiver('audio').direction = 'recvonly';
+      if (d.type === 'offer') for (const k of ['audio', 'video']) this.addTransceiver(k).direction = 'recvonly';
       if (d.type === 'answer') this.connect();
     }
     async addIceCandidate(c) { (this.candidates ??= []).push(c); }
@@ -355,7 +355,8 @@ function fakeRtc() {
         setImmediate(() => { other.ondatachannel?.({ channel: twin }); c.readyState = twin.readyState = 'open'; c.onopen?.(); twin.onopen?.(); });
       }
       const stream = { id: 'remote-audio' };
-      setImmediate(() => { this.ontrack?.({ streams: [{ id: `from ${other.id}` }], track: { kind: 'audio' } }); other.ontrack?.({ streams: [stream], track: { kind: 'audio' } }); });
+      setImmediate(() => { this.ontrack?.({ streams: [{ id: `from ${other.id}` }], track: { kind: 'audio' } }); other.ontrack?.({ streams: [stream], track: { kind: 'audio' } });
+        for (const pc of [this, other]) pc.ontrack?.({ streams: [{ id: 'remote-video' }], track: { kind: 'video' } }); });
       this.connectionState = other.connectionState = 'connected';
     }
     async getStats() { return new Map([['in', { type: 'inbound-rtp', kind: 'audio', jitterBufferDelay: 0.08 * 48000, jitterBufferEmittedCount: 48000 }]]); }
@@ -747,4 +748,22 @@ test('six fill a room, a seventh is turned away; one leaving takes only their av
   assert.equal(late.meet.view.peers.length, 5);
   assert.ok(late.meet.view.peers.every((x) => x.link === 'direct'), 'the newcomer gets a line to each');
   for (const p of [...pages.filter((q) => q !== gone), late]) p.meet.close();
+});
+
+test('the video line is there and empty until a track is given, goes to that one person, and does not touch the voice', async () => {
+  const { rtc, a, b } = await meetUp();
+  await flush(12);
+  const id = a.meet.view.peer, lines = () => [...rtc.all.values()].map((pc) => pc.transceivers.find((t) => t.kind === 'video').sender.track);
+  assert.deepEqual(lines(), [null, null]);
+  assert.equal(a.meet.videoOf(id).id, 'remote-video');
+  const voices = [...rtc.all.values()].map((pc) => pc.transceivers.find((t) => t.kind === 'audio').sender.track);
+  assert.equal(a.meet.video(id, 'camera'), true); await flush();
+  assert.equal(lines().filter((t) => t === 'camera').length, 1);
+  a.meet.video(id, null); await flush();
+  assert.deepEqual(lines(), [null, null]);
+  assert.deepEqual([...rtc.all.values()].map((pc) => pc.transceivers.find((t) => t.kind === 'audio').sender.track), voices);
+  assert.equal(a.meet.video('nobody', 'camera'), false);
+  b.meet.leave(); await flush(12);
+  assert.equal(a.meet.videoOf(id), null);
+  a.meet.close(); b.meet.close();
 });

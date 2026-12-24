@@ -261,6 +261,8 @@ export function initRooms({ stage, speech, getAvatar, describe, reducedMotion = 
     get micOn() { return voice.micOn; },
     open: showPanel,
     date(data) { return meet?.date(data) ?? false; },
+    video(id, track) { return meet?.video(id, track) ?? false; },
+    videoOf(id) { return meet?.videoOf(id) ?? null; },
     /** on({ view(v), date(id, data), mic() }): told of changes in the room. */
     on(listener) { listeners.push(listener); },
     tick(dt) { meet?.tick(dt); },

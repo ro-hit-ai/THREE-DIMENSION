@@ -288,6 +288,6 @@ def delete_profile(user_id: str, s: Settings = Depends(get_settings), x_profile_
             return err
         for table, col in (("profile_answers", "user_id"), ("dating_profiles", "user_id"), ("users", "id")):
             con.execute(f"DELETE FROM {table} WHERE {col} = ?", (user_id,))
-        for table in ("dating_choices", "dating_blocks", "dating_messages", "dating_again", "dating_photos", "dating_dates", "dating_reports"):  # what they chose and wrote, and what others did about them
+        for table in ("dating_choices", "dating_blocks", "dating_messages", "dating_again", "dating_photos", "dating_dates", "dating_video"):  # what they chose and wrote, and what others did about them
             con.execute(f"DELETE FROM {table} WHERE from_id = ? OR to_id = ?", (user_id, user_id))
     return Response(status_code=204)

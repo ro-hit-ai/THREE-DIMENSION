@@ -1,19 +1,20 @@
-// Live rooms: the direct connection between the two pages (WebRTC). Two data channels and one voice line:
+// Live rooms: the direct connection between the two pages (WebRTC). Two data channels, one voice line and one for video:
 //   'state'  unordered, never resent: the avatar's live state 20 times a second (a late frame is worth nothing, the next one comes)
 //   'events' ordered and reliable: gestures, moods, chat, the look of the avatar, the photo face in parts
+//   video    one line both ways, empty unless both want it on a date (dating/video.js)
 //   audio    one line both ways; what goes on it (the avatar's speech, or the microphone) is swapped without a new handshake (replaceTrack)
 // The one who was in the room first makes the offer; the other answers. The handshake (offer, answer, network addresses) goes through the
 // room server as `relay` messages. No DOM: RTCPeerConnection is passed in, so the tests use a stand-in.
 
 /**
  * @param send (data) -> relays data to the other page through the room server
- * @param on { state(s), message(obj), track(stream) }: s = 'connecting' | 'direct' | 'failed' | 'closed'
+ * @param on { state(s), message(obj), track(stream), video(stream) }: s = 'connecting' | 'direct' | 'failed' | 'closed'
  * @param offerer true: this side starts the handshake
  */
 export function createPeer({ send, on, offerer, iceServers = [], RTCPeerConnectionImpl = globalThis.RTCPeerConnection }) {
   const pc = new RTCPeerConnectionImpl({ iceServers });
   const channels = {};
-  let audio = null, pendingTrack = null, closed = false, early = [], state = 'connecting';
+  let audio = null, pendingTrack = null, video = null, pendingVideo = null, closed = false, early = [], state = 'connecting';
   const setState = (s) => { if (s !== state && !closed) { state = s; on.state?.(s); } };
 
   function wire(ch) {
@@ -26,7 +27,7 @@ export function createPeer({ send, on, offerer, iceServers = [], RTCPeerConnecti
   pc.onicecandidate = (ev) => { if (ev.candidate) send({ candidate: ev.candidate.toJSON?.() ?? ev.candidate }); };
   pc.ontrack = (ev) => { // a track put on the line with replaceTrack comes without a stream of its own: make one to play it in
     const stream = ev.streams?.[0] ?? (globalThis.MediaStream ? new MediaStream([ev.track]) : null);
-    on.track?.(stream, ev.track);
+    if (ev.track.kind === 'video') on.video?.(stream); else on.track?.(stream, ev.track);
   };
   pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed') setState('failed'); };
 
@@ -35,10 +36,16 @@ export function createPeer({ send, on, offerer, iceServers = [], RTCPeerConnecti
     if (pendingTrack) await audio.sender.replaceTrack(pendingTrack).catch(() => {});
   }
 
+  async function useVideo(t) {
+    video = t;
+    if (pendingVideo) await video.sender.replaceTrack(pendingVideo).catch(() => {});
+  }
+
   async function start() {
     wire(pc.createDataChannel('state', { ordered: false, maxRetransmits: 0 }));
     wire(pc.createDataChannel('events', { ordered: true }));
     await useAudio(pc.addTransceiver('audio', { direction: 'sendrecv' }));
+    await useVideo(pc.addTransceiver('video', { direction: 'sendrecv' }));
     await pc.setLocalDescription(await pc.createOffer());
     send({ sdp: pc.localDescription.toJSON?.() ?? pc.localDescription });
   }
@@ -51,8 +58,10 @@ export function createPeer({ send, on, offerer, iceServers = [], RTCPeerConnecti
         if (data.sdp) {
           await pc.setRemoteDescription(data.sdp);
           if (data.sdp.type === 'offer') {
-            const t = pc.getTransceivers().find((x) => (x.receiver?.track?.kind ?? x.kind) === 'audio');
+            const line = (kind) => pc.getTransceivers().find((x) => (x.receiver?.track?.kind ?? x.kind) === kind);
+            const t = line('audio'), v = line('video');
             if (t) { t.direction = 'sendrecv'; await useAudio(t); }
+            if (v) { v.direction = 'sendrecv'; await useVideo(v); }
             await pc.setLocalDescription(await pc.createAnswer());
             send({ sdp: pc.localDescription.toJSON?.() ?? pc.localDescription });
           }
@@ -74,6 +83,11 @@ export function createPeer({ send, on, offerer, iceServers = [], RTCPeerConnecti
     setAudioTrack(track) {
       pendingTrack = track;
       return audio ? audio.sender.replaceTrack(track).catch(() => {}) : Promise.resolve();
+    },
+    /** What goes out on the video line: a MediaStreamTrack, or null for nothing. */
+    setVideoTrack(track) {
+      pendingVideo = track;
+      return video ? video.sender.replaceTrack(track).catch(() => {}) : Promise.resolve();
     },
     get state() { return state; },
     get open() { return channels.events?.readyState === 'open'; },
