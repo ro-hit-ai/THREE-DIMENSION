@@ -4,7 +4,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createDrawing } from './avatar/drawing.js';
 import { addStudioLights, studioEnvironment, useSoftHighlights } from './studio.js';
 
-const FOG = 0x363b49; // what the floor fades into
+const FOG = 0x3b3560; // what the floor fades into
 const TARGET = new THREE.Vector3(0, 0.95, 0);
 const HOME = new THREE.Vector3(0, 1.3, 3.25); // the whole body, shoes included, fits the stage at its default size
 
@@ -23,7 +23,7 @@ export function viewPose(view, scale = 1) {
 }
 
 const BACKDROP = { // from the middle to the edges, for each look (avatar/drawing.js)
-  realistic: [[0, '#7d8499'], [0.35, '#575d70'], [0.7, '#2c303c'], [1, '#171920']],
+  realistic: [[0, '#8f86b4'], [0.35, '#655c8c'], [0.7, '#342d54'], [1, '#1a162c']],
   stylized: [[0, '#b39a9c'], [0.35, '#86707f'], [0.7, '#4c4258'], [1, '#2c2739']],
 };
 /** The dark studio: a soft light behind the avatar (so dark hair and clothes stand out), darker toward the edges. */
@@ -85,7 +85,7 @@ export function createStage(container) {
 
   const ground = new THREE.Mesh(
     new THREE.CircleGeometry(12, 64),
-    new THREE.MeshStandardMaterial({ color: 0x8a92a8, roughness: 1, alphaMap: poolOfLight(), transparent: true, depthWrite: false }),
+    new THREE.MeshStandardMaterial({ color: 0x9088b0, roughness: 1, alphaMap: poolOfLight(), transparent: true, depthWrite: false }),
   );
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;

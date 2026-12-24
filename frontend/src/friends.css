@@ -1,2 +1,3 @@
 /* What the friends' page leaves out: photos never leave a friend's computer (and video on a date comes only after the photo step), and the AI chat stays on the owner's. */
 body.friends :is(#nav-photo, #upload-panel, #chat-toggle, #chat-panel, #photo-face, #photo-face-hint, .dating-photos, .dating-photo-extra, .dating-video) { display: none !important; }
+body.friends [data-needs]:is([data-needs='photo'], [data-needs='chat'], [data-needs='head']) { display: none !important; }

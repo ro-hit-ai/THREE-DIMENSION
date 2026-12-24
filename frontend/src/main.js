@@ -38,10 +38,12 @@ import { initMirrorPanel } from './mirror/panel.js';
 import { initLiving } from './living/index.js';
 import { createMoodLight } from './living/light.js';
 import { createOpener } from './ui/open.js';
+import { initHome } from './ui/home.js';
 
 let dressing = null; // the dress-up panel, made further down
 let presenter = null; // slides beside the avatar (present/), made further down
 let conversation = null; // the two avatars talking (conversation/), made further down
+let home = null; // the home screen (ui/home.js), made further down
 let living = null; // touch to change, the film camera and the mood light (living/), made further down
 const stage = createStage(document.getElementById('stage'));
 const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -104,7 +106,7 @@ function useAvatar(next) {
   stage.scene.add(avatar.object3d);
   applyPhotoFace();
   avatar.wear(dressing.getLook()); dressing.refresh();
-  living?.avatarChanged(); presenter?.bodyCame();
+  living?.avatarChanged(); presenter?.bodyCame(); home?.refresh();
 }
 
 const BODIES = { // the realistic bodies, loaded from files
@@ -193,6 +195,7 @@ function setDrawing(name) {
   const stylized = stage.drawing.name === 'stylized';
   drawingBtn.setAttribute('aria-pressed', String(stylized));
   for (const n of ['realistic', 'stylized']) document.getElementById(`drawing-${n}`).setAttribute('aria-pressed', String((n === 'stylized') === stylized));
+  home?.refresh();
 }
 const chooseDrawing = (name) => { setDrawing(name); keepDrawing(localStorage, stage.drawing.name); };
 drawingBtn.addEventListener('click', () => chooseDrawing(stage.drawing.name === 'stylized' ? 'realistic' : 'stylized'));
@@ -361,7 +364,7 @@ const uploads = initUploadPanel(document.getElementById('upload-panel'), {
 });
 
 editor.setSpec({ ...editor.getSpec(), ...keptHair(localStorage), ...keptFigure(localStorage) }); // a photo loaded later brings its own hair
-showKind('male');
+const firstBody = showKind('male');
 
 // ---- photo-real 3D head from a video (heads/, docs/HEAD_3D.md) ----
 /** Shows a parsed head file instead of the body, close up. */
@@ -526,8 +529,8 @@ const world = initWorld({
   stage, opener: document.getElementById('nav-world'), getAvatar: () => avatar, rooms, reducedMotion: () => mq.matches, say: (words) => speech.speakText(words), ground: () => party.place,
   describe: () => ({ kind: avatar.kind, spec: shown(editor.getSpec()), look: dressing.getLook() }), dating,
   place(name) { datePlace = name; party.backdrop(name ?? dressing.getLook().backdrop); },
-  allowed: () => (isRecording() || recording.drives ? 'Finish the video first.' : presenter?.on ? 'Stop presenting first.' : conversation?.playing ? 'Stop the conversation first.' : rooms.view?.room ? 'Leave the room or end the hangout first.' : !['male', 'female', 'styled'].includes(avatar.kind) ? 'Choose a body for your avatar first.' : null),
-  onEnter() { document.getElementById('drawer-close')?.click(); living?.reveal.end(); speech.stop(); setAutoRotate(false); setFaceView(false); mirror.stop?.(); },
+  allowed: () => (isRecording() || recording.drives ? 'Finish the video first.' : presenter?.playing ? 'Stop presenting first.' : conversation?.playing ? 'Stop the conversation first.' : rooms.view?.room ? 'Leave the room or end the hangout first.' : !['male', 'female', 'styled'].includes(avatar.kind) ? 'Choose a body for your avatar first.' : null),
+  onEnter() { presenter?.close(); document.getElementById('drawer-close')?.click(); living?.reveal.end(); speech.stop(); setAutoRotate(false); setFaceView(false); mirror.stop?.(); },
 });
 
 // ---- render loop ----
@@ -559,8 +562,8 @@ function advance(dt, step) {
 const card = initCard({
   opener: document.getElementById('card-open'), stage, getAvatar: () => avatar, getLook: () => (avatar.canWear ? dressing.getLook() : {}), fromPhoto: () => !!linkedAvatarId && photo.on && avatar.kind !== 'mannequin',
   scene: () => party.picture ?? (party.place ? placePicture(stage, party.place) : null),
-  allowed: () => whyNoRecording() ?? (isRecording() || recording.drives ? 'Finish the video first.' : presenter?.on ? 'Stop presenting first.' : conversation?.playing ? 'Stop the conversation first.' : world.on || world.away ? 'Leave the avatar world first.' : null),
-  onOpen() { living?.reveal.end(); speech.stop(); },
+  allowed: () => whyNoRecording() ?? (isRecording() || recording.drives ? 'Finish the video first.' : presenter?.playing ? 'Stop presenting first.' : conversation?.playing ? 'Stop the conversation first.' : world.on || world.away ? 'Leave the avatar world first.' : null),
+  onOpen() { presenter?.close(); living?.reveal.end(); speech.stop(); },
 });
 let chat = null; // the AI chat panel, made below
 // While a model on this computer writes an answer the stage is drawn less often, which leaves it more of the processor (framePace.js).
@@ -597,3 +600,13 @@ frame();
 
 // ---- AI chat: type or say something and the avatar answers out loud, with a mood (chat/, docs/AI_CHAT.md) ----
 chat = initChatPanel(document.getElementById('chat-toggle'), { speech, getAvatar: () => avatar, wishes: { now: living.state, perform: living.act } });
+
+// ---- the home screen: the first steps and a picture for every feature (ui/home.js, docs/LAYOUT.md) ----
+home = initHome(document.getElementById('home-panel'), {
+  kind: () => wanted, showKind, drawing: () => stage.drawing.name, draw: chooseDrawing,
+  wear: (name) => dressing.wearReady(name), surprise: () => dressing.surprise(), play: (name) => avatar.play(name),
+  say: (words) => speech.speakText(words), sayNote: () => document.getElementById('speech-status').textContent,
+  dress: (section) => dressing.show(section), card: () => card.open(),
+});
+document.getElementById('welcome-open').addEventListener('click', () => home.again());
+firstBody.then(() => { if (!home.path.over && !mq.matches) setTimeout(() => avatar.play('wave'), 600); }); // hello, on the first visit

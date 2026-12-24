@@ -1,6 +1,6 @@
 # AI chat: talk to the avatar
 
-Press **💬 Talk to it** in the Speak panel. Type something (Enter sends) or press **🎤 Speak** and say it. The avatar answers out loud with
+Press **AI chat** in the menu. Type something (Enter sends) or press **🎤 Speak** and say it. The avatar answers out loud with
 the voice chosen in the Speak panel and lip sync, and its face takes the mood the model picked (happy, surprised, angry, thinking), with
 a laugh now and then. **Keep listening** turns the microphone on again after each answer, so you can just talk. **Stop** stops the answer,
 **New chat** forgets what was said.

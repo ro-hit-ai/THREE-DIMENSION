@@ -4,7 +4,7 @@
 #living-name.on { opacity: 1; }
 #living-name i { font-style: normal; font-weight: 400; color: var(--muted); }
 #living-hint { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); margin: 0; padding: 9px 16px; border-radius: 99px; background: rgba(20, 22, 29, 0.88); border: 1px solid rgba(255, 255, 255, 0.12); color: var(--ink); text-align: center; animation: living-in 0.5s var(--ease); }
-body:has(#welcome:not([hidden])) #living-hint { display: none; }
+body[data-panel='home-panel'] #living-hint { display: none; } /* one thing at a time: the first steps are beside it */
 @keyframes living-in { from { opacity: 0; translate: 0 14px; } }
 
 #living-fan { position: absolute; inset: 0; overflow: hidden; }
@@ -81,5 +81,4 @@ body:has(#living-fan.rows.low:not([hidden])) #view-tools { visibility: hidden; }
   .ask-try { flex-wrap: nowrap; justify-content: flex-start; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
   .ask-try button { flex: none; }
   body[data-panel] #living-ask { display: none; } /* half a stage is left: it would lie on the legs */
-  body:has(#welcome:not([hidden])) #living-ask { visibility: hidden; }
 }

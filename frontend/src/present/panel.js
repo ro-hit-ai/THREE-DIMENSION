@@ -192,6 +192,8 @@ export function initPresenter(root, { stage, speech, recording, getAvatar, ready
   read();
   return {
     get on() { return on; }, get playing() { return !!running; }, start, stop,
+    /** Puts the slides away at once, for something else that wants the stage; not while a talk is given. */
+    close() { if (!running && on) { root.hidden = true; leave(); } },
     /** Another body is about to go on the stage: this one goes back to its place. */
     bodyLeaves() { if (!on) return; const a = getAvatar(); a.object3d.position.x = 0; a.object3d.rotation.y = 0; a.setLookAt?.(null); },
     bodyCame() { if (on) arrange(); },

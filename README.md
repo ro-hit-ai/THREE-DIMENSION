@@ -9,6 +9,7 @@ speech with lip sync) and M4 (recording to video) are built. M5 (trying open-sou
 
 ## What it does
 
+- **Home:** the first screen has every feature with a picture, one press away, and on the first visit three steps: choose a body, dress it, let it talk. See [docs/LAYOUT.md](docs/LAYOUT.md).
 - **Avatar:** a realistic male body (Microsoft Rocketbox "Male_Adult_08", MIT licence, see [docs/MALE_BODY.md](docs/MALE_BODY.md)), plus a stylised
   character and a mannequin. Gestures work on named joints, so the body can be swapped without changing them.
 - **Female body:** a realistic woman (Microsoft Rocketbox "Female_Adult_01", MIT licence) under Character > Female. She moves, blinks and speaks (with a female voice), and her skin, hair colour, height and
@@ -30,14 +31,14 @@ speech with lip sync) and M4 (recording to video) are built. M5 (trying open-sou
 - **Avatar hangouts:** two connected people meet as avatars in a place they pick, with question cards and two small games, and are asked in private whether they would meet again. See docs/DATING_DATE.md.
 - **Photos step by step:** the photos of two connected people get clearer in three steps, each only when both say yes. See docs/DATING_PHOTOS.md.
 - **Optional face outline:** makes the head as wide and as long as the face in the photo. Off unless you set it up (below). See [docs/FACE_OVAL.md](docs/FACE_OVAL.md).
-- **AI chat:** type or say something and the avatar answers out loud with lip sync and a fitting mood (💬 Talk to it). The answer comes from a free model on this computer (Ollama, the default) or, if you choose, a hosted model with your own key in `.env`. See [docs/AI_CHAT.md](docs/AI_CHAT.md).
+- **AI chat:** type or say something and the avatar answers out loud with lip sync and a fitting mood (menu: AI chat). The answer comes from a free model on this computer (Ollama, the default) or, if you choose, a hosted model with your own key in `.env`. See [docs/AI_CHAT.md](docs/AI_CHAT.md).
 - **Face shape from a 3D face model:** with the face outline set up, a 3D face model (ICT-FaceKit, MIT) is fitted to the photo's 3D points and the realistic head takes its shape. See [docs/FACE_MODEL.md](docs/FACE_MODEL.md).
 - **Optional talking photo:** a video of the uploaded photo itself speaking the text, made by a neural model (SadTalker, Apache-2.0) on this computer. Realistic, but slow without an NVIDIA graphics card, and the head cannot turn around. Off unless you set it up. See [docs/TALKING_PHOTO.md](docs/TALKING_PHOTO.md).
-- **Conversation:** the man and the woman stand together and take turns saying the lines of a short script (Him: / Her:), each in their own voice with lip sync, the listener looking at the speaker. Speak > 💬 Conversation. See [docs/CONVERSATION.md](docs/CONVERSATION.md).
+- **Conversation:** the man and the woman stand together and take turns saying the lines of a short script (Him: / Her:), each in their own voice with lip sync, the listener looking at the speaker. Menu: Conversation. See [docs/CONVERSATION.md](docs/CONVERSATION.md).
 - **3D head from a video (beta, optional):** a photo-real head that turns all the way round, talks and blinks, built from a short video of you turning your head.
   The video is checked in the app; the head is built on a computer with an NVIDIA graphics card (free in Google Colab, nothing on yours) and added as a file.
   Personal, non-commercial use only (FLAME, VHAP and GaussianAvatars licences). See [docs/HEAD_3D.md](docs/HEAD_3D.md).
-- **Live room:** two people, or a group of up to six, each with Avatar Studio on their own computer, meet in a room with a 6-letter code (🌐 Live room) and see each other's avatars together, live, each voice coming from its avatar: gestures, lips and voice (the Speak button, or a microphone), the photo face if they allow it, and a chat. Direct between the browsers (WebRTC) on the same network; the backend's room server only introduces them. See [docs/ROOMS.md](docs/ROOMS.md).
+- **Live room:** two people, or a group of up to six, each with Avatar Studio on their own computer, meet in a room with a 6-letter code (menu: Live room) and see each other's avatars together, live, each voice coming from its avatar: gestures, lips and voice (the Speak button, or a microphone), the photo face if they allow it, and a chat. Direct between the browsers (WebRTC) on the same network; the backend's room server only introduces them. See [docs/ROOMS.md](docs/ROOMS.md).
 
 ## Requirements
 

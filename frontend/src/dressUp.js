@@ -82,8 +82,11 @@ export function initDressUp(root, toggle, { onWear, onHair, onParty, onSnapshot,
     return wrap;
   }
 
+  /** Puts on one of the ready-made looks (LOOKS), by its name. */
+  function wearReady(name) { const l = LOOKS.find((x) => x.name === name); if (!l) return; apply(l.look, l.hair); if (name !== 'Me') { onParty(); onPlay('success'); } }
+
   function looksPage() {
-    const ready = grid('Ready-made looks', ...LOOKS.map((l) => tile(l.icon, l.name, false, () => { apply(l.look, l.hair); if (l.name !== 'Me') { onParty(); onPlay('success'); } })));
+    const ready = grid('Ready-made looks', ...LOOKS.map((l) => tile(l.icon, l.name, false, () => wearReady(l.name))));
     const mine = saved.map((s, i) => {
       const t = tile('💾', `Look ${i + 1}`, false, () => apply(s.look, s.hair)), x = button('×', () => { saved.splice(i, 1); keep(storage, SAVED, saved); render(); }, 'dress-remove');
       x.setAttribute('aria-label', `Remove look ${i + 1}`); return el('div', { className: 'dress-saved' }, t, x);
@@ -140,7 +143,7 @@ export function initDressUp(root, toggle, { onWear, onHair, onParty, onSnapshot,
     get section() { return root.hidden ? null : tab; },
     /** Changes some of what is worn, as pressing the tiles does (living/). */
     change(patch) { set(patch, !root.hidden); },
-    surprise, confetti: () => onParty(), snapshot: () => onSnapshot(),
+    wearReady, surprise, confetti: () => onParty(), snapshot: () => onSnapshot(),
     refresh() { if (!root.hidden) render(); },
   };
 }

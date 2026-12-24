@@ -6,6 +6,7 @@ import './world.css';
 import { createLobby, SIGNS, WHERE } from './lobby.js';
 import { STICKERS, createTogether } from './together.js';
 import { playable, recordNote } from './voiceNote.js';
+import { notice } from '../ui/notice.js';
 import { createSignal } from '../rooms/signal.js';
 import { roomServerUrl } from '../rooms/protocol.js';
 import { buildBody, dropTag, lookToward, nameTag } from '../rooms/remote.js';
@@ -150,7 +151,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, gr
   function look() { stage.controls.target.set(0, 1.15, 0); const m = lobby.state.me, a = (m?.yaw ?? 0) + Math.PI; stage.camera.position.set(4.6 * Math.sin(a), 2.15, 4.6 * Math.cos(a)); stage.controls.update(); }
   let looked = false;
   function enter() {
-    const no = allowed(); if (no) { opener.title = no; return no; }
+    const no = allowed(); if (no) { notice(no); return no; }
     if (away?.date && !rooms.view?.room) away.done(); // the date is over, only its last question is still open
     if (lobby.state.on || away) return null;
     allow ??= forbidRecording('Nobody is recorded in the avatar world');
