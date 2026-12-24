@@ -26,7 +26,7 @@ for (const [id, name] of [['face-view', 'Face view, or the full body'], ['autoro
 
 // ---- the drawer: one panel at a time ----
 const talk = new Set(['speech-panel', 'chat-panel', 'talk-panel', 'rooms-panel']);
-const TITLES = { 'spec-panel': 'Character', panel: 'Moves and moods', 'dress-panel': 'Dress up', 'upload-panel': 'Your photo', 'present-panel': 'Present', 'dating-panel': 'Dating' };
+const TITLES = { 'spec-panel': 'Character', panel: 'Moves and moods', 'dress-panel': 'Dress up', 'upload-panel': 'Your photo', 'present-panel': 'Present', 'dating-panel': 'Friends' };
 const list = [
   ['spec-panel', 'nav-character'], ['panel', 'nav-moves'], ['dress-panel', 'dress-toggle', true], ['upload-panel', 'nav-photo'], ['present-panel', 'nav-present'], ['dating-panel', 'nav-dating'],
   ['speech-panel', 'tab-speak'], ['chat-panel', 'chat-toggle', true], ['talk-panel', 'talk-toggle', true], ['rooms-panel', 'rooms-toggle', true],

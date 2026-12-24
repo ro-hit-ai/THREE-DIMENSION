@@ -25,7 +25,7 @@ export function reportForm({ name, reasons, lines = [], send, back, chat = true 
   const cancel = el('button', { type: 'button', textContent: 'Back' });
   cancel.addEventListener('click', back);
   const form = el('form', { className: 'dating-report' }, el('h3', { textContent: `Report ${name}`, tabIndex: -1 }),
-    el('p', { className: 'hint', textContent: `${name} is not told. The people who run this test see your reason, your note${lines.length ? `, the last lines of this ${chat ? 'date' : 'walk'}` : ''}${chat ? ' and your last messages with each other' : ''}.` }),
+    el('p', { className: 'hint', textContent: `${name} is not told. The people who run this test see your reason, your note${lines.length ? `, the last lines of this ${chat ? 'hangout' : 'walk'}` : ''}${chat ? ' and your last messages with each other' : ''}.` }),
     pick, el('label', { className: 'dating-field' }, el('span', { textContent: 'What happened? (optional)' }), note),
     el('label', { className: 'consent' }, block, el('span', { textContent: `Also block ${name}. You will not see each other any more${chat ? ', and your messages are deleted from your chat' : ''}.` })), wrong,
     el('div', { className: 'row' }, cancel, go));

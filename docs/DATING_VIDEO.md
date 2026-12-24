@@ -1,8 +1,8 @@
-# Video on a date (the last step of avatar-first dating)
+# Video on a hangout (the last step of making friends as avatars)
 
 Avatar, then photo face (docs/DATING_PHOTOS.md), then video: each only when both privately say yes.
 
-1. On a date, press **Video, if you both want it**. It works once both have reached "The photo" with each other; before that it says so, and the camera stays off.
+1. On a hangout, press **Video, if you both want it**. It works once both have reached "The photo" with each other; before that it says so, and the camera stays off.
 2. The camera opens and only you see it. **Yes, if ... says yes too** gives your yes; **Not now** closes the camera.
 3. The other person is not told. They find out by saying yes too. Until then nothing of your camera is sent.
 4. With both yeses you see each other within about two seconds. The avatars stay on the stage.
@@ -10,7 +10,7 @@ Avatar, then photo face (docs/DATING_PHOTOS.md), then video: each only when both
 **Turn the video off for both** ends it for both, and both must say yes again. It also ends when one leaves, blocks, reports or closes the page, when the photos
 are hidden again, when a third person enters the room, or when the backend does not answer. The avatar's voice and the microphone are not changed by the video.
 
-A date is not recorded in the app (docs/DATING_SAFETY.md), but another program or a phone can still film the screen. The page cannot prevent that.
+A hangout is not recorded in the app (docs/DATING_SAFETY.md), but another program or a phone can still film the screen. The page cannot prevent that.
 
 ## How it works
 
