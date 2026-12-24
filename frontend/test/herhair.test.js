@@ -1,7 +1,7 @@
 // Loose hair of Character > Female (src/avatar/herHair.js). Numbers only, no photo.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { HER_HAIR, HIS_HAIR, buildHerHair, herStyleFromPhoto } from '../src/avatar/herHair.js';
+import { HER_HAIR, buildHerHair, herStyleFromPhoto } from '../src/avatar/herHair.js';
 import { HEAD_TOP, skinAlong } from '../src/avatar/hairStyles.js';
 import { surfaceAt } from '../src/avatar/hairHang.js';
 import { FEMALE_HAIR_STYLES } from '../src/avatar/spec.js';
@@ -88,10 +88,11 @@ test('her loose hair falls in locks: at the tips it stands in bundles with gaps 
   }
 });
 
-test('his medium wavy hair is made the same way: parted, down to the ears, clear of the eyes, off the shoulders', () => {
-  const h = buildHerHair('wavy', { figure: 'male' }), p = h.positions, n = HIS_HAIR.wavy.segments + 1, tips = [];
-  assert.ok(p.every(Number.isFinite) && h.strands === HIS_HAIR.wavy.strands);
-  for (let i = 0; i < p.length; i += 3) assert.ok(!(p[i + 2] > 0.07 && Math.abs(p[i]) < 0.05 && p[i + 1] > 1.6 && p[i + 1] < 1.725), 'over an eye');
-  for (let s = 0; s < h.strands; s++) tips.push(p[6 * (s * n + n - 1) + 1]);
-  assert.ok(Math.min(...tips) > 1.57 && Math.max(...tips) < 1.7, `${Math.min(...tips)}..${Math.max(...tips)}`);
+test('his long hair is a cut of its own: shorter than hers, clear of the face, behind the shoulders', () => {
+  for (const s of ['long', 'longwavy']) {
+    const h = buildHerHair(s, { figure: 'male' }), p = h.positions, hers = buildHerHair(s).positions, low = (q) => { let m = 9; for (let i = 1; i < q.length; i += 3) m = Math.min(m, q[i]); return m; };
+    assert.ok(p.every(Number.isFinite) && low(p) > low(hers) + 0.05, `${s}: ${low(p)}`);
+    let face = 0; for (let i = 0; i < p.length; i += 3) if (p[i + 2] > 0.07 && Math.abs(p[i]) < 0.05 && p[i + 1] > 1.6 && p[i + 1] < 1.725) face++;
+    assert.equal(face, 0, `${s}: over the face`);
+  }
 });
