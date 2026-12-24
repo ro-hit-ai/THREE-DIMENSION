@@ -3,7 +3,7 @@
 import { blockPerson, choosePerson, forgetPasses, getMessages, getPeople, sendMessage, unblockPerson, undoPass } from '../api.js';
 import { createFigure } from './figure.js';
 import { createPhotos } from './photos.js';
-import { INVITED_FOR, countNews, fitText, invitedTo, openers, timeText } from './talk.js';
+import { INVITED_FOR, countNews, fitText, invitedTo, openers, timeText, turnOf } from './talk.js';
 
 const LOOK = 20000, LOOK_CHAT = 4000; // ms between looks for something new: everywhere, and in an open chat
 const SEEN = 'datingSeenMatches';
@@ -24,7 +24,7 @@ const p = (text, className = 'hint') => el('p', { textContent: text, className }
  * @param go (tab) opens a tab; say (text, kind) the line under the panel; onCount () when `news` changed
  */
 export function createPeople({ box, me, options, dates, portraits = null, intro = null, say, view, shown, go, onCount = () => {}, storage = window.localStorage }) {
-  let data = null, chat = null, lastPass = null, busy = false, asked = 0, sure = null; // chat: { id, last, list }; sure: the button that waits for a second press
+  let data = null, chat = null, lastPass = null, busy = false, asked = 0, sure = null, allOn = ''; // allOn: the day on which Show more was pressed; chat: { id, last, list }; sure: the button that waits for a second press
   const seen = () => { try { return JSON.parse(storage.getItem(SEEN) ?? '[]'); } catch { return []; } };
   const label = (list, id) => options()?.[list]?.find((x) => x.id === id)?.label ?? id;
   const problem = (r) => say(r.body?.error?.message ?? 'The backend does not answer. Is it running?', 'error');
@@ -84,7 +84,7 @@ export function createPeople({ box, me, options, dates, portraits = null, intro 
     const chip = (i, both) => el('span', { className: both ? 'dating-tag both' : 'dating-tag', textContent: label('interests', i) });
     return [
       el('div', { className: 'dating-fit' }, el('strong', { textContent: fitText(c.fit) }), meter),
-      p('How well your answers suit each other, both ways. Neither of you sees the other\u2019s answers.'),
+      p('Mostly how well your answers suit each other, both ways, and a little your interests, distance and what you look for. Neither of you sees the other\u2019s answers.'),
       p(label('intents', c.intent), 'dating-intent'),
       shared.length ? el('div', {}, p(shared.length === 1 ? 'You both like' : `You both like these ${shared.length}`, 'dating-sub'), el('div', { className: 'dating-chips' }, ...shared.map((i) => chip(i, true)))) : null,
       rest.length ? el('div', {}, p(shared.length ? 'Also into' : 'Into', 'dating-sub'), el('div', { className: 'dating-chips' }, ...rest.map((i) => chip(i, false)))) : null,
@@ -99,12 +99,16 @@ export function createPeople({ box, me, options, dates, portraits = null, intro 
 
   // ---- People ----
   function drawPeople() {
-    const [c, ...more] = data.suggestions;
+    const day = new Date().toDateString(), { person: c, left, wildcard, hidden } = turnOf(data, allOn === day), next = left ? data.suggestions[1] : null;
     const undo = lastPass && button(`Undo: ${lastPass.name}`, () => once(async () => {
       const r = await undoPass(me(), lastPass.id); if (!r.ok) { problem(r); return; }
       const back = lastPass.id; lastPass = null; await load();
       data.suggestions.sort((a, b) => (b.id === back) - (a.id === back)); draw(); say('');
     }));
+    if (!c && hidden) {
+      return [el('h3', { textContent: 'That is everyone for today' }), p('Tomorrow there are new suggestions. You can also go on now with the others who suit you.'),
+        el('div', { className: 'row' }, button('Show more', () => { allOn = day; say(''); draw(); top(); }, 'primary'), undo), ...blockedList()];
+    }
     if (!c) {
       return [el('h3', { textContent: 'Nobody new right now' }),
         p(data.liked ? `You like ${data.liked === 1 ? '1 person' : `${data.liked} people`} who ${data.liked === 1 ? 'has' : 'have'} not answered yet. If they like you too, they show up in Matches.` : 'People show up here when each of you is what the other is looking for.'),
@@ -113,7 +117,7 @@ export function createPeople({ box, me, options, dates, portraits = null, intro 
           const r = await forgetPasses(me()); if (!r.ok) { problem(r); return; } lastPass = null; await load(); draw();
         })) : null, button('Change what I look for', () => go('profile'))), ...blockedList()];
     }
-    if (portraits && more[0]?.avatar_look) portraits.picture(more[0].avatar_look, hueOf(more[0])).catch(() => {}); // so the next one is there at once
+    if (portraits && next?.avatar_look) portraits.picture(next.avatar_look, hueOf(next)).catch(() => {}); // so the next one is there at once
     const choose = (choice) => once(async () => {
       const r = await choosePerson(me(), c.id, choice);
       if (!r.ok) { problem(r); await load(); draw(); return; }
@@ -123,10 +127,10 @@ export function createPeople({ box, me, options, dates, portraits = null, intro 
       else say(choice === 'like' ? `You like ${c.display_name}. They only find out if they like you too.` : '');
     });
     return [
-      el('article', { className: 'dating-card' }, ...hello(c), about(c), ...facts(c)),
+      el('article', { className: 'dating-card' }, ...hello(c), about(c), wildcard ? p('Today\u2019s wildcard: not one of your best fits, but who knows?') : null, ...facts(c)),
       el('div', { className: 'row dating-choose' }, button('Pass', () => choose('pass')), button('\u2665 Like', () => choose('like'), 'primary')),
       el('div', { className: 'row' }, undo, blockButton(c)),
-      more.length ? p(`${more.length} more after ${c.display_name}`) : null, ...blockedList(),
+      left ? p(`${left} more ${hidden ? 'today' : ''} after ${c.display_name}`.replace('  ', ' ')) : null, ...blockedList(),
     ];
   }
   function blockedList() {

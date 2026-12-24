@@ -5,7 +5,7 @@ this computer, for the friends test.
 
 ## Using it
 
-- **People** shows one person at a time, the best fit first: name, age, city, the fit, what you both like, and what they are looking for. **Like** or
+- **People** shows five people a day, one at a time, the best fit first and a wildcard last; **Show more** goes on with the others: name, age, city, the fit, what you both like, and what they are looking for. **Like** or
   **Pass**; a pass can be undone, and everyone you passed can be shown again. They are not told about a like unless they like you too, and never about a pass.
 - **Matches** lists everyone who likes you back. Open one to write to each other. Until the first message there are a few ideas for one, made from
   the interests you share. A number on **Dating** in the menu tells of new matches and messages (looked up every 20 seconds, every 4 in an open chat).
@@ -19,8 +19,7 @@ The two must share a language, and both must be what the other asked for: gender
 private fields included. A dealbreaker question the other did not answer leaves nobody out. Someone serious and someone casual still see each other, but last.
 
 Each day has five people: the best four and one **wildcard** from further down the list, the same all day. Every like or pass uses up one of the five. `GET
-people` still returns everyone who suits, today's first, with `today` (how many are today's) and `wildcard` (an id or null). **The People screen does not use
-these two yet:** it goes on through the whole list. From the sixth like someone gets in a day, each further one puts them a little lower in everybody's list
+people` still returns everyone who suits, today's first, with `today` (how many are today's) and `wildcard` (an id or null), since API version 19. From the sixth like someone gets in a day, each further one puts them a little lower in everybody's list
 until midnight; the fit that is shown does not change, or it would tell how many likes they got.
 
 ## The fit
