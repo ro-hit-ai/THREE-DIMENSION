@@ -530,8 +530,9 @@ const world = initWorld({
   stage, opener: document.getElementById('nav-world'), getAvatar: () => avatar, rooms, reducedMotion: () => mq.matches, say: (words) => speech.speakText(words), ground: () => party.place,
   describe: () => ({ kind: avatar.kind, spec: shown(editor.getSpec()), look: dressing.getLook() }), dating,
   place(name) { datePlace = name; showPlace(); },
-  allowed: () => (isRecording() || recording.drives ? 'Finish the video first.' : presenter?.on ? 'Stop presenting first.' : conversation?.playing ? 'Stop the conversation first.' : rooms.view?.room ? 'Leave the room or end the hangout first.' : !['male', 'female', 'styled'].includes(avatar.kind) ? 'Choose a body for your avatar first.' : null),
-  onEnter() { document.getElementById('drawer-close')?.click(); living?.reveal.end(); speech.stop(); setAutoRotate(false); setFaceView(false); mirror.stop?.(); },
+  allowed: () => (isRecording() || recording.drives ? 'Finish the video first.' : presenter?.playing ? 'Stop the talk first.' : conversation?.playing ? 'Stop the conversation first.' : rooms.view?.room ? 'Leave the room or end the hangout first.' : !['male', 'female', 'styled'].includes(avatar.kind) ? 'Choose a body for your avatar first.' : null),
+  onEnter() { document.getElementById('drawer-close')?.click(); presenter?.leave(); // its slides go now, not after the camera was set
+    living?.reveal.end(); speech.stop(); setAutoRotate(false); setFaceView(false); mirror.stop?.(); },
 });
 
 document.addEventListener('home', (e) => { // the home screen comes or goes

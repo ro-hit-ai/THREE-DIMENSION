@@ -9,7 +9,7 @@ photo face if the other person allows it, and a chat.
 1. Both start Avatar Studio as usual (backend and frontend, see the README). The backend now also runs a small **room server** on port 8001.
 2. One of you presses **🌐 Live room**, then **Start a room**. A code like `K7P 2QX` appears. **Your name** (optional) is what the others
    see over your avatar and in the chat; without one you are "Guest" and a number, the same number on every page.
-3. Each of the others presses **🌐 Live room**, types the room server's address under **Connection settings > Room server** (see below), then the code, and **Join**.
+3. Each of the others presses **🌐 Live room**, types the room server's address under **More settings > Room server** (see below), then the code, and **Join**.
 4. The avatars now stand together: two side by side, a group on a shallow arc with yours on the left (see "A group" below). Talk with the Speak box (its sound and lip sync go to the other side), or press
    **🎤 Talk with my microphone**. Type in the chat line at any time.
 5. **Leave the room**, or close the page. The room stays open as long as one person is in it, and someone new can take a free place.
@@ -90,7 +90,7 @@ The room server listens only on this computer at first (`ROOMS_HOST=127.0.0.1`).
 1. On the computer that starts the room, add `ROOMS_HOST=0.0.0.0` to the git-ignored `.env` and restart the backend. Windows asks once whether
    Python may accept connections on private networks: allow it for private networks only.
 2. The Live room panel then says which address others use, for example `192.168.1.20:8001`.
-3. The other person types that address under **Connection settings > Room server**.
+3. The other person types that address under **More settings > Room server**.
 
 Only the room server is opened to the network, not the API with the photos: each person's photos stay on their own computer, and their own
 browser shows their own app from `localhost`.
@@ -138,7 +138,7 @@ Not set up, and not needed at home or in an office. Two things stand in the way:
 - **The room server must be reachable.** Over the internet that means forwarding port 8001 on the router of the computer that starts rooms.
   Think twice: anyone who finds the port can try codes. There is no password beyond the code.
 - **The direct line needs to find a way through both routers.** On the same network the browsers connect without help. Across the internet
-  they need a STUN server, which tells each browser its public address (a field under Connection settings; empty by default, because the
+  they need a STUN server, which tells each browser its public address (a field under More settings; empty by default, because the
   project uses no outside services). Free public STUN servers exist. Behind strict company firewalls or some mobile networks even STUN is not
   enough, and a **TURN server** would have to pass the voice and the moves on; none is set up here and none is added that costs money.
   Without either, the room still works through the room server, just without the voice line.

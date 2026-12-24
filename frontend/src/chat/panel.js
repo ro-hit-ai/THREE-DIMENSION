@@ -6,17 +6,20 @@ import { createChatSession, describeStatus } from './session.js';
 import { createListener } from './listen.js';
 import { replyTo, splitWishes } from './wishes.js';
 
+/** What one can press before anything was said. */
+const IDEAS = ['Tell me a joke', 'Put on a red hat', 'How are you today?', 'Dance for me'];
+
 const PANEL = `
   <div class="chat-head"><h2>Talk to the avatar</h2><button id="chat-close" type="button" aria-label="Close the chat">Close</button></div>
   <p id="chat-model" role="status" data-ready="false">Checking the model...</p>
   <p id="chat-privacy" class="hint" hidden></p>
   <ul id="chat-log" aria-live="polite" aria-label="The conversation"></ul>
   <div class="chat-input">
-    <textarea id="chat-text" rows="2" maxlength="1000" aria-label="What you say to the avatar" placeholder="Say hello... (Enter sends, Shift+Enter is a new line)"></textarea>
-    <button id="chat-send" type="button">Send</button>
+    <textarea id="chat-text" rows="2" maxlength="1000" aria-label="What you say to the avatar" placeholder="Write something..."></textarea>
+    <button id="chat-mic" type="button" aria-pressed="false" aria-label="Speak" title="Speak instead of typing: press, say something, and stop talking"><svg aria-hidden="true"><use href="#i-mic" /></svg></button>
+    <button id="chat-send" class="primary" type="button" aria-label="Send" title="Send (Enter; Shift+Enter is a new line)"><svg aria-hidden="true"><use href="#i-send" /></svg></button>
   </div>
   <div class="chat-row">
-    <button id="chat-mic" type="button" aria-pressed="false" title="Speak instead of typing: press, say something, and stop talking">🎤 Speak</button>
     <label title="After each answer the microphone listens again, so you can just talk"><input id="chat-hands-free" type="checkbox" /> Keep listening</label>
     <button id="chat-stop" type="button" disabled>Stop</button>
     <button id="chat-clear" type="button" title="Forget this conversation and start a new one">New chat</button>
@@ -59,9 +62,11 @@ export function initChatPanel(toggle, { speech, getAvatar, wishes = null }) {
   function render({ messages, busy, thinking }) {
     log.replaceChildren();
     if (!messages.length) {
-      const li = document.createElement('li');
-      li.className = 'empty';
-      li.textContent = 'Say hello, ask a question, or say "put on a red hat and tell me a joke".';
+      const li = document.createElement('li'), title = document.createElement('strong'), more = document.createElement('p'), row = document.createElement('div');
+      li.className = 'empty'; row.className = 'chat-ideas';
+      title.textContent = 'What shall we talk about?'; more.textContent = 'Your avatar answers out loud. It can change its look, too.';
+      for (const words of IDEAS) { const b = document.createElement('button'); b.type = 'button'; b.textContent = words; b.addEventListener('click', () => ask(words)); row.append(b); }
+      li.append(title, more, row);
       log.appendChild(li);
     }
     for (const m of messages) {
@@ -84,7 +89,7 @@ export function initChatPanel(toggle, { speech, getAvatar, wishes = null }) {
     }
     log.scrollTop = log.scrollHeight;
     send.disabled = busy || (!ready && !wishes);
-    stop.disabled = !busy;
+    stop.disabled = !busy; $('#chat-clear').disabled = !messages.length;
     if (thinking) say('Thinking...'); else if (busy) say(''); // it is talking
   }
   render({ messages: [], busy: false, thinking: false });
@@ -137,7 +142,7 @@ export function initChatPanel(toggle, { speech, getAvatar, wishes = null }) {
       const heard = await ear.listen({ onPartial: (t) => { text.value = t; } });
       mic.setAttribute('aria-pressed', 'false');
       text.value = '';
-      if (!heard) { say('Nothing was heard. Press Speak and try again.'); return; }
+      if (!heard) { say('Nothing was heard. Press the microphone and try again.'); return; }
       ask(heard);
     } catch (err) {
       mic.setAttribute('aria-pressed', 'false');
@@ -169,8 +174,8 @@ export function initChatPanel(toggle, { speech, getAvatar, wishes = null }) {
       const where = await ear.where();
       micNote.hidden = false;
       micNote.textContent = where === 'device'
-        ? 'Speak: your voice is turned into text in the browser, on this computer.'
-        : 'Speak uses your browser\'s speech to text, which Chrome and Edge do on Google\'s or Microsoft\'s servers. Type if you would rather not.';
+        ? 'The microphone: your voice is turned into text on this computer.'
+        : 'The microphone sends your voice to Google or Microsoft, whose service turns it into text for Chrome and Edge. Typing does not.';
     }
   }
 

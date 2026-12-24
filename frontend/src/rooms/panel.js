@@ -45,7 +45,7 @@ export function initRooms({ stage, speech, getAvatar, describe, reducedMotion = 
 
   const status = el('p', { id: 'rooms-status', className: 'hint' }); status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
   const codeOut = el('p', { id: 'rooms-code', hidden: true });
-  const startBtn = el('button', { type: 'button', textContent: 'Start a room' });
+  const startBtn = el('button', { type: 'button', className: 'primary', textContent: 'Start a room' });
   const codeIn = el('input', { id: 'rooms-code-in', type: 'text', maxLength: 9, placeholder: 'Code', autocomplete: 'off', spellcheck: false });
   codeIn.setAttribute('aria-label', 'Room code you were given');
   const joinBtn = el('button', { type: 'button', textContent: 'Join' });
@@ -70,22 +70,23 @@ export function initRooms({ stage, speech, getAvatar, describe, reducedMotion = 
     el('h2', { textContent: 'Live room' }),
     el('p', { className: 'hint help', textContent: 'Meet other people\u2019s avatars: each of you runs Avatar Studio on your own computer, one starts a room and the others join with its code (up to six of you). You see each other\u2019s avatars move, talk and react, live.' }),
     el('label', { className: 'rooms-field' }, el('span', { textContent: 'Your name' }), nameIn),
-    el('div', { className: 'row' }, startBtn, codeIn, joinBtn),
+    el('div', { className: 'rooms-ways' },
+      el('div', { className: 'rooms-way first' }, el('strong', { textContent: 'Start a room' }), el('p', { textContent: 'You get a code for up to five others.' }), startBtn),
+      el('div', { className: 'rooms-way' }, el('strong', { textContent: 'I have a code' }), el('p', { textContent: 'Type it and you are in.' }), el('div', { className: 'row' }, codeIn, joinBtn))),
     codeOut, status, people,
-    el('div', { className: 'row' }, micBtn, leaveBtn),
-    micRow, micNote,
-    el('label', { className: 'consent' }, share, el('span', { textContent: 'Show my photo face to the others (it is sent to their computers while we are in the room; off: they see the avatar without it)' })),
-    el('label', { className: 'consent' }, spatial, el('span', { textContent: 'Play each voice from the side its avatar stands on' })),
-    el('p', { className: 'hint help', textContent: 'Headphones make the sides clearest. While your microphone is on, all voices play in the middle.' }),
-    log,
-    el('form', { className: 'row', id: 'rooms-chat' }, chatIn, sendBtn),
+    el('div', { className: 'row rooms-inside' }, micBtn, leaveBtn),
+    micRow, micNote, log,
+    el('form', { className: 'row rooms-inside', id: 'rooms-chat' }, chatIn, sendBtn),
+    el('label', { className: 'consent' }, share, el('span', { textContent: 'Show my photo face (it is sent to the others while we are in the room)' })),
     el('details', {},
-      el('summary', { textContent: 'Connection settings' }),
+      el('summary', { textContent: 'More settings' }),
       el('label', { className: 'rooms-field' }, el('span', { textContent: 'Room server' }), server),
       el('p', { className: 'hint', textContent: 'Empty: the room server of this computer. To join a room on someone else\u2019s computer, put the address they give you here, for example 192.168.1.20.' }),
       reach,
       el('label', { className: 'rooms-field' }, el('span', { textContent: 'STUN server' }), stun),
-      el('p', { className: 'hint', textContent: 'Only for meeting across the internet, rarely needed at home or in an office. Empty: none (nothing outside your network is asked). For example stun:stun.example.org:3478.' })));
+      el('p', { className: 'hint', textContent: 'Only for meeting across the internet, rarely needed at home or in an office. Empty: none (nothing outside your network is asked). For example stun:stun.example.org:3478.' }),
+      el('label', { className: 'consent' }, spatial, el('span', { textContent: 'Play each voice from the side its avatar stands on' })),
+      el('p', { className: 'hint', textContent: 'Headphones make the sides clearest. While your microphone is on, all voices play in the middle.' })));
   document.body.appendChild(panel);
   toggle.addEventListener('click', () => { panel.hidden = !panel.hidden; toggle.setAttribute('aria-expanded', String(!panel.hidden)); if (!panel.hidden) refreshReach(); });
 
@@ -150,7 +151,7 @@ export function initRooms({ stage, speech, getAvatar, describe, reducedMotion = 
     const inRoom = !!v.room;
     codeOut.hidden = !inRoom || !!v.group; // a group hangout opens with a ticket, not with its code
     codeOut.textContent = inRoom ? `Room code: ${showCode(v.room)}` : '';
-    leaveBtn.hidden = !inRoom; startBtn.disabled = inRoom; joinBtn.disabled = inRoom; codeIn.disabled = inRoom;
+    panel.classList.toggle('inside', inRoom); leaveBtn.hidden = !inRoom; startBtn.disabled = inRoom; joinBtn.disabled = inRoom; codeIn.disabled = inRoom;
     const n = v.peers.length, one = n === 1;
     const line = v.error ? v.error
       : !inRoom ? (v.server === 'connecting' ? 'Connecting to the room server...' : '')
