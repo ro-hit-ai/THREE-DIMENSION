@@ -12,8 +12,32 @@ body.dating-full [id^='living'] { display: none !important; }
 #dating-guide header .round { width: 46px; height: 46px; font-size: 17px; }
 #dating-guide main { position: absolute; right: 0; top: 78px; bottom: 96px; width: var(--side); display: flex; flex-direction: column; padding-right: 4vw; overflow-y: auto; scrollbar-width: thin; }
 #guide-body { margin: auto 0; padding: 8px 6px 20px; }
-.guide-screen { display: flex; flex-direction: column; gap: 14px; max-width: 760px; animation: guide-in 0.4s var(--ease); }
+.guide-screen { --from: 70px; display: flex; flex-direction: column; gap: 14px; max-width: 760px; }
+.guide-screen.back { --from: -70px; }
+.guide-screen > * { animation: guide-slide 0.45s var(--ease) backwards; }
+.guide-screen > :nth-child(2) { animation-delay: 0.05s; } .guide-screen > :nth-child(n + 3) { animation-delay: 0.1s; }
+.guide-screen.gone { opacity: 0; transform: translateX(-90px); transition: opacity 0.2s, transform 0.2s ease-in; }
+@keyframes guide-slide { from { opacity: 0; transform: translateX(var(--from)); } }
 @keyframes guide-in { from { opacity: 0; transform: translateY(20px); } }
+/* the choices are dealt like cards; the one picked jumps, the others step back */
+.guide-screen > .guide-tiles { animation: none; }
+.guide-tiles button { animation: guide-deal 0.5s var(--ease) backwards; animation-delay: calc(0.12s + var(--n) * 0.07s); }
+@keyframes guide-deal { from { opacity: 0; transform: translate(var(--from), 60px) rotate(9deg) scale(0.8); } }
+.guide-tiles button:hover > span[aria-hidden] { animation: guide-wiggle 0.5s ease-in-out; }
+@keyframes guide-wiggle { 25% { transform: rotate(-14deg) scale(1.2); } 75% { transform: rotate(12deg) scale(1.2); } }
+.guide-tiles.picked button { transition: transform 0.35s var(--ease), opacity 0.35s, background 0.2s; }
+.guide-tiles.picked button[aria-pressed='true'] { animation: guide-jump 0.55s var(--ease); }
+.guide-tiles.picked button[aria-pressed='false'] { opacity: 0.35; transform: scale(0.93); }
+@keyframes guide-jump { 30% { transform: scale(1.1) rotate(-2deg); } 60% { transform: scale(0.97) rotate(1deg); } }
+#guide-flying { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+#guide-flying span { position: absolute; font-size: 30px; opacity: 0; animation: guide-fly 0.85s ease-out; }
+@keyframes guide-fly { from { opacity: 1; transform: translate(-50%, -50%) scale(0.3); } 70% { opacity: 1; } to { opacity: 0; transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y))) rotate(var(--turn)) scale(var(--size)); } }
+#guide-body { transition: opacity 0.25s; } .partying #guide-body { opacity: 0.08; }
+/* five dots to the next small party */
+.guide-dots { display: flex; gap: 7px; } .guide-dots i { width: 26px; height: 8px; border-radius: 8px; background: rgb(255 255 255 / 0.2); } .guide-dots i.on { background: var(--warn); }
+#guide-party { position: absolute; right: 0; top: 50%; width: var(--side); display: flex; flex-direction: column; align-items: center; gap: 4px; translate: 0 -50%; padding: 30px 20px; pointer-events: none; text-align: center; animation: guide-party 0.6s var(--ease); }
+#guide-party strong { font-size: clamp(32px, 4.6vw, 62px); font-weight: 800; line-height: 1.1; letter-spacing: -0.03em; color: var(--warn); } #guide-party span { font-size: 18px; font-weight: 600; }
+@keyframes guide-party { from { opacity: 0; transform: scale(0.5) rotate(-6deg); } 60% { transform: scale(1.06) rotate(1deg); } }
 #dating-guide h1 { margin: 0; font-size: clamp(25px, 3vw, 42px); font-weight: 750; line-height: 1.14; letter-spacing: -0.025em; outline: none; text-wrap: balance; }
 #dating-guide h2 { margin: 6px 0 -4px; font-size: 16px; font-weight: 650; }
 #dating-guide p { margin: 0; }
@@ -69,4 +93,4 @@ body.dating-full [id^='living'] { display: none !important; }
   .guide-screen { gap: 9px; } .guide-tiles { gap: 8px; } .guide-tiles button { flex-direction: row; align-items: center; min-height: 56px; padding: 8px 12px; font-size: 15px; } .guide-tiles button > span[aria-hidden] { font-size: 22px; }
   #guide-card { display: none; } #guide-say { top: 14px; left: 12px; max-width: 130px; padding: 8px 12px; font-size: 13px; } #dating-guide footer { padding-bottom: 8px; } #dating-guide footer button { min-height: 44px; } #guide-status:empty { display: none; }
 }
-@media (prefers-reduced-motion: reduce) { .guide-screen, #guide-say { animation: none; } #guide-bar b, .guide-tiles button { transition: none; } }
+@media (prefers-reduced-motion: reduce) { #dating-guide *, #dating-guide *::before { animation: none !important; transition: none !important; } .guide-tiles.picked button[aria-pressed='false'], .guide-screen.gone { transform: none; } }

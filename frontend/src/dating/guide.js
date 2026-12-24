@@ -1,6 +1,7 @@
 // The Friends profile on the whole screen (docs/DATING_PROFILES.md): the avatar stands beside one question at a time, talks to the person, and a small card
 // shows what others will see. Which screens there are: screens.js. What is saved, and when: panel.js.
 import './guide.css';
+import { ROUND, burst, partyAt, placeFor, replyTo } from './lively.js';
 import { ageOn, countAnswered, setAnswer, toggle } from './profile.js';
 import { PARTS, birthFrom, daysIn, goOnAt, preview, progress, screenOf, screens, signOf, wrongOn } from './screens.js';
 
@@ -11,14 +12,14 @@ function el(tag, props = {}, ...kids) {
 }
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const KM = [5, 10, 25, 50, 100, 250, 500, 1000];
-const TAP = 420; // ms: the choice is seen before the next question comes
+const TAP = 420, REPLY = 900, PARTY = 1500; // ms before the next screen comes: the choice is seen; the avatar's answer is read; the small party
 const ACTS = { name: 'wave', gender: 'nod', intent: 'nod', interests: 'dance', done: 'success' };
 
 /**
  * @param options () -> the lists and limits; draft () -> what is filled in; isNew () -> signing up, not changing; problems () -> what checkDraft says
  * @param extra { card (), hello (), private () } -> elements, made by panel.js; become (gender): the avatar on the stage follows
  * @param save () -> null when saved, else { text, field }; changed () -> whether something is not saved yet; onKeep (id): the draft or the screen changed
- * @param scene { on (), off (), act (gesture) }: the place around the avatar and what it does
+ * @param scene { on (), off (), act (gesture), place (name), confetti (), calm () }: the place around the avatar and what it does; calm: the person asked for less motion
  */
 export function createGuide({ options, draft, isNew, problems, extra, become, save, changed, onKeep, onClose, scene }) {
   const bar = el('nav', { id: 'guide-bar' }), shut = el('button', { type: 'button', className: 'round', textContent: '✕', title: 'Close. What you filled in stays.' });
@@ -27,11 +28,12 @@ export function createGuide({ options, draft, isNew, problems, extra, become, sa
   said.setAttribute('role', 'status');
   const cardName = el('strong'), cardCity = el('span'), cardTags = el('div'), card = el('aside', { id: 'guide-card' }, el('small', { textContent: 'What others will see' }), cardName, cardCity, cardTags);
   const back = el('button', { type: 'button', textContent: 'Back' }), enough = el('button', { type: 'button', textContent: 'Enough, go on' }), store = el('button', { type: 'button', textContent: 'Save' }), next = el('button', { type: 'button', className: 'primary' });
-  const root = el('section', { id: 'dating-guide', hidden: true }, bubble, card, el('main', {}, body), el('footer', {}, said, el('div', {}, back, enough, store, next)), el('header', {}, bar, shut));
+  const party = el('div', { id: 'guide-party', hidden: true }), flying = el('div', { id: 'guide-flying', ariaHidden: 'true' });
+  const root = el('section', { id: 'dating-guide', hidden: true }, bubble, card, el('main', {}, body), el('footer', {}, said, el('div', {}, back, enough, store, next)), el('header', {}, bar, shut), party, flying);
   root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-labelledby', 'guide-title');
   document.body.append(root);
 
-  let list = [], at = 0, timer = 0, busy = false, opener = null;
+  let list = [], at = 0, timer = 0, busy = false, opener = null, turn = 0, back2 = false; // back2: the screen comes from the left
   const words = (v) => (typeof v === 'function' ? v(draft()) : v);
   const say = (text, bad = false) => { said.textContent = text; said.classList.toggle('bad', bad); };
 
@@ -51,10 +53,31 @@ export function createGuide({ options, draft, isNew, problems, extra, become, sa
   const touched = () => { say(''); refresh(); };
 
   function go(i, { quiet = false } = {}) {
-    clearTimeout(timer); at = Math.max(0, Math.min(list.length - 1, i)); say(''); draw();
-    const s = list[at]; if (!quiet && ACTS[s.id]) scene.act(ACTS[s.id]);
+    clearTimeout(timer); const to = Math.max(0, Math.min(list.length - 1, i)); back2 = to < at; at = to; say(''); endParty(); draw();
+    const s = list[at]; if (s.question) scene.place(placeAt(at)); if (!quiet && ACTS[s.id]) scene.act(ACTS[s.id]);
   }
-  const onward = () => { clearTimeout(timer); timer = setTimeout(() => go(at + 1), TAP); };
+  const placeAt = (i) => placeFor(i - list.findIndex((x) => x.question));
+  function endParty() { party.hidden = true; root.classList.remove('partying'); }
+  const onward = (ms = TAP) => { clearTimeout(timer); const leave = Math.min(200, ms / 2); timer = setTimeout(() => { body.firstChild?.classList.add('gone'); timer = setTimeout(() => go(at + 1), scene.calm() ? 0 : leave); }, ms - leave); };
+  function speak(text) { bubble.textContent = text; bubble.hidden = !text; bubble.style.animation = 'none'; void bubble.offsetWidth; bubble.style.animation = ''; }
+  /** The little picture of the choice flies out of the button. */
+  function fly(button, sign) {
+    if (!sign || scene.calm()) return;
+    const r = button.getBoundingClientRect();
+    flying.replaceChildren(...burst(9).map((p) => { const e = el('span', { textContent: sign }); e.style.cssText = `left:${r.left + r.width / 2}px;top:${r.top + r.height / 2}px;--x:${p.x}px;--y:${p.y}px;--turn:${p.turn}deg;--size:${p.size};animation-delay:${p.late}ms`; return e; }));
+  }
+  /** An answer to a question: the avatar replies, and after every fifth new one there is a small party. */
+  function answered(q, id, first) {
+    body.querySelector('.guide-dots i:not(.on)')?.classList.add('on');
+    const n = countAnswered(draft()), p = first ? partyAt(n, options().limits.min_answers) : null, r = replyTo(q.id, id, turn++);
+    speak(r.say); scene.act(p ? 'dance' : r.act);
+    if (!p) { onward(REPLY); return; }
+    party.replaceChildren(el('strong', { textContent: p.title }), el('span', { textContent: p.text })); party.hidden = false; root.classList.add('partying'); scene.confetti();
+    clearTimeout(timer); timer = setTimeout(() => { // the new place takes a moment to be drawn: behind the party, not while the next question comes in
+      if (list[at + 1]?.question) scene.place(placeAt(at + 1));
+      timer = setTimeout(() => go(at + 1), 120);
+    }, PARTY);
+  }
   function forward() {
     const s = list[at], wrong = wrongOn(s, problems());
     if (s.id === 'done') { finish(); return; }
@@ -75,13 +98,15 @@ export function createGuide({ options, draft, isNew, problems, extra, become, sa
 
   // ---- the kinds of screens ----
   /** Buttons to pick one of (tap: goes on by itself) or several of. small: a row of words, not tiles. */
-  function choices(items, { has, pick, many = false, small = false, name }) {
+  function choices(items, { has, pick, many = false, small = false, name, then = null }) {
     const box = el('div', { className: small ? 'guide-pills' : 'guide-tiles', role: 'group' });
     box.setAttribute('aria-label', name);
     for (const { id, label, sign } of items) {
       const b = el('button', { type: 'button' }, sign ? el('span', { textContent: sign, ariaHidden: 'true' }) : null, el('span', { textContent: label }));
-      b.addEventListener('click', () => { pick(id); for (const [k, x] of [...box.children].entries()) x.setAttribute('aria-pressed', String(has(items[k].id))); touched(); if (!many) onward(); });
-      b.setAttribute('aria-pressed', String(has(id))); box.append(b);
+      b.addEventListener('click', () => {
+        if (!many && box.classList.contains('picked') && has(id)) { go(at + 1); return; } // pressed again: no need to wait
+        pick(id); for (const [k, x] of [...box.children].entries()) x.setAttribute('aria-pressed', String(has(items[k].id))); touched(); if (small) { if (!many) onward(); return; } fly(b, sign); box.classList.toggle('picked', !many); if (then) then(id); else if (!many) onward(); });
+      b.style.setProperty('--n', box.children.length); b.setAttribute('aria-pressed', String(has(id))); box.append(b);
     }
     return box;
   }
@@ -134,9 +159,10 @@ export function createGuide({ options, draft, isNew, problems, extra, become, sa
         more.lastChild.replaceChildren(el('h2', { textContent: 'Answers you are fine with' }), choices(q.answers, { many: true, small: true, name: 'Answers you are fine with', has: (id) => e.accepted.includes(id), pick: (id) => toggle(e.accepted, id, !e.accepted.includes(id)) }),
           el('h2', { textContent: 'How much it matters' }), choices(options().importance, { many: true, small: true, name: 'How much it matters', has: (id) => e.importance === id, pick(id) { e.importance = id; fill(); } }), strict);
       };
-      more.addEventListener('toggle', () => { if (more.open) clearTimeout(timer); });
+      more.addEventListener('toggle', () => { if (more.open) { clearTimeout(timer); body.firstChild?.classList.remove('gone'); endParty(); } });
       fill();
-      const box = choices(q.answers.map((a) => ({ ...a, sign: signOf(q.id, a.id) })), { name: q.text, has: (id) => d.answers[q.id]?.answer === id, pick(id) { setAnswer(d.answers, q, id); fill(); if (more.open) setTimeout(() => clearTimeout(timer)); } });
+      let first = false;
+      const box = choices(q.answers.map((a) => ({ ...a, sign: signOf(q.id, a.id) })), { name: q.text, has: (id) => d.answers[q.id]?.answer === id, pick(id) { first = !d.answers[q.id]?.answer; setAnswer(d.answers, q, id); fill(); }, then(id) { if (more.open) speak(replyTo(q.id, id, turn++).say); else answered(q, id, first); } });
       return [box, more];
     },
     interests: () => [several(signed(options().interests), 'interests', options().limits.max_interests, 'Interests', true)],
@@ -154,8 +180,9 @@ export function createGuide({ options, draft, isNew, problems, extra, become, sa
   function draw() {
     const s = list[at], title = el('h1', { id: 'guide-title', textContent: words(s.title), tabIndex: -1 }), n = s.question ? countAnswered(draft()) : 0, need = options().limits.min_answers;
     const note = s.question ? `${n >= need ? `${n} answered, that is enough. More answers find better friends.` : `${n} of ${need} answered.`} Only used to suggest people, never shown.` : words(s.note);
-    body.replaceChildren(el('div', { className: `guide-screen guide-${s.kind}` }, title, note ? el('p', { className: 'guide-note', textContent: note }) : null, ...KINDS[s.kind](s)));
-    bubble.textContent = s.say; bubble.hidden = !s.say; bubble.style.animation = 'none'; void bubble.offsetWidth; bubble.style.animation = '';
+    const dots = s.question ? el('div', { className: 'guide-dots', ariaHidden: 'true' }, ...Array.from({ length: ROUND }, (_, i) => el('i', { className: i < (n % ROUND || (n && draft().answers[s.question.id]?.answer ? ROUND : 0)) ? 'on' : '' }))) : null;
+    body.replaceChildren(el('div', { className: `guide-screen guide-${s.kind}${back2 ? ' back' : ''}` }, dots, title, note ? el('p', { className: 'guide-note', textContent: note }) : null, ...KINDS[s.kind](s)));
+    if (s.say || !s.question) speak(s.say); // else what it answered stays a while
     root.querySelector('main').scrollTop = 0; root.dataset.kind = s.kind;
     refresh();
     const typed = matchMedia('(pointer: fine)').matches && body.querySelector('.guide-big'); // on a phone the keyboard would cover the question
@@ -164,7 +191,7 @@ export function createGuide({ options, draft, isNew, problems, extra, become, sa
 
   function close() {
     if (root.hidden) return;
-    clearTimeout(timer); root.hidden = true; body.replaceChildren(); document.body.classList.remove('dating-full'); scene.off(); onClose();
+    clearTimeout(timer); endParty(); root.hidden = true; body.replaceChildren(); document.body.classList.remove('dating-full'); scene.off(); onClose();
     if (opener?.isConnected) opener.focus({ preventScroll: true });
   }
   PARTS.forEach((name, i) => { const b = el('button', { type: 'button' }, el('i', {}, el('b')), el('span', { textContent: name })); b.addEventListener('click', () => go(list.findIndex((s) => s.part === i))); bar.append(b); });

@@ -188,7 +188,7 @@ export function initDating({ currentAvatarId = () => null, rooms = null, say: sp
     scene: {
       on() { stage?.body?.(); stage?.place('rooftop'); standAside(); wide.addEventListener('change', standAside); },
       off() { stage?.place(null); wide.removeEventListener('change', standAside); view?.stage.standAt(null); },
-      act: (name) => stage?.act?.(name),
+      act: (name) => stage?.act?.(name), place: (name) => stage?.place(name), confetti: () => stage?.confetti?.(), calm: () => !!view?.reducedMotion?.(),
     },
   });
 
