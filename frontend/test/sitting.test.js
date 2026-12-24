@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SITS } from '../src/places/sits.js';
-import { placeAll } from '../src/rooms/group.js';
+import { petAside, placeAll } from '../src/rooms/group.js';
 import { createSitting } from '../src/world/sitting.js';
 
 function pair(place = 'rooftop') {
@@ -26,4 +26,7 @@ test('someone who leaves frees the seat; what is not right is ignored', () => {
 });
 test('every place: room for each of six, and nobody stands in a seat or in somebody else', () => {
   for (const [name, p] of Object.entries(SITS)) { const all = [...p.seats, ...p.stand]; assert.ok(p.seats.length >= 2 && p.stand.length >= 5, name); all.forEach((a, i) => all.slice(i + 1).forEach((b) => assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 0.45, `${name}: ${JSON.stringify([a, b])}`))); }
+});
+test('pets stay on the outer side of whoever sits, not in the fire between the two', () => {
+  assert.deepEqual([0, 1].map((i) => petAside(i, SITS.mountains.seats).side), [-1, 1]);
 });

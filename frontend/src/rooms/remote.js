@@ -11,7 +11,7 @@ import { normalizeSpec } from '../avatar/spec.js';
 import { normalizeLook } from '../avatar/wardrobe.js';
 import { TURN, createCompanion } from '../pets/companion.js';
 import { ANIMALS, LOVE } from '../pets/pet.js';
-import { pickFront, PAIR, byArrival, frameFor, looksFor, panFor, petSpot, placeAll } from './group.js';
+import { pickFront, PAIR, byArrival, frameFor, looksFor, panFor, petAside, petSpot, placeAll } from './group.js';
 
 export const PLACE = PAIR;
 const LOOK_SHARE = 0.45, MAX_YAW = 0.8, EYE_HEIGHT = 1.686; // eye height of the man at standard height; viewScale scales it
@@ -240,13 +240,13 @@ export function createRemoteStage({ stage, reducedMotion = () => false, pets = (
         a.setLookAt?.(to && !riding?.(id, ids.indexOf(id), ids.length)?.ahead ? lookToward(head(a), a.object3d.rotation.y, head(to)) : null);
       }
       for (const id of ids.slice(1)) { const a = them.get(id).avatar; a.setReducedMotion(reducedMotion()); a.update(dt); }
-      const at = (id) => { const o = byId.get(id)?.object3d; const p = places[ids.indexOf(id)], out = p?.sit ? 0.55 : 0; return o && { x: o.position.x + out * Math.sin(o.rotation.y), z: o.position.z + out * Math.cos(o.rotation.y), yaw: o.rotation.y, speed: p?.speed ?? 0 }; }; // a pet stands before the seat, not in it
+      const at = (id) => { const o = byId.get(id)?.object3d; return o && { x: o.position.x, z: o.position.z, yaw: o.rotation.y, speed: places[ids.indexOf(id)]?.speed ?? 0 }; };
       ids.forEach((id, i) => {
         const pet = petOf(id), t = them.get(id); if (!pet) return;
         if (!pet.follow.called) visits.delete(id);
         pet.rig.setReducedMotion(reducedMotion()); pet.rig.listen(!!focus.speaker);
         if (t) { const g = t.avatar.gesture ?? null; if (g !== t.gesture) { t.gesture = g; if (g) pet.react(g); } } // our own sees to that itself (pets/index.js)
-        const host = at(visits.get(id)); pet.update(dt, host ? { ...host, hand: BEFORE } : { ...at(id), spot: riding?.(id, i, ids.length)?.spot ?? petSpot(i, ids.length, tall()) });
+        const host = at(visits.get(id)); pet.update(dt, host ? { ...host, hand: BEFORE } : { ...at(id), spot: riding?.(id, i, ids.length)?.spot ?? (places === usual ? petSpot(i, ids.length, tall()) : petAside(i, places)) });
       });
     },
   };
