@@ -1,5 +1,6 @@
 // The speech panel: text box, voice picker, Speak and Stop. Plays the audio and, every frame, feeds the avatar the mouth
 // opening and the talking beats read from the audio clock (see sync.js).
+import { createActor } from './act.js';
 import { createSpeech, deleteSpeech, getVoices } from '../api.js';
 import { audioElementClock, estimateOutputDelay, createLipSync, pickBeatGesture } from './sync.js';
 
@@ -65,6 +66,7 @@ export function initSpeechPanel(root, { getAvatar, getAvatarId }) {
     const a = getAvatar();
     a.setSpeaking?.(false);
     a.setMouth?.({ open: 0 });
+    a.feel?.(null);
     deleteSpeech(c.id); // the audio file is only needed while it plays
     stop.disabled = true;
   }
@@ -108,7 +110,7 @@ export function initSpeechPanel(root, { getAvatar, getAvatarId }) {
     if (!hasSaved()) { const m = estimateOutputDelay(); if (m !== null) { delayMs = Math.round(m * 1000 / 10) * 10; showDelay(); } }
     const audio = new Audio(made.audio_url);
     audio.preload = 'auto';
-    const c = { id: made.id, audio, sync: createLipSync(made, audioElementClock(audio, () => delayMs / 1000)) };
+    const c = { id: made.id, audio, actor: createActor(made.said, made), sync: createLipSync(made, audioElementClock(audio, () => delayMs / 1000)) };
     const ended = new Promise((resolve) => { c.done = resolve; });
     current = c;
     beatCount = 0;
@@ -144,6 +146,7 @@ export function initSpeechPanel(root, { getAvatar, getAvatarId }) {
       const f = current.sync.update(dt);
       avatar.setMouth?.(f);
       avatar.setSpeaking?.(f.active);
+      current.actor.update(f, avatar); // a wave at "hello", fingers at "three things" (act.js); the beats fill the rest
       for (const b of f.beats) {
         const g = pickBeatGesture(b, beatCount++);
         avatar.play(g.name, { strength: g.strength, quiet: true });
@@ -154,7 +157,7 @@ export function initSpeechPanel(root, { getAvatar, getAvatarId }) {
       const made = await make();
       if (!made) return null;
       let at = -1;
-      const c = { id: made.id, audio: null, sync: createLipSync(made, { time: () => at, playing: () => at >= 0 && at < made.duration }) };
+      const c = { id: made.id, audio: null, actor: createActor(made.said, made), sync: createLipSync(made, { time: () => at, playing: () => at >= 0 && at < made.duration }) };
       current = c; beatCount = 0;
       speak.disabled = true;
       say('');
