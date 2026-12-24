@@ -342,6 +342,9 @@ export function lineOf(style, d) {
   return mix(own, y, smooth(CURVE.from, CURVE.to, z));
 }
 export const PROCEDURAL_STYLES = Object.keys(STYLES);
+// Her curls and her afro (curls.js) start at a lower line than his: down to the nape, and close round the ears. After the list, for they are no choices of their own: "curly" and "afro" on her body
+STYLES['curly-her'] = { ...STYLES.curly, higher: 0.004, recede: 0, nape: 0.03, fuzz: { ...STYLES.curly.fuzz, recede: 0, sideRise: 0, soft: 0.006 } };
+STYLES['afro-her'] = { ...STYLES.afro, higher: 0.004, recede: 0, nape: 0.03, fuzz: { ...STYLES.afro.fuzz, recede: 0, sideRise: 0, soft: 0.006 } };
 
 /** Whether hair grows at a place on the head: above the hairline, or in the sideburn (the same strip as in hairFuzz.js). */
 function rooted(style, d, margin = 0) {
