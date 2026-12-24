@@ -105,31 +105,47 @@ export function initRecordPanel({ stage, speech, advance, getAvatarId = () => nu
     save.focus();
   }
 
-  /** The text as a video, drawn frame by frame: it takes as long as this computer needs, and every picture is in its place. */
-  async function make() {
-    const said = await speech.prepare();
-    if (!said) { show('idle'); say($('speech-text').value.trim() ? 'No video: the speech could not be made.' : 'Type something to say first, or untick "Speak the text".', 'error'); return; }
+  /**
+   * Speech after speech as one video, drawn frame by frame: it takes as long as this computer needs, and every picture is in its place.
+   * @param parts [{ text (or '': `silence` seconds without words), start(): called when it begins, gap: seconds after it }]
+   */
+  async function draw({ parts, format, onProgress }) {
     const pause = new MessageChannel(), turns = []; // lets the page breathe between pictures, also while the tab is in the background (timers are slowed there)
     pause.port1.onmessage = () => turns.shift()?.();
     const breathe = () => new Promise((r) => { turns.push(r); pause.port2.postMessage(0); });
-    const seconds = LEAD + said.duration + TAIL, count = Math.ceil(seconds * FPS);
+    let said = null, i = 0, done = 0;
+    const letters = parts.map((p) => p.text.length || 30), all = letters.reduce((a, b) => a + b, 0);
     try {
-      rec = await startRecording({ stage, format: FORMATS[size.value] });
-      await rec.addSound(said.url, LEAD);
-      drives = true; cancelled = hidden = false;
-      show('making');
-      for (let i = 0; i < count; i++) {
-        if (cancelled) throw new Cancelled();
-        said.moveTo(i / FPS - LEAD);
-        advance(1 / FPS, 1 / FPS);
-        await rec.frameAt(i / FPS);
-        if (i % 5 === 0) say(`Making the video: ${Math.round((100 * i) / count)} %`);
-        await breathe();
+      cancelled = hidden = false;
+      for (const [n, part] of parts.entries()) {
+        said = part.text ? await speech.prepare(part.text) : null;
+        if (part.text && !said) throw cancelled ? new Cancelled() : new Error('the speech could not be made');
+        rec ??= await startRecording({ stage, format });
+        const from = i / FPS + (n ? 0 : LEAD), length = said?.duration ?? part.silence ?? 0, until = Math.ceil((from + length + (n === parts.length - 1 ? TAIL : part.gap ?? 0)) * FPS), first = i;
+        if (said) await rec.addSound(said.url, from);
+        drives = true; if (!n) show('making');
+        part.start?.();
+        for (; i < until; i++) {
+          if (cancelled) throw new Cancelled();
+          said?.moveTo(i / FPS - from);
+          advance(1 / FPS, 1 / FPS);
+          await rec.frameAt(i / FPS);
+          if (i % 5 === 0) { const share = done + (letters[n] * (i - first)) / (until - first); say(`Making the video: ${Math.round((100 * share) / all)} %`); onProgress?.(share, all); }
+          await breathe();
+        }
+        done += letters[n];
+        said?.end(); said = null;
       }
       drives = false;
       show('stopping');
-      finished(await rec.stop(count / FPS));
-    } finally { drives = false; said.end(); pause.port1.close(); }
+      finished(await rec.stop(i / FPS));
+    } finally { drives = false; said?.end(); pause.port1.close(); }
+  }
+
+  async function make() {
+    const text = $('speech-text').value.trim();
+    if (!text) { show('idle'); say('Type something to say first, or untick "Speak the text".', 'error'); return; }
+    await draw({ parts: [{ text }], format: FORMATS[size.value] });
   }
 
   /** The text as a video of the photo itself, made by the backend's neural model. */
@@ -205,6 +221,14 @@ export function initRecordPanel({ stage, speech, advance, getAvatarId = () => nu
   return {
     /** Call right after every drawing of the stage. */
     frame() { if (state === 'recording') rec?.frame(); },
+    /** Several speeches as one video, for the presenter: see draw(). true when it was made, false when it was cancelled; throws when it could not be made. */
+    async makeShow(opts) {
+      if (!can) throw new Error('this browser cannot record video (use a current Chrome or Edge)');
+      if (state !== 'idle') throw new Error('a recording is already being made');
+      discard(); show('preparing'); say('');
+      try { await draw(opts); return true; } catch (e) { broke(e); if (e instanceof Cancelled) return false; throw e; }
+    },
+    cancel() { cancelled = true; },
     /** True while a video is made frame by frame: the page must not move the avatar itself. */
     get drives() { return drives; },
     get state() { return state; },

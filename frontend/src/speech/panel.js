@@ -108,7 +108,7 @@ export function initSpeechPanel(root, { getAvatar, getAvatarId }) {
     if (!hasSaved()) { const m = estimateOutputDelay(); if (m !== null) { delayMs = Math.round(m * 1000 / 10) * 10; showDelay(); } }
     const audio = new Audio(made.audio_url);
     audio.preload = 'auto';
-    const c = { id: made.id, audio, sync: createLipSync(made, audioElementClock(audio, () => delayMs / 1000)) };
+    const c = { id: made.id, audio, length: made.duration, clock: () => audio.currentTime, sync: createLipSync(made, audioElementClock(audio, () => delayMs / 1000)) };
     const ended = new Promise((resolve) => { c.done = resolve; });
     current = c;
     beatCount = 0;
@@ -150,11 +150,12 @@ export function initSpeechPanel(root, { getAvatar, getAvatarId }) {
       }
     },
     /** For a video made frame by frame: the avatar speaks silently along a clock that the caller moves. null when there is no speech to make. */
-    async prepare() {
-      const made = await make();
+    async prepare(words) { // words: these instead of the text box's
+      const made = await make(words);
       if (!made) return null;
       let at = -1;
       const c = { id: made.id, audio: null, sync: createLipSync(made, { time: () => at, playing: () => at >= 0 && at < made.duration }) };
+      c.length = made.duration; c.clock = () => at;
       current = c; beatCount = 0;
       speak.disabled = true;
       say('');
@@ -163,6 +164,8 @@ export function initSpeechPanel(root, { getAvatar, getAvatarId }) {
     /** 'male' | 'female': the body on the stage. Picks a fitting voice when the chosen one is not. */
     setGender(g) { gender = g; matchVoice(); },
     get speaking() { return !!current; },
+    /** How much of the words has been said, 0..1; null when nothing is. */
+    get progress() { return current ? Math.max(0, Math.min(1, current.clock() / (current.length || 1))) : null; },
     stop() { halt(); },
     /** Makes the voice for words that will be said soon (hand it to speakText), so they follow without a pause. drop(): they will not be said after all. */
     prepareText(words) {

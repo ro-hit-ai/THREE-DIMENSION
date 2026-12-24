@@ -40,11 +40,11 @@ body:not([data-panel]) #drawer { display: none; }
 #talk-tabs button { flex: 1 1 auto; min-height: 34px; padding: 4px 6px; border: 0; border-radius: 10px; background: none; color: var(--muted); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
 #talk-tabs button:hover { color: var(--ink); }
 #talk-tabs button[aria-expanded='true'] { background: var(--accent); color: #fff; }
-#panel, #spec-panel, #dress-panel, #upload-panel, #speech-panel, #chat-panel, #talk-panel, #rooms-panel {
+#panel, #spec-panel, #dress-panel, #upload-panel, #present-panel, #speech-panel, #chat-panel, #talk-panel, #rooms-panel {
   flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 14px; padding: 6px 18px 20px; overflow-y: auto; overscroll-behavior: contain;
   scrollbar-width: thin; scrollbar-color: var(--softer) transparent; font-size: 13px; animation: panel-in 0.24s var(--ease);
 }
-:is(#panel, #spec-panel, #upload-panel, #speech-panel, #rooms-panel, #talk-panel, #chat-panel) > * { flex-shrink: 0; } /* never squash children when the panel scrolls */
+:is(#panel, #spec-panel, #upload-panel, #present-panel, #speech-panel, #rooms-panel, #talk-panel, #chat-panel) > * { flex-shrink: 0; } /* never squash children when the panel scrolls */
 #drawer section > h2, #drawer aside > h2 { display: none; } /* the drawer has the title */
 #panel h3 { margin: 4px 0 -6px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
 .help { display: none; }

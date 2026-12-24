@@ -24,12 +24,14 @@ import { initHeadPanel } from './heads/panel.js';
 import { initDressUp, keepFigure, keepHair, keptFigure, keptHair } from './dressUp.js';
 import { createParty } from './party.js';
 import { buildSplatHeadRig } from './heads/headRig.js';
+import { initPresenter } from './present/panel.js';
 import { initMirrorPanel } from './mirror/panel.js';
 import { initLiving } from './living/index.js';
 import { createMoodLight } from './living/light.js';
 import { createOpener } from './ui/open.js';
 
 let dressing = null; // the dress-up panel, made further down
+let presenter = null; // slides beside the avatar (present/), made further down
 let conversation = null; // the two avatars talking (conversation/), made further down
 let living = null; // touch to change, the film camera and the mood light (living/), made further down
 const stage = createStage(document.getElementById('stage'));
@@ -83,6 +85,7 @@ function clearPhotoTexture() {
 let headRig = null, headId = null; // the photo-real 3D head on the stage, if any (heads/)
 function useAvatar(next) {
   conversation?.stop(); // one avatar on the stage again first
+  presenter?.bodyLeaves();
   stage.scene.remove(avatar.object3d);
   if (headRig && avatar.kind === 'head3d') { headRig.dispose(); headRig = null; headId = null; } // a head is only kept while it is shown
   next.setMood?.(avatar.mood ?? null, { gesture: false }); // the new body keeps the mood
@@ -91,7 +94,7 @@ function useAvatar(next) {
   stage.scene.add(avatar.object3d);
   applyPhotoFace();
   avatar.wear(dressing.getLook()); dressing.refresh();
-  living?.avatarChanged();
+  living?.avatarChanged(); presenter?.bodyCame();
 }
 
 const BODIES = { // the realistic bodies, loaded from files
@@ -380,7 +383,8 @@ const recording = initRecordPanel({ stage, speech, advance, getAvatarId: () => l
 // ---- conversation: the man and the woman on the stage together, taking turns to say the lines of a script ----
 conversation = initConversation(document.getElementById('talk-panel'), document.getElementById('talk-toggle'), {
   stage, speech,
-  async cast() { // the body on the stage stays as it is (photo face, clothes); the other one comes in its standard look
+  async cast() {
+    presenter.stop(); // the body on the stage stays as it is (photo face, clothes); the other one comes in its standard look
     const mainKind = avatar.kind === 'female' ? 'female' : 'male', otherKind = mainKind === 'male' ? 'female' : 'male';
     if (avatar.kind !== mainKind || !avatar.object3d.parent) await showKind(mainKind); // stylised, mannequin or 3D head: the man comes on
     const [male, female] = await Promise.all([loadBody('male'), loadBody('female')]);
@@ -391,6 +395,12 @@ conversation = initConversation(document.getElementById('talk-panel'), document.
     return { male, female, main };
   },
   onEnd() { faceBtn.setAttribute('aria-pressed', 'false'); faceBtn.textContent = 'Face view'; },
+});
+
+// ---- presenter: the avatar explains slides that stand beside it (present/, docs/PRESENTER.md) ----
+presenter = initPresenter(document.getElementById('present-panel'), {
+  stage, speech, recording, getAvatar: () => avatar, reducedMotion: () => mq.matches,
+  async ready() { conversation.stop(); setAutoRotate(false); if (avatar.kind === 'head3d' || !avatar.object3d.parent) await showKind(wanted); setFaceView(false); stage.resetView(); return avatar.object3d.parent ? avatar : null; },
 });
 
 // ---- backend health badge ----
@@ -442,6 +452,7 @@ const timer = new THREE.Timer();
 /** One step of everything that moves, and the picture. step: see stage.render. */
 function advance(dt, step) {
   speech.tick(dt);
+  presenter?.update(dt);
   conversation?.tick(dt); // before the avatar's update: where both look and whose mouth moves
   avatar.update(dt);
   rooms.tick(dt); // the other person's avatar, and what this one did, for them
@@ -456,11 +467,11 @@ const pacer = createPacer();
 let turning = false, turnedAt = -Infinity;
 stage.controls.addEventListener('start', () => { turning = true; });
 stage.controls.addEventListener('end', () => { turning = false; turnedAt = performance.now(); }); // it glides on for a moment
-const smooth = (now) => turning || now - turnedAt < 700 || isRecording() || recording.drives || mirror.running || !!conversation?.playing || !!rooms.view?.peers.length;
+const smooth = (now) => turning || now - turnedAt < 700 || isRecording() || recording.drives || mirror.running || !!conversation?.playing || !!presenter?.playing || !!rooms.view?.peers.length;
 living = initLiving({
   stage, container: document.getElementById('stage'), getAvatar: () => avatar, editor, dressing, reducedMotion: () => mq.matches,
   speaking: () => speech.speaking, writing: () => !!chat?.writing, turning: () => stage.controls.autoRotate,
-  busy: () => isRecording() || recording.drives || mirror.running || !!conversation?.playing || !!rooms.view?.peers.length || avatar.kind === 'head3d' || avatar.kind === 'mannequin',
+  busy: () => isRecording() || recording.drives || mirror.running || !!conversation?.playing || !!presenter?.on || !!rooms.view?.peers.length || avatar.kind === 'head3d' || avatar.kind === 'mannequin',
   tools: {
     kind: () => wanted, showKind, view: (v) => setFaceView(v === 'face'), turn: setAutoRotate,
     mood(name) { avatar.setMood(name); showMood(); }, stop() { avatar.stop?.(); speech.stop(); setAutoRotate(false); }, hush: () => speech.stop(), speak: (words) => speech.speakText(words),
