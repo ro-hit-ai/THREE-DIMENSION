@@ -6,7 +6,7 @@ person turns them on. No field rates looks, and no photo is kept here: the profi
 
 There are no accounts yet. Sign-up returns a key that the person's browser keeps; changing, reading in full or deleting the profile needs it.
 Others (later: the matching and the date rooms) see only the public part: name, age, gender, city, intent, languages, interests, whether there is an
-avatar, and how it looks when they put it on their card.
+avatar, how it looks when they put it on their card, and the hello it says there.
 """
 
 from __future__ import annotations
@@ -32,6 +32,8 @@ router = APIRouter(prefix="/api/dating", tags=["dating"])
 
 ID_RE = re.compile(r"^[0-9a-f]{32}$")
 NAME_MAX, CITY_MAX = 40, 60
+CONTACT = re.compile(r"(?:\d[\s().+-]*){7,}|@\S|\S@|https?:|www\.", re.I)  # a phone number, an email or a link: not for people one has not matched with
+VOICE_RE = re.compile(r"^[\w:+. -]{1,120}$")
 CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 
 
@@ -57,6 +59,8 @@ class ProfileIn(BaseModel):
     interests: list[str] = []
     sensitive: list[Answer] = []  # only the fields the person turned on
     avatar_id: str | None = None
+    intro: str = ""  # what their avatar says on the card; everyone who sees the card can read and hear it
+    intro_voice: str | None = None  # a voice of /api/speech; None, or one that is gone: one that fits the avatar
     avatar_look: dict | None = None  # how their avatar looks on the card (dating_look.py); None: no avatar there
 
 
@@ -149,21 +153,30 @@ def validate(p: ProfileIn, today: date) -> tuple[dict, dict]:
     _check_answers(p.sensitive, opt.SENSITIVE_IDS, "sensitive", problems)
     if p.avatar_id is not None and not ID_RE.match(p.avatar_id):
         problems["avatar_id"] = "That is not an avatar id."
+    intro = _clean_text(p.intro)
+    if len(intro) > opt.MAX_INTRO:
+        problems["intro"] = f"Keep your hello to {opt.MAX_INTRO} characters."
+    elif CONTACT.search(intro):
+        problems["intro"] = "Leave phone numbers, emails and links out of your hello: everyone who sees your card can read it."
+    elif intro and not re.search(r"[^\W\d_]", intro):
+        problems["intro"] = "Your hello needs some words to say."
+    if p.intro_voice is not None and not VOICE_RE.match(p.intro_voice):
+        problems["intro_voice"] = "Pick a voice from the list."
     look = clean_look(p.avatar_look) if p.avatar_look is not None else None
     if p.avatar_look is not None and look is None:
         problems["avatar_look"] = "That is not an avatar for the card."
     lat, lon = opt.CITIES[known] if known else (None, None)
-    return problems, {"display_name": name, "city": known or city, "lat": lat, "lon": lon, "age": age, "look": look}
+    return problems, {"display_name": name, "city": known or city, "lat": lat, "lon": lon, "age": age, "look": look, "intro": intro}
 
 
 def _write(con, user_id: str, p: ProfileIn, clean: dict) -> None:
     con.execute("DELETE FROM dating_profiles WHERE user_id = ?", (user_id,))
     con.execute("DELETE FROM profile_answers WHERE user_id = ?", (user_id,))
     con.execute(
-        "INSERT INTO dating_profiles (user_id, gender, wants_genders, age_min, age_max, city, lat, lon, travel_km, languages, intent, interests, avatar_look)"
-        " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO dating_profiles (user_id, gender, wants_genders, age_min, age_max, city, lat, lon, travel_km, languages, intent, interests, avatar_look, intro, intro_voice)"
+        " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         (user_id, p.gender, json.dumps(p.wants_genders), p.age_min, p.age_max, clean["city"], clean["lat"], clean["lon"], p.travel_km,
-         json.dumps(p.languages), p.intent, json.dumps(p.interests), json.dumps(clean["look"]) if clean["look"] else None),
+         json.dumps(p.languages), p.intent, json.dumps(p.interests), json.dumps(clean["look"]) if clean["look"] else None, clean["intro"], p.intro_voice if clean["intro"] else None),
     )
     rows = [(user_id, a.question_id, 0, a.answer, json.dumps(a.accepted), a.importance) for a in p.answers]
     rows += [(user_id, a.question_id, 1, a.answer, json.dumps(a.accepted), a.importance) for a in p.sensitive]
@@ -181,6 +194,7 @@ def _read(con, user_id: str, owner: bool, today: date) -> dict | None:
         "id": u["id"], "display_name": u["display_name"], "age": age_on(birth, today), "gender": p["gender"], "city": p["city"],
         "intent": p["intent"], "languages": json.loads(p["languages"]), "interests": json.loads(p["interests"]), "has_avatar": avatar is not None,  # not its id: that opens the photo (dating_photos.py)
         "avatar_look": json.loads(p["avatar_look"]) if p["avatar_look"] else None,
+        "intro": p["intro"] or "", "intro_voice": p["intro_voice"],
     }
     if not owner:
         return public

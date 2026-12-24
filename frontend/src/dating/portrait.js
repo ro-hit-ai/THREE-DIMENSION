@@ -12,7 +12,7 @@ const VIEWS = { // y: what is in the middle, at standard height; tall: how much 
   card: { y: 1.43, tall: 0.98, wide: 1.6, w: 640, h: 400 },
   face: { y: 1.64, tall: 0.46, wide: 1, w: 144, h: 144 },
 };
-const FOV = 24, KEPT = 80, WAVE = 3.2; // degrees; pictures kept; seconds
+const FOV = 24, KEPT = 80; // degrees; pictures kept
 
 function backdrop(hue) {
   const c = document.createElement('canvas'), g = c.getContext('2d');
@@ -28,7 +28,7 @@ function backdrop(hue) {
 /** @param stage createStage's; reducedMotion () -> boolean */
 export function createPortraits({ stage, reducedMotion = () => false }) {
   const { renderer } = stage, bodies = {}, kept = new Map(), camera = new THREE.PerspectiveCamera(FOV, 1.6, 0.05, 20), size = new THREE.Vector2();
-  let scene = null, lamps = null, drawing = null, on = null, room = 1, line = Promise.resolve();
+  let scene = null, lamps = null, drawing = null, on = null, room = 1, stirred = false, line = Promise.resolve();
 
   const build = {
     male: async (spec) => createAvatar(buildMaleRig(await loadMaleBody(), { renderer, spec })),
@@ -38,18 +38,25 @@ export function createPortraits({ stage, reducedMotion = () => false }) {
   /** One after the other: there is one body of each kind. */
   const queue = (job) => { const p = line.then(job); line = p.catch(() => {}); return p; };
 
-  async function dress(look, hue) {
-    const a = lookToAvatar(look);
-    if (!a) return null;
+  /** The body for a look, ready to be drawn. The first of its kind takes seconds, so it is waited for outside the queue: one that is ready can go on. */
+  function body(a) {
     if (!scene) { scene = new THREE.Scene(); scene.environment = stage.scene.environment; scene.environmentIntensity = stage.scene.environmentIntensity; lamps = addStudioLights(scene); drawing = createDrawing(scene); }
+    return bodies[a.kind] ??= build[a.kind](a.spec).then(async (avatar) => {
+      scene.add(avatar.object3d); drawing.prepare(); scene.remove(avatar.object3d); // before the shaders are made, or they would be made twice
+      await renderer.compileAsync(avatar.object3d, camera, scene).catch(() => {});
+      return avatar;
+    }).catch((e) => { delete bodies[a.kind]; throw e; });
+  }
+  async function dress(a, hue) {
+    const avatar = await body(a);
     drawing.set(stage.drawing.name); lamps.setLook(stage.drawing.name); // realistic or stylized, as the stage
-    const avatar = await (bodies[a.kind] ??= build[a.kind](a.spec).catch((e) => { delete bodies[a.kind]; throw e; }));
     if (on !== avatar) { if (on) scene.remove(on.object3d); scene.add(avatar.object3d); on = avatar; }
     avatar.applySpec(a.spec); avatar.wear(a.wear); avatar.object3d.rotation.y = 0.16;
     if (scene.userData.hue !== hue) { scene.background?.dispose(); scene.background = backdrop(hue); scene.userData.hue = hue; }
     room = a.kind === 'styled' || a.wear.hat !== 'none' ? 1.2 : 1; // his large head, or a hat, needs more above
-    for (let i = 0; i < 12; i++) avatar.update(1 / 30); // hair and clothes come to rest
-    drawing.prepare(); // before the shaders are made, or they would be made twice
+    for (let i = stirred ? 45 : 12; i > 0; i--) avatar.update(1 / 30); // hair and clothes come to rest, and arms after a wave
+    stirred = false;
+    drawing.prepare(); // what is new in hair and clothes
     await renderer.compileAsync(scene, camera).catch(() => {}); // the graphics chip gets ready while the page goes on
     return avatar;
   }
@@ -78,33 +85,47 @@ export function createPortraits({ stage, reducedMotion = () => false }) {
       const key = JSON.stringify([look, hue, stage.drawing.name]);
       if (!kept.has(key)) {
         if (kept.size >= KEPT) kept.delete(kept.keys().next().value);
-        kept.set(key, queue(async () => {
-          if (!await dress(look, hue)) return null;
+        const a = lookToAvatar(look);
+        kept.set(key, !a ? Promise.resolve(null) : body(a).then(() => queue(async () => {
+          await dress(a, hue);
           const out = {};
           for (const name of Object.keys(VIEWS)) { const c = blank(name); shoot(c, name); out[name] = c.toDataURL('image/webp', 0.9); }
           await new Promise((r) => setTimeout(r)); // several in a row leave the page time to answer
           return out;
-        }).catch((e) => { kept.delete(key); throw e; }));
+        })).catch((e) => { kept.delete(key); throw e; }));
       }
       return (await kept.get(key))?.[view] ?? null;
     },
-    /** The avatar waves in a canvas on the page, then `done` is called. Stops when the canvas is taken away. */
-    wave: (look, hue, canvas) => queue(async () => {
-      if (reducedMotion() || !canvas.isConnected) return;
-      const avatar = await dress(look, hue);
-      if (!avatar) return;
-      Object.assign(canvas, { width: VIEWS.card.w, height: VIEWS.card.h });
-      avatar.play('wave').catch(() => {});
-      await new Promise((resolve) => {
-        const from = performance.now();
-        let last = from, drawn = 0;
-        const step = (now) => {
-          if (!canvas.isConnected || now - from > WAVE * 1000) { avatar.stop?.(); resolve(); return; }
-          if (now - drawn > 45) { avatar.update(Math.min(0.1, Math.max(0, now - last) / 1000)); last = now; drawn = now; shoot(canvas, 'card'); }
-          requestAnimationFrame(step);
-        };
-        requestAnimationFrame(step);
-      });
-    }),
+    /**
+     * The avatar comes alive in a canvas on the page. job: start(avatar) (false: not any more), then step(dt, avatar) about 30 times a second until it
+     * says false. Ends when the canvas leaves the page. With reduced motion nothing moves and nothing is called.
+     */
+    async live(look, hue, canvas, job) {
+      const a = lookToAvatar(look);
+      if (!a || reducedMotion()) return;
+      await body(a);
+      await queue(() => act(a, hue, canvas, job));
+    },
   };
+
+  async function act(a, hue, canvas, job) {
+    if (!canvas.isConnected) return;
+    const avatar = await dress(a, hue);
+    if (!canvas.isConnected || job.start(avatar) === false) return;
+    stirred = true;
+    await new Promise((resolve, reject) => {
+      let last = performance.now();
+      const step = (now) => {
+        try {
+          const dt = Math.min(0.1, Math.max(0, now - last) / 1000);
+          if (dt < 0.03) { requestAnimationFrame(step); return; }
+          last = now;
+          if (!canvas.isConnected || !job.step(dt, avatar)) { avatar.stop?.(); resolve(); return; }
+          avatar.update(dt); shoot(canvas, 'card');
+          requestAnimationFrame(step);
+        } catch (e) { reject(e); }
+      };
+      requestAnimationFrame(step);
+    });
+  }
 }

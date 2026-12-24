@@ -52,6 +52,18 @@ LOOKS = {  # the avatar on the card: body, skin, hair colour and style, clothes.
     "Aditya": ("male", "#cb966c", "#241a15", "cropped", {"topColor": "#7a4fa0", "eyewear": "square"}),
     "Sam": ("styled", "#b27b54", "#5b3a86", "bob", {}),
 }
+INTROS = {  # what they say on the card; Nisha and Vikram say nothing
+    "Ananya": "Hi, I'm Ananya! Trekking on weekends, coffee every day, and I sing in the car.",
+    "Meera": "Hello! I cook far too much food, so come hungry.",
+    "Kavya": "Hi there! If there is a festival, I am already dancing.",
+    "Priya": "Hey, I'm Priya. I run in the morning and talk about startups all evening.",
+    "Arjun": "Hi, I'm Arjun! Cricket, long road trips, and a decent biryani.",
+    "Rahul": "Hello! Gym first, then a movie. You pick the movie.",
+    "Kiran": "Hi, I'm Kiran. I take photos on treks, and I always lose at chess.",
+    "Aditya": "Hello! Board games, stars and too many side projects.",
+    "Sam": "Hi, I'm Sam! I paint, and I will sing karaoke if you go first.",
+    "Noor": "Hello, I'm Noor. Let's share a poem and a very strong tea.",
+}
 
 
 def look_of(name: str) -> str | None:
@@ -82,9 +94,9 @@ def add(storage: Path) -> int:
             i, (lat, lon) = uuid.uuid4().hex, opt.CITIES[city]
             con.execute("INSERT INTO users (id, created_at, updated_at, key_hash, consent_at, display_name, birth_date, avatar_id) VALUES (?,?,?,?,?,?,?,NULL)",
                         (i, now, now, KEY, now, f"{name} (sample)", date(date.today().year - age, 1, 1).isoformat()))
-            con.execute("INSERT INTO dating_profiles (user_id, gender, wants_genders, age_min, age_max, city, lat, lon, travel_km, languages, intent, interests, avatar_look)"
-                        " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", (i, gender, json.dumps(list(opt.GENDERS)), opt.MIN_AGE, opt.MAX_AGE, city, lat, lon, opt.MAX_TRAVEL_KM,
-                                                             json.dumps(languages.split()), intent, json.dumps(interests.split()), look_of(name)))
+            con.execute("INSERT INTO dating_profiles (user_id, gender, wants_genders, age_min, age_max, city, lat, lon, travel_km, languages, intent, interests, avatar_look, intro)"
+                        " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)", (i, gender, json.dumps(list(opt.GENDERS)), opt.MIN_AGE, opt.MAX_AGE, city, lat, lon, opt.MAX_TRAVEL_KM,
+                                                             json.dumps(languages.split()), intent, json.dumps(interests.split()), look_of(name), INTROS.get(name, "")))
             for q in rnd.sample(opt.QUESTIONS, 26):
                 ids = [a["id"] for a in q["answers"]]
                 answer = rnd.choice(ids)

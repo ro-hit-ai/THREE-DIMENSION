@@ -43,6 +43,9 @@ button.dating-delete { color: var(--bad); }
 .dating-figure > img, .dating-figure > canvas { display: block; width: 100%; height: 100%; object-fit: cover; }
 .dating-figure > img:not([src]) { visibility: hidden; }
 .dating-figure > span { position: absolute; right: 10px; bottom: 10px; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: rgb(0 0 0 / 0.45); font-size: 18px; }
+.dating-hello { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.dating-hello q { font-size: 15px; line-height: 1.45; overflow-wrap: anywhere; }
+#dating-panel textarea { width: 100%; resize: vertical; }
 .dating-face { overflow: hidden; }
 .dating-face > img { width: 100%; height: 100%; object-fit: cover; }
 .dating-fit { display: flex; align-items: center; gap: 12px; font-size: 16px; }
