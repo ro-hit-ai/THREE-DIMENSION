@@ -61,6 +61,20 @@ const PHOTO_SHARP_BIAS = 0.5, PHOTO_SHARPEN = 0.3; // see the main photo lookup 
 const CHEEK_END = [0.56, 0.94]; // vEdge range over which the photo fades out on the cheeks and jaw (the grey block on the cheek in side views was the photo stretched there)
 const STUBBLE_STRENGTH = 0.75; // share of the facial hair strokes that stubble uses (see growStubble in the painter shader)
 const EYE_LIGHT = 0.04, EYE_CONTRAST = 1.0; // the eyeball is the one place where the photo's own brightness must show: whites that read grey make the eyes look dead
+/** The shipped head has the edge of its painted hair modelled as a step across the forehead, 3 to 6 mm deep. Its lower row of points comes forward, so a high hairline or a bald head shows a round forehead. */
+export function smoothForehead(geometry) {
+  const { position, normal } = geometry.attributes, moved = [];
+  for (let i = 0; i < position.count; i++) {
+    const x = Math.abs(position.getX(i)), y = position.getY(i), z = position.getZ(i);
+    if (z > 0.09 && x < 0.045 && y > 1.7505 && y < 1.7585) position.setZ(i, z + (x < 0.02 ? 0.0055 : x < 0.035 ? 0.006 : 0.0025));
+    if (z > 0.08 && x < 0.05 && y > 1.735 && y < 1.785) moved.push(i);
+  }
+  const round = geometry.clone(); round.computeVertexNormals();
+  for (const i of moved) { // both halves of the head meet at x = 0
+    const n = new THREE.Vector3().fromBufferAttribute(round.attributes.normal, i); if (Math.abs(position.getX(i)) < 1e-4) n.x = 0; n.normalize(); normal.setXYZ(i, n.x, n.y, n.z);
+  }
+  position.needsUpdate = normal.needsUpdate = true;
+}
 export const NECK_LIGHT = 0.14; // the same for the bare skin of the body, so the neck under a lit face is not a dark band
 const JAW = 0.6; // jawOpen = 1 drops this chin 1.9 cm
 
@@ -734,6 +748,7 @@ export function buildMaleRig({ model, textures, faceModel = null }, { renderer =
   root.add(model);
   const part = (n) => model.getObjectByName(n);
   const head = part('head'), body = part('body'), hair = part('hair');
+  smoothForehead(head.geometry);
   const { joints, rest } = proxyJoints();
   const follow = createRetarget(model, BIPED);
   const fingers = createFingers(model, THREE);

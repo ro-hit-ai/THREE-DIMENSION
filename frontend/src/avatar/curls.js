@@ -31,6 +31,10 @@ export const LOCKS = {
   bob: { curls: 430, each: 19, segments: 21, width: 0.0033, coil: 0.0042, pitch: 0.105, sink: 32, off: 1.045, spread: 0.0115, tip: (r, f) => 1.55 + 0.03 * f + 0.045 * r, longest: 0.36 },
   // combed back from the forehead, the strands to be seen
   swept: { curls: 430, each: 20, segments: 17, width: 0.0028, coil: 0.0012, pitch: 0.11, sink: 11, off: 1.05, spread: 0.0095, tip: (r) => 1.69 + 0.03 * r, longest: 0.13, start: 1.012, even: 0.007, low: 1.71, flow: (side, front, d) => { const back = smooth(0.1, 0.7, -d[2]); return [0.25 * d[0], 0.25 * front - 1.2 * back - 0.25 * (1 - front), -1 + back]; } },
+  // short sides, the top combed over from a parting (`part`, metres to his left)
+  sidepart: { curls: 330, each: 24, segments: 18, width: 0.0027, coil: 0.0011, pitch: 0.12, sink: 13, off: 1.05, spread: 0.0095, tip: (r) => 1.728 + 0.02 * r, longest: 0.15, start: 1.012, even: 0.006, low: 1.742, part: 0.04, flow: (side, front, d) => (side > 0 ? [0.8, -0.3, -0.7] : [-1, 0.45 * front, -0.45 + 0.1 * front]) },
+  // short sides, loose curls on the top that fall a little forward
+  curlytop: { curls: 300, each: 16, segments: 24, width: 0.0022, coil: 0.0066, pitch: 0.022, sink: 0.075, low: 1.748, reach: (d, p, r) => 0.034 + 0.024 * r + 0.012 * smooth(0.5, 0.95, d[1]) },
   ponytail: { curls: 420, each: 20, segments: 14, width: 0.0026, coil: 0.0006, pitch: 0.12, sink: 0, off: 1.022, spread: 0.013, tip: () => 0, longest: 0.34, start: 1.014, even: 0.009, to: [0, 1.775, -0.078], extras: 1300 },
   topknot: { curls: 420, each: 20, segments: 14, width: 0.0026, coil: 0.0006, pitch: 0.12, sink: 0, off: 1.022, spread: 0.013, tip: () => 0, longest: 0.34, start: 1.014, even: 0.009, to: [0, 1.81, -0.02], extras: 1300, drop: 0.008 },
 };
@@ -59,7 +63,7 @@ function middle(cfg, d, r, rand) {
 }
 
 /** His forehead ends in a low ridge that HEAD_SKIN does not have: hair that lies flat starts further out there. */
-const brink = (d) => 0.035 * smooth(0.6, 0.8, d[2]) * (1 - smooth(0.62, 0.8, d[1]));
+const brink = (d) => 0.02 * smooth(0.6, 0.8, d[2]) * (1 - smooth(0.62, 0.8, d[1]));
 /** A lock pulled tight along the head to the tie. */
 function pulled(cfg, start, rand) {
   const unit = (p) => norm(p.map((v, j) => (v - C[j]) / R[j])), a = unit(start), b = unit(cfg.to), angle = Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]))), off = cfg.off + 0.02 * rand(), n = cfg.segments;
@@ -73,7 +77,7 @@ function pulled(cfg, start, rand) {
  * It ends at a height, not after a length, so that locks from the crown cover those below them.
  */
 function wave(cfg, d, r, rand) {
-  const k = skinAlong(d) * ((cfg.start ?? 1) + (cfg.start ? brink(d) : 0)), start = d.map((v, i) => C[i] + v * R[i] * k), side = Math.sign(start[0] - PART) || 1, front = smooth(0, 0.75, d[2]), tip = Math.min(cfg.tip(r, smooth(-0.3, 0.5, d[2])), start[1] - 0.025);
+  const k = skinAlong(d) * ((cfg.start ?? 1) + (cfg.start ? brink(d) : 0)), start = d.map((v, i) => C[i] + v * R[i] * k), side = Math.sign(start[0] - (cfg.part ?? PART)) || 1, front = smooth(0, 0.75, d[2]), tip = Math.min(cfg.tip(r, smooth(-0.3, 0.5, d[2])), start[1] - 0.025);
   const step = 0.005, layer = cfg.off + 0.04 * rand() + 0.07 * smooth(1.68, 1.8, start[1]) * rand(), out = (q) => norm(q.map((v, j) => (v - C[j]) / R[j] ** 2)), fan = 0.35 * (rand() - 0.5);
   if (cfg.to) return pulled(cfg, start, rand);
   let p = start, up = out(p), way = cfg.flow ? cfg.flow(side, front, d) : [side * (0.12 + 0.85 * smooth(-0.4, 0.4, d[2]) * smooth(0.1, 0.6, d[1])), -0.5 * (1 - front), -0.55 * front * smooth(0, 0.5, d[1]) - 0.15 + fan], flat = way[0] * up[0] + way[1] * up[1] + way[2] * up[2];
