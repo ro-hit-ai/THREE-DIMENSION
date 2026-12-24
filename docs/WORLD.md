@@ -34,7 +34,7 @@ began) and on a hangout; read with `scripts/dating_reports.py` (docs/DATING_SAFE
 
 **Pets.** Your pet walks beside you, and anyone near may stroke it (docs/PETS.md).
 
-**Games.** Two on a walk play tic-tac-toe at a table, a group draws and guesses on a big board (docs/GAMES.md).
+**Games.** Two on a walk play tic-tac-toe at a table, a group draws and guesses on a big board; quiz night, truth or dare and beach ball are for both (docs/GAMES.md).
 
 ## How it works
 
