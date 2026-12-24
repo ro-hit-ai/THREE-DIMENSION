@@ -103,7 +103,7 @@ export function createRemoteStage({ stage, reducedMotion = () => false, pets = (
     const n = order().length, low = n > 1 && withPets();
     const { clientWidth: w, clientHeight: h } = stage.renderer.domElement, { right, bottom } = covered, off = n > 1 && (right || bottom) && w && h;
     const key = `${n} ${tall()} ${low} ${right} ${bottom} ${off || low ? `${w} ${h}` : ''}`;
-    if (key === framedFor) return;
+    if (key === framedFor) { if (off && !stage.camera.view?.enabled) stage.camera.setViewOffset(w, h, right / 2, bottom / 2, w, h); return; } // the stage drops it when it changes the picture's quality, and after a photo
     framedFor = key;
     if (off) stage.camera.setViewOffset(w, h, right / 2, bottom / 2, w, h); else if (stage.camera.view?.enabled) stage.camera.clearViewOffset();
     if (low) { // all in view with their pets, from head to paw, above whatever lies over the picture below

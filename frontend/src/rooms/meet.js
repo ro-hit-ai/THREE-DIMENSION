@@ -54,7 +54,7 @@ export function createMeet({ url, iceServers = [], getAvatar, describe, name = (
   const label = (id) => labelFor(id, view.group?.names[id] ?? members.get(id)?.profile?.name); // in a group hangout the name the server knows
   function refreshView() {
     const ids = [...members.keys()].sort(byArrival);
-    view.peers = ids.map((id) => ({ id, label: label(id), link: members.get(id).link }));
+    view.peers = ids.map((id) => ({ id, label: label(id), link: members.get(id).link, ...(members.get(id).mirror && { live: true }) })); // live: their avatar shows their own face just now
     view.here = ids.filter((id) => besideUs.has(id));
     view.peer = ids[0] ?? null; // the first other person (in a room of two: the other person)
     const links = new Set(view.peers.map((p) => p.link));
@@ -325,9 +325,9 @@ export function createMeet({ url, iceServers = [], getAvatar, describe, name = (
     const off = m.clock.offset;
     if (off !== null) {
       const delay = m.link === 'direct' ? playoutDelay(m.lag ?? DEFAULT_LAG, m.frames.last?.lipDelay ?? 0) : DEFAULT_LAG;
-      const t = now() - off - delay, now_ = m.frames.sample(t), s = now_ && silent(m.id) ? { ...now_, open: 0, speaking: false } : now_;
+      const t = now() - off - delay, now_ = m.frames.sample(t), s = now_ && silent(m.id) ? { ...now_, open: 0, speaking: false, mirror: null } : now_;
       if (s && !m.speech) { a.setMouth(s); a.setSpeaking(s.speaking); talking = s.speaking && !s.stale; counts.applied++; }
-      if (s?.mirror && !s.stale) { a.setMirror?.(s.mirror); m.mirror = true; } else if (m.mirror) { a.setMirror?.(null); m.mirror = false; }
+      if (s?.mirror && !s.stale) { a.setMirror?.(s.mirror); if (!m.mirror) { m.mirror = true; changed(); } } else if (m.mirror) { a.setMirror?.(null); m.mirror = false; changed(); }
       for (const e of m.events.due(t)) apply(m, e);
     }
     return talking;

@@ -14,7 +14,7 @@ export const SITS = {
   beach: {
     middle: [3.4, -2],
     seats: [lounger(2.75, -2.55, -0.25), lounger(4.15, -2.55, -0.42)],
-    stand: [{ x: 3.35, z: -2.75, yaw: 0 }, { x: 1.75, z: -2.1, yaw: 0.5 }, { x: 5, z: -2, yaw: -0.6 }, { x: 1.1, z: -1.5, yaw: 0.8 }, { x: 0.9, z: -2.5, yaw: 0.6 }],
+    stand: [{ x: 1.75, z: -2.1, yaw: 0.5 }, { x: 3.4, z: -1.35, yaw: 0 }, { x: 5, z: -2, yaw: -0.6 }, { x: 1.1, z: -1.5, yaw: 0.8 }, { x: 0.9, z: -2.5, yaw: 0.6 }],
   },
   mountains: {
     middle: [-2.55, -2.1],

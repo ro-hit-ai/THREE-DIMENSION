@@ -666,7 +666,11 @@ export function addEyes(material, painter, eyes, { headAt = 'position', hair = '
         // the catch light: a small soft spot high on the iris, on the lamp's side. A photo's own was taken out with its iris (eyeNoGlint), the painted eyes have none
         if (eyeRadius > 0.0 && vEyeP.z > 0.0) { vec2 at = eyesOn > 0.5 ? irisFrom : vEyeP.xy / 0.32; reflectedLight.directSpecular += vec3(eyesOn > 0.5 ? 0.6 : 0.75) * (1.0 - smoothstep(0.1, 0.23, length(at - vec2(0.3)))); }
       }
-${skinScatter('isEye ? 0.0 : bare')}`);
+${skinScatter('isEye || (vMapUv.x < 0.19 && vMapUv.y < 0.385) ? 0.0 : bare')}
+      if (vMapUv.x < 0.19 && vMapUv.y < 0.385) { // the inside of the mouth (its place in both heads' pictures): lips and cheeks keep the lamps out, or a coloured one behind the head shone on the teeth
+        reflectedLight.directDiffuse = diffuseColor.rgb * 1.3 * dot(reflectedLight.directDiffuse, vec3(0.33)) / max(dot(diffuseColor.rgb, vec3(0.33)), 1e-3);
+        reflectedLight.directSpecular *= 0.04; reflectedLight.indirectSpecular *= 0.12;
+      }`);
   };
 }
 

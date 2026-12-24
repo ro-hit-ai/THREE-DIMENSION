@@ -11,8 +11,7 @@ export const MODEL_URL = '/models/face-tracker/face_landmarker.task';
  * Loads the tracker (a few seconds the first time: about 14 MB of program and 4 MB of model, all from this app).
  * @returns { detect(source, timeMs) -> { scores, matrix } | null, delegate, close() }
  */
-export async function loadTracker({ modelUrl = MODEL_URL } = {}) {
-  const fileset = { wasmLoaderPath, wasmBinaryPath };
+export async function loadTracker({ modelUrl = MODEL_URL, fileset = { wasmLoaderPath, wasmBinaryPath } } = {}) {
   const options = (delegate) => ({
     baseOptions: { modelAssetPath: modelUrl, delegate },
     runningMode: 'VIDEO', numFaces: 1,
@@ -38,4 +37,21 @@ export async function loadTracker({ modelUrl = MODEL_URL } = {}) {
     },
     close() { landmarker.close(); },
   };
+}
+
+/** The same in a worker (tracker.worker.js), where the browser can: detect() then gives a promise. Else here on the page. */
+export async function loadTrackerAside() {
+  let worker = null;
+  try {
+    worker = new Worker(new URL('./tracker.worker.js', import.meta.url), { type: 'module' });
+    const answer = (send, move = []) => new Promise((ok, no) => { worker.onmessage = (e) => ok(e.data); worker.onerror = (e) => no(new Error(e.message || 'the worker stopped')); worker.postMessage(send, move); });
+    const r = await answer({ load: true });
+    if (!r.ready) throw new Error(r.failed);
+    return {
+      delegate: r.ready,
+      /** One at a time: the next only when the last has answered. */
+      async detect(source, at) { const picture = await createImageBitmap(source); return (await answer({ picture, at }, [picture])).frame; },
+      close() { worker.terminate(); },
+    };
+  } catch (e) { console.warn('face tracker: not in a worker here, on the page instead', e); worker?.terminate(); return loadTracker(); }
 }

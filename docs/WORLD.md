@@ -23,6 +23,9 @@ stickers, voice messages and **Talk**. Whoever started it can mute someone for e
 been there longest takes over. Anyone can mute someone for themselves, block and report. After a block the two no longer see, hear or read each other, and the others
 notice nothing; if one of the two runs the hangout, the other one leaves it. A hangout with someone you blocked, or who blocked you, is not in your list.
 
+**Your own face.** On a walk, a ride or a hangout press **🙂 My face**: your avatar then smiles, raises its brows and turns its head as you do in front of the camera. The picture stays on your
+computer (docs/MIRROR_MODE.md).
+
 The signs at the bottom (wave, smile, heart, laugh, dance) are seen by everyone on the square.
 
 **Sitting.** Click a couch or a bench, or press **Sit** near one: four of each stand round the square, two places on each. Your avatar walks there, turns round and sits; waving and talking go
