@@ -1,7 +1,8 @@
 // The car ride for two on the stage (docs/WORLD.md): the car, both in their seats, the streets moving under them, and the camera behind. Our avatar stays in
 // the middle, as on the square, so its light and shadow need nothing new. The rules are in ride.js; the car is places/car.js, the streets places/streets.js.
 import * as THREE from 'three';
-import { CAR, createCar } from '../places/car.js';
+import { warm } from '../places/ahead.js';
+import { CAR, carInSteps, createCar } from '../places/car.js';
 import { createRide } from './ride.js';
 import { turnTo } from './lobby.js';
 import { START, onRoad } from './roads.js';
@@ -9,8 +10,8 @@ import { START, onRoad } from './roads.js';
 const UP = new THREE.Vector3(0, 1, 0);
 
 /** @param remote rooms/remote.js: the other one's avatar; ground () -> the streets' group, or null while they are not up */
-export function createRideView({ stage, remote, ground, getAvatar, send, onChange }) {
-  let car = null, ride = null, looked = 0, seen = false; // the car is made once and kept
+export function createRideView({ stage, remote, ground, getAvatar, send, onChange, ahead = null }) {
+  let car = null, making = null, ride = null, looked = 0, seen = false; // the car is made once and kept
   const at = (seat, c) => { const s = Math.sin(c.yaw), k = Math.cos(c.yaw); return [c.x + seat.x * k + seat.z * s, c.z - seat.x * s + seat.z * k]; };
   const place = (id) => { const c = ride.car, mine = at(car.seats[ride.driving ? 0 : 1], c), them = at(car.seats[ride.driving ? 1 : 0], c); return id === 'me' ? { x: 0, z: 0, yaw: c.yaw, ahead: ride.driving } : { x: them[0] - mine[0], z: them[1] - mine[1], yaw: c.yaw, ahead: !ride.driving }; };
   /** The middle of the car between the two, as it stands on the stage. */
@@ -24,7 +25,9 @@ export function createRideView({ stage, remote, ground, getAvatar, send, onChang
   return {
     get on() { return !!ride; },
     get ride() { return ride; },
-    begin(first) { car ??= createCar({}); ride = createRide({ send, first, start: START, onRoad, onChange }); seen = false; car.group.visible = false; stage.scene.add(car.group); remote.ride(place); aside(); },
+    /** The car is built while the two still choose where to go. */
+    prepare() { if (!car && ahead) making ??= ahead.start(carInSteps(), (c) => warm(stage, c.group)); },
+    begin(first) { car ??= making?.take() ?? createCar({}); making = null; ride = createRide({ send, first, start: START, onRoad, onChange }); seen = false; car.group.visible = false; stage.scene.add(car.group); remote.ride(place); aside(); },
     end() { if (!ride) return; ride = null; stage.standAt(null); car.group.removeFromParent(); remote.ride(null); const a = getAvatar(); a.setSit?.(null); a.setLookAt?.(null); a.object3d.rotation.y = 0; },
     /** Every frame, before our avatar's update. theirs: their avatar, or null. */
     tick(dt, push, theirs) {

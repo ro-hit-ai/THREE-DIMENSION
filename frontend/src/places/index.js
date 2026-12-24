@@ -8,8 +8,10 @@ import { festival } from './festival.js';
 import { mountains } from './mountains.js';
 import { plaza } from './plaza.js';
 import { rooftop } from './rooftop.js';
-import { streets } from './streets.js';
+import { streets, streetsInSteps } from './streets.js';
 
 export const REAL_PLACES = { beach, cafe: (o) => cafe(o), candle: (o) => cafe({ ...o, evening: true }), stage: concert, rooftop, disco, festival, mountains };
 /** Where people walk about (world/): its middle is not free. */
 export const WALK_PLACES = { plaza, streets };
+/** Those that take long enough to be built ahead (ahead.js). */
+export const IN_STEPS = { streets: streetsInSteps };

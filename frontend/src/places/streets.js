@@ -2,6 +2,7 @@
 // middle, houses with flat roofs, a park, trees and lamps. world/roads.js says where the roads are; everything here stands beside them. Traffic keeps left.
 import * as THREE from 'three';
 import { createKit, dome, fade, grain, paint, seeded, soft } from './kit.js';
+import { whole } from './ahead.js';
 import { MEETS, ROAD, START, leftOf } from '../world/roads.js';
 
 const { half: H, loop: L, bend: B, kerb: K } = ROAD, WALK = 2.5, HIGH = 0.12, WHITE = '#efeade', POST = '#34324a'; // WALK: how wide the pavement is, HIGH: its kerb
@@ -26,13 +27,15 @@ function outline(x0, z0, x1, z1, radius, in_ = 0, path = new THREE.Shape()) {
 }
 const slab = (shape, high) => new THREE.ExtrudeGeometry(shape, { depth: high, bevelEnabled: false }).rotateX(Math.PI / 2).translate(0, high, 0); // a shape's (x, y) is the ground's (x, z)
 
-export function streets() {
+/** In small pieces, for places/ahead.js. */
+export function* streetsInSteps() {
   const kit = createKit({ sky: '#c3bdf2', soil: '#94788e', all: 0.78, sun: { from: [-0.6, 0.42, -0.62], colour: '#ffb48c', power: 0.62 }, shadow: 0.34, shadowColour: 0x1a1030 }), r = seeded(23), pools = [];
-  const heaven = dome(kit, paint(2048, 1024, sky, { seed: 5 }), 56);
+  const heaven = dome(kit, paint(2048, 1024, sky, { seed: 5 }), 56); yield;
   const flat = new THREE.PlaneGeometry(2 * (L + H + 1), 2 * (L + H + 1)).rotateX(-Math.PI / 2), road = kit.sheet(flat, paint(512, 512, asphalt, { repeat: [16, 16], seed: 3 }), { name: 'road' });
   Object.assign(road.material, { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 }); road.renderOrder = 5; // the lines on it lie 3 mm higher
   kit.add(new THREE.RingGeometry(L + 5, 110, 48, 1).rotateX(-Math.PI / 2), '#5d8a55', { at: [0, -0.3, 0], floor: false });
 
+  yield;
   // ---- pavements and lawns ----
   const edge = L - H, blocks = [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([a, b]) => ({ a, b, box: [Math.min(a * H, a * edge), Math.min(b * H, b * edge), Math.max(a * H, a * edge), Math.max(b * H, b * edge)] }));
   for (const { a, b, box } of blocks) {
@@ -42,6 +45,7 @@ export function streets() {
   const O = L + H, ring = (from, to) => { const s = outline(-to, -to, to, to, Array(4).fill(B + H + (to - O))), hole = outline(-from, -from, from, from, Array(4).fill(B + H + (from - O)), 0, new THREE.Path()); s.holes.push(hole); return s; };
   kit.add(slab(ring(O, O + WALK), HIGH), '#c9bdc6', { floor: false }).add(slab(ring(O + WALK, O + 22), HIGH + 0.03), '#64955a', { floor: false });
 
+  yield;
   // ---- lines on the road ----
   const paintOn = (x, z, w, d, yaw = 0) => kit.add(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), WHITE, { at: [x, 0.003, z], turn: [0, yaw, 0], floor: false });
   const free = H + K + 0.4; // from where roads meet to where their lines begin
@@ -116,28 +120,28 @@ export function streets() {
   for (const { a, b } of blocks) {
     if (a > 0 && b > 0) { // the park: a pond, trees, benches
       kit.add(new THREE.CircleGeometry(6.4, 40).rotateX(-Math.PI / 2), '#d8c9b4', { at: [22, HIGH + 0.04, 22], floor: false }).add(new THREE.CircleGeometry(5.2, 40).rotateX(-Math.PI / 2), '#a9b4e0', { at: [22, HIGH + 0.05, 22], floor: false }).add(kit.ring(5.25, 0.16, 40).rotateX(Math.PI / 2), '#e6dccf', { at: [22, HIGH + 0.08, 22] });
-      for (let i = 0; i < 26; i++) { const t = 2.4 * i, d = 8.4 + 5 * ((i * 0.618) % 1); tree(22 + d * Math.sin(t), 22 + d * Math.cos(t)); }
+      for (let i = 0; i < 26; i++) { const t = 2.4 * i, d = 8.4 + 5 * ((i * 0.618) % 1); tree(22 + d * Math.sin(t), 22 + d * Math.cos(t)); yield; }
       for (let i = 0; i < 4; i++) { const t = (i / 4) * 2 * Math.PI + 0.785, inside = { at: [22 + 7.2 * Math.sin(t), HIGH, 22 + 7.2 * Math.cos(t)], turn: [0, t + Math.PI, 0] }; kit.add(kit.box(1.5, 0.06, 0.44), '#b98258', { at: [0, 0.45, 0], inside }).add(kit.box(1.5, 0.35, 0.05), '#b98258', { at: [0, 0.8, -0.22], inside }); for (const s of [-0.6, 0.6]) kit.add(kit.box(0.06, 0.45, 0.4), POST, { at: [s, 0.22, 0], inside }); }
       continue;
     }
     for (const [i, j] of [[0, 0], [1, 0], [2, 0], [0, 1], [2, 1], [0, 2], [1, 2], [2, 2]]) { // eight round a garden, each with its front to a street
       const x = a * (12 + 10 * i), z = b * (12 + 10 * j), yaw = j === 0 ? (b > 0 ? Math.PI : 0) : j === 2 ? (b > 0 ? 0 : Math.PI) : (a > 0) === (i === 0) ? -Math.PI / 2 : Math.PI / 2;
       if (i === 2 && j === 2) { for (const [p, q] of [[0, 0], [3, -3], [-3, 3], [-1, -3.4]]) tree(x + a * (p - 1), z + b * (q - 1)); continue; } // the round corner: trees
-      house(x, z, yaw, 6.4 + 1.2 * r(), 5.6 + r(), r() < 0.55 ? 2 : r() < 0.6 ? 1 : 3);
+      house(x, z, yaw, 6.4 + 1.2 * r(), 5.6 + r(), r() < 0.55 ? 2 : r() < 0.6 ? 1 : 3); yield;
     }
-    for (const [p, q] of [[20, 22], [24, 21], [22, 25], [17, 17], [27, 17], [17, 27]]) tree(a * p, b * q);
+    for (const [p, q] of [[20, 22], [24, 21], [22, 25], [17, 17], [27, 17], [17, 27]]) { tree(a * p, b * q); yield; }
   }
-  for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let i = -3; i <= 3; i++) { const s = i * 11.2 + 0.8 * (r() - 0.5), far = O + WALK + 5 + r(); house(a * far + b * s, b * far + a * s, Math.atan2(-a, -b), 7 + 1.6 * r(), 6, r() < 0.5 ? 2 : r() < 0.5 ? 1 : 3); if (i < 3) tree(a * (far - 1) + b * (s + 5.6), b * (far - 1) + a * (s + 5.6)); }
-  for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) for (let i = 0; i < 9; i++) { const t = ((i + 0.5) / 9) * (Math.PI / 2), d = B + H + WALK + 1.6 + 5 * (i % 3) * 0.7; tree(a * (L - B + d * Math.cos(t)), b * (L - B + d * Math.sin(t))); }
+  for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let i = -3; i <= 3; i++) { const s = i * 11.2 + 0.8 * (r() - 0.5), far = O + WALK + 5 + r(); house(a * far + b * s, b * far + a * s, Math.atan2(-a, -b), 7 + 1.6 * r(), 6, r() < 0.5 ? 2 : r() < 0.5 ? 1 : 3); if (i < 3) tree(a * (far - 1) + b * (s + 5.6), b * (far - 1) + a * (s + 5.6)); yield; }
+  for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) for (let i = 0; i < 9; i++) { const t = ((i + 0.5) / 9) * (Math.PI / 2), d = B + H + WALK + 1.6 + 5 * (i % 3) * 0.7; tree(a * (L - B + d * Math.cos(t)), b * (L - B + d * Math.sin(t))); yield; }
   // trees along the pavements of the roads that cross
-  for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (const s of [19.5, 31]) for (const side of [1, -1]) tree(a * s + side * b * (H + 1.9), b * s + side * a * (H + 1.9), 0.85);
+  for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (const s of [19.5, 31]) for (const side of [1, -1]) { tree(a * s + side * b * (H + 1.9), b * s + side * a * (H + 1.9), 0.85); yield; }
 
   // the light of the lamps on the ground, all in one
   const spot = new THREE.BufferGeometry(), at = [], uv = [], index = []; pools.forEach(([x, z, w], i) => { for (const [p, q] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { at.push(x + (p * w) / 2, 0.16, z + (q * w) / 2); uv.push((p + 1) / 2, (q + 1) / 2); } index.push(4 * i, 4 * i + 2, 4 * i + 1, 4 * i, 4 * i + 3, 4 * i + 2); });
   spot.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); spot.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); spot.setIndex(index);
   const shine = kit.mesh(spot, new THREE.MeshBasicMaterial({ map: paint(64, 64, (g, w) => soft(g, w / 2, w / 2, w / 2, '255,255,255', 1)), color: '#b8743a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }), 'pools'); shine.renderOrder = -2;
 
-  kit.done(); const shade = kit.group.children.find((o) => o.name === 'shadow'), eye = new THREE.Vector3();
+  yield; kit.done(); const shade = kit.group.children.find((o) => o.name === 'shadow'), eye = new THREE.Vector3();
   return {
     group: kit.group, background: '#8a6d9e', fog: ['#a47a9f', 20, 54], light: { key: 1, keyTint: 0xffe2c8, rim: 1.8, rimTint: 0xff9ab0, room: 1.05 }, start: START, dispose: kit.dispose,
     /** The sky goes with whoever looks; the shadow stays under the one in the middle. */
@@ -147,3 +151,4 @@ export function streets() {
     },
   };
 }
+export const streets = () => whole(streetsInSteps());
