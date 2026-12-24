@@ -33,7 +33,7 @@ export function createGuide({ options, draft, isNew, problems, extra, become, sa
   root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-labelledby', 'guide-title');
   document.body.append(root);
 
-  let list = [], at = 0, timer = 0, busy = false, opener = null, turn = 0, back2 = false; // back2: the screen comes from the left
+  let list = [], at = 0, timer = 0, busy = false, opener = null, turn = 0, back2 = false, ahead = null; // back2: the screen comes from the left; ahead: where a small party leads, when not to the next screen
   const words = (v) => (typeof v === 'function' ? v(draft()) : v);
   const say = (text, bad = false) => { said.textContent = text; said.classList.toggle('bad', bad); };
 
@@ -53,11 +53,13 @@ export function createGuide({ options, draft, isNew, problems, extra, become, sa
   const touched = () => { say(''); refresh(); };
 
   function go(i, { quiet = false } = {}) {
-    clearTimeout(timer); const to = Math.max(0, Math.min(list.length - 1, i)); back2 = to < at; at = to; say(''); endParty(); draw();
+    clearTimeout(timer); const to = Math.max(0, Math.min(list.length - 1, i)); back2 = to < at; at = to; ahead = null; say(''); endParty(); draw();
     const s = list[at]; if (s.question) scene.place(placeAt(at)); if (!quiet && ACTS[s.id]) scene.act(ACTS[s.id]);
   }
   const placeAt = (i) => placeFor(i - list.findIndex((x) => x.question));
   function endParty() { party.hidden = true; root.classList.remove('partying'); }
+  /** The first screen of a part; among the questions the first one that is still open. */
+  const startOf = (part) => { const own = (s) => s.part === part, open = list.findIndex((s) => own(s) && s.question && !draft().answers[s.question.id]?.answer); return open >= 0 ? open : list.findIndex(own); };
   const onward = (ms = TAP) => { clearTimeout(timer); const leave = Math.min(200, ms / 2); timer = setTimeout(() => { body.firstChild?.classList.add('gone'); timer = setTimeout(() => go(at + 1), scene.calm() ? 0 : leave); }, ms - leave); };
   function speak(text) { bubble.textContent = text; bubble.hidden = !text; bubble.style.animation = 'none'; void bubble.offsetWidth; bubble.style.animation = ''; }
   /** The little picture of the choice flies out of the button. */
@@ -66,23 +68,23 @@ export function createGuide({ options, draft, isNew, problems, extra, become, sa
     const r = button.getBoundingClientRect();
     flying.replaceChildren(...burst(9).map((p) => { const e = el('span', { textContent: sign }); e.style.cssText = `left:${r.left + r.width / 2}px;top:${r.top + r.height / 2}px;--x:${p.x}px;--y:${p.y}px;--turn:${p.turn}deg;--size:${p.size};animation-delay:${p.late}ms`; return e; }));
   }
-  /** An answer to a question: the avatar replies, and after every fifth new one there is a small party. */
+  /** An answer to a question: the avatar replies, and after every fourth new one there is a small party. */
   function answered(q, id, first) {
     body.querySelector('.guide-dots i:not(.on)')?.classList.add('on');
     const n = countAnswered(draft()), p = first ? partyAt(n, options().limits.min_answers) : null, r = replyTo(q.id, id, turn++);
     speak(r.say); scene.act(p ? 'dance' : r.act);
     if (!p) { onward(REPLY); return; }
-    party.replaceChildren(el('strong', { textContent: p.title }), el('span', { textContent: p.text })); party.hidden = false; root.classList.add('partying'); scene.confetti();
+    party.replaceChildren(el('strong', { textContent: p.title }), el('span', { textContent: p.text })); party.hidden = false; root.classList.add('partying'); scene.confetti(); ahead = p.enough ? list.findIndex((s) => s.id === 'interests') : null;
     clearTimeout(timer); timer = setTimeout(() => { // the new place takes a moment to be drawn: behind the party, not while the next question comes in
-      if (list[at + 1]?.question) scene.place(placeAt(at + 1));
-      timer = setTimeout(() => go(at + 1), 120);
-    }, PARTY);
+      if (list[ahead ?? at + 1]?.question) scene.place(placeAt(ahead ?? at + 1));
+      timer = setTimeout(() => go(ahead ?? at + 1), 120);
+    }, p.enough ? PARTY + 700 : PARTY);
   }
   function forward() {
     const s = list[at], wrong = wrongOn(s, problems());
     if (s.id === 'done') { finish(); return; }
     if (wrong) { say(wrong, true); scene.act('think'); return; }
-    go(at + 1);
+    go(ahead ?? at + 1);
   }
   async function finish() {
     if (busy) return;
@@ -104,7 +106,7 @@ export function createGuide({ options, draft, isNew, problems, extra, become, sa
     for (const { id, label, sign } of items) {
       const b = el('button', { type: 'button' }, sign ? el('span', { textContent: sign, ariaHidden: 'true' }) : null, el('span', { textContent: label }));
       b.addEventListener('click', () => {
-        if (!many && box.classList.contains('picked') && has(id)) { go(at + 1); return; } // pressed again: no need to wait
+        if (!many && box.classList.contains('picked') && has(id)) { go(ahead ?? at + 1); return; } // pressed again: no need to wait
         pick(id); for (const [k, x] of [...box.children].entries()) x.setAttribute('aria-pressed', String(has(items[k].id))); touched(); if (small) { if (!many) onward(); return; } fly(b, sign); box.classList.toggle('picked', !many); if (then) then(id); else if (!many) onward(); });
       b.style.setProperty('--n', box.children.length); b.setAttribute('aria-pressed', String(has(id))); box.append(b);
     }
@@ -159,7 +161,7 @@ export function createGuide({ options, draft, isNew, problems, extra, become, sa
         more.lastChild.replaceChildren(el('h2', { textContent: 'Answers you are fine with' }), choices(q.answers, { many: true, small: true, name: 'Answers you are fine with', has: (id) => e.accepted.includes(id), pick: (id) => toggle(e.accepted, id, !e.accepted.includes(id)) }),
           el('h2', { textContent: 'How much it matters' }), choices(options().importance, { many: true, small: true, name: 'How much it matters', has: (id) => e.importance === id, pick(id) { e.importance = id; fill(); } }), strict);
       };
-      more.addEventListener('toggle', () => { if (more.open) { clearTimeout(timer); body.firstChild?.classList.remove('gone'); endParty(); } });
+      more.addEventListener('toggle', () => { if (more.open) { clearTimeout(timer); body.firstChild?.classList.remove('gone'); endParty(); ahead = null; } });
       fill();
       let first = false;
       const box = choices(q.answers.map((a) => ({ ...a, sign: signOf(q.id, a.id) })), { name: q.text, has: (id) => d.answers[q.id]?.answer === id, pick(id) { first = !d.answers[q.id]?.answer; setAnswer(d.answers, q, id); fill(); }, then(id) { if (more.open) speak(replyTo(q.id, id, turn++).say); else answered(q, id, first); } });
@@ -179,7 +181,7 @@ export function createGuide({ options, draft, isNew, problems, extra, become, sa
 
   function draw() {
     const s = list[at], title = el('h1', { id: 'guide-title', textContent: words(s.title), tabIndex: -1 }), n = s.question ? countAnswered(draft()) : 0, need = options().limits.min_answers;
-    const note = s.question ? `${n >= need ? `${n} answered, that is enough. More answers find better friends.` : `${n} of ${need} answered.`} Only used to suggest people, never shown.` : words(s.note);
+    const note = s.question ? `${n >= need ? `${n} of ${options().questions.length} answered. Each one more makes your suggestions better.` : `${n} of ${need} answered.`} Only used to suggest people, never shown.` : words(s.note);
     const dots = s.question ? el('div', { className: 'guide-dots', ariaHidden: 'true' }, ...Array.from({ length: ROUND }, (_, i) => el('i', { className: i < (n % ROUND || (n && draft().answers[s.question.id]?.answer ? ROUND : 0)) ? 'on' : '' }))) : null;
     body.replaceChildren(el('div', { className: `guide-screen guide-${s.kind}${back2 ? ' back' : ''}` }, dots, title, note ? el('p', { className: 'guide-note', textContent: note }) : null, ...KINDS[s.kind](s)));
     if (s.say || !s.question) speak(s.say); // else what it answered stays a while
@@ -194,7 +196,7 @@ export function createGuide({ options, draft, isNew, problems, extra, become, sa
     clearTimeout(timer); endParty(); root.hidden = true; body.replaceChildren(); document.body.classList.remove('dating-full'); scene.off(); onClose();
     if (opener?.isConnected) opener.focus({ preventScroll: true });
   }
-  PARTS.forEach((name, i) => { const b = el('button', { type: 'button' }, el('i', {}, el('b')), el('span', { textContent: name })); b.addEventListener('click', () => go(list.findIndex((s) => s.part === i))); bar.append(b); });
+  PARTS.forEach((name, i) => { const b = el('button', { type: 'button' }, el('i', {}, el('b')), el('span', { textContent: name })); b.addEventListener('click', () => go(startOf(i))); bar.append(b); });
   shut.addEventListener('click', close); back.addEventListener('click', () => go(at - 1, { quiet: true })); next.addEventListener('click', forward); store.addEventListener('click', finish);
   enough.addEventListener('click', () => go(list.findIndex((s) => s.id === 'interests')));
   root.addEventListener('keydown', (e) => {
@@ -209,7 +211,7 @@ export function createGuide({ options, draft, isNew, problems, extra, become, sa
     /** where: the id of a screen, a part (0 to 4), or nothing: the first that misses something. */
     open(where = null) {
       list = screens(options()); opener = document.activeElement;
-      const i = typeof where === 'number' ? list.findIndex((s) => s.part === where) : list.findIndex((s) => s.id === where);
+      const i = typeof where === 'number' ? startOf(where) : list.findIndex((s) => s.id === where);
       root.hidden = false; document.body.classList.add('dating-full'); scene.on();
       go(i >= 0 ? i : goOnAt(list, draft(), problems()));
     },

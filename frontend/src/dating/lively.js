@@ -1,8 +1,8 @@
 // What keeps the questions of a Friends profile lively (dating/guide.js, docs/DATING_PROFILES.md): the avatar answers what one picked, the place around it changes, and every
-// fifth answer is a small party. Never says that an answer is good or bad. No DOM here, so the tests run it.
+// fourth answer is a small party. Never says that an answer is good or bad. No DOM here, so the tests run it.
 
 /** Answers since the last party, and after how many there is one. */
-export const ROUND = 5;
+export const ROUND = 4;
 export const PLACES = ['rooftop', 'beach', 'cafe', 'disco', 'festival', 'stage'];
 /** The place for the nth question on the screens: another every round. */
 export const placeFor = (n) => PLACES[Math.floor(Math.max(0, n) / ROUND) % PLACES.length];
@@ -26,12 +26,12 @@ const ANY = [['nod', 'Got it!'], ['yes', 'Noted.'], ['open', 'Good to know!'], [
 export function replyTo(question, answer, turn = 0) { const [act, say] = REPLIES[`${question}.${answer}`] ?? ANY[turn % ANY.length]; return { act, say }; }
 export const REPLY_KEYS = Object.keys(REPLIES);
 
-const PARTY = { 5: ['Five down!', 'You are quick.'], 10: ['Ten! Look at you go', 'I am starting to know you.'], 15: ['Fifteen!', 'My feet want to dance.'], 20: ['Twenty!', 'What a round.'], 25: ['Twenty-five!', 'A champion.'], 30: ['All thirty!', 'Nobody does that. You did.'] };
-/** The small party after the nth answer, { title, text, enough }, or null. need: how many are needed; it is told when they are reached. */
+const PARTY = { 4: ['Four down!', 'You are quick.'], 8: ['Eight!', 'I am starting to know you.'], 12: ['A dozen!', 'My feet want to dance.'], 16: ['Sixteen!', 'Look at you go.'], 20: ['Twenty!', 'What a round.'], 24: ['Twenty-four!', 'A champion.'], 28: ['Twenty-eight!', 'Nearly all of them.'], 30: ['All thirty!', 'Nobody does that. You did.'] };
+/** The small party after the nth answer, { title, text, enough }, or null. need: how many are needed; when they are reached, the questions are over for now. */
 export function partyAt(n, need) {
-  if (n === need) return { title: 'That is all I need!', text: 'Go on for better suggestions, or press Enough.', enough: true };
+  if (n === need) return { title: 'That is all I need!', text: 'More questions wait in My profile, for better suggestions.', enough: true };
   const [title, text] = PARTY[n] ?? []; if (!title) return null;
-  return { title, text: n < need ? `${text} ${need - n} to go.` : text, enough: false };
+  return { title: n * 2 === need ? 'Halfway there!' : title, text: n < need ? `${text} ${need - n} to go.` : text, enough: false };
 }
 
 /** Where the little pictures fly when a choice is pressed: n pieces, all round and a bit upward. rand: 0..1. */

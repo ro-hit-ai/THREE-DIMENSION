@@ -10,11 +10,11 @@ const python = at('../backend/app/dating_options.py'); // the real questions
 const QUESTIONS = [...python.split('QUESTIONS = [')[1].split('\n]')[0].concat('\n').matchAll(/_q\("(\w+)", "([^"]+)",([\s\S]*?)\),?\n(?=    _q|$)/g)].map(([, id, text, rest]) => ({ id, text, answers: [...rest.matchAll(/\("(\w+)", "([^"]+)"\)/g)].map(([, a, label]) => ({ id: a, label })) }));
 const pairs = (name) => [...python.split(`\n${name} = {`)[1].split('}')[0].matchAll(/"(\w+)": "([^"]+)"/g)].map(([, id, label]) => ({ id, label }));
 const OPTIONS = { genders: pairs('GENDERS'), intents: pairs('INTENTS'), interests: pairs('INTERESTS'), languages: pairs('LANGUAGES'), importance: pairs('IMPORTANCE'), cities: ['Hyderabad'], questions: QUESTIONS, sensitive: [],
-  limits: { min_age: 18, max_age: 99, min_answers: 20, max_answers: 30, max_interests: 15, max_languages: 8, max_travel_km: 1000 } };
+  limits: { min_age: 18, max_age: 99, min_answers: Number(/MIN_ANSWERS = (\d+)/.exec(python)[1]), max_answers: 30, max_interests: 15, max_languages: 8, max_travel_km: 1000 } };
 const list = screens(OPTIONS), today = new Date(2026, 11, 24), problems = (d) => checkDraft(d, OPTIONS, { today });
 function filled() {
   const d = Object.assign(emptyDraft(), { display_name: 'Asha', birth_date: '1998-04-12', gender: 'woman', city: 'Hyderabad', languages: ['te'], consent: true, wants_genders: ['man'], intent: 'casual', interests: ['music'] });
-  for (const q of QUESTIONS.slice(0, 20)) setAnswer(d.answers, q, q.answers[0].id);
+  for (const q of QUESTIONS.slice(0, OPTIONS.limits.min_answers)) setAnswer(d.answers, q, q.answers[0].id);
   return d;
 }
 
@@ -56,7 +56,7 @@ test('the bar: empty at the start, full at the end, questions by the number need
   const none = emptyDraft(), d = filled(), P = (x, i) => progress(list, x, problems(x), i, OPTIONS.limits);
   assert.deepEqual(P(none, 0), [0, 0, 0, 0, 0]);
   assert.deepEqual(P(d, list.length), [1, 1, 1, 1, 1]);
-  delete d.answers[QUESTIONS[0].id]; assert.equal(P(d, 0)[2], 19 / 20);
+  delete d.answers[QUESTIONS[0].id]; assert.equal(P(d, 0)[2], 7 / 8);
 });
 
 test('a birth date from three lists is always a real day', () => {

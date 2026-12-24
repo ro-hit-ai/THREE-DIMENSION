@@ -69,6 +69,24 @@ def test_the_fit_is_the_same_both_ways_and_weighs_what_matters():
     assert fit(person(answers=dont_care), man(answers={q: said("y", ["y"], "not_at_all") for q in qs})) == 70
 
 
+def test_one_tap_answers_count_too():
+    ids = {q["id"]: [x["id"] for x in q["answers"]] for q in opt.QUESTIONS[:8]}
+    tapped = lambda n: {q: said(a[0] if i < n else a[1], a) for i, (q, a) in enumerate(ids.items())}  # noqa: E731  every answer accepted: nothing was said about it
+    me = person(answers=tapped(8))
+    fits = [score(me, man(answers=tapped(n))) for n in range(9)]
+    assert fits == sorted(fits) and len(set(fits)) == 9, "the more answers are the same, the better"
+    assert fits[0] == pytest.approx(0.6 * 0.5 * 8 / 13 + 0.2) and fits[8] == pytest.approx(0.6 * 8 / 13 + 0.2)
+    q, a = next(iter(ids.items()))
+    narrowed = person(answers={q: said(a[0], [a[0], a[1]])})
+    assert score(narrowed, man(answers={q: said(a[1], [a[0], a[1]])})) == pytest.approx(0.6 / 6 + 0.2), "an answer someone said is fine is as good as their own"
+
+
+def test_nothing_is_taken_for_granted_about_private_fields():
+    every = [x["id"] for x in opt.SENSITIVE_IDS["religion"]["answers"]]
+    same, other = ({"religion": said(r, every)} for r in every[:2])
+    assert score(person(answers=same), man(answers=other)) == score(person(answers=same), man(answers=same))
+
+
 def test_a_shared_language_is_needed():
     assert suits(person(languages=["te", "en"]), man(languages=["hi", "en"]))
     assert not suits(person(languages=["te"]), man(languages=["hi"]))
@@ -163,7 +181,7 @@ def test_people_need_the_key(client, asha, ravi):
 
 def test_a_suggestion_shows_the_public_part_and_what_they_share(asha, ravi):
     [card] = asha.people()["suggestions"]
-    assert card["id"] == ravi.id and card["fit"] == 75 and card["distance_km"] == 0
+    assert card["id"] == ravi.id and card["fit"] == 65 and card["distance_km"] == 0
     assert card["shared_interests"] == ["trekking"] and card["shared_languages"] == ["te"]
     assert not {"answers", "sensitive", "birth_date", "wants_genders", "age_min", "travel_km"} & card.keys()
 
