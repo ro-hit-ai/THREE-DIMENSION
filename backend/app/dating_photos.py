@@ -23,7 +23,7 @@ from .dating import _error, _now, _owner
 router = APIRouter(prefix="/api/dating/profiles/{user_id}/photos", tags=["dating"])
 
 STEPS = 3
-SIDE = {1: 9, 2: 24, 3: 640}  # pixels along the picture that is made for a step: 9 are only colours, 24 the outline of a face
+SIDE = {1: 5, 2: 12, 3: 640}  # pixels along the picture that is made for a step: 5 are only colours, 12 the outline of a head; more is a face one could know
 SHOWN = 320  # the small ones are sent smoothly enlarged to this
 
 
