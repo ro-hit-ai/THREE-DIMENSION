@@ -29,6 +29,7 @@
 // To swap the stand-in for a photo-based avatar, return the same shape from another
 // factory (object3d + joints for JOINT_NAMES + rest). The gestures and animator stay as is.
 import { buildRig, JOINT_NAMES } from './rig.js';
+import { walkPose } from './walk.js';
 import { mirrorJoints } from './mirror.js';
 import { GESTURES, GESTURE_NAMES, idle } from './gestures.js';
 import { ACT_GESTURES, FEELINGS } from './acting.js';
@@ -68,6 +69,7 @@ export function createAvatar(rig = buildRig()) {
   }
 
   const talk = { target: 0, k: 0, mouth: { open: 0, widthFactor: 1, shape: 0 } };
+  const walk = { speed: 0, gone: 0, k: 0 }; // setWalk()
   let still = false; // for a picture: the eyes stay open
   let feeling = null; // { face, t, seconds }: see feel()
   const blinker = createBlinker(), gaze = createGaze(), moods = createMoodMixer();
@@ -126,6 +128,14 @@ export function createAvatar(rig = buildRig()) {
       for (const c in feeling.face) face[c] = lerp(face[c] ?? 0, feeling.face[c], w);
       if (feeling.t >= feeling.seconds + FEEL_FADE) feeling = null;
     }
+
+    walk.k += ((walk.speed > 0.05 ? 1 : 0) - walk.k) * (1 - Math.exp(-dt / 0.12));
+    if (walk.k > 0.005) { // under the gestures: one can wave while walking
+      walk.gone += walk.speed * dt / root.scale.y;
+      const step = walkPose(walk.gone, walk.k, ctx.reduced);
+      for (const n in step.rot) for (let i = 0; i < 3; i++) rot[n][i] += step.rot[n][i];
+      rootY = step.rootY * root.scale.y;
+    } else if (walk.speed <= 0.05) walk.gone = 0;
 
     // talking: head movement, eased in and out
     talk.k += (talk.target - talk.k) * (1 - Math.exp(-dt / 0.25));
@@ -208,6 +218,8 @@ export function createAvatar(rig = buildRig()) {
     feel(name, seconds = 2) { if (name) feeling = FEELINGS[name] && { face: FEELINGS[name], t: 0, seconds }; else if (feeling) feeling.seconds = Math.min(feeling.seconds, feeling.t); },
     play,
     update,
+    /** Walks on the spot at so many metres a second; whoever moves the avatar over the ground says how fast (world/). 0: stands. */
+    setWalk(speed) { walk.speed = Math.max(0, speed); },
     /** For a picture: no blink while on. */
     setStill(on) { still = !!on; },
     setReducedMotion(v) { ctx.reduced = !!v; },
