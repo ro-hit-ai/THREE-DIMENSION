@@ -6,6 +6,7 @@
     <title>Avatar Studio</title>
     <link rel="stylesheet" href="/src/style.css" />
     <link rel="stylesheet" href="/src/dressUp.css" />
+    <link rel="stylesheet" href="/src/ui/choices.css" />
     <link rel="stylesheet" href="/src/conversation/conversation.css" />
   </head>
   <body>
@@ -92,7 +93,7 @@
         <button id="drawing-stylized" type="button" aria-pressed="false"><img src="/ui/look-male-stylized.webp" alt="" />Stylized</button>
       </div>
       <p id="drawing-hint" class="hint help">Stylized draws the same avatar as a warm cartoon. The face keeps its shape. Everyone you see is drawn this way, and so are recordings and share cards.</p>
-      <button id="photo-face" type="button" aria-pressed="false" disabled>Photo face: off</button>
+      <button id="photo-face" type="button" aria-pressed="false">📷 Use my own face: add a photo</button>
       <label id="photo-match-row" class="spec-row" hidden>
         <span>Match patch to skin</span><input id="photo-match" type="range" min="0" max="1" step="0.05" value="0.9" /><output id="photo-match-out">0.90</output>
       </label>
@@ -104,9 +105,9 @@
           <button id="skin-from-photo" type="button">Use the skin from my photo</button>
         </div>
       </div>
-      <details id="fine-tune" hidden>
-        <summary>Fine-tune</summary>
-        <p class="hint">Starts from the values measured on your photo. Chin and nose width cannot be measured from a photo here, so they stay at average until you change them.</p>
+      <details id="fine-tune" open hidden>
+        <summary>Face shape</summary>
+        <p class="hint help">Starts from the values measured on your photo. Chin and nose width cannot be measured from a photo here, so they stay at average until you change them.</p>
         <div id="fine-tune-rows"></div>
       </details>
       <p id="spec-status" role="status" aria-live="polite"></p>
