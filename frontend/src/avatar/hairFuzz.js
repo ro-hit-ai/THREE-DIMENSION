@@ -3,7 +3,7 @@
 // float nor overhang, and its edge is single hairs instead of a cut-out. Built in code, one draw call.
 import * as THREE from 'three';
 import { CURVE_GLSL, HEAD_TOP, curveOf, edgesOf, fuzzOf, hairHigher, skinAlong } from './hairStyles.js';
-import { HAIR_LIGHT } from './surface.js';
+import { HAIR_LIGHT, darkHairShine } from './surface.js';
 
 export const LAYERS = 18;
 const BEARD = { top: 0.004, sides: 0.004, front: 0, higher: 0, sideRise: 0, recede: 0, soft: 0.009, width: 1, comb: [0, -0.7, 0.25], grey: 0.02, full: 0.72 };
@@ -89,7 +89,7 @@ export function buildFuzz(head, style) {
   geo.instanceCount = LAYERS;
   (src.userData.sharedWith ??= []).push(geo); // see setFit
   const f = beard ? BEARD : fuzzOf(style), material = new THREE.MeshStandardMaterial({ name: `fuzz-${style}`, roughness: 0.9, ...HAIR_BLEND });
-  material.userData.cartoon = { hair: true, start: `hairVary = 0.25;${beard ? ' if (vLayer > 0.001 && fuzzFull < 0.55) discard;' : ''}` }; // a thin beard is a soft shade when stylized: its few single hairs show as specks
+  material.userData.cartoon = { hair: true, start: `hairVary = 0.25;${beard ? ' if (vLayer > 0.001 && fuzzFull < 0.55) discard;' : ''}`, calm: beard ? '' : darkHairShine({ how: 'round', vary: '(0.4 + 0.6 * hairGlint) * hairOpen', most: 0.045 }) }; // a thin beard is a soft shade when stylized: its few single hairs show as specks
   const uniforms = {
     fuzzLine: { value: new THREE.Vector4((beard ? 0 : hairHigher(style)) + f.higher, f.sideRise, f.recede, f.soft) },
     fuzzLength: { value: new THREE.Vector4(f.sides, f.top, f.front, f.width) },

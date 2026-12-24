@@ -79,6 +79,25 @@ export const HAIR_LIGHT = hairLight('0.025', '0.6', '0.0');
 export const SILK_LIGHT = hairLight('0.045', '0.8 * hairSheen', '0.55');
 
 /**
+ * Stylized look only (a `calm` of drawing.js): dark hair without a shine of its own strands gets a painted one, or it is one flat black shape. Lighter hair stays as it is.
+ * how: 'along' for combed hair, a band across the way it lies (`way`: GLSL, that direction in view space); 'round' for short and curly hair, a soft patch on the side of the lamp.
+ * share: GLSL 0..1, how much of this place is hair; vary: GLSL, how much this bit of hair catches the light (about 1).
+ */
+export const darkHairShine = ({ how, way = '', share = '1.0', vary = '1.0', most }) => /* glsl */`
+#if NUM_DIR_LIGHTS > 0
+{
+  float shineGrey = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)), shine = 0.0;
+  for (int i = 0; i < NUM_DIR_LIGHTS; i++) { // the lamp in front, and more weakly those behind
+    vec3 shineL = directionalLights[i].direction, shineH = normalize(shineL + normalize(vViewPosition));
+    float shineLit = smoothstep(-0.1, 0.5, dot(normal, shineL)) * (i == 0 ? 1.0 : 0.35);
+    ${how === 'along' ? `float shineD = dot(normalize(normalize(${way}) + normal * 0.1), shineH); shine = max(shine, shineLit * smoothstep(0.35, 0.85, pow(max(0.0, 1.0 - shineD * shineD), 5.0)));` : 'shine = max(shine, shineLit * smoothstep(0.76, 1.0, dot(normal, shineH)));'}
+  }
+  diffuseColor.rgb += (diffuseColor.rgb + 0.02) / (shineGrey + 0.02) * ${most.toFixed(3)} * shine * (1.0 - smoothstep(0.02, 0.10, shineGrey)) * (${share}) * (${vary});
+}
+#endif
+`;
+
+/**
  * Where skin is oily, in the head's own space (metres, rest pose; the shipped head): the middle of the forehead, the ridge and tip of
  * the nose, and a little on the chin. Oily skin is smoother and shines more. 0..1. \`p\` = the head's rest position.
  */

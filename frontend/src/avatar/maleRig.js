@@ -41,7 +41,7 @@ import { withHead } from './hairHang.js';
 import { FEMALE_FACE, movedNormals, planFemaleBody } from './female.js';
 import { HER_HAIR, HIS_HAIR, buildHerHair } from './herHair.js';
 import { BEARD_GLSL, HAIR_BLEND, buildFuzz } from './hairFuzz.js';
-import { HAIR_LIGHT, SILK_LIGHT, RELIEF_GLSL, SKIN_DETAIL_GLSL, SKIN_LIGHT_GLSL, SKIN_OIL_GLSL, reliefFragment, skinScatter } from './surface.js';
+import { HAIR_LIGHT, SILK_LIGHT, darkHairShine, RELIEF_GLSL, SKIN_DETAIL_GLSL, SKIN_LIGHT_GLSL, SKIN_OIL_GLSL, reliefFragment, skinScatter } from './surface.js';
 import { LANDMARK_NAMES, thinPlateWarp } from './warp.js';
 
 export const MODEL_URL = '/models/male08/';
@@ -569,8 +569,8 @@ export const eyeUniforms = (underY) => ({ eyePhoto: { value: null }, eyeGain: { 
     underY: { value: underY }, mouthOn: { value: 0 }, mouthOpen: { value: 0 }, mouthWide: { value: 1 }, mouthTilt: { value: 0 }, mouthBend: { value: 0 }, mouthM: { value: new THREE.Vector2() }, mouthW: { value: 0.3 }, uvToPx: { value: new THREE.Vector3() }, uvToPy: { value: new THREE.Vector3() }, uvOff: { value: new THREE.Vector2() }, uvAcross: { value: new THREE.Vector2() }, lips: { value: new THREE.Vector2(0.16, 0.2) },
     irisR: { value: new THREE.Vector2() }, irisL: { value: new THREE.Vector2() }, irisUnit: { value: 0 }, irisSize: { value: IRIS_RADIUS }, eyeCentreR: { value: new THREE.Vector3() }, eyeCentreL: { value: new THREE.Vector3() }, eyeRadius: { value: 0 } });
 /** `own` is for another head than the man's: { headAt: GLSL taking a point of it to the man's measures, hair: GLSL giving 0..1 where hair is painted on it, uniforms: their declarations } */
-export function addEyes(material, painter, eyes, { headAt = 'position', hair = '0.0', uniforms = '' } = {}) {
-  material.userData.cartoon = { uv: 'uvM', reach: 0.009, eye: 'isEye', iris: 'irisFrom', shine: false, calm: 'skinFlatN = normal; oil = 0.0;' }; // drawing.js
+export function addEyes(material, painter, eyes, { headAt = 'position', hair = '0.0', uniforms = '', calm = '' } = {}) {
+  material.userData.cartoon = { uv: 'uvM', reach: 0.009, eye: 'isEye', iris: 'irisFrom', shine: false, calm: `skinFlatN = normal; oil = 0.0;${calm}` }; // drawing.js
   material.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, eyes, { closedMap: { value: painter.closed } });
     s.vertexShader = `attribute vec2 photoUv; varying vec2 vPhotoUv; varying float vUnder, vLocalY; uniform vec3 eyeCentreR, eyeCentreL; uniform float eyeRadius; varying vec3 vEyeP, vEyeX, vEyeY, vEyeZ, vHeadP;\n${s.vertexShader}`.replace('#include <skinnormal_vertex>', '#include <skinnormal_vertex>\n mat3 eyeTurn = normalMatrix;\n #ifdef USE_SKINNING\n eyeTurn = normalMatrix * mat3(skinMatrix);\n #endif\n vEyeX = eyeTurn[0]; vEyeY = eyeTurn[1]; vEyeZ = eyeTurn[2]; // the axes of the rest pose, as they lie now').replace('#include <uv_vertex>', '#include <uv_vertex>\n vPhotoUv = photoUv;').replace('#include <begin_vertex>', `#include <begin_vertex>\n vUnder = -objectNormal.y; vLocalY = transformed.y; vHeadP = ${headAt};\n vEyeP = (position - (position.x > 0.0 ? eyeCentreL : eyeCentreR)) / max(eyeRadius, 1e-4); // on the eyeball, in its radii (rest pose: it turns with the eye)`);
@@ -652,7 +652,7 @@ ${skinScatter('isEye ? 0.0 : bare')}`);
  */
 export function strandMaterial(fx, { silky = false } = {}) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide, ...HAIR_BLEND });
-  m.userData.cartoon = { hair: true, start: silky ? 'hairVary = 0.2; hairSheen = 0.16;' : 'hairVary = 0.2;' }; // drawing.js
+  m.userData.cartoon = { hair: true, start: silky ? 'hairVary = 0.2; hairSheen = 0.16;' : 'hairVary = 0.2;', calm: silky ? '' : darkHairShine({ how: 'round', vary: '(0.55 + 0.45 * hairGlint) * hairOpen', most: 0.045 }) }; // drawing.js
   m.customProgramCacheKey = () => `strands${silky ? ' silky' : ''}`; // the two differ only in what this function closes over
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, fx);

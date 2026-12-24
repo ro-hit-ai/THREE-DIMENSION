@@ -165,3 +165,12 @@ test('stylized black hair: only the locks that shine are lit, so it is neither o
     assert.match(code, /\(own \+ 0\.02\) \/ \(grey \+ 0\.02\) \* mix\(0\.005, 0\.067, lock\)/);
   }
 });
+
+test('stylized: dark hair without shining strands gets a painted light: short hair and hers, tied back; not a beard, not silky hair, and nothing in Realistic', async () => {
+  const painted = (m) => /shineGrey/.test(m.userData.cartoon.calm ?? ''), head = buildMaleRig({ model: await load('male08') }).parts.head;
+  assert.ok(painted(strandMaterial({}))); assert.ok(!painted(strandMaterial({}, { silky: true })), 'combed hair shines by itself (surface.js, SILK_LIGHT)');
+  assert.ok(painted(buildFuzz(head, 'short').material)); assert.ok(!painted(buildFuzz(head, 'beard').material));
+  const avatar = createAvatar(buildMaleRig({ model: await load('male08') })), { scene } = onStage(avatar, 'stylized'); avatar.applySpec({ ...DEFAULT_SPEC, hair_style: 'short' }); draw(scene);
+  const lit = meshes(avatar.object3d).map((m) => m.material).filter((m) => m.userData.cartoon && painted(m)); assert.ok(lit.length);
+  for (const m of lit) { const code = compiled(m).fragmentShader, at = code.indexOf('shineGrey'); assert.match(code.slice(code.lastIndexOf('if (cartoon', at), at), /^if \(cartoon > 0\.5/); assert.equal(code.split('float shineGrey').length, 2, 'once, and only in the stylized part'); }
+});

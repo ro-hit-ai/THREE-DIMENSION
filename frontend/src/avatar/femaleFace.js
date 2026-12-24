@@ -14,6 +14,7 @@ import { checkFit, fitFace, meshPoints, shapeDeltas, usedWeights } from './faceM
 import { tintHex, validGains } from './colourCast.js';
 import { measureLips, placeLips } from './mouthMap.js';
 import { EYE_MAGNIFY, FACE_POINTS, addEyes, browsOf, createHeadPainter, eyeUniforms, faceShape, mouthFromPhoto, readPhoto, reshape } from './maleRig.js';
+import { darkHairShine } from './surface.js';
 import { LANDMARK_NAMES, thinPlateWarp } from './warp.js';
 
 const EYES_BETWEEN = FACE_POINTS.left_eye[0] * 2, EYE_Y = FACE_POINTS.left_eye[1];
@@ -98,7 +99,7 @@ export function createFemaleFace({ head, hair, model, textures, renderer, faceMo
     head.material = new THREE.MeshStandardMaterial({ name: 'head', map: painter.texture, roughness });
     const f = (v) => v.toFixed(5);
     addEyes(head.material, painter, Object.assign(eyes, { skinMask: { value: textures.mask } }), {
-      headAt: `vec3(position.x, position.y - ${f(FRAME.y)}, position.z - ${f(FRAME.z)}) * ${f(K)} + vec3(0.0, ${f(EYE_Y)}, ${f(FRAME.zMale)})`, hair: HAIR_AT, uniforms: 'uniform sampler2D skinMask;',
+      headAt: `vec3(position.x, position.y - ${f(FRAME.y)}, position.z - ${f(FRAME.z)}) * ${f(K)} + vec3(0.0, ${f(EYE_Y)}, ${f(FRAME.zMale)})`, hair: HAIR_AT, uniforms: 'uniform sampler2D skinMask;', calm: darkHairShine({ how: 'round', share: 'isEye ? 0.0 : 1.0 - bare', most: 0.04 }),
     });
     head.material.customProgramCacheKey = () => 'female-head-photo';
   }
