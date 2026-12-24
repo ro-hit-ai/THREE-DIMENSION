@@ -24,6 +24,7 @@
 #world .world-signs button { display: grid; justify-items: center; gap: 1px; width: 54px; min-height: 52px; padding: 3px 0; font-size: 11px; color: var(--muted); background: none; border-color: transparent; }
 #world .world-signs span { font-size: 23px; line-height: 1.25; }
 #world .world-signs button:hover { background: var(--softer); }
+@media (max-width: 400px) { .world-signs { gap: 2px; padding: 5px; } #world .world-signs button { width: min(52px, calc((100vw - 38px) / 6)); min-width: 0; } }
 .world-hint, .world-note { position: absolute; left: 50%; transform: translateX(-50%); margin: 0; padding: 7px 14px; border-radius: 99px; background: rgba(20, 22, 29, 0.85); width: max-content; max-width: calc(100% - 24px); text-align: center; text-wrap: balance; }
 .world-guide { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 13px; color: var(--muted); }
 .world-guide li { display: flex; gap: 10px; } .world-guide li > span { font-size: 18px; line-height: 1.2; } .world-guide strong { color: var(--ink); }

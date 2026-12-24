@@ -1,7 +1,7 @@
 // Sitting on the square: the seats (world/seats.js), walking to one (world/lobby.js) and the pose (avatar/sit.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SEAT, SEATS, benchAt, seatNear } from '../src/world/seats.js';
+import { SEAT, SEATS, benchAt, seatAlong, seatNear } from '../src/world/seats.js';
 import { EDGE, createLobby } from '../src/world/lobby.js';
 import { createAvatar } from '../src/avatar/index.js';
 import { sitPose } from '../src/avatar/sit.js';
@@ -16,13 +16,22 @@ function start() {
 
 test('sixteen places, on the ground one can walk, looking at the fountain; the server has the same (test_lobby.py)', () => {
   assert.equal(SEATS.length, 16); assert.deepEqual([0, 5].map((n) => [SEATS[n].x, SEATS[n].z, SEATS[n].yaw].map((v) => +v.toFixed(2))), [[0.37, 8.6, 3.14], [8.6, 0.37, -1.57]]);
-  for (const s of SEATS) { assert.ok(Math.hypot(s.x, s.z) < EDGE && Math.hypot(...s.front) < Math.hypot(s.x, s.z)); assert.ok(Math.sin(s.yaw) * s.x + Math.cos(s.yaw) * s.z < -8); }
+  for (const s of SEATS) { assert.ok(Math.hypot(...s.front) <= EDGE && Math.hypot(s.x, s.z) - EDGE > 0.5, 'one walks up to it, not into it'); assert.ok(Math.sin(s.yaw) * s.x + Math.cos(s.yaw) * s.z < -8); }
   assert.equal([0, 1, 2, 3, 4, 5, 6, 7].filter((i) => benchAt(i).couch).length, 4); assert.equal(seatNear(0, 0, 3), null); assert.equal(seatNear(0.4, 8, 3), 0); assert.equal(seatNear(0.4, 8, 3, (n) => n !== 0), 1);
 });
 test('one walks to the seat, asks for it, sits when the server says so, and walking on stands one up', () => {
   const w = start(); w.lobby.sit(0); w.run(4); assert.deepEqual(w.sent.at(-1), { type: 'lobby-sit', seat: 0 }); assert.equal(w.me.seat, null, 'not before the server has said it');
   w.say('lobby-sit', { id: 'p1', seat: 0 }); w.run(2); assert.equal(w.me.seat, 0); assert.ok(Math.hypot(w.me.x - SEATS[0].x, w.me.z - SEATS[0].z) < 0.01 && w.me.speed === 0); w.sent.length = 0; w.run(1); assert.equal(w.sent.length, 0);
   w.run(0.5, [0, -1]); assert.deepEqual(w.sent[0], { type: 'lobby-sit', seat: null }); assert.equal(w.me.seat, null); assert.ok(w.me.z < 8);
+});
+test('pointing at any part of a couch means its nearest free place; the ground stays the ground', () => {
+  const at = (x, y, z, free) => { const o = [0, 1.7, 3], d = [x - o[0], y - o[1], z - o[2]], l = Math.hypot(...d); return seatAlong(o, d.map((v) => v / l), free); };
+  for (const y of [0.1, 0.47, 0.85]) { assert.equal(at(0.5, y, 8.5), 0); assert.equal(at(-0.5, y, 8.5), 1); } assert.equal(at(0.5, 0.5, 8.5, (n) => n !== 0), 1); assert.equal(at(0.5, 0.5, 8.5, () => false), null); assert.equal(at(0, 0, 6), null); assert.equal(at(0, 3, 8), null);
+});
+test('Stand steps off the seat without a jump, and nobody walks into or behind a couch', () => {
+  const w = start(); w.lobby.sit(0); w.run(4); w.say('lobby-sit', { id: 'p1', seat: 0 }); w.run(2); w.lobby.stand(); let z = w.me.z;
+  for (let i = 0; i < 90; i++) { w.lobby.tick(1 / 60); assert.ok(Math.hypot(w.me.x - SEATS[0].x, w.me.z - z) < 0.06); z = w.me.z; } assert.ok(Math.hypot(w.me.x, w.me.z) <= EDGE + 0.05);
+  w.lobby.go(0.3, 12); w.run(3); assert.ok(Math.hypot(w.me.x, w.me.z) <= EDGE + 0.05); w.run(2, [0.2, 1]); assert.ok(Math.hypot(w.me.x, w.me.z) <= EDGE + 0.05);
 });
 test('a question on the way does not stop one from sitting down beside them', () => { const w = start(); w.lobby.sit(1); w.run(0.5); w.say('lobby-near', { id: 'p2' }); w.run(4); assert.ok(w.sent.some((m) => m.type === 'lobby-sit' && m.seat === 1)); });
 test('a taken seat is said to be taken, and is not offered', () => {

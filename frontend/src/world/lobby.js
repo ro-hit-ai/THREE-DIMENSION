@@ -1,9 +1,9 @@
 // The avatar world, our side of the lobby (docs/WORLD.md): who is there, where they walk, and what the two who meet are asked. The rules are the
 // server's (backend/app/lobby.py); this keeps what it says, checked, and moves us about. No DOM and no three.js, so the tests run it in node.
 import { cleanName } from '../rooms/group.js';
-import { SEATS, seatNear } from './seats.js';
+import { SEATS, seatAlong, seatNear } from './seats.js';
 
-export const WALK = 1.7, FOUNTAIN = 1.9, EDGE = 8.9; // metres a second; how near the middle and how far out one can go
+export const WALK = 1.7, FOUNTAIN = 1.9, EDGE = 8.02; // metres a second; how near the middle and how far out one can go
 const SEND = 0.1, TURN = 9;
 export const SIGNS = { wave: '👋', smile: '😊', heart: '❤️', laugh: '😂', dance: '🕺' };
 export const WHERE = { beach: ['🏖️', 'the beach'], mountains: ['🏔️', 'the mountains'], candle: ['🕯️', 'a candlelit table'] };
@@ -39,6 +39,7 @@ export function createLobby({ connect, describe, storage, onChange = () => {}, o
   const people = new Map();
   const s = { on: false, ready: false, error: '', me: null, open: storage.getItem(KEEP.open) !== 'false', ask: null, note: '', dating: false, groups: [], refused: '' }; // ask: { step: near | wait | pick | differ, id, ... }
   let goal = null; // the seat we walk to
+  const free = (n) => ![...people.values()].some((p) => p.seat === n);
   let target = null, blocked = (keptJson(storage, KEEP.blocked) ?? []);
   blocked = (Array.isArray(blocked) ? blocked : []).filter((b) => b && /^[0-9a-f]{32}$/.test(b.tag)).map((b) => ({ tag: b.tag, name: cleanName(b.name) || 'Guest', ...(PROFILE.test(b.id) && { id: b.id }) }));
   const keepBlocked = () => storage.setItem(KEEP.blocked, JSON.stringify(blocked.slice(-500)));
@@ -106,9 +107,11 @@ export function createLobby({ connect, describe, storage, onChange = () => {}, o
     go(x, z) { if (s.me && s.ask?.step !== 'pick' && s.ask?.step !== 'differ') { api.stand(); target = onGround(num(x, 50), num(z, 50)); } },
     /** Walk to this seat (seats.js) and sit down, when the server says it is free. */
     sit(n) { if (!s.me || !SEATS[n] || s.me.seat === n || s.ask?.step === 'pick' || s.ask?.step === 'differ') return; api.stand(); goal = n; target = [...SEATS[n].front]; s.note = ''; onChange(); },
-    stand() { goal = null; if (s.me && s.me.seat !== null) { s.me.seat = null; post('sit', { seat: null }); onChange(); } },
+    stand() { goal = null; if (s.me && s.me.seat !== null) { target = [...SEATS[s.me.seat].front]; s.me.seat = null; post('sit', { seat: null }); onChange(); } },
     /** The nearest seat nobody we see sits on, or null. */
-    seatBy(x, z, reach) { const taken = new Set([...people.values()].map((p) => p.seat)); return seatNear(x, z, reach, (n) => !taken.has(n)); },
+    seatBy: (x, z, reach) => seatNear(x, z, reach, free),
+    /** The free seat pointed at along a line (seats.js), or null. */
+    seatAt: (from, way) => seatAlong(from, way, free),
     /** Every frame. push: [x, z] the way the keys point, up to 1 long, or null. */
     tick(dt, push = null) {
       const me = s.me;
@@ -123,8 +126,9 @@ export function createLobby({ connect, describe, storage, onChange = () => {}, o
       const was = [me.x, me.z];
       if (way) {
         const l = Math.max(1, Math.hypot(...way)), step = (WALK * dt) / l;
-        [me.x, me.z] = onGround(me.x + way[0] * step, me.z + way[1] * step);
-        if (target && Math.hypot(me.x - was[0], me.z - was[1]) < 0.2 * WALK * dt) { // the fountain is in the way: round it
+        const x = me.x + way[0] * step, z = me.z + way[1] * step, far = Math.hypot(x, z), most = Math.max(EDGE, Math.hypot(...was) - WALK * dt); // coming off a seat one is outside the edge, and walks in
+        [me.x, me.z] = far > most ? [(x / far) * most, (z / far) * most] : far > EDGE ? [x, z] : onGround(x, z);
+        if (target && Math.hypot(...was) < FOUNTAIN + 0.1 && Math.hypot(me.x - was[0], me.z - was[1]) < 0.2 * WALK * dt) { // the fountain is in the way: round it
           const a = Math.atan2(me.x, me.z), side = Math.sign(turnTo(a, Math.atan2(target[0], target[1]))) || 1, b = a + (side * WALK * dt) / FOUNTAIN;
           [me.x, me.z] = [FOUNTAIN * Math.sin(b), FOUNTAIN * Math.cos(b)];
         }
