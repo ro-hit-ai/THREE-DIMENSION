@@ -84,7 +84,7 @@ async function looks() {
 }
 if (process.env.PICTURES === 'look') { await looks(); await end(0); }
 if (process.env.PICTURES === 'wear') { await clothes(); await end(0); }
-for (const kind of ['male', 'female']) {
+for (const kind of ['male', 'female'].filter((k) => (process.env.KIND ?? k) === k)) {
   await run(`document.getElementById('kind-${kind}').click()`);
   await ready();
   await run("(() => { const b = document.getElementById('face-view'); if (b.getAttribute('aria-pressed') !== 'true') b.click(); })()");

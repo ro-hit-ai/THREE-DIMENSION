@@ -1,8 +1,10 @@
 // Coils (curls.js): shape, size and limits. No graphics chip needed.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CURLS, buildCurls } from '../src/avatar/curls.js';
+import { CURLS, LOCKS, buildCurls } from '../src/avatar/curls.js';
 
+const ALL = { ...CURLS, ...LOCKS };
+const wrong = (p, bad) => { for (let i = 0; i < p.length; i += 3) if (bad(p[i], p[i + 1], p[i + 2])) return [...p.slice(i, i + 3)].map((v) => v.toFixed(3)).join(' '); return null; };
 const sound = (h) => {
   const n = h.positions.length / 3;
   for (const [k, size] of [['positions', 3], ['normals', 3], ['along', 3], ['card', 3], ['shade', 1], ['silver', 1], ['hairs', 1]]) { assert.equal(h[k].length, n * size, k); assert.ok(h[k].every(Number.isFinite), k); }
@@ -10,18 +12,18 @@ const sound = (h) => {
 };
 
 test('curls: the same every time, whole arrays, and light enough for a square full of people', () => {
-  for (const style of Object.keys(CURLS)) {
+  for (const style of Object.keys(ALL)) {
     const h = buildCurls(style);
-    sound(h); assert.deepEqual(h.positions, buildCurls(style).positions);
-    assert.ok(h.strands >= 0.95 * CURLS[style].curls * CURLS[style].each, `${style}: ${h.strands} strands`);
+    sound(h); assert.equal(Buffer.compare(Buffer.from(h.positions.buffer), Buffer.from(buildCurls(style, {}).positions.buffer)), 0);
+    assert.ok(h.strands >= 0.95 * ALL[style].curls * ALL[style].each, `${style}: ${h.strands} strands`);
     assert.ok(h.indices.length / 3 < 360000, `${style}: ${h.indices.length / 3} triangles`);
   }
 });
 
 test('curls: none hangs before the eyes', () => {
-  for (const style of Object.keys(CURLS)) {
+  for (const style of Object.keys(ALL)) {
     const p = buildCurls(style).positions;
-    for (let i = 0; i < p.length; i += 3) assert.ok(!(p[i + 2] > 0.06 && p[i + 1] < 1.72 && Math.abs(p[i]) < 0.055), `${style}: ${[...p.slice(i, i + 3)].map((v) => v.toFixed(3))}`);
+    assert.equal(wrong(p, (x, y, z) => z > 0.06 && y < 1.72 && Math.abs(x) < 0.055), null, style);
   }
 });
 
@@ -30,4 +32,24 @@ test('curls: an afro is as deep as it is wide, and curly hair hangs lower than i
   const p = buildCurls('afro').positions, w = span(p, 0), d = span(p, 2);
   assert.ok(Math.abs(w - d) < 0.05, `${w.toFixed(3)} wide, ${d.toFixed(3)} deep`);
   assert.ok(span(buildCurls('curly').positions, 1) > 0.2);
+});
+
+test('his loose waves: clear of the eyes, off the shoulders, close to the head, and the bob longer than medium wavy', () => {
+  const ends = (style) => { const h = buildCurls(style), p = h.positions, n = ALL[style].segments + 1, out = []; for (let s = 0; s < h.strands; s++) out.push(p[6 * (s * n + n - 1) + 1]); return out.sort((a, b) => a - b); };
+  for (const style of ['wavy', 'bob']) {
+    const p = buildCurls(style).positions, tips = ends(style);
+    assert.ok(tips[0] > 1.535 && tips.at(-1) < 1.8, `${style}: ${tips[0]}..${tips.at(-1)}`);
+    assert.equal(wrong(p, (x, y, z) => z > 0.07 && Math.abs(x) < 0.05 && y > 1.6 && y < 1.725), null, `${style}: over an eye`);
+    assert.equal(wrong(p, (x) => Math.abs(x) > 0.13), null, `${style}: stands out at the side`);
+  }
+  assert.ok(ends('wavy')[100] > ends('bob')[100] + 0.02);
+});
+
+test('tied hair: pulled along the head to the tie, close to it, with a tail or a knot behind', () => {
+  for (const style of ['ponytail', 'topknot']) {
+    const h = buildCurls(style), n = LOCKS[style].segments + 1, heads = LOCKS[style].curls * LOCKS[style].each, to = LOCKS[style].to;
+    assert.equal(h.strands, heads + LOCKS[style].extras);
+    let far = 0; for (let s = 0; s < heads; s++) { const i = 6 * (s * n + n - 1); if (Math.hypot(...to.map((v, j) => h.positions[i + j] - v)) > 0.04) far++; }
+    assert.ok(far < 0.01 * heads, `${style}: ${far} of ${heads} do not reach the tie`);
+  }
 });

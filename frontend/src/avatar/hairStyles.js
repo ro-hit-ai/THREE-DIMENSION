@@ -42,6 +42,8 @@ export function skinAlong(d) {
 }
 /** The fuzz of a style (hairFuzz.js), or null. Lengths in metres. */
 export const fuzzOf = (style) => (STYLES[style]?.fuzz ? { higher: 0, width: 1, ...STYLES[style].fuzz } : null);
+/** Lines of the tail or the knot of tied hair. */
+export const extraOf = (style) => STYLES[style]?.extra;
 /** Only fuzz, no strands on top. */
 export const fuzzOnly = (style) => style === 'cropped' || !!STYLES[style]?.only;
 export const skullOf = (style) => STYLES[style]?.skull ?? SKULL;
@@ -66,9 +68,9 @@ export function hairlineY(d) {
 const STYLES = {
   // short: the everyday cut. Faded sides, a textured top of 2 to 3 cm lying forward, its front edge lifted; tufts point a little every way
   short: {
-    skull: HEAD_TOP, start: 1.01, capGrow: 1.015, recede: 0.008, fade: 0.008, sideRise: 0.06, width: 0.0042, crown: 0.3, tint: 0.8, // strands only on the top; sides and back are fuzz
-    fuzz: { top: 0.009, sides: 0.004, front: 0, recede: 0.008, sideRise: 0.016, soft: 0.01, comb: [0, 0.1, 0.4] },
-    strands: 6500, segments: 6, higher: 0.004,
+    skull: HEAD_TOP, start: 1.01, capGrow: 1.015, recede: 0.013, fade: 0.01, sideRise: 0.06, width: 0.0042, crown: 0.3, tint: 0.8, // strands only on the top; sides and back are fuzz
+    fuzz: { top: 0.009, sides: 0.004, front: 0, recede: 0.013, sideRise: 0.016, soft: 0.013, comb: [0, 0.1, 0.4] },
+    strands: 6500, segments: 6, higher: 0.013,
     length: (t) => 0.006 + (0.009 + 0.011 * t.rand) * t.top + 0.004 * t.front * t.top,
     lift: 0.2, gravity: 0.14, wave: 0.006, waveLength: 0.04, offset: 1.03,
     comb: (t, d, side) => (t.top > 0.3 ? [side * (0.4 * t.rand - 0.15), 0.1 + 0.35 * t.front, 0.8 - 0.3 * t.front] : [d[0] * 0.1, -0.5, -0.3]),
@@ -76,15 +78,15 @@ const STYLES = {
   // medium wavy: hangs to about ear height, parted so the front falls to the side, a wave across each strand
   wavy: {
     skull: HEAD_TOP, start: 1.01, capGrow: 1.015, width: 0.006,
-    fuzz: { top: 0.007, sides: 0.006, front: 0, recede: 0, sideRise: 0.012, soft: 0.006, comb: [0, -0.8, -0.3] },
+    fuzz: { top: 0.007, sides: 0.003, front: 0, recede: 0, sideRise: 0.03, soft: 0.006, comb: [0, -0.8, -0.3] },
     strands: 4500, segments: 9, length: (t) => (0.05 + 0.035 * t.rand) * (1 - 0.2 * t.front), lift: 0.12, gravity: 0.32, wave: 0.014, waveLength: 0.05, offset: 1.035,
     comb: (t, d, side) => (t.front > 0.3 ? [side * 0.25, 0.1, -0.9] : [d[0] * 0.1, -0.7, -0.5]),
   },
   // swept up: short and flat at the sides and back, a full top lifted at the front and combed up and back
   quiff: {
-    skull: HEAD_TOP, start: 1.01, capGrow: 1.015, recede: 0.008, fade: 0.006, sideRise: 0.05, width: 0.0065,
-    fuzz: { top: 0.006, sides: 0.0035, front: 0, recede: 0.008, sideRise: 0.016, soft: 0.009, comb: [0, 0.2, -0.8] },
-    strands: 5200, segments: 8, higher: 0.006,
+    skull: HEAD_TOP, start: 1.01, capGrow: 1.015, recede: 0.014, fade: 0.008, sideRise: 0.05, width: 0.0065,
+    fuzz: { top: 0.006, sides: 0.0035, front: 0, recede: 0.014, sideRise: 0.016, soft: 0.012, comb: [0, 0.2, -0.8] },
+    strands: 5200, segments: 8, higher: 0.014,
     length: (t) => 0.014 + 0.03 * t.front * t.top ** 0.7 * (0.85 + 0.3 * t.rand) + 0.034 * t.top,
     lift: 0.4, gravity: 0.16, wave: 0.004, waveLength: 0.05, offset: 1.03,
     comb: (t, d, side) => (t.top > 0.35 ? [side * 0.03, 0.3 + 0.5 * t.front, -0.85 + 0.3 * t.front] : [d[0] * 0.1, -0.1, -0.9]),
@@ -92,40 +94,40 @@ const STYLES = {
   // cropped: close-cut all over, short strands standing off the scalp, a receding hairline with the corners of the forehead cut back
   cropped: {
     strands: 11000, segments: 3, tint: 1.6, // tint: the strands are lighter than the colour of the head's own painted hair, which shows at the hairline, so the two meet
-    fuzz: { top: 0.0085, sides: 0.0025, front: 0.002, recede: 0.016, sideRise: 0.016, soft: 0.011, comb: [0, -0.15, 0.5] }, // drawn as fuzz on the head itself (hairFuzz.js); the strands below are for rigs without it
-    scalp: 1.0, skull: HEAD_TOP, start: 1.02, capGrow: 1.015, higher: 0.0, fade: 0.01, sideRise: 0.04, recede: 0.035, width: 0.0045,
+    fuzz: { top: 0.0085, sides: 0.0025, front: 0.002, recede: 0.018, sideRise: 0.016, soft: 0.014, comb: [0, -0.15, 0.5] }, // drawn as fuzz on the head itself (hairFuzz.js); the strands below are for rigs without it
+    scalp: 1.0, skull: HEAD_TOP, start: 1.02, capGrow: 1.015, higher: 0.013, fade: 0.01, sideRise: 0.04, recede: 0.035, width: 0.0045,
     length: (t) => 0.007 + 0.006 * t.top + 0.004 * t.rand,
     lift: 0.1, gravity: 0.12, wave: 0, waveLength: 0.05, offset: 1.03,
     comb: (t, d) => [d[0] * 0.2, 0.15, 0.3 * d[2] - 0.3], // lying back along the head, so the front does not stand out like a visor
   },
   // swept back: short, tapered sides combed back over the ears, a longer top and front all combed back from a high hairline
   swept: {
-    fuzz: { top: 0.006, sides: 0.0045, front: 0, recede: 0.008, sideRise: 0.016, soft: 0.009, comb: [0, -0.1, -0.9] }, // short sides and the ground under the strands
+    fuzz: { top: 0.006, sides: 0.0045, front: 0, recede: 0.02, sideRise: 0.016, soft: 0.012, comb: [0, -0.1, -0.9] }, // short sides and the ground under the strands
     skull: HEAD_TOP, start: 1.01, capGrow: 1.015, scalp: 0.9, recede: 0.02,
-    strands: 5200, segments: 8, higher: 0.005, fade: 0.006, sideRise: 0.05, width: 0.0078, streaks: 0.22, // fewer, wider strands so the combing shows; a share of them lighter (grey streaks)
+    strands: 5200, segments: 8, higher: 0.016, fade: 0.008, sideRise: 0.05, width: 0.0078, streaks: 0.22, // fewer, wider strands so the combing shows; a share of them lighter (grey streaks)
     length: (t) => 0.018 + 0.057 * t.top + 0.05 * t.front * t.top ** 0.7 * (0.85 + 0.3 * t.rand),
     lift: 0.25, gravity: 0.2, wave: 0.005, waveLength: 0.05, offset: 1.03,
     comb: (t, d, side) => (t.top > 0.35 ? [side * 0.05, 0.1 + 0.35 * t.front, -0.95] : [d[0] * 0.1, -0.1, -0.9]), // the sides go back over the ears, not down
   },
   // ---- dress-up styles (wardrobe.js): bold shapes; `free`: the strands stand off the head everywhere, also at the back ----
   afro: {
-    skull: HEAD_TOP, start: 1.0, capGrow: 1.015, width: 0.0034, tint: 0.8, free: true, fuzz: { top: 0.009, sides: 0.009, front: 0, recede: 0, sideRise: 0.004, soft: 0.006, comb: [0, 0.2, 0] },
+    skull: HEAD_TOP, start: 1.0, capGrow: 1.015, width: 0.0034, higher: 0.011, recede: 0.007, tint: 0.8, free: true, fuzz: { top: 0.009, sides: 0.009, front: 0, recede: 0.007, sideRise: 0.004, soft: 0.01, comb: [0, 0.2, 0] },
     strands: 14000, segments: 14, clump: 0.13, length: (t) => (0.075 + 0.045 * t.rand ** 0.5) * (0.72 + 0.28 * smooth(-0.1, 0.5, d1(t))), lift: 0.9, gravity: 0, wave: 0.2, waveLength: 0.026, offset: 1.02, comb: (t, d) => d,
   },
   curly: {
-    skull: HEAD_TOP, start: 1.0, capGrow: 1.015, width: 0.0042, tint: 0.8, free: true, fuzz: { top: 0.007, sides: 0.006, front: 0, recede: 0, sideRise: 0.006, soft: 0.007, comb: [0, -0.4, -0.2] },
+    skull: HEAD_TOP, start: 1.0, capGrow: 1.015, width: 0.0042, higher: 0.011, recede: 0.007, tint: 0.8, free: true, fuzz: { top: 0.007, sides: 0.006, front: 0, recede: 0.007, sideRise: 0.006, soft: 0.01, comb: [0, -0.4, -0.2] },
     strands: 10000, segments: 14, clump: 0.2, length: (t) => 0.062 + 0.03 * t.rand, lift: 0.5, gravity: 0.12, wave: 0.2, waveLength: 0.034, offset: 1.03, comb: (t, d, side) => [d[0] + side * (0.3 * t.front + 0.5 * t.top), 0, d[2] - 0.7 * t.front],
   },
   spiky: {
-    skull: HEAD_TOP, start: 1.0, capGrow: 1.015, width: 0.0048, sideRise: 0.05, crown: 0.2, free: true, fuzz: { top: 0.006, sides: 0.0035, front: 0, recede: 0.008, sideRise: 0.016, soft: 0.009, comb: [0, 0.4, 0] },
-    strands: 6500, segments: 5, clump: 0.3, length: (t) => 0.03 + 0.03 * t.top, lift: 0.25, gravity: 0, wave: 0, waveLength: 0.05, offset: 1.02,
+    skull: HEAD_TOP, start: 1.0, capGrow: 1.015, width: 0.0048, higher: 0.013, recede: 0.012, sideRise: 0.05, crown: 0.2, free: true, fuzz: { top: 0.006, sides: 0.0035, front: 0, recede: 0.012, sideRise: 0.016, soft: 0.012, comb: [0, 0.4, 0] },
+    strands: 6500, segments: 5, clump: 0.19, length: (t) => (0.014 + 0.024 * t.top) * (0.7 + 0.45 * t.rand), lift: 0.25, gravity: 0, wave: 0, waveLength: 0.05, offset: 1.02,
     // neighbours lean to the middle of their tuft, so the hair ends in points
-    comb: (t, d) => { const at = (v) => (Math.round(v / 0.3) * 0.3 - v) * 5; return [d[0] + at(d[0]), d[1] + 0.25, d[2] + at(d[2])]; },
+    comb: (t, d) => { const at = (v) => (Math.round(v / 0.19) * 0.19 - v) * 5; return [d[0] + at(d[0]) + 0.25 * Math.sin(9 * Math.round(d[2] / 0.19)), d[1] + 0.25, d[2] + at(d[2]) + 0.25 * Math.sin(7 * Math.round(d[0] / 0.19))]; },
   },
   mohawk: {
-    skull: HEAD_TOP, start: 1.0, capGrow: 1.015, width: 0.004, free: true, fuzz: { top: 0.0025, sides: 0.0015, front: 0, recede: 0, sideRise: 0.016, soft: 0.012, comb: [0, 0.1, -0.4], full: 0.75 },
-    where: (d) => Math.abs(d[0]) < 0.17 && (d[1] > 0.35 || d[2] < 0), strands: 5200, segments: 6, length: (t) => 0.05 + 0.03 * t.top, lift: 0.8, gravity: 0, wave: 0.002, waveLength: 0.05, offset: 1.02,
-    comb: (t, d) => [-1.5 * d[0], d[1] + 0.2, d[2] - 0.2],
+    skull: HEAD_TOP, start: 1.0, capGrow: 1.015, width: 0.004, higher: 0.013, free: true, fuzz: { top: 0.0025, sides: 0.0015, front: 0, recede: 0.012, sideRise: 0.016, soft: 0.012, comb: [0, 0.1, -0.4], full: 0.75 },
+    where: (d) => Math.abs(d[0]) < 0.17 && (d[1] > 0.35 || d[2] < 0), strands: 5200, segments: 6, length: (t) => (0.03 + 0.022 * t.top) * (0.75 + 0.35 * t.rand), lift: 0.8, gravity: 0, wave: 0.002, waveLength: 0.05, offset: 1.02,
+    comb: (t, d) => [-3 * d[0], d[1] + 0.2, d[2] - 0.35],
   },
   bob: {
     skull: HEAD_TOP, start: 1.01, capGrow: 1.02, width: 0.006, aside: true, fuzz: { top: 0.005, sides: 0.006, front: 0, recede: 0, sideRise: 0, soft: 0.006, comb: [0, -0.8, -0.2] },
@@ -160,8 +162,8 @@ function clumpOf(size, d) {
 function tied(to) {
   const { c, r } = HEAD_TOP, k = norm(to.map((v, i) => (v - c[i]) / r[i]));
   return {
-    skull: HEAD_TOP, start: 1.012, capGrow: 1.015, width: 0.0032, free: true, clump: 0.11, fuzz: { top: 0.002, sides: 0.002, front: 0, recede: 0.006, sideRise: 0.006, soft: 0.009, comb: [0, 0.3, -0.8] },
-    strands: 9000, segments: 9, higher: 0.002, fade: 0.014, lift: 0.04, gravity: 0, wave: 0.001, waveLength: 0.05, offset: 1.035, extras: 1500,
+    skull: HEAD_TOP, start: 1.012, capGrow: 1.015, width: 0.0032, free: true, clump: 0.11, fuzz: { top: 0.002, sides: 0.002, front: 0, recede: 0.012, sideRise: 0.006, soft: 0.013, comb: [0, 0.3, -0.8] },
+    strands: 9000, segments: 9, higher: 0.012, recede: 0.012, fade: 0.014, lift: 0.04, gravity: 0, wave: 0.001, waveLength: 0.05, offset: 1.035, extras: 1500,
     length: (t) => 0.9 * 0.1 * Math.acos(Math.max(-1, Math.min(1, t.d[0] * k[0] + t.d[1] * k[1] + t.d[2] * k[2]))) + 0.004, toward: k, comb: (t, d) => k.map((v, i) => v - d[i]),
   };
 }
