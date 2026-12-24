@@ -131,15 +131,18 @@ export function initPresenter(root, { stage, speech, recording, getAvatar, ready
 
   // ---- the talk ----
   function buttons() { const busy = !!running; showPill(); play.hidden = busy; stopBtn.hidden = !busy; text.readOnly = busy; for (const b of root.querySelectorAll('.row:not(.present-go) :is(button, select)')) b.disabled = busy; if (!busy) { play.disabled = video.disabled = !slides.length; } }
+  let telling = false; // the first words are not heard yet
+  function tellSlide(instead = null) { telling = !!instead; const t = instead ?? `Slide ${at + 1} of ${slides.length}`; if (!running?.video) say(t); pill.firstChild.textContent = t; }
   /** Slide i is next: it turns up, and the avatar shows it. */
   function open(i) {
     at = i; shown = slides[i].points.length ? 0 : Infinity; talking = { slide: slides[i], parts: chunks(slides[i].say), part: 0 }; draw(i > 0 || !!running); mark();
-    say(`Slide ${i + 1} of ${slides.length}`); pill.firstChild.textContent = `Slide ${i + 1} of ${slides.length}`;
+    tellSlide(i === 0 && !running?.video && slides[0].say ? 'Making the voice…' : null);
     if (!reducedMotion()) { if (layout(stage.camera.aspect).wide) getAvatar().play('point_l').catch(() => {}); glance = 1.5; }
   }
   /** Points come as they are talked about. */
   function follow() {
     if (!talking) return;
+    if (telling && speech.progress > 0) tellSlide();
     const { slide, parts, part } = talking, all = parts.reduce((n, p) => n + p.length, 0) || 1, before = parts.slice(0, part).reduce((n, p) => n + p.length, 0);
     const n = slide.points.length ? pointsAt(slide, (before + (speech.progress ?? 0) * (parts[part]?.length ?? 0)) / all) : Infinity;
     if (n > shown) { shown = n; draw(); }

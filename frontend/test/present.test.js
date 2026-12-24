@@ -32,9 +32,10 @@ test('a picture goes into the slide at the cursor, or on a new one when it has a
 
 test('avatar and screen are inside the picture and apart, wide and tall', () => {
   const tan = Math.tan(Math.PI / 9);
-  for (const aspect of [16 / 9, 1.3, 1, 9 / 16, 0.5]) for (const h of [0.85, 1, 1.15]) {
+  for (const aspect of [16 / 9, 1.3, 1.16, 1.05, 1, 9 / 16, 0.5]) for (const h of [0.85, 1, 1.15]) {
     const l = layout(aspect, h), side = tan * l.far * aspect, up = tan * l.far, s = l.screen;
     assert.ok(Math.abs(s.x) + s.width / 2 - Math.abs(l.look[0]) <= side + 0.02, `sides at ${aspect}`); assert.ok(s.y + (s.width * 9) / 32 <= l.look[1] + up + 0.02, `top at ${aspect}`);
+    assert.equal(l.wide, aspect > 1);
     if (l.wide) assert.ok(s.x - s.width / 2 > l.avatar.x + 0.4); else assert.ok(s.y - (s.width * 9) / 32 > 1.85 * h, 'above the head');
   }
 });

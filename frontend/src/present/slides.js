@@ -82,7 +82,7 @@ export function addPicture(text, name, at = text.length) {
 
 /** Where the avatar, the screen and the camera stand, for a picture of this shape (width / height). Metres; the camera sees 40 degrees upwards. */
 export function layout(aspect, height = 1) {
-  const wide = aspect >= 1.2, tan = Math.tan((20 * Math.PI) / 180);
+  const wide = aspect >= 1.05, tan = Math.tan((20 * Math.PI) / 180);
   if (wide) {
     const far = Math.max(0.86 / tan, 1.66 / (tan * aspect));
     return { wide, avatar: { x: -1.08, turn: 0.2 }, screen: { x: 0.56, y: 1.36, z: -0.25, width: 2.12, turn: -0.1 }, look: [0.02, 1.27, 0], far };
