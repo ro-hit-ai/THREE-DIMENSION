@@ -90,7 +90,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, gr
   async function askReport(name, whom, lines, block) {
     const o = await getDatingOptions(); if (root.hidden || root.querySelector('.world-report')) return;
     const close_ = () => box.remove(), box = el('div', { className: 'world-report', role: 'dialog' }); box.setAttribute('aria-label', `Report ${name}`);
-    box.append(o.ok ? reportForm({ name, lines, reasons: o.body.report_reasons, back: close_, async send(r) {
+    box.append(o.ok ? reportForm({ name, lines, chat: false, reasons: o.body.report_reasons, back: close_, async send(r) {
       if (!await lobby.report(whom, r)) return 'The report could not be saved. Please try again.';
       box.replaceChildren(el('h3', { textContent: 'Thank you for telling us' }), el('p', { textContent: r.block ? `Your report is saved, and you and ${name} no longer see each other.` : 'Your report is saved.' }), button('Close', close_, 'primary'));
       if (r.block) block();

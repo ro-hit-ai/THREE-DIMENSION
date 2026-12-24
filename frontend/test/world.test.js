@@ -9,7 +9,7 @@ function start({ storage = store() } = {}) {
   const say = (type, more = {}) => on.message({ type, ...more });
   lobby.enter(); on.state('open');
   say('lobby', { you: { id: 'p1', x: 0, z: 5, yaw: 0 }, people: [{ id: 'p2', name: 'Ravi', avatar: {}, open: true, x: 1, z: 5, yaw: 0 }] });
-  return { lobby, sent, went, signs, say, on, storage, run(s, push) { for (let i = 0; i < s * 60; i++) lobby.tick(1 / 60, push); } };
+  return { lobby, sent, went, signs, say, get on() { return on; }, storage, run(s, push) { for (let i = 0; i < s * 60; i++) lobby.tick(1 / 60, push); } };
 }
 const last = (w) => w.sent.at(-1);
 
@@ -62,5 +62,6 @@ test('a date: the places the server allows, the profile of the other one, and a 
 });
 test('a report goes on a line of its own and says whether it is saved', async () => {
   const w = start(); w.sent.length = 0; const r = w.lobby.report({ id: 'p2' }, { reason: 'rude', note: '', lines: [] });
+  assert.equal(w.sent.length, 0, 'nothing is sent before the line is open'); w.on.state('open');
   assert.equal(last(w).type, 'lobby-report'); assert.equal(last(w).key, '0123456789abcdef-key'); w.say('lobby-reported', { ok: true }); assert.equal(await r, true);
 });

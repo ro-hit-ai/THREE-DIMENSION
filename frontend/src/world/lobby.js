@@ -130,8 +130,9 @@ export function createLobby({ connect, describe, storage, onChange = () => {}, o
     report(whom, { reason, note, lines }) {
       return new Promise((done) => {
         let l = null; const end = (ok) => { clearTimeout(late); l?.close(); l = null; done(ok); }, late = setTimeout(() => end(false), 8000);
-        l = connect({ message(m) { if (m.type === 'lobby-reported') end(m.ok === true); }, state() {} });
-        l.send({ type: 'lobby-report', key: ourKey(), ...whom, reason, note, lines });
+        const go = () => l.send({ type: 'lobby-report', key: ourKey(), ...whom, reason, note, lines }); // only once it is open: before, it would be lost
+        l = connect({ message(m) { if (m.type === 'lobby-reported') end(m.ok === true); }, state(s_) { if (s_ === 'open') go(); } });
+        if (l.open) go();
       });
     },
   };

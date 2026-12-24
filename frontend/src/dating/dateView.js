@@ -132,7 +132,8 @@ export function createDateView({ box, rooms, name, say, stage, body, invite, aga
     for (const b of parts.games.children) b.setAttribute('aria-pressed', String(b.dataset.game === date.game.game));
     const table = JSON.stringify([date.game.game, date.game.round, date.game.score]);
     if (here && table !== date.shown) { date.shown = table; drawTable(); } // only when it changed, so a button keeps the focus
-    if (date.set !== date.game.place) { date.set = date.game.place; stage.place(date.set); const b = parts.places.querySelector(`[data-place='${date.set}']`); parts.places.scrollLeft = b.offsetLeft - parts.places.offsetLeft - 40; }
+    if (date.set !== date.game.place) { date.set = date.game.place; stage.place(date.set); }
+    if (here && date.near !== date.game.place) { date.near = date.game.place; const b = parts.places.querySelector(`[data-place='${date.near}']`); parts.places.scrollLeft = b.offsetLeft - parts.places.offsetLeft - 40; }
   }
 
   function begin(who, host, { place, extra = null, done = null, blocked = null } = {}) {
