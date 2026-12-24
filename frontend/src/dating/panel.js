@@ -93,6 +93,7 @@ export function initDating({ currentAvatarId = () => null, rooms = null, say: sp
   };
 
   const portraits = view && createPortraits(view);
+  view?.stage.drawing.onChange(() => { if (panel.hidden) return; if (tab === 'profile') draw(); if (me) people.refresh(); }); // realistic or stylized: the cards as the stage
 
   // ---- people, matches, my profile: once there is a profile ----
   const TABS = [['people', 'People'], ['matches', 'Matches'], ['profile', 'My profile']];

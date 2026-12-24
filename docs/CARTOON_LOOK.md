@@ -18,6 +18,7 @@ One avatar, two ways of drawing it (`frontend/src/avatar/drawing.js`). No second
 - The points of the face are never moved for the look, so the likeness is the avatar's own.
 
 It hangs on the scene (`scene.onBeforeRender`), so whatever draws the scene has the look: the stage, recordings, the share card, saved-avatar pictures, the conversation and live rooms.
+The avatars on dating cards are drawn in a scene of their own (`dating/portrait.js`), which takes the look from the stage; its kept pictures are made again for the other look.
 In a live room each person's own setting decides how **everyone** is drawn on **their** screen; it is not sent to the others.
 
 A new material on an avatar needs nothing. Hair, eyes, and shapes that are cut out in the shader say so in `material.userData.cartoon` (see `addCartoon`).

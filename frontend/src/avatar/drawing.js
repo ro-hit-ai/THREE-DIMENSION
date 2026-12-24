@@ -108,6 +108,7 @@ export function hasOutline(mesh) {
 export function createDrawing(scene, { name = 'realistic' } = {}) {
   const uniform = { value: 0 }, ready = new WeakSet(), outlines = new WeakMap(), inks = new WeakMap();
   let now = 'realistic', fresh = [];
+  const told = [];
 
   function teach(material) {
     ready.add(material);
@@ -176,7 +177,13 @@ export function createDrawing(scene, { name = 'realistic' } = {}) {
 
   const drawing = {
     get name() { return now; },
-    set(next) { now = DRAWINGS.includes(next) ? next : 'realistic'; uniform.value = now === 'stylized' ? 1 : 0; },
+    set(next) {
+      const before = now;
+      now = DRAWINGS.includes(next) ? next : 'realistic'; uniform.value = now === 'stylized' ? 1 : 0;
+      if (now !== before) for (const fn of told) fn(now);
+    },
+    /** For pictures that are made once and kept (dating/portrait.js): fn(name) after each change. */
+    onChange(fn) { told.push(fn); },
     prepare,
   };
   drawing.set(name);

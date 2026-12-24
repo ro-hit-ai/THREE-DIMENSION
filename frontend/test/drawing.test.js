@@ -115,6 +115,12 @@ test('what gets an outline: solid things, not hair, glasses or small jewellery; 
   assert.ok(inkWidth(0.7) < inkWidth(3.25) && inkWidth(3.25) < 0.004);
 });
 
+test('kept pictures hear of a change, and only of a change', () => {
+  const drawing = createDrawing(new THREE.Scene()), heard = []; drawing.onChange((n) => heard.push(n));
+  for (const n of ['realistic', 'stylized', 'stylized', 'realistic']) drawing.set(n);
+  assert.deepEqual(heard, ['stylized', 'realistic']);
+});
+
 test('the page has the button and both choices', () => {
   const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   for (const id of ['drawing-toggle', 'drawing-realistic', 'drawing-stylized']) assert.match(html, new RegExp(`id="${id}"`));
