@@ -28,6 +28,18 @@ export function placeAll(n) {
   return raw.map((p) => ({ x: p.x, z: p.z - mid, yaw: -p.phi * TURN_SHARE }));
 }
 
+/** Who of a large group stands on the stage, so an ordinary laptop keeps up: whoever talks comes up, for the one who has been quiet longest. ids: all others, as they came; spoke: id -> a number that grows. */
+export function pickFront(ids, front, { speaker = null, spoke = new Map(), most }) {
+  if (ids.length <= most) return [...ids];
+  const up = front.filter((id) => ids.includes(id)).slice(0, most);
+  for (const id of ids) if (up.length < most && !up.includes(id)) up.push(id);
+  if (ids.includes(speaker) && !up.includes(speaker)) {
+    const quietest = up.reduce((a, b) => ((spoke.get(b) ?? 0) < (spoke.get(a) ?? 0) ? b : a));
+    up[up.indexOf(quietest)] = speaker;
+  }
+  return up.sort(byArrival);
+}
+
 /** Where the camera stands to see n people from the knees up: { target: [x, y, z], position: [x, y, z] }. */
 export function frameFor(n) {
   const places = placeAll(n), width = Math.max(...places.map((p) => Math.abs(p.x)));

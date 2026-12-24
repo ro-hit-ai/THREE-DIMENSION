@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import './world.css';
 import { createLobby, SIGNS, WHERE } from './lobby.js';
+import { createGroupList, createGroupRoom } from './groups.js';
 import { STICKERS, createTogether } from './together.js';
 import { playable, recordNote } from './voiceNote.js';
 import { createSignal } from '../rooms/signal.js';
@@ -31,7 +32,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, gr
   let away = null, down = null, floats = [], allow = null;
   const ownServer = () => !storage.getItem('roomServer'); // the key of our profile goes to our own backend only
   const lobby = createLobby({
-    storage, onChange: draw, onGo: goTogether, onSign: showSign,
+    storage, onChange: draw, onGo: goTogether, onGroup: goToGroup, onSign: showSign,
     connect: (on) => createSignal(roomServerUrl(storage.getItem('roomServer') ?? '') ?? roomServerUrl(''), on),
     describe: () => { const d = describe(); return { name: storage.getItem('roomName') ?? '', avatar: { kind: d.kind, spec: d.spec, look: d.look }, profile: ownServer() ? dating?.me ?? null : null }; },
   });
@@ -47,20 +48,23 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, gr
   const more = button('People', () => unfold(!side.classList.contains('open')), 'world-more'); more.setAttribute('aria-expanded', 'false');
   /** On a phone the list covers the square, so it folds: with its button, and by itself on touching the ground, after the name, and when someone is met. */
   function unfold(on) { side.classList.toggle('open', on); more.setAttribute('aria-expanded', String(on)); more.textContent = on ? '✕ Close' : 'People'; if (!on && side.contains(document.activeElement) && document.activeElement !== more) document.activeElement.blur(); }
+  const groupList = createGroupList({ lobby, options: getDatingOptions, onOpen: () => unfold(false) });
   const can = (sign, title, words) => el('li', {}, el('span', { textContent: sign, ariaHidden: 'true' }), el('div', {}, el('strong', { textContent: title }), ` ${words}`));
   const guide = el('ul', { className: 'world-guide' },
     can('🚶', 'Walk:', matchMedia('(pointer: coarse)').matches ? 'touch the ground.' : 'click the ground, or use the arrow keys.'),
     can('🤝', 'Meet:', 'walk up to someone. You are both asked if you want to go somewhere together.'),
-    can('👋', 'Say hello:', 'press a sign below and your avatar does it.'));
+    can('👋', 'Say hello:', 'press a sign below and your avatar does it.'),
+    can('👥', 'Talk in a group:', 'press Group hangouts and join one, or start your own.'));
   const nameRow = el('label', { className: 'world-name' }, el('span', { textContent: 'Your name, for the others here' }), nameIn);
-  const side = el('aside', { className: 'world-side' }, el('div', { className: 'world-head' }, el('h2', { textContent: 'Avatar world' }), more, button('Leave', leave)), count, guide, nameRow,
+  const side = el('aside', { className: 'world-side' }, el('div', { className: 'world-head' }, el('h2', { textContent: 'Avatar world' }), more, button('Leave', leave)), count, groupList.opener, guide, nameRow,
     el('label', { className: 'world-check' }, openIn, el('span', { textContent: 'Don’t approach me' })), list, keptBox, join);
   side.setAttribute('aria-label', 'Avatar world');
   const signs = el('div', { className: 'world-signs', role: 'group' }, ...Object.entries(SIGNS).map(([k, sign]) => { const b = button('', () => lobby.sign(k)); b.append(el('span', { textContent: sign, ariaHidden: 'true' }), k[0].toUpperCase() + k.slice(1)); return b; })); signs.setAttribute('aria-label', 'Signs');
   const hint = el('p', { className: 'world-hint', textContent: matchMedia('(pointer: coarse)').matches ? 'Touch the ground to walk. Walk up to someone to meet them.' : 'Click the ground to walk. Walk up to someone to meet them.' });
   const card = el('div', { className: 'world-card', role: 'dialog', hidden: true });
   const trip = el('div', { className: 'world-trip', hidden: true });
-  const root = el('div', { id: 'world', hidden: true }, side, signs, hint, note, card, trip);
+  const groupRoom = createGroupRoom({ rooms, say, getAvatar, float, leave: (why) => { if (away?.group) backToSquare(why); }, blocked: (m) => lobby.blockTag(String(m.tag), m.name, m.profile), report: (name, whom, lines, block) => askReport(name, whom, lines, block) });
+  const root = el('div', { id: 'world', hidden: true }, side, signs, hint, note, card, groupList.box, trip, groupRoom.box);
   document.body.append(root);
 
   const placeButtons = (places) => el('div', { className: 'world-places' }, ...places.map((k) => { const [sign, name] = WHERE[k]; const b = button('', () => lobby.pick(k)); b.append(el('span', { textContent: sign }), name[0].toUpperCase() + name.slice(1)); return b; }));
@@ -68,7 +72,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, gr
   function drawCard() {
     const a = lobby.state.ask, key = JSON.stringify(a);
     if (key === cardKey) return;
-    cardKey = key; card.hidden = !a; if (a) unfold(false);
+    cardKey = key; card.hidden = !a; if (a) { unfold(false); groupList.close(); }
     if (!a) { card.replaceChildren(); return; }
     const title = (t) => el('h3', { textContent: t }), p = (t) => el('p', { textContent: t }), row = (...b) => el('div', { className: 'world-row' }, ...b), later = () => button('Not now', () => lobby.answer(false));
     if (a.step === 'near') card.replaceChildren(title(`You met ${a.name}`), p(a.wait ? `Waiting for ${a.name}…` : a.date ? 'Would you like to hang out? If you both go, you are connected and find each other again in Friends.' : 'Would you like to go for a walk together?'), a.wait ? row(later()) : row(later(), button(a.date ? 'Yes, let’s hang out' : 'Yes, let’s go', () => lobby.answer(true), 'primary')));
@@ -92,7 +96,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, gr
       keptBox.hidden = !lobby.blocked.length;
       kept.replaceChildren(...lobby.blocked.map((x) => el('li', {}, el('span', { textContent: x.name }), button('Unblock', () => lobby.unblock(x.tag)))));
     }
-    drawCard();
+    drawCard(); groupList.draw();
   }
 
   /** The form of Dating (dating/report.js), over the stage. whom: { id } on the square, { room } on a walk. */
@@ -173,6 +177,11 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, gr
     if (go.date) { onDate(); return; }
     drawTrip(); rooms.join(go.room, storage.getItem('roomName') ?? '', () => false); // no photo face with someone just met
   }
+  function goToGroup(go) {
+    still(); card.hidden = true; cardKey = ''; side.hidden = signs.hidden = hint.hidden = true; groupList.close();
+    endTogether(); away = { ...go, group: true }; root.querySelector('.world-report')?.remove(); stage.resetView(); place(go.place);
+    groupRoom.begin(go); rooms.join(go.room, storage.getItem('roomName') ?? '', () => false, go.ticket);
+  }
   /** The date itself is Dating's (dating/dateView.js), in its panel; stickers, voice messages and the selfie go with it. */
   function onDate() {
     const a = away;
@@ -180,7 +189,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, gr
     const done = a.done = () => { if (away !== a) return; endTogether(); away = null; root.classList.remove('on-date'); trip.insertBefore(rig, speak); close(); };
     dating.meet({ id: a.date, display_name: a.with }, a.room, { place: a.place, extra: rig, done, blocked: () => lobby.blockTag(a.tag, a.with, a.date) }).then((ok) => { if (!ok) done(); });
   }
-  function backToSquare() { endTogether(); rooms.leave(); away = null; trip.hidden = true; enter(); }
+  function backToSquare(why = '') { endTogether(); groupRoom.end(); root.querySelector('.world-report')?.remove(); rooms.leave(); away = null; trip.hidden = true; enter(); if (why) { lobby.state.note = why; draw(); } }
   function blockThem() { lobby.blockTag(away.tag, away.with); backToSquare(); } // gone at once, and unseen in the square from now on
   const heard = el('p', { className: 'world-heard' }); heard.setAttribute('aria-live', 'polite');
   const words = el('input', { type: 'text', maxLength: 300, placeholder: 'Type it, your avatar says it', autocomplete: 'off' }); words.setAttribute('aria-label', 'What your avatar says');
@@ -235,13 +244,13 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, gr
     }
   }
   const tools = el('div', { className: 'world-row' }, stickerBtn, voiceBtn, selfieBtn);
-  rooms.on({ date(id, data) { if (away && id === rooms.view?.peer) together.take(data); } });
+  rooms.on({ date(id, data) { if (away && !away.group && id === rooms.view?.peer) together.take(data); } });
   const rig = el('div', { className: 'world-rig' }, play, selfieAsk, stickers, tools, trouble);
   root.append(picture);
-  trip.append(where, heard, rig, speak, el('div', { className: 'world-row' }, mic, button('Back', backToSquare)), el('div', { className: 'world-row world-safety' }, button('Block', blockThem),
+  trip.append(where, heard, rig, speak, el('div', { className: 'world-row' }, mic, button('Back', () => backToSquare())), el('div', { className: 'world-row world-safety' }, button('Block', blockThem),
     button('Report', () => { const a = away; if (rooms.micOn) rooms.mic(); askReport(a.with, { room: a.room }, linesOf(rooms.view?.log), () => { if (away === a) blockThem(); else lobby.blockTag(a.tag, a.with); }); })));
   function drawTrip() {
-    if (!away) return;
+    if (!away || away.group) return;
     if (away.date) { drawTogether(!!rooms.view?.peers.length); return; }
     trip.hidden = false;
     const v = rooms.view, here = !!v?.peers.length; away.met ||= here;
@@ -260,7 +269,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, gr
     tick(dt) {
       for (const f of floats) { f.at += dt; f.t.position.set(0, EYES + (away ? 0.3 : 0.62) + 0.1 * f.at, 0); f.t.material.opacity = Math.min(1, (2.6 - f.at) * 2.5); }
       if (floats.some((f) => f.at > 2.6)) { floats.filter((f) => f.at > 2.6).forEach((f) => dropTag(f.t)); floats = floats.filter((f) => f.at <= 2.6); }
-      if (away) together.tick(dt);
+      if (away?.group) groupRoom.tick(dt); else if (away) together.tick(dt);
       if (!lobby.state.on) return;
       lobby.tick(dt, push());
       const me = lobby.state.me, mine = getAvatar(), g = ground();

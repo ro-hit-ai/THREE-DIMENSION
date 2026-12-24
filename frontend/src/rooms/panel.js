@@ -148,7 +148,7 @@ export function initRooms({ stage, speech, getAvatar, describe, reducedMotion = 
     view = v;
     near.set(v.room, v.me); setNear();
     const inRoom = !!v.room;
-    codeOut.hidden = !inRoom;
+    codeOut.hidden = !inRoom || !!v.group; // a group hangout opens with a ticket, not with its code
     codeOut.textContent = inRoom ? `Room code: ${showCode(v.room)}` : '';
     leaveBtn.hidden = !inRoom; startBtn.disabled = inRoom; joinBtn.disabled = inRoom; codeIn.disabled = inRoom;
     const n = v.peers.length, one = n === 1;
@@ -184,7 +184,7 @@ export function initRooms({ stage, speech, getAvatar, describe, reducedMotion = 
     const stunUrl = stun.value.trim();
     const m = createMeet({
       url, iceServers: /^stuns?:/i.test(stunUrl) ? [{ urls: stunUrl }] : [],
-      getAvatar, remote, voice, onChange: render, onDate: (id, data) => { for (const l of listeners) l.date?.(id, data); }, isSpeaking: () => speech.speaking, name: () => nameIn.value,
+      getAvatar, remote, voice, onChange: render, onDate: (id, data) => { for (const l of listeners) l.date?.(id, data); }, onGroup: (what, msg) => { for (const l of listeners) l.group?.(what, msg); }, isSpeaking: () => speech.speaking, name: () => nameIn.value,
       describe() { const d = describe(); return d && { ...d, photo: d.photo ? { id: d.photo.id, options: d.photo.options } : null }; },
       sharePhoto: () => (photoRule ? photoRule() : share.checked),
       photoData: () => jpegOf(describe()?.photo?.image),
@@ -194,13 +194,13 @@ export function initRooms({ stage, speech, getAvatar, describe, reducedMotion = 
   }
 
   startBtn.addEventListener('click', () => { voice.unlock(); open()?.create(); });
-  const join = () => {
+  const join = (ticket = null) => {
     const code = normalizeCode(codeIn.value);
     if (!validCode(code)) { status.textContent = 'A room code is 6 letters and digits, like K7P 2QX.'; status.dataset.kind = 'error'; return; }
     voice.unlock();
-    open()?.join(code);
+    open()?.join(code, ticket);
   };
-  joinBtn.addEventListener('click', join);
+  joinBtn.addEventListener('click', () => join());
   codeIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') join(); });
   leaveBtn.addEventListener('click', () => { meet?.leave(); setRule(null); });
   share.addEventListener('change', () => storage.setItem(KEEP.photo, String(share.checked)));
@@ -248,18 +248,23 @@ export function initRooms({ stage, speech, getAvatar, describe, reducedMotion = 
       return view?.room ?? null;
     },
     /** Joins the room with this code, leaving another one. */
-    join(code, name = '', photo = null) {
+    join(code, name = '', photo = null, ticket = null) {
       callMe(name);
       if (view?.room === normalizeCode(code)) return;
       if (view?.room) meet?.leave();
       setRule(photo);
-      codeIn.value = showCode(normalizeCode(code)); join();
+      codeIn.value = showCode(normalizeCode(code)); join(ticket);
     },
     leave() { if (voice.micOn) { voice.setMic(false); showMic(); } meet?.leave(); setRule(null); },
     /** The microphone on or off, as its button does; the panel's line says why when it cannot. */
     mic() { micBtn.click(); },
     get micOn() { return voice.micOn; },
     open: showPanel,
+    /** In a group hangout of the avatar world (world/groups.js). */
+    group(what, detail) { meet?.group(what, detail); },
+    hush(id, on) { meet?.hush(id, on); },
+    hushed: (id) => meet?.hushed(id) ?? false,
+    chat(text) { return meet?.chat(text) ?? false; },
     date(data) { return meet?.date(data) ?? false; },
     video(id, track) { return meet?.video(id, track) ?? false; },
     videoOf(id) { return meet?.videoOf(id) ?? null; },
