@@ -63,7 +63,7 @@ function shiny(options) {
 }
 
 /**
- * colour: of the paint. Returns { group, seats, steer, roll, dispose, wheelAt }.
+ * colour: of the paint. Returns { group, seats, steer, roll, windscreen, dispose, wheelAt }.
  * seats: [driver, passenger], where they sit: x, z, and y = the top of the cushion. The driver sits on the right, for streets where one keeps left.
  * steer(angle): of the front wheels in radians, more than 0 = to the left (+x); roll(metres): how far it has gone since the last call, back is less than 0.
  * wheelAt: the steering wheel { x, y, z, radius, tilt }, for the driver's hands.
@@ -114,7 +114,7 @@ export function createCar({ colour = '#d6463c' } = {}) {
   const pane = (s, v) => [s * (0.69 - 0.09 * v), 0.885 - 0.085 * s * s * (1 - v) + (CAR.height - 0.015 - 0.885 - 0.03 * s * s) * v, 0.735 - 0.12 * s * s - 0.24 * v], glass = [], N = 12, at = [], index = [];
   for (let j = 0; j <= 3; j++) for (let i = 0; i <= N; i++) { at.push(...pane((2 * i) / N - 1, j / 3)); if (i < N && j < 3) { const a = j * (N + 1) + i, b = a + N + 1; index.push(a, a + 1, b, a + 1, b + 1, b); } }
   const front = new THREE.BufferGeometry(); front.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); front.setIndex(index); front.computeVertexNormals(); polish(glass, front, '#cfe2ee', 0.3);
-  const row = (v) => Array.from({ length: 9 }, (_, i) => pane(i / 4 - 1, v)); for (const v of [0, 1]) chrome(pipe(row(v), 0.012, 6, 24)); for (const s of [-1, 1]) chrome(pipe([pane(s, 0), pane(s, 0.5), pane(s, 1)], 0.014, 6, 8));
+  const row = (v) => Array.from({ length: 9 }, (_, i) => pane(i / 4 - 1, v)); const frame = [], rod = (g) => polish(frame, g, steel, 0.95); for (const v of [0, 1]) rod(pipe(row(v), 0.012, 6, 24)); for (const s of [-1, 1]) rod(pipe([pane(s, 0), pane(s, 0.5), pane(s, 1)], 0.014, 6, 8));
 
   // the wheels: they turn, so their light is the same from all sides
   const even = createKit({ sky: '#ffffff', soil: '#ffffff', all: 0.9 }), hubs = [], O = { floor: false }, side1 = { floor: false, turn: [0, 0, -Math.PI / 2] };
@@ -122,7 +122,7 @@ export function createCar({ colour = '#d6463c' } = {}) {
   polish(hubs, even.tube(0.196, 0.196, 0.13, 28), '#3a3a45', 0, side1);
   for (const s of [-1, 1]) { polish(hubs, even.ring(0.19, 0.012, 32), steel, 0.95, { ...O, at: [s * 0.075, 0, 0], turn: [0, Math.PI / 2, 0] }); polish(hubs, even.ball(0.055, 14), steel, 0.95, { ...O, at: [s * 0.07, 0, 0], size: [0.5, 1, 1] }); for (let i = 0; i < 8; i++) { const a = (i / 8) * 2 * Math.PI; polish(hubs, even.box(0.018, 0.15, 0.03), steel, 0.95, { ...O, at: [s * 0.072, 0.115 * Math.cos(a), 0.115 * Math.sin(a)], turn: [a, 0, 0] }); } }
   const gloss = shiny(), one = join(hubs), two = mergeGeometries([one.clone().translate(-TRACK, 0, 0), one.clone().translate(TRACK, 0, 0)]);
-  kit.mesh(join(shine), gloss, 'paint');
+  kit.mesh(join(shine), gloss, 'paint'); const rim_ = kit.mesh(join(frame), gloss, 'windscreen');
   const back = kit.mesh(two, gloss, 'rear wheels'); back.position.set(0, R, REAR);
   const fronts = [-1, 1].map((s) => { const o = kit.mesh(one, gloss, 'front wheel'); o.position.set(s * TRACK, R, FRONT); o.rotation.order = 'YXZ'; return o; });
 
@@ -141,6 +141,8 @@ export function createCar({ colour = '#d6463c' } = {}) {
     group, wheelAt, seats: [-1, 1].map((s) => ({ x: s * SEAT.x, y: SEAT.y, z: SEAT.z })),
     steer(angle) { const a = Math.min(MOST, Math.max(-MOST, angle || 0)); for (const o of fronts) o.rotation.y = a; hand.rotation.z = -2.6 * a; },
     roll(metres) { if (!Number.isFinite(metres)) return; far = (far + metres / R) % (2 * Math.PI); back.rotation.x = far; for (const o of fronts) o.rotation.x = far; },
+    /** For a photo from the front: with or without the windscreen, whose frame would run across the two. */
+    windscreen(on) { sheet.visible = rim_.visible = on; },
     dispose() { even.dispose(); kit.dispose(); },
   };
 }
