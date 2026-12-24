@@ -129,7 +129,6 @@ async function showKind(kind) {
   editor.setKind(kind);
   swapStandardHair(kind);
   if (avatar.kind === kind && avatar.object3d.parent) { avatar.applySpec(shown(editor.getSpec())); return; }
-  if (kind === 'mannequin') { useAvatar(createAvatar()); return; }
   if (kind === 'styled') { useAvatar(createStyledAvatar(editor.getSpec())); return; }
   editor.setStatus('Loading the body...');
   try {
@@ -282,7 +281,6 @@ const editor = initSpecEditor(document.getElementById('spec-panel'), {
   onPhotoFace(on) {
     photo.on = on && !!photo.texture;
     editor.setPhotoFace(!!photo.texture, photo.on);
-    if (photo.on && wanted === 'mannequin') showKind('male'); // the mannequin has no face to put it on
     applyPhotoFace();
   },
   async onReset() {
@@ -314,7 +312,7 @@ function showPhotoSpec({ id, spec, notes = [], measurements = {} }) {
   castShare = s.colour_cast;
   editor.setCastAvailable(!!cast, measurements.cast_reason);
   editor.setSpec(s);
-  const body = showKind(wanted === 'mannequin' ? 'male' : wanted);
+  const body = showKind(wanted);
   living?.reveal.measured(measurements.face_mesh);
   editor.setNotes(notes);
   editor.setMeasurements(measurements);

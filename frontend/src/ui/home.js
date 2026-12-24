@@ -5,6 +5,9 @@ const VISITED = 'homeSeen';
 /** show (id) opens a panel; closePanels () closes the open one; friends: the page for invited friends. */
 export function initHome({ show, closePanels, friends = false, doc = document, storage = window.localStorage }) {
   const $ = (id) => doc.getElementById(id), box = $('home'), nav = $('nav-home'), stage = $('stage');
+  if (friends) { // no AI chat there: the avatar says what one types
+    const t = $('home-go')?.querySelector('[data-go=talk]'); if (t) { t.querySelector('strong').textContent = 'Let it talk'; t.querySelector('span').textContent = 'Type a sentence, it says it'; }
+  }
   let known = null;
   try { known = storage.getItem(VISITED); } catch { /* not kept */ }
   function set(on) {
@@ -24,7 +27,7 @@ export function initHome({ show, closePanels, friends = false, doc = document, s
     avatar: () => show('spec-panel'),
     world() { $('nav-world').click(); if ($('world')?.hidden === false) set(false); else show('spec-panel'); }, // this body cannot walk: another one can be picked there
     friends: () => show('dating-panel'),
-    talk() { show('speech-panel'); $('speech-speak').click(); },
+    talk() { if (!friends) { show('chat-panel'); return; } show('speech-panel'); $('speech-speak').click(); }, // the AI chat
   };
   box.addEventListener('click', (e) => { const b = e.target.closest?.('[data-go]'); if (b) go[b.dataset.go](); });
   nav.addEventListener('click', open);

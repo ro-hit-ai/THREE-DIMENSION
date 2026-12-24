@@ -68,9 +68,9 @@ const COMMANDS = {
   stylized: 'stylized', stylised: 'stylized', realistic: 'realistic', // how the avatar is drawn (avatar/drawing.js), not another body
 };
 const COMMAND_WORDS = { card: 'Your card', undo: 'Undone', redo: 'Done again', surprise: 'Surprise!', confetti: 'Confetti!', photo: 'Picture saved', face: 'Closer', body: 'Full body', turn: 'Turning around', still: 'Standing still', stylized: 'Stylized look', realistic: 'Realistic look', reset: 'Back to the start', stop: 'Stopped' };
-const KINDS = { man: 'male', male: 'male', boy: 'male', guy: 'male', woman: 'female', female: 'female', girl: 'female', lady: 'female', cartoon: 'styled', mannequin: 'mannequin' };
+const KINDS = { man: 'male', male: 'male', boy: 'male', guy: 'male', woman: 'female', female: 'female', girl: 'female', lady: 'female', cartoon: 'styled' };
 const OTHER_DRAWING = { stylized: 'realistic', realistic: 'stylized' };
-const KIND_WORDS = { male: 'The man', female: 'The woman', styled: 'The cartoon figure', mannequin: 'The mannequin' };
+const KIND_WORDS = { male: 'The man', female: 'The woman', styled: 'The cartoon figure' };
 const SHADES = { dark: -0.32, deep: -0.32, light: 0.38, pastel: 0.5, pale: 0.5, bright: 0.12 };
 
 // one list of everything it knows: the longest words first, so "cowboy hat" is not the cowboy look
