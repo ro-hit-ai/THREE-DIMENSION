@@ -2,7 +2,7 @@
 // made here and put in the drawer by src/ui/shell.js; its menu button is in index.html. Everything is saved on this computer's backend; the key
 // that opens the profile stays in this browser (localStorage), so the profile can be changed only from here.
 import './dating.css';
-import { deleteProfile, getDatingOptions, getProfile, meetAgain, saveProfile, signUpProfile } from '../api.js';
+import { deleteProfile, getDatingOptions, getProfile, meetAgain, reportPerson, saveProfile, signUpProfile, tellDate } from '../api.js';
 import { createDateView } from './dateView.js';
 import { createFigure } from './figure.js';
 import { createIntro } from './intro.js';
@@ -105,6 +105,8 @@ export function initDating({ currentAvatarId = () => null, rooms = null, say: sp
     body: { wanted: () => ({ woman: 'female', man: 'male' })[draft.gender] ?? null, now: () => avatarBody?.now() ?? null, use: (kind) => avatarBody?.use(kind) },
     invite: (id, code) => people.write(id, invitation(code)),
     async again(id, yes) { const r = await meetAgain(me, id, yes); return r.ok ? r.body : null; },
+    dated: (id, date) => { tellDate(me, id, date); }, // only for the suggestions: nothing to say when it fails
+    async report(id, reason) { return (await reportPerson(me, id, reason)).ok; },
     photo: (id) => people.photoStep(id) >= 3 && !!draft.avatar_id && currentAvatarId() === draft.avatar_id, // the photo they said yes for, not another on the stage
     onEnd: () => { people.show(); panel.scrollTop = 0; },
   });

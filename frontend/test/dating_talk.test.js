@@ -1,7 +1,7 @@
 // The words around a match (src/dating/talk.js, docs/DATING_MATCHES.md).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { countNews, fitText, invitation, invitedTo, openers, timeText } from '../src/dating/talk.js';
+import { countNews, fitText, invitation, invitedTo, openers, timeText, turnOf } from '../src/dating/talk.js';
 
 test('ideas for a first message come from what both like, and there are always some', () => {
   const label = (id) => ({ poetry: 'Poetry' })[id] ?? id;
@@ -28,4 +28,14 @@ test('a time today, a day otherwise', () => {
   assert.match(timeText(new Date(2026, 11, 24, 9, 5).toISOString(), now), /\d/);
   assert.match(timeText(new Date(2026, 11, 20, 9, 5).toISOString(), now), /20/);
   assert.equal(timeText('nonsense', now), '');
+});
+
+test('five a day, then the others behind Show more', () => {
+  const suggestions = ['a', 'b', 'c'].map((id) => ({ id }));
+  assert.deepEqual(turnOf({ suggestions, today: 2, wildcard: 'b' }), { person: { id: 'a' }, left: 1, wildcard: false, hidden: 1 });
+  assert.deepEqual(turnOf({ suggestions: suggestions.slice(1), today: 1, wildcard: 'b' }), { person: { id: 'b' }, left: 0, wildcard: true, hidden: 1 });
+  assert.deepEqual(turnOf({ suggestions, today: 0, wildcard: null }), { person: null, left: 0, wildcard: false, hidden: 3 });
+  assert.deepEqual(turnOf({ suggestions, today: 0, wildcard: null }, true), { person: { id: 'a' }, left: 2, wildcard: false, hidden: 0 });
+  assert.deepEqual(turnOf({ suggestions: [], today: 0, wildcard: null }), { person: null, left: 0, wildcard: false, hidden: 0 });
+  assert.equal(turnOf({ suggestions }).left, 2, 'an older backend: everyone, as before');
 });

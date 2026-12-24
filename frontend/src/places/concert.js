@@ -2,6 +2,7 @@
 // view turns round, the crowd with its phones.
 import * as THREE from 'three';
 import { FINISH, createKit, dome, fade, grain, paint, seeded, soft, strip } from './kit.js';
+import { beams } from './things.js';
 
 const BACK = -4.9, SCREEN = [8.2, 3.6]; // the screen: wide, high
 const LAMPS = [['#ff3fae', -4, -2.6], ['#4bc8ff', -2.4, -3.4], ['#8a5bff', -0.8, -3.4], ['#ff6a4d', 0.8, -3.4], ['#4bc8ff', 2.4, -3.4], ['#ff3fae', 4, -2.6]]; // on the truss: colour, x, z
@@ -71,16 +72,7 @@ export function concert({ calm = () => false } = {}) {
   for (const x of [-3.1, 3.1]) { kit.under(x, 2.9, 1.1, 0.8, 0.7); const g = new THREE.CylinderGeometry(0.3, 0.3, 0.62, 3); kit.add(g, '#23222d', { at: [x, 0.15, 2.9], turn: [0, 0.52, Math.PI / 2] }); }
 
   // the lamps: each head points where its light goes; the light itself is a cone in the haze
-  const heads = [], ray = kit.keep(new THREE.CylinderGeometry(0.07, 0.66, 5.4, 48, 1, true).translate(0, -2.7, 0));
-  const beam = kit.keep(new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.BackSide, uniforms: { colour: { value: new THREE.Color() } },
-    vertexShader: 'varying vec2 at; varying float edge, high; void main() { at = uv; high = (modelMatrix * vec4(position, 1.0)).y; vec4 p = modelViewMatrix * vec4(position, 1.0); vec3 n = normalize(normalMatrix * normal); edge = abs(dot(n, normalize(p.xyz))); gl_Position = projectionMatrix * p; }',
-    fragmentShader: `uniform vec3 colour; varying vec2 at; varying float edge, high; void main() { gl_FragColor = vec4(colour * (0.12 + 0.88 * pow(at.y, 1.5)) * pow(edge, 2.4) * smoothstep(0.0, 1.5, high) * 0.66, 1.0); ${FINISH} }`,
-  }));
-  LAMPS.forEach(([c, x, z]) => {
-    const o = new THREE.Group(), m = kit.keep(beam.clone()); m.uniforms.colour.value.set(c); const cone = new THREE.Mesh(ray, m); cone.renderOrder = 2; cone.name = 'beam'; o.add(cone); o.position.set(x, 4.12, z); kit.group.add(o); heads.push(o);
-    kit.add(kit.tube(0.11, 0.13, 0.26, 16), '#24242f', { at: [x, 4.12, z] }).add(kit.box(0.3, 0.08, 0.16), '#2c2c38', { at: [x, 4.27, z] }).add(kit.tube(0.1, 0.1, 0.02, 16), c, { at: [x, 3.985, z], glow: 1.8 }).halo([x, 3.95, z], 1.3, c, 0.6);
-  });
+  const heads = beams(kit, LAMPS.map(([c, x, z]) => [c, x, 4.12, z]));
   // two rows of warm lamps shining into the hall, over the screen
   for (let i = 0; i < 11; i++) { const x = -4 + 0.8 * i; kit.add(kit.ball(0.05, 10), '#ffe2b0', { at: [x, 4.22, -3.2], glow: 1.6 }).halo([x, 4.2, -3.15], 0.5, '#ffb45a', 0.4); }
 

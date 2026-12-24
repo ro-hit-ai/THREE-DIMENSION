@@ -1,6 +1,6 @@
 # 3D places
 
-Four of the backdrops in Dress up (Party tab) are places the avatar stands in, not pictures: **Beach**, **Café**, **Stage** and **Rooftop**. The view can turn all the way round. On a date, *Beach* and *Rooftop* are the same ones and *Candlelight* is the café in the evening. The others (Sunset, Disco, Space, Forest, Candy, Festival) are still pictures behind the avatar. "Take me to a café" or "put me on stage" works in the line on the stage.
+Six of the backdrops in Dress up (Party tab) are places the avatar stands in, not pictures: **Beach**, **Café**, **Stage**, **Rooftop**, **Disco** and **Festival**. The view can turn all the way round. On a date, *Beach*, *Rooftop*, *Disco* and *Festival* are the same ones and *Candlelight* is the café in the evening. The others (Sunset, Space, Forest, Candy) are still pictures behind the avatar. "Take me to a café" or "put me on stage" works in the line on the stage.
 
 Code: `frontend/src/places/`. `party.js` puts a place up and takes it away; `real:` in its tables names the place.
 
@@ -8,7 +8,9 @@ Code: `frontend/src/places/`. `party.js` puts a place up and takes it away; `rea
 - `beach.js`: the sea is one small shader (waves, foam, glitter), the palm crowns sway.
 - `cafe.js`: day, or evening with candles. Walls and ceiling are seen from inside only, so the camera can go outside and still look in.
 - `rooftop.js`: a terrace at night, strings of lamps, and the town all round: some hundred houses in one mesh with one picture of windows. No house stands before the moon.
-- `things.js`: chairs, candles, glasses, plants and floorboards, which more than one place uses.
+- `disco.js`: the room and the floor of lit squares are two small shaders; the mirror ball's dots are worked out from where it hangs.
+- `festival.js`: a courtyard at Diwali: oil lamps, a rangoli, marigolds, paper lanterns (one mesh, drawn 64 times), and fireworks as one cloud of points.
+- `things.js`: chairs, candles, glasses, plants, floorboards and light beams, which more than one place uses.
 - `concert.js`: the screen, the lamps' beams, and the crowd, which is drawn only when the view can see it.
 
 **The avatar's light** follows the place while no mood is set (`light` of a place, `setPlace` in `living/light.js`): the lamps behind carry the colour, the one on the face changes little. A mood or a dance has its own light, as in the studio.

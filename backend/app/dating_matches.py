@@ -1,7 +1,8 @@
 """/api/dating, step 2: who fits whom, likes and passes, matches with their messages, and blocking (docs/DATING_MATCHES.md).
 
-Two people are suggested to each other only when each is what the other asked for: gender, age, distance and every dealbreaker, both ways. The fit
-is how well each one's answers suit the other (weighted by how much each question matters to them), so it is the same number on both sides. Nobody
+Two people are suggested to each other only when they share a language and each is what the other asked for: gender, age, distance and every
+dealbreaker, both ways. The fit is mostly how well each one's answers suit the other (weighted by how much each question matters to them), and a little
+the interests, the distance and what they look for, so it is the same number on both sides. A few people are today's, one of them a wildcard. Nobody
 sees another person's answers, is told that they were liked (unless they like back) or passed, or learns why someone is not suggested.
 
 Every call is for one's own profile and needs its key (X-Profile-Key).
@@ -9,16 +10,17 @@ Every call is for one's own profile and needs its key (X-Profile-Key).
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
-from datetime import date
+from datetime import date, datetime, time, timezone
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Header
 from fastapi.responses import Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
-from . import dating_photos, db
+from . import dating_learn, dating_photos, db
 from . import dating_options as opt
 from .config import Settings, get_settings
 from .dating import ID_RE, _clean_text, _error, _now, _owner, _read, age_on
@@ -27,6 +29,11 @@ router = APIRouter(prefix="/api/dating/profiles/{user_id}", tags=["dating"])
 
 MESSAGE_MAX = 1000
 FIT_STEP = 5  # the fit is shown in steps of 5 %, so changing one answer of your own does not tell what someone else answered
+SHARES = {"answers": 0.6, "interests": 0.2, "distance": 0.1, "intent": 0.1}  # what the score is made of
+FEW_QUESTIONS = 5  # n questions in common count for n / (n + this): little is known from a few
+NEAR_KM = 20  # the distance counts for e^(-km / this)
+A_DAY = 5  # people a day, the last of them a wildcard; the page can still show the others when asked
+CROWD_FREE, CROWD_STEP = 5, 0.1  # from the sixth like in a day on, each puts someone a little lower in everybody's list for the rest of that day
 OPPOSITE = {frozenset(("serious", "casual"))}  # wishes that rarely go together: these people come last, they are not left out
 
 
@@ -54,7 +61,7 @@ def _wants(a: dict, b: dict, km: float | None) -> bool:
 
 def suits(a: dict, b: dict) -> bool:
     km = distance_km(a, b)
-    return _wants(a, b, km) and _wants(b, a, km)
+    return bool(set(a["languages"]) & set(b["languages"])) and _wants(a, b, km) and _wants(b, a, km)
 
 
 def _satisfied(a: dict, b: dict, both: set[str]) -> float:
@@ -64,13 +71,48 @@ def _satisfied(a: dict, b: dict, both: set[str]) -> float:
     return met / total if total else 1.0
 
 
+def _alike(a: dict, b: dict) -> float:
+    """The interests both have, as a share of all the two have."""
+    mine, theirs = set(a["interests"]), set(b["interests"])
+    return len(mine & theirs) / len(mine | theirs) if mine | theirs else 0.0
+
+
+def score(a: dict, b: dict) -> float:
+    """0..1, the same both ways: the answers (the geometric mean of the two shares, less the fewer questions in common), interests, distance and intent."""
+    both, km = a["answers"].keys() & b["answers"].keys(), distance_km(a, b)
+    parts = {
+        "answers": math.sqrt(_satisfied(a, b, both) * _satisfied(b, a, both)) * len(both) / (len(both) + FEW_QUESTIONS),
+        "interests": _alike(a, b),
+        "distance": 0.5 if km is None else math.exp(-km / NEAR_KM),  # a city that is not in the list is neither near nor far
+        "intent": 1.0 if a["intent"] == b["intent"] else 0.0 if _apart(a, b) else 0.5,
+    }
+    return sum(SHARES[k] * v for k, v in parts.items())
+
+
 def fit(a: dict, b: dict) -> int | None:
-    """0..100, the same both ways: the geometric mean of the two shares, less 1/n for having only n questions in common. None without any."""
-    both = a["answers"].keys() & b["answers"].keys()
-    if not both:
-        return None
-    share = max(0.0, math.sqrt(_satisfied(a, b, both) * _satisfied(b, a, both)) - 1 / len(both))
-    return FIT_STEP * round(100 * share / FIT_STEP)
+    """The score as it is shown: 0..100 in steps. None without a question in common."""
+    return FIT_STEP * round(100 * score(a, b) / FIT_STEP) if a["answers"].keys() & b["answers"].keys() else None
+
+
+def _apart(a: dict, b: dict) -> bool:
+    return frozenset((a["intent"], b["intent"])) in OPPOSITE
+
+
+def in_order(me: dict, people: list[dict], likes: dict[str, int], seen: int, day: str, dates: list[tuple[dict, float]] = ()) -> tuple[list[dict], int, str | None]:
+    """Everyone who suits, today's first; how many are today's; and which of those is the wildcard.
+
+    likes: how many likes each got today; those with many come later, so that not everyone is shown the same few. The shown fit does not change:
+    it would tell how many likes someone got. dates: `me`'s own, with how good each was (dating_learn.py). seen: how many `me` chose about today. The wildcard is picked by the day, so it stays the same all day.
+    """
+    rank = {p["id"]: (score(me, p) + dating_learn.nudge(p, dates)) / (1 + CROWD_STEP * max(0, likes.get(p["id"], 0) - CROWD_FREE)) for p in people}
+    people = sorted(people, key=lambda p: (_apart(me, p), -rank[p["id"]], p["id"]))
+    left = min(max(0, A_DAY - seen), len(people))
+    if not left or left == len(people):
+        return people, left, None
+    top, rest = people[:left - 1], people[left - 1:]
+    pool = [p for p in rest if not _apart(me, p)] or rest
+    wild = min(pool, key=lambda p: hashlib.sha256(f"{day} {me['id']} {p['id']}".encode()).digest())
+    return [*top, wild, *(p for p in rest if p is not wild)], left, wild["id"]
 
 
 # ---------- reading ----------
@@ -110,7 +152,10 @@ def _matched(con, a: str, b: str) -> bool:
 
 
 def _part(con, a: str, b: str) -> None:
-    """Whatever was between the two is gone: the choice of the one who leaves, and the messages, the answers after a date and the photo steps of both."""
+    """Whatever was between the two is gone: the choice of the one who leaves, and the messages, the answers after a date and the photo steps of both.
+    How good a date was stays, as one number for each (dating_learn.py)."""
+    for x, y in ((a, b), (b, a)):
+        dating_learn.keep(con, x, y, dating_learn.outcome_now(con, x, y))
     con.execute("DELETE FROM dating_choices WHERE from_id = ? AND to_id = ?", (a, b))
     for table in ("dating_messages", "dating_again", "dating_photos"):
         con.execute(f"DELETE FROM {table} WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?)", (a, b, b, a))
@@ -135,6 +180,17 @@ class AgainIn(BaseModel):
     again: bool
 
 
+class DateIn(BaseModel):
+    """The date as this person's page measured it, in seconds: together, and how long each talked."""
+    seconds: int = Field(ge=0, le=86400)
+    mine: int = Field(ge=0, le=86400)
+    theirs: int = Field(ge=0, le=86400)
+
+
+class ReportIn(BaseModel):
+    reason: Literal["rude", "fake", "unsafe", "other"]
+
+
 class MessageIn(BaseModel):
     text: str
 
@@ -149,14 +205,15 @@ def _other(con, user_id: str, other_id: str):
 
 @router.get("/people")
 def people(user_id: str, s: Settings = Depends(get_settings), x_profile_key: str | None = Header(None)):
-    """Who to show: suggestions (best fit first), matches (newest message first), and whom this person blocked."""
+    """Who to show: suggestions (the first `today` of them are today's), matches (newest message first), and whom this person blocked."""
     today = date.today()
+    midnight = datetime.combine(today, time.min).astimezone(timezone.utc).isoformat(timespec="seconds")  # of this computer's day, written as `at` is
     with db.connect(s.storage_dir) as con:
         if (err := _owner(con, user_id, x_profile_key)) is not None:
             return err
         me = _person(con, user_id, today)
         mine = {r["to_id"]: r["choice"] for r in con.execute("SELECT to_id, choice FROM dating_choices WHERE from_id = ?", (user_id,))}
-        suggestions, matches = [], []
+        suited, matches = [], []
         for (other,) in con.execute("SELECT user_id FROM dating_profiles WHERE user_id != ?", (user_id,)).fetchall():
             if _blocked(con, user_id, other):
                 continue
@@ -169,15 +226,18 @@ def people(user_id: str, s: Settings = Depends(get_settings), x_profile_key: str
                 matches.append({**_card(con, me, _person(con, other, today), today), "matched_at": since, "unread": unread, "last": _message(last, user_id) if last else None,
                                 "again": _again(con, user_id, other), "photos": dating_photos.state(con, user_id, other)})
             elif other not in mine and suits(me, them := _person(con, other, today)):
-                suggestions.append(_card(con, me, them, today))
-        apart = lambda c: frozenset((me["intent"], c["intent"])) in OPPOSITE  # noqa: E731
-        suggestions.sort(key=lambda c: (apart(c), -(c["fit"] or 0), -len(c["shared_interests"]), c["id"]))
+                suited.append(them)
+        likes = dict(con.execute("SELECT to_id, COUNT(*) FROM dating_choices WHERE choice = 'like' AND at >= ? GROUP BY to_id", (midnight,)).fetchall())
+        seen = con.execute("SELECT COUNT(*) FROM dating_choices WHERE from_id = ? AND at >= ?", (user_id, midnight)).fetchone()[0]
+        dates = [(who, good) for other, good in dating_learn.dated(con, user_id) if (who := _person(con, other, today))]
+        suited, todays, wildcard = in_order(me, suited, likes, seen, today.isoformat(), dates)
+        suggestions = [_card(con, me, them, today) for them in suited]
         matches.sort(key=lambda c: (c["last"] or {}).get("at") or c["matched_at"], reverse=True)
         blocked = [dict(r) for r in con.execute(
             "SELECT u.id, u.display_name FROM dating_blocks b JOIN users u ON u.id = b.to_id WHERE b.from_id = ? ORDER BY b.at", (user_id,))]
     choices = list(mine.values())
     waiting = sum(1 for i, c in mine.items() if c == "like" and i not in {m["id"] for m in matches})
-    return {"suggestions": suggestions, "matches": matches, "blocked": blocked, "passed": choices.count("pass"), "liked": waiting}
+    return {"suggestions": suggestions, "today": todays, "wildcard": wildcard, "matches": matches, "blocked": blocked, "passed": choices.count("pass"), "liked": waiting}
 
 
 @router.put("/choices/{other_id}")
@@ -227,6 +287,19 @@ def block(user_id: str, other_id: str, s: Settings = Depends(get_settings), x_pr
     return Response(status_code=204)
 
 
+@router.put("/reports/{other_id}", status_code=204)
+def report(user_id: str, other_id: str, body: ReportIn, s: Settings = Depends(get_settings), x_profile_key: str | None = Header(None)):
+    """Blocks them, and keeps the report for whoever runs this computer. A date with them counts as 0 for the one who reports; the other is not told."""
+    with db.connect(s.storage_dir) as con:
+        if (err := _owner(con, user_id, x_profile_key) or _other(con, user_id, other_id)) is not None:
+            return err
+        _part(con, user_id, other_id)
+        dating_learn.keep(con, user_id, other_id, 0.0)
+        con.execute("INSERT INTO dating_blocks (from_id, to_id, at) VALUES (?,?,?)", (user_id, other_id, _now()))
+        con.execute("INSERT INTO dating_reports (from_id, to_id, reason, at) VALUES (?,?,?,?)", (user_id, other_id, body.reason, _now()))
+    return Response(status_code=204)
+
+
 @router.delete("/blocks/{other_id}", status_code=204)
 def unblock(user_id: str, other_id: str, s: Settings = Depends(get_settings), x_profile_key: str | None = Header(None)):
     with db.connect(s.storage_dir) as con:
@@ -262,6 +335,17 @@ def write(user_id: str, other_id: str, body: MessageIn, s: Settings = Depends(ge
             return _error(422, "invalid_message", f"Write 1 to {MESSAGE_MAX} characters.")
         cur = con.execute("INSERT INTO dating_messages (from_id, to_id, at, text) VALUES (?,?,?,?)", (user_id, other_id, _now(), text))
         return _message(con.execute("SELECT * FROM dating_messages WHERE id = ?", (cur.lastrowid,)).fetchone(), user_id)
+
+
+@router.put("/dates/{other_id}", status_code=204)
+def dated(user_id: str, other_id: str, body: DateIn, s: Settings = Depends(get_settings), x_profile_key: str | None = Header(None)):
+    """A date is over. Used only for this person's own suggestions; the other's page sends its own."""
+    with db.connect(s.storage_dir) as con:
+        if (err := _owner(con, user_id, x_profile_key) or _not_matched(con, user_id, other_id)) is not None:
+            return err
+        con.execute("INSERT INTO dating_dates (from_id, to_id, seconds, mine, theirs) VALUES (?,?,?,?,?) ON CONFLICT (from_id, to_id) DO UPDATE SET"
+                    " seconds = excluded.seconds, mine = excluded.mine, theirs = excluded.theirs, outcome = NULL", (user_id, other_id, body.seconds, body.mine, body.theirs))
+    return Response(status_code=204)
 
 
 @router.put("/again/{other_id}")

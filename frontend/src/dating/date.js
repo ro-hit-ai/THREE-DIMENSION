@@ -24,6 +24,21 @@ export const PAIRS = [
   ['Hills in winter', 'Beach in summer'], ['Sing in the shower', 'Hum all day'], ['Photo of everything', 'Just remember it'], ['Street food', 'Fine dining'],
 ];
 
+/** How long the two were together, and how long each talked (seconds). Only the sums are kept, never what was said. */
+export function createMeter() {
+  const sum = { seconds: 0, mine: 0, theirs: 0 };
+  return {
+    /** dt seconds have passed; together: both are there; speaker: 'me', the other's id, or null. A page that slept counts for two seconds at most. */
+    tick(dt, together, speaker) {
+      if (!together || !(dt > 0)) return;
+      const t = Math.min(dt, 2);
+      sum.seconds += t;
+      if (speaker) sum[speaker === 'me' ? 'mine' : 'theirs'] += t;
+    },
+    get total() { return { seconds: Math.round(sum.seconds), mine: Math.round(sum.mine), theirs: Math.round(sum.theirs) }; },
+  };
+}
+
 const whole = (v, max) => (Number.isInteger(v) && v >= 0 && v <= max ? v : null);
 const known = (list, id) => (list.some(([x]) => x === id) ? id : null);
 
