@@ -150,6 +150,15 @@ export function createStage(container) {
       if (output) renderer.domElement.style.width = renderer.domElement.style.height = '100%';
       resize();
     },
+    /** A picture of another size, drawn between two frames: draw(renderer, scene) may render as often as it likes and must copy what it wants. */
+    picture(width, height, draw) {
+      const before = { ratio: renderer.getPixelRatio(), background: scene.background };
+      try { renderer.setPixelRatio(1); renderer.setSize(width, height, false); return draw(renderer, scene); }
+      finally {
+        scene.background = before.background; renderer.setPixelRatio(before.ratio);
+        renderer.setSize(output?.width ?? container.clientWidth, output?.height ?? container.clientHeight, !output); renderer.render(scene, camera);
+      }
+    },
     setAutoRotate(on) { controls.autoRotate = on; },
     get view() { return view; },
     /** Whether a view asked for with setView is being moved to. */

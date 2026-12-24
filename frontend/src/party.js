@@ -98,5 +98,5 @@ export function createParty({ scene, camera }) {
     });
     pieces.instanceMatrix.needsUpdate = true;
   }
-  return { backdrop, confetti, update };
+  return { backdrop, confetti, update, /** Whether a picture is behind the avatar (not the studio). */ get shown() { return !!picture; } };
 }
