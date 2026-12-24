@@ -307,10 +307,10 @@ function standFor(v, bare) { return Math.max(0, ((v - bare) * EYE / SEEN - ROOT)
 /** Sets what style 'photo' looks like (figure: whose hair it is, see planPhotoHair). */
 export function setPhotoStyle(m, { figure = 'male' } = {}) { STYLES.photo = planPhotoHair(m, figure); }
 setPhotoStyle(null);
-// The short cuts lie in locks like the hair from a photo (planPhotoHair), from the numbers such a photo would give; fuzz, hairline and sides stay the style's own.
+// The short cuts lie in locks like the hair from a photo (planPhotoHair), from the numbers such a photo would give; fuzz, hairline and the short sides stay the style's own: locks on the top only.
 function lyingCut(style, m, more = {}) {
   const own = STYLES[style], { curve, tint, ...plan } = planPhotoHair(m);
-  STYLES[style] = { ...plan, higher: own.higher, recede: own.recede, fuzz: { ...own.fuzz, sideRise: Math.min(own.fuzz.sideRise, plan.fuzz.sideRise) }, tint: 0.7, ...more };
+  STYLES[style] = { ...plan, higher: own.higher, recede: own.recede, sideRise: own.sideRise, crown: own.crown ?? -0.05, low: 1.71, nape: 0, long: 0, length: (t) => (0.018 + 0.03 * t.top + 0.02 * t.front) * (0.75 + 0.5 * t.rand), fuzz: { ...own.fuzz, sideRise: Math.min(own.fuzz.sideRise, plan.fuzz.sideRise) }, tint: 0.7, ...more };
 }
 const NATURAL = { line: [1.08, 1.06, 1.0, 0.86], low: -0.35, light: 9, soft: 0.13 };
 lyingCut('short', { ...NATURAL, volume: 1.07, side: 1.13, contrast: 6 }, { strands: 13000, width: 0.0018 });
@@ -482,7 +482,7 @@ function addFlyaways(style, cfg, locks, rand, out) {
       const stand = 0.0022 + cfg.stand(u) * 0.9 + out1 * Math.sin(2.5 * s); // out of the lock and back towards it: a hair bends over, one that ends pointing away looks like a bristle
       pts.push([0, 1, 2].map((k) => c[k] + u[k] * r[k] * skin + up[k] * stand));
     }
-    if (pts.some((p) => p[1] < NAPE_END + 0.02 || (p[2] > 0.06 && p[1] < 1.745) || (Math.abs(p[0]) > 0.055 && p[1] < 1.71))) continue; // not down the neck, over the face or across the ears
+    if (pts.some((p) => p[1] < (cfg.low ?? NAPE_END + 0.02) || (p[2] > 0.06 && p[1] < 1.745) || (Math.abs(p[0]) > 0.055 && p[1] < 1.71))) continue; // not down the neck, over the face or across the ears
     const first = out.pos.length / 3, id = rand(), g0 = (0.95 + 0.3 * rand()) * (1 + 0.25 * (cfg.vary ?? 0));
     singleHair(style, pts, first, id, g0, 0.00032, out);
     made++;
