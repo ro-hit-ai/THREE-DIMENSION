@@ -39,7 +39,7 @@ import { tintHex, validGains } from './colourCast.js';
 import { buildHair, buildScalp, curveOf, hairHigher, hairTint, capGrow, scalpDarkness, fuzzOf, fuzzOnly, hangsOf, setPhotoStyle, PROCEDURAL_STYLES } from './hairStyles.js';
 import { withHead } from './hairHang.js';
 import { FEMALE_FACE, movedNormals, planFemaleBody } from './female.js';
-import { CURLS, buildCurls } from './curls.js';
+import { CURLS, LOCKS, buildCurls } from './curls.js';
 import { HER_HAIR, buildHerHair } from './herHair.js';
 import { BEARD_GLSL, HAIR_BLEND, buildFuzz } from './hairFuzz.js';
 import { HAIR_LIGHT, SILK_LIGHT, darkHairShine, RELIEF_GLSL, SKIN_DETAIL_GLSL, SKIN_LIGHT_GLSL, SKIN_OIL_GLSL, reliefFragment, skinScatter } from './surface.js';
@@ -810,7 +810,7 @@ export function buildMaleRig({ model, textures, faceModel = null }, { renderer =
   function procedural(style) {
     const key = keyOf(style);
     if (made[key]) return made[key];
-    const coiled = style in CURLS, combed = !coiled && style in HER_HAIR, h = combed ? buildHerHair(style, { figure }) : coiled ? buildCurls(style) : buildHair(style, { figure }), cap = buildScalp(capGrow(style), hairHigher(style), style);
+    const locks = style in LOCKS && figure === 'male', coiled = locks || style in CURLS, combed = !coiled && style in HER_HAIR, h = combed ? buildHerHair(style, { figure }) : coiled ? buildCurls(style) : buildHair(style, { figure }), cap = buildScalp(capGrow(style), hairHigher(style), style);
     if (combed && !hangsOf(style)) h.head = null; // it ends above the shoulders: it goes with the head alone
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(h.positions, 3));
@@ -843,7 +843,7 @@ export function buildMaleRig({ model, textures, faceModel = null }, { renderer =
       strandMesh.name = `hair-${style}-long`;
       body.parent.add(strandMesh);
     } else strandMesh = new THREE.Mesh(g, strands);
-    for (const mesh of [capMesh, strandMesh]) { mesh.castShadow = !(mesh === strandMesh && style in CURLS); mesh.frustumCulled = false; } // coils are finer than the shadow map: their shadow is specks on the forehead
+    for (const mesh of [capMesh, strandMesh]) { mesh.castShadow = !(mesh === strandMesh && coiled); mesh.frustumCulled = false; } // coils are finer than the shadow map: their shadow is specks on the forehead
     group.add(capMesh);
     if (!strandMesh.isSkinnedMesh) group.add(strandMesh);
     bone.add(group);
@@ -1011,7 +1011,7 @@ export function buildMaleRig({ model, textures, faceModel = null }, { renderer =
       m.style = style;
       showMade(m, true);
       layHair(m);
-      if (m.fuzz) { m.fuzz.visible = true; m.fuzz.material.color.copy(target).multiplyScalar(style === 'photo' ? 2 * hairTint(style) : CURLS[style]?.tip ? 0.7 : 1.4); }
+      if (m.fuzz) { m.fuzz.visible = true; m.fuzz.material.color.copy(target).multiplyScalar(style === 'photo' ? 2 * hairTint(style) : LOCKS[style] ? 0.7 : 1.4); }
       m.strands.color.copy(target).multiplyScalar(hairTint(style));
       m.scalp.color.copy(target).multiplyScalar(scalpDarkness(style) * hairTint(style));
       m.group.matrix.copy(toBone).multiply(new THREE.Matrix4().makeScale(widthScale, 1, 1));

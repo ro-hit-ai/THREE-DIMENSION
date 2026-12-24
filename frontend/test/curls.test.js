@@ -1,8 +1,9 @@
 // Coils (curls.js): shape, size and limits. No graphics chip needed.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CURLS, buildCurls } from '../src/avatar/curls.js';
+import { CURLS, LOCKS, buildCurls } from '../src/avatar/curls.js';
 
+const ALL = { ...CURLS, ...LOCKS };
 const sound = (h) => {
   const n = h.positions.length / 3;
   for (const [k, size] of [['positions', 3], ['normals', 3], ['along', 3], ['card', 3], ['shade', 1], ['silver', 1], ['hairs', 1]]) { assert.equal(h[k].length, n * size, k); assert.ok(h[k].every(Number.isFinite), k); }
@@ -10,16 +11,16 @@ const sound = (h) => {
 };
 
 test('curls: the same every time, whole arrays, and light enough for a square full of people', () => {
-  for (const style of Object.keys(CURLS)) {
+  for (const style of Object.keys(ALL)) {
     const h = buildCurls(style);
     sound(h); assert.deepEqual(h.positions, buildCurls(style).positions);
-    assert.ok(h.strands >= 0.95 * CURLS[style].curls * CURLS[style].each, `${style}: ${h.strands} strands`);
+    assert.ok(h.strands >= 0.95 * ALL[style].curls * ALL[style].each, `${style}: ${h.strands} strands`);
     assert.ok(h.indices.length / 3 < 360000, `${style}: ${h.indices.length / 3} triangles`);
   }
 });
 
 test('curls: none hangs before the eyes', () => {
-  for (const style of Object.keys(CURLS)) {
+  for (const style of Object.keys(ALL)) {
     const p = buildCurls(style).positions;
     for (let i = 0; i < p.length; i += 3) assert.ok(!(p[i + 2] > 0.06 && p[i + 1] < 1.72 && Math.abs(p[i]) < 0.055), `${style}: ${[...p.slice(i, i + 3)].map((v) => v.toFixed(3))}`);
   }
@@ -33,7 +34,7 @@ test('curls: an afro is as deep as it is wide, and curly hair hangs lower than i
 });
 
 test('his loose waves: clear of the eyes, off the shoulders, close to the head, and the bob longer than medium wavy', () => {
-  const ends = (style) => { const h = buildCurls(style), p = h.positions, n = CURLS[style].segments + 1, out = []; for (let s = 0; s < h.strands; s++) out.push(p[6 * (s * n + n - 1) + 1]); return out.sort((a, b) => a - b); };
+  const ends = (style) => { const h = buildCurls(style), p = h.positions, n = ALL[style].segments + 1, out = []; for (let s = 0; s < h.strands; s++) out.push(p[6 * (s * n + n - 1) + 1]); return out.sort((a, b) => a - b); };
   for (const style of ['wavy', 'bob']) {
     const p = buildCurls(style).positions, tips = ends(style);
     assert.ok(tips[0] > 1.535 && tips.at(-1) < 1.8, `${style}: ${tips[0]}..${tips.at(-1)}`);

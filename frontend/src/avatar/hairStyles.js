@@ -42,6 +42,8 @@ export function skinAlong(d) {
 }
 /** The fuzz of a style (hairFuzz.js), or null. Lengths in metres. */
 export const fuzzOf = (style) => (STYLES[style]?.fuzz ? { higher: 0, width: 1, ...STYLES[style].fuzz } : null);
+/** Lines of the tail or the knot of tied hair. */
+export const extraOf = (style) => STYLES[style]?.extra;
 /** Only fuzz, no strands on top. */
 export const fuzzOnly = (style) => style === 'cropped' || !!STYLES[style]?.only;
 export const skullOf = (style) => STYLES[style]?.skull ?? SKULL;
@@ -118,14 +120,14 @@ const STYLES = {
   },
   spiky: {
     skull: HEAD_TOP, start: 1.0, capGrow: 1.015, width: 0.0048, higher: 0.013, recede: 0.012, sideRise: 0.05, crown: 0.2, free: true, fuzz: { top: 0.006, sides: 0.0035, front: 0, recede: 0.012, sideRise: 0.016, soft: 0.012, comb: [0, 0.4, 0] },
-    strands: 6500, segments: 5, clump: 0.3, length: (t) => 0.03 + 0.03 * t.top, lift: 0.25, gravity: 0, wave: 0, waveLength: 0.05, offset: 1.02,
+    strands: 6500, segments: 5, clump: 0.19, length: (t) => (0.014 + 0.024 * t.top) * (0.7 + 0.45 * t.rand), lift: 0.25, gravity: 0, wave: 0, waveLength: 0.05, offset: 1.02,
     // neighbours lean to the middle of their tuft, so the hair ends in points
-    comb: (t, d) => { const at = (v) => (Math.round(v / 0.3) * 0.3 - v) * 5; return [d[0] + at(d[0]), d[1] + 0.25, d[2] + at(d[2])]; },
+    comb: (t, d) => { const at = (v) => (Math.round(v / 0.19) * 0.19 - v) * 5; return [d[0] + at(d[0]) + 0.25 * Math.sin(9 * Math.round(d[2] / 0.19)), d[1] + 0.25, d[2] + at(d[2]) + 0.25 * Math.sin(7 * Math.round(d[0] / 0.19))]; },
   },
   mohawk: {
     skull: HEAD_TOP, start: 1.0, capGrow: 1.015, width: 0.004, higher: 0.013, free: true, fuzz: { top: 0.0025, sides: 0.0015, front: 0, recede: 0.012, sideRise: 0.016, soft: 0.012, comb: [0, 0.1, -0.4], full: 0.75 },
-    where: (d) => Math.abs(d[0]) < 0.17 && (d[1] > 0.35 || d[2] < 0), strands: 5200, segments: 6, length: (t) => 0.05 + 0.03 * t.top, lift: 0.8, gravity: 0, wave: 0.002, waveLength: 0.05, offset: 1.02,
-    comb: (t, d) => [-1.5 * d[0], d[1] + 0.2, d[2] - 0.2],
+    where: (d) => Math.abs(d[0]) < 0.17 && (d[1] > 0.35 || d[2] < 0), strands: 5200, segments: 6, length: (t) => (0.03 + 0.022 * t.top) * (0.75 + 0.35 * t.rand), lift: 0.8, gravity: 0, wave: 0.002, waveLength: 0.05, offset: 1.02,
+    comb: (t, d) => [-3 * d[0], d[1] + 0.2, d[2] - 0.35],
   },
   bob: {
     skull: HEAD_TOP, start: 1.01, capGrow: 1.02, width: 0.006, aside: true, fuzz: { top: 0.005, sides: 0.006, front: 0, recede: 0, sideRise: 0, soft: 0.006, comb: [0, -0.8, -0.2] },
