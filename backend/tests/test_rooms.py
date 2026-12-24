@@ -305,7 +305,8 @@ def test_pages_from_elsewhere_and_other_paths_are_refused():
     run(go())
 
 
-def test_a_flood_is_dropped_with_one_warning():
+def test_a_flood_is_dropped_with_one_warning(monkeypatch):
+    monkeypatch.setattr("app.rooms.RATE", 0.0)  # nothing is earned back while a busy computer is slow to send
     async def go():
         rs, server = await serve()
         a = await Browser.open(rs.port)

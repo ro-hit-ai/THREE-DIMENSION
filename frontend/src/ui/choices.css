@@ -1,0 +1,41 @@
+/* The insides of Character, Dress up, Moves and Photo on phones, tablets and anything that is touched. Colours and the wide layout: style.css, dressUp.css. */
+
+/* A finger needs 44 px. */
+@media (pointer: coarse), (max-width: 760px), (max-height: 520px) {
+  :is(#spec-panel, #dress-panel, #panel, #upload-panel) :is(button, select, summary, .file-row label, input[type='text']) { min-height: 44px; }
+  :is(#spec-panel, #dress-panel) .jump button { min-width: 44px; }
+  #spec-panel summary { display: flex; align-items: center; gap: 6px; }
+  #spec-panel summary::before { content: '▾' / ''; }
+  #spec-panel details:not([open]) > summary::before { content: '▸' / ''; }
+  #spec-panel input[type='range'] { height: 44px; }
+  :is(#spec-panel, #dress-panel) input[type='color'] { width: 48px; height: 44px; }
+  .spec-row { grid-template-columns: 84px 1fr 48px; min-height: 44px; }
+  :is(.swatches button, .dress-swatch) { flex: none; width: 44px; height: 44px; min-width: 44px; }
+  .dress-small, .dress-emoji { min-width: 44px; }
+  .dress-remove { width: 44px; height: 44px; right: -10px; top: -10px; }
+  .dress-page { padding-top: 6px; }
+}
+
+/* Little height: the choices get it. One row of tabs, one of headings, and long lists run sideways instead of down. */
+@media (max-width: 760px), (max-height: 520px) {
+  :is(#spec-panel, #dress-panel) { gap: 8px; padding: 0 12px 10px; }
+  #spec-panel > .jump { top: 0; margin: 0 -12px; padding: 2px 12px 6px; }
+  .jump { gap: 4px; }
+  .jump button { padding: 4px 10px; }
+  #dress-panel { padding-bottom: 0; }
+  .dress-tab .dress-icon { font-size: 17px; line-height: 1.1; }
+  .dress-tab { padding: 3px 0; gap: 0; }
+  #dress-panel:not([data-section='looks']) > .dress-head { display: none; }
+  .dress-page > .dress-head { flex: none; }
+  .dress-say:empty { display: none; }
+  .dress-page { gap: 6px; padding-bottom: 14px; }
+
+  #spec-panel .picture-choices, .dress-grid { display: grid; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 82px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; margin-right: -12px; padding-right: 28px; scroll-snap-type: x proximity; }
+  #spec-panel .picture-choices[hidden] { display: none; }
+  #spec-panel .picture-choices > *, .dress-grid > * { scroll-snap-align: start; }
+  .dress-grid.dress-looks { grid-auto-columns: 108px; }
+  .dress-grid.dress-cloths { grid-auto-columns: 66px; }
+  :is(.swatches, .dress-swatches) { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: -12px; padding: 4px 28px 4px 4px; }
+  .dress-row .dress-swatches { flex-basis: calc(100% + 12px); }
+  #spec-panel [aria-label='Character type'] img { aspect-ratio: 5 / 4; }
+}

@@ -1,13 +1,14 @@
 // Makes the pictures of the characters, hair styles and beards in public/ui from the avatars themselves (src/ui/pictures.js shows them).
 // Run it again after the avatars or the studio light change:  node tools/make-pictures.mjs http://localhost:5173/ [chrome] [more flags for it]
 // On Linux without a screen Chrome may need --use-angle=gl-egl to have 3D graphics.
-// PICTURES=wear in front makes only the clothes, PICTURES=look only the realistic and the stylized look.
+// PICTURES=wear in front makes only the clothes, PICTURES=look only the realistic and the stylized look, PICTURES=outfits the ready-made looks of Dress up,
+// PICTURES=hair the characters, hair and beards; KIND=male or KIND=female: outfits on that body only, FROM=12 from the 13th on.
 // It drives Google Chrome directly (no packages), with a fresh profile, so nothing of yours is in the pictures.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { WARDROBE } from '../src/avatar/wardrobe.js';
+import { LOOKS, WARDROBE } from '../src/avatar/wardrobe.js';
 
 const [, , url = 'http://localhost:5173/', chrome = 'google-chrome', ...flags] = process.argv;
 const out = new URL('../public/ui/', import.meta.url), profile = fs.mkdtempSync(path.join(os.tmpdir(), 'pictures-'));
@@ -57,6 +58,21 @@ async function clothes() {
     }
   }
 }
+// the ready-made looks, head to knee; after the confetti and the cheer that come with pressing one
+async function outfits() {
+  for (const kind of ['male', 'female'].filter((k) => (process.env.KIND ?? k) === k)) {
+    await run(`document.getElementById('kind-${kind}').click()`);
+    await ready();
+    await run("document.getElementById('dress-panel').hidden && document.getElementById('dress-toggle').click()");
+    for (let i = Number(process.env.FROM ?? 0); i < LOOKS.length; i++) {
+      await run("[...document.querySelectorAll('.dress-tab')].find((b) => b.title === 'Looks').click()");
+      await run(`document.querySelectorAll('.dress-looks button')[${i}].click()`);
+      await sleep(4200);
+      await shoot(`outfit-${kind}-${LOOKS[i].name.toLowerCase().replace(/[^a-z]+/g, '')}`, [165, 30, 270, 360], 150);
+    }
+  }
+}
+if (process.env.PICTURES === 'outfits') { await outfits(); await end(0); }
 // the same face in both looks, for the choice in Character
 async function looks() {
   for (const kind of ['male', 'female']) {
@@ -68,7 +84,7 @@ async function looks() {
 }
 if (process.env.PICTURES === 'look') { await looks(); await end(0); }
 if (process.env.PICTURES === 'wear') { await clothes(); await end(0); }
-for (const kind of ['male', 'female', 'styled']) {
+for (const kind of ['male', 'female']) {
   await run(`document.getElementById('kind-${kind}').click()`);
   await ready();
   await run("(() => { const b = document.getElementById('face-view'); if (b.getAttribute('aria-pressed') !== 'true') b.click(); })()");
@@ -79,6 +95,8 @@ for (const kind of ['male', 'female', 'styled']) {
   await choose('Hair style', first);
   if (kind === 'male') { for (const b of ['none', 'stubble', 'moustache', 'beard']) { await choose('Facial hair', b); await sleep(600); await shoot(`beard-${b}`, [150, 190, 300, 300], 132); } await choose('Facial hair', 'none'); }
 }
+if (process.env.PICTURES === 'hair') await end(0);
 await clothes();
 await looks();
+await outfits();
 end(0);
