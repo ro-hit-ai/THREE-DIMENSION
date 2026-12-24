@@ -8,10 +8,11 @@ import { initPetPanel } from './panel.js';
 const TAP = 450, STILL = 7; // ms and px: longer or further is turning the view
 
 /**
- * @param where () -> 'stage': beside our avatar; 'world': the square moves it; null: not there (two talk, slides, a walk together)
+ * @param where () -> 'stage': beside our avatar; 'world': the square moves it; 'room': rooms/remote.js does, we are with others; null: not there (two talk, slides)
+ * @param room { act (name, whose), on (ray) -> { id, far } | null }: telling the others, and whose pet of theirs is touched
  * @param speaking () -> our avatar talks; toWorld () goes to the square
  */
-export function initPets({ stage, root, getAvatar, where, speaking = () => false, toWorld = () => {}, reducedMotion = () => false, storage = window.localStorage }) {
+export function initPets({ stage, root, getAvatar, where, speaking = () => false, room = null, toWorld = () => {}, reducedMotion = () => false, storage = window.localStorage }) {
   const kept = keptPets(storage), canvas = stage.renderer.domElement, owner = { x: 0, z: 0, yaw: 0, speed: 0 };
   let own = null, gesture = null, tell = null, down = null;
   const now = () => (kept.on ? kept.pets[kept.now] : null);
@@ -29,7 +30,7 @@ export function initPets({ stage, root, getAvatar, where, speaking = () => false
     keepPets(storage, kept); make(); if (patch.animal) own.rig.do('happy');
   }
   /** Tells it something; on the square the others are told as well. */
-  function act(name) { if (own && where()) (where() === 'world' && tell ? tell : show)(name); }
+  function act(name) { const at = where(); if (own && at) (at === 'world' && tell ? tell : at === 'room' ? (n) => room.act(n, 'me') : show)(name); }
   function show(name) {
     if (!own) return;
     own.act(name, { own: true });
@@ -40,8 +41,9 @@ export function initPets({ stage, root, getAvatar, where, speaking = () => false
   canvas.addEventListener('pointerdown', (e) => { down = e.isPrimary && !e.button ? [e.clientX, e.clientY, performance.now()] : null; });
   canvas.addEventListener('pointerup', (e) => {
     const d = down; down = null;
-    if (!d || where() !== 'stage' || Math.hypot(e.clientX - d[0], e.clientY - d[1]) > STILL || performance.now() - d[2] > TAP) return;
-    if (own?.object3d.parent && own.touched(rayAt(e)) !== null) { e.preventDefault(); act(LOVE); } // others see that it was meant for the pet
+    if (!d || !['stage', 'room'].includes(where()) || Math.hypot(e.clientX - d[0], e.clientY - d[1]) > STILL || performance.now() - d[2] > TAP) return;
+    const ray = rayAt(e), mine = own?.object3d.parent ? own.touched(ray) : null, other = where() === 'room' ? room.on(ray) : null;
+    if (other && (mine === null || other.far < mine)) { e.preventDefault(); room.act(LOVE, other.id); } else if (mine !== null) { e.preventDefault(); act(LOVE); } // others see that it was meant for the pet
   });
   function rayAt(e) { const r = canvas.getBoundingClientRect(), ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), stage.camera); return ray.ray; }
 

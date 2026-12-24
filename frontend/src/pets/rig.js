@@ -117,7 +117,7 @@ export function createPet(pet) {
 
   const api = {
     object3d: root, animal, bones,
-    get pet() { return pet; }, get trick() { return trick?.name ?? null; }, get sitting() { return k.sit > 0.5; },
+    get pet() { return pet; }, get trick() { return trick?.name ?? null; }, /** The eyes are open, not in a blink. */ get awake() { return eyes.scale.y > 0.5; }, get sitting() { return k.sit > 0.5; },
     /** Other colours, collar or name; another animal is another pet. */
     apply(next) { pet = next; coat.userData.paint(pet); collar.color.set(pet.collar); },
     /** Resolves when it is done, or something else came. */

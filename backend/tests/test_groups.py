@@ -90,7 +90,7 @@ def test_only_who_runs_it_mutes_and_a_muted_one_is_heard_by_nobody(w):
     assert w.raw("r_p2", type="group-mute", id="r_p3", on=True) == [] and w.raw("r_p2", type="group-mute", id="r_p1", on=True) == []
     w.raw("r_p1", type="group-mute", id="r_p2", on=True)
     assert w.last("r_p3", "group")["muted"] == ["r_p2"] == w.last("r_p2", "group")["muted"]
-    for kind in ("chat", "speech", "date"):
+    for kind in ("chat", "speech", "date", "pet"):
         assert w.reach("r_p2", k="e", type=kind) == set()
     assert w.reach("r_p2", k="f") == {"r_p1", "r_p3"}, "still seen"
     w.drop("r_p2"); w.go_in("p2")
