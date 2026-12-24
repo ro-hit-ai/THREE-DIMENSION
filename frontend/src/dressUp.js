@@ -5,7 +5,7 @@ import { FIGURES, MALE_HAIR_STYLES } from './avatar/spec.js';
 import { DEFAULT_LOOK, LOOKS, PRINT_LENGTH, WARDROBE, normalizeLook, surpriseLook } from './avatar/wardrobe.js';
 
 const KEY = 'avatar-studio-look', SAVED = 'avatar-studio-looks', MOST_SAVED = 12;
-const HAIR_ICONS = { photo: '📷', short: '👦', wavy: '🌊', quiff: '💈', swept: '💨', cropped: '✂️', bald: '🥚', afro: '🌳', curly: '🍝', spiky: '🦔', mohawk: '🐓', bob: '💁', long: '👩', longwavy: '👸', ponytail: '🐴', topknot: '🍡' };
+const HAIR_ICONS = { photo: '📷', short: '👦', wavy: '🌊', quiff: '💈', swept: '💨', cropped: '✂️', bald: '🥚', afro: '🌳', curly: '🍝', spiky: '🦔', mohawk: '🐓', bob: '💁', long: '👩', longwavy: '👸', ponytail: '🐴', topknot: '🍡', sidepart: '👔', curlytop: '🌀' };
 export const HAIR_COLOURS = ['#17110e', '#2b1f1a', '#5a3825', '#a0522d', '#c99a5b', '#e8d3a0', '#b9bcc2', '#d6303a', '#ff4fa3', '#8b3ff2', '#2f7de0', '#18b59b', '#4cc46a'];
 
 /** Colours for clothes, one press each; any other from the colour box beside them. */
