@@ -75,6 +75,6 @@ document.addEventListener('keydown', (e) => {
 });
 for (const b of document.querySelectorAll('.nav-btn')) b.title ||= b.textContent.trim(); // on a low screen the menu is only pictures
 
-initWelcome({ show, opener: $('welcome-open'), first: false }); // the three steps, behind "?"
+initWelcome({ opener: $('welcome-open'), begin: home.open, first: !FRIENDS, friends: FRIENDS });
 if (FRIENDS) show('dating-panel'); // what friends came for
 else home.open();

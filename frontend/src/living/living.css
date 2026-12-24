@@ -84,6 +84,5 @@ body:has(#living-fan.rows.low:not([hidden])) #view-tools { visibility: hidden; }
   .ask-try { flex-wrap: nowrap; justify-content: flex-start; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
   .ask-try button { flex: none; }
   body[data-panel] #living-ask { display: none; } /* half a stage is left: it would lie on the legs */
-  body:has(#welcome:not([hidden])) #living-ask { visibility: hidden; }
 }
 @media (max-height: 520px) and (min-width: 561px) { #living #living-hint { display: none; } } /* a phone on its side: no room for it */
