@@ -53,6 +53,7 @@
       <button id="face-view" type="button" aria-pressed="false">Face view</button>
       <button id="autorotate" type="button" aria-pressed="false">Auto-rotate: off</button>
       <button id="reset-view" type="button">Reset view</button>
+      <button id="drawing-toggle" type="button" aria-pressed="false">Stylized look</button>
     </div>
 
     <!-- One drawer for every panel; the chat and Live room panels are put in by src/ui/shell.js -->
@@ -83,6 +84,11 @@
         <button id="kind-styled" type="button" aria-pressed="false"><img src="/ui/kind-styled.webp" alt="" />Stylised</button>
         <button id="kind-mannequin" type="button" aria-pressed="false"><img src="/ui/kind-mannequin.webp" alt="" />Mannequin</button>
       </div>
+      <div class="row" id="drawing" role="group" aria-label="How the avatar is drawn">
+        <button id="drawing-realistic" type="button" aria-pressed="true">Realistic look</button>
+        <button id="drawing-stylized" type="button" aria-pressed="false">Stylized look</button>
+      </div>
+      <p id="drawing-hint" class="hint help">Stylized draws the same avatar as a warm cartoon. The face keeps its shape. Everyone you see is drawn this way, and so are recordings and share cards.</p>
       <button id="photo-face" type="button" aria-pressed="false" disabled>Photo face: off</button>
       <label id="photo-match-row" class="spec-row" hidden>
         <span>Match patch to skin</span><input id="photo-match" type="range" min="0" max="1" step="0.05" value="0.9" /><output id="photo-match-out">0.90</output>

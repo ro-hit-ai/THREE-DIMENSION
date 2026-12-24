@@ -21,7 +21,7 @@ if (control('Hair style')) pictureChoices(control('Hair style'), (v) => hairPict
 if (control('Facial hair')) pictureChoices(control('Facial hair'), (v) => `/ui/beard-${v}.webp`);
 if (control('Skin')) swatches(control('Skin'), [['#f6dcc8', 'Porcelain'], ['#eec4a2', 'Light'], ['#dba981', 'Warm beige'], ['#c68e62', 'Tan'], ['#a66e45', 'Caramel'], ['#85532f', 'Brown'], ['#643c22', 'Deep brown'], ['#452a1b', 'Dark']]);
 if (control('Hair')) swatches(control('Hair'), [['#17120f', 'Black'], ['#3b2417', 'Dark brown'], ['#6b4226', 'Brown'], ['#9a7550', 'Light brown'], ['#d6b370', 'Blond'], ['#a8431f', 'Red'], ['#9c9c9c', 'Grey'], ['#ececec', 'White']]);
-for (const [id, name] of [['face-view', 'Face view, or the full body'], ['autorotate', 'Turn slowly by itself'], ['reset-view', 'Reset the view']]) $(id).title = name;
+for (const [id, name] of [['face-view', 'Face view, or the full body'], ['autorotate', 'Turn slowly by itself'], ['reset-view', 'Reset the view'], ['drawing-toggle', 'Stylized look, or realistic']]) $(id).title = name;
 
 // ---- the drawer: one panel at a time ----
 const talk = new Set(['speech-panel', 'chat-panel', 'talk-panel', 'rooms-panel']);
