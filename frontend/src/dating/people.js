@@ -139,7 +139,7 @@ export function createPeople({ box, me, options, dates, say, view, shown, go, on
   function line(m, c) {
     const code = Date.now() - new Date(m.at) < INVITED_FOR ? invitedTo(m.text) : null;
     return el('li', { className: m.mine ? 'mine' : 'theirs' }, el('span', { textContent: m.text }),
-      code && !m.mine && dates ? button('Go on the date', () => dates.join(c, code), 'primary dating-go') : null, el('small', { textContent: timeText(m.at) }));
+      code && dates ? button(m.mine ? 'Go back to the date' : 'Go on the date', () => dates.join(c, code), 'primary dating-go') : null, el('small', { textContent: timeText(m.at) }));
   }
   function add(list) {
     if (!chat?.list) return;
@@ -147,8 +147,7 @@ export function createPeople({ box, me, options, dates, say, view, shown, go, on
     if (!fresh.length) return;
     chat.last = fresh.at(-1).id;
     chat.list.append(...fresh.map((m) => line(m, chat.who)));
-    if (fresh.some((m) => invitedTo(m.text))) for (const b of [...chat.list.querySelectorAll('.dating-go')].slice(0, -1)) b.remove(); // an older invitation leads to an empty room
-    if (fresh.some((m) => m.mine && invitedTo(m.text))) for (const b of chat.list.querySelectorAll('.dating-go')) b.remove(); // we invited them after that chat.ideas.hidden = true;
+    if (fresh.some((m) => invitedTo(m.text))) for (const b of [...chat.list.querySelectorAll('.dating-go')].slice(0, -1)) b.remove(); // an older invitation leads to an empty room chat.ideas.hidden = true;
     chat.list.scrollTop = chat.list.scrollHeight;
   }
   function drawChat() {

@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { STEPS, ageOn, checkDraft, countAnswered, emptyDraft, forgetMe, fromProfile, loadMe, saveMe, setAnswer, stepOf, toBody, toggle } from '../src/dating/profile.js';
+import { STEPS, ageOn, checkDraft, countAnswered, dropDraft, emptyDraft, forgetMe, fromProfile, keepDraft, keptDraft, loadMe, saveMe, setAnswer, stepOf, toBody, toggle } from '../src/dating/profile.js';
 
 const q = (id, ...answers) => ({ id, text: `${id}?`, answers: answers.map((a) => ({ id: a, label: a })) });
 const QUESTIONS = Array.from({ length: 22 }, (_, i) => q(`q${i}`, 'a', 'b', 'c'));
@@ -132,4 +132,14 @@ test('the page has the menu button, the panel is put in the drawer, and nothing 
   assert.match(at('src/ui/shell.js'), /\['dating-panel', 'nav-dating'\]/);
   const panel = at('src/dating/panel.js').toLowerCase();
   for (const w of ['attractive', 'beauty', 'height', 'weight', 'body type']) assert.ok(!panel.includes(w), w);
+});
+
+test('an unfinished sign-up is kept for a reload, and nothing broken comes back', () => {
+  const s = memory();
+  assert.equal(keptDraft(s), null);
+  const d = filled(); d.age_min = ''; keepDraft(s, d, 3);
+  assert.deepEqual(keptDraft(s), { draft: d, step: 3 });
+  dropDraft(s); assert.equal(keptDraft(s), null);
+  for (const bad of ['x', '{}', '{"draft":{"languages":"en"}}', JSON.stringify({ draft: { ...filled(), answers: [] } })]) { s.setItem('datingDraft', bad); assert.equal(keptDraft(s), null, bad); }
+  s.setItem('datingDraft', JSON.stringify({ draft: filled(), step: 99 })); assert.equal(keptDraft(s).step, 0);
 });

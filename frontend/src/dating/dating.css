@@ -104,3 +104,4 @@ body:has(#dating-panel.on-date) #living-hint { display: none; }
 .dating-photo-ask { display: flex; flex-direction: column; gap: 10px; }
 @keyframes dating-appear { from { opacity: 0; filter: blur(16px); } }
 @media (prefers-reduced-motion: reduce) { .dating-photos img { animation: none; } }
+#dating-form.waiting > :is(#dating-steps, .dating-nav) { display: none; }

@@ -6,7 +6,7 @@ import { deleteProfile, getDatingOptions, getProfile, meetAgain, saveProfile, si
 import { createDateView } from './dateView.js';
 import { createPeople } from './people.js';
 import { invitation } from './talk.js';
-import { STEPS, checkDraft, countAnswered, emptyDraft, forgetMe, fromProfile, loadMe, saveMe, setAnswer, stepOf, toBody, toggle } from './profile.js';
+import { STEPS, checkDraft, countAnswered, dropDraft, emptyDraft, forgetMe, fromProfile, keepDraft, keptDraft, loadMe, saveMe, setAnswer, stepOf, toBody, toggle } from './profile.js';
 
 function el(tag, props = {}, ...kids) {
   const e = Object.assign(document.createElement(tag), props);
@@ -64,7 +64,7 @@ function answerBlock(q, entries, options, onChange = () => {}) {
  * @param rooms rooms/panel.js, say (words), stage and body: for a date with a match (dateView.js)
  * @param currentAvatarId () -> id of the avatar built from a photo that is on the stage now, or null
  */
-export function initDating({ currentAvatarId = () => null, rooms = null, say: speak = () => {}, stage = null, body: avatarBody = null, storage = window.localStorage } = {}) {
+export function initDating({ currentAvatarId = () => null, rooms = null, say: speak = () => {}, stage = null, body: avatarBody = null, storage = window.localStorage, session = window.sessionStorage } = {}) {
   const status = el('p', { id: 'dating-status', className: 'hint' });
   status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
   const stepsNav = el('ol', { id: 'dating-steps' });
@@ -120,19 +120,27 @@ export function initDating({ currentAvatarId = () => null, rooms = null, say: sp
   }
 
   async function start() {
-    say('Loading…');
+    say('Loading…'); body.replaceChildren(); form.classList.add('waiting');
     const o = await getDatingOptions();
-    if (!o.ok) { say(o.body?.error?.message ?? 'The backend did not give the profile questions. Start it again (it has them since this version).', 'error'); return; }
+    if (!o.ok) { away(o.body?.error?.message ?? 'The backend did not give the profile questions. Start it again (it has them since this version).'); return; }
     options = o.body;
     if (me) {
       const r = await getProfile(me.id, me.key);
       if (r.ok) { draft = fromProfile(r.body); say(''); }
       else if (r.status === 403 || r.status === 404) { forgetMe(storage); me = null; say('Your saved profile is no longer on this computer, so you can sign up again.'); }
-      else { say(r.body?.error?.message ?? 'Your profile could not be loaded.', 'error'); return; }
+      else { options = null; away(r.body?.error?.message ?? 'Your profile could not be loaded.'); return; }
     } else say('');
+    form.classList.remove('waiting');
+    const kept = !me && keptDraft(session);
+    if (kept) { ({ draft, step } = kept); q = Math.max(0, options.questions.findIndex((x) => !draft.answers[x.id]?.answer)); say('Welcome back. What you filled in is still here.'); }
     draw();
     people.show();
   }
+
+  /** Nothing can be shown yet: says why, and the way on. */
+  function away(why) { say(why, 'error'); const again = el('button', { type: 'button', className: 'primary', textContent: 'Try again' }); again.addEventListener('click', start); body.replaceChildren(again); }
+  const keep = () => { if (options && !me) keepDraft(session, draft, step); };
+  for (const type of ['input', 'change', 'click']) form.addEventListener(type, () => setTimeout(keep));
 
   function goto(i) { step = Math.max(0, Math.min(STEPS.length - 1, i)); confirmDelete = false; draw(); body.scrollIntoView?.({ block: 'nearest' }); }
 
@@ -287,7 +295,7 @@ export function initDating({ currentAvatarId = () => null, rooms = null, say: sp
     saving = false;
     if (r.ok) {
       const made = !me, profile = made ? r.body.profile : r.body;
-      if (made) { me = { id: profile.id, key: r.body.key }; saveMe(storage, me); }
+      if (made) { me = { id: profile.id, key: r.body.key }; saveMe(storage, me); dropDraft(session); }
       draft = fromProfile(profile); problems = {};
       if (made) { tab = 'people'; step = 0; }
       people.refresh();
@@ -307,7 +315,7 @@ export function initDating({ currentAvatarId = () => null, rooms = null, say: sp
     if (!confirmDelete) { confirmDelete = true; draw(); return; }
     const r = await deleteProfile(me.id, me.key);
     if (r.ok || r.status === 404) {
-      forgetMe(storage); me = null; people.clear(); tab = 'people'; draft = emptyDraft(); step = 0; q = 0; problems = {}; confirmDelete = false;
+      forgetMe(storage); me = null; people.clear(); tab = 'people'; draft = emptyDraft(); dropDraft(session); step = 0; q = 0; problems = {}; confirmDelete = false;
       say('Your profile is deleted from this computer.', 'good');
     } else say(r.body?.error?.message ?? 'The profile could not be deleted.', 'error');
     draw();
