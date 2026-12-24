@@ -69,6 +69,11 @@ export function faceModelForHer(model, map) {
   return { ...model, head: map.count, headId, headMirror: map.mirror };
 }
 
+// Dark tied-back hair in the stylized look: a soft light on the crown and a band across the tail, both in streaks along the strands. The hair runs to the
+// tie at the back of the head, so there a streak is a direction seen from the tie; the tail hangs down from it, darker towards its tip. Places in the man's measures.
+const TAIL = 'smoothstep(-0.115, -0.135, vHeadP.z)', ON_HAIR = '(isEye ? 0.0 : 1.0 - bare)';
+const TIED_SHINE = darkHairShine({ how: 'round', share: `${ON_HAIR} * (1.0 - ${TAIL})`, vary: '(0.45 + 1.1 * smoothstep(0.3, 0.75, reliefNoise(vec2(atan(vHeadP.x, vHeadP.y - 1.77) * 14.0, vHeadP.z * 9.0))))', most: 0.075 })
+  + darkHairShine({ how: 'along', way: 'mat3(vEyeX, vEyeY, vEyeZ) * vec3(0.0, -1.0, -0.15)', share: `${ON_HAIR} * ${TAIL}`, vary: '(0.35 + 1.3 * smoothstep(0.3, 0.75, reliefNoise(vec2(vHeadP.x * 260.0, vHeadP.y * 7.0)))) * mix(0.15, 1.0, smoothstep(1.55, 1.67, vHeadP.y))', most: 0.17 });
 const HAIR_AT = 'texture2D(skinMask, vMapUv).b';
 /** @param hairGain uniform: what her painted hair is multiplied by @param shipped her skin colour in the picture @returns null without a renderer (tests): the shape still follows the photo */
 export function createFemaleFace({ head, hair, model, textures, renderer, faceModel = null, faceMap = null, shipped, hairGain, roughness }) {
@@ -99,7 +104,7 @@ export function createFemaleFace({ head, hair, model, textures, renderer, faceMo
     head.material = new THREE.MeshStandardMaterial({ name: 'head', map: painter.texture, roughness });
     const f = (v) => v.toFixed(5);
     addEyes(head.material, painter, Object.assign(eyes, { skinMask: { value: textures.mask } }), {
-      headAt: `vec3(position.x, position.y - ${f(FRAME.y)}, position.z - ${f(FRAME.z)}) * ${f(K)} + vec3(0.0, ${f(EYE_Y)}, ${f(FRAME.zMale)})`, hair: HAIR_AT, uniforms: 'uniform sampler2D skinMask;', calm: darkHairShine({ how: 'round', share: 'isEye ? 0.0 : 1.0 - bare', most: 0.04 }),
+      headAt: `vec3(position.x, position.y - ${f(FRAME.y)}, position.z - ${f(FRAME.z)}) * ${f(K)} + vec3(0.0, ${f(EYE_Y)}, ${f(FRAME.zMale)})`, hair: HAIR_AT, uniforms: 'uniform sampler2D skinMask;', calm: TIED_SHINE,
     });
     head.material.customProgramCacheKey = () => 'female-head-photo';
   }

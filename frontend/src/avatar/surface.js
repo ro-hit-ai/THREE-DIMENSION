@@ -92,7 +92,7 @@ export const darkHairShine = ({ how, way = '', share = '1.0', vary = '1.0', most
     float shineLit = smoothstep(-0.1, 0.5, dot(normal, shineL)) * (i == 0 ? 1.0 : 0.35);
     ${how === 'along' ? `float shineD = dot(normalize(normalize(${way}) + normal * 0.1), shineH); shine = max(shine, shineLit * smoothstep(0.35, 0.85, pow(max(0.0, 1.0 - shineD * shineD), 5.0)));` : 'shine = max(shine, shineLit * smoothstep(0.76, 1.0, dot(normal, shineH)));'}
   }
-  diffuseColor.rgb += (diffuseColor.rgb + 0.02) / (shineGrey + 0.02) * ${most.toFixed(3)} * shine * (1.0 - smoothstep(0.02, 0.10, shineGrey)) * (${share}) * (${vary});
+  diffuseColor.rgb += (diffuseColor.rgb + 0.02) / (shineGrey + 0.02) * ${most.toFixed(3)} * shine * (1.0 - smoothstep(0.02, 0.06, shineGrey)) * (${share}) * (${vary});
 }
 #endif
 `;
