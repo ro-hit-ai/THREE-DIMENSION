@@ -2,6 +2,7 @@
 // the server's (backend/app/groups.py): it says who runs the hangout and who is muted, and the pages do as it says.
 import { GROUP_PLACES, GROUP_SIZES } from './lobby.js';
 import { createPetPlay } from '../pets/play.js';
+import { createDrawView } from '../games/drawView.js';
 import { STICKERS, createTogether } from './together.js';
 import { playable, recordNote } from './voiceNote.js';
 
@@ -50,7 +51,7 @@ export function createGroupList({ lobby, options, onOpen }) {
  * In a group hangout. float (avatar, emoji); leave (why) -> back to the square; blocked (msg) keeps whom we blocked;
  * report (name, whom, lines, block) opens the form
  */
-export function createGroupRoom({ rooms, say, getAvatar, float, leave, blocked, report, pets = null, face = null }) {
+export function createGroupRoom({ rooms, say, getAvatar, float, leave, blocked, report, stage, pets = null, face = null }) {
   let on = null, own = [], open = null, note = null, starting = false, sure = null, playing = null, was = '';
   const others = new Map(); // id -> what comes from them: stickers and voice messages
   const now = () => performance.now() / 1000;
@@ -74,10 +75,13 @@ export function createGroupRoom({ rooms, say, getAvatar, float, leave, blocked, 
   const mic = button('', () => rooms.mic());
   const words = el('input', { type: 'text', maxLength: 300, placeholder: 'Write to everyone', autocomplete: 'off' }); words.setAttribute('aria-label', 'Your message');
   const take = () => { const t = words.value.trim(); words.value = ''; return t; };
-  const aloud = button('Say it', () => { const t = take(); if (t) { say(t); add({ who: 'me', id: 'me', text: t }); } }); aloud.title = 'Your avatar says it out loud';
-  const form = el('form', { className: 'world-row' }, words, el('button', { type: 'submit', className: 'primary', textContent: 'Send' }), aloud); form.addEventListener('submit', (e) => { e.preventDefault(); const t = take(); if (t) rooms.chat(t); });
+  const aloud = button('Say it', () => { const t = take(); if (t) { say(t); add({ who: 'me', id: 'me', text: t }); } }); aloud.title = 'Your avatar says it out loud'; const send = el('button', { type: 'submit', className: 'primary', textContent: 'Send' });
+  const form = el('form', { className: 'world-row' }, words, send, aloud); form.addEventListener('submit', (e) => { e.preventDefault(); const t = take(); if (t && !draws.guess(t)) rooms.chat(t); });
+  // draw and guess (games/drawView.js): its part of the panel, and what lies over the picture
+  const draws = createDrawView({ stage, rooms, getAvatar, name: (id) => name(id), line: (l) => add(l), onChange: () => draw(), cover: () => { const [r, b] = lies(); return { right: r, bottom: b }; } });
+  const playBtn = button('🎮 Draw and guess', () => draws.start(), 'game-start');
   const play = createPetPlay(() => pets), tools = el('div', { className: 'world-row' }, stickerBtn, voiceBtn, mic, play.button, ...(face ? [face.button()] : []));
-  const box = el('aside', { className: 'world-group world-rig', hidden: true }, el('div', { className: 'world-head' }, title, button('Leave', () => leave())), many, who, log, muted, trouble, stickers, play.row, tools, form);
+  const box = el('aside', { className: 'world-group world-rig', hidden: true }, el('div', { className: 'world-head' }, title, button('Leave', () => leave())), many, draws.box, playBtn, who, log, muted, trouble, stickers, play.row, tools, form);
   box.setAttribute('aria-label', 'Group hangout');
 
   function from(id) {
@@ -116,6 +120,8 @@ export function createGroupRoom({ rooms, say, getAvatar, float, leave, blocked, 
     for (const b of [words, ...form.querySelectorAll('button'), stickerBtn, mic]) b.disabled = !here || hushed;
     mic.textContent = rooms.micOn ? '🎤 On' : '🎤 Talk'; mic.setAttribute('aria-pressed', String(!!rooms.micOn)); mic.title = rooms.micOn ? 'Turn your microphone off' : 'Talk with your microphone';
     voiceBtn.textContent = note ? '⏹ Send' : mine.sending ? 'Sending…' : '🎙 Voice'; voiceBtn.disabled = !here || hushed || mine.sending; voiceBtn.classList.toggle('recording', !!note);
+    box.classList.toggle('playing', draws.on); playBtn.hidden = !here || draws.on; playBtn.disabled = !draws.can; playBtn.title = v?.peers.length ? '' : 'It takes two people or more';
+    words.placeholder = draws.guesses ? 'What is it? Write your guess' : 'Write to everyone'; send.textContent = draws.guesses ? 'Guess' : 'Send'; aloud.hidden = draws.on && draws.dg.state.step === 'draw'; // the answer is not said out loud if (here) draws.hello();
     const all = lines(), key = JSON.stringify([here && v.peers, g, open, sure, here && v.peers.map((p) => rooms.hushed(p.id)), all.length, all.at(-1)?.at, all.map((l) => l.sound && !l.sound.audio.paused)]);
     if (key === was) return;
     was = key;
@@ -129,8 +135,9 @@ export function createGroupRoom({ rooms, say, getAvatar, float, leave, blocked, 
   }
   /** The avatars stand where the panel is not. */
   let covers = '';
+  const lies = () => { const phone = box.offsetLeft < 20; return [phone ? 0 : box.offsetWidth + 16, phone ? Math.round(box.offsetHeight / 20) * 20 : 0]; };
   function cover() {
-    const phone = box.offsetLeft < 20, r = phone ? 0 : box.offsetWidth + 16, b = phone ? Math.round(box.offsetHeight / 20) * 20 : 0, key = `${r} ${b}`;
+    const [r, b] = lies(), key = `${r} ${b}`;
     if (key !== covers) { covers = key; rooms.debug.remote.cover(r, b); }
   }
   /** Lights up who is talking. */
@@ -138,13 +145,13 @@ export function createGroupRoom({ rooms, say, getAvatar, float, leave, blocked, 
   function light() { const s = rooms.speaker; if (s === lit) return; lit = s; const ids = [null, ...(rooms.view?.peers ?? []).map((p) => p.id)]; [...people.children].forEach((li, i) => li.classList.toggle('talks', !!s && (i ? ids[i] === s : s === 'me'))); }
   rooms.on({
     view: () => draw(), mic: () => draw(),
-    date(id, data) { if (on) from(id).take(data); },
+    date(id, data) { if (on) { from(id).take(data); draws.take(id, data); } },
     group(what, m) { if (!on) return; if (what === 'blocked') blocked(m); if (what === 'out') leave(OUT[m.why] ?? OUT.over); },
   });
   return {
-    box,
+    box, easel: draws.easel, draws,
     begin(go) { on = { ...go, since: now() }; own = []; others.clear(); open = sure = null; was = ''; trouble.textContent = ''; who.open = !matchMedia('(max-width: 760px)').matches; box.hidden = false; draw(); },
-    end() { note?.stop(false); note = null; own.forEach((l) => l.sound?.free()); own = []; playing = null; others.clear(); on = null; covers = ''; rooms.debug.remote.cover(); stickers.hidden = true; box.hidden = true; },
-    tick(dt) { mine.tick(dt); for (const o of others.values()) o.tick(dt); light(); cover(); },
+    end() { draws.end(); note?.stop(false); note = null; own.forEach((l) => l.sound?.free()); own = []; playing = null; others.clear(); on = null; covers = ''; rooms.debug.remote.cover(); stickers.hidden = true; box.hidden = true; },
+    tick(dt) { mine.tick(dt); if (on) draws.tick(dt); for (const o of others.values()) o.tick(dt); light(); cover(); },
   };
 }
