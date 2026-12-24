@@ -307,6 +307,15 @@ function standFor(v, bare) { return Math.max(0, ((v - bare) * EYE / SEEN - ROOT)
 /** Sets what style 'photo' looks like (figure: whose hair it is, see planPhotoHair). */
 export function setPhotoStyle(m, { figure = 'male' } = {}) { STYLES.photo = planPhotoHair(m, figure); }
 setPhotoStyle(null);
+// The short cuts lie in locks like the hair from a photo (planPhotoHair), from the numbers such a photo would give; fuzz, hairline and sides stay the style's own.
+function lyingCut(style, m, more = {}) {
+  const own = STYLES[style], { curve, tint, ...plan } = planPhotoHair(m);
+  STYLES[style] = { ...plan, higher: own.higher, recede: own.recede, fuzz: { ...own.fuzz, sideRise: Math.min(own.fuzz.sideRise, plan.fuzz.sideRise) }, tint: 0.7, ...more };
+}
+const NATURAL = { line: [1.08, 1.06, 1.0, 0.86], low: -0.35, light: 9, soft: 0.13 };
+lyingCut('short', { ...NATURAL, volume: 1.07, side: 1.13, contrast: 6 }, { strands: 13000, width: 0.0018 });
+lyingCut('swept', { ...NATURAL, line: [1.14, 1.13, 1.1, 1.0], volume: 1.15, side: 1.17, contrast: 6, comb: [-60, -40, -20, 25, 55] }, { strands: 13000, width: 0.0018 });
+lyingCut('quiff', { ...NATURAL, line: [1.12, 1.11, 1.08, 0.98], volume: 1.42, side: 1.15, contrast: 7, comb: [-20, -8, 0, 8, 20] }, { strands: 14000, width: 0.0018 });
 /** The hairline at the front, or null: [left of the photo, right], each with the heights at 0, 1/4, 1/2 and 3/4 eye distance from the middle. */
 export const curveOf = (style) => STYLES[style]?.curve ?? null;
 export const CURVE_GLSL = /* glsl */`
@@ -346,6 +355,7 @@ const NAPE_END = 1.602; // metres: hair ends above the collar
 /** Which way hair lies at a place on the head (a direction in space; the part along the head counts). */
 function flowOf(cfg, t, d) {
   const behind = smooth(-0.05, 0.6, -d[2]), low = (1 - smooth(0.15, 0.45, d[1])) * (1 - smooth(0.1, 0.5, d[2]));
+  if (cfg.toward) return cfg.comb(t, d, 1); // tied: straight to the tie
   if (cfg.long) { // combed back: over the ears towards the back, and down from there
     const side = Math.max(low, 1 - smooth(0.2, 0.5, d[1])) * (1 - behind), w = cfg.comb(t, d, 1), back = [0.1 * d[0], -0.28 - 0.25 * (1 - smooth(-0.1, 0.3, d[2])), -1], down = [-0.12 * d[0], -0.95, -0.12];
     return [0, 1, 2].map((i) => (w[i] * (1 - side) + back[i] * side) * (1 - behind) + down[i] * behind);
@@ -534,13 +544,13 @@ export function buildHair(style, { seed = 7, figure = 'male' } = {}) {
     if (!rooted(style, d, -(locks ? edgeFade(d) : cfg.fade ?? 0) * rand())) continue; // fade: fewer strands just above the hairline, so it is not a hard edge
     if (!cfg.skull && cfg.higher && Math.abs(d[0]) > 0.6 && d[2] > 0.1 && d[1] < 0.5) continue; // no flaps at the temples
     if (cfg.crown && d[1] < cfg.crown + 0.4 * rand()) continue;
-    const lying = locks ? lyingStrand(style, d, rand, locks) : null, pts = lying ? lying.pts : cfg.extra && count >= cfg.strands - cfg.extras ? cfg.extra(rand) : strand(style, d, rand, figure); // the last ones make the tail or the knot
+    const loose = !!cfg.extra && count >= cfg.strands - cfg.extras, lying = locks && !loose ? lyingStrand(style, d, rand, locks) : null, pts = lying ? lying.pts : loose ? cfg.extra(rand) : strand(style, d, rand, figure); // the last ones make the tail or the knot
     const base = (lying ? (0.62 + 0.5 * lying.height ** 2) * (0.85 + 0.25 * rand()) * (1 + 0.3 * (cfg.vary ?? 0) * (2 * rand() - 0.7)) : 0.8 + 0.24 * rand()) * (cfg.streaks && rand() < cfg.streaks ? (locks ? 1.6 : 2.4) - (locks ? 0 : lying?.root ?? 0) : 1), n = pts.length;
     const clump = cfg.clump && !lying ? 1 + (cfg.toward ? 0.35 : 0.95) * (clumpOf(cfg.clump, d)[1] - 0.47) : 1;
     const onHead = (p) => norm([(p[0] - sk.c[0]) / sk.r[0] ** 2, (p[1] - sk.c[1]) / sk.r[1] ** 2, (p[2] - sk.c[2]) / sk.r[2] ** 2]);
     // below the head long hair faces away from the body's middle, not from the skull's (that would face down, along the hair)
     const normalAt = cfg.hang ? (p) => { const k = smooth(1.66, 1.56, p[1]), a = onHead(p), b = norm([p[0], 0.1, p[2] + 0.01]); return norm([0, 1, 2].map((i) => a[i] * (1 - k) + b[i] * k)); } : onHead;
-    const first = pos.length / 3, id = rand(), fine = locks ? 0.35 + 0.65 * smooth(0, 1.3 * edgeFade(d), aboveEdge(style, d)) : 1; // the hair at the edge is finer
+    const first = pos.length / 3, id = rand(), fine = lying ? 0.35 + 0.65 * smooth(0, 1.3 * edgeFade(d), aboveEdge(style, d)) : 1; // the hair at the edge is finer
     for (let i = 0; i < n; i++) {
       const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)];
       const tangent = norm([b[0] - a[0], b[1] - a[1], b[2] - a[2]]);
