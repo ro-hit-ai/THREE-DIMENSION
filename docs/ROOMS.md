@@ -46,15 +46,16 @@ stored there or on the room server.
   microphone on in one device only.
 - **Background sounds** (`frontend/src/sound/microphone.js`, `public/audio/voice-gate.js`): after the browser's own noise and echo filters, the
   microphone goes through ours, on the browser's sound thread. It is 60 ms late, so beginnings of words are kept, and takes about 4 % of one
-  processor core. The AI chat and "Tell me what to change" listen through it too.
+  processor core.
   - *Cleaning*: a steady background (a fan, traffic) is turned down by up to 19 dB in each pitch, also while you speak (log-spectral rule
     of Ephraim and Malah, with the background followed as the quietest of the last one to two seconds).
   - *Gate*: it opens for a sound over the background that lasts longer than a click, and stays open only while it hears a pitch, as voices
-    have (passing cars have none; after such a mistake it is wary for a minute). Once your own voice was heard, a voice more than 14 dB
-    quieter (a television across the room) stays out; if you move away, that limit comes down 1 dB in 4 seconds. Shut, 2 % of the sound is left.
+    have (passing cars have none: the first may get through for a second, then it is wary for a minute and few do). Once your own voice was heard, a voice more than 20 dB
+    quieter stays out (a soft television across the room; not less, because Chrome makes the first words much louder than the later ones, which were cut); if you move away, that limit comes down 1 dB in 4 seconds. Shut, 2 % of the sound is left.
   - *Measured* in Chrome with a made voice, a fan and traffic, over the browser's filter and the earlier gate: not speaking -55 to -100 dB, with
-    typing -51 to -88 dB, between words -48 to -52 dB, the words as loud as before.
-  - *Not solved*: someone close by or a loud television, above all while you speak; before your first words any voice opens it; whispering is
+    typing -51 to -88 dB, between words -50 to -53 dB, the words as loud as before.
+  - *Words lost* to the gate, in Chrome with a made voice: 0 to 2 % of the loud moments, mostly the first instant of a word.
+  - *Not solved*: someone close by or a television, above all while you speak (a television 12 to 18 dB quieter than you gets through); before your first words any voice opens it; whispering is
     cut after a moment. A headset helps. A browser without AudioWorklet sends the microphone as it is.
 - **The wrong microphone**: once the microphone was allowed, the panel lists the microphones to choose from. A continuous stutter that starts with
   the microphone, even alone, can mean the computer's usual "microphone" is its own sound output (seen with Bluetooth earbuds on Linux):

@@ -93,7 +93,9 @@ to text: the button is greyed out there.
 - `frontend/src/chat/session.js`: one conversation. Sends the last 20 messages, shows a thinking face while the model works, sets the
   answer's mood (`avatar.setMood`, when the body has it) and says the answer through the Speak panel (`speech.speakText`), so the voice,
   lip sync, lip timing and talking gestures are the same as for typed text.
-- `frontend/src/chat/listen.js`: the microphone. It gives the browser the sound without its surroundings (docs/ROOMS.md, "Background sounds") where the browser takes it (Chrome 159 does).
+- `frontend/src/chat/listen.js`: the microphone. It leaves the sound as it is on purpose: speech to text is made for
+  untouched sound. Tried with a made voice of 35 words in Chrome, wrong or missing words with the untouched microphone, the browser's noise
+  filter, and the live rooms' filter: quiet 3, 9, 20; typing 9, 27, 34; fan and traffic 11, 23, 34; a television 23, 34, 34.
   `frontend/src/chat/panel.js`: the panel.
 - Tests: `backend/tests/test_chat.py` (cleaning, tags, and both kinds of model against small fake servers on the computer),
   `backend/tests/test_chat_api.py` (the routes with `FakeChatEngine`), `frontend/test/chat.test.js` (the conversation and the microphone

@@ -6,9 +6,9 @@
 // The sound is sent a moment late (AHEAD, the cleaning included), so the gate is already open when a word begins.
 const AHEAD = 0.06, ENOUGH = 0.045, HOLD = 0.45, OPENING = 0.012, CLOSING = 0.12, SHUT = 0.02; // seconds; ENOUGH: a click is shorter; SHUT: what is left when shut
 const START = 9, STOP = 5, LEAST = -52, UNSURE = -48, LOUDEST = -32, PIECE = 0.25, PIECES = 12; // dB over the background; the background: over 3 s
-const FARTHER = 14, LEARN = 0.25, FORGET = 0.25; // dB under the person's own voice that is someone else; seconds to learn it; dB a second to forget it (they moved away)
+const FARTHER = 20, LEARN = 0.25, FORGET = 0.25; // dB under the person's own voice that is someone else; seconds to learn it; dB a second to forget it (they moved away). Not less: Chrome makes the first words up to 15 dB louder than the later ones
 const FLOOR = 0.11, LOOK = 1, SPEECH = 3, MOSTLY = 0.3; // what is left of the background (-19 dB: silence would sound like a broken line); seconds; how far over its quietest a pitch is a voice; how much of a sound must be voice to open the gate
-const PITCHED = 0.45, UNPITCHED = 0.7, EVERY = 0.02, WARY = 60; // how alike two turns of the voice are, 0..1 (cars: at most 0.36; words: half the time more); seconds without that; seconds between two looks; seconds it stays wary after it was fooled
+const PITCHED = 0.45, SURELY = 0.55, UNPITCHED = 0.7, EVERY = 0.02, WARY = 60; // how alike two turns of the voice are, 0..1 (cars: hardly ever 0.45, never 0.55; words: often), and when wary; seconds without that; seconds between two looks; seconds it stays wary after it was fooled
 
 /** In place, for a power of two. */
 function fourier(re, im, cos, sin, swap) {
@@ -138,7 +138,7 @@ class VoiceGate extends AudioWorkletProcessor {
     const base = Math.max(this.noise + STOP, LEAST), someone = db > base + (this.open ? 0 : START - STOP), near = this.own === null || db > this.own - FARTHER;
     this.over = someone && near && this.cleaner.share > MOSTLY ? this.over + dt : 0;
     this.unpitched += dt;
-    if ((this.open || someone) && (this.since += dt) >= EVERY) { this.since = 0; if (this.pitch.clear() > PITCHED) this.unpitched = 0; }
+    if ((this.open || someone) && (this.since += dt) >= EVERY) { this.since = 0; if (this.pitch.clear() > (this.wary ? SURELY : PITCHED)) this.unpitched = 0; }
     this.wary = Math.max(0, this.wary - dt);
     const speaking = this.over >= ENOUGH && (this.open ? this.unpitched < UNPITCHED : !this.wary || this.unpitched < 0.1); // also to stay open: typing after a sentence must not hold it
     if (speaking && !this.open) this.unpitched = Math.min(this.unpitched, UNPITCHED - 0.3); // a word may begin with an s

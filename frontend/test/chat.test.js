@@ -222,20 +222,3 @@ test('writing: from the question until the last sentence is written, also while 
   chat.clear(); assert.equal(chat.writing, false); finish(); await next;
   const bad = chat.ask('Once more?'); finish(false); await bad; assert.equal(chat.writing, false);
 });
-
-test('listening through the filtered microphone: it is given to the browser, turned off afterwards, and does without when it cannot', async () => {
-  const seen = [], closed = [];
-  const make = (act) => class { start(...a) { seen.push(a[0] ?? null); queueMicrotask(() => act(this, a[0])); } abort() { this.onend?.(); } };
-  const says = (r) => { const res = [{ transcript: 'hello' }]; res.isFinal = true; r.onresult({ resultIndex: 0, results: [res] }); r.onend(); };
-  let n = 0; const openMic = async () => { const id = ++n; return { track: `track ${id}`, close: () => closed.push(id) }; };
-  assert.equal(await createListener(make(says), { openMic }).listen(), 'hello');
-  assert.deepEqual([seen, closed], [['track 1'], [1]]);
-  seen.length = 0; // the browser cannot use it: once more its own way
-  assert.equal(await createListener(make((r, t) => (t ? r.onerror({ error: 'audio-capture' }) : says(r))), { openMic }).listen(), 'hello');
-  assert.deepEqual(seen, ['track 2', null]); assert.ok(closed.includes(2));
-  seen.length = 0;
-  assert.equal(await createListener(make(says), { openMic: async () => { throw new Error('no filter'); } }).listen(), 'hello'); assert.deepEqual(seen, [null]);
-  await assert.rejects(createListener(make(says), { openMic: async () => { throw Object.assign(new Error('x'), { name: 'NotAllowedError' }); } }).listen(), /not allowed to use the microphone/);
-  seen.length = 0; const ear = createListener(make(says), { openMic }), waiting = ear.listen(); // stopped while the microphone was opening
-  assert.ok(ear.listening); ear.cancel(); assert.equal(await waiting, ''); assert.deepEqual(seen, []); assert.ok(!ear.listening); assert.ok(closed.includes(n));
-});
