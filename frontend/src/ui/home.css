@@ -14,7 +14,7 @@ body.at-home #stage { right: -34vw; } /* the picture goes on past the edge, so t
 #home-go strong { padding: 0 14px; font-size: 16px; font-weight: 700; } #home-go span { padding: 1px 14px 0; font-size: 13px; font-weight: 450; color: var(--muted); }
 #home-go [data-go='avatar'] { background: var(--accent); border-color: transparent; } #home-go [data-go='avatar']:hover { background: var(--accent-hover); } #home-go [data-go='avatar'] span { color: #ece8ff; }
 @media (max-height: 640px) and (min-width: 561px) { #home { justify-content: flex-start; padding-block: 14px; gap: 6px; } #home-go img { aspect-ratio: 3.6; margin-bottom: 7px; } #home-go button { padding-bottom: 9px; } #home > p { margin-bottom: 4px; font-size: 14px; } #home h2 { font-size: 25px; } }
-@media (max-width: 560px), (max-width: 760px) and (orientation: portrait) {
+@media (max-width: 560px), (max-width: 1100px) and (orientation: portrait) {
   body.at-home { --stage-bottom: calc(var(--nav-h) + 330px); } body.at-home #stage { right: 0; }
   #home { left: 0; right: 0; width: auto; top: auto; bottom: var(--nav-h); height: 348px; justify-content: flex-start; padding: 16px 14px 10px; gap: 5px; border-radius: 22px 22px 0 0; background: var(--surface); box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.45); }
   #home::before { display: none; } #home h2 { max-width: none; font-size: 21px; letter-spacing: -0.02em; } #home > p { font-size: 13.5px; margin-bottom: 5px; }

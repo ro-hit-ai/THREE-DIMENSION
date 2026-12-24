@@ -77,7 +77,7 @@ body:not([data-panel]) #drawer { display: none; }
   #badges .badge[data-state='ok'] #health-text { display: none; }
 }
 /* ---- a phone: the menu along the bottom, the drawer a sheet above it, the avatar over that ---- */
-@media (max-width: 560px), (max-width: 760px) and (orientation: portrait) {
+@media (max-width: 560px), (max-width: 1100px) and (orientation: portrait) {
   :root { --top: 50px; --nav-h: calc(62px + env(safe-area-inset-bottom)); --sheet: 47vh; --sheet: 47dvh; --stage-left: 0px; --stage-bottom: var(--nav-h); }
   body[data-panel] { --stage-left: 0px; --stage-bottom: calc(var(--nav-h) + var(--sheet) - 18px); } /* the sheet's round corners lie on the picture */
   body[data-panel='chat-panel'] { --sheet: max(54dvh, min(390px, 62dvh)); } /* room for the answers */
@@ -154,7 +154,7 @@ a { color: var(--accent-ink); }
 #spec-panel [aria-label='Character type'] button { min-width: 0; padding: 0 0 8px; border: 2px solid transparent; border-radius: 14px; font-size: 12px; overflow: hidden; }
 #spec-panel [aria-label='Character type'] img { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; margin-bottom: 6px; }
 @media (max-width: 1120px) { #spec-panel [aria-label='Character type'] { gap: 5px; } #spec-panel [aria-label='Character type'] button { font-size: 11px; letter-spacing: -0.02em; } }
-@media (max-width: 560px), (max-width: 760px) and (orientation: portrait) { body:has(#welcome:not([hidden])) #view-tools { visibility: hidden; } }
+@media (max-width: 560px), (max-width: 1100px) and (orientation: portrait) { body:has(#welcome:not([hidden])) #view-tools { visibility: hidden; } }
 /* ---- the character's rows ---- */
 #spec-controls, #fine-tune-rows { display: flex; flex-direction: column; gap: 10px; }
 #spec-controls[data-disabled='true'] { opacity: 0.5; }

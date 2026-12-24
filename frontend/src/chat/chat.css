@@ -18,7 +18,7 @@
 #chat-status[data-kind='error'] { color: var(--bad); }
 #chat-panel .hint { margin: 0; font-size: 12px; color: var(--muted); }
 /* Phones and low windows: one row of buttons, so the answers keep their place. */
-@media (max-width: 560px), (max-width: 760px) and (orientation: portrait), (max-height: 520px) {
+@media (max-width: 560px), (max-width: 1100px) and (orientation: portrait), (max-height: 520px) {
   #chat-panel { gap: 8px; }
   #chat-model[data-ready='true'] { display: none; }
   .chat-row { flex-wrap: nowrap; justify-content: space-between; gap: 5px; }

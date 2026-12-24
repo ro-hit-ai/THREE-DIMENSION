@@ -153,7 +153,7 @@ export function initPresenter(root, { stage, speech, recording, getAvatar, ready
     const run = running = {}; buttons(); speech.stop();
     try {
       if (!(await enter())) throw new Error('there is no avatar on the stage');
-      if (matchMedia('(max-width: 560px), (max-width: 760px) and (orientation: portrait)').matches) document.getElementById('drawer-close').click(); // a phone: the whole screen for the talk
+      if (matchMedia('(max-width: 560px), (max-width: 1100px) and (orientation: portrait)').matches) document.getElementById('drawer-close').click(); // a phone: the whole screen for the talk
       let next = null;
       const queue = slides.flatMap((s, i) => (chunks(s.say).length ? chunks(s.say) : ['']).map((words, part) => ({ i, words, part })));
       for (const [k, q] of queue.entries()) {
