@@ -22,7 +22,7 @@ import { initDating } from './dating/panel.js';
 import { initWorld } from './world/index.js';
 import { createFpsMeter, graphicsName } from './stats.js';
 import { createPacer, framesPerSecond } from './framePace.js';
-import { isRecording } from './record/hooks.js';
+import { isRecording, whyNoRecording } from './record/hooks.js';
 import { buildFaceTexture, buildSpec, deleteAvatarPhoto, getAvatarInfo, saveSpec } from './api.js';
 import { initMyAvatars } from './avatars/panel.js';
 import { keepDrawing, keptDrawing } from './avatar/drawing.js';
@@ -386,7 +386,9 @@ initHeadPanel(document.getElementById('head-panel'), {
 let placeLight = null, moodLight = null; // the light of the 3D place, and what takes it (living/light.js), made further down
 const party = createParty(stage, { calm: () => mq.matches, onPlace(l) { placeLight = l; moodLight?.setPlace(l); } });
 let datePlace = null; // where a date is (dating/dateView.js); null: no date
-function takePhoto() { // the picture is gone from the graphics chip after the frame: draw and read it in one go
+function takePhoto() {
+  if (whyNoRecording()) { editor.setStatus(whyNoRecording()); return; }
+  // the picture is gone from the graphics chip after the frame: draw and read it in one go
   stage.render(0);
   stage.renderer.domElement.toBlob((blob) => { if (!blob) return; const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'my-avatar.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }, 'image/png');
 }
@@ -502,7 +504,13 @@ const rooms = initRooms({
 // ---- the dating profile (dating/, docs/DATING_PROFILES.md): links the avatar built from the photo, when there is one ----
 initDating({
   currentAvatarId: () => linkedAvatarId, rooms, view: { stage, reducedMotion: () => mq.matches, hush: () => speech.stop(), lipDelay: () => Number(document.getElementById('speech-delay').value) / 1000 },
-  onStage: () => ({ kind: wanted, spec: shown(editor.getSpec()), look: dressing.getLook() }), say: (words) => speech.speakText(words), body: { now: () => wanted, use: showKind },
+  onStage: () => ({ kind: wanted, spec: shown(editor.getSpec()), look: dressing.getLook() }), say: (words) => speech.speakText(words), body: { now: () => wanted, use: showKind,
+    async wear({ kind, spec, wear }) { // the avatar from the dating card: what a card keeps, on the face shape that is there
+      await showKind(kind);
+      const { skin_tone, hair_color, hair_style, facial_hair, build, height, shirt_color, trouser_color } = spec;
+      editor.change({ skin_tone, hair_color, hair_style, facial_hair, build, height, shirt_color, trouser_color });
+      dressing.change({ ...wear, print: dressing.getLook().print, backdrop: dressing.getLook().backdrop });
+    } },
   stage: { // on a date the place is the one both picked; afterwards Dress up's own backdrop is back
     place(name) { datePlace = name; party.backdrop(name ?? dressing.getLook().backdrop); },
     confetti() { if (!mq.matches) party.confetti(); }, glad() { avatar.feel?.('glad', 2.5); },
@@ -547,7 +555,7 @@ function advance(dt, step) {
 const card = initCard({
   opener: document.getElementById('card-open'), stage, getAvatar: () => avatar, getLook: () => (avatar.canWear ? dressing.getLook() : {}), fromPhoto: () => !!linkedAvatarId && photo.on && avatar.kind !== 'mannequin',
   scene: () => party.picture ?? (party.place ? placePicture(stage, party.place) : null),
-  allowed: () => (isRecording() || recording.drives ? 'Finish the video first.' : presenter?.on ? 'Stop presenting first.' : conversation?.playing ? 'Stop the conversation first.' : world.on || world.away ? 'Leave the avatar world first.' : null),
+  allowed: () => whyNoRecording() ?? (isRecording() || recording.drives ? 'Finish the video first.' : presenter?.on ? 'Stop presenting first.' : conversation?.playing ? 'Stop the conversation first.' : world.on || world.away ? 'Leave the avatar world first.' : null),
   onOpen() { living?.reveal.end(); speech.stop(); },
 });
 let chat = null; // the AI chat panel, made below

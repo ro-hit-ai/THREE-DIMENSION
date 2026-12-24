@@ -25,6 +25,8 @@ export function lookFromStage({ kind, spec, look }, gender = '') {
   const body = on === 'styled' ? on : { woman: 'female', man: 'male' }[gender] ?? on;
   return withKind({ kind: on, ...Object.fromEntries(SPEC.map((k) => [k, s[k]])), wear }, body);
 }
+/** Whether two looks show the same avatar. */
+export const sameLook = (a, b) => JSON.stringify(lookToAvatar(a)) === JSON.stringify(lookToAvatar(b));
 /** What an avatar takes: { kind, spec, wear }, every part checked, for it comes from someone else. null: no avatar on the card. */
 export function lookToAvatar(look) {
   if (!look || typeof look !== 'object' || !LOOK_KINDS.some(([k]) => k === look.kind)) return null;
