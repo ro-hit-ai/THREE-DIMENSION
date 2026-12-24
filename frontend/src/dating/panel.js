@@ -54,10 +54,10 @@ function answerBlock(q, entries, options, onChange = () => {}) {
     if (!e?.answer) return;
     const imp = select(options.importance, e.importance);
     imp.addEventListener('change', () => { e.importance = imp.value; draw(); wrap.querySelector('.dating-importance select')?.focus(); onChange(); }); // drawn again: the Dealbreaker note
-    const matters = field('How much it matters', imp, e.importance === 'dealbreaker' ? 'Dealbreaker: you will never be matched with someone whose answer you do not accept.' : null);
+    const matters = field('How much it matters', imp, e.importance === 'dealbreaker' ? 'Dealbreaker: you and someone whose answer you do not accept are never suggested to each other.' : null);
     matters.classList.add('dating-importance');
     wrap.append(
-      el('p', { className: 'dating-sub', textContent: 'Answers you accept from a partner' }),
+      el('p', { className: 'dating-sub', textContent: 'Answers you accept from a friend' }),
       chips(q.answers, e.accepted, { name: `Answers you accept: ${q.text}`, onChange }),
       matters,
     );
@@ -79,13 +79,13 @@ export function initDating({ currentAvatarId = () => null, rooms = null, say: sp
   const back = el('button', { type: 'button', textContent: 'Back' });
   const next = el('button', { type: 'button', className: 'primary', textContent: 'Next' });
   const tabs = el('div', { id: 'dating-tabs', role: 'group', hidden: true });
-  tabs.setAttribute('aria-label', 'Dating');
+  tabs.setAttribute('aria-label', 'Friends');
   const peopleBox = el('div', { id: 'dating-people', hidden: true });
   const dateBox = el('div', { id: 'dating-date', hidden: true });
   const form = el('div', { id: 'dating-form' }, stepsNav, body, el('div', { className: 'row dating-nav' }, back, next));
   const panel = el('aside', { id: 'dating-panel', hidden: true },
-    el('h2', { textContent: 'Dating' }),
-    el('p', { className: 'hint help', textContent: 'Your profile for avatar dates. Others will first meet your avatar, and no photo is needed. '
+    el('h2', { textContent: 'Friends' }),
+    el('p', { className: 'hint help', textContent: 'Make friends as avatars. Others will first meet your avatar, and no photo is needed. '
       + 'It is kept on this computer only, for testing with friends; nothing goes online. No question asks how you look.' }),
     dateBox, tabs, peopleBox, form, status);
   document.body.appendChild(panel);
@@ -101,7 +101,7 @@ export function initDating({ currentAvatarId = () => null, rooms = null, say: sp
   view?.stage.drawing.onChange(() => { if (panel.hidden) return; if (tab === 'profile') draw(); if (me) people.refresh(); }); // realistic or stylized: the cards as the stage
 
   // ---- people, matches, my profile: once there is a profile ----
-  const TABS = [['people', 'People'], ['matches', 'Matches'], ['profile', 'My profile']];
+  const TABS = [['people', 'People'], ['matches', 'Connected'], ['profile', 'My profile']];
   const dates = rooms && stage && createDateView({
     box: dateBox, rooms, name: () => draft.display_name, say: speak, stage,
     body: { wanted: () => ({ woman: 'female', man: 'male' })[draft.gender] ?? null, now: () => avatarBody?.now() ?? null, use: (kind) => avatarBody?.use(kind),
@@ -123,10 +123,10 @@ export function initDating({ currentAvatarId = () => null, rooms = null, say: sp
     const news = people.news;
     for (const b of tabs.children) {
       b.setAttribute('aria-pressed', String(b.dataset.tab === tab));
-      if (b.dataset.tab === 'matches') { b.dataset.news = news || ''; b.setAttribute('aria-label', news ? `Matches, ${news} new` : 'Matches'); }
+      if (b.dataset.tab === 'matches') { b.dataset.news = news || ''; b.setAttribute('aria-label', news ? `Connected, ${news} new` : 'Connected'); }
     }
     const nav = document.getElementById('nav-dating');
-    if (nav) { nav.dataset.news = me && news ? String(news) : ''; nav.title = me && news ? `${news} new in Matches` : ''; }
+    if (nav) { nav.dataset.news = me && news ? String(news) : ''; nav.title = me && news ? `${news} new in Connected` : ''; }
     form.hidden = !!me && tab !== 'profile'; peopleBox.hidden = !form.hidden;
   }
   function showTab(t) { tab = t; say(''); confirmDelete = false; draw(); people.show(); panel.scrollTop = 0; }
@@ -213,7 +213,7 @@ export function initDating({ currentAvatarId = () => null, rooms = null, say: sp
         field('Your name', text('display_name', { maxLength: 40, autocomplete: 'off' }), 'What others see: a first name or a nickname is enough.'),
         field('Birth date', birth, `You must be ${L.min_age} or older. Others see only your age.`),
         field('Gender', pick('gender', options.genders, 'Pick one')),
-        field('City', city, 'Pick from the list to be matched by distance; any other city is kept as you write it.'), cities,
+        field('City', city, 'Pick from the list to find people by distance; any other city is kept as you write it.'), cities,
         el('p', { className: 'dating-sub', textContent: `Languages you speak (up to ${L.max_languages})` }),
         chips(options.languages, draft.languages, { max: L.max_languages, name: 'Languages you speak' }),
       ];
@@ -254,7 +254,7 @@ export function initDating({ currentAvatarId = () => null, rooms = null, say: sp
       prev.addEventListener('click', () => { q -= 1; draw(); });
       after.addEventListener('click', () => { q += 1; draw(); });
       return [
-        el('p', { className: 'hint', textContent: `Answer at least ${L.min_answers}; skip any you would rather not. Your answers are used only for matching: nobody else sees them.` }),
+        el('p', { className: 'hint', textContent: `Answer at least ${L.min_answers}; skip any you would rather not. Your answers are used only to suggest people: nobody else sees them.` }),
         count, answerBlock(all[q], draft.answers, options, showCount), el('div', { className: 'row' }, prev, after),
       ];
     },
@@ -265,7 +265,7 @@ export function initDating({ currentAvatarId = () => null, rooms = null, say: sp
       return [n, chips(options.interests, draft.interests, { max: L.max_interests, name: 'Interests', onChange: show })];
     },
     private() {
-      const out = [el('p', { className: 'hint', textContent: 'Optional, and off unless you turn one on. When on, it is used only for matching and never shown to anyone. Turning it off deletes your answer.' })];
+      const out = [el('p', { className: 'hint', textContent: 'Optional, and off unless you turn one on. When on, it is used only to suggest people and never shown to anyone. Turning it off deletes your answer.' })];
       const entries = draft.sensitive, fresh = (sq, on) => ({ on, accepted: sq.answers.map((a) => a.id), importance: 'somewhat' });
       for (const sq of options.sensitive) {
         entries[sq.id] ??= fresh(sq, false);
@@ -275,7 +275,7 @@ export function initDating({ currentAvatarId = () => null, rooms = null, say: sp
         on.addEventListener('change', () => { entries[sq.id] = fresh(sq, on.checked); inner.hidden = !on.checked; fill(); }); // off: the answer is dropped
         inner.addEventListener('change', () => { entries[sq.id] ??= fresh(sq, true); entries[sq.id].on = true; }); // after answerBlock's own handler
         fill();
-        out.push(el('label', { className: 'consent' }, on, el('span', { textContent: `Use ${sq.text.toLowerCase().replace(/^your /, 'my ')} for matching` })), inner);
+        out.push(el('label', { className: 'consent' }, on, el('span', { textContent: `Use ${sq.text.toLowerCase().replace(/^your /, 'my ')} to suggest people` })), inner);
       }
       return out;
     },
@@ -316,7 +316,7 @@ export function initDating({ currentAvatarId = () => null, rooms = null, say: sp
     const wear = avatarBody?.wear && !currentAvatarId() ? el('button', { type: 'button', textContent: 'Show it on the stage' }) : null;
     wear?.addEventListener('click', () => avatarBody.wear(lookToAvatar(draft.look)));
     redraw();
-    return [...out, mine.box, build.box, el('div', { className: 'row' }, copy, wear), el('p', { className: 'hint', textContent: 'For hats, jewellery and more, use Dress up first, then copy it here. On a date the avatar on the stage is seen; the date offers you this one.' })];
+    return [...out, mine.box, build.box, el('div', { className: 'row' }, copy, wear), el('p', { className: 'hint', textContent: 'For hats, jewellery and more, use Dress up first, then copy it here. On a hangout the avatar on the stage is seen; the hangout offers you this one.' })];
   }
 
   /** The avatar from a photo: an extra, never needed to join. */
@@ -329,7 +329,7 @@ export function initDating({ currentAvatarId = () => null, rooms = null, say: sp
       const which = current && draft.avatar_id && current !== draft.avatar_id ? 'Link the avatar on the stage now (in place of the one linked before)'
         : current ? 'Link the avatar on the stage now' : 'Keep my linked avatar';
       box.append(el('label', { className: 'consent' }, link, el('span', { textContent: `${which}. Others see the avatar first; your photo stays on this computer.` })));
-    } else box.append(el('p', { className: 'hint', textContent: 'You can join, match and go on dates without a photo. With one you can later show a match your photo step by step, only when you both say yes. To add it now or any time later: build an avatar in the Photo panel, then come back here to link it.' }));
+    } else box.append(el('p', { className: 'hint', textContent: 'You can join, connect and hang out without a photo. With one you can later show someone you are connected with your photo step by step, only when you both say yes. To add it now or any time later: build an avatar in the Photo panel, then come back here to link it.' }));
     return box;
   }
 

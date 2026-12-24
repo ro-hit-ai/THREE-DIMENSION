@@ -1,4 +1,4 @@
-"""The fixed lists behind a dating profile (docs/DATING_PROFILES.md): the questions and their answers, interests, languages, cities.
+"""The fixed lists behind a Friends profile (docs/DATING_PROFILES.md): the questions and their answers, interests, languages, cities.
 
 Fixed lists rather than free text, so two profiles can be compared answer by answer when matching is built (a later step). The page reads
 them from GET /api/dating/options, so they live here only. Ids are stored in the database: never rename or reuse one; add new ones instead.
@@ -8,7 +8,7 @@ No list here describes how a person looks.
 from __future__ import annotations
 
 GENDERS = {"woman": "Woman", "man": "Man", "nonbinary": "Non-binary"}
-INTENTS = {"serious": "A serious relationship", "casual": "Something casual", "friends_first": "Friends first"}
+INTENTS = {"serious": "A close, lasting friendship", "casual": "Casual hangouts", "friends_first": "New friends first"}
 # How much an answer matters, and its weight in the fit score of the plan (w in {0, 1, 10, 50}); a dealbreaker is a hard filter, not a weight.
 IMPORTANCE = {"not_at_all": "Not at all", "a_little": "A little", "somewhat": "Somewhat", "very": "Very", "dealbreaker": "Dealbreaker"}
 IMPORTANCE_WEIGHT = {"not_at_all": 0, "a_little": 1, "somewhat": 10, "very": 50, "dealbreaker": 50}
@@ -60,7 +60,7 @@ def _q(qid: str, text: str, *answers: tuple[str, str]) -> dict:
     return {"id": qid, "text": text, "answers": [{"id": a, "label": label} for a, label in answers]}
 
 
-# Values and lifestyle. Each is answered on its fixed list; the person also says which answers they accept from a partner, and how much it matters.
+# Values and lifestyle. Each is answered on its fixed list; the person also says which answers they accept from a friend, and how much it matters.
 QUESTIONS = [
     _q("children", "Do you want children some day?", ("yes", "Yes"), ("no", "No"), ("maybe", "Not sure yet"), ("have", "I already have children")),
     _q("marriage", "How do you feel about marriage?", ("soon", "I want to marry in the next few years"), ("someday", "Some day"),
@@ -73,18 +73,18 @@ QUESTIONS = [
     _q("family_time", "How much time do you like to spend with your family?", ("lots", "A lot, every week"), ("some", "Now and then"), ("little", "Not much")),
     _q("living_family", "After marriage or moving in, where would you like to live?", ("with_parents", "With my parents"), ("near_parents", "Near my parents"),
        ("own_place", "In our own place, anywhere"), ("open", "Open to anything")),
-    _q("relocate", "Would you move to another city for a partner?", ("yes", "Yes"), ("maybe", "Maybe"), ("no", "No")),
+    _q("relocate", "Would you move to another city for someone close to you?", ("yes", "Yes"), ("maybe", "Maybe"), ("no", "No")),
     _q("career", "Where is your career right now?", ("top", "It comes first for now"), ("balanced", "Balanced with the rest of my life"),
        ("relaxed", "I keep work light")),
     _q("money", "With money, are you more of a saver or a spender?", ("saver", "A saver"), ("balanced", "In between"), ("spender", "A spender")),
-    _q("split_costs", "On dates, who should pay?", ("split", "Split it"), ("take_turns", "Take turns"), ("inviter", "Whoever invited"), ("no_view", "No strong view")),
-    _q("chores", "How should a couple share housework?", ("equal", "Equally"), ("by_time", "By who has more time"), ("help", "We hire help where we can")),
+    _q("split_costs", "When you go out together, who should pay?", ("split", "Split it"), ("take_turns", "Take turns"), ("inviter", "Whoever invited"), ("no_view", "No strong view")),
+    _q("chores", "How should people who live together share housework?", ("equal", "Equally"), ("by_time", "By who has more time"), ("help", "We hire help where we can")),
     _q("weekend", "Your ideal weekend?", ("out", "Out with friends"), ("home", "At home, quiet"), ("outdoors", "Outdoors"), ("mix", "A bit of everything")),
     _q("social", "How social are you?", ("introvert", "Quiet, a few close friends"), ("ambivert", "In between"), ("extrovert", "I love big groups")),
     _q("pets", "How do you feel about pets?", ("have", "I have pets"), ("want", "I want pets"), ("fine", "Fine with them"), ("no", "I would rather not")),
     _q("tidiness", "How tidy is your home?", ("spotless", "Spotless"), ("tidy", "Mostly tidy"), ("relaxed", "Relaxed about mess")),
     _q("sleep", "Are you a morning or a night person?", ("morning", "Morning"), ("night", "Night"), ("either", "Either")),
-    _q("texting", "How often do you like to talk or text when dating?", ("all_day", "Through the day"), ("daily", "Once or twice a day"),
+    _q("texting", "How often do you like to talk or text with friends?", ("all_day", "Through the day"), ("daily", "Once or twice a day"),
        ("few_days", "Every few days")),
     _q("conflict", "When you disagree, you would rather:", ("talk_now", "Talk it out right away"), ("cool_off", "Cool off, then talk"),
        ("let_go", "Let small things go")),
@@ -92,11 +92,11 @@ QUESTIONS = [
     _q("traditions", "How much do family traditions and festivals matter to you?", ("very", "A lot"), ("some", "Some"), ("little", "Not much")),
     _q("planning", "Do you like plans or surprises?", ("plans", "Plans"), ("surprises", "Surprises"), ("both", "Both")),
     _q("travel_style", "How do you like to travel?", ("often", "As often as I can"), ("sometimes", "Once or twice a year"), ("rarely", "I rarely travel")),
-    _q("social_media", "Would you post about your partner on social media?", ("yes", "Yes, happily"), ("sometimes", "Now and then"), ("private", "I keep it private")),
+    _q("social_media", "Would you post about your friends on social media?", ("yes", "Yes, happily"), ("sometimes", "Now and then"), ("private", "I keep it private")),
     _q("phone", "Phones at the dinner table?", ("fine", "Fine"), ("sometimes", "Only if needed"), ("never", "Never")),
     _q("punctuality", "How do you feel about being on time?", ("always", "I am always on time"), ("roughly", "Roughly on time"),
        ("relaxed", "A bit late is fine")),
-    _q("friends_gender", "Is it fine for a partner to have close friends of any gender?", ("yes", "Yes"), ("depends", "Depends"), ("no", "No")),
+    _q("friends_gender", "Is it fine for close friends to be of any gender?", ("yes", "Yes"), ("depends", "Depends"), ("no", "No")),
     _q("politics_talk", "Do you enjoy talking about politics and the news?", ("love", "I love it"), ("sometimes", "Sometimes"), ("avoid", "I avoid it")),
     _q("humour", "Which humour is yours?", ("silly", "Silly"), ("dry", "Dry"), ("dark", "Dark"), ("wordplay", "Wordplay"), ("all", "All of it")),
 ]

@@ -5,7 +5,7 @@ import { GAMES, PLACES, createDate, createMeter } from './date.js';
 import { linesOf, reportForm } from './report.js';
 import { videoPart } from './video.js';
 
-const NO_RECORDING = 'Dates are not recorded, by either of you';
+const NO_RECORDING = 'Hangouts are not recorded, by either of you';
 
 function el(tag, props = {}, ...kids) {
   const e = Object.assign(document.createElement(tag), props);
@@ -52,7 +52,7 @@ export function createDateView({ box, rooms, name, say, stage, body, invite, aga
       send(track) { if (track) to = peer(); const went = !!to && rooms.video(to, track); if (!track) to = null; return went; } });
     const during = el('div', { className: 'dating-during' }, film.box, places, games, table, mic, speak);
     Object.assign(parts, { film, line, heard, places, games, table, mic, during, change, swap });
-    box.replaceChildren(el('div', { className: 'dating-date-head' }, el('h3', { textContent: `Date with ${who.display_name}` }), button('Leave the date', end)), safety(who), line, change, during, heard);
+    box.replaceChildren(el('div', { className: 'dating-date-head' }, el('h3', { textContent: `Hangout with ${who.display_name}` }), button('Leave the hangout', end)), safety(who), line, change, during, heard);
     box.hidden = false; box.closest('#dating-panel')?.classList.add('on-date');
   }
 
@@ -64,7 +64,7 @@ export function createDateView({ box, rooms, name, say, stage, body, invite, aga
       stop.disabled = true;
       leave(); // first out of the room, whatever the backend says
       if (await block(who.id)) { date.blocked?.(); finished('Blocked', `You and ${who.display_name} no longer see each other. They are not told.`); return; }
-      box.replaceChildren(el('h3', { textContent: 'You have left the date' }), el('p', { className: 'dating-wrong', textContent: `${who.display_name} could not be blocked. Is the backend running? Please try again.` }), safety(who), button('Back to Dating', close));
+      box.replaceChildren(el('h3', { textContent: 'You have left the hangout' }), el('p', { className: 'dating-wrong', textContent: `${who.display_name} could not be blocked. Is the backend running? Please try again.` }), safety(who), button('Back to Friends', close));
     }, 'dating-delete');
     stop.addEventListener('blur', () => { if (!stop.disabled) { sure = false; stop.textContent = 'Block'; } });
     return el('div', { className: 'row dating-safety' }, stop, button('Report', () => askReport(who), 'dating-delete'));
@@ -88,7 +88,7 @@ export function createDateView({ box, rooms, name, say, stage, body, invite, aga
     date.reporting = true;
     box.replaceChildren(form); form.querySelector('h3').focus();
   }
-  function finished(title, text) { box.replaceChildren(el('h3', { textContent: title }), el('p', { className: 'hint', textContent: text }), button('Back to Dating', close, 'primary')); }
+  function finished(title, text) { box.replaceChildren(el('h3', { textContent: title }), el('p', { className: 'hint', textContent: text }), button('Back to Friends', close, 'primary')); }
 
   function drawTable() {
     const r = date.game.round, game = date.game.game, them = date.who.display_name, next = (text) => button(text, () => date.game.next(), 'primary'), s = date.game.score;
@@ -168,7 +168,7 @@ export function createDateView({ box, rooms, name, say, stage, body, invite, aga
       if (!r) { ask.textContent = 'That could not be saved. Please try again.'; return; }
       if (r.both) stage.confetti();
       box.replaceChildren(el('h3', { textContent: r.both ? `You both want to meet again!` : 'Thank you' }),
-        el('p', { className: 'hint', textContent: r.both ? `Write to ${who.display_name} and pick a time.` : yes ? `If ${who.display_name} says yes too, you will both see it in your chat.` : `${who.display_name} is not told. You can end the match in the chat, under About ${who.display_name}.` }),
+        el('p', { className: 'hint', textContent: r.both ? `Write to ${who.display_name} and pick a time.` : yes ? `If ${who.display_name} says yes too, you will both see it in your chat.` : `${who.display_name} is not told. You can end the connection in the chat, under About ${who.display_name}.` }),
         button('Back to the chat', close, 'primary'));
     };
     const ask = el('p', { className: 'hint', textContent: `Only you see your answer. ${who.display_name} finds out only if you both say yes. It also helps to choose who you see next.` });
@@ -187,7 +187,7 @@ export function createDateView({ box, rooms, name, say, stage, body, invite, aga
     view(v) {
       if (allowGuest && !v.room) { allowGuest(); allowGuest = null; }
       if (!date || date.over) return;
-      if (v.error && !v.peers.length) date.trouble = !date.host && /^There is no room/.test(v.error) ? `This date is over. Ask ${date.who.display_name} for a new invitation, or send one yourself.` : v.error;
+      if (v.error && !v.peers.length) date.trouble = !date.host && /^There is no room/.test(v.error) ? `This hangout is over. Ask ${date.who.display_name} for a new invitation, or send one yourself.` : v.error;
       else if (v.room) date.trouble = '';
       const now = v.peer;
       if (now && v.link !== 'connecting' && now !== date.peer) { date.peer = now; date.met = true; date.shown = ''; date.game.greet(); }

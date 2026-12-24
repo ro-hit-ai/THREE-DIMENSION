@@ -293,7 +293,7 @@ def unblock(user_id: str, other_id: str, s: Settings = Depends(get_settings), x_
 
 
 def _not_matched(con, user_id: str, other_id: str):
-    return None if ID_RE.match(other_id) and _matched(con, user_id, other_id) else _error(403, "not_matched", "You can write to each other once you both like each other.")
+    return None if ID_RE.match(other_id) and _matched(con, user_id, other_id) else _error(403, "not_matched", "You can write to each other once you are connected.")
 
 
 @router.get("/messages/{other_id}")

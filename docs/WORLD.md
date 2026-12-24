@@ -5,11 +5,11 @@ A garden square where people walk about as their avatars. Two who come near each
 ## Using it
 
 1. Press **World** in the menu. You stand on the square. Walk with the arrow keys or W A S D, or click or touch the ground. Drag to look round.
-2. Come near someone. Two with a Dating profile are both asked whether they would like to go **on a date**; if one has none, whether they would
+2. Come near someone. Two with a profile are both asked whether they would like to **hang out**; if one has none, whether they would
    like to go **for a walk**. Walking on, or **Not now**, ends it; the same two are not asked again for a minute.
-3. If both say yes, each picks the beach, the mountains or, on a date, a candlelit table. Neither sees the other's pick before both have picked.
+3. If both say yes, each picks the beach, the mountains or, on a hangout, a candlelit table. Neither sees the other's pick before both have picked.
 4. Different picks: each is told the other's, and can go there instead or keep their own. If both keep theirs, both pick again.
-5. On a date you become a match in Dating the moment you both go (not before: until then a yes can be taken back), and the Dating panel opens with the question
+5. To hang out makes you connected in Friends the moment you both go (not before: until then a yes can be taken back), and the Friends panel opens with the question
    cards and games (docs/DATING_DATE.md). On a walk nothing is kept: talk, or type and your avatar says it.
    There are also stickers, voice messages (up to 30 seconds, played when one presses them), and **Selfie**: a picture of you both, taken only when both
    say yes. Each keeps it or throws it away on their own page. **Block** ends it and hides you from each other; **Back** goes to the square.
@@ -17,18 +17,18 @@ A garden square where people walk about as their avatars. Two who come near each
 The signs at the bottom (wave, smile, heart, laugh, dance) are seen by everyone on the square.
 
 **Keeping people away.** *Don't approach me*: you are never asked. *Mute*: their signs no longer reach you. *Block*: neither of you sees the other, also next time; they
-are not told. Between two with a Dating profile a block counts in both, whichever place it was made in. *Report*: from the list on the square, on a walk (for an hour after it
-began) and on a date; read with `scripts/dating_reports.py` (docs/DATING_SAFETY.md). Your photo face is not shown on a walk, and nobody can record in the world.
+are not told. Between two with a profile a block counts in both, whichever place it was made in. *Report*: from the list on the square, on a walk (for an hour after it
+began) and on a hangout; read with `scripts/dating_reports.py` (docs/DATING_SAFETY.md). Your photo face is not shown on a walk, and nobody can record in the world.
 
 ## How it works
 
 - `backend/app/lobby.py` has the rules; it runs in the room server (docs/ROOMS.md), one square per server, six people at once. Everything that protects people is decided there: who sees
   whom, who may be asked, how far one can move at a time, and that a pick is secret. Nothing is stored.
 - When two agree, the server makes a room for exactly two, and both pages join it as they would any live room.
-- `backend/app/lobby_dating.py` is what the lobby asks Dating: whether the key opens the profile, who blocked whom, the match, a report. A page is given the other's profile id only when
-  the two become a match or it blocks them. The key goes to one's own backend only: with another room server set in Live rooms, there are walks and no dates.
+- `backend/app/lobby_dating.py` is what the lobby asks Friends: whether the key opens the profile, who blocked whom, the connection, a report. A page is given the other's profile id only when
+  the two are connected or it blocks them. The key goes to one's own backend only: with another room server set in Live rooms, there are walks and no hangouts.
 - `frontend/src/world/lobby.js` keeps what the server says and walks; `index.js` shows it. Our avatar stays in the middle of the stage and the square moves under it.
-- `frontend/src/world/together.js` has the stickers, voice messages and the selfie. They go over the line for two that dates use; nothing is stored anywhere.
+- `frontend/src/world/together.js` has the stickers, voice messages and the selfie. They go over the line for two that hangouts use; nothing is stored anywhere.
 - `frontend/src/avatar/walk.js` is the walk: the pose follows from the distance gone, so the feet do not slide.
 - Blocks are kept in the browser that blocked, as a tag of the other browser. Someone who clears their browser's data, or uses another browser, comes back as someone new.
 
@@ -42,4 +42,4 @@ Before far avatars were drawn more simply (docs/CARTOON_LOOK.md), the stylized l
 
 Not checked: two real computers, a real phone, more than two real people at once.
 
-A block made in Dating is taken back in Dating; one made on the square is taken back on the square.
+A block made in Friends is taken back in Friends; one made on the square is taken back on the square.

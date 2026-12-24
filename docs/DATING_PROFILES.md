@@ -1,23 +1,25 @@
-# Dating profiles (step 1 of avatar-first dating)
+# Profiles (step 1 of making friends as avatars)
 
-Sign-up and a dating profile for the friends test: a few friends each make a profile on this computer, before anything about dating goes online.
-Matching, messages and meeting in a live room are step 2: docs/DATING_MATCHES.md. Photos step by step: docs/DATING_PHOTOS.md. Everything stays local and free.
+The app is for making friends in a virtual world. People connect and hang out; "dating", "match" and "date" are left only in code, file, table and address names.
+
+Sign-up and a profile for the friends test: a few friends each make a profile on this computer, before anything about making friends goes online.
+Connecting, messages and meeting in a live room are step 2: docs/DATING_MATCHES.md. Photos step by step: docs/DATING_PHOTOS.md. Everything stays local and free.
 
 ## Using it
 
-Press **Dating** in the menu. Six short steps, then **Create my profile** (afterwards they are under **My profile**):
+Press **Friends** in the menu. Six short steps, then **Create my profile** (afterwards they are under **My profile**):
 
 1. **About you:** the name others see, birth date (18 or older; others see only the age), gender, city, languages, and agreeing that the profile is
    stored on this computer.
 2. **Who you want to meet:** genders, ages, how far you would travel, and what you are looking for (serious, casual, friends first).
-3. **Questions:** 30 values and lifestyle questions; answer at least 20 and skip any. For each: your answer, the answers you accept from a partner, and
+3. **Questions:** 30 values and lifestyle questions; answer at least 20 and skip any. For each: your answer, the answers you accept from a friend, and
    how much it matters (not at all, a little, somewhat, very, dealbreaker).
 4. **Interests:** up to 15 from a fixed list.
-5. **Private fields:** religion and political views, both off. Turned on, they work like a question and are used only for matching, never shown.
+5. **Private fields:** religion and political views, both off. Turned on, they work like a question and are used only for suggesting people, never shown.
    Turning one off deletes the answer.
-6. **Avatar and save:** build your avatar by hand; no photo is needed to join, match or go on dates. The body follows the gender you gave (Woman, Man or
+6. **Avatar and save:** build your avatar by hand; no photo is needed to join, connect or hang out. The body follows the gender you gave (Woman, Man or
    Cartoon; change it there); pick skin, hair, beard and clothes, or press **Surprise me**. For hats, jewellery and more use Dress up, then **Copy the
-   avatar on the stage**. **Show it on the stage** does the opposite. On a date the avatar on the stage is seen; when it is not the one on your card, the date
+   avatar on the stage**. **Show it on the stage** does the opposite. On a hangout the avatar on the stage is seen; when it is not the one on your card, the hangout
    offers **Wear the one from my card**. **Optional: an avatar from your photo** links the one built in the Photo panel; it is only needed for showing
    photos step by step (docs/DATING_PHOTOS.md) and can be added any time later. Untick **Show my avatar on my card** and others see only your first letter. Later changes on the stage do not change the card.
    **Say hello** (optional, up to 160 characters) is written on your card, and your avatar says it when someone presses **Hear**. Pick a voice, or
@@ -45,7 +47,7 @@ chest and the photo itself are never kept there. The page that shows a card draw
 `intro` and `intro_voice` hold the hello and the picked voice. The sound is made with this computer's voices (docs/SPEECH.md) each time someone presses
 **Hear**, and deleted when it has played; the voices speak English, so other languages come out wrong. Code: `frontend/src/dating/intro.js`, `figure.js`.
 
-No photo is stored for dating, and no field describes or rates how a person looks. The questions, interests, languages and cities are fixed lists in
+No photo is stored in Friends, and no field describes or rates how a person looks. The questions, interests, languages and cities are fixed lists in
 `backend/app/dating_options.py`; their ids are stored, so never rename or reuse one.
 
 ## API (`/api/dating`, since API version 13)

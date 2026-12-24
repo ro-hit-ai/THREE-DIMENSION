@@ -1,4 +1,4 @@
-"""The reports from Dating, for whoever runs the friends test (docs/DATING_SAFETY.md).
+"""The reports from Friends (called Dating in the code), for whoever runs the friends test (docs/DATING_SAFETY.md).
 
     cd backend
     .venv/bin/python -m scripts.dating_reports              the open ones (Windows: .venv\\Scripts\\python -m scripts.dating_reports)
@@ -26,7 +26,7 @@ def text_of(r) -> str:
            f"  Reason: {opt.REPORT_REASONS.get(r['reason'], r['reason'])}"]
     if r["note"]:
         out.append(f"  Note: {r['note']}")
-    for title, lines in (("Last messages", json.loads(r["chat"])), ("On the date, as the reporter's page has it", json.loads(r["said"]))):
+    for title, lines in (("Last messages", json.loads(r["chat"])), ("On the hangout, as the reporter's page has it", json.loads(r["said"]))):
         if lines:
             out += [f"  {title}:"] + [f"    {who(x)}: {x['text']}" for x in lines]
     return "\n".join(out)
