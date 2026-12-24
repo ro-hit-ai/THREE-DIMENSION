@@ -3,10 +3,11 @@
 // and the shadow need nothing new. The rules are in lobby.js and on the server.
 import * as THREE from 'three';
 import './world.css';
-import { createLobby, onGround, SIGNS, turnTo, WHERE } from './lobby.js';
+import { createLobby, EDGE, onGround, SIGNS, turnTo, WHERE } from './lobby.js';
 import { createGroupList, createGroupRoom } from './groups.js';
 import { STICKERS, createTogether } from './together.js';
 import { playable, recordNote } from './voiceNote.js';
+import { SEAT } from './seats.js';
 import { createSignal } from '../rooms/signal.js';
 import { roomServerUrl } from '../rooms/protocol.js';
 import { buildBody, dropTag, lookToward, nameTag } from '../rooms/remote.js';
@@ -56,6 +57,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, gr
   const guide = el('ul', { className: 'world-guide' },
     can('🚶', 'Walk:', matchMedia('(pointer: coarse)').matches ? 'touch the ground.' : 'click the ground, or use the arrow keys.'),
     can('🤝', 'Meet:', 'walk up to someone. You are both asked if you want to go somewhere together.'),
+    can('🛋️', 'Sit down:', 'click a couch or a bench, alone or next to someone.'),
     can('👋', 'Say hello:', 'press a sign below and your avatar does it.'),
     can('🐾', 'Pets:', 'touch a pet near you to stroke it. Your own you pick in My avatar, Pet.'),
     can('👥', 'Talk in a group:', 'press Group hangouts and join one, or start your own.'));
@@ -64,10 +66,11 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, gr
     el('label', { className: 'world-check' }, openIn, el('span', { textContent: 'Don’t approach me' })), list, keptBox, join);
   side.setAttribute('aria-label', 'Avatar world');
   const signs = el('div', { className: 'world-signs', role: 'group' }, ...Object.entries(SIGNS).map(([k, sign]) => { const b = button('', () => lobby.sign(k)); b.append(el('span', { textContent: sign, ariaHidden: 'true' }), k[0].toUpperCase() + k.slice(1)); return b; })); signs.setAttribute('aria-label', 'Signs');
+  const sitBtn = button('', () => { const me = lobby.state.me; if (!me) return; if (me.seat !== null) lobby.stand(); else { const n = lobby.seatBy(me.x, me.z, 3); if (n !== null) lobby.sit(n); } }, 'world-sit'), sitWord = document.createTextNode('Sit'); sitBtn.append(el('span', { textContent: '🛋️', ariaHidden: 'true' }), sitWord); sitBtn.hidden = true; signs.append(sitBtn);
   const petRow = el('div', { className: 'world-pet', role: 'group', hidden: true }, ...[[LOVE, ['❤️', 'Stroke']], ...Object.entries(TRICKS)].map(([k, [sign, label]]) => { const b = button('', () => pets.act(k)); b.append(el('span', { textContent: sign, ariaHidden: 'true' }), label); return b; })); petRow.setAttribute('aria-label', 'Your pet');
   const petBtn = button('', () => showTricks(petRow.hidden), 'world-pet-open'); petBtn.append(el('span', { ariaHidden: 'true' }), el('b')); petBtn.setAttribute('aria-expanded', 'false'); signs.append(petBtn);
   function showTricks(on) { petRow.hidden = !on; petBtn.setAttribute('aria-expanded', String(on)); }
-  const hint = el('p', { className: 'world-hint', textContent: matchMedia('(pointer: coarse)').matches ? 'Touch the ground to walk. Walk up to someone to meet them.' : 'Click the ground to walk. Walk up to someone to meet them.' });
+  const hint = el('p', { className: 'world-hint', textContent: matchMedia('(pointer: coarse)').matches ? 'Touch the ground to walk, or a couch to sit. Walk up to someone to meet them.' : 'Click the ground to walk, or a couch to sit. Walk up to someone to meet them.' });
   const card = el('div', { className: 'world-card', role: 'dialog', hidden: true });
   const trip = el('div', { className: 'world-trip', hidden: true });
   const groupRoom = createGroupRoom({ rooms, say, getAvatar, float, leave: (why) => { if (away?.group) backToSquare(why); }, blocked: (m) => lobby.blockTag(String(m.tag), m.name, m.profile), report: (name, whom, lines, block) => askReport(name, whom, lines, block) });
@@ -161,7 +164,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, gr
     const pet = toStroke && petOf(toStroke.id), me = lobby.state.me; if (!toStroke) return;
     if (!pet || (toStroke.left -= dt) < 0 || held.size || lobby.state.ask) { toStroke = null; return; }
     const s = pet.follow.state, d = Math.hypot(s.x - me.x, s.z - me.z);
-    if (d < 0.95) { lobby.face(s.x, s.z); if (me.speed < 0.1 && Math.abs(turnTo(me.yaw, Math.atan2(s.x - me.x, s.z - me.z))) < 0.3) { const { id } = toStroke; toStroke = null; lobby.pet(LOVE, id); } } else if (!toStroke.going) { toStroke.going = true; lobby.go(s.x + ((me.x - s.x) / d) * 0.66, s.z + ((me.z - s.z) / d) * 0.66); }
+    if (d < 0.95 && Math.hypot(me.x, me.z) < EDGE + 0.05) { lobby.face(s.x, s.z); if (me.speed < 0.1 && Math.abs(turnTo(me.yaw, Math.atan2(s.x - me.x, s.z - me.z))) < 0.3) { const { id } = toStroke; toStroke = null; lobby.pet(LOVE, id); } } else if (!toStroke.going) { toStroke.going = true; /* off a seat first, too */ lobby.go(s.x + ((me.x - s.x) / d) * 0.66, s.z + ((me.z - s.z) / d) * 0.66); }
   }
   /** An emoji rising over a head. */
   function float(a, emoji) { const t = nameTag(emoji); t.scale.multiplyScalar(away ? 1.25 : 1.7); a.object3d.add(t); floats.push({ t, at: 0 }); }
@@ -179,6 +182,8 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, gr
     const on = near([['me', petOf('me')?.touched(ray.ray) ?? null], ...[...bodies.keys()].map((id) => [id, petOf(id)?.touched(ray.ray) ?? null])]);
     if (on === 'me') { pets.act(LOVE); return; }
     toStroke = on ? { id: on, left: 8 } : null; if (on) return;
+    const me = lobby.state.me, { origin: o, direction: w } = ray.ray, seat = lobby.seatAt([o.x + me.x, o.y, o.z + me.z], w.toArray()); // any part of a couch means sitting on it
+    if (seat !== null) { lobby.sit(seat); return; }
     const at = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
     if (at) lobby.go(at.x + lobby.state.me.x, at.z + lobby.state.me.z);
   });
@@ -209,7 +214,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, gr
     opener.setAttribute('aria-pressed', 'true'); lobby.enter();
     return null;
   }
-  function still() { const a = getAvatar(); a.setWalk?.(0); a.setLookAt?.(null); a.object3d.rotation.y = 0; held.clear(); pets?.onSquare(null, null); showTricks(false); toStroke = null; floats.forEach((f) => dropTag(f.t)); floats = []; sync(); }
+  function still() { const a = getAvatar(); a.setWalk?.(0); a.setSit?.(null); a.setLookAt?.(null); a.object3d.rotation.y = 0; held.clear(); pets?.onSquare(null, null); showTricks(false); toStroke = null; floats.forEach((f) => dropTag(f.t)); floats = []; sync(); }
   function close() { allow?.(); allow = null; root.querySelector('.world-report')?.remove(); root.hidden = true; document.body.classList.remove('in-world'); opener.setAttribute('aria-pressed', 'false'); place(null); stage.resetView(); }
   function leave() { lobby.leave(); still(); card.hidden = true; cardKey = ''; close(); }
   function goTogether(go) {
@@ -317,11 +322,12 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, gr
       if (!me || !g) return;
       strokeNear(dt); pets?.own?.update(dt, me, me);
       if (!looked && !stage.gliding) { looked = true; look(); } // behind us, toward the fountain
-      g.position.set(-me.x, 0, -me.z); mine.object3d.rotation.y = me.yaw; mine.setWalk?.(me.speed);
+      g.position.set(-me.x, 0, -me.z); mine.object3d.rotation.y = me.yaw; mine.setWalk?.(me.speed); mine.setSit?.(me.seat === null ? null : SEAT);
+      sitWord.data = me.seat === null ? 'Sit' : 'Stand'; sitBtn.hidden = me.seat === null && lobby.seatBy(me.x, me.z, 3) === null;
       const head = (a) => [a.object3d.position.x, EYES * a.viewScale, a.object3d.position.z];
       const met = lobby.state.ask && bodies.get(lobby.state.ask.id)?.avatar;
       mine.setLookAt?.(met ? lookToward(head(mine), me.yaw, head(met)) : null);
-      for (const p of lobby.people) { const a = bodies.get(p.id)?.avatar; if (!a) continue; a.object3d.position.x = p.x - me.x; a.object3d.position.z = p.z - me.z; a.object3d.rotation.y = p.yaw; a.setWalk?.(p.speed); a.setLookAt?.(a === met ? lookToward(head(a), p.yaw, head(mine)) : null); a.update(dt); bodies.get(p.id).pet?.update(dt, p, me); }
+      for (const p of lobby.people) { const a = bodies.get(p.id)?.avatar; if (!a) continue; a.object3d.position.x = p.x - me.x; a.object3d.position.z = p.z - me.z; a.object3d.rotation.y = p.yaw; a.setWalk?.(p.speed); a.setSit?.(p.seat === null ? null : SEAT); a.setLookAt?.(a === met ? lookToward(head(a), p.yaw, head(mine)) : null); a.update(dt); bodies.get(p.id).pet?.update(dt, p, me); }
     },
   };
 }

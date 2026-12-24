@@ -2,7 +2,10 @@
 // it, so unlike the other places the middle is not free: the fountain stands there (FOUNTAIN is how far one has to stay away).
 import * as THREE from 'three';
 import { FINISH, createKit, dome, fade, grain, paint, pipe, seeded, soft } from './kit.js';
+import { couch } from './things.js';
+import { benchAt } from '../world/seats.js';
 
+const COUCHES = [['#d98a7a', '#f2d6a2'], ['#5f8f94', '#f0c48a'], ['#a987c9', '#ffd9e4'], ['#d9b06a', '#7fa7a0']]; // cloth, pillow
 export const FOUNTAIN = 1.9, EDGE = 9;
 const LAMPS = Array.from({ length: 8 }, (_, i) => { const a = ((i + 0.5) / 8) * 2 * Math.PI; return [7.4 * Math.sin(a), 7.4 * Math.cos(a)]; });
 
@@ -41,7 +44,8 @@ export function plaza({ calm = () => false } = {}) {
   kit.halo([0, 0.7, 0], 3.4, '#6ec4ff', 0.25);
 
   for (const [x, z] of LAMPS) { kit.under(x, z, 0.9, 0.9, 0.45).add(kit.turned([[0.13, 0], [0.13, 0.08], [0.07, 0.16], [0.04, 0.3], [0.035, 2.4], [0.06, 2.45], [0.1, 2.52]], 14), '#2f2d44', { at: [x, 0, z] }).add(kit.ball(0.16, 16), '#ffe2ae', { at: [x, 2.68, z], glow: 1.25 }).add(kit.cone(0.13, 0.12, 14), '#2f2d44', { at: [x, 2.88, z] }).halo([x, 2.68, z], 1.7, '#ffb86a', 0.6); }
-  for (let i = 0; i < 8; i++) { const a = (i / 8) * 2 * Math.PI, inside = { at: [8.6 * Math.sin(a), 0, 8.6 * Math.cos(a)], turn: [0, a + Math.PI, 0] };
+  for (let i = 0; i < 8; i++) { const b = benchAt(i), inside = { at: [b.x, 0, b.z], turn: [0, b.turn, 0] }; // benches and couches in turn: world/seats.js says where one sits
+    if (b.couch) { couch(kit, inside, ...COUCHES[i / 2]); continue; }
     kit.under(inside.at[0], inside.at[2], 1.5, 1.5, 0.35); for (let k = 0; k < 4; k++) kit.add(kit.box(1.5, 0.035, 0.09), '#b98258', { at: [0, 0.45, -0.16 + 0.11 * k], inside }); for (let k = 0; k < 3; k++) kit.add(kit.box(1.5, 0.09, 0.03), '#b98258', { at: [0, 0.6 + 0.13 * k, -0.24 - 0.02 * k], turn: [-0.15, 0, 0], inside }); for (const s of [-0.65, 0.65]) kit.add(kit.box(0.05, 0.45, 0.4), '#2f2d44', { at: [s, 0.22, 0], inside }).add(kit.box(0.05, 0.5, 0.04), '#2f2d44', { at: [s, 0.68, -0.26], turn: [-0.15, 0, 0], inside }); }
   // a low hedge with flowers all round, trees behind it
   for (let i = 0; i < 64; i++) { if (i % 16 === 8) continue; const a = (i / 64) * 2 * Math.PI, x = 10.2 * Math.sin(a), z = 10.2 * Math.cos(a); kit.add(new THREE.IcosahedronGeometry(0.62, 2), '#3f7a4c', { at: [x, 0.32, z], turn: [i, i * 2, 0], size: [1.05, 0.85, 0.8], thin: true, tint: (c, p) => c.offsetHSL(0.03 * Math.sin(p.x * 9 + p.z * 7), 0, 0.05 * Math.sin(p.x * 23 + p.y * 31 + p.z * 17)) });
