@@ -192,8 +192,12 @@ export function initUploadPanel(root, { onSpec = () => {}, onDeleted = () => {},
     if (!avatarId) return;
     build.disabled = true;
     setStatus('Measuring the photo...');
-    onBuild({ image: img, landmarks: lastFaces?.[0]?.landmarks, size: lastImage }); // the photo reveal (living/reveal.js)
+    // the photo reveal (living/reveal.js). Straight after the upload the stored photo is still loading: wait for it, but not with the measuring
+    let measuring = true;
+    const photo = { image: img, landmarks: lastFaces?.[0]?.landmarks, size: lastImage };
+    if (img.complete && img.naturalWidth) onBuild(photo); else img.decode().then(() => { if (measuring) onBuild(photo); }, () => {});
     const r = await buildSpec(avatarId);
+    measuring = false;
     build.disabled = false;
     if (r.ok) {
       setStatus('Avatar built from your photo. You can fine-tune it in the Character panel.', 'ok');
