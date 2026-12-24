@@ -24,10 +24,10 @@ test('the sway wanders within its range and does not repeat on a short period', 
   for (const p of [4.2, 7.3, 11.1]) assert.ok(Math.abs(wander(5) - wander(5 + p)) > 1e-3, `not periodic at ${p} s`);
 });
 
-test('at rest the head tilts a little; with reduced motion it does not sway or tilt', () => {
-  let tilt = 0;
-  for (let t = 0; t < 30; t += 0.1) tilt = Math.max(tilt, Math.abs(idle(t, {}).rot.head[2]));
-  assert.ok(tilt > 0.005 && tilt < 0.03, `tilt ${tilt}`);
+test('at rest the head leans a little to one side, never upright and never far; with reduced motion it does not sway or tilt', () => {
+  let least = 1, most = 0;
+  for (let t = 0; t < 30; t += 0.1) { const v = idle(t, {}).rot.head[2]; least = Math.min(least, v); most = Math.max(most, v); }
+  assert.ok(least > 0.01 && most > least + 0.005 && most < 0.06, `tilt ${least}..${most}`);
   for (let t = 0; t < 30; t += 0.1) { const r = idle(t, { reduced: true }).rot; assert.ok(r.head[1] === 0 && r.head[2] === 0 && r.hips[2] === 0); }
 });
 

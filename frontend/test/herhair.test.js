@@ -1,7 +1,7 @@
 // Loose hair of Character > Female (src/avatar/herHair.js). Numbers only, no photo.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { HER_HAIR, buildHerHair, herStyleFromPhoto } from '../src/avatar/herHair.js';
+import { HER_HAIR, HIS_HAIR, buildHerHair, herStyleFromPhoto } from '../src/avatar/herHair.js';
 import { HEAD_TOP, skinAlong } from '../src/avatar/hairStyles.js';
 import { surfaceAt } from '../src/avatar/hairHang.js';
 import { FEMALE_HAIR_STYLES } from '../src/avatar/spec.js';
@@ -50,7 +50,8 @@ test('lengths: a bob ends at the jaw, long hair on the chest and back; it lies o
   const low = (s) => lines(s).map((l) => l.at(-1)[1]).sort((a, b) => a - b);
   assert.ok(low('bob')[0] > 1.54 && low('bob').at(-1) < 1.61);
   for (const s of ['long', 'longwavy']) {
-    assert.ok(low(s)[0] > 1.18 && low(s).at(-1) < 1.34, s);
+    const ends = low(s), middle = ends[ends.length >> 1];
+    assert.ok(ends[0] > 1.18 && middle < 1.31 && ends.at(-1) < 1.46, `${s}: ${ends[0]} ${middle} ${ends.at(-1)}`); // most of it on the chest and back; layers beside the face end higher, below the collar bone
     let deep = 0, all = 0;
     for (const [x, y, z] of lines(s).flat()) { if (y > 1.48) continue; const b = surfaceAt(x, y, 'her'); if (!b) continue; all++; if (z < b.front - 0.004 && z > b.back + 0.004) deep++; }
     assert.ok(deep / all < 0.01, `${s}: ${deep} of ${all} points in her body`);
@@ -77,4 +78,20 @@ test('her style from the photo', () => {
   for (const m of [null, undefined, {}, { low: null }, { low: NaN }]) assert.equal(style(m), 'ponytail');
   assert.equal(herStyleFromPhoto({ kind: 'bald' }), 'ponytail');
   for (let low = -1; low < 2; low += 0.1) assert.ok(FEMALE_HAIR_STYLES.includes(style({ low })));
+});
+
+test('her loose hair falls in locks: at the tips it stands in bundles with gaps between them, at the crown it does not', () => {
+  for (const s of ['long', 'longwavy']) {
+    // how uneven the hair is spread round her back, at a height: the share of narrow slices with less than half their part of the strands
+    const thin = (from, to) => { const at = new Array(60).fill(0); for (const l of lines(s)) for (const [x, y, z] of l) if (y > from && y < to && z < -0.05 && Math.abs(x) < 0.066) at[Math.min(59, Math.floor((x + 0.066) / 0.0022))]++; const mean = at.reduce((a, b) => a + b) / 60; return at.reduce((a, v) => a + (v - mean) ** 2, 0) / 60 / mean ** 2; };
+    assert.ok(thin(1.24, 1.3) > 1.5 * thin(1.66, 1.72), `${s}: ${thin(1.24, 1.3)} against ${thin(1.66, 1.72)}`);
+  }
+});
+
+test('his medium wavy hair is made the same way: parted, down to the ears, clear of the eyes, off the shoulders', () => {
+  const h = buildHerHair('wavy', { figure: 'male' }), p = h.positions, n = HIS_HAIR.wavy.segments + 1, tips = [];
+  assert.ok(p.every(Number.isFinite) && h.strands === HIS_HAIR.wavy.strands);
+  for (let i = 0; i < p.length; i += 3) assert.ok(!(p[i + 2] > 0.07 && Math.abs(p[i]) < 0.05 && p[i + 1] > 1.6 && p[i + 1] < 1.725), 'over an eye');
+  for (let s = 0; s < h.strands; s++) tips.push(p[6 * (s * n + n - 1) + 1]);
+  assert.ok(Math.min(...tips) > 1.57 && Math.max(...tips) < 1.7, `${Math.min(...tips)}..${Math.max(...tips)}`);
 });

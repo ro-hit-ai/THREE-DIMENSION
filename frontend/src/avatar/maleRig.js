@@ -39,8 +39,9 @@ import { tintHex, validGains } from './colourCast.js';
 import { buildHair, buildScalp, curveOf, hairHigher, hairTint, capGrow, scalpDarkness, fuzzOf, fuzzOnly, hangsOf, setPhotoStyle, PROCEDURAL_STYLES } from './hairStyles.js';
 import { withHead } from './hairHang.js';
 import { FEMALE_FACE, movedNormals, planFemaleBody } from './female.js';
+import { HER_HAIR, HIS_HAIR, buildHerHair } from './herHair.js';
 import { BEARD_GLSL, HAIR_BLEND, buildFuzz } from './hairFuzz.js';
-import { HAIR_LIGHT, RELIEF_GLSL, SKIN_DETAIL_GLSL, SKIN_LIGHT_GLSL, SKIN_OIL_GLSL, reliefFragment, skinScatter } from './surface.js';
+import { HAIR_LIGHT, SILK_LIGHT, RELIEF_GLSL, SKIN_DETAIL_GLSL, SKIN_LIGHT_GLSL, SKIN_OIL_GLSL, reliefFragment, skinScatter } from './surface.js';
 import { LANDMARK_NAMES, thinPlateWarp } from './warp.js';
 
 export const MODEL_URL = '/models/male08/';
@@ -637,6 +638,8 @@ export function addEyes(material, painter, eyes, { headAt = 'position', hair = '
         float flatness = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 5.0);
         reflectedLight.indirectSpecular *= eyeShade * (eyesOn > 0.5 ? eyeSheen(eyeLum(reflectedLight.indirectSpecular), 0.04 + 0.96 * flatness, irisAt) : eyeShade);
         if (eyesOn > 0.5) reflectedLight.directSpecular = vec3(0.0); else reflectedLight.directSpecular *= eyeShade * eyeShade; // the lamp is already in the room's reflection: no second dot
+        // the catch light: a small soft spot high on the iris, on the lamp's side. A photo's own was taken out with its iris (eyeNoGlint), the painted eyes have none
+        if (eyeRadius > 0.0 && vEyeP.z > 0.0) { vec2 at = eyesOn > 0.5 ? irisFrom : vEyeP.xy / 0.32; reflectedLight.directSpecular += vec3(eyesOn > 0.5 ? 0.6 : 0.75) * (1.0 - smoothstep(0.1, 0.23, length(at - vec2(0.3)))); }
       }
 ${skinScatter('isEye ? 0.0 : bare')}`);
   };
@@ -647,9 +650,10 @@ ${skinScatter('isEye ? 0.0 : bare')}`);
  * tips, each hair a little lighter or darker than the next and gently curved by itself. Where single hairs would be thinner than about two
  * pixels, neighbours are drawn together as one, so the hair always shows lines along the strands and never shimmers.
  */
-export function strandMaterial(fx) {
+export function strandMaterial(fx, { silky = false } = {}) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide, ...HAIR_BLEND });
-  m.userData.cartoon = { hair: true, start: 'hairVary = 0.2;' }; // drawing.js
+  m.userData.cartoon = { hair: true, start: silky ? 'hairVary = 0.2; hairSheen = 0.16;' : 'hairVary = 0.2;' }; // drawing.js
+  m.customProgramCacheKey = () => `strands${silky ? ' silky' : ''}`; // the two differ only in what this function closes over
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, fx);
     s.vertexShader = `varying vec3 vHairAt; uniform vec4 hatPlane; uniform float hatPress; attribute vec3 along, card; attribute float silver, hairs; varying vec3 vHairAlong, vCard; varying float vSilver, vHairs;\n${s.vertexShader}`.replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -659,7 +663,7 @@ export function strandMaterial(fx) {
         if (far > lies) transformed.xz = mid + at * (lies + (far - lies) * keep) / far;
       }
       vHairAt = transformed; vHairAlong = normalMatrix * along; vCard = card; vSilver = silver; vHairs = hairs;`);
-    s.fragmentShader = `varying vec3 vHairAt; uniform vec4 hatPlane; uniform int hairFx; uniform vec3 hairFxColor; varying vec3 vHairAlong, vCard; varying float vSilver, vHairs; float hairRandom = 0.5, hairOpen = 1.0, hairGlint = 1.0, hairVary = 1.0;\n${RELIEF_GLSL}\n${s.fragmentShader}`
+    s.fragmentShader = `varying vec3 vHairAt; uniform vec4 hatPlane; uniform int hairFx; uniform vec3 hairFxColor; varying vec3 vHairAlong, vCard; varying float vSilver, vHairs; float hairRandom = 0.5, hairOpen = 1.0, hairGlint = 1.0, hairVary = 1.0, hairSheen = 1.0;\n${RELIEF_GLSL}\n${s.fragmentShader}`
       .replace('#include <map_fragment>', `
         float across = vCard.x * vHairs, perPx = fwidth(across); // hairs across the ribbon, and how many of them one pixel holds
         float group = min(exp2(ceil(max(0.0, log2(perPx * 1.8)))), max(1.0, exp2(floor(log2(max(vHairs, 1.0)))))); // hairs drawn as one line, so a line is about two pixels wide
@@ -688,7 +692,7 @@ export function strandMaterial(fx) {
       // ribbons seen from behind keep the normal of the head's curve
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal *= faceDirection; nonPerturbedNormal = normal;')
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularColor *= 0.15; material.specularF90 = 0.1;')
-      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${HAIR_LIGHT}`);
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${silky ? SILK_LIGHT : HAIR_LIGHT}`);
   };
   return m;
 }
@@ -801,7 +805,8 @@ export function buildMaleRig({ model, textures, faceModel = null }, { renderer =
   function procedural(style) {
     const key = keyOf(style);
     if (made[key]) return made[key];
-    const h = buildHair(style, { figure }), cap = buildScalp(capGrow(style), hairHigher(style), style);
+    const combed = style in HIS_HAIR || style in HER_HAIR, h = combed ? buildHerHair(style, { figure }) : buildHair(style, { figure }), cap = buildScalp(capGrow(style), hairHigher(style), style);
+    if (combed && !hangsOf(style)) h.head = null; // it ends above the shoulders: it goes with the head alone
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(h.positions, 3));
     const grey = new Float32Array(h.shade.length * 3);
@@ -817,7 +822,7 @@ export function buildMaleRig({ model, textures, faceModel = null }, { renderer =
     cg.setAttribute('position', new THREE.BufferAttribute(cap.positions, 3));
     cg.setIndex(new THREE.BufferAttribute(cap.indices, 1));
     cg.computeVertexNormals();
-    const strands = strandMaterial(hairDye);
+    const strands = strandMaterial(hairDye, { silky: combed });
     const scalp = new THREE.MeshStandardMaterial({ roughness: 0.8, side: THREE.DoubleSide });
     const group = new THREE.Group();
     group.name = `hair-${style}`;
