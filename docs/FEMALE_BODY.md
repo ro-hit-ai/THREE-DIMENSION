@@ -79,7 +79,6 @@ the nose within 3 to 8 mm), so hats, a hood and the hair's top fit without chang
 - **Long hair:** it lies on her front and back as measured on her body in his pose (`src/avatar/herBody.js`, `python3 tools/measure-her-body.py`; figure `her` in `hairHang.js`).
   In a count of about 14,000 points of long hair below the head, 16 (0.1 %) dipped into her, at the sides of the chest. The ponytail of her own head (two pieces of the head mesh,
   320 triangles) and her loose strands are taken out while built hair is on; her lashes stay.
-- **Her own ponytail** (`tail.js`): 2,600 fine strands lie over the tail of her head mesh, measured from its vertices, and end unevenly. They replace the jagged cut-out fringe; the lashes, in the same mesh, stay.
 - **Curly and afro** (`curls.js`): the same coils as on the man. Her own tail leaves a gap at the back of her head, so between the curls the scalp cap stays visible there.
 - **Locks** (`herHair.js`): loose hair is combed into 24 to 26 locks a side. Strands of a lock draw together towards the tips, and each lock has its own length, depth, wave and tone; the layers beside the face end higher,
   the hairs at the hairline are finer, and 420 single hairs stand a little off the rest. No wave or loose hair may swing in front of an eye. The strands that hang underneath are not drawn together, so no gap opens at the back.

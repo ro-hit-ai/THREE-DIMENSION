@@ -314,7 +314,7 @@ function lyingCut(style, m, more = {}) {
 }
 const NATURAL = { line: [1.08, 1.06, 1.0, 0.86], low: -0.35, light: 9, soft: 0.13 };
 lyingCut('short', { ...NATURAL, volume: 1.07, side: 1.13, contrast: 6 }, { strands: 13000, width: 0.0018 });
-lyingCut('swept', { ...NATURAL, line: [1.14, 1.13, 1.1, 1.0], volume: 1.15, side: 1.17, contrast: 6, comb: [-60, -40, -20, 25, 55] }, { strands: 13000, width: 0.0018 });
+lyingCut('swept', { ...NATURAL, line: [1.14, 1.13, 1.1, 1.0], volume: 1.15, side: 1.17, contrast: 6 }, { strands: 13000, width: 0.0018 });
 lyingCut('quiff', { ...NATURAL, line: [1.12, 1.11, 1.08, 0.98], volume: 1.42, side: 1.15, contrast: 7, comb: [-20, -8, 0, 8, 20] }, { strands: 14000, width: 0.0018 });
 /** The hairline at the front, or null: [left of the photo, right], each with the heights at 0, 1/4, 1/2 and 3/4 eye distance from the middle. */
 export const curveOf = (style) => STYLES[style]?.curve ?? null;

@@ -25,7 +25,6 @@ import { buildGlasses, sideFinder } from './glasses.js';
 import { HEAD_TOP, buildHair, buildScalp, capGrow, fuzzOf, fuzzOnly, hairHigher, hairTint, scalpDarkness, skinAlong } from './hairStyles.js';
 import { buildFuzz } from './hairFuzz.js';
 import { CURLS, buildCurls } from './curls.js';
-import { buildTail, tailShape } from './tail.js';
 import { HER_HAIR, buildHerHair } from './herHair.js';
 import { createWomanFit, manBone } from './womanFit.js';
 import { RELIEF_GLSL, darkHairShine, reliefFragment, skinScatter } from './surface.js';
@@ -85,7 +84,7 @@ function bodyMaterial({ map, mask, tone, dress }) {
 
 /** Loose hair and lashes are one mesh; the lashes (a corner of the picture) keep their own black. */
 function hairMaterial(map, gain) {
-  const m = new THREE.MeshStandardMaterial({ name: 'hair', map, roughness: 0.8, side: THREE.DoubleSide, alphaTest: 0.35, alphaToCoverage: true }); // cut out, not blended: half-clear edges hid the strands behind them and let the background through as pale dots
+  const m = new THREE.MeshStandardMaterial({ name: 'hair', map, roughness: 0.8, side: THREE.DoubleSide, alphaTest: 0.35 }); // cut out, not blended: half-clear edges hid the strands behind them and let the background through as pale dots
   m.onBeforeCompile = (s) => {
     s.uniforms.hairGain = gain;
     s.vertexShader = `varying vec3 vTail; varying float vTailY;\n${s.vertexShader}`.replace('#include <skinnormal_vertex>', `#include <skinnormal_vertex>
@@ -132,7 +131,7 @@ export function buildFemaleRig({ model, textures, faceModel = null, faceMap = nu
 
   // ---- hair: her own (tied back), or long hair or a bob built in code (hairStyles.js, in the man's measures) ----
   const ownTail = herTail(head), headIndex = { all: head.geometry.index, bare: dropTriangles(head.geometry.index, (i) => ownTail[i]) }; // under built hair her own ponytail goes
-  const lashesOnly = hair.geometry.attributes.uv ? dropTriangles(hair.geometry.index, (i) => !isLash(hair.geometry.attributes.uv, i)) : hair.geometry.index, looseIndex = hair.geometry.attributes.uv ? dropTriangles(hair.geometry.index, (i) => !isLash(hair.geometry.attributes.uv, i) && hair.geometry.attributes.position.getZ(i) < -0.12) : hair.geometry.index; // the cut-out fringe of her tail goes too: built strands take its place (tail.js)
+  const lashesOnly = hair.geometry.attributes.uv ? dropTriangles(hair.geometry.index, (i) => !isLash(hair.geometry.attributes.uv, i)) : hair.geometry.index, looseIndex = hair.geometry.index;
   const headPlace = head.userData.place = fit.inMan(head), headBone = model.getObjectByName('Bip01_Head'), onHead = fit.jointTo('Bip01_Head'), manSkeleton = fit.skeleton(body.skeleton);
   const under = underHair(head, headPlace, ownTail, fit.toHer('Bip01_Head', head.skeleton)); // her tied-back hair stands off her scalp: under built hair it lies down
   // her head in his measures, for the short hair on the scalp (hairFuzz.js): his hairline, her skin
@@ -143,7 +142,7 @@ export function buildFemaleRig({ model, textures, faceModel = null, faceMap = nu
   const scalpHead = { geometry: scalp, skeleton: fit.skeleton(head.skeleton), bindMatrix: head.bindMatrix, morphTargetDictionary: head.morphTargetDictionary, morphTargetInfluences: head.morphTargetInfluences };
   const hairBones = ['Bip01_Head', 'Bip01_Spine2'].map((n) => body.skeleton.bones.findIndex((b) => b.name === n));
   const hairDye = { hairFx: { value: 0 }, hairFxColor: { value: new THREE.Color() }, hatPlane: { value: new THREE.Vector4(0, 0, 0, 9) }, hatPress: { value: 0 } };
-  const made = {}, tailAt = tailShape(headPlace, ownTail);
+  const made = {};
   let style = 'ponytail', hairHex = spec.hair_color;
   function built(name) {
     if (made[name]) return made[name];
@@ -167,16 +166,6 @@ export function buildFemaleRig({ model, textures, faceModel = null, faceMap = nu
     if (fuzzOf(name) && textures) { fuzz = buildFuzz(scalpHead, name); head.parent.add(fuzz); capMesh.visible = name in CURLS; } // short hair on her scalp in place of the cap, as on the man; between curls the gap her own tail leaves in her head would show, so there the cap stays
     return (made[name] = { group, strands, scalp, strandMesh, fuzz, only: fuzzOnly(name) });
   }
-  let tail = null; // fine strands over her own ponytail
-  function showTail(on) {
-    if (on && !tail && tailAt) {
-      const g = strandGeometry(buildTail(tailAt)), strands = strandMaterial(hairDye, { silky: true });
-      tail = { group: new THREE.Group(), strands };
-      tail.group.name = 'hair-own-tail'; tail.group.matrixAutoUpdate = false; tail.group.matrix.copy(onHead);
-      const mesh = new THREE.Mesh(g, strands); mesh.castShadow = true; mesh.frustumCulled = false; tail.group.add(mesh); headBone.add(tail.group);
-    }
-    if (tail) { tail.group.visible = on; tail.strands.color.set(hairHex).multiplyScalar(0.9); }
-  }
   function showHair(name) {
     style = FEMALE_HAIR_STYLES.includes(name) && name !== 'ponytail' ? name : 'ponytail';
     const own = style === 'ponytail';
@@ -184,7 +173,6 @@ export function buildFemaleRig({ model, textures, faceModel = null, faceMap = nu
     hair.geometry.setIndex(own ? looseIndex : lashesOnly);
     if (under !== null) head.morphTargetInfluences[under] = own ? 0 : 1;
     for (const [n, m] of Object.entries(made)) { const on = n === style; m.group.visible = on; m.strandMesh.visible = on && !m.only; if (m.fuzz) m.fuzz.visible = on; }
-    showTail(own);
     if (own) return;
     const m = built(style), target = new THREE.Color(hairHex);
     m.group.visible = true; m.strandMesh.visible = !m.only;
@@ -317,7 +305,7 @@ export function herTail(head) {
   if (uv) for (let i = 0; i < position.count; i++) out[i] = uv.getX(i) > 0.5 && uv.getY(i) < 0.4 && position.getZ(i) < -0.14 ? 1 : 0;
   return out;
 }
-/** Strands (hairStyles.js, curls.js, tail.js) as three.js wants them. */
+/** Strands (hairStyles.js, curls.js) as three.js wants them. */
 function strandGeometry(h) {
   const g = new THREE.BufferGeometry(), grey = new Float32Array(h.shade.length * 3);
   h.shade.forEach((v, i) => grey.fill(v, i * 3, i * 3 + 3));
