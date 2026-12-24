@@ -15,9 +15,11 @@ Press **Dating** in the menu. Six short steps, then **Create my profile** (after
 4. **Interests:** up to 15 from a fixed list.
 5. **Private fields:** religion and political views, both off. Turned on, they work like a question and are used only for matching, never shown.
    Turning one off deletes the answer.
-6. **Avatar and save:** links the avatar built from your photo (Photo panel), when there is one; shows how your avatar looks on your card, and saves.
-   The body follows the gender you gave (Woman, Man or Cartoon; change it there, and the hair). For other clothes use Dress up, then **Copy the
-   avatar on the stage**. Untick **Show my avatar on my card** and others see only your first letter. Later changes on the stage do not change the card.
+6. **Avatar and save:** build your avatar by hand; no photo is needed to join, match or go on dates. The body follows the gender you gave (Woman, Man or
+   Cartoon; change it there); pick skin, hair, beard and clothes, or press **Surprise me**. For hats, jewellery and more use Dress up, then **Copy the
+   avatar on the stage**. **Show it on the stage** does the opposite. On a date the avatar on the stage is seen; when it is not the one on your card, the date
+   offers **Wear the one from my card**. **Optional: an avatar from your photo** links the one built in the Photo panel; it is only needed for showing
+   photos step by step (docs/DATING_PHOTOS.md) and can be added any time later. Untick **Show my avatar on my card** and others see only your first letter. Later changes on the stage do not change the card.
    **Say hello** (optional, up to 160 characters) is written on your card, and your avatar says it when someone presses **Hear**. Pick a voice, or
    leave the one that fits your avatar; **Hear it** tries it. Phone numbers, emails and links are refused, because everyone who sees the card can read it.
 

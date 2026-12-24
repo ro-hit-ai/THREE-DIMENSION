@@ -504,7 +504,13 @@ const rooms = initRooms({
 // ---- the dating profile (dating/, docs/DATING_PROFILES.md): links the avatar built from the photo, when there is one ----
 initDating({
   currentAvatarId: () => linkedAvatarId, rooms, view: { stage, reducedMotion: () => mq.matches, hush: () => speech.stop(), lipDelay: () => Number(document.getElementById('speech-delay').value) / 1000 },
-  onStage: () => ({ kind: wanted, spec: shown(editor.getSpec()), look: dressing.getLook() }), say: (words) => speech.speakText(words), body: { now: () => wanted, use: showKind },
+  onStage: () => ({ kind: wanted, spec: shown(editor.getSpec()), look: dressing.getLook() }), say: (words) => speech.speakText(words), body: { now: () => wanted, use: showKind,
+    async wear({ kind, spec, wear }) { // the avatar from the dating card: what a card keeps, on the face shape that is there
+      await showKind(kind);
+      const { skin_tone, hair_color, hair_style, facial_hair, build, height, shirt_color, trouser_color } = spec;
+      editor.change({ skin_tone, hair_color, hair_style, facial_hair, build, height, shirt_color, trouser_color });
+      dressing.change({ ...wear, print: dressing.getLook().print, backdrop: dressing.getLook().backdrop });
+    } },
   stage: { // on a date the place is the one both picked; afterwards Dress up's own backdrop is back
     place(name) { datePlace = name; party.backdrop(name ?? dressing.getLook().backdrop); },
     confetti() { if (!mq.matches) party.confetti(); }, glad() { avatar.feel?.('glad', 2.5); },
