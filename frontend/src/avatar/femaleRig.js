@@ -26,7 +26,7 @@ import { HEAD_TOP, buildHair, buildScalp, capGrow, fuzzOf, fuzzOnly, hairHigher,
 import { buildFuzz } from './hairFuzz.js';
 import { HER_HAIR, buildHerHair } from './herHair.js';
 import { createWomanFit, manBone } from './womanFit.js';
-import { RELIEF_GLSL, reliefFragment, skinScatter } from './surface.js';
+import { RELIEF_GLSL, darkHairShine, reliefFragment, skinScatter } from './surface.js';
 
 export const MODEL_URL = '/models/female01/';
 // Mean colours of the shipped pictures, printed by tools/make-female-mask.py.
@@ -86,11 +86,17 @@ function hairMaterial(map, gain) {
   const m = new THREE.MeshStandardMaterial({ name: 'hair', map, roughness: 0.8, side: THREE.DoubleSide, alphaTest: 0.35 }); // cut out, not blended: half-clear edges hid the strands behind them and let the background through as pale dots
   m.onBeforeCompile = (s) => {
     s.uniforms.hairGain = gain;
-    s.fragmentShader = `uniform vec3 hairGain;\n${s.fragmentShader}`.replace('#include <map_fragment>',
+    s.vertexShader = `varying vec3 vTail;\n${s.vertexShader}`.replace('#include <skinnormal_vertex>', `#include <skinnormal_vertex>
+      vTail = vec3(0.0, -1.0, -0.15); // which way the tail hangs
+      #ifdef USE_SKINNING
+        vTail = (skinMatrix * vec4(vTail, 0.0)).xyz;
+      #endif
+      vTail = normalMatrix * vTail;`);
+    s.fragmentShader = `varying vec3 vTail; uniform vec3 hairGain;\n${s.fragmentShader}`.replace('#include <map_fragment>',
       '#include <map_fragment>\n if (!(vMapUv.x > 0.74 && vMapUv.y < 0.15)) diffuseColor.rgb *= hairGain;');
   };
   m.customProgramCacheKey = () => 'female-hair';
-  m.userData.cartoon = { hair: true };
+  m.userData.cartoon = { hair: true, calm: darkHairShine({ how: 'along', way: 'vTail', share: 'vMapUv.x > 0.74 && vMapUv.y < 0.15 ? 0.0 : 1.0', most: 0.04 }) }; // not the lashes
   return m;
 }
 
