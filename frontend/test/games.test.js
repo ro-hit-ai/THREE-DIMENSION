@@ -84,3 +84,80 @@ test('guesses: small words, more than one and a slip of the finger', () => {
   assert.ok(WORDS.length > 120); assert.equal(new Set(WORDS).size, WORDS.length); for (const w of WORDS) { assert.match(w, /^[a-z ]{2,24}$/); assert.equal(judge(w, w), 'right'); } assert.equal(new Set(pickThree()).size, 3);
   for (const a of WORDS) for (const b of WORDS) if (a !== b) assert.notEqual(judge(a, b), 'right', `${a} ${b}`);
 });
+
+// ---- truth or dare ----
+import { DO, PICK, SPIN, createTruthDare } from '../src/games/truthDare.js';
+import { DARES, TRUTHS } from '../src/games/truths.js';
+import { GESTURE_NAMES } from '../src/avatar/gestures.js';
+import { turned } from '../src/games/bottle.js';
+/** Several pages of a game made with lead.js. make (id, line of the page) -> the game */
+function table(ids, make) {
+  const line = [], all = new Map(), muted = new Set(); let here = [...ids];
+  const add = (id) => all.set(id, make({ send: (d) => { if (!muted.has(id)) for (const o of here) if (o !== id) line.push([id, o, JSON.stringify(d)]); }, me: () => id, others: () => here.filter((x) => x !== id), able: (x) => !muted.has(x) }));
+  here.forEach(add); const run = () => { let n = 0; while (line.length) { assert.ok(++n < 5000); const [from, to, d] = line.shift(); if (here.includes(to)) all.get(to).take(from, JSON.parse(d)); } };
+  return { g: (id) => all.get(id), run, muted, get here() { return here; }, wait(s) { for (let t = 0; t < s; t += 0.1) { for (const id of here) all.get(id).tick(0.1); run(); } }, leave(id) { here = here.filter((x) => x !== id); }, come(id) { here.push(id); add(id); } };
+}
+test('truth or dare: everyone gets a turn, chooses, swaps once and may pass', () => {
+  const r = table(['p1', 'p2', 'p3'], (o) => createTruthDare(o)), S = (id = 'p3') => r.g(id).state; r.g('p2').start(); r.run(); same(r, (g) => [g.state.by, g.state.step]); assert.equal(S().step, 'spin'); const seen = [];
+  for (let k = 0; k < 6; k++) {
+    const by = S().by, other = r.here.find((x) => x !== by); seen.push(by); r.g(by).pick('dare'); r.run(); assert.equal(S().step, 'spin', 'not while the bottle turns'); r.wait(SPIN + 0.2); assert.equal(S().step, 'pick'); r.g(other).pick('dare'); r.run(); assert.equal(S().step, 'pick', 'not for someone else');
+    r.g(by).pick(k % 2 ? 'dare' : 'truth'); r.run(); same(r, (g) => g.card); const was = S().n; assert.ok(r.g(by).mine); r.g(by).swap(); r.run(); assert.notEqual(S().n, was); const now = S().n; r.g(by).swap(); r.run(); assert.equal(S().n, now, 'once'); r.g(by).done(); r.run(); assert.equal(S().step, 'spin'); assert.notEqual(S().by, by);
+  }
+  assert.deepEqual([...new Set(seen.slice(0, 3))].length, 3); r.wait(SPIN + PICK + 1); assert.equal(S().step, 'spin', 'whoever does not choose is passed over'); r.g('p1').stop(); r.run(); assert.ok(S(), 'in a group the leader stops it'); r.g('p2').stop(); r.run(); assert.equal(S(), null); assert.equal(S('p2'), null);
+});
+test('truth or dare: leaving, coming late, muted, two at once, and rubbish', () => {
+  const r = table(['p1', 'p2', 'p3'], (o) => createTruthDare(o)); r.g('p3').start(); r.g('p1').start(); r.run(); same(r, (g) => [g.state.by, g.state.game]); assert.equal(r.g('p1').lead.leads, true); assert.equal(r.g('p3').lead.leads, false); r.come('p4'); r.g('p4').hello(); r.run(); assert.equal(r.g('p4').state.by, r.g('p1').state.by);
+  const was = JSON.stringify(r.g('p2').state); for (const m of [null, 1, [], { state: null }, { state: { step: 'do', by: 'p2', kind: 'toString', n: 0, turn: 1, game: 1 } }, { state: { step: 'do', by: 'p2', kind: 'truth', n: 999, turn: 1, game: 1 } }, { state: { step: 'x' } }]) for (const id of ['p1', 'p3']) r.g('p2').take(id, { tod: m }); assert.equal(JSON.stringify(r.g('p2').state), was);
+  r.muted.add('p2'); for (let k = 0; k < 40; k++) { r.wait(1); const by = r.g('p1').state.by; if (r.g('p1').state.step === 'pick') { r.g(by).done(); r.run(); } } assert.notEqual(r.g('p1').state.by, 'p2');
+  const gone = ['p3', 'p4'].find((x) => x !== r.g('p1').state.by); r.leave(gone); r.wait(DO + PICK); assert.notEqual(r.g('p1').state.by, gone); r.leave('p1'); r.wait(0.3); assert.match(r.g(r.here.at(-1)).note, /has left/);
+  const two = table(['p1', 'p2'], (o) => createTruthDare(o)); two.g('p1').start(); two.run(); two.g('p2').stop(); two.run(); assert.equal(two.g('p1').state, null, 'with two either may stop it');
+});
+test('truths, dares and the bottle', () => {
+  assert.ok(TRUTHS.length >= 30 && DARES.length >= 25); assert.equal(new Set(TRUTHS).size, TRUTHS.length); for (const t of TRUTHS) assert.ok(t.endsWith('?') && t.length < 100); for (const [t, act] of DARES) { assert.match(t, /\.$/); if (act) assert.ok(GESTURE_NAMES.includes(act), act); }
+  for (const t of [...TRUTHS, ...DARES.map((d) => d[0])]) assert.doesNotMatch(t, /\b(date|dating|kiss|crush|drink|naked|ex)\b/i, t); assert.equal(turned(0, 3), 0); assert.equal(turned(9, 3), 1);
+});
+
+// ---- beach ball ----
+import { AFTER, EARLY, FALL, HOLD, createBall, flight } from '../src/games/ball.js';
+import { flightAt, onBow } from '../src/games/ballView.js';
+test('beach ball: a rally, a drop, too early, and whoever keeps it too long', () => {
+  const r = table(['p1', 'p2', 'p3'], (o) => createBall(o)), S = () => r.g('p1').state; r.g('p2').start(); r.run(); assert.equal(S().step, 'hold');
+  for (let k = 1; k <= 5; k++) { const by = S().by, to = r.here.find((x) => x !== by), no = r.here.find((x) => x !== by && x !== to); r.g(no).throwTo(to); r.run(); assert.equal(S().step, 'hold'); r.g(by).throwTo(to); r.run(); same(r, (g) => [g.state.step, g.state.to]); assert.equal(S().step, 'fly'); assert.equal(r.g(no).comes, false); r.wait(flight(k - 1) - 0.15); assert.ok(r.g(to).now); r.g(to).catchIt(); r.run(); assert.equal(S().step, 'hold'); assert.equal(S().by, to); assert.equal(S().rally, k); }
+  let to = r.here.find((x) => x !== S().by); r.g(S().by).throwTo(to); r.run(); r.wait(0.3); assert.equal(r.g(to).now, false); r.g(to).catchIt(); r.run(); assert.equal(r.g(to).tried, 'early'); r.wait(flight(5) - 0.5); r.g(to).catchIt(); r.run(); assert.equal(S().step, 'fly', 'one try'); r.wait(0.5); assert.equal(S().step, 'fall'); r.wait(FALL + 0.2); same(r, (g) => g.state.rally); assert.deepEqual([S().step, S().by, S().rally, S().best], ['hold', to, 0, 5]);
+  r.wait(HOLD + 0.2); assert.equal(S().step, 'fly', 'held too long'); r.wait(flight(0) + AFTER + 0.3); assert.equal(S().step, 'fall', 'nobody pressed'); assert.ok(EARLY < flight(999));
+});
+test('beach ball: leaving with the ball, two only, and rubbish', () => {
+  const r = table(['p1', 'p2', 'p3'], (o) => createBall(o)); r.g('p1').start(); r.run(); const S = () => r.g('p1').state; if (S().by !== 'p3') { r.g(S().by).throwTo('p3'); r.run(); r.wait(flight(0) - 0.1); r.g('p3').catchIt(); r.run(); } assert.equal(S().by, 'p3');
+  const was = JSON.stringify(S()); for (const m of [null, { caught: 1, n: S().turn }, { to: 'p1' }, { to: 'nobody' }, { to: 3 }, { missed: 1 }]) r.g('p1').take('p2', { ball: m }); for (const m of [{ to: 'p3' }, { to: 'nobody' }, { caught: 1, n: 0 }]) r.g('p1').take('p3', { ball: m }); r.g('p2').take('p1', { ball: { state: { step: 'hold', by: 'p1', to: 7, turn: 1, game: 1, rally: 0, best: 0 } } }); assert.equal(JSON.stringify(S()), was);
+  r.leave('p3'); r.wait(0.3); assert.notEqual(S().by, 'p3'); r.leave('p2'); r.wait(0.3); assert.equal(S(), null); assert.match(r.g('p1').note, /left/);
+});
+test('beach ball: where they stand, and the way through the air', () => {
+  for (let n = 2; n <= 6; n++) { const p = Array.from({ length: n }, (_, i) => onBow(i, n)); for (let i = 1; i < n; i++) assert.ok(Math.hypot(p[i].x - p[i - 1].x, p[i].z - p[i - 1].z) > 0.7, `${n}: ${i}`); assert.ok(p[0].yaw > 0 && p.at(-1).yaw < 0); }
+  assert.deepEqual(flightAt([0, 1, 0], [2, 1, 0], 0), [0, 1, 0]); assert.deepEqual(flightAt([0, 1, 0], [2, 1, 0], 1), [2, 1, 0]); assert.ok(flightAt([0, 1, 0], [2, 1, 0], 0.5)[1] > 1.6);
+});
+
+// ---- quiz ----
+import { ASK, ROUNDS, SHOW as LOOK, createQuiz, line as sentence } from '../src/games/quiz.js';
+import { QUIZ } from '../src/games/questions.js';
+test('quiz: eight questions, points for speed, the host, and the end', async () => {
+  const asked = [], r = table(['p1', 'p2', 'p3'], (o) => createQuiz({ ...o, comment: o.me() === 'p2' ? async (q) => { asked.push(q); return `So  it is\n${q.answer}!`; } : null })), S = () => r.g('p1').state; r.g('p2').start(); r.run(); await null; await null; const seen = new Set();
+  for (let k = 1; k <= ROUNDS; k++) {
+    same(r, (g) => [g.state.step, g.state.q, g.state.mix, g.question]); assert.equal(S().step, 'ask'); assert.equal(r.g('p1').question.right, null); seen.add(S().q); for (let i = 0; i < 6; i++) await null; const right = S().mix.indexOf(0), wrong = (right + 1) % 4;
+    r.g('p1').choose(right); r.run(); r.g('p1').choose(wrong); r.run(); assert.equal(S().step, 'ask'); assert.deepEqual(r.g('p3').state.told, { p1: 1 }); r.wait(ASK / 2); r.g('p2').choose(right); r.run(); r.g('p3').choose(wrong); r.run(); assert.equal(S().step, 'show'); assert.equal(r.g('p3').question.right, right); assert.equal(S().host, `So it is ${QUIZ[S().q][1]}!`); r.wait(LOOK + 2.3);
+  }
+  assert.equal(S().step, 'end'); same(r, (g) => g.state.score); assert.deepEqual(S().score, { p1: 5 * ROUNDS, p2: 4 * ROUNDS }); assert.equal(seen.size, ROUNDS); assert.equal(asked.length, ROUNDS); r.wait(30); assert.equal(S().step, 'end'); r.g('p3').start(); r.run(); assert.equal(S().step, 'ask'); assert.deepEqual(S().score, {});
+});
+test('quiz: a slow host is asked ahead, and never for a question that is being asked', async () => {
+  let give = null; const asked = [], r = table(['p1', 'p2'], (o) => createQuiz({ ...o, comment: o.me() === 'p1' ? (q) => { asked.push(q.question); return new Promise((ok) => { give = () => ok(`${q.answer}, friends!`); }); } : null })), S = () => r.g('p2').state, rest = async () => { for (let i = 0; i < 8; i++) await null; }; r.g('p1').start(); r.run();
+  assert.equal(asked[0], QUIZ[S().q][0]); r.wait(ASK + LOOK + 1); assert.equal(S().turn, 2); give(); await rest(); assert.equal(asked.length, 2); r.wait(ASK + LOOK); assert.equal(S().turn, 3); assert.notEqual(asked[1], QUIZ[S().q][0]); give(); await rest(); r.wait(ASK + LOOK); assert.equal(S().turn, 4); assert.equal(asked[1], QUIZ[S().q][0], 'as far ahead as it is slow'); r.wait(ASK + 0.5); assert.match(S().host, /, friends!$/); r.g('p1').stop(); r.run(); give(); await rest(); assert.equal(asked.length, 3, 'and not after the game');
+});
+test('quiz: nobody answers, rubbish, and the questions themselves', () => {
+  const r = table(['p1', 'p2'], (o) => createQuiz({ ...o, comment: o.me() === 'p1' ? () => Promise.reject(new Error('off')) : null })); r.g('p1').start(); r.run(); const was = JSON.stringify(r.g('p1').state);
+  for (const m of [{ a: 4, n: 1 }, { a: 1, n: 7 }, { a: 'x', n: 1 }, null]) r.g('p1').take('p2', { quiz: m }); r.g('p1').take('p9', { quiz: { a: 1, n: 1 } }); assert.equal(JSON.stringify(r.g('p1').state), was); for (const v of [{ mix: [0, 0, 1, 2] }, { q: 9999 }, { step: 'x' }]) r.g('p2').take('p1', { quiz: { state: { ...JSON.parse(was), turn: 1, ...v } } }); assert.equal(r.g('p2').state.q, r.g('p1').state.q);
+  r.wait(ASK + 0.2); assert.equal(r.g('p2').state.step, 'show'); assert.ok(r.g('p2').state.host.length > 3); assert.equal(sentence({}), ''); assert.equal(sentence('a'.repeat(500)).length, 180);
+  assert.ok(QUIZ.length >= 50); assert.equal(new Set(QUIZ.map((q) => q[0])).size, QUIZ.length); for (const q of QUIZ) { assert.equal(q.length, 5); assert.equal(new Set(q).size, 5, q[0]); assert.ok(q[0].endsWith('?') && q[0].length < 80, q[0]); for (const a of q.slice(1)) assert.ok(a.length < 28, a); }
+});
+
+test('every page, also the one that starts, is told of each step, so the stage is set up', () => {
+  for (const make of [createBall, createQuiz, createTruthDare]) { const told = {}, r = table(['p1', 'p2'], (o) => { told[o.me()] = []; return make({ ...o, onStep: (s) => told[o.me()].push(s.step) }); }); r.g('p2').start(); r.run(); assert.equal(told.p2.length, 1, make.name); assert.deepEqual(told.p1, told.p2, make.name); }
+});
