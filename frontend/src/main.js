@@ -482,7 +482,7 @@ const rooms = initRooms({
 });
 
 // ---- the dating profile (dating/, docs/DATING_PROFILES.md): links the avatar built from the photo, when there is one ----
-initDating({ currentAvatarId: () => linkedAvatarId });
+initDating({ currentAvatarId: () => linkedAvatarId, rooms });
 
 // ---- render loop ----
 const meter = createFpsMeter();

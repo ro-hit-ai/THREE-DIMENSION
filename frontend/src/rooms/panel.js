@@ -228,7 +228,24 @@ export function initRooms({ stage, speech, getAvatar, describe, reducedMotion = 
     meet?.spoke(said?.text, getAvatar().kind === 'female' ? 'female' : 'male');
   };
 
+  /** Opens the panel, as its button does. */
+  const showPanel = () => { if (panel.hidden) toggle.click(); };
+  const callMe = (name) => { if (name && !nameIn.value.trim()) nameIn.value = name.slice(0, nameIn.maxLength); }; // a name given here before stays
   return {
+    /** For an invitation from elsewhere on the page (dating/people.js): starts a room, or keeps the one we are in. -> its code, or null. */
+    async start(name = '') {
+      showPanel(); callMe(name);
+      if (!view?.room) startBtn.click();
+      for (let i = 0; i < 80 && !view?.room; i++) await new Promise((r) => setTimeout(r, 100));
+      return view?.room ?? null;
+    },
+    /** Joins the room with this code, leaving another one. */
+    join(code, name = '') {
+      showPanel(); callMe(name);
+      if (view?.room === normalizeCode(code)) return;
+      if (view?.room) meet?.leave();
+      codeIn.value = showCode(normalizeCode(code)); join();
+    },
     tick(dt) { meet?.tick(dt); },
     get view() { return view; },
     /** For the test page: the parts inside. */

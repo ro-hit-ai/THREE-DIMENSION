@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse
 from .avatars import router as avatars_router
 from .chat_api import router as chat_router
 from .dating import router as dating_router
+from .dating_matches import router as dating_matches_router
 from .config import API_SCHEMA, get_settings
 from .heads import router as heads_router
 from .rooms import start_room_server
@@ -39,6 +40,7 @@ app.include_router(talking_router)
 app.include_router(heads_router)
 app.include_router(chat_router)
 app.include_router(dating_router)
+app.include_router(dating_matches_router)
 
 
 @app.get("/api/health")

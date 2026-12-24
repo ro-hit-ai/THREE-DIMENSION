@@ -1,0 +1,253 @@
+"""/api/dating, step 2: who fits whom, likes and passes, matches with their messages, and blocking (docs/DATING_MATCHES.md).
+
+Two people are suggested to each other only when each is what the other asked for: gender, age, distance and every dealbreaker, both ways. The fit
+is how well each one's answers suit the other (weighted by how much each question matters to them), so it is the same number on both sides. Nobody
+sees another person's answers, is told that they were liked (unless they like back) or passed, or learns why someone is not suggested.
+
+Every call is for one's own profile and needs its key (X-Profile-Key).
+"""
+
+from __future__ import annotations
+
+import json
+import math
+from datetime import date
+from typing import Literal
+
+from fastapi import APIRouter, Depends, Header
+from fastapi.responses import Response
+from pydantic import BaseModel
+
+from . import db
+from . import dating_options as opt
+from .config import Settings, get_settings
+from .dating import ID_RE, _clean_text, _error, _now, _owner, _read, age_on
+
+router = APIRouter(prefix="/api/dating/profiles/{user_id}", tags=["dating"])
+
+MESSAGE_MAX = 1000
+FIT_STEP = 5  # the fit is shown in steps of 5 %, so changing one answer of your own does not tell what someone else answered
+OPPOSITE = {frozenset(("serious", "casual"))}  # wishes that rarely go together: these people come last, they are not left out
+
+
+# ---------- who fits whom (no database here) ----------
+
+def distance_km(a: dict, b: dict) -> float | None:
+    """Between the two city centres; None when a city is not in the fixed list."""
+    if a["city"].lower() == b["city"].lower():
+        return 0.0
+    if None in (a["lat"], a["lon"], b["lat"], b["lon"]):
+        return None
+    la, lb = math.radians(a["lat"]), math.radians(b["lat"])
+    h = math.sin((lb - la) / 2) ** 2 + math.cos(la) * math.cos(lb) * math.sin(math.radians(b["lon"] - a["lon"]) / 2) ** 2
+    return 2 * 6371 * math.asin(math.sqrt(h))
+
+
+def _wants(a: dict, b: dict, km: float | None) -> bool:
+    """Whether b is someone a asked to meet."""
+    if b["gender"] not in a["wants_genders"] or not a["age_min"] <= b["age"] <= a["age_max"]:
+        return False
+    if km is not None and km > a["travel_km"]:
+        return False
+    return all(b["answers"][q]["answer"] in mine["accepted"] for q, mine in a["answers"].items() if mine["importance"] == "dealbreaker" and q in b["answers"])
+
+
+def suits(a: dict, b: dict) -> bool:
+    km = distance_km(a, b)
+    return _wants(a, b, km) and _wants(b, a, km)
+
+
+def _satisfied(a: dict, b: dict, both: set[str]) -> float:
+    """The share (0..1) of what matters to a that b's answers meet."""
+    total = sum(opt.IMPORTANCE_WEIGHT[a["answers"][q]["importance"]] for q in both)
+    met = sum(opt.IMPORTANCE_WEIGHT[a["answers"][q]["importance"]] for q in both if b["answers"][q]["answer"] in a["answers"][q]["accepted"])
+    return met / total if total else 1.0
+
+
+def fit(a: dict, b: dict) -> int | None:
+    """0..100, the same both ways: the geometric mean of the two shares, less 1/n for having only n questions in common. None without any."""
+    both = a["answers"].keys() & b["answers"].keys()
+    if not both:
+        return None
+    share = max(0.0, math.sqrt(_satisfied(a, b, both) * _satisfied(b, a, both)) - 1 / len(both))
+    return FIT_STEP * round(100 * share / FIT_STEP)
+
+
+# ---------- reading ----------
+
+def _person(con, user_id: str, today: date) -> dict | None:
+    r = con.execute("SELECT u.birth_date, p.* FROM users u JOIN dating_profiles p ON p.user_id = u.id WHERE u.id = ?", (user_id,)).fetchone()
+    if r is None:
+        return None
+    rows = con.execute("SELECT question_id, answer, accepted, importance FROM profile_answers WHERE user_id = ?", (user_id,))
+    return {
+        "id": user_id, "age": age_on(date.fromisoformat(r["birth_date"]), today), "gender": r["gender"], "wants_genders": json.loads(r["wants_genders"]),
+        "age_min": r["age_min"], "age_max": r["age_max"], "city": r["city"], "lat": r["lat"], "lon": r["lon"], "travel_km": r["travel_km"],
+        "intent": r["intent"], "interests": json.loads(r["interests"]), "languages": json.loads(r["languages"]),
+        "answers": {a["question_id"]: {"answer": a["answer"], "accepted": json.loads(a["accepted"]), "importance": a["importance"]} for a in rows},
+    }
+
+
+def _card(con, me: dict, them: dict, today: date) -> dict:
+    """What `me` sees of them: the public profile, the fit and what the two share."""
+    km = distance_km(me, them)
+    return {
+        **_read(con, them["id"], False, today), "fit": fit(me, them), "distance_km": None if km is None else round(km),
+        "shared_interests": [i for i in me["interests"] if i in them["interests"]], "shared_languages": [x for x in me["languages"] if x in them["languages"]],
+    }
+
+
+def _blocked(con, a: str, b: str) -> bool:
+    return con.execute("SELECT 1 FROM dating_blocks WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?)", (a, b, b, a)).fetchone() is not None
+
+
+def _likes(con, a: str, b: str) -> bool:
+    return con.execute("SELECT 1 FROM dating_choices WHERE from_id = ? AND to_id = ? AND choice = 'like'", (a, b)).fetchone() is not None
+
+
+def _matched(con, a: str, b: str) -> bool:
+    return _likes(con, a, b) and _likes(con, b, a) and not _blocked(con, a, b)
+
+
+def _part(con, a: str, b: str) -> None:
+    """Whatever was between the two is gone: the choice of the one who leaves, and the messages of both."""
+    con.execute("DELETE FROM dating_choices WHERE from_id = ? AND to_id = ?", (a, b))
+    con.execute("DELETE FROM dating_messages WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?)", (a, b, b, a))
+
+
+def _message(m, user_id: str) -> dict:
+    return {"id": m["id"], "mine": m["from_id"] == user_id, "at": m["at"], "text": m["text"]}
+
+
+# ---------- the calls ----------
+
+class Choice(BaseModel):
+    choice: Literal["like", "pass"]
+
+
+class MessageIn(BaseModel):
+    text: str
+
+
+def _other(con, user_id: str, other_id: str):
+    """The error when `other_id` is nobody this person can act on. A block by the other looks the same as a profile that is gone."""
+    here = ID_RE.match(other_id) and con.execute("SELECT 1 FROM dating_profiles WHERE user_id = ?", (other_id,)).fetchone()
+    if not here or other_id == user_id or _blocked(con, user_id, other_id):
+        return _error(404, "not_found", "This person is not here any more.")
+    return None
+
+
+@router.get("/people")
+def people(user_id: str, s: Settings = Depends(get_settings), x_profile_key: str | None = Header(None)):
+    """Who to show: suggestions (best fit first), matches (newest message first), and whom this person blocked."""
+    today = date.today()
+    with db.connect(s.storage_dir) as con:
+        if (err := _owner(con, user_id, x_profile_key)) is not None:
+            return err
+        me = _person(con, user_id, today)
+        mine = {r["to_id"]: r["choice"] for r in con.execute("SELECT to_id, choice FROM dating_choices WHERE from_id = ?", (user_id,))}
+        suggestions, matches = [], []
+        for (other,) in con.execute("SELECT user_id FROM dating_profiles WHERE user_id != ?", (user_id,)).fetchall():
+            if _blocked(con, user_id, other):
+                continue
+            if _matched(con, user_id, other):
+                last = con.execute("SELECT * FROM dating_messages WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?) ORDER BY id DESC LIMIT 1",
+                                   (user_id, other, other, user_id)).fetchone()
+                since = con.execute("SELECT MAX(at) FROM dating_choices WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?)",
+                                    (user_id, other, other, user_id)).fetchone()[0]
+                unread = con.execute("SELECT COUNT(*) FROM dating_messages WHERE from_id = ? AND to_id = ? AND seen = 0", (other, user_id)).fetchone()[0]
+                matches.append({**_card(con, me, _person(con, other, today), today), "matched_at": since, "unread": unread, "last": _message(last, user_id) if last else None})
+            elif other not in mine and suits(me, them := _person(con, other, today)):
+                suggestions.append(_card(con, me, them, today))
+        apart = lambda c: frozenset((me["intent"], c["intent"])) in OPPOSITE  # noqa: E731
+        suggestions.sort(key=lambda c: (apart(c), -(c["fit"] or 0), -len(c["shared_interests"]), c["id"]))
+        matches.sort(key=lambda c: (c["last"] or {}).get("at") or c["matched_at"], reverse=True)
+        blocked = [dict(r) for r in con.execute(
+            "SELECT u.id, u.display_name FROM dating_blocks b JOIN users u ON u.id = b.to_id WHERE b.from_id = ? ORDER BY b.at", (user_id,))]
+    choices = list(mine.values())
+    waiting = sum(1 for i, c in mine.items() if c == "like" and i not in {m["id"] for m in matches})
+    return {"suggestions": suggestions, "matches": matches, "blocked": blocked, "passed": choices.count("pass"), "liked": waiting}
+
+
+@router.put("/choices/{other_id}")
+def choose(user_id: str, other_id: str, body: Choice, s: Settings = Depends(get_settings), x_profile_key: str | None = Header(None)):
+    """Like or pass. `matched` tells whether they like this person too; nothing is said when they do not (yet)."""
+    today = date.today()
+    with db.connect(s.storage_dir) as con:
+        if (err := _owner(con, user_id, x_profile_key) or _other(con, user_id, other_id)) is not None:
+            return err
+        if body.choice == "like" and not _likes(con, user_id, other_id) and not suits(_person(con, user_id, today), _person(con, other_id, today)):
+            return _error(404, "not_found", "This person is not here any more.")  # not suggested (any more), without telling why
+        if body.choice == "pass" and _matched(con, user_id, other_id):
+            _part(con, user_id, other_id)
+        con.execute("INSERT INTO dating_choices (from_id, to_id, choice, at) VALUES (?,?,?,?)"
+                    " ON CONFLICT (from_id, to_id) DO UPDATE SET choice = excluded.choice, at = excluded.at", (user_id, other_id, body.choice, _now()))
+        return {"choice": body.choice, "matched": _matched(con, user_id, other_id)}
+
+
+@router.delete("/choices/{other_id}", status_code=204)
+def take_back(user_id: str, other_id: str, s: Settings = Depends(get_settings), x_profile_key: str | None = Header(None)):
+    """Undoes a pass. A like is not taken back here: once they like each other it is a match, and that is ended with a pass."""
+    with db.connect(s.storage_dir) as con:
+        if (err := _owner(con, user_id, x_profile_key)) is not None:
+            return err
+        con.execute("DELETE FROM dating_choices WHERE from_id = ? AND to_id = ? AND choice = 'pass'", (user_id, other_id))
+    return Response(status_code=204)
+
+
+@router.delete("/passes", status_code=204)
+def see_again(user_id: str, s: Settings = Depends(get_settings), x_profile_key: str | None = Header(None)):
+    """Everyone this person passed can be suggested again."""
+    with db.connect(s.storage_dir) as con:
+        if (err := _owner(con, user_id, x_profile_key)) is not None:
+            return err
+        con.execute("DELETE FROM dating_choices WHERE from_id = ? AND choice = 'pass'", (user_id,))
+    return Response(status_code=204)
+
+
+@router.put("/blocks/{other_id}", status_code=204)
+def block(user_id: str, other_id: str, s: Settings = Depends(get_settings), x_profile_key: str | None = Header(None)):
+    """Neither sees the other any more, and the messages between them are deleted. The other person is not told."""
+    with db.connect(s.storage_dir) as con:
+        if (err := _owner(con, user_id, x_profile_key) or _other(con, user_id, other_id)) is not None:
+            return err
+        _part(con, user_id, other_id)
+        con.execute("INSERT INTO dating_blocks (from_id, to_id, at) VALUES (?,?,?)", (user_id, other_id, _now()))
+    return Response(status_code=204)
+
+
+@router.delete("/blocks/{other_id}", status_code=204)
+def unblock(user_id: str, other_id: str, s: Settings = Depends(get_settings), x_profile_key: str | None = Header(None)):
+    with db.connect(s.storage_dir) as con:
+        if (err := _owner(con, user_id, x_profile_key)) is not None:
+            return err
+        con.execute("DELETE FROM dating_blocks WHERE from_id = ? AND to_id = ?", (user_id, other_id))
+    return Response(status_code=204)
+
+
+def _not_matched(con, user_id: str, other_id: str):
+    return None if ID_RE.match(other_id) and _matched(con, user_id, other_id) else _error(403, "not_matched", "You can write to each other once you both like each other.")
+
+
+@router.get("/messages/{other_id}")
+def messages(user_id: str, other_id: str, after: int = 0, s: Settings = Depends(get_settings), x_profile_key: str | None = Header(None)):
+    """The messages with one match, oldest first (`after`: only those newer than that id). Theirs count as seen from now on."""
+    with db.connect(s.storage_dir) as con:
+        if (err := _owner(con, user_id, x_profile_key) or _not_matched(con, user_id, other_id)) is not None:
+            return err
+        rows = con.execute("SELECT * FROM dating_messages WHERE id > ? AND ((from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?)) ORDER BY id",
+                           (after, user_id, other_id, other_id, user_id)).fetchall()
+        con.execute("UPDATE dating_messages SET seen = 1 WHERE from_id = ? AND to_id = ?", (other_id, user_id))
+        return {"messages": [_message(m, user_id) for m in rows]}
+
+
+@router.post("/messages/{other_id}", status_code=201)
+def write(user_id: str, other_id: str, body: MessageIn, s: Settings = Depends(get_settings), x_profile_key: str | None = Header(None)):
+    text = _clean_text(body.text)
+    with db.connect(s.storage_dir) as con:
+        if (err := _owner(con, user_id, x_profile_key) or _not_matched(con, user_id, other_id)) is not None:
+            return err
+        if not 1 <= len(text) <= MESSAGE_MAX:
+            return _error(422, "invalid_message", f"Write 1 to {MESSAGE_MAX} characters.")
+        cur = con.execute("INSERT INTO dating_messages (from_id, to_id, at, text) VALUES (?,?,?,?)", (user_id, other_id, _now(), text))
+        return _message(con.execute("SELECT * FROM dating_messages WHERE id = ?", (cur.lastrowid,)).fetchone(), user_id)

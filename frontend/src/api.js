@@ -96,4 +96,14 @@ export const signUpProfile = (body) => call('/api/dating/profiles', { method: 'P
 export const getProfile = (id, key) => call(`/api/dating/profiles/${encodeURIComponent(id)}`, { headers: keyed(key), cache: 'no-store' });
 export const saveProfile = (id, key, body) =>
   call(`/api/dating/profiles/${encodeURIComponent(id)}`, { method: 'PUT', headers: keyed(key, json), body: JSON.stringify(body) });
+const mine = (me, path, method = 'GET', body) =>
+  call(`/api/dating/profiles/${encodeURIComponent(me.id)}/${path}`, { method, headers: keyed(me.key, body ? json : {}), cache: 'no-store', ...(body && { body: JSON.stringify(body) }) });
+export const getPeople = (me) => mine(me, 'people');
+export const choosePerson = (me, id, choice) => mine(me, `choices/${encodeURIComponent(id)}`, 'PUT', { choice });
+export const undoPass = (me, id) => mine(me, `choices/${encodeURIComponent(id)}`, 'DELETE');
+export const forgetPasses = (me) => mine(me, 'passes', 'DELETE');
+export const blockPerson = (me, id) => mine(me, `blocks/${encodeURIComponent(id)}`, 'PUT');
+export const unblockPerson = (me, id) => mine(me, `blocks/${encodeURIComponent(id)}`, 'DELETE');
+export const getMessages = (me, id, after = 0) => mine(me, `messages/${encodeURIComponent(id)}?after=${after}`);
+export const sendMessage = (me, id, text) => mine(me, `messages/${encodeURIComponent(id)}`, 'POST', { text });
 export const deleteProfile = (id, key) => call(`/api/dating/profiles/${encodeURIComponent(id)}`, { method: 'DELETE', headers: keyed(key) });
