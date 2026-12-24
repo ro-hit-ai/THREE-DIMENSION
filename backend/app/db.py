@@ -19,6 +19,44 @@ CREATE TABLE IF NOT EXISTS avatars (
 )
 """
 
+# Dating profiles (app/dating.py, docs/DATING_PROFILES.md). A user is one person in the friends test; their profile and answers are kept apart
+# so matching (a later step) can read the answers without the rest. No photo is stored here: the avatar is linked by its id.
+DATING_SCHEMA = """
+CREATE TABLE IF NOT EXISTS users (
+    id           TEXT PRIMARY KEY,
+    created_at   TEXT NOT NULL,
+    updated_at   TEXT NOT NULL,
+    key_hash     TEXT NOT NULL,   -- sha256 of the key the person's browser keeps; the key itself is never stored
+    consent_at   TEXT NOT NULL,   -- when they agreed the profile is stored on this computer
+    display_name TEXT NOT NULL,
+    birth_date   TEXT NOT NULL,   -- ISO date; only the age is shown to others
+    avatar_id    TEXT             -- their avatar (avatars.id), if linked
+);
+CREATE TABLE IF NOT EXISTS dating_profiles (
+    user_id       TEXT PRIMARY KEY,
+    gender        TEXT NOT NULL,
+    wants_genders TEXT NOT NULL,  -- JSON list
+    age_min       INTEGER NOT NULL,
+    age_max       INTEGER NOT NULL,
+    city          TEXT NOT NULL,
+    lat           REAL,           -- the city centre, only for cities in the fixed list
+    lon           REAL,
+    travel_km     INTEGER NOT NULL,
+    languages     TEXT NOT NULL,  -- JSON list of language ids
+    intent        TEXT NOT NULL,
+    interests     TEXT NOT NULL   -- JSON list of interest ids
+);
+CREATE TABLE IF NOT EXISTS profile_answers (
+    user_id     TEXT NOT NULL,
+    question_id TEXT NOT NULL,
+    sensitive   INTEGER NOT NULL DEFAULT 0,  -- 1: an optional sensitive field the person turned on
+    answer      TEXT NOT NULL,
+    accepted    TEXT NOT NULL,               -- JSON list of answers they accept from a partner
+    importance  TEXT NOT NULL,
+    PRIMARY KEY (user_id, question_id)
+);
+"""
+
 
 @contextmanager
 def connect(storage_dir: Path):
@@ -27,6 +65,7 @@ def connect(storage_dir: Path):
     con.row_factory = sqlite3.Row
     try:
         con.execute(SCHEMA)
+        con.executescript(DATING_SCHEMA)
         have = {r[1] for r in con.execute("PRAGMA table_info(avatars)")}
         for col in ("spec", "texture"):  # databases created by earlier milestones
             if col not in have:

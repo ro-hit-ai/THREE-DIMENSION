@@ -1,0 +1,46 @@
+# Dating profiles (step 1 of avatar-first dating)
+
+Sign-up and a dating profile for the friends test: a few friends each make a profile on this computer, before anything about dating goes online.
+Matching, date rooms and the reveal ladder are later steps; this step only collects and keeps the profile. Everything stays local and free.
+
+## Using it
+
+Press **Dating** in the menu. Six short steps, then **Create my profile**:
+
+1. **About you:** the name others see, birth date (18 or older; others see only the age), gender, city, languages, and agreeing that the profile is
+   stored on this computer.
+2. **Who you want to meet:** genders, ages, how far you would travel, and what you are looking for (serious, casual, friends first).
+3. **Questions:** 30 values and lifestyle questions; answer at least 20 and skip any. For each: your answer, the answers you accept from a partner, and
+   how much it matters (not at all, a little, somewhat, very, dealbreaker).
+4. **Interests:** up to 15 from a fixed list.
+5. **Private fields:** religion and political views, both off. Turned on, they work like a question and are used only for matching, never shown.
+   Turning one off deletes the answer.
+6. **Avatar and save:** links the avatar built from your photo (Photo panel), when there is one, and saves.
+
+Open the panel again to change anything (**Save changes**) or to **Delete my profile** (press twice). Deleting removes the profile and its answers;
+the avatar stays until it is deleted in the Photo panel.
+
+There are no accounts yet. Sign-up gives this browser a key (kept in localStorage); changing, reading in full or deleting the profile needs it. So
+each friend makes their profile in their own browser profile. Clearing the browser's site data loses the key, and the profile can then no longer be
+changed from the page. Real sign-in comes before anything goes online.
+
+## What is stored
+
+In the same SQLite file as the avatars (`storage/avatars.db`, git-ignored): tables `users` (name, birth date, when consent was given, the key's
+sha256, the linked avatar id), `dating_profiles` (the basics, wishes and interests; a city from the fixed list also gets its centre, rounded to about
+a kilometre, for distances later) and `profile_answers` (one row per answered question or private field that is on).
+
+No photo is stored for dating, and no field describes or rates how a person looks. The questions, interests, languages and cities are fixed lists in
+`backend/app/dating_options.py`; their ids are stored, so never rename or reuse one.
+
+## API (`/api/dating`, API version 13)
+
+| Call | What it does |
+| --- | --- |
+| `GET /options` | the questions, lists and limits the page shows |
+| `POST /profiles` | sign-up; 201 with `{key, profile}`. 400 `consent_required`, 422 `under_18` or `invalid_profile` with `fields` (field: message) |
+| `GET /profiles/{id}` | the public part (name, age, gender, city, intent, languages, interests, avatar); with header `X-Profile-Key`, the whole profile |
+| `PUT /profiles/{id}` | replaces the profile (needs the key) |
+| `DELETE /profiles/{id}` | deletes the user, profile and answers (needs the key) |
+
+A missing key is 401 `key_required`, a wrong one 403 `wrong_key`. Tests: `backend/tests/test_dating.py`, `frontend/test/dating.test.js`.
