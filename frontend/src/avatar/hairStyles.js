@@ -76,7 +76,7 @@ const STYLES = {
   // medium wavy: hangs to about ear height, parted so the front falls to the side, a wave across each strand
   wavy: {
     skull: HEAD_TOP, start: 1.01, capGrow: 1.015, width: 0.006,
-    fuzz: { top: 0.007, sides: 0.006, front: 0, recede: 0, sideRise: 0.012, soft: 0.006, comb: [0, -0.8, -0.3] },
+    fuzz: { top: 0.007, sides: 0.003, front: 0, recede: 0, sideRise: 0.03, soft: 0.006, comb: [0, -0.8, -0.3] },
     strands: 4500, segments: 9, length: (t) => (0.05 + 0.035 * t.rand) * (1 - 0.2 * t.front), lift: 0.12, gravity: 0.32, wave: 0.014, waveLength: 0.05, offset: 1.035,
     comb: (t, d, side) => (t.front > 0.3 ? [side * 0.25, 0.1, -0.9] : [d[0] * 0.1, -0.7, -0.5]),
   },

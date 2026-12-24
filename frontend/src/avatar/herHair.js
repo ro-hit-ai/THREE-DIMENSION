@@ -25,15 +25,9 @@ function rng(seed) {
  * locks: on each side; gather: how far a lock draws together at its tips (0..1); uneven: how much shorter a lock may be; frame: how much shorter the layers beside the face are
  */
 export const HER_HAIR = {
-  long: { strands: 9000, segments: 26, width: 0.0034, body: 0.02, part: 0.012, tip: (u, r) => 1.285 - 0.05 * u - 0.05 * r * r, wave: 0.0065, waveLength: 0.2, forward: 0.24, tuck: 0.012, locks: 22, gather: 0.8, uneven: 0.06, frame: 0.1, point: 0.05, depth: 0.5 },
+  long: { strands: 9000, segments: 26, width: 0.0034, body: 0.02, part: 0.012, tip: (u, r) => 1.285 - 0.05 * u - 0.05 * r * r, wave: 0.0065, waveLength: 0.2, forward: 0.24, tuck: 0.012, locks: 22, gather: 0.8, uneven: 0.06, frame: 0.095, point: 0.045, depth: 0.5 },
   longwavy: { strands: 9000, segments: 34, width: 0.0034, body: 0.024, part: 0.024, tip: (u, r) => 1.3 - 0.05 * u - 0.05 * r * r, wave: 0.0125, waveLength: 0.135, forward: 0.27, tuck: 0.004, locks: 20, gather: 0.78, uneven: 0.06, frame: 0.09, point: 0.05, depth: 0.55 },
   bob: { strands: 8000, segments: 22, width: 0.0034, body: 0.021, part: 0.026, tip: (u, r) => 1.556 + 0.02 * u + 0.012 * r * r, wave: 0.006, waveLength: 0.13, forward: 0, tuck: 0.02, locks: 20, gather: 0.72, uneven: 0.014, frame: 0.012, point: 0.016, depth: 0.5 },
-};
-/** Character > Male's "Medium wavy": parted, falling in waves to the ears. His long styles are made from those above. */
-export const HIS_HAIR = {
-  wavy: { strands: 6500, segments: 16, width: 0.0034, body: 0.016, part: 0.03, tip: (u, r) => 1.632 - 0.02 * smooth(0.3, 0.8, u) + 0.022 * r, wave: 0.0095, waveLength: 0.085, forward: 0, tuck: 0.012, locks: 14, gather: 0.85, uneven: 0.035, frame: 0.02, point: 0.03, depth: 0.6 },
-  // grown out to the jaw in loose waves, shorter beside the face, longest at the neck: not her even bob
-  bob: { strands: 7500, segments: 20, width: 0.0034, body: 0.017, part: 0.028, tip: (u, r) => 1.605 - 0.035 * smooth(0.1, 0.7, u) + 0.012 * r, wave: 0.0105, waveLength: 0.1, forward: 0, tuck: 0.004, locks: 15, gather: 0.85, uneven: 0.035, frame: 0.03, point: 0.03, depth: 0.6 },
 };
 const LOOSE = 420, LOOSE_WIDTH = 0.0004; // single hairs that stand a little off the rest, and half their width
 
@@ -102,7 +96,7 @@ const lineAcross = (u, side) => side * mix(52, 185, u ** 0.8) * DEG;
 
 /** The same arrays as buildHair in hairStyles.js. */
 export function buildHerHair(style, { seed = 11, figure = 'her' } = {}) {
-  const cfg = (figure === 'male' && HIS_HAIR[style]) || HER_HAIR[style] || HIS_HAIR[style], rand = rng(seed), n = cfg.segments + 1, total = cfg.strands, v = 2 * n * total;
+  const cfg = HER_HAIR[style], rand = rng(seed), n = cfg.segments + 1, total = cfg.strands, v = 2 * n * total;
   const positions = new Float32Array(3 * v), normals = new Float32Array(3 * v), alongs = new Float32Array(3 * v), card = new Float32Array(3 * v), shade = new Float32Array(v), hairs = new Float32Array(v), locks = { 1: locksOf(cfg, rand), [-1]: locksOf(cfg, rand) }, indices = new Uint32Array(6 * (n - 1) * total);
   for (let s = 0, q = 0; s < total; s++) {
     const side = s % 2 ? 1 : -1, u = rand(), start = rand() < 0.45 ? 0.01 * rand() : 0.85 * rand(), layer = (1 - 0.75 * start) * (0.55 + 0.45 * rand());

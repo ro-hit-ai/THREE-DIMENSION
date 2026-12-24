@@ -31,3 +31,16 @@ test('curls: an afro is as deep as it is wide, and curly hair hangs lower than i
   assert.ok(Math.abs(w - d) < 0.05, `${w.toFixed(3)} wide, ${d.toFixed(3)} deep`);
   assert.ok(span(buildCurls('curly').positions, 1) > 0.2);
 });
+
+test('his loose waves: clear of the eyes, off the shoulders, close to the head, and the bob longer than medium wavy', () => {
+  const ends = (style) => { const h = buildCurls(style), p = h.positions, n = CURLS[style].segments + 1, out = []; for (let s = 0; s < h.strands; s++) out.push(p[6 * (s * n + n - 1) + 1]); return out.sort((a, b) => a - b); };
+  for (const style of ['wavy', 'bob']) {
+    const p = buildCurls(style).positions, tips = ends(style);
+    assert.ok(tips[0] > 1.535 && tips.at(-1) < 1.8, `${style}: ${tips[0]}..${tips.at(-1)}`);
+    for (let i = 0; i < p.length; i += 3) {
+      assert.ok(!(p[i + 2] > 0.07 && Math.abs(p[i]) < 0.05 && p[i + 1] > 1.6 && p[i + 1] < 1.725), `${style}: over an eye`);
+      assert.ok(Math.abs(p[i]) < 0.13, `${style}: ${p[i]} stands out at the side`);
+    }
+  }
+  assert.ok(ends('wavy')[100] > ends('bob')[100] + 0.02);
+});

@@ -40,7 +40,7 @@ import { buildHair, buildScalp, curveOf, hairHigher, hairTint, capGrow, scalpDar
 import { withHead } from './hairHang.js';
 import { FEMALE_FACE, movedNormals, planFemaleBody } from './female.js';
 import { CURLS, buildCurls } from './curls.js';
-import { HER_HAIR, HIS_HAIR, buildHerHair } from './herHair.js';
+import { HER_HAIR, buildHerHair } from './herHair.js';
 import { BEARD_GLSL, HAIR_BLEND, buildFuzz } from './hairFuzz.js';
 import { HAIR_LIGHT, SILK_LIGHT, darkHairShine, RELIEF_GLSL, SKIN_DETAIL_GLSL, SKIN_LIGHT_GLSL, SKIN_OIL_GLSL, reliefFragment, skinScatter } from './surface.js';
 import { LANDMARK_NAMES, thinPlateWarp } from './warp.js';
@@ -806,7 +806,7 @@ export function buildMaleRig({ model, textures, faceModel = null }, { renderer =
   function procedural(style) {
     const key = keyOf(style);
     if (made[key]) return made[key];
-    const coiled = style in CURLS, combed = !coiled && (style in HIS_HAIR || style in HER_HAIR), h = combed ? buildHerHair(style, { figure }) : coiled ? buildCurls(style) : buildHair(style, { figure }), cap = buildScalp(capGrow(style), hairHigher(style), style);
+    const coiled = style in CURLS, combed = !coiled && style in HER_HAIR, h = combed ? buildHerHair(style, { figure }) : coiled ? buildCurls(style) : buildHair(style, { figure }), cap = buildScalp(capGrow(style), hairHigher(style), style);
     if (combed && !hangsOf(style)) h.head = null; // it ends above the shoulders: it goes with the head alone
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(h.positions, 3));
@@ -1007,7 +1007,7 @@ export function buildMaleRig({ model, textures, faceModel = null }, { renderer =
       m.style = style;
       showMade(m, true);
       layHair(m);
-      if (m.fuzz) { m.fuzz.visible = true; m.fuzz.material.color.copy(target).multiplyScalar(style === 'photo' ? 2 * hairTint(style) : 1.4); }
+      if (m.fuzz) { m.fuzz.visible = true; m.fuzz.material.color.copy(target).multiplyScalar(style === 'photo' ? 2 * hairTint(style) : CURLS[style]?.tip ? 0.7 : 1.4); }
       m.strands.color.copy(target).multiplyScalar(hairTint(style));
       m.scalp.color.copy(target).multiplyScalar(scalpDarkness(style) * hairTint(style));
       m.group.matrix.copy(toBone).multiply(new THREE.Matrix4().makeScale(widthScale, 1, 1));
