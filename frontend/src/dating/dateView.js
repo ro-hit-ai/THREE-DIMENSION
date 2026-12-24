@@ -17,7 +17,7 @@ const button = (text, act, className = '') => { const b = el('button', { type: '
 /**
  * @param rooms rooms/panel.js; name () -> our name in the room; say (words) -> our avatar says them
  * @param stage { place(name | null), confetti(), glad() }: the picture behind, confetti, our avatar's happy face
- * @param body { wanted() -> 'male' | 'female' | null, from the profile; now() -> what stands on the stage; use(kind) }
+ * @param body { wanted() -> 'male' | 'female' | null, from the profile; now() -> what stands on the stage; use(kind); card?() -> puts on the avatar from our card, or null when it is on already }
  * @param invite (matchId, code) -> sends the invitation, resolves to whether it went; again (matchId, yes) -> { both } | null
  * @param dated (matchId, { seconds, mine, theirs }): the date is over, how long it was and how long each talked
  * @param photo (matchId) -> whether our avatar may wear its photo face with this match
@@ -44,7 +44,7 @@ export function createDateView({ box, rooms, name, say, stage, body, invite, aga
     const words = el('input', { type: 'text', maxLength: 300, placeholder: 'Type it, your avatar says it', autocomplete: 'off' }); words.setAttribute('aria-label', 'What your avatar says');
     const speak = el('form', { className: 'dating-write' }, words, el('button', { type: 'submit', className: 'primary', textContent: 'Say' }));
     speak.addEventListener('submit', (e) => { e.preventDefault(); const t = words.value.trim(); if (!t) return; words.value = ''; date.own.push({ who: 'me-said', text: t, at: rooms.view?.log.at(-1)?.at ?? 0 }); say(t); });
-    const change = el('div', { className: 'dating-body-row', hidden: true }), swap = button('', () => { body.use(body.wanted()); change.hidden = true; });
+    const change = el('div', { className: 'dating-body-row', hidden: true }), swap = button('', () => { const wear = body.card?.(); if (wear) wear(); else body.use(body.wanted()); change.hidden = true; });
     change.append(el('span', { className: 'hint' }), swap);
     let to = null; // whom our camera goes to
     const film = videoPart({ name: who.display_name, button, ask: (word) => video(who.id, word), theirs: () => rooms.videoOf(peer()),
@@ -122,8 +122,9 @@ export function createDateView({ box, rooms, name, say, stage, body, invite, aga
     parts.during.hidden = !here;
     parts.film.video.check(); parts.film.draw();
     const want = body.wanted(), now = body.now(), man = want === 'male';
-    parts.change.hidden = !want || !['male', 'female'].includes(now) || now === want;
-    parts.change.firstChild.textContent = `Your avatar is the ${man ? 'woman' : 'man'} now.`; parts.swap.textContent = `Use the ${man ? 'man' : 'woman'}`;
+    const card = !!body.card?.();
+    parts.change.hidden = !card && (!want || !['male', 'female'].includes(now) || now === want);
+    parts.change.firstChild.textContent = card ? 'This is not the avatar on your card.' : `Your avatar is the ${man ? 'woman' : 'man'} now.`; parts.swap.textContent = card ? 'Wear the one from my card' : `Use the ${man ? 'man' : 'woman'}`;
     parts.mic.textContent = rooms.micOn ? '🎤 Microphone on' : '🎤 Talk with my microphone'; parts.mic.setAttribute('aria-pressed', String(rooms.micOn));
     const last = v?.log.filter((l) => l.who === 'them-said' || l.who === 'them').at(-1);
     parts.heard.hidden = !last; if (last) parts.heard.textContent = `${them}: \u201c${last.text}\u201d`;

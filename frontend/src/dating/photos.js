@@ -8,7 +8,7 @@ const WHAT = ['', 'only soft colours', 'the outline of your head and hair, still
 /** What to say and offer. photos: what the backend gives ({ step, mine, steps, my_photo, their_photo }). No DOM, so the tests run it. */
 export function photoOffer(photos, name) {
   const { step, mine, steps, my_photo, their_photo } = photos;
-  if (!my_photo) return { text: 'To show your photos step by step, both of you need an avatar made from a photo. Build yours in Photo, then link it in My profile, step 6.', act: 'link' };
+  if (!my_photo) return { text: 'To show your photos step by step, both of you need an avatar made from a photo; everything else works without one. Build yours in Photo, then link it in My profile, step 6.', act: 'link' };
   if (!their_photo) return { text: `${name} has no avatar made from a photo yet, so there is nothing to show step by step.`, act: null };
   if (mine > step) return { text: `You said yes to \u201c${STEP_NAMES[mine]}\u201d. ${name} finds out only by saying yes too.`, act: 'wait', next: mine };
   if (step < steps) return { text: step ? `You both see: ${STEP_NAMES[step].toLowerCase()}.` : 'You know each other\u2019s avatars. Your photos appear step by step, each step only when you both say yes.', act: 'ask', next: step + 1, what: WHAT[step + 1] };
