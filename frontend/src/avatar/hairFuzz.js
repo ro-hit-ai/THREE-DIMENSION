@@ -133,6 +133,9 @@ export function buildFuzz(head, style) {
         }
         // single hairs at the hairline are far thinner than a pixel: show them faintly, not as dots
         if (vLayer > 0.001) diffuseColor.a *= mix(0.3, 1.0, smoothstep(0.25, 0.85, edge));
+        ${beard ? `// a thin beard shows skin between its hairs: at full strength each of them is a black dot, so they are drawn as faint as they are thin
+        float thin = 1.0 - smoothstep(0.25, 0.6, fuzzFull);
+        if (vLayer > 0.001) diffuseColor.a *= mix(1.0, 0.4, thin);` : ''}
         if (diffuseColor.a < 0.04) discard;
         hairOpen = smoothstep(0.1, 0.9, vLayer);
         diffuseColor.rgb *= mix(mix(1.1, 0.55, smoothstep(0.3, 0.95, edge)), 1.25, hairOpen) * // where the hair is thin nothing shades its roots

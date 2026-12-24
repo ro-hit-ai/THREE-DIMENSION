@@ -142,6 +142,13 @@ test('the lamps are warmer when stylized and come back exactly, also under a moo
   drawing.set('realistic'); run(); light.setMood(null); run(); assert.deepEqual(state(), plain);
 });
 
+test('realistic: the hairs of a thin beard are faint, not black dots; hair of the head and a full beard are drawn as before', async () => {
+  const avatar = createAvatar(buildMaleRig({ model: await load('male08') })), head = avatar.object3d.getObjectByName('head'), of = (style) => { const f = buildFuzz(head, style); return [f, compiled(f.material)]; };
+  const [beard, s] = of('beard'), rule = s.fragmentShader.match(/thin = 1\.0 - smoothstep\(([\d.]+), ([\d.]+), fuzzFull\)/).slice(1).map(Number), thin = (d) => { beard.userData.density(d); return 1 - THREE.MathUtils.smoothstep(s.uniforms.fuzzFull.value, ...rule); };
+  assert.match(s.fragmentShader, /if \(vLayer > 0\.001\) diffuseColor\.a \*= mix\(1\.0, 0\.4, thin\)/);
+  assert.equal(thin(1), 0); assert.ok(thin(0.25) > 0.95); assert.ok(thin(0.5) > 0.2 && thin(0.5) < thin(0.35));
+  assert.doesNotMatch(of('short')[1].fragmentShader, /thin = /);
+});
 test('a thin beard is only a soft shade when stylized; the hair of the head keeps its strands', async () => {
   const avatar = createAvatar(buildMaleRig({ model: await load('male08') })), head = avatar.object3d.getObjectByName('head');
   const start = (style) => buildFuzz(head, style).material.userData.cartoon.start;
