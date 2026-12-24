@@ -77,7 +77,7 @@ body:not([data-panel]) #drawer { display: none; }
   #badges .badge[data-state='ok'] #health-text { display: none; }
 }
 /* ---- a phone: the menu along the bottom, the drawer a sheet above it, the avatar over that ---- */
-@media (max-width: 560px), (max-width: 760px) and (orientation: portrait) {
+@media (max-width: 560px), (max-width: 1100px) and (orientation: portrait) {
   :root { --top: 50px; --nav-h: calc(62px + env(safe-area-inset-bottom)); --sheet: 47vh; --sheet: 47dvh; --stage-left: 0px; --stage-bottom: var(--nav-h); }
   body[data-panel] { --stage-left: 0px; --stage-bottom: calc(var(--nav-h) + var(--sheet) - 18px); } /* the sheet's round corners lie on the picture */
   body[data-panel='chat-panel'] { --sheet: max(54dvh, min(390px, 62dvh)); } /* room for the answers */

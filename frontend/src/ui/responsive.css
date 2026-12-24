@@ -1,0 +1,58 @@
+/* Loaded last (ui/sheet.js): how the page fits a tablet, a phone, and a phone on its side (docs/LAYOUT.md). The first rules are in style.css. */
+
+/* ---- the top bar never pushes a button off the edge ---- */
+#topbar h1 { flex: 0 1 auto; min-width: 34px; overflow: hidden; }
+#topbar > button { flex: none; min-height: 44px; } #topbar > button.round { width: 44px; height: 44px; }
+@media (max-width: 480px) {
+  #topbar { gap: 6px; padding: 0 8px 0 12px; }
+  #card-open { display: grid; place-items: center; width: 44px; padding: 0; } #card-open span { display: none; }
+  #stage-record[data-state='idle'], #stage-record:not([data-state]) { justify-content: center; width: 44px; padding: 0; }
+  :is(#stage-record[data-state='idle'], #stage-record:not([data-state])) .text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+
+/* ---- fingers ---- */
+@media (pointer: coarse) {
+  button { min-height: 44px; } button.round { width: 44px; height: 44px; }
+  select, input[type='text'], input[type='date'], input[type='number'] { min-height: 44px; }
+  #drawer summary { display: flex; align-items: center; min-height: 44px; }
+  .dating-chip { min-height: 44px; padding-inline: 14px; }
+  #world .world-people button, #world .world-safety button { min-height: 44px; }
+}
+
+/* ---- the sheet: pulled by its top edge ---- */
+#sheet-grip { display: none; }
+@media (max-width: 560px), (max-width: 1100px) and (orientation: portrait) {
+  #sheet-grip { flex: none; display: grid; place-items: center; width: 100%; height: 22px; min-height: 22px; margin-bottom: -8px; padding: 0; border: 0; background: none; touch-action: none; cursor: grab; }
+  #sheet-grip:hover:not(:disabled) { background: none; } #sheet-grip:active:not(:disabled) { transform: none; }
+  #sheet-grip::before { content: ''; width: 44px; height: 5px; border-radius: 5px; background: var(--edge); }
+  #drawer-head { touch-action: none; user-select: none; }
+  #drawer { transition: height 0.24s var(--ease); } body.sheet-drag #drawer { transition: none; }
+  body.sheet-full { --stage-bottom: calc(var(--nav-h) + 47dvh); } /* it lies under the sheet: its size stays, so nothing is drawn anew */
+  body.sheet-full :is(#view-tools, #living) { visibility: hidden; }
+}
+
+/* ---- a tablet held upright: the sheet in the middle, room for the avatar over it ---- */
+@media (min-width: 700px) and (max-width: 1100px) and (orientation: portrait) {
+  :root { --nav-h: calc(72px + env(safe-area-inset-bottom)); --sheet: 42dvh; }
+  .nav-btn { flex: 0 1 112px; font-size: 13px; } #rail { justify-content: center; gap: 10px; }
+  #drawer { left: 50%; right: auto; width: min(760px, 100%); translate: -50% 0; }
+  #drawer > :is(aside, section) { padding-inline: 24px; } #drawer-head { padding-inline: 24px 18px; } #drawer .drawer-tabs { margin-inline: 24px; }
+  body.at-home { --stage-bottom: calc(var(--nav-h) + 262px); } #home { height: 280px; padding: 22px 28px; } #home-go { grid-template-columns: repeat(4, 1fr); } #home-go img { height: 92px; }
+  #dating-greet { grid-template-columns: 1fr 1fr; } #dating-greet > :is(h3, ul, .hint) { grid-column: 1 / -1; }
+}
+
+/* the tip stays off the panel of the square */
+@media (max-width: 1120px) and (min-width: 561px) and (orientation: landscape) { .world-hint { max-width: calc(100% - 610px); min-width: 180px; } }
+
+/* ---- a phone on its side: the avatar keeps its half, free of things lying on it ---- */
+@media (max-height: 520px) and (min-width: 561px) {
+  :root { --drawer: min(46vw, 380px); }
+  #topbar > button, #topbar > button.round { min-height: 40px; height: 40px; } #topbar > button.round { width: 40px; }
+  #view-tools { top: calc(var(--top) + 6px); right: 6px; padding: 3px; gap: 0; } #view-tools button { width: 40px; height: 40px; }
+  #living #living-hint { display: none; }
+  body[data-panel] #living-ask { display: none; }
+  #living-ask { right: 60px; left: 12px; bottom: 8px; width: auto; transform: none; }
+  #drawer > :is(aside, section) { padding-inline: 14px; gap: 10px; }
+  .world-side { max-height: calc(100% - 16px); top: 8px; left: 8px; width: 250px; } .world-guide { display: none; } .world-signs { bottom: 6px; left: auto; right: 8px; transform: none; } .world-hint { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { #drawer { transition: none !important; } }

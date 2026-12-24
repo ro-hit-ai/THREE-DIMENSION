@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { FAR, createDrawing, isFar } from '../src/avatar/drawing.js';
+import { EDGE, FAR, createDrawing, isFar } from '../src/avatar/drawing.js';
 import { PROCEDURAL_STYLES, buildHair } from '../src/avatar/hairStyles.js';
 import { HER_HAIR, buildHerHair } from '../src/avatar/herHair.js';
 import { lighterHair } from '../src/avatar/unseen.js';
@@ -42,6 +42,17 @@ test('far away the line is not a second mesh, and it does not flicker at the bor
   s.drawing.set('stylized'); s.before(); s.after();
   assert.deepEqual([line(me), line(far)], [true, false]);
   assert.equal(isFar(FAR.from - 0.1, false), false); assert.equal(isFar(FAR.from - 0.1, true), true); assert.equal(isFar(FAR.until - 0.1, true), false);
+  assert.ok(isFar(EDGE.from + 0.1, false, EDGE) && !isFar(EDGE.until - 0.1, true, EDGE) && EDGE.from < FAR.until && EDGE.until > 4.8, 'behind our own avatar on the square, before the hair gets lighter');
+});
+
+test('between the two borders the line is an edge in the shader and the hair keeps all its strands', () => {
+  const me = person(0, 0), hair = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial()), h = buildHair('short'), index = new THREE.BufferAttribute(h.indices, 1);
+  hair.geometry.setAttribute('position', new THREE.BufferAttribute(h.positions, 3)); hair.geometry.setAttribute('card', new THREE.BufferAttribute(h.card, 3)); hair.geometry.setIndex(index);
+  const s = stage(me), depth = (p) => { p.root.updateMatrixWorld(true); s.camera.updateMatrixWorld(); return -new THREE.Vector3(0, 1, 0).applyMatrix4(p.root.matrixWorld).applyMatrix4(s.camera.matrixWorldInverse).z; };
+  const between = person(0, -((EDGE.from + FAR.until) / 2 - depth(me))); between.root.add(hair); s.scene.add(between.root); between.root.updateMatrixWorld(true);
+  s.drawing.set('stylized'); s.before();
+  assert.equal(between.mesh.children.find((o) => o.name === 'cartoon-outline').visible, false); assert.equal(me.mesh.children.find((o) => o.name === 'cartoon-outline').visible, true);
+  assert.equal(hair.geometry.index, index); s.after();
 });
 
 test('far away hair has a sixth of its triangles for one picture; all of it comes back', () => {

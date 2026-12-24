@@ -592,9 +592,11 @@ living = initLiving({
 });
 moodLight.setPlace(placeLight);
 function frame(now = performance.now()) {
-  if (!pacer.due(now, framesPerSecond({ writing: !!chat?.writing, talking: speech.speaking, smooth: smooth(now) }))) { requestAnimationFrame(frame); return; }
+  const pace = framesPerSecond({ writing: !!chat?.writing, talking: speech.speaking, smooth: smooth(now) });
+  if (!pacer.due(now, pace)) { requestAnimationFrame(frame); return; }
   meter.frame(now);
   timer.update();
+  stage.keepUp(now, !pace && !isRecording() && !recording.drives);
   if (!recording.drives) { // a video made frame by frame has its own time
     advance(timer.getDelta());
     recording.frame();
