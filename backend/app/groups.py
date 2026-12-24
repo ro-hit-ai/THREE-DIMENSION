@@ -24,7 +24,7 @@ GROUPS = 20  # at once
 SEAT_KEPT = 60.0  # seconds a place is kept for someone on the way, or whose connection dropped
 SEEN_KEPT = 3600.0  # how long after it ended someone in it can still be reported
 SEEN_MOST = 300
-TALK = ("chat", "speech", "date", "gesture")  # what someone muted cannot send; the pages do not play their voice line either
+TALK = ("chat", "speech", "date", "gesture", "pet")  # what someone muted cannot send; the pages do not play their voice line either
 
 
 @dataclass

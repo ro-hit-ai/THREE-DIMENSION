@@ -17,6 +17,7 @@ import { getDatingOptions } from '../api.js';
 import { normalizeSpec } from '../avatar/spec.js';
 import { createCompanion, TURN } from '../pets/companion.js';
 import { ANIMALS, LOVE, TRICKS, normalizePet } from '../pets/pet.js';
+import { createPetPlay } from '../pets/play.js';
 import { normalizeLook } from '../avatar/wardrobe.js';
 
 const KEYS = { ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0] };
@@ -73,7 +74,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, gr
   const hint = el('p', { className: 'world-hint', textContent: matchMedia('(pointer: coarse)').matches ? 'Touch the ground to walk, or a couch to sit. Walk up to someone to meet them.' : 'Click the ground to walk, or a couch to sit. Walk up to someone to meet them.' });
   const card = el('div', { className: 'world-card', role: 'dialog', hidden: true });
   const trip = el('div', { className: 'world-trip', hidden: true });
-  const groupRoom = createGroupRoom({ rooms, say, getAvatar, float, leave: (why) => { if (away?.group) backToSquare(why); }, blocked: (m) => lobby.blockTag(String(m.tag), m.name, m.profile), report: (name, whom, lines, block) => askReport(name, whom, lines, block) });
+  const groupRoom = createGroupRoom({ rooms, pets, say, getAvatar, float, leave: (why) => { if (away?.group) backToSquare(why); }, blocked: (m) => lobby.blockTag(String(m.tag), m.name, m.profile), report: (name, whom, lines, block) => askReport(name, whom, lines, block) });
   const root = el('div', { id: 'world', hidden: true }, side, signs, petRow, hint, note, card, groupList.box, trip, groupRoom.box);
   document.body.append(root);
 
@@ -232,7 +233,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, gr
   function onDate() {
     const a = away;
     trip.hidden = true; root.classList.add('on-date'); document.body.classList.remove('in-world'); opener.setAttribute('aria-pressed', 'false');
-    const done = a.done = () => { if (away !== a) return; endTogether(); away = null; root.classList.remove('on-date'); trip.insertBefore(rig, speak); close(); };
+    const done = a.done = () => { if (away !== a) return; endTogether(); away = null; root.classList.remove('on-date'); trip.insertBefore(rig, petPlay.row); close(); };
     dating.meet({ id: a.date, display_name: a.with }, a.room, { place: a.place, extra: rig, done, blocked: () => lobby.blockTag(a.tag, a.with, a.date) }).then((ok) => { if (!ok) done(); });
   }
   function backToSquare(why = '') { endTogether(); groupRoom.end(); root.querySelector('.world-report')?.remove(); rooms.leave(); away = null; trip.hidden = true; enter(); if (why) { lobby.state.note = why; draw(); } }
@@ -263,8 +264,9 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, gr
   function takeSelfie() {
     const size = 1080, cam = new THREE.PerspectiveCamera(30, 1, 0.1, 60), c = document.createElement('canvas'); c.width = c.height = size; // its own camera: both of them, whatever the window's shape
     const both = [getAvatar(), rooms.debug.remote.avatarOf(rooms.view?.peer)].filter(Boolean), high = both.reduce((t, a) => t + EYES * a.viewScale, 0) / both.length;
-    cam.position.set(0, high + 0.02, 3.15); cam.lookAt(0, high - 0.3, 0); cam.updateMatrixWorld(); floats.forEach((f) => { f.t.visible = false; });
-    stage.picture(size, size, (renderer, scene) => { renderer.render(scene, cam); c.getContext('2d').drawImage(renderer.domElement, 0, 0, size, size); }); floats.forEach((f) => { f.t.visible = true; });
+    if (rooms.debug.remote.withPets) { cam.position.set(0, high - 0.1, 4.7); cam.lookAt(0, high - 0.72, 0); } else { cam.position.set(0, high + 0.02, 3.15); cam.lookAt(0, high - 0.3, 0); } // with their pets: down to the ground
+    cam.updateMatrixWorld(); floats.forEach((f) => { f.t.visible = false; }); rooms.debug.remote.plainPets(true);
+    stage.picture(size, size, (renderer, scene) => { renderer.render(scene, cam); c.getContext('2d').drawImage(renderer.domElement, 0, 0, size, size); }); floats.forEach((f) => { f.t.visible = true; }); rooms.debug.remote.plainPets(false);
     c.toBlob((blob) => {
       if (!blob || !away) return;
       dropPhoto(); shot = URL.createObjectURL(blob);
@@ -293,12 +295,15 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, gr
   rooms.on({ date(id, data) { if (away && !away.group && id === rooms.view?.peer) together.take(data); } });
   const rig = el('div', { className: 'world-rig' }, play, selfieAsk, stickers, tools, trouble);
   root.append(picture);
-  trip.append(where, heard, rig, speak, el('div', { className: 'world-row' }, mic, button('Back', () => backToSquare())), el('div', { className: 'world-row world-safety' }, button('Block', blockThem),
+  const petPlay = createPetPlay(() => pets); let lifted = 0; // on a walk; a hangout from Friends has its own (dating/dateView.js)
+  /** With pets one sees the ground, so the two stand above the panel. */
+  function lift() { const on = away && !away.group && !away.date && rooms.debug.remote.withPets, b = on ? Math.round((trip.offsetHeight + 24) / 10) * 10 : 0; if (b !== lifted) { lifted = b; rooms.debug.remote.cover(0, b); } }
+  trip.append(where, heard, rig, petPlay.row, speak, el('div', { className: 'world-row' }, petPlay.button, mic, button('Back', () => backToSquare())), el('div', { className: 'world-row world-safety' }, button('Block', blockThem),
     button('Report', () => { const a = away; if (rooms.micOn) rooms.mic(); askReport(a.with, { room: a.room }, linesOf(rooms.view?.log), () => { if (away === a) blockThem(); else lobby.blockTag(a.tag, a.with); }); })));
   function drawTrip() {
     if (!away || away.group) return;
     if (away.date) { drawTogether(!!rooms.view?.peers.length); return; }
-    trip.hidden = false;
+    trip.hidden = false; petPlay.draw(); if (!rooms.view?.peers.length) { petPlay.button.hidden = petPlay.row.hidden = true; petPlay.button.setAttribute('aria-expanded', 'false'); }
     const v = rooms.view, here = !!v?.peers.length; away.met ||= here;
     where.textContent = v?.error && !here ? v.error : here ? `${WHERE[away.place][0]} At ${WHERE[away.place][1]} with ${away.with}` : away.met ? `${away.with} has left.` : `On the way to ${WHERE[away.place][1]} with ${away.with}…`;
     drawTogether(here); speak.hidden = mic.hidden = !here; mic.textContent = rooms.micOn ? '🎤 Microphone on' : '🎤 Talk'; mic.setAttribute('aria-pressed', String(!!rooms.micOn));
@@ -315,7 +320,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, gr
     tick(dt) {
       for (const f of floats) { f.at += dt; f.t.position.set(0, EYES + (away ? 0.3 : 0.62) + 0.1 * f.at, 0); f.t.material.opacity = Math.min(1, (2.6 - f.at) * 2.5); }
       if (floats.some((f) => f.at > 2.6)) { floats.filter((f) => f.at > 2.6).forEach((f) => dropTag(f.t)); floats = floats.filter((f) => f.at <= 2.6); }
-      if (away?.group) groupRoom.tick(dt); else if (away) together.tick(dt);
+      if (away?.group) groupRoom.tick(dt); else if (away) together.tick(dt); lift();
       if (!lobby.state.on) return;
       lobby.tick(dt, push());
       const me = lobby.state.me, mine = getAvatar(), g = ground();

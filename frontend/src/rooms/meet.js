@@ -19,6 +19,7 @@ import { byArrival, cleanName, createFocus, labelFor } from './group.js';
 import { RELAY_HZ, STATE_HZ, checkEvent, createAssembler, decodeFrame, encodeFrame, photoParts } from './protocol.js';
 import { DEFAULT_LAG, createClockSync, createEventQueue, createFrameBuffer, inboundAudio, lagFromStats, playoutDelay } from './timeline.js';
 
+const PET_EVERY = 0.3; // seconds between two things someone does with a pet, at least
 const PROFILE_SECONDS = 1; // how often our look is compared with what was sent
 const RELAY_PROFILE_MAX = 60000; // characters: what the room server takes in one message, with room to spare
 const RETRIES = 2; // new handshakes after a direct connection failed
@@ -31,12 +32,13 @@ export const ME = 'me'; // our own avatar, among the ids handed to the stage
  * @param name () -> the name we go by in the room ('': "Guest N")
  * @param photoData async () -> base64 JPEG of our photo face, or null
  * @param sharePhoto () -> whether the person allows their photo face to be shown to the others
+ * @param pet () -> our pet (pets/pet.js) or null; what is done with one goes to remote.pet?.(who, act, whose): 'me' or an id
  * @param remote { show(id, profile, photo|null, label) -> Promise, hide(id), hideAll(), avatarOf(id), update(dt, ours, focus), panOf(id) -> -1..1 }
  * @param voice { current(), setOnTrack(fn), lipDelay(), micMouth(dt) -> 0..1 | null, micTalking?() -> boolean, playRemote(id, stream|null), place?(id, pan),
  *   speak(text, gender) -> {tick(dt) -> frame|null, stop()}, outputDelay() }
  * @param onChange (view) -> for the panel; onDate (id, data) -> what a date's other page sends (dating/date.js)
  */
-export function createMeet({ url, iceServers = [], getAvatar, describe, name = () => '', photoData = async () => null, sharePhoto = () => false, remote, voice, onChange = () => {}, onDate = () => {}, onGroup = () => {},
+export function createMeet({ url, iceServers = [], getAvatar, describe, name = () => '', photoData = async () => null, sharePhoto = () => false, remote, voice, onChange = () => {}, onDate = () => {}, onGroup = () => {}, pet = () => null,
   now = () => performance.now() / 1000, WebSocketImpl = globalThis.WebSocket, RTCPeerConnectionImpl = globalThis.RTCPeerConnection, isSpeaking = () => false }) {
   const view = { server: 'off', room: null, me: null, peers: [], peer: null, link: null, error: '', log: [], here: [], group: null }; // here: the others who are windows on this computer, as the room server says
   const members = new Map(); // id -> everything about one other person in the room
@@ -123,7 +125,7 @@ export function createMeet({ url, iceServers = [], getAvatar, describe, name = (
       id, offerer, peer: null, link: 'connecting', retries: 0, retryTimer: null,
       clock: createClockSync(), frames: createFrameBuffer(), events: createEventQueue(), photos: createAssembler(),
       profile: null, photo: null, photoId: null, building: Promise.resolve(), mirror: false, speech: null,
-      lag: null, prevStats: null, statsClock: 0, videoOut: null, videoIn: null, sentKey: null, sentPhotoId: null,
+      lag: null, prevStats: null, statsClock: 0, videoOut: null, videoIn: null, petAt: -Infinity, sentKey: null, sentPhotoId: null,
     };
     members.set(id, m);
     profileClock = PROFILE_SECONDS; // our look goes to them on the next frame
@@ -189,7 +191,7 @@ export function createMeet({ url, iceServers = [], getAvatar, describe, name = (
       return;
     }
     const e = checkEvent(d);
-    if (!e || (silent(m.id) && ['chat', 'speech', 'date', 'gesture'].includes(e.type))) return;
+    if (!e || (silent(m.id) && ['chat', 'speech', 'date', 'gesture', 'pet'].includes(e.type))) return;
     switch (e.type) {
       case 'profile': {
         const p = e.profile, renamed = p.name !== m.profile?.name;
@@ -207,6 +209,11 @@ export function createMeet({ url, iceServers = [], getAvatar, describe, name = (
       case 'gesture': case 'mood': case 'feel':
         if (e.t === null) apply(m, e); else m.events.push(e);
         break;
+      case 'pet': {
+        const of = e.of === null ? m.id : e.of === myId ? 'me' : e.of;
+        if ((of !== 'me' && !members.has(of)) || now() - m.petAt < PET_EVERY) break;
+        m.petAt = now(); remote.pet?.(m.id, e.act, of); break;
+      }
       case 'date': onDate(m.id, e.data); break;
       case 'chat': note('them', e.text, m.id); break;
       case 'speech':
@@ -237,7 +244,8 @@ export function createMeet({ url, iceServers = [], getAvatar, describe, name = (
   }
   function wireProfile(p, share) {
     const photo = share && p.photo ? { id: String(p.photo.id).replace(/[^\w-]/g, '').slice(0, 64), options: p.photo.options } : null;
-    return { kind: p.kind, name: cleanName(name()), spec: p.spec, look: p.look, hair: p.hair ?? null, photo };
+    const own = pet();
+    return { kind: p.kind, name: cleanName(name()), spec: p.spec, look: p.look, hair: p.hair ?? null, photo, ...(own && { pet: own }) };
   }
   function ourPhoto(id) {
     if (photoCache.id !== id) photoCache = { id, data: Promise.resolve().then(photoData).catch(() => null) }; // read once, sent to each who needs it
@@ -334,6 +342,8 @@ export function createMeet({ url, iceServers = [], getAvatar, describe, name = (
     hush(id, on) { if (on) hushed.add(id); else hushed.delete(id); hush(); changed(); },
     hushed: (id) => hushed.has(id),
     chat(text) { const t = String(text ?? '').trim().slice(0, 500); if (!t) return false; note('me', t); return post({ k: 'e', type: 'chat', text: t }); },
+    /** A trick of our own pet, or stroking one: ours, or that of the person with this id. */
+    pet(act, of = 'me') { if (of !== 'me' && !members.has(of)) return; if (!view.group?.muted.includes(myId)) post({ k: 'e', type: 'pet', act, ...(of !== 'me' && { of }) }); remote.pet?.('me', act, of); },
     /** For a date (dating/date.js): sent to everyone in the room. */
     date(data) { return members.size > 0 && post({ k: 'e', type: 'date', data }); },
     /** Our camera to this one person (a MediaStreamTrack), or null: nothing more goes out. For a date (dating/video.js), which asks both first. */

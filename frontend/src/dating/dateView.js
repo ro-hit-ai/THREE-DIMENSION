@@ -1,5 +1,6 @@
 // The date on the screen (docs/DATING_DATE.md): both avatars stand on the stage (rooms/), this part of the Dating panel has the place, the games, a way
 // to talk, and at the end the question whether they would meet again. date.js knows the rules.
+import { createPetPlay } from '../pets/play.js';
 import { forbidRecording } from '../record/hooks.js';
 import { GAMES, PLACES, createDate, createMeter } from './date.js';
 import { linesOf, reportForm } from './report.js';
@@ -23,13 +24,14 @@ const button = (text, act, className = '') => { const b = el('button', { type: '
  * @param photo (matchId) -> whether our avatar may wear its photo face with this match
  * @param video (matchId, word?) -> { ready, mine, both } | null: the two yeses for video (video.js)
  * @param block (matchId) -> whether it went; report (matchId, { reason, note, lines, block }) -> null or why not; reasons () -> [{ id, label }]
+ * @param pets () -> pets/index.js, our own pet: its tricks
  * @param onEnd () the date is over and the panel is free again
  */
-export function createDateView({ box, rooms, name, say, stage, body, invite, again, dated = () => {}, photo = () => false, video = async () => null, block, report, reasons = () => [], onEnd }) {
+export function createDateView({ box, rooms, name, say, stage, body, invite, again, dated = () => {}, photo = () => false, video = async () => null, block, report, reasons = () => [], pets = () => null, onEnd }) {
   let allow = null, allowGuest = null; // allows recording again: after a date, and after a room where someone else is on a date
   let date = null; // { who: { id, display_name }, game: createDate, met, peer, over, code, trouble, reporting }
   const id = () => rooms.view?.me ?? null, peer = () => rooms.view?.peer ?? null;
-  const parts = {};
+  const parts = {}, play = createPetPlay(pets);
   let clock = 0;
 
   function build(who) {
@@ -50,7 +52,7 @@ export function createDateView({ box, rooms, name, say, stage, body, invite, aga
     const film = videoPart({ name: who.display_name, button, ask: (word) => video(who.id, word), theirs: () => rooms.videoOf(peer()),
       alone: () => { const v = rooms.view; return !!date?.peer && v?.peers.length === 1 && v.link === 'direct'; },
       send(track) { if (track) to = peer(); const went = !!to && rooms.video(to, track); if (!track) to = null; return went; } });
-    const during = el('div', { className: 'dating-during' }, film.box, places, games, table, mic, speak);
+    const during = el('div', { className: 'dating-during' }, film.box, places, games, table, play.button, play.row, mic, speak);
     Object.assign(parts, { film, line, heard, places, games, table, mic, during, change, swap });
     box.replaceChildren(el('div', { className: 'dating-date-head' }, el('h3', { textContent: `Hangout with ${who.display_name}` }), button('Leave the hangout', end)), safety(who), line, change, during, heard);
     box.hidden = false; box.closest('#dating-panel')?.classList.add('on-date');
@@ -119,7 +121,7 @@ export function createDateView({ box, rooms, name, say, stage, body, invite, aga
     parts.line.dataset.kind = date.trouble ? 'error' : '';
     parts.line.textContent = date.trouble ? date.trouble : here ? (v.link === 'direct' ? 'You are together.' : v.link === 'relay' ? 'You are together, without a voice line: type what you want to say.' : `${them} is coming in\u2026`)
       : date.met ? `${them} has left. They can come back with the same invitation.` : date.code === null ? 'Getting the place ready\u2026' : date.host ? `The invitation is in your chat. Waiting for ${them}\u2026` : 'Going there\u2026';
-    parts.during.hidden = !here;
+    parts.during.hidden = !here; play.draw();
     parts.film.video.check(); parts.film.draw();
     const want = body.wanted(), now = body.now(), man = want === 'male';
     const card = !!body.card?.();
@@ -144,7 +146,7 @@ export function createDateView({ box, rooms, name, say, stage, body, invite, aga
     let last = performance.now();
     clearInterval(clock);
     clock = setInterval(() => { const t = performance.now(); d.meter.tick((t - last) / 1000, !!d.peer && peer() === d.peer, rooms.speaker); last = t; }, 250);
-    build(who); if (extra) parts.during.insertBefore(extra, parts.mic); draw();
+    build(who); if (extra) parts.during.insertBefore(extra, play.button); draw();
     return date;
   }
   /** Out of the room, at once. */

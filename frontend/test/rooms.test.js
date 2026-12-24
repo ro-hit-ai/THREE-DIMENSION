@@ -63,7 +63,7 @@ test('events from the other page are checked: unknown kinds, bad names and long 
   assert.equal(checkEvent({ k: 'e', type: 'feel', name: 'a b' }), null);
   assert.equal(checkEvent({ k: 'e', type: 'profile', profile: { kind: 'dragon' } }), null);
   const p = checkEvent({ k: 'e', type: 'profile', profile: { kind: 'female', spec: [1], photo: { id: '../x', options: {} } } });
-  assert.deepEqual(p.profile, { kind: 'female', name: '', spec: {}, look: {}, hair: null, photo: null });
+  assert.deepEqual(p.profile, { kind: 'female', name: '', spec: {}, look: {}, hair: null, photo: null, pet: null });
   assert.equal(checkEvent({ k: 'e', type: 'profile', profile: { kind: 'male', name: '  Ana\u202e\n  María   de la Luz Fernández ' } }).profile.name, 'Ana María de la Luz Fern', 'one plain line, 24 characters at most');
   assert.equal(checkEvent({ k: 'e', type: 'photo-part', id: 'a', i: 0, n: 1, data: '<script>' }), null);
 });
@@ -365,7 +365,7 @@ function fakeRtc() {
   return { PC, all };
 }
 
-function page({ server, rtc, clock, look = { kind: 'male' }, share = false, photo = null, avatar = fakeAvatar(), noRtc = false, name = '' }) {
+function page({ server, rtc, clock, look = { kind: 'male' }, share = false, photo = null, avatar = fakeAvatar(), noRtc = false, name = '', pet = null }) {
   const RTC = noRtc ? null : rtc?.PC;
   const shown = [], speaks = [];
   const made = new Map(); // id -> our copy of their avatar (kept after they leave, for the checks)
@@ -377,6 +377,7 @@ function page({ server, rtc, clock, look = { kind: 'male' }, share = false, phot
       if (!made.has(id)) made.set(id, fakeAvatar({ setMood(n, o) { this.calls.push(['mood', n, o]); }, setMirror(m) { this.calls.push(['mirror', m]); }, setLookAt(l) { this.look = l; } }));
       remote.avatars.set(id, made.get(id));
     },
+    petted: [], pet(...a) { remote.petted.push(a); },
     avatarOf: (id) => remote.avatars.get(id) ?? null,
     hide(id) { if (remote.avatars.delete(id)) { remote.hidden++; remote.hiddenIds.push(id); } },
     hideAll() { for (const id of [...remote.avatars.keys()]) remote.hide(id); },
@@ -395,7 +396,7 @@ function page({ server, rtc, clock, look = { kind: 'male' }, share = false, phot
   const meet = createMeet({
     url: 'ws://test/rooms', getAvatar: () => avatar, describe: () => ({ ...look, spec: { skin_tone: '#aa8866' }, look: {}, hair: null, photo: photo && { id: 'tex-1', options: { landmarks: { nose: [1, 2] } } } }),
     photoData: async () => { photoAsked++; return photo; }, sharePhoto: () => share, remote, voice, onChange: (v) => views.push(v),
-    now: () => clock.t, WebSocketImpl: server.WS, RTCPeerConnectionImpl: RTC, name: () => name,
+    now: () => clock.t, WebSocketImpl: server.WS, RTCPeerConnectionImpl: RTC, name: () => name, pet: () => pet,
   });
   return {
     meet, avatar, remote, shown, speaks, voice, views, made,
@@ -765,5 +766,16 @@ test('the video line is there and empty until a track is given, goes to that one
   assert.equal(a.meet.video('nobody', 'camera'), false);
   b.meet.leave(); await flush(12);
   assert.equal(a.meet.videoOf(id), null);
+  a.meet.close(); b.meet.close();
+});
+
+test('pets: how one looks goes with its owner, and what is done with it reaches the others, not too often', async () => {
+  const { a, b, clock } = await meetUp({ a: { pet: { animal: 'dog', name: 'Bruno' } } });
+  await run([a, b], clock, 1.3);
+  assert.equal(b.shown.at(-1).profile.pet.name, 'Bruno'); assert.equal(a.shown.at(-1).profile.pet, null);
+  a.meet.pet('paw'); await run([a, b], clock, 0.4); b.meet.pet('love', idOf(a)); await run([a, b], clock, 0.4);
+  assert.deepEqual(b.remote.petted, [[idOf(a), 'paw', idOf(a)], ['me', 'love', idOf(a)]]); assert.deepEqual(a.remote.petted, [['me', 'paw', 'me'], [idOf(b), 'love', 'me']]);
+  for (let i = 0; i < 5; i++) a.meet.pet('spin'); b.meet.pet('love', 'p99'); await run([a, b], clock, 0.2); assert.equal(b.remote.petted.length, 3);
+  b.meet.hush(idOf(a), true); await run([a, b], clock, 0.4); a.meet.pet('sit'); await run([a, b], clock, 0.2); assert.equal(b.remote.petted.length, 3, 'whom we muted');
   a.meet.close(); b.meet.close();
 });

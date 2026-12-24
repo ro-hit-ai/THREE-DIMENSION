@@ -71,10 +71,11 @@ function answerBlock(q, entries, options, onChange = () => {}) {
 
 /**
  * @param rooms rooms/panel.js, say (words), stage and body: for a date with a match (dateView.js)
+ * @param pets () -> pets/index.js: our own pet comes along to a hangout
  * @param currentAvatarId () -> id of the avatar built from a photo that is on the stage now, or null
  * @param view { stage, reducedMotion, hush, lipDelay }: for the avatars on the cards (portrait.js) and what they say (intro.js); onStage () -> { kind, spec, look } of the avatar on the stage
  */
-export function initDating({ currentAvatarId = () => null, rooms = null, say: speak = () => {}, stage = null, body: avatarBody = null, view = null, onStage = null, storage = window.localStorage, session = window.sessionStorage } = {}) {
+export function initDating({ currentAvatarId = () => null, rooms = null, pets = () => null, say: speak = () => {}, stage = null, body: avatarBody = null, view = null, onStage = null, storage = window.localStorage, session = window.sessionStorage } = {}) {
   const status = el('p', { id: 'dating-status', className: 'hint' });
   status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
   const tabs = el('div', { id: 'dating-tabs', role: 'group', hidden: true });
@@ -115,7 +116,7 @@ export function initDating({ currentAvatarId = () => null, rooms = null, say: sp
   // ---- people, matches, my profile: once there is a profile ----
   const TABS = [['people', 'People'], ['matches', 'Connected'], ['profile', 'My profile']];
   const dates = rooms && stage && createDateView({
-    box: dateBox, rooms, name: () => draft.display_name, say: speak, stage,
+    box: dateBox, rooms, pets, name: () => draft.display_name, say: speak, stage,
     body: { wanted: () => ({ woman: 'female', man: 'male' })[draft.gender] ?? null, now: () => avatarBody?.now() ?? null, use: (kind) => avatarBody?.use(kind),
       /** The avatar on our card, when the one on the stage is another and not made from a photo: how to put it on. */
       card: () => (avatarBody?.wear && draft.show_look && draft.look && !currentAvatarId() && !sameLook(draft.look, lookFromStage(onStage())) ? () => avatarBody.wear(lookToAvatar(draft.look)) : null) },

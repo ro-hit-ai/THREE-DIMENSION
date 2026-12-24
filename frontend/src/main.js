@@ -503,7 +503,7 @@ setInterval(checkHealth, HEALTH_SECONDS * 1000);
 
 // ---- live rooms: the avatar of someone on another computer next to this one, live (rooms/, docs/ROOMS.md) ----
 const rooms = initRooms({
-  stage, speech, getAvatar: () => avatar, reducedMotion: () => mq.matches,
+  stage, speech, getAvatar: () => avatar, reducedMotion: () => mq.matches, pets: () => pets,
   describe: () => ({ // how this avatar looks, for the other page; the photo face goes only when the person ticks it in the panel
     kind: ['male', 'female', 'styled', 'mannequin'].includes(avatar.kind) ? avatar.kind : 'male', spec: shown(editor.getSpec()), look: dressing.getLook(), hair: hairMeasured,
     photo: photo.on && photo.texture ? { id: photo.texture.uuid, options: photoFaceOptions(), image: photo.texture.image } : null,
@@ -512,7 +512,7 @@ const rooms = initRooms({
 
 // ---- the dating profile (dating/, docs/DATING_PROFILES.md): links the avatar built from the photo, when there is one ----
 const dating = initDating({
-  currentAvatarId: () => linkedAvatarId, rooms, view: { stage, reducedMotion: () => mq.matches, hush: () => speech.stop(), lipDelay: () => Number(document.getElementById('speech-delay').value) / 1000 },
+  currentAvatarId: () => linkedAvatarId, rooms, pets: () => pets, view: { stage, reducedMotion: () => mq.matches, hush: () => speech.stop(), lipDelay: () => Number(document.getElementById('speech-delay').value) / 1000 },
   onStage: () => ({ kind: wanted, spec: shown(editor.getSpec()), look: dressing.getLook() }), say: (words) => speech.speakText(words), body: { now: () => wanted, use: showKind,
     async wear({ kind, spec, wear }) { // the avatar from the dating card: what a card keeps, on the face shape that is there
       await showKind(kind);
@@ -527,10 +527,11 @@ const dating = initDating({
   },
 });
 
-// ---- the pet: beside the avatar here, and with it on the square (pets/, docs/PETS.md) ----
+// ---- the pet: beside the avatar here, with it on the square, and where we are with others (pets/, docs/PETS.md) ----
 const pets = initPets({
   stage, root: document.getElementById('pet-panel'), getAvatar: () => avatar, speaking: () => speech.speaking, reducedMotion: () => mq.matches, toWorld: () => document.getElementById('nav-world').click(),
-  where: () => (world?.on ? 'world' : world?.away || conversation?.playing || presenter?.on || rooms.view?.room || datePlace || living?.reveal.scene || !avatar.object3d.parent || !['male', 'female', 'styled'].includes(avatar.kind) ? null : 'stage'),
+  room: { act: (name, of) => rooms.pet(name, of), on: (ray) => rooms.petOn(ray) },
+  where: () => (world?.on ? 'world' : conversation?.playing || presenter?.on || living?.reveal.scene || !avatar.object3d.parent || !['male', 'female', 'styled'].includes(avatar.kind) ? null : rooms.together ? 'room' : 'stage'),
 });
 
 // ---- the avatar world: walk about and meet others (world/, docs/WORLD.md) ----
@@ -576,7 +577,7 @@ function advance(dt, step) {
 }
 // ---- the share card: a picture of the avatar to send to friends (card/, docs/SHARE_CARD.md) ----
 const card = initCard({
-  opener: document.getElementById('card-open'), stage, getAvatar: () => avatar, getLook: () => (avatar.canWear ? dressing.getLook() : {}), fromPhoto: () => !!linkedAvatarId && photo.on && avatar.kind !== 'mannequin',
+  opener: document.getElementById('card-open'), stage, getAvatar: () => avatar, getLook: () => (avatar.canWear ? dressing.getLook() : {}), fromPhoto: () => !!linkedAvatarId && photo.on && avatar.kind !== 'mannequin', getPet: () => pets.pet,
   scene: () => party.picture ?? (party.place ? placePicture(stage, party.place) : null),
   allowed: () => whyNoRecording() ?? (isRecording() || recording.drives ? 'Finish the video first.' : presenter?.on ? 'Stop presenting first.' : conversation?.playing ? 'Stop the conversation first.' : world.on || world.away ? 'Leave the avatar world first.' : null),
   onOpen() { living?.reveal.end(); speech.stop(); },
