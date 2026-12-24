@@ -40,7 +40,7 @@ import { buildHair, buildScalp, curveOf, hairHigher, hairTint, capGrow, scalpDar
 import { withHead } from './hairHang.js';
 import { FEMALE_FACE, movedNormals, planFemaleBody } from './female.js';
 import { CURLS, LOCKS, buildCurls } from './curls.js';
-import { HER_HAIR, buildHerHair } from './herHair.js';
+import { HER_HAIR, HIS_HAIR, buildHerHair } from './herHair.js';
 import { BEARD_GLSL, HAIR_BLEND, buildFuzz } from './hairFuzz.js';
 import { HAIR_LIGHT, SILK_LIGHT, darkHairShine, RELIEF_GLSL, SKIN_DETAIL_GLSL, SKIN_LIGHT_GLSL, SKIN_OIL_GLSL, reliefFragment, skinScatter } from './surface.js';
 import { LANDMARK_NAMES, thinPlateWarp } from './warp.js';
@@ -849,7 +849,7 @@ export function buildMaleRig({ model, textures, faceModel = null }, { renderer =
     bone.add(group);
     let fuzz = null;
     if (fuzzOf(style) && textures) { // on the head itself; it takes the place of the cap, and for close-cut hair of the strands too
-      fuzz = buildFuzz(head, style);
+      fuzz = buildFuzz(head, style, { higher: figure === 'male' && style in HIS_HAIR ? 0.016 : 0 });
       head.parent.add(fuzz);
       capMesh.visible = false;
       strandMesh.visible = !fuzzOnly(style);

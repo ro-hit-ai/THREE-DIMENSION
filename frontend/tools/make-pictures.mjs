@@ -84,13 +84,12 @@ async function looks() {
 }
 if (process.env.PICTURES === 'look') { await looks(); await end(0); }
 if (process.env.PICTURES === 'wear') { await clothes(); await end(0); }
-for (const kind of ['male', 'female', 'styled', 'mannequin']) {
+for (const kind of ['male', 'female'].filter((k) => (process.env.KIND ?? k) === k)) {
   await run(`document.getElementById('kind-${kind}').click()`);
   await ready();
   await run("(() => { const b = document.getElementById('face-view'); if (b.getAttribute('aria-pressed') !== 'true') b.click(); })()");
   await sleep(900);
   await shoot(`kind-${kind}`, [84, 30, 432, 540], 176);
-  if (kind === 'mannequin') continue;
   const first = await run("[...document.querySelectorAll('.picture-choices')][0].querySelector('[aria-pressed=true]').dataset.value");
   for (const style of await styles()) { await choose('Hair style', style); await sleep(700); await shoot(`hair-${kind}-${style}`, [75, 40, 450, 450], 132); }
   await choose('Hair style', first);

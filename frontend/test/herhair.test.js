@@ -87,3 +87,12 @@ test('her loose hair falls in locks: at the tips it stands in bundles with gaps 
     assert.ok(thin(1.24, 1.3) > 1.5 * thin(1.66, 1.72), `${s}: ${thin(1.24, 1.3)} against ${thin(1.66, 1.72)}`);
   }
 });
+
+test('his long hair is a cut of its own: shorter than hers, clear of the face, behind the shoulders', () => {
+  for (const s of ['long', 'longwavy']) {
+    const h = buildHerHair(s, { figure: 'male' }), p = h.positions, hers = buildHerHair(s).positions, low = (q) => { let m = 9; for (let i = 1; i < q.length; i += 3) m = Math.min(m, q[i]); return m; };
+    assert.ok(p.every(Number.isFinite) && low(p) > low(hers) + 0.05, `${s}: ${low(p)}`);
+    let face = 0; for (let i = 0; i < p.length; i += 3) if (p[i + 2] > 0.07 && Math.abs(p[i]) < 0.05 && p[i + 1] > 1.6 && p[i + 1] < 1.725) face++;
+    assert.equal(face, 0, `${s}: over the face`);
+  }
+});

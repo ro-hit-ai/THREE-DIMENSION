@@ -29,6 +29,11 @@ export const HER_HAIR = {
   longwavy: { strands: 9000, segments: 34, width: 0.0034, body: 0.024, part: 0.024, tip: (u, r) => 1.3 - 0.05 * u - 0.05 * r * r, wave: 0.0125, waveLength: 0.135, forward: 0.27, tuck: 0.004, locks: 20, gather: 0.78, uneven: 0.06, frame: 0.09, point: 0.05, depth: 0.55 },
   bob: { strands: 8000, segments: 22, width: 0.0034, body: 0.021, part: 0.026, tip: (u, r) => 1.556 + 0.02 * u + 0.012 * r * r, wave: 0.006, waveLength: 0.13, forward: 0, tuck: 0.02, locks: 20, gather: 0.72, uneven: 0.014, frame: 0.012, point: 0.016, depth: 0.5 },
 };
+/** A man's long hair: combed back from the face, over the ears and behind the shoulders, shorter than hers. across: where it starts beside the face (degrees from the front), high: the hairline (degrees up) */
+export const HIS_HAIR = {
+  long: { ...HER_HAIR.long, across: 74, high: 35, body: 0.022, part: 0.02, tip: (u, r) => 1.4 - 0.04 * u - 0.05 * r * r, forward: -1, wave: 0.008, waveLength: 0.17, frame: 0.06, locks: 18 },
+  longwavy: { ...HER_HAIR.longwavy, across: 72, high: 35, part: 0.03, tip: (u, r) => 1.41 - 0.04 * u - 0.05 * r * r, forward: 0.09, frame: 0.06, locks: 17 },
+};
 const LOOSE = 420, LOOSE_WIDTH = 0.0004; // single hairs that stand a little off the rest, and half their width
 
 const { c: C, r: R } = HEAD_TOP, DEG = Math.PI / 180;
@@ -37,9 +42,9 @@ const dir = (azimuth, up) => [Math.sin(azimuth) * Math.cos(up), Math.sin(up), Ma
 
 /** The line number u (0: beside the face, 1: the middle of the back) on a side (-1, 1): where it leaves the parting and where it leaves the head, as directions. */
 function lineOf(cfg, side, u) {
-  const back = smooth(0.2, 0.75, u), up = mix(27, 104, smooth(0, 0.5, u)) * DEG; // along the parting, from the hairline over the top to the crown
+  const back = smooth(0.2, 0.75, u), up = mix(cfg.high ?? 27, 104, smooth(0, 0.5, u)) * DEG; // along the parting, from the hairline over the top to the crown
   const px = (cfg.part * (1 - 0.7 * back)) / R[0], from = norm([px + side * 0.004, Math.sin(up), Math.cos(up)]);
-  const azimuth = lineAcross(u, side);
+  const azimuth = lineAcross(u, side, cfg.across);
   return { from, to: dir(azimuth, mix(5, -12, smooth(0, 0.4, u)) * DEG) };
 }
 /** A point of the way from one direction to another, the short way round (0..1). */
@@ -78,7 +83,7 @@ function strand(cfg, side, u, start, layer, rand, lock, figure, stray = 0, outer
   }
   const n = cfg.segments, out = evenly(pts, n + 1);
   // a lock waves as one, each in its own time; the wave grows from the ear down. Both sides meet in the middle of the back
-  const phase = lock.phase + 1.1 * rand(), wide = (0.75 + 0.5 * lock.high) * (cfg.wave + 0.4 * stray), mid = 1 - 0.7 * smooth(0.75, 0.97, u), own = lineAcross(u, side), centre = lineAcross(lock.u, side);
+  const phase = lock.phase + 1.1 * rand(), wide = (0.75 + 0.5 * lock.high) * (cfg.wave + 0.4 * stray), mid = 1 - 0.7 * smooth(0.75, 0.97, u), own = lineAcross(u, side, cfg.across), centre = lineAcross(lock.u, side, cfg.across);
   const light = []; // where a wave comes forward it catches the light, where it goes back it lies in the shade of the next
   const pts2 = out.map(([x, y, z]) => {
     const fall = smooth(1.75, 1.6, y), turns = phase + ((1.75 - y) / cfg.waveLength) * 6.283, a = Math.sin(turns), b = Math.cos(turns), l = Math.hypot(x, z) || 1;
@@ -92,11 +97,11 @@ function strand(cfg, side, u, start, layer, rand, lock, figure, stray = 0, outer
   return { pts: pts2, light };
 }
 /** Where a line hangs round the head, as an angle (seen from above, 0 in front). */
-const lineAcross = (u, side) => side * mix(52, 185, u ** 0.8) * DEG;
+const lineAcross = (u, side, first = 52) => side * mix(first, 185, u ** 0.8) * DEG;
 
 /** The same arrays as buildHair in hairStyles.js. */
 export function buildHerHair(style, { seed = 11, figure = 'her' } = {}) {
-  const cfg = HER_HAIR[style], rand = rng(seed), n = cfg.segments + 1, total = cfg.strands, v = 2 * n * total;
+  const cfg = (figure === 'male' && HIS_HAIR[style]) || HER_HAIR[style], rand = rng(seed), n = cfg.segments + 1, total = cfg.strands, v = 2 * n * total;
   const positions = new Float32Array(3 * v), normals = new Float32Array(3 * v), alongs = new Float32Array(3 * v), card = new Float32Array(3 * v), shade = new Float32Array(v), hairs = new Float32Array(v), locks = { 1: locksOf(cfg, rand), [-1]: locksOf(cfg, rand) }, indices = new Uint32Array(6 * (n - 1) * total);
   for (let s = 0, q = 0; s < total; s++) {
     const side = s % 2 ? 1 : -1, u = rand(), start = rand() < 0.45 ? 0.01 * rand() : 0.85 * rand(), layer = (1 - 0.75 * start) * (0.55 + 0.45 * rand());
