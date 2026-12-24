@@ -1,0 +1,50 @@
+/* The avatar world (world/index.js): what lies over the stage while one walks about or is away with someone. */
+#nav-world[aria-pressed='true'] { background: var(--accent-soft); color: var(--accent-ink); }
+#world { position: fixed; z-index: 11; inset: var(--top) 0 0 var(--rail); pointer-events: none; }
+#world > * { pointer-events: auto; }
+#world button { min-height: 40px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); color: var(--ink); font: inherit; cursor: pointer; }
+#world button:hover { background: var(--softer); }
+#world button.primary { background: var(--accent); border-color: transparent; color: #fff; font-weight: 600; }
+#world button.primary:hover { background: var(--accent-hover); }
+#world input[type='text'] { min-width: 0; width: 100%; min-height: 40px; padding: 8px 12px; border: 1px solid var(--edge); border-radius: 12px; background: var(--soft); color: var(--ink); font: inherit; }
+#world :focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+.world-side, .world-card, .world-trip { background: rgba(20, 22, 29, 0.93); border: 1px solid var(--line); border-radius: 18px; }
+.world-side { position: absolute; left: 16px; top: 16px; width: 270px; max-height: calc(100% - 32px); overflow: auto; padding: 14px; display: grid; gap: 10px; }
+.world-head { display: flex; align-items: center; justify-content: space-between; }
+.world-side h2, .world-card h3 { margin: 0; font-size: 17px; }
+.world-count, .world-card p, .world-trip p { margin: 0; color: var(--muted); }
+.world-count[data-kind='error'] { color: var(--bad); }
+.world-check { display: flex; align-items: center; gap: 10px; min-height: 32px; cursor: pointer; }
+.world-check input { width: 18px; height: 18px; accent-color: var(--accent); }
+.world-people { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.world-people li { display: flex; align-items: center; gap: 6px; }
+.world-people li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+#world .world-people button { min-height: 32px; padding: 4px 10px; font-size: 13px; }
+.world-signs { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; gap: 6px; padding: 7px; border-radius: 18px; background: rgba(20, 22, 29, 0.93); border: 1px solid var(--line); }
+#world .world-signs button { width: 46px; min-height: 46px; padding: 0; font-size: 23px; background: none; border-color: transparent; }
+#world .world-signs button:hover { background: var(--softer); }
+.world-hint, .world-note { position: absolute; left: 50%; transform: translateX(-50%); margin: 0; padding: 7px 14px; border-radius: 99px; background: rgba(20, 22, 29, 0.85); white-space: nowrap; }
+.world-hint { bottom: 92px; font-size: 13px; animation: world-away 1s 7s forwards; }
+.world-note { top: 16px; } .world-note:empty { display: none; }
+@keyframes world-away { to { opacity: 0; visibility: hidden; } }
+.world-card { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); width: min(430px, calc(100% - 32px)); padding: 18px; display: grid; gap: 12px; text-align: center; animation: world-up 0.3s var(--ease); }
+@keyframes world-up { from { opacity: 0; transform: translate(-50%, 14px); } }
+.world-row { display: flex; gap: 8px; justify-content: center; }
+.world-row > button { flex: 1; } .world-row > button[type='submit'] { flex: none; }
+.world-places { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+#world .world-places button { display: grid; gap: 6px; justify-items: center; align-content: start; padding: 12px 6px; }
+.world-places span { font-size: 30px; line-height: 1.1; }
+.world-trip { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); width: min(430px, calc(100% - 32px)); padding: 14px; display: grid; gap: 10px; text-align: center; }
+#world .world-trip .world-where { color: var(--ink); font-weight: 600; } .world-heard { color: var(--ink) !important; }
+body.in-world #view-tools, body.in-world #drawer, body.in-world [id^='living'] { display: none !important; }
+body.in-world #rail .nav-btn:not(#nav-world) { opacity: 0.35; pointer-events: none; }
+.world-more { display: none; } .world-head h2 { margin-right: auto; } .world-head { gap: 8px; }
+@media (max-width: 560px), (max-width: 760px) and (orientation: portrait) {
+  #world { inset: var(--top) 0 var(--nav-h) 0; }
+  .world-side { left: 10px; right: 10px; top: 10px; width: auto; padding: 8px 12px; gap: 6px; max-height: 60%; }
+  .world-side:not(.open) > :not(.world-head, .world-count) { display: none; } #world .world-more { display: block; }
+  .world-note { top: 96px; } .world-card { bottom: 82px; } .world-hint { bottom: 78px; } .world-signs, .world-trip { bottom: 10px; }
+  #rail .nav-btn span { font-size: 10px; letter-spacing: -0.03em; white-space: nowrap; } #rail .nav-btn { padding-inline: 0; min-width: 0; flex: 1 1 0; }
+}
+@media (prefers-reduced-motion: reduce) { .world-card { animation: none; } }
+body.in-world #stage-record { display: none; } /* nobody is filmed by someone they just met */

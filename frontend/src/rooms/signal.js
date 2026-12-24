@@ -56,6 +56,8 @@ export function createSignal(url, on, { WebSocketImpl = globalThis.WebSocket, se
     leave() { room = null; send({ type: 'leave' }); },
     /** to: null for everyone else in the room, or a list of their ids. */
     relay(data, to = null) { send(to ? { type: 'relay', data, to } : { type: 'relay', data }); },
+    /** Any other message (the avatar world, world/lobby.js); lost while not connected. */
+    send(msg) { raw(msg); },
     get open() { return ws?.readyState === 1; },
     get room() { return room; },
     close() { wantOpen = false; clearTimer(retry); clearInterval(ping); room = null; try { ws?.close(); } catch { /* already */ } if (!ws) on.state?.('closed'); },

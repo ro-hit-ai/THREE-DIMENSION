@@ -8,7 +8,7 @@ Nothing is stored. Where people stand and what they pick is forgotten when they 
                      lobby-open {open} | lobby-mute {id, on} | lobby-block {id} | lobby-unblock {tag}
                      lobby-answer {yes} | lobby-pick {place} | lobby-agree {yes}
   server -> browser  lobby {you, people, places, signs} | lobby-in {person} | lobby-out {id} | lobby-at {id, x, z, yaw} | lobby-sign {id, sign}
-                     lobby-near {id} | lobby-waiting | lobby-pick {again} | lobby-differ {yours, theirs} | lobby-go {room, place, with}
+                     lobby-near {id} | lobby-waiting | lobby-pick {again} | lobby-differ {yours, theirs} | lobby-go {room, place, with, tag}
                      lobby-over {why} | lobby-blocked {tag, name}
 """
 
@@ -21,7 +21,7 @@ import re
 import time
 from dataclasses import dataclass, field
 
-PEOPLE = 12  # in the lobby at once: each is a body to draw
+PEOPLE = 6  # in the lobby at once: each is a whole body to draw, and with six an ordinary laptop still keeps up (measured, docs/WORLD.md)
 RADIUS = 9.0  # metres from the middle one can walk
 STEP = 1.5  # metres one message can move someone: walking, not jumping up to people
 NEAR, APART = 1.4, 2.6  # closer than NEAR asks both; further than APART ends the question
@@ -207,8 +207,7 @@ class Lobby:
 
     def _go(self, m: Meeting, place: str) -> Out:
         room = self.reserve()
-        names = {p: self.people[p].name for p in m.pair}
-        out: Out = [(p, {"type": "lobby-go", "room": room, "place": place, "with": names[m.other(p)]}) for p in m.pair]
+        out: Out = [(p, {"type": "lobby-go", "room": room, "place": place, "with": self.people[m.other(p)].name, "tag": self.people[m.other(p)].tag}) for p in m.pair]
         self._end(m.pair[0], "gone")
         for p in m.pair:
             out += [(to, msg) for to, msg in self.leave(p) if to not in m.pair]

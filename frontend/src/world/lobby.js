@@ -1,0 +1,131 @@
+// The avatar world, our side of the lobby (docs/WORLD.md): who is there, where they walk, and what the two who meet are asked. The rules are the
+// server's (backend/app/lobby.py); this keeps what it says, checked, and moves us about. No DOM and no three.js, so the tests run it in node.
+import { cleanName } from '../rooms/group.js';
+
+export const WALK = 1.7, FOUNTAIN = 1.9, EDGE = 8.9; // metres a second; how near the middle and how far out one can go
+const SEND = 0.1, TURN = 9;
+export const SIGNS = { wave: '👋', smile: '😊', heart: '❤️', laugh: '😂', dance: '🕺' };
+export const WHERE = { beach: ['🏖️', 'the beach'], mountains: ['🏔️', 'the mountains'], candle: ['🕯️', 'a candlelit table'] };
+const KEEP = { key: 'worldKey', blocked: 'worldBlocked', open: 'worldOpen' };
+
+const num = (v, most) => (Number.isFinite(v) ? Math.max(-most, Math.min(most, v)) : 0);
+export const turnTo = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
+/** Where one can stand: not in the fountain, not outside. */
+export function onGround(x, z) {
+  const d = Math.hypot(x, z);
+  if (d > EDGE) return [(x * EDGE) / d, (z * EDGE) / d];
+  if (d < FOUNTAIN) return d > 1e-6 ? [(x * FOUNTAIN) / d, (z * FOUNTAIN) / d] : [0, FOUNTAIN];
+  return [x, z];
+}
+function person(p) {
+  if (!p || typeof p !== 'object' || typeof p.id !== 'string') return null;
+  const x = num(p.x, 20), z = num(p.z, 20), yaw = num(p.yaw, 7);
+  return { id: p.id, name: cleanName(p.name) || 'Guest', avatar: p.avatar && typeof p.avatar === 'object' ? p.avatar : {}, open: p.open === true, x, z, yaw, to: { x, z, yaw }, speed: 0, muted: false };
+}
+function keptJson(storage, key) { try { return JSON.parse(storage.getItem(key)); } catch { return null; } }
+
+/**
+ * @param connect (on) -> { send(msg), close(), open }: rooms/signal.js
+ * @param describe () -> { name, avatar }; onGo ({ room, place, with }); onSign (id, sign)
+ */
+export function createLobby({ connect, describe, storage, onChange = () => {}, onGo = () => {}, onSign = () => {}, random = () => crypto.randomUUID() }) {
+  let link = null, sendIn = 0, sent = '';
+  const people = new Map();
+  const s = { on: false, ready: false, error: '', me: null, open: storage.getItem(KEEP.open) !== 'false', ask: null, note: '' }; // ask: { step: near | wait | pick | differ, id, ... }
+  let target = null, blocked = (keptJson(storage, KEEP.blocked) ?? []);
+  blocked = (Array.isArray(blocked) ? blocked : []).filter((b) => b && /^[0-9a-f]{32}$/.test(b.tag)).map((b) => ({ tag: b.tag, name: cleanName(b.name) || 'Guest' }));
+  const keepBlocked = () => storage.setItem(KEEP.blocked, JSON.stringify(blocked.slice(-500)));
+  const post = (type, more = {}) => link?.send({ type: `lobby-${type}`, ...more });
+
+  function enter() {
+    let key = storage.getItem(KEEP.key);
+    if (!/^[\w-]{16,64}$/.test(key ?? '')) { key = random(); storage.setItem(KEEP.key, key); }
+    const d = describe();
+    post('enter', { key, name: cleanName(d.name), avatar: d.avatar, open: s.open, blocked: blocked.map((b) => b.tag) });
+  }
+  function take(m) {
+    switch (m.type) {
+      case 'lobby': {
+        s.ready = true; s.error = ''; s.ask = null; people.clear();
+        const me = person(m.you); if (me) { s.me = { id: me.id, x: me.x, z: me.z, yaw: me.yaw, speed: 0 }; }
+        for (const p of Array.isArray(m.people) ? m.people : []) { const q = person(p); if (q) people.set(q.id, q); }
+        break;
+      }
+      case 'lobby-in': { const p = person(m.person), old = p && people.get(p.id); if (old) old.open = p.open; else if (p) people.set(p.id, p); break; }
+      case 'lobby-out': people.delete(m.id); break;
+      case 'lobby-at': { const p = people.get(m.id); if (p) p.to = { x: num(m.x, 20), z: num(m.z, 20), yaw: num(m.yaw, 7) }; return; }
+      case 'lobby-sign': if (people.has(m.id) && SIGNS[m.sign]) onSign(m.id, m.sign); return;
+      case 'lobby-near': if (people.has(m.id)) { s.ask = { step: 'near', id: m.id, name: people.get(m.id).name }; s.note = ''; target = null; } break;
+      case 'lobby-waiting': if (s.ask) s.ask = { ...s.ask, wait: true }; break;
+      case 'lobby-pick': if (s.ask) s.ask = { id: s.ask.id, name: s.ask.name, step: 'pick', again: m.again === true }; break;
+      case 'lobby-differ': if (s.ask && WHERE[m.yours] && WHERE[m.theirs]) s.ask = { id: s.ask.id, name: s.ask.name, step: 'differ', yours: m.yours, theirs: m.theirs }; break;
+      case 'lobby-over': s.note = !s.ask ? '' : m.why === 'apart' ? 'You walked on.' : 'Not this time. There are others to meet.'; s.ask = null; break;
+      case 'lobby-go': if (WHERE[m.place] && typeof m.room === 'string') { const go = { room: m.room, place: m.place, with: cleanName(m.with) || 'Guest', tag: String(m.tag ?? '') }; api.leave(); onGo(go); return; } break;
+      case 'lobby-blocked': api.blockTag(String(m.tag), m.name); return;
+      case 'error': s.error = typeof m.message === 'string' ? m.message.slice(0, 200) : 'Something went wrong.'; break;
+      default: return;
+    }
+    onChange();
+  }
+  const api = {
+    get state() { return s; },
+    get people() { return [...people.values()]; },
+    get blocked() { return [...blocked]; },
+    enter() {
+      if (s.on) return;
+      Object.assign(s, { on: true, ready: false, error: '', note: '' });
+      link = connect({ message: take, state(state, detail) { if (!s.on) return; if (state === 'open') enter(); if (state === 'lost') { people.clear(); Object.assign(s, { ready: false, ask: null, error: detail ?? '' }); onChange(); } } });
+      if (link.open) enter();
+      onChange();
+    },
+    leave() {
+      if (!s.on) return;
+      post('leave'); s.on = s.ready = false; s.ask = null; s.me = null; target = null; sent = ''; people.clear();
+      const l = link; link = null; l?.close(); onChange();
+    },
+    /** Walk to this spot. */
+    go(x, z) { if (s.me && s.ask?.step !== 'pick' && s.ask?.step !== 'differ') target = onGround(num(x, 50), num(z, 50)); },
+    /** Every frame. push: [x, z] the way the keys point, up to 1 long, or null. */
+    tick(dt, push = null) {
+      const me = s.me;
+      if (!me || !s.ready) return;
+      const held = s.ask && (s.ask.step === 'pick' || s.ask.step === 'differ'), facing = s.ask && people.get(s.ask.id);
+      let way = null;
+      if (push && !held && Math.hypot(...push) > 0.05) { target = null; way = push; } else if (target && !held) {
+        const dx = target[0] - me.x, dz = target[1] - me.z, d = Math.hypot(dx, dz);
+        if (d < 0.06) target = null; else { const slow = Math.min(1, d / 0.35 + 0.25); way = [(dx / d) * slow, (dz / d) * slow]; }
+      }
+      const was = [me.x, me.z];
+      if (way) {
+        const l = Math.max(1, Math.hypot(...way)), step = (WALK * dt) / l;
+        [me.x, me.z] = onGround(me.x + way[0] * step, me.z + way[1] * step);
+        if (target && Math.hypot(me.x - was[0], me.z - was[1]) < 0.2 * WALK * dt) { // the fountain is in the way: round it
+          const a = Math.atan2(me.x, me.z), side = Math.sign(turnTo(a, Math.atan2(target[0], target[1]))) || 1, b = a + (side * WALK * dt) / FOUNTAIN;
+          [me.x, me.z] = [FOUNTAIN * Math.sin(b), FOUNTAIN * Math.cos(b)];
+        }
+      }
+      me.speed = dt > 0 ? Math.hypot(me.x - was[0], me.z - was[1]) / dt : 0;
+      const look = me.speed > 0.1 ? Math.atan2(me.x - was[0], me.z - was[1]) : facing ? Math.atan2(facing.x - me.x, facing.z - me.z) : me.yaw;
+      me.yaw += turnTo(me.yaw, look) * (1 - Math.exp(-TURN * dt));
+      for (const p of people.values()) {
+        const dx = p.to.x - p.x, dz = p.to.z - p.z, d = Math.hypot(dx, dz), go = d > 3 ? d : Math.min(d, dt * Math.max(WALK * 0.9, d * 5)); // a little behind, so the steps are even
+        if (d > 1e-4) { p.x += (dx / d) * go; p.z += (dz / d) * go; }
+        const v = d > 3 || !dt ? 0 : Math.min(2.2, go / dt); p.speed += (v - p.speed) * (1 - Math.exp(-dt / 0.12)); if (p.speed < 0.05) p.speed = 0;
+        p.yaw += turnTo(p.yaw, p.to.yaw) * (1 - Math.exp(-TURN * dt));
+      }
+      sendIn -= dt;
+      if (sendIn <= 0) { sendIn = SEND; const at = { x: +me.x.toFixed(2), z: +me.z.toFixed(2), yaw: +me.yaw.toFixed(2) }, key = JSON.stringify(at); if (key !== sent) { sent = key; post('move', at); } }
+    },
+    sign(sign) { if (SIGNS[sign] && s.ready) { post('sign', { sign }); onSign('me', sign); } },
+    answer(yes) { if (s.ask) post('answer', { yes: !!yes }); },
+    pick(place) { if (s.ask?.step === 'pick' && !s.ask.wait) { s.ask = { ...s.ask, mine: place }; post('pick', { place }); } },
+    agree(yes) { if (s.ask?.step === 'differ') post('agree', { yes: !!yes }); },
+    setOpen(open) { s.open = !!open; storage.setItem(KEEP.open, String(s.open)); post('open', { open: s.open }); onChange(); },
+    mute(id, on) { const p = people.get(id); if (p) { p.muted = !!on; post('mute', { id, on: !!on }); onChange(); } },
+    block(id) { post('block', { id }); },
+    /** Someone we were away with, by the tag the server gave us of them. */
+    blockTag(tag, name) { if (!/^[0-9a-f]{32}$/.test(tag)) return; blocked = [...blocked.filter((b) => b.tag !== tag), { tag, name: cleanName(name) || 'Guest' }]; keepBlocked(); onChange(); },
+    unblock(tag) { blocked = blocked.filter((b) => b.tag !== tag); keepBlocked(); post('unblock', { tag }); onChange(); },
+  };
+  return api;
+}

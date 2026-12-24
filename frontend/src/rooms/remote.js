@@ -44,7 +44,7 @@ async function photoTexture(b64, renderer) {
 }
 
 /** A name over a head: plain text drawn on a canvas (never HTML), always facing the camera. */
-function nameTag(text) {
+export function nameTag(text) {
   const c = document.createElement('canvas'), ctx = c.getContext('2d'), font = '600 44px system-ui, sans-serif';
   ctx.font = font;
   c.width = Math.min(1024, Math.ceil(ctx.measureText(text).width) + 48); c.height = 72;
@@ -61,7 +61,15 @@ function nameTag(text) {
   sprite.userData.text = text;
   return sprite;
 }
-function dropTag(tag) { if (!tag) return; tag.removeFromParent(); tag.material.map?.dispose(); tag.material.dispose(); }
+export function dropTag(tag) { if (!tag) return; tag.removeFromParent(); tag.material.map?.dispose(); tag.material.dispose(); }
+
+/** A body of its own of this kind: one loaded model cannot be shown twice. */
+export async function buildBody(kind, spec, renderer) {
+  if (kind === 'male') return createAvatar(buildMaleRig(await loadMaleBody(), { renderer, spec }));
+  if (kind === 'female') return createAvatar(buildFemaleRig(await loadFemaleBody(), { renderer, spec }));
+  if (kind === 'styled') return createStyledAvatar(spec);
+  return createAvatar();
+}
 
 /**
  * @param stage createStage's
@@ -71,12 +79,7 @@ export function createRemoteStage({ stage, reducedMotion = () => false }) {
   const them = new Map(); // id -> { avatar, kind, texture, textureId, wanted, label, tag }
   let framedFor = 0, ours = null;
 
-  async function build(k, spec) {
-    if (k === 'male') return createAvatar(buildMaleRig(await loadMaleBody(), { renderer: stage.renderer, spec })); // a body of its own: one loaded model cannot be shown twice
-    if (k === 'female') return createAvatar(buildFemaleRig(await loadFemaleBody(), { renderer: stage.renderer, spec }));
-    if (k === 'styled') return createStyledAvatar(spec);
-    return createAvatar();
-  }
+  const build = (k, spec) => buildBody(k, spec, stage.renderer);
 
   /** Ids in their places: ours first, then the others in the order they came into the room. Only the ones whose avatar is up. */
   const order = () => [ME, ...[...them.keys()].filter((id) => them.get(id).avatar).sort(byArrival)];

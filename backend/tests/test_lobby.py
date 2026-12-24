@@ -93,6 +93,14 @@ def test_both_are_asked_and_the_same_pick_takes_them_there(w):
     assert w.kinds("p3") == ["lobby-out", "lobby-out"] and list(w.hub.lobby.people) == ["p3"]
 
 
+def test_one_can_block_whom_one_was_away_with(w):
+    picking(w)
+    w.say("p1", "pick", place="beach")
+    tag = dict(w.say("p2", "pick", place="beach"))["p1"]["tag"]
+    w.enter("p2"); w.take("p2")
+    assert [m["type"] for to, m in w.enter("p1", blocked=[tag]) if to == "p2"] == [] and w.take("p1")[-1]["people"] == []
+
+
 def test_the_room_is_for_two_and_is_forgotten_when_unused(w):
     picking(w)
     w.say("p1", "pick", place="candle")
