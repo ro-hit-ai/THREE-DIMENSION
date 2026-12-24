@@ -48,5 +48,6 @@ test('the light of a place is there while no mood is set; a mood has its own, an
 
 test('one can ask for them', () => {
   const now = { kind: 'male', canWear: true, hairStyles: [['short', 'Short']], spec: DEFAULT_SPEC, look: DEFAULT_LOOK };
-  for (const [words, place] of [['take me to the café', 'cafe'], ['take me to a cafe', 'cafe'], ['coffee shop', 'cafe'], ['go to the beach', 'beach'], ['put me on stage', 'stage'], ['on a stage and dance', 'stage'], ['take me to a rooftop', 'rooftop']]) assert.equal(understand(words, now).look.backdrop, place, words);
+  for (const [words, place] of [['take me to the café', 'cafe'], ['take me to a cafe', 'cafe'], ['coffee shop', 'cafe'], ['go to the beach', 'beach'], ['put me on stage', 'stage'], ['on a stage and dance', 'stage'], ['take me to a rooftop', 'rooftop'], ['take me to the disco', 'disco'], ['dance at a disco', 'disco'], ['take me to a festival', 'festival']]) assert.equal(understand(words, now).look.backdrop, place, words);
+  for (const words of ['disco', 'disco dance', 'do the disco dance']) { const r = understand(words, now); assert.deepEqual(r.plays, ['disco'], words); assert.equal(r.look.backdrop, undefined, words); }
 });

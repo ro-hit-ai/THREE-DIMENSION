@@ -122,6 +122,7 @@ const TINT = `(?:(?:${either(Object.keys(SHADES))})\\s+)?(?:${either([...Object.
 const NOT_OFF = '(?!(?:and|then|with|put|take|wear|add|off|on|but|remove|make)\\b)[\\w\'-]+\\s+';
 /** The same wish in the words the rules know: "take the hat off" is "remove the hat", "from red to blue" is "blue". Order matters. */
 const SAME = [
+  [/\b(?:to|into|in|inside|at) (?:a|the) disco\b(?! (?:dance|move|song|music))/g, ' nightclub '], // the place; "disco" alone is the dance
   [/\b(?:do not|does not|did not|doesn't|doesnt|didn't|didnt|never|dont|don t)\b/g, "don't"],
   [/\b(?:why don't (?:you|we|i)|why not|how about|what about)\b/g, ' '],
   [/\b(?:i )?(?:hate|dislike)\b|\b(?:i )?don't (?:want|like|need)(?: to (?:have|wear))?\b|\bget rid of\b|\b(?:take|throw) away\b|\b(?:stop|don't|not) wear(?:ing)?\b|\bno (?:more|longer)\b/g, ' remove '],
