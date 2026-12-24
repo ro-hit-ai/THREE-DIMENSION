@@ -59,11 +59,24 @@ test('events from the other page are checked: unknown kinds, bad names and long 
   assert.equal(checkEvent({ k: 'e', type: 'chat', text: 'x'.repeat(900) }).text.length, 500);
   assert.equal(checkEvent({ k: 'e', type: 'speech', text: 'hi', gender: 'robot' }).gender, 'male');
   assert.deepEqual(checkEvent({ k: 'e', type: 'mood', name: null }), { type: 'mood', t: null, name: null, gesture: true });
+  assert.deepEqual(checkEvent({ k: 'e', type: 'feel', t: 1, name: 'glad', seconds: 900 }), { type: 'feel', t: 1, name: 'glad', seconds: 10 });
+  assert.equal(checkEvent({ k: 'e', type: 'feel', name: 'a b' }), null);
   assert.equal(checkEvent({ k: 'e', type: 'profile', profile: { kind: 'dragon' } }), null);
   const p = checkEvent({ k: 'e', type: 'profile', profile: { kind: 'female', spec: [1], photo: { id: '../x', options: {} } } });
   assert.deepEqual(p.profile, { kind: 'female', name: '', spec: {}, look: {}, hair: null, photo: null });
   assert.equal(checkEvent({ k: 'e', type: 'profile', profile: { kind: 'male', name: '  Ana\u202e\n  María   de la Luz Fernández ' } }).profile.name, 'Ana María de la Luz Fern', 'one plain line, 24 characters at most');
   assert.equal(checkEvent({ k: 'e', type: 'photo-part', id: 'a', i: 0, n: 1, data: '<script>' }), null);
+});
+
+test('the face of one sentence (glad, sorry) is passed on too, and an avatar without it is left alone', () => {
+  const felt = [], seen = [], a = { play: () => Promise.resolve(), feel: (...x) => felt.push(x) }, own = a.feel;
+  const t = tapAvatar(a, (kind, d) => seen.push([kind, d]));
+  a.feel('glad', 1.5); a.feel(null);
+  assert.deepEqual(felt, [['glad', 1.5], [null, 2]]);
+  assert.deepEqual(seen, [['feel', { name: 'glad', seconds: 1.5 }], ['feel', { name: null, seconds: 2 }]]);
+  t.untap(); assert.equal(a.feel, own);
+  const plain = { play: () => Promise.resolve() };
+  tapAvatar(plain, () => {}); assert.equal(plain.feel, undefined);
 });
 
 test('a photo is cut into parts and put back together in any order', () => {

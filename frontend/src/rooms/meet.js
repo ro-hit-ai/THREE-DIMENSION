@@ -191,7 +191,7 @@ export function createMeet({ url, iceServers = [], getAvatar, describe, name = (
         if (whole && e.id === m.profile?.photo?.id) { m.photo = whole; m.photoId = e.id; show(m); }
         break;
       }
-      case 'gesture': case 'mood':
+      case 'gesture': case 'mood': case 'feel':
         if (e.t === null) apply(m, e); else m.events.push(e);
         break;
       case 'chat': note('them', e.text, m.id); break;
@@ -212,6 +212,7 @@ export function createMeet({ url, iceServers = [], getAvatar, describe, name = (
     const a = remote.avatarOf(m.id);
     if (!a) return;
     if (e.type === 'gesture') a.play(e.name, { strength: e.strength, quiet: e.quiet })?.catch?.(() => {});
+    if (e.type === 'feel') a.feel?.(e.name, e.seconds);
     if (e.type === 'mood') a.setMood?.(e.name, { gesture: e.gesture });
   }
 

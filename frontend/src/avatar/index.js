@@ -204,7 +204,7 @@ export function createAvatar(rig = buildRig()) {
     },
     get mood() { return moods.mood; },
     /** A short feeling in the face (acting.js FEELINGS) for so many seconds; null ends it. It gives way to a mood. */
-    feel(name, seconds = 2) { if (name) feeling = { face: FEELINGS[name], t: 0, seconds }; else if (feeling) feeling.seconds = Math.min(feeling.seconds, feeling.t); },
+    feel(name, seconds = 2) { if (name) feeling = FEELINGS[name] && { face: FEELINGS[name], t: 0, seconds }; else if (feeling) feeling.seconds = Math.min(feeling.seconds, feeling.t); },
     play,
     update,
     setReducedMotion(v) { ctx.reduced = !!v; },

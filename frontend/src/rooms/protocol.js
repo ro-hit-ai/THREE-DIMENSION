@@ -3,7 +3,7 @@
 // Through the room server (backend/app/rooms.py) go the room itself (create, join, leave) and `relay` messages for the other pages: first the
 // WebRTC handshakes (each to one person), and to anyone without a direct connection, everything else too. Over the direct connection (WebRTC data channels):
 //   frames (channel 'state', unreliable, 20 a second): { k: 'f', t, m: [open, width, shape, exact], s: speaking, d: lip delay, mi?: mirror state }
-//   events (channel 'events', reliable): { k: 'e', type, t, ... }: profile, photo parts, gesture, mood, chat, speech
+//   events (channel 'events', reliable): { k: 'e', type, t, ... }: profile, photo parts, gesture, mood, feel, chat, speech
 // Everything that arrives is checked here before the avatar sees it: the other pages are someone else's.
 import { cleanName } from './group.js';
 
@@ -90,6 +90,8 @@ export function checkEvent(e) {
       return NAME_RE.test(e.name ?? '') ? { type: 'gesture', t, name: e.name, strength: num(e.strength, 0, 1.5, 1), quiet: !!e.quiet } : null;
     case 'mood':
       return e.name === null || NAME_RE.test(e.name ?? '') ? { type: 'mood', t, name: e.name, gesture: e.gesture !== false } : null;
+    case 'feel':
+      return e.name === null || NAME_RE.test(e.name ?? '') ? { type: 'feel', t, name: e.name, seconds: num(e.seconds, 0, 10, 2) } : null;
     case 'chat': case 'speech': {
       if (typeof e.text !== 'string' || !e.text.trim()) return null;
       const text = e.text.slice(0, TEXT_MAX[e.type]);
