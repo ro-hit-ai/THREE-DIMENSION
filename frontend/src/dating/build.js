@@ -1,4 +1,4 @@
-// Building the avatar on one's card by hand, without a photo (step 6 of the profile, docs/DATING_PROFILES.md). Every change is a new look for look.js.
+// Building the avatar on one's card by hand, without a photo (the last part of the profile, docs/DATING_PROFILES.md). Every change is a new look for look.js.
 import { WARDROBE, DEFAULT_LOOK, LOOKS } from '../avatar/wardrobe.js';
 import { CLOTH, HAIR, SKIN } from '../living/choices.js';
 import { LOOK_KINDS, hairFor, withKind } from './look.js';

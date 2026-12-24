@@ -25,7 +25,8 @@ until midnight; the fit that is shown does not change, or it would tell how many
 ## The fit
 
 For every question both answered: how much of what matters to you do their answers meet, and the other way round. A question weighs 0, 1, 10, 50 or 50 points
-(not at all, a little, somewhat, very, dealbreaker). Q is the geometric mean of the two shares, times n / (n + 5) for n questions in common. The fit is
+(not at all, a little, somewhat, very, dealbreaker). An answer you said you accept meets it, one you did not accept does not. As long as you accept every answer,
+as after a single tap, you said nothing about it: then the same answer as yours counts whole and another one half (not for religion and politics). Q is the geometric mean of the two shares, times n / (n + 5) for n questions in common. The fit is
 
     0.6 Q + 0.2 interests + 0.1 distance + 0.1 intent
 

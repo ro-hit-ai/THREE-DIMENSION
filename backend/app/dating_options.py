@@ -14,7 +14,7 @@ IMPORTANCE = {"not_at_all": "Not at all", "a_little": "A little", "somewhat": "S
 IMPORTANCE_WEIGHT = {"not_at_all": 0, "a_little": 1, "somewhat": 10, "very": 50, "dealbreaker": 50}
 
 MIN_AGE, MAX_AGE = 18, 99
-MIN_ANSWERS = 20  # questions a profile must answer (the plan: 20 to 40)
+MIN_ANSWERS = 8  # questions a profile must answer: about a minute; the others are there for whoever wants better suggestions
 # Why someone is reported (dating_reports.py); the ids are stored
 REPORT_REASONS = {"rude": "Rude or insulting", "sexual": "Sexual talk or gestures I did not want", "threat": "Threats or pressure", "unsafe": "I felt unsafe", "minor": "Seems to be under 18",
                   "fake": "Not who they say they are", "money": "Asks for money or sells something", "other": "Something else"}
