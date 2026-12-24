@@ -110,6 +110,53 @@ export function initSpeechPanel(root, { getAvatar, getAvatarId }) {
     if (!hasSaved()) { const m = estimateOutputDelay(); if (m !== null) { delayMs = Math.round(m * 1000 / 10) * 10; showDelay(); } }
     const audio = new Audio(made.audio_url);
     audio.preload = 'auto';
+    const c = { id: made.id, audio, actor: createActor(made.said, made), length: made.duration, clock: () => audio.currentTime, sync: createLipSync(made, audioElementClock(audio, () => delayMs / 1000)) };
+    const ended = new Promise((resolve) => { c.done = resolve; });
+    current = c;
+    beatCount = 0;
+    audio.addEventListener('ended', () => { say(''); finish(c); });
+    audio.addEventListener('error', () => { say('The audio could not be played.', 'error'); finish(c); });
+    stop.disabled = false;
+    try {
+      api.onPlay?.(audio, delayMs / 1000, { text: made.said });
+      await audio.play();
+      if (current !== c) return { ended }; // stopped while the sound was starting
+      getAvatar().setSpeaking?.(true);
+      say('Speaking...');
+    } catch {
+      if (current !== c) return { ended };
+      say('The browser blocked the audio. Press Speak again.', 'error');
+      finish(c);
+      return null;
+    }
+    return { ended }; // in an object: an async function would wait for a promise returned as is
+  }
+
+  speak.addEventListener('click', () => start());
+  stop.addEventListener('click', () => { if (halt()) say('Stopped.'); });
+  text.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); start(); } });
+  stop.disabled = true;
+
+  const api = {
+    onPlay: null, // (audio element, how long the lips are held back in seconds, { text }): called when a speech begins to play
+    /** Call every frame BEFORE avatar.update. */
+    tick(dt) {
+      if (!current) return;
+      const avatar = getAvatar();
+      const f = current.sync.update(dt);
+      avatar.setMouth?.(f);
+      avatar.setSpeaking?.(f.active);
+      current.actor.update(f, avatar); // a wave at "hello", fingers at "three things" (act.js); the beats fill the rest
+      for (const b of f.beats) {
+        const g = pickBeatGesture(b, beatCount++);
+        avatar.play(g.name, { strength: g.strength, quiet: true });
+      }
+    },
+    /** For a video made frame by frame: the avatar speaks silently along a clock that the caller moves. null when there is no speech to make. */
+    async prepare(words) { // words: these instead of the text box's
+      const made = await make(words);
+      if (!made) return null;
+      let at = -1;
       const c = { id: made.id, audio: null, actor: createActor(made.said, made), sync: createLipSync(made, { time: () => at, playing: () => at >= 0 && at < made.duration }) };
       c.length = made.duration; c.clock = () => at;
       current = c; beatCount = 0;
