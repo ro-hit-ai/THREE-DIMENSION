@@ -1,5 +1,6 @@
 // "Tell me what to change": one line on the stage to type or say it, what was done above it, and undo and redo. understand.js knows the
 // words, history.js the steps; this file is the part the person sees. docs/LIVING_STAGE.md.
+import { openForWords } from '../sound/microphone.js';
 import { createListener } from '../chat/listen.js';
 import { understand, understood } from './understand.js';
 
@@ -27,7 +28,7 @@ export function createAsk({ root, now, act, history, toChat, allowed = () => tru
     </div>`;
   root.append(box);
   const $ = (s) => box.querySelector(s), input = $('input'), out = $('.ask-out'), words = $('.ask-out p'), chat = $('.ask-chat'), tries = $('.ask-try'), undo = $('.ask-undo'), redo = $('.ask-redo'), mic = $('.ask-mic');
-  const ear = createListener(Recognition, { lang: globalThis.navigator?.language || 'en-US' });
+  const ear = createListener(Recognition, { lang: globalThis.navigator?.language || 'en-US', openMic: openForWords });
   let last = null, left = 0, said = [], at = 0, question = '';
 
   function answer(text, kind = '', forChat = '') { words.textContent = text; out.dataset.kind = kind; out.hidden = !text; question = forChat; chat.hidden = !forChat; left = kind === 'wait' ? Infinity : forChat ? 12 : SHOWN; tries.hidden = true; }
