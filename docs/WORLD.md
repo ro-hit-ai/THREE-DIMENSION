@@ -31,6 +31,9 @@ The signs at the bottom (wave, smile, heart, laugh, dance) are seen by everyone 
 **Sitting.** Click a couch or a bench, or press **Sit** near one: four of each stand round the square, two places on each. Your avatar walks there, turns round and sits; waving and talking go
 on. **Stand**, or walking, gets it up. Someone sitting beside you counts as near, so you may both be asked as usual.
 
+On a walk for two and in a group hangout there is a **Sit** button too: on the beach's loungers, the log behind the mountain fire and, for groups, the rooftop's sofas. Everyone sits down for themselves, and
+the picture goes along. When all seats are taken the button is gone. In a hangout started from Friends one cannot sit yet.
+
 **Keeping people away.** *Don't approach me*: you are never asked. *Mute*: their signs no longer reach you. *Block*: neither of you sees the other, also next time; they
 are not told. Between two with a profile a block counts in both, whichever place it was made in. *Report*: from the list on the square, on a walk (for an hour after it
 began) and on a hangout; read with `scripts/dating_reports.py` (docs/DATING_SAFETY.md). Your photo face is not shown on a walk, and nobody can record in the world.
@@ -58,6 +61,8 @@ began) and on a hangout; read with `scripts/dating_reports.py` (docs/DATING_SAFE
 - `frontend/src/world/together.js` has the stickers, voice messages and the selfie. They go over the line for two that hangouts use; nothing is stored anywhere.
 - `frontend/src/world/seats.js` has the seats and `lobby.py` the same table: the server says who sits where, so nobody takes a taken seat. A seat of someone who blocked you is not said to be
   taken, for that would give them away. `frontend/src/avatar/sit.js` is the pose.
+- `frontend/src/places/sits.js` has the seats of the rooftop, the beach and the mountains, and where the others stand meanwhile; `world/sitting.js` says who sits where. There the pages settle it
+  among themselves: if two take a seat at once, whoever came into the room first keeps it. While a ride (or anything else that uses `remote.ride`) has the stage, everyone gets up.
 - `frontend/src/avatar/walk.js` is the walk: the pose follows from the distance gone, so the feet do not slide.
 - Blocks are kept in the browser that blocked, as a tag of the other browser. Someone who clears their browser's data, or uses another browser, comes back as someone new.
 
