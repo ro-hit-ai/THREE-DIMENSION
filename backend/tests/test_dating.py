@@ -56,7 +56,7 @@ def rows(storage, table):
 def test_options_lists_questions_and_limits(client):
     o = client.get("/api/dating/options").json()
     assert 20 <= len(o["questions"]) <= 40
-    assert o["limits"]["min_answers"] == 20 and o["limits"]["max_interests"] == 15 and o["limits"]["min_age"] == 18
+    assert o["limits"]["min_answers"] == 8 and o["limits"]["max_interests"] == 15 and o["limits"]["min_age"] == 18
     assert [i["id"] for i in o["importance"]] == ["not_at_all", "a_little", "somewhat", "very", "dealbreaker"]
     assert {i["id"] for i in o["intents"]} == {"serious", "casual", "friends_first"}
     assert "Hyderabad" in o["cities"] and len(o["interests"]) >= 15
@@ -87,9 +87,9 @@ def test_sign_up_stores_the_profile_and_returns_a_key(sign_up, storage):
     p = b["profile"]
     assert len(b["key"]) >= 40 and len(p["id"]) == 32
     assert p["age"] == 25 and p["city"] == "Hyderabad" and p["has_place"] is True
-    assert len(p["answers"]) == 20 and p["sensitive"] == []
+    assert len(p["answers"]) == opt.MIN_ANSWERS and p["sensitive"] == []
     assert p["answers"][0] == answers()[0]
-    assert len(rows(storage, "users")) == 1 and len(rows(storage, "profile_answers")) == 20
+    assert len(rows(storage, "users")) == 1 and len(rows(storage, "profile_answers")) == opt.MIN_ANSWERS
     assert b["key"].encode() not in (storage / "avatars.db").read_bytes()  # only its hash is kept
 
 
@@ -127,7 +127,7 @@ def test_under_18_is_refused_and_nothing_is_kept(sign_up, storage):
     ({"interests": list(opt.INTERESTS)[:16]}, "interests"),
     ({"display_name": "   "}, "display_name"),
     ({"city": ""}, "city"),
-    ({"answers": answers(19)}, "answers"),
+    ({"answers": answers(opt.MIN_ANSWERS - 1)}, "answers"),
     ({"avatar_id": "../x"}, "avatar_id"),
 ])
 def test_bad_fields_are_named(sign_up, storage, over, field):
@@ -152,7 +152,7 @@ def test_bad_answers_are_named():
         problems, _ = validate(p, date.today())
         assert "answers.0" in problems, bad
     p = ProfileIn(**{**body(), "answers": good + [good[0]]})
-    assert "answers.20" in validate(p, date.today())[0]
+    assert f"answers.{opt.MIN_ANSWERS}" in validate(p, date.today())[0]
 
 
 def test_every_level_of_importance_is_accepted():
@@ -175,7 +175,7 @@ def test_the_key_opens_the_whole_profile(sign_up, client):
     b = sign_up().json()
     pid, key = b["profile"]["id"], b["key"]
     mine = client.get(f"/api/dating/profiles/{pid}", headers={"X-Profile-Key": key})
-    assert mine.status_code == 200 and mine.json()["birth_date"] == years_ago(25) and len(mine.json()["answers"]) == 20
+    assert mine.status_code == 200 and mine.json()["birth_date"] == years_ago(25) and len(mine.json()["answers"]) == opt.MIN_ANSWERS
     wrong = client.get(f"/api/dating/profiles/{pid}", headers={"X-Profile-Key": "nope"})
     assert wrong.status_code == 403 and wrong.json()["error"]["code"] == "wrong_key"
     assert client.get("/api/dating/profiles/" + "0" * 32).status_code == 404

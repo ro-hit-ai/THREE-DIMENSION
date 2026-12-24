@@ -31,6 +31,7 @@ MESSAGE_MAX = 1000
 FIT_STEP = 5  # the fit is shown in steps of 5 %, so changing one answer of your own does not tell what someone else answered
 SHARES = {"answers": 0.6, "interests": 0.2, "distance": 0.1, "intent": 0.1}  # what the score is made of
 FEW_QUESTIONS = 5  # n questions in common count for n / (n + this): little is known from a few
+OTHER_ANSWER = 0.5  # someone who did not say which answers they are fine with: another answer than their own counts half, the same one whole
 NEAR_KM = 20  # the distance counts for e^(-km / this)
 A_DAY = 5  # people a day, the last of them a wildcard; the page can still show the others when asked
 CROWD_FREE, CROWD_STEP = 5, 0.1  # from the sixth like in a day on, each puts someone a little lower in everybody's list for the rest of that day
@@ -64,10 +65,20 @@ def suits(a: dict, b: dict) -> bool:
     return bool(set(a["languages"]) & set(b["languages"])) and _wants(a, b, km) and _wants(b, a, km)
 
 
+def _meets(question: str, mine: dict, theirs: str) -> float:
+    """How well their answer meets mine, 0..1. What I said I accept is met or not. As long as I accept every answer I said nothing about it, so then the same answer
+    counts more than another; not for the private fields, where nothing is taken for granted."""
+    if theirs not in mine["accepted"]:
+        return 0.0
+    q = opt.QUESTION_IDS.get(question)
+    said_nothing = q is not None and {x["id"] for x in q["answers"]} <= set(mine["accepted"])
+    return OTHER_ANSWER if said_nothing and theirs != mine["answer"] else 1.0
+
+
 def _satisfied(a: dict, b: dict, both: set[str]) -> float:
     """The share (0..1) of what matters to a that b's answers meet."""
     total = sum(opt.IMPORTANCE_WEIGHT[a["answers"][q]["importance"]] for q in both)
-    met = sum(opt.IMPORTANCE_WEIGHT[a["answers"][q]["importance"]] for q in both if b["answers"][q]["answer"] in a["answers"][q]["accepted"])
+    met = sum(opt.IMPORTANCE_WEIGHT[a["answers"][q]["importance"]] * _meets(q, a["answers"][q], b["answers"][q]["answer"]) for q in both)
     return met / total if total else 1.0
 
 
