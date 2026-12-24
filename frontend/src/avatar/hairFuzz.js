@@ -79,7 +79,7 @@ const HAIRLINE_GLSL = /* glsl */`
     return max(p.y - line, step(0.05, abs(p.x)) * strip * softness(p) / 0.008 - step(abs(p.x), 0.05));
   }`;
 
-export function buildFuzz(head, style) {
+export function buildFuzz(head, style, { higher = 0 } = {}) {
   const beard = style === 'beard', PLACE = beard ? BEARD_GLSL + BEARD_PLACE : CURVE_GLSL + HAIRLINE_GLSL;
   const src = head.geometry, geo = new THREE.InstancedBufferGeometry();
   for (const n of ['position', 'normal', 'skinIndex', 'skinWeight']) geo.setAttribute(n, src.attributes[n]);
@@ -91,7 +91,7 @@ export function buildFuzz(head, style) {
   const f = beard ? BEARD : fuzzOf(style), material = new THREE.MeshStandardMaterial({ name: `fuzz-${style}`, roughness: 0.9, ...HAIR_BLEND });
   material.userData.cartoon = { hair: true, start: `hairVary = 0.25;${beard ? ' if (vLayer > 0.001 && fuzzFull < 0.55) discard;' : ''}`, calm: beard ? '' : darkHairShine({ how: 'round', vary: '(0.4 + 0.6 * hairGlint) * hairOpen', most: 0.045 }) }; // a thin beard is a soft shade when stylized: its few single hairs show as specks
   const uniforms = {
-    fuzzLine: { value: new THREE.Vector4((beard ? 0 : hairHigher(style)) + f.higher, f.sideRise, f.recede, f.soft) },
+    fuzzLine: { value: new THREE.Vector4((beard ? 0 : hairHigher(style) + higher) + f.higher, f.sideRise, f.recede, f.soft) },
     fuzzLength: { value: new THREE.Vector4(f.sides, f.top, f.front, f.width) },
     fuzzCurve: { value: new THREE.Vector4(...(curveOf(style)?.[0].map((v) => v + (f.behind ?? 0)) ?? [0, 0, 0, 0])) }, fuzzCurveR: { value: new THREE.Vector4(...(curveOf(style)?.[1].map((v) => v + (f.behind ?? 0)) ?? [0, 0, 0, 0])) },
     fuzzEdges: { value: new THREE.Vector4(...(beard ? [0, 0, 3, 0] : edgesOf(style))) },

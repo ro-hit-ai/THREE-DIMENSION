@@ -150,10 +150,9 @@ a { color: var(--accent-ink); }
 :is(#spec-panel, #dress-panel) .picture-choices button { justify-content: flex-start; padding: 0 2px 7px; overflow: hidden; }
 .picture-choices img { width: calc(100% + 4px); aspect-ratio: 1; object-fit: cover; margin-bottom: 2px; }
 .spec-row.has-pictures > select { position: absolute; width: 1px; height: 1px; padding: 0; opacity: 0; pointer-events: none; }
-#spec-panel [aria-label='Character type'] { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+#spec-panel [aria-label='Character type'] { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
 #spec-panel [aria-label='Character type'] button { min-width: 0; padding: 0 0 8px; border: 2px solid transparent; border-radius: 14px; font-size: 12px; overflow: hidden; }
-#spec-panel [aria-label='Character type'] img { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; margin-bottom: 6px; }
-@media (max-width: 1120px) { #spec-panel [aria-label='Character type'] { gap: 5px; } #spec-panel [aria-label='Character type'] button { font-size: 11px; letter-spacing: -0.02em; } }
+#spec-panel [aria-label='Character type'] img { display: block; width: 100%; aspect-ratio: 5 / 4; object-fit: cover; object-position: 50% 12%; margin-bottom: 6px; }
 /* ---- the character's rows ---- */
 #spec-controls, #fine-tune-rows { display: flex; flex-direction: column; gap: 10px; }
 #skin-note:not([hidden]) { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }

@@ -28,7 +28,7 @@ test('home closes what is open, marks its button and tells the stage; once', () 
   p.home.close(); assert.deepEqual(p.told, [true, false]); assert.equal(p.parts['nav-home'].attrs['aria-current'], undefined);
 });
 test('someone who was here before is greeted so', () => {
-  const kept = {}; page({ kept }).home.open(); const p = page({ kept }); assert.equal(p.parts['home-title'].textContent, ''); p.home.open(); assert.equal(p.parts['home-title'].textContent, 'Welcome back');
+  const kept = {}, first = page({ kept }); first.home.open(); first.home.close(); first.home.open(); assert.equal(first.parts['home-title'].textContent, '', 'the tour opens home again: still the first visit'); const p = page({ kept }); assert.equal(p.parts['home-title'].textContent, ''); p.home.open(); assert.equal(p.parts['home-title'].textContent, 'Welcome back');
 });
 test('each picture goes where it says, and home is gone', () => {
   for (const [go, id] of [['avatar', 'spec-panel'], ['friends', 'dating-panel'], ['talk', 'chat-panel']]) { const p = page(); p.home.open(); p.press(go); assert.deepEqual(p.shown, [id]); assert.equal(p.on, false); }
@@ -52,3 +52,5 @@ test('the tour: every step has its button in the menu, and the card stays on the
   for (const x of [0, 150, 300]) { const p = placeCard(rect(x, 680, 60, 58), card, { width: 360, height: 740, bottomMenu: true }); assert.equal(p.side, 'top'); assert.ok(p.left >= 12 && p.left + 330 <= 348.1); assert.ok(p.point > 10 && p.point < 330); assert.ok(p.top + 170 < 680); }
   const low = placeCard(rect(4, 310, 50, 46), card, { width: 740, height: 360 }); assert.ok(low.top + 170 <= 348);
 });
+
+test('two characters to pick: Male and Female', () => { assert.deepEqual([...at('index.html').matchAll(/id="kind-(\w+)"/g)].map((m) => m[1]), ['male', 'female']); });
