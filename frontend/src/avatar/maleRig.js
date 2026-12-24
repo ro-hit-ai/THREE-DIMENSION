@@ -806,7 +806,7 @@ export function buildMaleRig({ model, textures, faceModel = null }, { renderer =
   function procedural(style) {
     const key = keyOf(style);
     if (made[key]) return made[key];
-    const combed = style in HIS_HAIR || style in HER_HAIR, h = combed ? buildHerHair(style, { figure }) : style in CURLS ? buildCurls(style) : buildHair(style, { figure }), cap = buildScalp(capGrow(style), hairHigher(style), style);
+    const coiled = style in CURLS, combed = !coiled && (style in HIS_HAIR || style in HER_HAIR), h = combed ? buildHerHair(style, { figure }) : coiled ? buildCurls(style) : buildHair(style, { figure }), cap = buildScalp(capGrow(style), hairHigher(style), style);
     if (combed && !hangsOf(style)) h.head = null; // it ends above the shoulders: it goes with the head alone
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(h.positions, 3));
@@ -823,7 +823,7 @@ export function buildMaleRig({ model, textures, faceModel = null }, { renderer =
     cg.setAttribute('position', new THREE.BufferAttribute(cap.positions, 3));
     cg.setIndex(new THREE.BufferAttribute(cap.indices, 1));
     cg.computeVertexNormals();
-    const strands = strandMaterial(hairDye, { silky: combed || style === 'curly' });
+    const strands = strandMaterial(hairDye, { silky: combed || (coiled && style !== 'afro') });
     const scalp = new THREE.MeshStandardMaterial({ roughness: 0.8, side: THREE.DoubleSide });
     const group = new THREE.Group();
     group.name = `hair-${style}`;
