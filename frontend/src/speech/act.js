@@ -76,7 +76,8 @@ const RULES = [
   rule('count', "(?<![\\d.,:$€£])\\b(?<w>two|three|four|five|[2-5])(?= (?:[a-z-]+ ){0,2}?[a-z-]{2,}s\\b)(?![.,]\\d)", { rank: 3, number: (w) => NUMBERS[w.toLowerCase()] ?? Number(w), things: true }),
   rule('open', "\\b(?<w>welcome|everyone|everybody|all of you|ladies and gentlemen|dear friends)\\b", { rank: 2 }),
 ];
-const APART = 2.1, IN_A_ROW = 1.1; // seconds between two gestures; between two that count on
+const APART = 2.1, SHORT = 1.6, IN_A_ROW = 1.1; // seconds between two gestures; after a short one; between two that count on
+const LONG = ['hello', 'open'];
 /** How long before the word a gesture starts, so it is there with it. */
 const LEAD = { hello: 0.2, open: 0.35, shrug: 0.15, shake: 0.1, yes: 0.1, count: 0.38 };
 
@@ -103,7 +104,7 @@ export function planActs(text, track) {
   // the ones that matter most first; what is too close to one that is kept is left out. Counting on (1, 2, 3) may follow quickly
   const kept = [];
   for (const a of found.sort((x, y) => y.rank - x.rank || x.i - y.i)) {
-    if (kept.every((b) => Math.abs(a.at - b.at) >= (a.n && b.n && a.n !== b.n ? IN_A_ROW : APART))) kept.push(a);
+    if (kept.every((b) => Math.abs(a.at - b.at) >= (a.n && b.n && a.n !== b.n ? IN_A_ROW : LONG.includes((a.at < b.at ? a : b).kind) ? APART : SHORT))) kept.push(a);
   }
   const acts = kept.map((a) => ({ t: Math.max(0, a.at - LEAD[a.kind]), play: a.play }));
   for (const m of said.matchAll(/[^.!?]+[.!?]*/g)) {

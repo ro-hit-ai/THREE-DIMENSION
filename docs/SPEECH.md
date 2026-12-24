@@ -66,7 +66,7 @@ while talking. `prefers-reduced-motion` shrinks the beats and removes the head w
 where the words ask for one: a wave at "hello" or "goodbye", fingers at "three things" and "first, second, third", a shrug at "I don't know", a nod
 at "yes", a shake of the head at "no", open hands at "welcome" or "everyone". A sad or glad sentence shows in the face for as long as it lasts,
 unless a mood was chosen. Rules for English only; no model, and nothing leaves the page. "Three years", "a second" and "not happy" are left alone.
-- At most one gesture in about 2 seconds (counting on may follow after 1). The talking beats fill the rest and never cut one off; a gesture the person starts does.
+- At most one gesture in about 2 seconds (after a short one 1.6, counting on 1.1). The talking beats fill the rest and never cut one off; a gesture the person starts does.
 - When a word is said is estimated in the page: full stops and commas are matched with the pauses of the sound, all together, and the words in
   between share the time by their length. Measured with the voices Joe and Kristin: mostly within 0.3 s, at worst 0.6 s, usually early rather than late.
 - The gestures are in `avatar/acting.js` (not buttons in Moves), the fingers in `avatar/fingers.js`: each finger bone turns towards the palm, on

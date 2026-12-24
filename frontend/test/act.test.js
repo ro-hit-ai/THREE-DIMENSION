@@ -47,6 +47,7 @@ test('sad and glad sentences show in the face, and "not happy" is neither', () =
 test('two gestures are never on top of each other', () => {
   const text = 'Hello everyone, welcome! Yes, of course, there are three things, five rooms and two doors. No, never. I have no idea, goodbye!', acts = planActs(text, voice(text)).filter((a) => a.play);
   assert.ok(acts.length >= 3, String(acts.length));
+  assert.deepEqual(plays("First, open the door. Second, walk in. I don't know the rest."), ['count_1', 'count_2', 'shrug']);
   for (let i = 1; i < acts.length; i++) assert.ok(acts[i].t - acts[i - 1].t > 0.9, JSON.stringify(acts));
 });
 
