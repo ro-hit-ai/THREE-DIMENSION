@@ -22,7 +22,7 @@ export function createFollower({ ground = (x, z) => [x, z] } = {}) {
       const front = called ? { side: -1, gap: 0.46, ahead: 0.45 } : { ahead: owner.speed > 0.2 ? 0.25 : 0.12 };
       if (called && ((called.left -= dt) <= 0 || owner.speed > 0.2)) called = null;
       const want = besides(owner, front); [want.x, want.z] = ground(want.x, want.z);
-      if (Math.hypot(want.x - owner.x, want.z - owner.z) < 0.5) { const b = besides(owner, { ...front, side: 1 }); [want.x, want.z] = ground(b.x, b.z); } // no room on that side: the edge, or the fountain
+      if (Math.hypot(want.x - owner.x, want.z - owner.z) < 0.36) { const b = besides(owner, { ...front, side: 1 }); [want.x, want.z] = ground(b.x, b.z); } // no room on that side: the edge, or the fountain
       let dx = want.x - s.x, dz = want.z - s.z, d = Math.hypot(dx, dz);
       if (!s.here || d > LOST) { Object.assign(s, { x: want.x, z: want.z, yaw: owner.yaw, speed: 0, here: true }); return s; }
       if (!going && d > (called ? 0.12 : STARTS)) going = true; if (going && d < 0.05) going = false;

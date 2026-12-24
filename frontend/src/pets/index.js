@@ -16,7 +16,7 @@ export function initPets({ stage, root, getAvatar, where, speaking = () => false
   let own = null, gesture = null, tell = null, down = null;
   const now = () => (kept.on ? kept.pets[kept.now] : null);
   /** On a narrow picture it stands closer and a little further back, so it is not cut off. */
-  function ground(x, z) { const wide = 1.18 * stage.camera.aspect; return where() !== 'stage' ? square(x, z) : wide > 1.15 ? [x, z] : [Math.max(-wide * 0.6, x), own?.follow.called ? z : -0.22]; }
+  function ground(x, z) { const wide = 1.18 * stage.camera.aspect; return where() !== 'stage' ? square(x, z) : wide > 1.15 ? [x, z] : [Math.max(-wide * 0.62, Math.min(wide * 0.62, x)), own?.follow.called ? z : -0.22]; }
   let square = (x, z) => [x, z];
   function make() {
     const pet = now();
