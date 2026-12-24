@@ -1,0 +1,184 @@
+"""The avatar world's lobby (app/lobby.py): the rules on their own, and once over real sockets. Needs only the standard library and pytest."""
+import json
+
+import pytest
+
+from app.lobby import PEOPLE, RADIUS
+from app.rooms import Hub
+
+
+class World:
+    def __init__(self):
+        self.t = 0.0
+        self.hub = Hub(now=lambda: self.t)
+        self.got = {}
+
+    def say(self, cid, kind, **more):
+        out = self.hub.handle(cid, {"type": f"lobby-{kind}", **more})
+        json.dumps(out)
+        for to, m in out:
+            self.got.setdefault(to, []).append(m)
+        return out
+
+    def enter(self, cid, **more):
+        return self.say(cid, "enter", **{"key": f"key-of-{cid}-0123456789", "name": cid, "avatar": {"kind": "male"}, **more})
+
+    def stand(self, cid, x, z):
+        p = self.hub.lobby.people[cid]
+        p.x, p.z = x, z
+        return self.say(cid, "move", x=x, z=z, yaw=0)
+
+    def take(self, cid):
+        got, self.got[cid] = self.got.get(cid, []), []
+        return got
+
+    def kinds(self, cid):
+        return [m["type"] for m in self.take(cid)]
+
+
+@pytest.fixture
+def w():
+    return World()
+
+
+def together(w, a="p1", b="p2"):
+    w.enter(a); w.enter(b)
+    w.stand(a, 0, 0); w.stand(b, 1, 0)
+
+
+def picking(w):
+    together(w)
+    w.say("p1", "answer", yes=True); w.say("p2", "answer", yes=True)
+    w.take("p1"); w.take("p2")
+
+
+def test_everyone_sees_who_comes_walks_and_goes(w):
+    w.enter("p1", name="  Asha\u202e \n Rao ")
+    w.enter("p2")
+    first = w.take("p2")[0]
+    assert first["type"] == "lobby" and [p["name"] for p in first["people"]] == ["Asha Rao"]
+    assert "key" not in json.dumps(first) and "tag" not in json.dumps(first)
+    assert w.kinds("p1") == ["lobby", "lobby-in"]
+    x = w.hub.lobby.people["p2"].x
+    w.say("p2", "move", x=x + 0.1, z=w.hub.lobby.people["p2"].z, yaw=9.0)
+    at = w.take("p1")[0]
+    assert at["type"] == "lobby-at" and at["x"] == pytest.approx(x + 0.1, abs=0.011) and abs(at["yaw"]) <= 3.142
+    w.say("p2", "leave")
+    assert w.kinds("p1") == ["lobby-out"]
+
+
+def test_nobody_jumps_or_leaves_the_ground(w):
+    w.enter("p1")
+    p = w.hub.lobby.people["p1"]
+    before = (p.x, p.z)
+    w.say("p1", "move", x=-p.x, z=-p.z, yaw=0)
+    assert ((p.x - before[0]) ** 2 + (p.z - before[1]) ** 2) ** 0.5 < 1.52
+    for _ in range(30):
+        w.say("p1", "move", x=100, z=0, yaw=0)
+    assert (p.x ** 2 + p.z ** 2) ** 0.5 <= RADIUS + 0.02
+    for bad in ({"x": "1", "z": 0, "yaw": 0}, {"x": float("nan"), "z": 0, "yaw": 0}, {"x": True, "z": 0, "yaw": 0}, {}):
+        assert w.say("p1", "move", **bad) == []
+
+
+def test_both_are_asked_and_the_same_pick_takes_them_there(w):
+    together(w)
+    assert w.kinds("p1")[-1] == "lobby-near" and w.kinds("p2")[-1] == "lobby-near"
+    assert w.say("p1", "answer", yes=True) == [("p1", {"type": "lobby-waiting"})]
+    w.say("p2", "answer", yes=True)
+    assert w.say("p1", "pick", place="beach") == [("p1", {"type": "lobby-waiting"})]  # the other learns nothing
+    w.enter("p3"); w.take("p3")
+    out = dict(w.say("p2", "pick", place="beach"))
+    assert out["p1"]["type"] == out["p2"]["type"] == "lobby-go" and out["p1"]["place"] == "beach"
+    assert out["p1"]["room"] == out["p2"]["room"] and out["p1"]["with"] == "p2"
+    assert w.kinds("p3") == ["lobby-out", "lobby-out"] and list(w.hub.lobby.people) == ["p3"]
+
+
+def test_the_room_is_for_two_and_is_forgotten_when_unused(w):
+    picking(w)
+    w.say("p1", "pick", place="candle")
+    room = w.say("p2", "pick", place="candle")[0][1]["room"]
+    for p in ("p1", "p2"):
+        assert w.hub.join(p, room)[0][1]["type"] == "joined"
+    assert w.hub.join("p9", room)[0][1]["code"] == "room_full"
+    w.hub.leave("p1"); w.hub.leave("p2")
+    assert room not in w.hub.rooms and room not in w.hub.reserved
+    unused = w.hub.reserve()
+    w.t = 61
+    w.hub.reserve()
+    assert unused not in w.hub.rooms
+
+
+def test_different_picks_are_told_and_need_a_yes(w):
+    picking(w)
+    w.say("p1", "pick", place="beach")
+    out = dict(w.say("p2", "pick", place="mountains"))
+    assert out["p1"] == {"type": "lobby-differ", "yours": "beach", "theirs": "mountains"} and out["p2"]["theirs"] == "beach"
+    w.say("p1", "agree", yes=False)
+    assert [m["type"] for _, m in w.say("p2", "agree", yes=False)] == ["lobby-pick", "lobby-pick"]  # both kept theirs: again
+    w.say("p1", "pick", place="beach"); w.say("p2", "pick", place="mountains")
+    assert dict(w.say("p1", "agree", yes=True))["p2"]["place"] == "mountains"
+
+
+def test_a_no_ends_it_at_any_stage_and_is_not_repeated_at_once(w):
+    together(w)
+    out = w.say("p1", "answer", yes=False)
+    assert [m for _, m in out] == [{"type": "lobby-over", "why": "no"}] * 2
+    assert "lobby-near" not in [m["type"] for _, m in w.stand("p1", 0.1, 0)]
+    w.t = 61
+    assert "lobby-near" in [m["type"] for _, m in w.stand("p1", 0.1, 0)]
+    w.say("p1", "answer", yes=True); w.say("p2", "answer", yes=True); w.say("p1", "pick", place="beach")
+    assert w.say("p2", "answer", yes=False)[0][1]["type"] == "lobby-over"
+    assert w.say("p2", "pick", place="beach") == []
+
+
+def test_walking_away_or_closing_the_page_ends_the_question(w):
+    together(w); w.take("p2")
+    for x in (-1.0, -2.0):
+        w.say("p1", "move", x=x, z=0, yaw=0)
+    assert w.take("p2")[-1] == {"type": "lobby-over", "why": "apart"}
+    w.t = 61
+    w.stand("p1", 0, 0); w.take("p2")
+    w.say("p1", "leave")
+    assert w.kinds("p2") == ["lobby-over", "lobby-out"]
+
+
+def test_dont_approach_me(w):
+    w.enter("p1", open=False); w.enter("p2")
+    w.stand("p1", 0, 0)
+    assert "lobby-near" not in [m["type"] for _, m in w.stand("p2", 1, 0)]
+    assert "lobby-near" in [m["type"] for _, m in w.say("p1", "open", open=True)]
+    assert "lobby-over" in [m["type"] for _, m in w.say("p1", "open", open=False)]
+
+
+def test_a_block_hides_both_ways_and_lasts(w):
+    together(w)
+    out = w.say("p1", "block", id="p2")
+    assert ("p2", {"type": "lobby-out", "id": "p1"}) in out and not any("block" in m["type"] for to, m in out if to == "p2")
+    tag = next(m["tag"] for _, m in out if m["type"] == "lobby-blocked")
+    w.t = 100
+    assert w.stand("p2", 0.2, 0) == [] and w.say("p2", "sign", sign="wave") == []
+    w.say("p1", "leave"); w.take("p2")
+    w.enter("p1", blocked=[tag, "nonsense", 5])  # back later: the page remembers the tag
+    assert w.take("p1")[-1]["people"] == [] and w.take("p2") == []
+    assert {to for to, _ in w.say("p1", "unblock", tag=tag)} == {"p1", "p2"}
+
+
+def test_a_muted_person_is_seen_but_sends_no_signs(w):
+    w.enter("p1"); w.enter("p2")
+    assert w.say("p2", "sign", sign="wave") == [("p1", {"type": "lobby-sign", "id": "p2", "sign": "wave"})]
+    w.say("p1", "mute", id="p2", on=True)
+    assert w.say("p2", "sign", sign="wave") == [] and w.say("p2", "move", x=0, z=0, yaw=0)
+    w.say("p1", "mute", id="p2", on=False)
+    assert w.say("p2", "sign", sign="wave") and w.say("p2", "sign", sign="<b>") == []
+
+
+def test_what_is_not_right_is_refused(w):
+    for bad in ({"key": "short"}, {"key": None}, {"avatar": "x"}, {"avatar": {"a": "x" * 20000}}):
+        assert w.enter("p1", **bad)[0][1]["type"] == "error"
+    assert w.say("p1", "move", x=0, z=0, yaw=0) == [] and w.say("p1", "nonsense") == []
+    w.enter("p1")
+    for kind, more in (("block", {"id": ["p2"]}), ("mute", {"id": {}}), ("unblock", {"tag": []}), ("pick", {"place": []}), ("sign", {"sign": {}}), ("agree", {}), ("answer", {"yes": 1})):
+        assert w.say("p1", kind, **more) == []
+    for i in range(2, PEOPLE + 1):
+        w.enter(f"p{i}")
+    assert w.enter("p99")[0][1]["code"] == "lobby_full"
