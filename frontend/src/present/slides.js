@@ -85,7 +85,7 @@ export function layout(aspect, height = 1) {
   const wide = aspect >= 1.2, tan = Math.tan((20 * Math.PI) / 180);
   if (wide) {
     const far = Math.max(0.86 / tan, 1.66 / (tan * aspect));
-    return { wide, avatar: { x: -0.98, turn: 0.2 }, screen: { x: 0.56, y: 1.36, z: -0.25, width: 2.12, turn: -0.1 }, look: [0.02, 1.27, 0], far };
+    return { wide, avatar: { x: -1.08, turn: 0.2 }, screen: { x: 0.56, y: 1.36, z: -0.25, width: 2.12, turn: -0.1 }, look: [0.02, 1.27, 0], far };
   }
   const top = 1.92 * height, w = 1.92, h = w * (9 / 16), low = 0.62, high = top + 0.1 + h + 0.12;
   return { wide, avatar: { x: 0, turn: 0 }, screen: { x: 0, y: top + 0.1 + h / 2, z: -0.3, width: w, turn: 0 }, look: [0, (low + high) / 2, 0], far: Math.max((high - low) / 2 / tan, 1.06 / (tan * aspect)) };
