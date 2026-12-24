@@ -39,11 +39,14 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, gr
   // ---- the screen ----
   const count = el('p', { className: 'world-count' }), note = el('p', { className: 'world-note' }); note.setAttribute('role', 'status');
   const nameIn = el('input', { type: 'text', maxLength: 24, placeholder: 'Your name', value: storage.getItem('roomName') ?? '', autocomplete: 'off' }); nameIn.setAttribute('aria-label', 'Your name');
+  nameIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') { nameIn.blur(); unfold(false); } });
   nameIn.addEventListener('change', () => { storage.setItem('roomName', nameIn.value.trim()); if (lobby.state.on) { lobby.leave(); lobby.enter(); } });
   const openIn = el('input', { type: 'checkbox', checked: !lobby.state.open }); openIn.addEventListener('change', () => lobby.setOpen(!openIn.checked));
   const list = el('ul', { className: 'world-people' }), kept = el('ul', { className: 'world-people' }), keptBox = el('details', { hidden: true }, el('summary', { textContent: 'Blocked' }), kept);
   const join = el('div', { className: 'world-join', hidden: true }, el('p', { textContent: 'With a profile you can also connect and hang out with people you meet here.' }), button('Make a profile', () => { leave(); document.getElementById('nav-dating')?.click(); }));
-  const more = button('People', () => { const on = side.classList.toggle('open'); more.setAttribute('aria-expanded', String(on)); }, 'world-more'); more.setAttribute('aria-expanded', 'false');
+  const more = button('People', () => unfold(!side.classList.contains('open')), 'world-more'); more.setAttribute('aria-expanded', 'false');
+  /** On a phone the list covers the square, so it folds: with its button, and by itself on touching the ground, after the name, and when someone is met. */
+  function unfold(on) { side.classList.toggle('open', on); more.setAttribute('aria-expanded', String(on)); more.textContent = on ? '✕ Close' : 'People'; if (!on && side.contains(document.activeElement) && document.activeElement !== more) document.activeElement.blur(); }
   const side = el('aside', { className: 'world-side' }, el('div', { className: 'world-head' }, el('h2', { textContent: 'Avatar world' }), more, button('Leave', leave)), count, nameIn,
     el('label', { className: 'world-check' }, openIn, el('span', { textContent: 'Don’t approach me' })), list, keptBox, join);
   side.setAttribute('aria-label', 'Avatar world');
@@ -59,7 +62,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, gr
   function drawCard() {
     const a = lobby.state.ask, key = JSON.stringify(a);
     if (key === cardKey) return;
-    cardKey = key; card.hidden = !a;
+    cardKey = key; card.hidden = !a; if (a) unfold(false);
     if (!a) { card.replaceChildren(); return; }
     const title = (t) => el('h3', { textContent: t }), p = (t) => el('p', { textContent: t }), row = (...b) => el('div', { className: 'world-row' }, ...b), later = () => button('Not now', () => lobby.answer(false));
     if (a.step === 'near') card.replaceChildren(title(`You met ${a.name}`), p(a.wait ? `Waiting for ${a.name}…` : a.date ? 'Would you like to hang out? If you both go, you are connected and find each other again in Friends.' : 'Would you like to go for a walk together?'), a.wait ? row(later()) : row(later(), button(a.date ? 'Yes, let’s hang out' : 'Yes, let’s go', () => lobby.answer(true), 'primary')));
@@ -127,7 +130,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, gr
   const typing = (e) => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName ?? '');
   addEventListener('keydown', (e) => { if (!lobby.state.on || !KEYS[e.code] || typing(e) || e.ctrlKey || e.metaKey || e.altKey) return; held.add(e.code); e.preventDefault(); });
   addEventListener('keyup', (e) => held.delete(e.code)); addEventListener('blur', () => held.clear());
-  canvas.addEventListener('pointerdown', (e) => { down = lobby.state.on && e.isPrimary && !e.button ? [e.clientX, e.clientY, performance.now()] : null; });
+  canvas.addEventListener('pointerdown', (e) => { if (lobby.state.on) unfold(false); down = lobby.state.on && e.isPrimary && !e.button ? [e.clientX, e.clientY, performance.now()] : null; });
   canvas.addEventListener('pointerup', (e) => {
     const d = down; down = null;
     if (!d || !lobby.state.me || Math.hypot(e.clientX - d[0], e.clientY - d[1]) > 7 || performance.now() - d[2] > 500) return; // that was turning the camera
@@ -152,7 +155,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, gr
     if (lobby.state.on || away) return null;
     allow ??= forbidRecording('Nobody is recorded in the avatar world');
     onEnter(); root.hidden = false; document.body.classList.add('in-world'); side.hidden = signs.hidden = hint.hidden = false; trip.hidden = true;
-    looked = false; openIn.checked = !lobby.state.open; place('plaza'); opener.setAttribute('aria-pressed', 'true'); lobby.enter();
+    unfold(false); looked = false; openIn.checked = !lobby.state.open; place('plaza'); opener.setAttribute('aria-pressed', 'true'); lobby.enter();
     return null;
   }
   function still() { const a = getAvatar(); a.setWalk?.(0); a.setLookAt?.(null); a.object3d.rotation.y = 0; held.clear(); floats.forEach((f) => dropTag(f.t)); floats = []; sync(); }
