@@ -88,6 +88,19 @@ CREATE TABLE IF NOT EXISTS dating_photos (  -- app/dating_photos.py: how far som
     at        TEXT NOT NULL,
     PRIMARY KEY (from_id, to_id)
 );
+CREATE TABLE IF NOT EXISTS dating_reports ( -- app/dating_reports.py: read with scripts/dating_reports.py; names are copied, for a profile can be gone by then
+    id        INTEGER PRIMARY KEY AUTOINCREMENT,
+    at        TEXT NOT NULL,
+    from_id   TEXT NOT NULL,
+    from_name TEXT NOT NULL,
+    to_id     TEXT NOT NULL,
+    to_name   TEXT NOT NULL,
+    reason    TEXT NOT NULL,
+    note      TEXT NOT NULL,
+    chat      TEXT NOT NULL,      -- JSON: their last messages
+    said      TEXT NOT NULL,      -- JSON: what was typed and said on the date
+    done      INTEGER NOT NULL DEFAULT 0
+);
 CREATE TABLE IF NOT EXISTS dating_again (   -- after a date: would they meet this person again? Shown only when both said yes
     from_id TEXT NOT NULL,
     to_id   TEXT NOT NULL,
@@ -103,13 +116,6 @@ CREATE TABLE IF NOT EXISTS dating_dates (   -- app/dating_learn.py: the last dat
     theirs  INTEGER NOT NULL DEFAULT 0,
     outcome REAL,                           -- set when the match ends: 0 to 1, all that stays of the date
     PRIMARY KEY (from_id, to_id)
-);
-CREATE TABLE IF NOT EXISTS dating_reports ( -- for whoever runs this computer; nobody in the app sees them
-    id      INTEGER PRIMARY KEY AUTOINCREMENT,
-    from_id TEXT NOT NULL,
-    to_id   TEXT NOT NULL,
-    reason  TEXT NOT NULL,
-    at      TEXT NOT NULL
 );
 """
 
@@ -130,6 +136,11 @@ def connect(storage_dir: Path):
         for col in ("avatar_look", "intro", "intro_voice"):  # the same
             if col not in have:
                 con.execute(f"ALTER TABLE dating_profiles ADD COLUMN {col} TEXT")
+        have = {r[1] for r in con.execute("PRAGMA table_info(dating_reports)")}
+        for col, kind in (("from_name", "TEXT NOT NULL DEFAULT ''"), ("to_name", "TEXT NOT NULL DEFAULT ''"), ("note", "TEXT NOT NULL DEFAULT ''"),
+                          ("chat", "TEXT NOT NULL DEFAULT '[]'"), ("said", "TEXT NOT NULL DEFAULT '[]'"), ("done", "INTEGER NOT NULL DEFAULT 0")):
+            if col not in have:  # the first reports (API version 20) had only who, whom, why and when
+                con.execute(f"ALTER TABLE dating_reports ADD COLUMN {col} {kind}")
         yield con
         con.commit()
     finally:

@@ -15,6 +15,9 @@ IMPORTANCE_WEIGHT = {"not_at_all": 0, "a_little": 1, "somewhat": 10, "very": 50,
 
 MIN_AGE, MAX_AGE = 18, 99
 MIN_ANSWERS = 20  # questions a profile must answer (the plan: 20 to 40)
+# Why someone is reported (dating_reports.py); the ids are stored
+REPORT_REASONS = {"rude": "Rude or insulting", "sexual": "Sexual talk or gestures I did not want", "threat": "Threats or pressure", "unsafe": "I felt unsafe", "minor": "Seems to be under 18",
+                  "fake": "Not who they say they are", "money": "Asks for money or sells something", "other": "Something else"}
 MAX_INTERESTS = 15
 MAX_LANGUAGES = 8
 MAX_TRAVEL_KM = 1000
@@ -118,6 +121,7 @@ def options() -> dict:
     return {
         "genders": pairs(GENDERS), "intents": pairs(INTENTS), "importance": pairs(IMPORTANCE), "languages": pairs(LANGUAGES),
         "interests": pairs(INTERESTS), "cities": sorted(CITIES), "questions": QUESTIONS, "sensitive": SENSITIVE,
+        "report_reasons": pairs(REPORT_REASONS),
         "limits": {"min_age": MIN_AGE, "max_age": MAX_AGE, "min_answers": MIN_ANSWERS, "max_answers": len(QUESTIONS),
                    "max_interests": MAX_INTERESTS, "max_languages": MAX_LANGUAGES, "max_travel_km": MAX_TRAVEL_KM, "max_intro": MAX_INTRO},
     }

@@ -30,9 +30,10 @@ open: `scripts.dating_samples add` (docs/DATING_MATCHES.md).
 | [ ] | **Invite on an avatar date**, in the other window *Go on the date* | put both avatars in one place |
 | [ ] | Change the place, play all three games, talk or type | show the same on both sides, with lips that move |
 | [ ] | **Photos, step by step** (both need an avatar from a photo, linked in My profile) | show nothing until both say yes |
-| [ ] | **End the date**, one says yes and one says no | never tell about the no |
+| [ ] | **Leave the date**, one says yes and one says no | never tell about the no |
 | [ ] | Look at People again | order people a little differently, more like a good date (it takes a few dates to notice) |
-| [ ] | On another date: *Something was wrong*, give a reason | block, and not tell the other |
+| [ ] | On another date: **Report**, give a reason | leave the date, block, and not tell the other. `scripts.dating_reports` lists it |
+| [ ] | Try **Record** during a date | not work, on both sides |
 | [ ] | **My profile:** delete it | take the matches and messages away in the other window too |
 
 ## Ask each friend
