@@ -390,6 +390,8 @@ initHeadPanel(document.getElementById('head-panel'), {
 // ---- dress-up: hair, clothes, jewellery, backdrops (realistic body) ----
 let placeLight = null, moodLight = null; // the light of the 3D place, and what takes it (living/light.js), made further down
 const party = createParty(stage, { calm: () => mq.matches, onPlace(l) { placeLight = l; moodLight?.setPlace(l); } });
+let homePlace = null; // on the home screen (ui/home.js), for whoever has not picked a backdrop
+const showPlace = (look = dressing.getLook()) => party.backdrop(datePlace ?? (look.backdrop === 'studio' ? homePlace : null) ?? look.backdrop);
 let datePlace = null; // where a date is (dating/dateView.js); null: no date
 function takePhoto() {
   if (whyNoRecording()) { editor.setStatus(whyNoRecording()); return; }
@@ -398,7 +400,7 @@ function takePhoto() {
   stage.renderer.domElement.toBlob((blob) => { if (!blob) return; const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'my-avatar.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }, 'image/png');
 }
 dressing = initDressUp(document.getElementById('dress-panel'), document.getElementById('dress-toggle'), {
-  onWear(look) { if (!avatar.canWear && wanted !== 'male') showKind('male'); avatar.wear(look); if (!datePlace) party.backdrop(look.backdrop); },
+  onWear(look) { if (!avatar.canWear && wanted !== 'male') showKind('male'); avatar.wear(look); showPlace(look); },
   onHair(patch) { editor.change(patch); avatar.wear(dressing.getLook()); }, // a hat sits on the new hair
   onParty() { if (!mq.matches) party.confetti(); },
   onSnapshot: takePhoto,
@@ -406,7 +408,7 @@ dressing = initDressUp(document.getElementById('dress-panel'), document.getEleme
   onView(view) { if (view && !living?.film.working) setFaceView(view === 'face'); },
   hairStyles: () => editor.hairStyles(), getSpec: () => editor.getSpec(),
 });
-party.backdrop(dressing.getLook().backdrop);
+showPlace();
 
 // ---- my avatars: whole avatars kept in this browser (avatars/, docs/MY_AVATARS.md) ----
 /** A small picture of the avatar's head and shoulders. The view on the stage is not touched: both pictures are drawn before the browser shows one. */
@@ -519,7 +521,7 @@ const dating = initDating({
       dressing.change({ ...wear, print: dressing.getLook().print, backdrop: dressing.getLook().backdrop });
     } },
   stage: { // on a date the place is the one both picked; afterwards Dress up's own backdrop is back
-    place(name) { datePlace = name; party.backdrop(name ?? dressing.getLook().backdrop); },
+    place(name) { datePlace = name; showPlace(); },
     confetti() { if (!mq.matches) party.confetti(); }, glad() { avatar.feel?.('glad', 2.5); },
   },
 });
@@ -528,9 +530,14 @@ const dating = initDating({
 const world = initWorld({
   stage, opener: document.getElementById('nav-world'), getAvatar: () => avatar, rooms, reducedMotion: () => mq.matches, say: (words) => speech.speakText(words), ground: () => party.place,
   describe: () => ({ kind: avatar.kind, spec: shown(editor.getSpec()), look: dressing.getLook() }), dating,
-  place(name) { datePlace = name; party.backdrop(name ?? dressing.getLook().backdrop); },
+  place(name) { datePlace = name; showPlace(); },
   allowed: () => (isRecording() || recording.drives ? 'Finish the video first.' : presenter?.on ? 'Stop presenting first.' : conversation?.playing ? 'Stop the conversation first.' : rooms.view?.room ? 'Leave the room or end the hangout first.' : !['male', 'female', 'styled'].includes(avatar.kind) ? 'Choose a body for your avatar first.' : null),
   onEnter() { document.getElementById('drawer-close')?.click(); living?.reveal.end(); speech.stop(); setAutoRotate(false); setFaceView(false); mirror.stop?.(); },
+});
+
+document.addEventListener('home', (e) => { // the home screen comes or goes
+  homePlace = e.detail ? 'rooftop' : null; if (!datePlace) showPlace();
+  if (e.detail && !mq.matches) setTimeout(() => { if (document.body.classList.contains('at-home') && avatar.kind !== 'head3d') avatar.play('wave')?.catch?.(() => {}); }, 900);
 });
 
 // ---- render loop ----

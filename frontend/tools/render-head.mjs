@@ -81,7 +81,7 @@ await app.route('**/api/heads', (r) => r.fulfill({ json: { heads: [listed] } }))
 await app.route(`**/api/heads/${'a'.repeat(32)}/model`, (r) => r.fulfill({ body: headBytes, contentType: 'application/octet-stream' }));
 await app.addInitScript(() => localStorage.setItem('studioWelcomed', 'yes')); // without the first-visit steps
 await app.goto(`${base}/index.html`);
-await app.click('#nav-photo'); // the head panel is in Photo
+await app.click('#nav-avatar'); await app.click('#nav-photo'); // the head panel is in Photo
 await app.click('#head-panel summary');
 await app.waitForSelector('#head-list button');
 await app.getByRole('button', { name: 'Show', exact: true }).click();

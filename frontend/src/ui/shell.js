@@ -1,12 +1,14 @@
 // The page around the avatar: the main menu, the drawer with its panels, and what the first visit shows (docs/LAYOUT.md). It only shows,
 // hides and places what the features made; what each button does stays in its own file. Loaded after main.js, which makes some of the parts.
 import { FRIENDS } from '../friends.js';
+import { initHome } from './home.js';
+import './home.css';
 import { createPanels } from './panels.js';
 import { hairPicture, pictureChoices, swatches } from './pictures.js';
 import { initWelcome } from './welcome.js';
 
 const $ = (id) => document.getElementById(id);
-const drawer = $('drawer'), tabs = $('talk-tabs'), help = $('drawer-help');
+const drawer = $('drawer'), tabs = $('talk-tabs'), looks = $('avatar-tabs'), help = $('drawer-help');
 const PHONE = window.matchMedia('(max-width: 560px), (max-width: 760px) and (orientation: portrait)'); // the same as in style.css
 
 // made by their own code somewhere on the page: into the drawer, the tabs and the top bar
@@ -25,26 +27,32 @@ if (control('Hair')) swatches(control('Hair'), [['#17120f', 'Black'], ['#3b2417'
 for (const [id, name] of [['face-view', 'Face view, or the full body'], ['autorotate', 'Turn slowly by itself'], ['reset-view', 'Reset the view'], ['drawing-toggle', 'Stylized look, or realistic']]) $(id).title = name;
 
 // ---- the drawer: one panel at a time ----
+const mine = new Set(['spec-panel', 'dress-panel', 'panel', 'upload-panel']);
 const talk = new Set(['speech-panel', 'chat-panel', 'talk-panel', 'rooms-panel']);
-const TITLES = { 'spec-panel': 'Character', panel: 'Moves and moods', 'dress-panel': 'Dress up', 'upload-panel': 'Your photo', 'present-panel': 'Present', 'dating-panel': 'Friends' };
+const TITLES = { 'present-panel': 'Present', 'dating-panel': 'Friends' };
 const list = [
   ['spec-panel', 'nav-character'], ['panel', 'nav-moves'], ['dress-panel', 'dress-toggle', true], ['upload-panel', 'nav-photo'], ['present-panel', 'nav-present'], ['dating-panel', 'nav-dating'],
   ['speech-panel', 'tab-speak'], ['chat-panel', 'chat-toggle', true], ['talk-panel', 'talk-toggle', true], ['rooms-panel', 'rooms-toggle', true],
 ].map(([root, button, own = false]) => ({ root: $(root), button: $(button), own })).filter((p) => p.root && p.button);
-let lastTalk = 'speech-panel', opened = null;
+let lastTalk = 'speech-panel', lastMine = 'spec-panel', opened = null;
 
 // a tab that is open stays open when pressed again (before the button's own code, which would close it; a press from panels.js does close it)
-tabs.addEventListener('click', (e) => { if (panels.pressing) return; const p = list.find((x) => x.button === e.target); if (p && !p.root.hidden) e.stopPropagation(); }, true);
+for (const group of [tabs, looks]) group.addEventListener('click', (e) => { if (panels.pressing) return; const p = list.find((x) => x.button === e.target); if (p && !p.root.hidden) e.stopPropagation(); }, true);
 
+const home = initHome({ show: (id) => show(id), closePanels: () => panels.close(), friends: FRIENDS });
 const panels = createPanels(list, {
   watch: (root, fn) => new MutationObserver(fn).observe(root, { attributes: true, attributeFilter: ['hidden'] }),
   onChange(root) {
-    const id = root?.id ?? null, talking = talk.has(id);
+    const id = root?.id ?? null, talking = talk.has(id), own = mine.has(id);
+    if (id) home.close();
     if (id) document.body.dataset.panel = id; else delete document.body.dataset.panel;
     if (talking) lastTalk = id;
+    if (own) lastMine = id;
+    $('nav-avatar').setAttribute('aria-expanded', String(own));
+    looks.hidden = !own;
     $('nav-talk').setAttribute('aria-expanded', String(talking));
     tabs.hidden = !talking;
-    $('drawer-title').textContent = talking ? 'Talk' : TITLES[id] ?? '';
+    $('drawer-title').textContent = talking ? 'Talk' : own ? 'My avatar' : TITLES[id] ?? '';
     help.hidden = !root?.querySelector('.help:not([hidden])');
     if (id !== opened) { setHelp(false); opened = id; }
   },
@@ -53,11 +61,12 @@ const show = (id) => panels.show($(id));
 function setHelp(on) { drawer.classList.toggle('helping', on); help.setAttribute('aria-pressed', String(on)); }
 help.addEventListener('click', () => setHelp(!drawer.classList.contains('helping')));
 $('nav-talk').addEventListener('click', () => { if (talk.has(panels.open?.id)) panels.close(); else show(lastTalk); });
+$('nav-avatar').addEventListener('click', () => { if (mine.has(panels.open?.id)) panels.close(); else show(lastMine); });
 
 /** Closes the drawer; focus goes back to the menu button that opened it. */
 function close() {
   const id = panels.open?.id, button = panels.close();
-  (talk.has(id) ? $('nav-talk') : button)?.focus();
+  (talk.has(id) ? $('nav-talk') : mine.has(id) ? $('nav-avatar') : button)?.focus();
 }
 $('drawer-close').addEventListener('click', close);
 document.addEventListener('keydown', (e) => {
@@ -66,6 +75,6 @@ document.addEventListener('keydown', (e) => {
 });
 for (const b of document.querySelectorAll('.nav-btn')) b.title ||= b.textContent.trim(); // on a low screen the menu is only pictures
 
-const seenBefore = !initWelcome({ show, opener: $('welcome-open'), first: !FRIENDS });
+initWelcome({ show, opener: $('welcome-open'), first: false }); // the three steps, behind "?"
 if (FRIENDS) show('dating-panel'); // what friends came for
-else if (seenBefore) show(PHONE.matches ? 'speech-panel' : 'spec-panel');
+else home.open();

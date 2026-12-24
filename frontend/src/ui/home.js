@@ -1,0 +1,34 @@
+// The home screen (docs/LAYOUT.md): what one sees first. The avatar stands in a nice place and waves; four pictures say what one can do here.
+// It is there while no panel is open and nobody is in the avatar world. main.js shows the place (the event 'home').
+const VISITED = 'homeSeen';
+
+/** show (id) opens a panel; closePanels () closes the open one; friends: the page for invited friends. */
+export function initHome({ show, closePanels, friends = false, doc = document, storage = window.localStorage }) {
+  const $ = (id) => doc.getElementById(id), box = $('home'), nav = $('nav-home'), stage = $('stage');
+  let known = null;
+  try { known = storage.getItem(VISITED); } catch { /* not kept */ }
+  function set(on) {
+    if (box.hidden === !on) return;
+    box.hidden = !on; doc.body.classList.toggle('at-home', on);
+    if (on) nav.setAttribute('aria-current', 'page'); else nav.removeAttribute('aria-current');
+    doc.dispatchEvent(new CustomEvent('home', { detail: on }));
+  }
+  function open() {
+    if (doc.body.classList.contains('in-world') || $('world')?.hidden === false) return; // one leaves the world with its own button
+    closePanels();
+    if (known) { $('home-title').textContent = 'Welcome back'; $('home-text').textContent = 'What would you like to do?'; }
+    set(true);
+    known = 'yes'; try { storage.setItem(VISITED, known); } catch { /* the same words next time */ }
+  }
+  const go = {
+    avatar: () => show('spec-panel'),
+    world() { $('nav-world').click(); if ($('world')?.hidden === false) set(false); else show('spec-panel'); }, // this body cannot walk: another one can be picked there
+    friends: () => show('dating-panel'),
+    talk() { show('speech-panel'); $('speech-speak').click(); },
+  };
+  box.addEventListener('click', (e) => { const b = e.target.closest?.('[data-go]'); if (b) go[b.dataset.go](); });
+  nav.addEventListener('click', open);
+  $('nav-world').addEventListener('click', () => { if ($('world')?.hidden === false) set(false); });
+  stage.addEventListener('pointerdown', () => { if (!friends || !box.hidden) set(false); }, true); // touching the avatar: straight to work on it
+  return { open, close: () => set(false) };
+}

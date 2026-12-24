@@ -1,8 +1,8 @@
 # The page around the avatar
 
-One dark application: a top bar (name, state, `?`, Record), a menu of five (Character, Moves, Dress up, Photo, Talk), a drawer with the open
+One dark application: a top bar (name, state, `?`, Record), a menu of six (Home, My avatar, Talk, Present, Friends, World), a drawer with the open
 panel, and the avatar on a softly lit stage. The avatar has its own area (`#stage`): the menu and the drawer stand beside it, not on top of
-it. (On a phone the round corners of the sheet lie on the edge of the picture, and the first-visit card covers part of it.)
+it. (On a phone the round corners of the sheet lie on the edge of the picture, and the card with the three steps covers part of it.)
 
 | Screen | Menu | Drawer |
 | --- | --- | --- |
@@ -15,8 +15,11 @@ it. (On a phone the round corners of the sheet lie on the edge of the picture, a
   the tabs of **Talk** (Speak, AI chat, Conversation, Live room). Closing only hides a panel: a live room or a conversation goes on.
 - **Long explanations**: give the text the class `help`. It is hidden until `?` in the drawer is pressed. Anything about privacy or
   permission stays in sight.
+- `ui/home.js`, `home.css`: the home screen. The avatar on the rooftop (or on the backdrop its owner picked), waving, and four pictures: make it, walk in the world, find
+  friends, let it talk. It is what one sees first and behind **Home**; opening anything, or touching the avatar, ends it. Friends with an invite begin in Friends.
+- **My avatar** has the tabs Character, Dress up, Moves and Photo (`#avatar-tabs`), as Talk has its own.
 - `ui/pictures.js`: picture tiles and colour swatches. The list or colour box stays the real control, so the code behind it did not change.
-- `ui/welcome.js`: three steps on the first visit (kept in this browser as `studioWelcomed`); `?` in the top bar shows them again.
+- `ui/welcome.js`: three steps through the panels, behind `?` in the top bar.
 - `stage.js`: the stage's backdrop and the pool of light on the floor. The avatars and their lights are not changed by the page's look.
 
 - `ui/open.js`: `openAt('hair' | 'face' | 'top' | 'bottom' | 'shoes')` opens the drawer at the choices for a part of the avatar: Dress up where
@@ -24,8 +27,10 @@ it. (On a phone the round corners of the sheet lie on the edge of the picture, a
 - `living/light.js`: the lamps follow the mood (warm, cool and dim, slow stage lamps while dancing). The lamp on the face changes little, so skin
   keeps its colour. A Dress up backdrop keeps its own floor and brightness.
 
-**A new panel**: a button with the class `nav-btn` in `#rail` (or a tab in `#talk-tabs`) and the panel in `#drawer` (index.html), and a line
+**A new panel**: a button with the class `nav-btn` in `#rail` (or a tab in `#avatar-tabs` or `#talk-tabs`) and the panel in `#drawer` (index.html), and a line
 in the list in `ui/shell.js`.
+
+The four pictures of the home screen come from `tools/make-home-pictures.mjs`.
 
 **The pictures** in `frontend/public/ui` are taken from the app's own avatars, never from a photo. After changing a hair style, make them
 again with the app running: `node tools/make-pictures.mjs http://localhost:5173/ google-chrome --use-angle=gl-egl`. The stylised body draws
