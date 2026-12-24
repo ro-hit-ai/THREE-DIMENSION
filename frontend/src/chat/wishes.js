@@ -4,7 +4,7 @@
 import { understand, understood } from '../living/understand.js';
 
 const POLITE = /^(?:(?:please|now|hey|ok|okay|so|well|first|next|then|also|can you|could you|would you|will you|can you please|could you please|i want you to|i would like you to|i'd like you to|let's|just|quickly)\s+)+/i;
-const ORDER = /^(?:put\b|wear\b|take off\b|take\b.+\boff\b|take (?:me|us|yourself|a bow)\b|remove\b|add\b|change (?:your|the|my|into|it|to)\b|make (?:your|yourself|it|the|my)\b|give (?:yourself|me|it)\b|dress\b|turn (?:your|the|it|around|into)\b|spin\b|dance\b|do (?:a|the|some)\b|wave\b|nod\b|bow\b|smile\b|laugh\b|cheer\b|celebrate\b|undo\b|surprise me\b|become\b|be (?:a|the|happy|angry|sad)\b|go to\b|look (?:happy|angry|surprised)\b|stop (?:dancing|turning|spinning|smiling)\b)/i;
+const ORDER = /^(?:put\b|wear\b|take off\b|take\b.+\boff\b|take (?:me|us|yourself|a bow)\b|remove\b|add\b|change (?:your|the|my|into|it|to)\b|make (?:your|yourself|it|the|my)\b|give (?:yourself|me|it)\b|dress\b|turn (?:your|the|it|around|into)\b|spin\b|dance\b|do (?:a|the|some)\b|wave\b|nod\b|bow\b|smile\b|laugh\b|cheer\b|celebrate\b|undo\b|surprise me\b|become\b|be (?:a|the|happy|angry|sad)\b|(?:go|switch) to\b|look (?:happy|angry|surprised)\b|stop (?:dancing|turning|spinning|smiling)\b)/i;
 /** How a piece begins that is talk and not more of the order before it. */
 const TALK = /^(?:i|i'm|you|he|she|we|they|it's|its|my|what|who|why|how|when|where|which|is|are|am|do you|does|did|tell|say|sing|explain|let me|please tell|can|could|would|because|if|so)\b/i;
 

@@ -552,6 +552,7 @@ living = initLiving({
   busy: () => isRecording() || recording.drives || mirror.running || !!conversation?.playing || !!presenter?.on || !!rooms.view?.peers.length || avatar.kind === 'head3d' || avatar.kind === 'mannequin',
   tools: {
     card: () => card.open(),
+    draw: chooseDrawing,
     kind: () => wanted, showKind, view: (v) => setFaceView(v === 'face'), turn: setAutoRotate,
     mood(name) { avatar.setMood(name); showMood(); }, stop() { avatar.stop?.(); speech.stop(); setAutoRotate(false); }, hush: () => speech.stop(), speak: (words) => speech.speakText(words),
     toChat: (words) => chat.draft(words), // the person presses Send: the chat may use a model elsewhere
