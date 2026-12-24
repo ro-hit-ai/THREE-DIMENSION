@@ -179,6 +179,7 @@ export function createDateView({ box, rooms, name, say, stage, body, invite, aga
   rooms.on({
     mic: () => draw(),
     date(from, data) {
+      if (data?.together) return; // two from the avatar world (world/together.js): no date
       if (!date) { allowGuest ??= forbidRecording(NO_RECORDING); return; } // they came with the code of a date: this page does not record it either
       if (date && !date.over && from === peer()) { date.peer = from; date.game.take(data); }
     },
