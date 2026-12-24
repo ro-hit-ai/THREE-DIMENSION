@@ -147,6 +147,10 @@ test('quiz: eight questions, points for speed, the host, and the end', async () 
   }
   assert.equal(S().step, 'end'); same(r, (g) => g.state.score); assert.deepEqual(S().score, { p1: 5 * ROUNDS, p2: 4 * ROUNDS }); assert.equal(seen.size, ROUNDS); assert.equal(asked.length, ROUNDS); r.wait(30); assert.equal(S().step, 'end'); r.g('p3').start(); r.run(); assert.equal(S().step, 'ask'); assert.deepEqual(S().score, {});
 });
+test('quiz: a slow host is asked ahead, and never for a question that is being asked', async () => {
+  let give = null; const asked = [], r = table(['p1', 'p2'], (o) => createQuiz({ ...o, comment: o.me() === 'p1' ? (q) => { asked.push(q.question); return new Promise((ok) => { give = () => ok(`${q.answer}, friends!`); }); } : null })), S = () => r.g('p2').state, rest = async () => { for (let i = 0; i < 8; i++) await null; }; r.g('p1').start(); r.run();
+  assert.equal(asked[0], QUIZ[S().q][0]); r.wait(ASK + LOOK + 1); assert.equal(S().turn, 2); give(); await rest(); assert.equal(asked.length, 2); assert.notEqual(asked[1], QUIZ[S().q][0]); give(); await rest(); r.wait(ASK + LOOK); assert.equal(S().turn, 3); assert.equal(asked[1], QUIZ[S().q][0]); r.wait(ASK + 0.5); assert.match(S().host, /, friends!$/); r.g('p1').stop(); r.run(); give(); await rest(); assert.equal(asked.length, 3, 'and not after the game');
+});
 test('quiz: nobody answers, rubbish, and the questions themselves', () => {
   const r = table(['p1', 'p2'], (o) => createQuiz({ ...o, comment: o.me() === 'p1' ? () => Promise.reject(new Error('off')) : null })); r.g('p1').start(); r.run(); const was = JSON.stringify(r.g('p1').state);
   for (const m of [{ a: 4, n: 1 }, { a: 1, n: 7 }, { a: 'x', n: 1 }, null]) r.g('p1').take('p2', { quiz: m }); r.g('p1').take('p9', { quiz: { a: 1, n: 1 } }); assert.equal(JSON.stringify(r.g('p1').state), was); for (const v of [{ mix: [0, 0, 1, 2] }, { q: 9999 }, { step: 'x' }]) r.g('p2').take('p1', { quiz: { state: { ...JSON.parse(was), turn: 1, ...v } } }); assert.equal(r.g('p2').state.q, r.g('p1').state.q);

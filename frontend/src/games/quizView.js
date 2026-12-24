@@ -9,7 +9,7 @@ const COLOURS = ['#d8452f', '#2468b8', '#c98a12', '#2f8f4e'], LETTERS = ['A', 'B
 /** The host's sentence, from the AI on this computer. It is told the answer, so it need not know it; without it the game goes on just the same. */
 async function hostSays({ question, answer }) {
   const r = await sendChat({ messages: [{ role: 'user', content: `You are the cheerful host of a quiz among friends. The question was: "${question}" The right answer is: ${answer}. Say one short, warm sentence that announces this answer. Do not add other facts and do not ask anything.` }] });
-  return r.ok && typeof r.body?.text === 'string' && r.body.text.toLowerCase().includes(answer.toLowerCase()) ? r.body.text : '';
+  return r.ok && typeof r.body?.text === 'string' && r.body.text.toLowerCase().includes(answer.toLowerCase().replace(/^(an?|the) /, '')) ? r.body.text : '';
 }
 function wrap(g, text, wide) { const out = ['']; for (const w of text.split(' ')) { const t = out.at(-1) ? `${out.at(-1)} ${w}` : w; if (g.measureText(t).width > wide && out.at(-1)) out.push(w); else out[out.length - 1] = t; } return out; }
 /** The question and its four answers on the board; right: which one, once it is shown. */

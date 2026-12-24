@@ -23,11 +23,11 @@ export function createQuiz({ send, me, others, able, random = Math.random, comme
     const q = list[s().turn], from = [0, 1, 2, 3], mix = []; while (from.length) mix.push(from.splice(Math.floor(random() * from.length), 1)[0]);
     lead.set({ step: 'ask', q, mix, turn: s().turn + 1, told: {}, got: {}, host: '', left: ASK });
   }
-  /** Asks the host for the questions to come, skipping what is over. Three failures and it is left alone. */
+  /** Asks the host for the questions to come, never for one that is already being asked, but the first. Three failures and it is left alone. */
   async function prepare() {
     const n = ++run; let failed = 0;
     for (let k = 0; k < list.length && failed < 3; k++) {
-      if (k + 1 < s()?.turn) continue; const q = list[k], t = line(await comment({ question: QUIZ[q][0], answer: QUIZ[q][1] }).catch(() => (failed++, '')));
+      if (k && k + 1 <= s()?.turn) continue; const q = list[k], t = line(await comment({ question: QUIZ[q][0], answer: QUIZ[q][1] }).catch(() => (failed++, '')));
       if (n !== run || !lead.running) return; if (t) lines.set(q, t);
     }
   }
