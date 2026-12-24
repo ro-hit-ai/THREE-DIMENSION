@@ -157,6 +157,9 @@ export function createAvatar(rig = buildRig()) {
     if (mk > 0) {
       const mj = mirrorJoints(mirror.head, mk);
       for (const n in mj) for (let i = 0; i < 3; i++) rot[n][i] = rot[n][i] * (1 - mk) + mj[n][i];
+      const f = mirror.face ?? {}; // and the person's own face that of the mood: brows, wide eyes, and the cheeks that go with a real smile (the lids and the mouth: rig.setExpression above)
+      const own = { browUp: 0, browUpL: f.browUpLeft, browUpR: f.browUpRight, browDown: f.browDown, eyeWide: f.eyeWide, cheek: 0.45 * ((f.mouthSmileLeft ?? 0) + (f.mouthSmileRight ?? 0)), smile: 0.5 * ((f.mouthSmileLeft ?? 0) + (f.mouthSmileRight ?? 0)) };
+      for (const c of new Set([...Object.keys(face), ...Object.keys(own)])) face[c] = lerp(face[c] ?? 0, own[c] ?? 0, mk);
     }
 
     for (const layer of layers) {

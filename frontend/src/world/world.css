@@ -58,6 +58,8 @@ body.in-world #stage-record { display: none; } /* nobody is filmed by someone th
 .world-rig .world-stickers button { padding: 0; min-height: 42px; font-size: 22px; background: none; border-color: transparent; }
 .world-rig .world-stickers button:hover { background: var(--softer); }
 .world-rig .world-row > button, #world .world-trip .world-row > button { padding-inline: 8px; }
+#world .world-tools, .world-rig .world-tools { flex-wrap: wrap; } #world .world-trip .world-tools > button, .world-rig .world-tools > button { flex: 1 1 auto; white-space: nowrap; font-size: 14px; }
+.world-rig button[aria-pressed='true'], #world .world-rig button[aria-pressed='true'] { background: var(--accent-soft); color: var(--accent-ink); }
 .world-rig button.recording { background: var(--rec); border-color: transparent; color: #fff; }
 .world-rig .world-row { align-items: center; } .world-rig .world-row p { flex: 2; margin: 0; }
 #world .world-rig .world-counting, .world-rig .world-counting { font-size: 40px; font-weight: 700; line-height: 1; color: var(--ink); }

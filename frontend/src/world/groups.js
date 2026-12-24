@@ -50,7 +50,7 @@ export function createGroupList({ lobby, options, onOpen }) {
  * In a group hangout. float (avatar, emoji); leave (why) -> back to the square; blocked (msg) keeps whom we blocked;
  * report (name, whom, lines, block) opens the form
  */
-export function createGroupRoom({ rooms, say, getAvatar, float, leave, blocked, report, pets = null }) {
+export function createGroupRoom({ rooms, say, getAvatar, float, leave, blocked, report, pets = null, face = null }) {
   let on = null, own = [], open = null, note = null, starting = false, sure = null, playing = null, was = '';
   const others = new Map(); // id -> what comes from them: stickers and voice messages
   const now = () => performance.now() / 1000;
@@ -76,7 +76,7 @@ export function createGroupRoom({ rooms, say, getAvatar, float, leave, blocked, 
   const take = () => { const t = words.value.trim(); words.value = ''; return t; };
   const aloud = button('Say it', () => { const t = take(); if (t) { say(t); add({ who: 'me', id: 'me', text: t }); } }); aloud.title = 'Your avatar says it out loud';
   const form = el('form', { className: 'world-row' }, words, el('button', { type: 'submit', className: 'primary', textContent: 'Send' }), aloud); form.addEventListener('submit', (e) => { e.preventDefault(); const t = take(); if (t) rooms.chat(t); });
-  const play = createPetPlay(() => pets), tools = el('div', { className: 'world-row' }, stickerBtn, voiceBtn, mic, play.button);
+  const play = createPetPlay(() => pets), tools = el('div', { className: 'world-row' }, stickerBtn, voiceBtn, mic, play.button, ...(face ? [face.button()] : []));
   const box = el('aside', { className: 'world-group world-rig', hidden: true }, el('div', { className: 'world-head' }, title, button('Leave', () => leave())), many, who, log, muted, trouble, stickers, play.row, tools, form);
   box.setAttribute('aria-label', 'Group hangout');
 
@@ -95,7 +95,7 @@ export function createGroupRoom({ rooms, say, getAvatar, float, leave, blocked, 
   function person(p, g, runs) {
     const id = p.id, off = g.muted.includes(id), hush = rooms.hushed(id), more = open === id;
     const head = button('', () => { open = more ? null : id; sure = null; draw(); }, 'world-person'); head.setAttribute('aria-expanded', String(more));
-    head.append(el('span', { textContent: p.label }), el('small', { textContent: [g.host === id && 'runs this', off && 'muted', hush && !off && 'muted for you', p.link === 'connecting' && 'connecting'].filter(Boolean).join(', ') }));
+    head.append(el('span', { textContent: p.label }), el('small', { textContent: [p.live && '🙂 live face', g.host === id && 'runs this', off && 'muted', hush && !off && 'muted for you', p.link === 'connecting' && 'connecting'].filter(Boolean).join(', ') }));
     if (!more) return el('li', {}, head);
     const acts = el('div', { className: 'world-row world-safety' },
       runs ? button(off ? 'Unmute' : 'Mute for everyone', () => rooms.group('mute', { id, on: !off })) : button(hush ? 'Unmute' : 'Mute for me', () => rooms.hush(id, !hush)),
