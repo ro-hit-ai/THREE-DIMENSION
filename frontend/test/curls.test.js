@@ -1,7 +1,7 @@
 // Coils (curls.js): shape, size and limits. No graphics chip needed.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CURLS, LOCKS, buildCurls } from '../src/avatar/curls.js';
+import { CURLS, HER_CURLS, LOCKS, buildCurls } from '../src/avatar/curls.js';
 
 const ALL = { ...CURLS, ...LOCKS };
 const wrong = (p, bad) => { for (let i = 0; i < p.length; i += 3) if (bad(p[i], p[i + 1], p[i + 2])) return [...p.slice(i, i + 3)].map((v) => v.toFixed(3)).join(' '); return null; };
@@ -51,5 +51,16 @@ test('tied hair: pulled along the head to the tie, close to it, with a tail or a
     assert.equal(h.strands, heads + LOCKS[style].extras);
     let far = 0; for (let s = 0; s < heads; s++) { const i = 6 * (s * n + n - 1); if (Math.hypot(...to.map((v, j) => h.positions[i + j] - v)) > 0.04) far++; }
     assert.ok(far < 0.01 * heads, `${style}: ${far} of ${heads} do not reach the tie`);
+  }
+});
+
+test('her curls and her afro cover the sides over the ears and the nape, which his leave short', () => {
+  const count = (p, inside) => { let n = 0; for (let i = 0; i < p.length; i += 3) if (inside(p[i], p[i + 1], p[i + 2])) n++; return n; };
+  const nape = (x, y, z) => Math.abs(x) < 0.05 && y < 1.64 && z < -0.05, ear = (x, y, z) => Math.abs(x) > 0.085 && y > 1.63 && y < 1.67 && Math.abs(z) < 0.03;
+  for (const [his, hers] of Object.entries(HER_CURLS)) {
+    const a = buildCurls(his).positions, b = buildCurls(hers).positions;
+    for (const [name, place] of [['nape', nape], ['ear', ear]]) assert.ok(count(b, place) > 1500 && count(b, place) > 1.5 * count(a, place), `${hers}, ${name}: ${count(b, place)}, his ${count(a, place)}`);
+    let top = 0; for (let i = 1; i < b.length; i += 3) top = Math.max(top, b[i]);
+    assert.ok(top < 1.93, `${hers}: a curl stands up to ${top.toFixed(3)}`);
   }
 });

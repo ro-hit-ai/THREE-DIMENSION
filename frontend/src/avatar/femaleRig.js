@@ -24,7 +24,7 @@ import { DEFAULT_LOOK, WARDROBE, normalizeLook } from './wardrobe.js';
 import { buildGlasses, sideFinder } from './glasses.js';
 import { HEAD_TOP, buildHair, buildScalp, capGrow, fuzzOf, fuzzOnly, hairHigher, hairTint, scalpDarkness, skinAlong } from './hairStyles.js';
 import { buildFuzz } from './hairFuzz.js';
-import { CURLS, buildCurls } from './curls.js';
+import { CURLS, HER_CURLS, buildCurls } from './curls.js';
 import { HER_HAIR, buildHerHair } from './herHair.js';
 import { createWomanFit, manBone } from './womanFit.js';
 import { RELIEF_GLSL, darkHairShine, reliefFragment, skinScatter } from './surface.js';
@@ -146,7 +146,7 @@ export function buildFemaleRig({ model, textures, faceModel = null, faceMap = nu
   let style = 'ponytail', hairHex = spec.hair_color;
   function built(name) {
     if (made[name]) return made[name];
-    const h = name in HER_HAIR ? buildHerHair(name) : name in CURLS ? buildCurls(name) : buildHair(name, { figure: 'her' }), cap = buildScalp(capGrow(name), hairHigher(name), name), g = strandGeometry(h);
+    const cut = HER_CURLS[name] ?? name, h = name in HER_HAIR ? buildHerHair(name) : cut in CURLS ? buildCurls(cut) : buildHair(name, { figure: 'her' }), cap = buildScalp(capGrow(cut), hairHigher(cut), cut), g = strandGeometry(h);
     const cg = new THREE.BufferGeometry();
     cg.setAttribute('position', new THREE.BufferAttribute(cap.positions, 3)); cg.setIndex(new THREE.BufferAttribute(cap.indices, 1)); cg.computeVertexNormals();
     const strands = strandMaterial(hairDye, { silky: name in HER_HAIR || name === 'curly' }), scalp = new THREE.MeshStandardMaterial({ roughness: 0.8, side: THREE.DoubleSide }), group = new THREE.Group();
@@ -163,7 +163,7 @@ export function buildFemaleRig({ model, textures, faceModel = null, faceMap = nu
     for (const m of [capMesh, strandMesh]) { m.castShadow = !(m === strandMesh && name in CURLS); m.frustumCulled = false; } // coils are finer than the shadow map: their shadow is specks on the forehead
     group.add(capMesh); headBone.add(group);
     let fuzz = null;
-    if (fuzzOf(name) && textures) { fuzz = buildFuzz(scalpHead, name); head.parent.add(fuzz); capMesh.visible = name in CURLS; } // short hair on her scalp in place of the cap, as on the man; between curls the gap her own tail leaves in her head would show, so there the cap stays
+    if (fuzzOf(cut) && textures) { fuzz = buildFuzz(scalpHead, cut); head.parent.add(fuzz); capMesh.visible = name in CURLS; } // short hair on her scalp in place of the cap, as on the man; between curls the gap her own tail leaves in her head would show, so there the cap stays
     return (made[name] = { group, strands, scalp, strandMesh, fuzz, only: fuzzOnly(name) });
   }
   function showHair(name) {
