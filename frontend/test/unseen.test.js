@@ -15,7 +15,8 @@ const person = (x, z) => {
 };
 function stage(...people) {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(40, 1.6, 0.05, 60);
-  addStudioLights(scene); for (const p of people) scene.add(p.root);
+  addStudioLights(scene).key.shadow.camera.updateProjectionMatrix(); for (const p of people) scene.add(p.root);
+  // (three.js does that when it draws the first shadow)
   camera.position.set(0, 2.15, 4.6); camera.lookAt(0, 1.15, 0); camera.updateMatrixWorld(); scene.updateMatrixWorld(true);
   const drawing = createDrawing(scene);
   return { scene, camera, drawing, before: () => scene.onBeforeRender({ compile() {} }, scene, camera), after: () => scene.onAfterRender() };
@@ -59,10 +60,11 @@ for (const [name, make] of all) {
     if (h.indices.length < 6000) return; // hardly any strands: the fuzz is the hair
     const less = lighterHair(new THREE.BufferAttribute(h.indices, 1));
     assert.ok(less, 'made of ribbons'); assert.ok(less.count < h.indices.length / 2.5);
-    const measure = (index) => { // the length of all ribbons in each eighth round the head, and how low they go
-      const round = new Array(8).fill(0), p = (i) => [0, 1, 2].map((k) => h.positions[3 * i + k]); let low = Infinity;
-      for (let q = 0; q < index.length; q += 6) { const a = p(index[q]), b = p(index[q + 2]); round[Math.min(7, Math.floor((Math.atan2(a[0], a[2] - 0.02) / Math.PI + 1) * 4))] += Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); low = Math.min(low, b[1]); }
-      const sum = round.reduce((x, y) => x + y); return { round: round.map((x) => x / sum), low };
+    const measure = (index) => { // the length of all ribbons in each eighth round the head, and how low their tips hang
+      const round = new Array(8).fill(0), tips = [], p = (i) => [0, 1, 2].map((k) => h.positions[3 * i + k]);
+      for (let q = 0; q < index.length; q += 6) { const a = p(index[q]), b = p(index[q + 2]), l = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); round[Math.min(7, Math.floor((Math.atan2(a[0], a[2] - 0.02) / Math.PI + 1) * 4))] += l; if (index[q + 6] !== index[q + 2]) tips.push(b[1]); }
+      const sum = round.reduce((x, y) => x + y);
+      return { round: round.map((x) => x / sum), low: tips.sort((x, y) => x - y)[Math.floor(tips.length / 50)] }; // where the lowest strands end; not one stray strand
     };
     const was = measure(h.indices), now = measure(less.array);
     was.round.forEach((share, i) => assert.ok(Math.abs(share - now.round[i]) < 0.05, `eighth ${i}: ${share.toFixed(3)} and ${now.round[i].toFixed(3)}`));
