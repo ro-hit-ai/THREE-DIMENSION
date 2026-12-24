@@ -4,7 +4,9 @@
 import './dating.css';
 import { deleteProfile, getDatingOptions, getProfile, meetAgain, saveProfile, signUpProfile } from '../api.js';
 import { createDateView } from './dateView.js';
+import { LOOK_KINDS, hairFor, lookFromStage, withKind } from './look.js';
 import { createPeople } from './people.js';
+import { createPortraits } from './portrait.js';
 import { invitation } from './talk.js';
 import { STEPS, checkDraft, countAnswered, dropDraft, emptyDraft, forgetMe, fromProfile, keepDraft, keptDraft, loadMe, saveMe, setAnswer, stepOf, toBody, toggle } from './profile.js';
 
@@ -63,8 +65,9 @@ function answerBlock(q, entries, options, onChange = () => {}) {
 /**
  * @param rooms rooms/panel.js, say (words), stage and body: for a date with a match (dateView.js)
  * @param currentAvatarId () -> id of the avatar built from a photo that is on the stage now, or null
+ * @param view { stage, reducedMotion }: for drawing the avatars on the cards (portrait.js); onStage () -> { kind, spec, look } of the avatar on the stage
  */
-export function initDating({ currentAvatarId = () => null, rooms = null, say: speak = () => {}, stage = null, body: avatarBody = null, storage = window.localStorage, session = window.sessionStorage } = {}) {
+export function initDating({ currentAvatarId = () => null, rooms = null, say: speak = () => {}, stage = null, body: avatarBody = null, view = null, onStage = null, storage = window.localStorage, session = window.sessionStorage } = {}) {
   const status = el('p', { id: 'dating-status', className: 'hint' });
   status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
   const stepsNav = el('ol', { id: 'dating-steps' });
@@ -89,6 +92,8 @@ export function initDating({ currentAvatarId = () => null, rooms = null, say: sp
     if (kind) requestAnimationFrame(() => status.scrollIntoView({ block: 'nearest' })); // on a phone it is below what shows of the panel
   };
 
+  const portraits = view && createPortraits(view);
+
   // ---- people, matches, my profile: once there is a profile ----
   const TABS = [['people', 'People'], ['matches', 'Matches'], ['profile', 'My profile']];
   const dates = rooms && stage && createDateView({
@@ -99,7 +104,7 @@ export function initDating({ currentAvatarId = () => null, rooms = null, say: sp
     photo: (id) => people.photoStep(id) >= 3 && !!draft.avatar_id && currentAvatarId() === draft.avatar_id, // the photo they said yes for, not another on the stage
     onEnd: () => { people.show(); panel.scrollTop = 0; },
   });
-  const people = createPeople({ box: peopleBox, dates, say, me: () => me, options: () => options, shown: () => !panel.hidden && tab !== 'profile' && !dates?.on, view: () => tab, go: (t) => showTab(t), onCount: drawTabs });
+  const people = createPeople({ box: peopleBox, dates, portraits, say, me: () => me, options: () => options, shown: () => !panel.hidden && tab !== 'profile' && !dates?.on, view: () => tab, go: (t) => showTab(t), onCount: drawTabs });
   function drawTabs() {
     tabs.hidden = !me || !options;
     const news = people.news;
@@ -271,6 +276,7 @@ export function initDating({ currentAvatarId = () => null, rooms = null, say: sp
           : current ? 'Link the avatar on the stage now' : 'Keep my linked avatar';
         out.push(el('label', { className: 'consent' }, link, el('span', { textContent: `${which}. Others see the avatar first; your photo stays on this computer.` })));
       } else out.push(el('p', { className: 'hint', textContent: 'No avatar yet. Build one from your photo in the Photo panel, then come back here to link it. You can save without one.' }));
+      if (portraits && onStage) out.push(...cardAvatar());
       const left = checkDraft(draft, options, { signingUp: !me });
       if (Object.keys(left).length) out.push(el('p', { className: 'hint', textContent: 'Still to do before saving:' }), el('ul', { className: 'dating-errors' }, ...Object.values(left).map((m) => el('li', { textContent: m }))));
       const save = el('button', { type: 'button', className: 'primary', textContent: me ? 'Save changes' : 'Create my profile', disabled: saving || !!Object.keys(left).length });
@@ -284,6 +290,32 @@ export function initDating({ currentAvatarId = () => null, rooms = null, say: sp
       return out;
     },
   };
+
+  /** The avatar on their card: whether it is there, how it looks, and changing it. */
+  function cardAvatar() {
+    const take = () => { draft.look = lookFromStage(onStage(), draft.gender); };
+    if (draft.show_look && !draft.look) take();
+    const show = el('input', { type: 'checkbox', checked: draft.show_look });
+    show.addEventListener('change', () => { draft.show_look = show.checked; draw(); });
+    const out = [el('label', { className: 'consent' }, show, el('span', { textContent: 'Show my avatar on my card. Others see its body, colours, hair and clothes; never your photo or anything measured on your face.' }))];
+    if (!draft.show_look) return out;
+    const img = el('img', { alt: 'How your avatar looks on your card' }), pic = el('div', { className: 'dating-figure' }, img), hue = me ? parseInt(me.id.slice(0, 4), 16) % 360 : 255;
+    pic.style.setProperty('--hue', String(hue));
+    const redraw = () => { const look = draft.look; portraits.picture(look, hue).then((src) => { if (src && draft.look === look) img.src = src; }).catch((e) => { console.warn('dating: my card', e); if (draft.look === look) pic.replaceChildren(el('p', { className: 'hint', textContent: 'The picture could not be drawn. Saving still works.' })); }); };
+    const hair = el('select'), fill = () => { hair.replaceChildren(...hairFor(draft.look.kind).map((h) => el('option', { value: h, textContent: h === 'longwavy' ? 'Long, wavy' : h[0].toUpperCase() + h.slice(1) }))); hair.value = draft.look.hair_style; };
+    hair.addEventListener('change', () => { draft.look = { ...draft.look, hair_style: hair.value }; redraw(); });
+    const kinds = el('div', { className: 'dating-chips', role: 'radiogroup' });
+    kinds.setAttribute('aria-label', 'Body of the avatar on your card');
+    for (const [id, label] of LOOK_KINDS) {
+      const r = el('input', { type: 'radio', name: 'dating-look-kind', value: id, checked: draft.look.kind === id });
+      r.addEventListener('change', () => { if (r.checked) { draft.look = withKind(draft.look, id); fill(); redraw(); } });
+      kinds.append(el('label', { className: 'dating-chip' }, r, el('span', { textContent: label })));
+    }
+    const again = el('button', { type: 'button', textContent: 'Copy the avatar on the stage' });
+    again.addEventListener('click', () => { take(); draw(); });
+    fill(); redraw();
+    return [...out, pic, kinds, field('Hair', hair), el('div', { className: 'row' }, again), el('p', { className: 'hint', textContent: 'To change the clothes, use Dress up first, then copy it here.' })];
+  }
 
   async function submit() {
     if (saving) return;

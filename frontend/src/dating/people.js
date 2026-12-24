@@ -18,9 +18,10 @@ const p = (text, className = 'hint') => el('p', { textContent: text, className }
 /**
  * @param me () -> { id, key } | null; options () -> GET /options; view () -> 'people' | 'matches' | 'profile'; shown () -> whether this is on screen
  * @param dates dateView.js: invite(match), join(match, code); null: none
+ * @param portraits portrait.js: draws the avatars; null: only first letters
  * @param go (tab) opens a tab; say (text, kind) the line under the panel; onCount () when `news` changed
  */
-export function createPeople({ box, me, options, dates, say, view, shown, go, onCount = () => {}, storage = window.localStorage }) {
+export function createPeople({ box, me, options, dates, portraits = null, say, view, shown, go, onCount = () => {}, storage = window.localStorage }) {
   let data = null, chat = null, lastPass = null, busy = false, asked = 0, sure = null; // chat: { id, last, list }; sure: the button that waits for a second press
   const seen = () => { try { return JSON.parse(storage.getItem(SEEN) ?? '[]'); } catch { return []; } };
   const label = (list, id) => options()?.[list]?.find((x) => x.id === id)?.label ?? id;
@@ -47,10 +48,29 @@ export function createPeople({ box, me, options, dates, say, view, shown, go, on
 
   const top = () => { const s = box.closest('#dating-panel'); if (s) s.scrollTop = 0; }; // a new person or chat is read from its beginning
 
-  // ---- what a person looks like here: no photo, their avatar comes first in a live room ----
+  // ---- what a person looks like here: their avatar when they put it on their card, else a letter; never the photo ----
+  const hueOf = (c) => parseInt(c.id.slice(0, 4), 16) % 360;
   function badge(c) {
     const b = el('span', { className: 'dating-face', textContent: [...c.display_name][0]?.toUpperCase() ?? '?' });
-    b.style.setProperty('--hue', String(parseInt(c.id.slice(0, 4), 16) % 360)); b.setAttribute('aria-hidden', 'true');
+    b.style.setProperty('--hue', String(hueOf(c))); b.setAttribute('aria-hidden', 'true');
+    if (portraits && c.avatar_look) {
+      portraits.picture(c.avatar_look, hueOf(c), 'face').then((src) => { if (src) b.replaceChildren(el('img', { src, alt: '' })); }).catch((e) => console.warn('dating: avatar picture', e)); // the letter stays
+    }
+    return b;
+  }
+  /** Their avatar, large; a press and it waves. null when they have none on their card. */
+  function figure(c) {
+    if (!portraits || !c.avatar_look) return null;
+    const img = el('img', { alt: '' }), b = el('button', { type: 'button', className: 'dating-figure', title: 'Press to see them wave' }, img, el('span', { textContent: '\u{1F44B}' }));
+    b.setAttribute('aria-label', `${c.display_name}\u2019s avatar. Press to see it wave.`); b.style.setProperty('--hue', String(hueOf(c)));
+    portraits.picture(c.avatar_look, hueOf(c)).then((src) => { if (src) img.src = src; else b.remove(); }).catch((e) => { console.warn('dating: avatar picture', e); b.remove(); });
+    let waving = false;
+    b.addEventListener('click', async () => {
+      if (waving || !img.src) return;
+      waving = true;
+      const canvas = el('canvas', { width: 640, height: 400 }); canvas.getContext('2d').drawImage(img, 0, 0, 640, 400); img.replaceWith(canvas);
+      try { await portraits.wave(c.avatar_look, hueOf(c), canvas); } catch (e) { console.warn('dating: wave', e); } finally { canvas.replaceWith(img); waving = false; }
+    });
     return b;
   }
   function about(c) {
@@ -102,7 +122,7 @@ export function createPeople({ box, me, options, dates, say, view, shown, go, on
       else say(choice === 'like' ? `You like ${c.display_name}. They only find out if they like you too.` : '');
     });
     return [
-      el('article', { className: 'dating-card' }, about(c), ...facts(c)),
+      el('article', { className: 'dating-card' }, figure(c), about(c), ...facts(c)),
       el('div', { className: 'row dating-choose' }, button('Pass', () => choose('pass')), button('\u2665 Like', () => choose('like'), 'primary')),
       el('div', { className: 'row' }, undo, blockButton(c)),
       more.length ? p(`${more.length} more after ${c.display_name}`) : null, ...blockedList(),
@@ -173,7 +193,7 @@ export function createPeople({ box, me, options, dates, say, view, shown, go, on
       chat.fresh ? el('p', { className: 'dating-news', role: 'status', textContent: `It\u2019s a match! ${c.display_name} likes you too.` }) : null,
       button('\u2039 All matches', () => { chat.photos.close(); chat = null; say(''); draw(); }), about(c),
       chat.again, list, ideas, write, meet, chat.photos.box,
-      el('details', {}, el('summary', { textContent: `About ${c.display_name}` }), el('div', { className: 'dating-card' }, ...facts(c).filter(Boolean)),
+      el('details', {}, el('summary', { textContent: `About ${c.display_name}` }), el('div', { className: 'dating-card' }, figure(c), ...facts(c).filter(Boolean)),
         el('div', { className: 'row' }, twice('End this match', 'Press again: your messages are deleted', async () => {
           const r = await choosePerson(me(), c.id, 'pass'); if (!r.ok) { problem(r); return; }
           chat = null; await load(); draw(); say(`Your match with ${c.display_name} has ended.`, 'good');
