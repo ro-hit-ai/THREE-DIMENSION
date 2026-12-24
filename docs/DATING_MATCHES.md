@@ -35,6 +35,21 @@ For every question both answered: how much of what matters to you do their answe
 It is the same number for both and shown in steps of 5 %, so that nobody can work out another's answers from it. It never
 gets above about 90 %, because even 30 questions in common count for 30 / 35. Looks play no part, and nobody sees another's answers.
 
+## Learning from dates
+
+After a date, your answer to **Would you like to meet again?** also changes who comes first in People: people like your good dates a little earlier, people
+like the bad ones a little later (`backend/app/dating_learn.py`). How good a date was, 0 to 1:
+
+    0.5 your yes + 0.15 a yes from both + 0.1 photo steps both reached + 0.15 how evenly you both talked + 0.1 length (full from 15 minutes)
+
+- *Like* means what a card shows: interests (60 %), what they look for (20 %), age (20 %). It moves the order by at most 0.15 of the score, less after only a
+  few dates, and never the fit that is shown. The wildcard stays.
+- It uses only what you may know yourself. The other's no, or a yes that was not returned, is never used, or the order would give it away.
+- Stored: seconds together and how long each talked (`dating_dates`), never what was said. When the match ends only the one number stays, until either
+  profile is deleted. **Not now** teaches nothing.
+- **Something was wrong**, at the end of a date, reports and blocks: the date counts as 0. The report (`dating_reports`: who, whom, a reason, when) stays in the
+  database for whoever runs the computer; the app shows it to nobody.
+
 ## Trying it alone
 
     cd backend
@@ -51,6 +66,8 @@ make yours first. They do not write back. For two real people, use two browsers 
 | `PUT choices/{other}` | `{choice: 'like' or 'pass'}` -> `{choice, matched}`; a pass on a match ends it |
 | `DELETE choices/{other}`, `DELETE passes` | undo one pass, or all |
 | `PUT` / `DELETE blocks/{other}` | block, unblock |
+| `PUT dates/{other}` | `{seconds, mine, theirs}` after a date, from each one's own page (since version 20) |
+| `PUT reports/{other}` | `{reason: 'rude', 'fake', 'unsafe' or 'other'}`: reports and blocks (since version 20) |
 | `GET messages/{other}?after=id`, `POST messages/{other}` | the messages of a match (`{text}`, up to 1000 characters); reading marks them as seen |
 
 Someone who blocked you, is gone or does not suit is always the same 404 `not_found`. Tables: `dating_choices`, `dating_blocks`, `dating_messages`; deleting a
