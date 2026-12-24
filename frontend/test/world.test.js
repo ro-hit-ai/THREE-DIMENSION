@@ -1,0 +1,55 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { EDGE, FOUNTAIN, WALK, createLobby, onGround } from '../src/world/lobby.js';
+
+const store = (o = {}) => ({ o, getItem: (k) => o[k] ?? null, setItem(k, v) { o[k] = String(v); } });
+function start({ storage = store() } = {}) {
+  const sent = [], went = [], signs = []; let on;
+  const lobby = createLobby({ storage, random: () => '0123456789abcdef-key', describe: () => ({ name: ' Asha ', avatar: { kind: 'female' } }), onGo: (g) => went.push(g), onSign: (...a) => signs.push(a), connect(o) { on = o; return { open: false, send: (m) => sent.push(m), close() {} }; } });
+  const say = (type, more = {}) => on.message({ type, ...more });
+  lobby.enter(); on.state('open');
+  say('lobby', { you: { id: 'p1', x: 0, z: 5, yaw: 0 }, people: [{ id: 'p2', name: 'Ravi', avatar: {}, open: true, x: 1, z: 5, yaw: 0 }] });
+  return { lobby, sent, went, signs, say, on, storage, run(s, push) { for (let i = 0; i < s * 60; i++) lobby.tick(1 / 60, push); } };
+}
+const last = (w) => w.sent.at(-1);
+
+test('one walks with the keys at walking speed, and the server hears it ten times a second', () => {
+  const w = start(); w.sent.length = 0; w.run(1, [1, 0]);
+  const me = w.lobby.state.me;
+  assert.ok(Math.abs(me.x - WALK) < 0.05 && Math.abs(me.z - 5) < 1e-9); assert.ok(Math.abs(me.yaw - Math.PI / 2) < 0.02);
+  assert.ok(w.sent.length >= 9 && w.sent.length <= 11); w.run(0.5); assert.equal(me.speed, 0); w.sent.length = 0; w.run(1); assert.equal(w.sent.length, 0);
+});
+test('one walks to a spot, round the fountain, and never into it or out of the square', () => {
+  const w = start(), me = w.lobby.state.me; w.lobby.go(0, -5); let near = 9;
+  for (let i = 0; i < 60 * 12; i++) { w.lobby.tick(1 / 60); near = Math.min(near, Math.hypot(me.x, me.z)); }
+  assert.ok(near >= FOUNTAIN - 1e-6, String(near)); assert.ok(Math.hypot(me.x, me.z + 5) < 0.1, `${me.x} ${me.z}`);
+  w.run(12, [0, -1]); assert.ok(Math.hypot(me.x, me.z) <= EDGE + 1e-6);
+  assert.deepEqual(onGround(0, 0), [0, FOUNTAIN]);
+});
+test('others walk to where they are said to be, and stop there', () => {
+  const w = start(), p = w.lobby.people[0]; w.say('lobby-at', { id: 'p2', x: 2, z: 5, yaw: 1 }); w.run(0.3); assert.ok(p.speed > 0.4 && p.x > 1 && p.x < 2); w.run(2); assert.ok(Math.abs(p.x - 2) < 0.02 && p.speed === 0);
+  w.say('lobby-at', { id: 'p2', x: 'far', z: 1e9, yaw: null }); assert.deepEqual(p.to, { x: 0, z: 20, yaw: 0 });
+});
+test('two meet, pick, differ, agree, and go', () => {
+  const w = start(), s = w.lobby.state; w.say('lobby-near', { id: 'p2' }); assert.deepEqual(s.ask, { step: 'near', id: 'p2', name: 'Ravi' });
+  w.lobby.answer(true); assert.deepEqual(last(w), { type: 'lobby-answer', yes: true }); w.say('lobby-waiting'); assert.ok(s.ask.wait);
+  w.say('lobby-pick', { again: false }); w.lobby.pick('beach'); assert.deepEqual(last(w), { type: 'lobby-pick', place: 'beach' }); const n = w.sent.length; w.say('lobby-waiting'); w.lobby.pick('candle'); assert.equal(w.sent.length, n);
+  const x = s.me.x; w.run(0.5, [1, 0]); assert.equal(s.me.x, x, 'nobody walks off while picking');
+  w.say('lobby-differ', { yours: 'beach', theirs: 'mountains' }); w.lobby.agree(true); assert.deepEqual(last(w), { type: 'lobby-agree', yes: true });
+  const tag = 'b'.repeat(32); w.say('lobby-go', { room: 'K7P2QX', place: 'mountains', with: 'Ravi', tag }); assert.deepEqual(w.went, [{ room: 'K7P2QX', place: 'mountains', with: 'Ravi', tag }]); assert.equal(s.on, false);
+  w.lobby.blockTag('nonsense', 'x'); w.lobby.blockTag(tag, 'Ravi'); assert.deepEqual(w.lobby.blocked, [{ tag, name: 'Ravi' }]);
+});
+test('a no is told kindly, without saying whose it was', () => {
+  const w = start(); w.say('lobby-near', { id: 'p2' }); w.say('lobby-over', { why: 'no' }); assert.equal(w.lobby.state.ask, null); assert.ok(!/Ravi|said no/i.test(w.lobby.state.note)); assert.ok(w.lobby.state.note);
+});
+test('blocks, the key and "don’t approach me" are kept in this browser and said again next time', () => {
+  const storage = store(), w = start({ storage }), tag = 'a'.repeat(32); w.lobby.block('p2'); w.say('lobby-out', { id: 'p2' }); w.say('lobby-blocked', { tag, name: 'Ravi' }); w.lobby.setOpen(false); assert.equal(w.lobby.people.length, 0);
+  const enter = start({ storage }).sent.find((m) => m.type === 'lobby-enter'); assert.deepEqual([enter.blocked, enter.open, enter.key, enter.name], [[tag], false, '0123456789abcdef-key', 'Asha']);
+  w.lobby.unblock(tag); assert.deepEqual(JSON.parse(storage.o.worldBlocked), []);
+});
+test('after a dropped connection one comes in again', () => {
+  const w = start(); w.on.state('lost', 'The connection dropped.'); assert.equal(w.lobby.people.length, 0); assert.equal(w.lobby.state.error, 'The connection dropped.'); w.sent.length = 0; w.run(1, [1, 0]); assert.equal(w.sent.length, 0); w.on.state('open'); assert.equal(w.sent[0].type, 'lobby-enter');
+});
+test('what is not right does nothing', () => {
+  const w = start(); for (const m of [{ type: 'lobby-near', id: 'p9' }, { type: 'lobby-go', room: 5, place: 'moon' }, { type: 'lobby-sign', id: 'p2', sign: '<b>' }, { type: 'lobby-in' }, { type: 'lobby-differ' }, { type: 'x' }]) w.on.message(m); assert.deepEqual([w.lobby.state.ask, w.went, w.signs], [null, [], []]);
+});

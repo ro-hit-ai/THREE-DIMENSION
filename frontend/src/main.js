@@ -19,6 +19,7 @@ import { initSpeechPanel } from './speech/panel.js';
 import { initRecordPanel } from './record/panel.js';
 import { initRooms } from './rooms/panel.js';
 import { initDating } from './dating/panel.js';
+import { initWorld } from './world/index.js';
 import { createFpsMeter, graphicsName } from './stats.js';
 import { createPacer, framesPerSecond } from './framePace.js';
 import { isRecording } from './record/hooks.js';
@@ -508,6 +509,15 @@ initDating({
   },
 });
 
+// ---- the avatar world: walk about and meet others (world/, docs/WORLD.md) ----
+const world = initWorld({
+  stage, opener: document.getElementById('nav-world'), getAvatar: () => avatar, rooms, reducedMotion: () => mq.matches, say: (words) => speech.speakText(words), ground: () => party.place,
+  describe: () => ({ kind: avatar.kind, spec: shown(editor.getSpec()), look: dressing.getLook() }),
+  place(name) { datePlace = name; party.backdrop(name ?? dressing.getLook().backdrop); },
+  allowed: () => (isRecording() || recording.drives ? 'Finish the video first.' : presenter?.on ? 'Stop presenting first.' : conversation?.playing ? 'Stop the conversation first.' : rooms.view?.room ? 'Leave the room or end the date first.' : !['male', 'female', 'styled'].includes(avatar.kind) ? 'Choose a body for your avatar first.' : null),
+  onEnter() { document.getElementById('drawer-close')?.click(); living?.reveal.end(); speech.stop(); setAutoRotate(false); setFaceView(false); mirror.stop?.(); },
+});
+
 // ---- render loop ----
 const meter = createFpsMeter();
 const fpsText = document.getElementById('fps');
@@ -525,6 +535,7 @@ function advance(dt, step) {
   speech.tick(dt);
   presenter?.update(dt);
   conversation?.tick(dt); // before the avatar's update: where both look and whose mouth moves
+  world.tick(dt); // before the avatar's update: how fast it walks
   avatar.update(dt);
   rooms.tick(dt); // the other person's avatar, and what this one did, for them
   party.update(dt);
@@ -536,7 +547,7 @@ function advance(dt, step) {
 const card = initCard({
   opener: document.getElementById('card-open'), stage, getAvatar: () => avatar, getLook: () => (avatar.canWear ? dressing.getLook() : {}), fromPhoto: () => !!linkedAvatarId && photo.on && avatar.kind !== 'mannequin',
   scene: () => party.picture ?? (party.place ? placePicture(stage, party.place) : null),
-  allowed: () => (isRecording() || recording.drives ? 'Finish the video first.' : presenter?.on ? 'Stop presenting first.' : conversation?.playing ? 'Stop the conversation first.' : null),
+  allowed: () => (isRecording() || recording.drives ? 'Finish the video first.' : presenter?.on ? 'Stop presenting first.' : conversation?.playing ? 'Stop the conversation first.' : world.on || world.away ? 'Leave the avatar world first.' : null),
   onOpen() { living?.reveal.end(); speech.stop(); },
 });
 let chat = null; // the AI chat panel, made below
@@ -545,11 +556,11 @@ const pacer = createPacer();
 let turning = false, turnedAt = -Infinity;
 stage.controls.addEventListener('start', () => { turning = true; });
 stage.controls.addEventListener('end', () => { turning = false; turnedAt = performance.now(); }); // it glides on for a moment
-const smooth = (now) => turning || now - turnedAt < 700 || isRecording() || recording.drives || mirror.running || !!conversation?.playing || !!presenter?.playing || !!rooms.view?.peers.length;
+const smooth = (now) => turning || now - turnedAt < 700 || isRecording() || recording.drives || mirror.running || !!conversation?.playing || !!presenter?.playing || !!rooms.view?.peers.length || world.on;
 living = initLiving({
   stage, container: document.getElementById('stage'), getAvatar: () => avatar, editor, dressing, reducedMotion: () => mq.matches,
   speaking: () => speech.speaking, writing: () => !!chat?.writing, turning: () => stage.controls.autoRotate,
-  busy: () => isRecording() || recording.drives || mirror.running || !!conversation?.playing || !!presenter?.on || !!rooms.view?.peers.length || avatar.kind === 'head3d' || avatar.kind === 'mannequin',
+  busy: () => isRecording() || recording.drives || mirror.running || !!conversation?.playing || !!presenter?.on || !!rooms.view?.peers.length || world.on || world.away || avatar.kind === 'head3d' || avatar.kind === 'mannequin',
   tools: {
     card: () => card.open(),
     draw: chooseDrawing,

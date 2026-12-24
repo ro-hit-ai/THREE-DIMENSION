@@ -1,6 +1,6 @@
 // Backdrops behind the avatar and confetti. Drawn in code; nothing is loaded.
 import * as THREE from 'three';
-import { REAL_PLACES } from './places/index.js';
+import { REAL_PLACES, WALK_PLACES } from './places/index.js';
 
 const W = 1024, H = 640;
 const sky = (g, stops) => { const f = g.createLinearGradient(0, 0, 0, H); stops.forEach(([at, c]) => f.addColorStop(at, c)); g.fillStyle = f; g.fillRect(0, 0, W, H); };
@@ -20,7 +20,7 @@ export const BACKDROPS = {
 
 /** Only for dates (dating/date.js), not in Dress up. */
 export const DATE_PLACES = {
-  candle: { real: REAL_PLACES.candle },
+  candle: { real: REAL_PLACES.candle }, mountains: { real: REAL_PLACES.mountains }, plaza: { real: WALK_PLACES.plaza }, // the avatar world (world/)
 };
 
 /** calm() -> boolean: nothing in a place moves; onPlace(light | null): a 3D place has its own light. */

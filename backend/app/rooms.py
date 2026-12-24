@@ -14,6 +14,7 @@ Protocol (JSON text messages):
   server -> browser  {"type": "joined", "room", "you", "peers": [...]} | {"type": "peer-joined", "id"} | {"type": "peer-left", "id"}
                      {"type": "relay", "from", "data"} | {"type": "left"} | {"type": "pong"} | {"type": "error", "code", "message"}
   GET /rooms/info    {"rooms": true, "port", "capacity", "open_to_network", "addresses": [...]}: where others on the network can join
+  lobby-...          the avatar world, where two people can agree on a room of their own: lobby.py
 """
 
 from __future__ import annotations
@@ -33,6 +34,8 @@ import time
 from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
+from .lobby import Lobby
+
 log = logging.getLogger("avatar.rooms")
 
 CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # no I, L, O, 0, 1: a code read out loud or copied by hand is not misread
@@ -46,6 +49,7 @@ RATE = 40.0  # messages a second one browser may send on average ...
 BURST = 120  # ... and at most in one go (the first offer and its network addresses come together)
 IDLE_SECONDS = 75.0  # a browser pings every 20 s; one that says nothing for this long is gone
 QUEUE = 256  # messages waiting for a slow browser; beyond that new ones are dropped (the moves come again 20 times a second)
+RESERVED_SECONDS = 60.0  # how long a room made for two people of the avatar world waits for the first of them
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"  # RFC 6455
 
 
@@ -67,6 +71,23 @@ class Hub:
     rooms: dict[str, list[str]] = field(default_factory=dict)
     where: dict[str, str] = field(default_factory=dict)
     here: set[str] = field(default_factory=set)  # browsers on the computer this server runs on (they must not play each other's voices)
+    reserved: dict[str, float] = field(default_factory=dict)  # rooms for two from the avatar world -> when they were made
+    now: object = time.monotonic
+    lobby: Lobby = None
+
+    def __post_init__(self):
+        self.lobby = self.lobby or Lobby(self.reserve, now=self.now)
+
+    def reserve(self) -> str:
+        """An empty room for two, for those who are given its code."""
+        t = self.now()
+        for code, at in list(self.reserved.items()):
+            if t - at > RESERVED_SECONDS and not self.rooms.get(code):
+                self.rooms.pop(code, None)
+                del self.reserved[code]
+        code = self._code()
+        self.rooms[code], self.reserved[code] = [], t
+        return code
 
     def _code(self) -> str:
         for _ in range(1000):
@@ -96,8 +117,9 @@ class Hub:
         members = self.rooms.get(code)
         if members is None:
             return [(cid, error("no_room", f"There is no room {code}. Check the code, or ask the other person to start the room again."))]
-        if len(members) >= self.capacity:
-            return [(cid, error("room_full", f"Room {code} already has {self.capacity} people in it."))]
+        capacity = 2 if code in self.reserved else self.capacity
+        if len(members) >= capacity:
+            return [(cid, error("room_full", f"Room {code} already has {capacity} people in it."))]
         out = self.leave(cid)
         peers = list(members)
         members.append(cid)
@@ -114,6 +136,7 @@ class Hub:
             members.remove(cid)
         if not members:
             self.rooms.pop(code, None)
+            self.reserved.pop(code, None)
         return [(p, {"type": "peer-left", "id": cid}) for p in members]
 
     def relay(self, cid: str, data: object, to: object = None) -> list[tuple[str, dict]]:
@@ -140,6 +163,8 @@ class Hub:
             return self.relay(cid, msg.get("data"), msg.get("to"))
         if kind == "ping":
             return [(cid, {"type": "pong"})]
+        if isinstance(kind, str) and kind.startswith("lobby-"):
+            return self.lobby.handle(cid, msg)
         return [(cid, error("bad_message", "Unknown message."))]
 
 
@@ -349,7 +374,7 @@ class RoomServer:
         try:
             await self._session(reader, writer, client)
         finally:
-            self._deliver(self.hub.leave(cid))
+            self._deliver(self.hub.lobby.leave(cid) + self.hub.leave(cid))
             self.hub.here.discard(cid)
             self.clients.pop(cid, None)
             client.raw(None)

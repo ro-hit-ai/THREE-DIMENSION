@@ -1,0 +1,262 @@
+"""The avatar world's lobby (docs/WORLD.md): people walk about as avatars; two who come near each other may agree to go somewhere together.
+
+Only the rules, no networking: every call returns the (browser id, message) pairs to send, as Hub in rooms.py does. What protects people is decided
+here and not in the pages, which anyone can change: who sees whom, who may be asked, and that nobody learns a pick before both have picked.
+Nothing is stored. Where people stand and what they pick is forgotten when they leave.
+
+  browser -> server  lobby-enter {key, name, avatar, open, blocked: [tag]} | lobby-leave | lobby-move {x, z, yaw} | lobby-sign {sign}
+                     lobby-open {open} | lobby-mute {id, on} | lobby-block {id} | lobby-unblock {tag}
+                     lobby-answer {yes} | lobby-pick {place} | lobby-agree {yes}
+  server -> browser  lobby {you, people, places, signs} | lobby-in {person} | lobby-out {id} | lobby-at {id, x, z, yaw} | lobby-sign {id, sign}
+                     lobby-near {id} | lobby-waiting | lobby-pick {again} | lobby-differ {yours, theirs} | lobby-go {room, place, with, tag}
+                     lobby-over {why} | lobby-blocked {tag, name}
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+import re
+import time
+from dataclasses import dataclass, field
+
+PEOPLE = 6  # in the lobby at once: each is a whole body to draw, and with six an ordinary laptop still keeps up (measured, docs/WORLD.md)
+RADIUS = 9.0  # metres from the middle one can walk
+STEP = 1.5  # metres one message can move someone: walking, not jumping up to people
+NEAR, APART = 1.4, 2.6  # closer than NEAR asks both; further than APART ends the question
+AGAIN = 60.0  # seconds before the same two are asked again
+AVATAR_MAX = 12000  # characters of how someone looks
+PLACES = ("beach", "mountains", "candle")
+SIGNS = ("wave", "smile", "heart", "laugh", "dance")
+KEY = re.compile(r"^[\w-]{16,64}$")
+TAG = re.compile(r"^[0-9a-f]{32}$")
+UNSEEN = re.compile(r"[\x00-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2066-\u2069]")
+
+
+def tag_of(key: str) -> str:
+    """What a browser remembers of someone it blocked: it knows them again, and says nothing about their key."""
+    return hashlib.sha256(f"avatar-lobby:{key}".encode()).hexdigest()[:32]
+
+
+def number(v: object) -> float | None:
+    return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) else None
+
+
+@dataclass
+class Person:
+    id: str
+    tag: str
+    name: str
+    avatar: dict
+    open: bool
+    x: float
+    z: float
+    yaw: float
+    blocked: set[str] = field(default_factory=set)  # tags
+    muted: set[str] = field(default_factory=set)  # ids
+
+    def shown(self) -> dict:
+        return {"id": self.id, "name": self.name, "avatar": self.avatar, "open": self.open, "x": self.x, "z": self.z, "yaw": self.yaw}
+
+
+@dataclass
+class Meeting:
+    pair: tuple[str, str]
+    stage: str = "ask"  # ask -> pick -> differ (-> pick) -> gone
+    yes: set[str] = field(default_factory=set)
+    picks: dict[str, str] = field(default_factory=dict)
+    kept: set[str] = field(default_factory=set)
+
+    def other(self, cid: str) -> str:
+        return self.pair[1] if self.pair[0] == cid else self.pair[0]
+
+
+Out = list[tuple[str, dict]]
+
+
+@dataclass
+class Lobby:
+    reserve: object  # () -> str: a room of their own for two (rooms.py Hub.reserve)
+    now: object = time.monotonic
+    people: dict[str, Person] = field(default_factory=dict)
+    meetings: dict[str, Meeting] = field(default_factory=dict)  # both ids -> the same meeting
+    asked: dict[frozenset, float] = field(default_factory=dict)  # tags of two -> when their last meeting ended
+
+    # ---- who sees whom ----
+    def _apart(self, a: Person, b: Person) -> bool:
+        """Blocked, whoever did it: neither sees the other, and neither is told why."""
+        return b.tag in a.blocked or a.tag in b.blocked
+
+    def _seers(self, p: Person) -> list[Person]:
+        return [o for o in self.people.values() if o.id != p.id and not self._apart(p, o)]
+
+    # ---- coming and going ----
+    def enter(self, cid: str, msg: dict) -> Out:
+        key, avatar, tags = msg.get("key"), msg.get("avatar"), msg.get("blocked")
+        if not isinstance(key, str) or not KEY.match(key) or not isinstance(avatar, dict) or len(json.dumps(avatar)) > AVATAR_MAX:
+            return [(cid, {"type": "error", "code": "bad_message", "message": "The avatar world could not read your avatar."})]
+        out = self.leave(cid)
+        if len(self.people) >= PEOPLE:
+            return out + [(cid, {"type": "error", "code": "lobby_full", "message": f"The avatar world is full: {PEOPLE} people are in it. Try again in a moment."})]
+        name = msg.get("name")
+        name = " ".join(UNSEEN.sub("", name).split())[:24] if isinstance(name, str) else ""
+        n = int(re.sub(r"\D", "", cid) or 0)  # everyone comes in at another spot of the edge, looking at the middle
+        a = n * 2.399963
+        me = Person(cid, tag_of(key), name or f"Guest {n}", avatar, msg.get("open") is not False, round(6 * math.sin(a), 2), round(6 * math.cos(a), 2), round(math.remainder(a + math.pi, math.tau), 3),
+                    {t for t in tags[:500] if isinstance(t, str) and TAG.match(t)} if isinstance(tags, list) else set())
+        self.people[cid] = me
+        seers = self._seers(me)
+        return out + [(cid, {"type": "lobby", "you": me.shown(), "people": [p.shown() for p in seers], "places": list(PLACES), "signs": list(SIGNS)})] + [
+            (p.id, {"type": "lobby-in", "person": me.shown()}) for p in seers]
+
+    def leave(self, cid: str) -> Out:
+        me = self.people.get(cid)
+        if not me:
+            return []
+        out = self._end(cid, "left") + [(p.id, {"type": "lobby-out", "id": cid}) for p in self._seers(me)]
+        del self.people[cid]
+        for p in self.people.values():
+            p.muted.discard(cid)
+        return [(to, m) for to, m in out if to != cid]
+
+    # ---- walking ----
+    def move(self, me: Person, msg: dict) -> Out:
+        x, z, yaw = number(msg.get("x")), number(msg.get("z")), number(msg.get("yaw"))
+        if x is None or z is None or yaw is None:
+            return []
+        dx, dz = x - me.x, z - me.z
+        far = math.hypot(dx, dz)
+        if far > STEP:
+            dx, dz = dx * STEP / far, dz * STEP / far
+        x, z = me.x + dx, me.z + dz
+        out_by = math.hypot(x, z) / RADIUS
+        if out_by > 1:
+            x, z = x / out_by, z / out_by
+        me.x, me.z, me.yaw = round(x, 2), round(z, 2), round(math.remainder(yaw, math.tau), 3)
+        out: Out = [(p.id, {"type": "lobby-at", "id": me.id, "x": me.x, "z": me.z, "yaw": me.yaw}) for p in self._seers(me)]
+        return out + self._look_round(me)
+
+    def _look_round(self, me: Person) -> Out:
+        """Whether someone is now near enough to be asked, or too far to go on being asked."""
+        meeting = self.meetings.get(me.id)
+        if meeting:
+            o = self.people[meeting.other(me.id)]
+            return self._end(me.id, "apart") if meeting.stage == "ask" and math.hypot(me.x - o.x, me.z - o.z) > APART else []
+        if not me.open:
+            return []
+        free = [(math.hypot(me.x - o.x, me.z - o.z), o) for o in self._seers(me) if o.open and o.id not in self.meetings]
+        free = [(d, o) for d, o in free if d < NEAR and self.now() - self.asked.get(frozenset((me.tag, o.tag)), -math.inf) >= AGAIN]
+        if not free:
+            return []
+        o = min(free, key=lambda f: f[0])[1]
+        self.meetings[me.id] = self.meetings[o.id] = Meeting((me.id, o.id))
+        return [(me.id, {"type": "lobby-near", "id": o.id}), (o.id, {"type": "lobby-near", "id": me.id})]
+
+    # ---- two people meeting ----
+    def _end(self, cid: str, why: str) -> Out:
+        meeting = self.meetings.get(cid)
+        if not meeting:
+            return []
+        a, b = meeting.pair
+        del self.meetings[a], self.meetings[b]
+        t = self.now()
+        self.asked = {k: at for k, at in self.asked.items() if t - at < AGAIN}
+        self.asked[frozenset((self.people[a].tag, self.people[b].tag))] = t
+        return [(p, {"type": "lobby-over", "why": why}) for p in (a, b)]
+
+    def answer(self, me: Person, msg: dict) -> Out:
+        m = self.meetings.get(me.id)
+        if not m or not isinstance(msg.get("yes"), bool):
+            return []
+        if not msg["yes"]:
+            return self._end(me.id, "no")  # at any stage: a yes can be taken back
+        if m.stage != "ask":
+            return []
+        m.yes.add(me.id)
+        if len(m.yes) < 2:
+            return [(me.id, {"type": "lobby-waiting"})]
+        m.stage = "pick"
+        return [(p, {"type": "lobby-pick", "again": False}) for p in m.pair]
+
+    def pick(self, me: Person, msg: dict) -> Out:
+        m, place = self.meetings.get(me.id), msg.get("place")
+        if not m or m.stage != "pick" or place not in PLACES or me.id in m.picks:
+            return []
+        m.picks[me.id] = place
+        if len(m.picks) < 2:
+            return [(me.id, {"type": "lobby-waiting"})]  # the other one is told nothing
+        a, b = m.pair
+        if m.picks[a] == m.picks[b]:
+            return self._go(m, place)
+        m.stage, m.kept = "differ", set()
+        return [(p, {"type": "lobby-differ", "yours": m.picks[p], "theirs": m.picks[m.other(p)]}) for p in m.pair]
+
+    def agree(self, me: Person, msg: dict) -> Out:
+        """After different picks. Yes: we go where the other one wants. No: I would rather have mine; if both say so, both pick again."""
+        m = self.meetings.get(me.id)
+        if not m or m.stage != "differ" or not isinstance(msg.get("yes"), bool):
+            return []
+        if msg["yes"]:
+            return self._go(m, m.picks[m.other(me.id)])
+        m.kept.add(me.id)
+        if len(m.kept) < 2:
+            return [(me.id, {"type": "lobby-waiting"})]
+        m.stage, m.picks = "pick", {}
+        return [(p, {"type": "lobby-pick", "again": True}) for p in m.pair]
+
+    def _go(self, m: Meeting, place: str) -> Out:
+        room = self.reserve()
+        out: Out = [(p, {"type": "lobby-go", "room": room, "place": place, "with": self.people[m.other(p)].name, "tag": self.people[m.other(p)].tag}) for p in m.pair]
+        self._end(m.pair[0], "gone")
+        for p in m.pair:
+            out += [(to, msg) for to, msg in self.leave(p) if to not in m.pair]
+        return out
+
+    # ---- keeping people away ----
+    def set_open(self, me: Person, msg: dict) -> Out:
+        if not isinstance(msg.get("open"), bool) or msg["open"] == me.open:
+            return []
+        me.open = msg["open"]
+        out: Out = [(p.id, {"type": "lobby-in", "person": me.shown()}) for p in self._seers(me)]
+        return out + (self._look_round(me) if me.open else self._end(me.id, "no"))
+
+    def block(self, me: Person, msg: dict) -> Out:
+        o = self.people.get(msg.get("id")) if isinstance(msg.get("id"), str) else None
+        if not o or o.id == me.id or self._apart(me, o):
+            return []
+        m = self.meetings.get(me.id)
+        out = self._end(me.id, "left") if m and m.other(me.id) == o.id else []
+        me.blocked.add(o.tag)
+        return out + [(me.id, {"type": "lobby-out", "id": o.id}), (o.id, {"type": "lobby-out", "id": me.id}), (me.id, {"type": "lobby-blocked", "tag": o.tag, "name": o.name})]
+
+    def unblock(self, me: Person, msg: dict) -> Out:
+        tag = msg.get("tag")
+        if not isinstance(tag, str) or tag not in me.blocked:
+            return []
+        me.blocked.discard(tag)
+        out: Out = []
+        for o in self._seers(me):
+            if o.tag == tag:
+                out += [(me.id, {"type": "lobby-in", "person": o.shown()}), (o.id, {"type": "lobby-in", "person": me.shown()})]
+        return out
+
+    def mute(self, me: Person, msg: dict) -> Out:
+        if msg.get("id") in list(self.people):
+            (me.muted.add if msg.get("on") is True else me.muted.discard)(msg["id"])
+        return []
+
+    def sign(self, me: Person, msg: dict) -> Out:
+        s = msg.get("sign")
+        return [(p.id, {"type": "lobby-sign", "id": me.id, "sign": s}) for p in self._seers(me) if me.id not in p.muted] if s in SIGNS else []
+
+    def handle(self, cid: str, msg: dict) -> Out:
+        kind = msg.get("type")
+        if kind == "lobby-enter":
+            return self.enter(cid, msg)
+        if kind == "lobby-leave":
+            return self.leave(cid)
+        me = self.people.get(cid)
+        act = {"lobby-move": self.move, "lobby-sign": self.sign, "lobby-open": self.set_open, "lobby-mute": self.mute, "lobby-block": self.block,
+               "lobby-unblock": self.unblock, "lobby-answer": self.answer, "lobby-pick": self.pick, "lobby-agree": self.agree}.get(kind)
+        return act(me, msg) if me and act else []

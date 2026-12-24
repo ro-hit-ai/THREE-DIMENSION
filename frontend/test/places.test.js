@@ -27,7 +27,7 @@ for (const [name, build] of Object.entries(REAL_PLACES)) test(`${name}: light en
 });
 
 test('with "reduce motion" on a place stands still', () => {
-  for (const name of ['beach', 'stage', 'disco', 'festival']) { const p = REAL_PLACES[name]({ calm: () => true }), m = meshes(p.group).find((o) => o.material.uniforms?.time); p.update(1); assert.equal(m.material.uniforms.time.value, 0, name); }
+  for (const name of ['beach', 'stage', 'disco', 'festival', 'mountains']) { const p = REAL_PLACES[name]({ calm: () => true }), m = meshes(p.group).find((o) => o.material.uniforms?.time); p.update(1); assert.equal(m.material.uniforms.time.value, 0, name); }
 });
 
 test('going to a place and back: background, fog and floor of the studio are as before, and the place brings its light', () => {
