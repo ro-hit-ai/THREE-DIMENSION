@@ -92,7 +92,7 @@ test('the body has the answers in question order, private fields only when on, a
   assert.equal(toBody({ ...d, avatar_id: 'e'.repeat(32) }, OPTIONS).avatar_id, 'e'.repeat(32), 'keeps the one linked before');
   assert.equal('consent' in toBody(d, OPTIONS, { signingUp: false }), false);
   const keys = Object.keys(b).sort();
-  assert.deepEqual(keys, ['age_max', 'age_min', 'answers', 'avatar_id', 'avatar_look', 'birth_date', 'city', 'consent', 'display_name', 'gender', 'intent', 'interests',
+  assert.deepEqual(keys, ['age_max', 'age_min', 'answers', 'avatar_id', 'avatar_look', 'birth_date', 'city', 'consent', 'display_name', 'gender', 'intent', 'interests', 'intro', 'intro_voice',
     'languages', 'sensitive', 'travel_km', 'wants_genders']);
 });
 

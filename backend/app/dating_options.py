@@ -18,6 +18,7 @@ MIN_ANSWERS = 20  # questions a profile must answer (the plan: 20 to 40)
 MAX_INTERESTS = 15
 MAX_LANGUAGES = 8
 MAX_TRAVEL_KM = 1000
+MAX_INTRO = 160  # characters the avatar says on the card: about ten seconds
 
 LANGUAGES = {
     "en": "English", "hi": "Hindi", "te": "Telugu", "ta": "Tamil", "kn": "Kannada", "ml": "Malayalam", "mr": "Marathi", "bn": "Bengali",
@@ -118,5 +119,5 @@ def options() -> dict:
         "genders": pairs(GENDERS), "intents": pairs(INTENTS), "importance": pairs(IMPORTANCE), "languages": pairs(LANGUAGES),
         "interests": pairs(INTERESTS), "cities": sorted(CITIES), "questions": QUESTIONS, "sensitive": SENSITIVE,
         "limits": {"min_age": MIN_AGE, "max_age": MAX_AGE, "min_answers": MIN_ANSWERS, "max_answers": len(QUESTIONS),
-                   "max_interests": MAX_INTERESTS, "max_languages": MAX_LANGUAGES, "max_travel_km": MAX_TRAVEL_KM},
+                   "max_interests": MAX_INTERESTS, "max_languages": MAX_LANGUAGES, "max_travel_km": MAX_TRAVEL_KM, "max_intro": MAX_INTRO},
     }

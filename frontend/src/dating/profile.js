@@ -12,7 +12,7 @@ export const STEPS = [
 const FIELD_STEP = {
   display_name: 'about', birth_date: 'about', gender: 'about', city: 'about', languages: 'about', consent: 'about',
   wants_genders: 'wants', age_range: 'wants', travel_km: 'wants', intent: 'wants',
-  answers: 'questions', interests: 'interests', sensitive: 'private', avatar_id: 'save', avatar_look: 'save',
+  answers: 'questions', interests: 'interests', sensitive: 'private', avatar_id: 'save', avatar_look: 'save', intro: 'save', intro_voice: 'save',
 };
 /** The step a field of the backend's answer belongs to ('answers.3' -> 'questions'). */
 export const stepOf = (field) => FIELD_STEP[String(field).split('.')[0]] ?? 'save';
@@ -49,7 +49,17 @@ export function emptyDraft() {
     sensitive: {}, // field id -> { on, answer, accepted, importance }; only those with on go to the backend
     avatar_id: null, link_avatar: true,
     look: null, show_look: true, // the avatar on their card (look.js)
+    intro: '', intro_voice: '', // what it says there (intro.js); no voice: one that fits
   };
+}
+
+const CONTACT = /(?:\d[\s().+-]*){7,}|@\S|\S@|https?:|www\./i;
+/** Why this hello cannot be saved, or null. The backend checks the same (backend/app/dating.py). */
+export function introProblem(text, most = 160) {
+  const t = String(text ?? '').replace(/\s+/g, ' ').trim();
+  if ([...t].length > most) return `Keep your hello to ${most} characters.`;
+  if (CONTACT.test(t)) return 'Leave phone numbers, emails and links out of your hello: everyone who sees your card can read it.';
+  return t && !/\p{L}/u.test(t) ? 'Your hello needs some words to say.' : null;
 }
 
 /** Whole years from an ISO birth date to `today`, or null when it is not a date. */
@@ -105,6 +115,8 @@ export function checkDraft(draft, options, { today = new Date(), signingUp = tru
   else if (Object.values(draft.answers).some((a) => a?.answer && !a.accepted.length)) problems.answers = 'Each answered question needs at least one answer you accept.';
   if (draft.interests.length > L.max_interests) problems.interests = `Pick at most ${L.max_interests} interests.`;
   if (Object.values(draft.sensitive).some((s) => s?.on && (!s.answer || !s.accepted?.length))) problems.sensitive = 'A private field you turned on needs your answer and at least one you accept.';
+  const hello = introProblem(draft.intro, L.max_intro);
+  if (hello) problems.intro = hello;
   return problems;
 }
 
@@ -120,6 +132,7 @@ export function toBody(draft, options, { currentAvatar = null, signingUp = true 
     sensitive: options.sensitive.filter((q) => draft.sensitive[q.id]?.on && draft.sensitive[q.id].answer).map((q) => shape(q, draft.sensitive[q.id])),
     avatar_id: draft.link_avatar ? currentAvatar ?? draft.avatar_id ?? null : null,
     avatar_look: draft.show_look ? draft.look : null,
+    intro: draft.intro.trim(), intro_voice: draft.intro_voice || null,
   };
   if (signingUp) body.consent = !!draft.consent;
   return body;
@@ -135,6 +148,6 @@ export function fromProfile(p) {
     answers: entries(p.answers), interests: [...p.interests],
     sensitive: Object.fromEntries(Object.entries(entries(p.sensitive)).map(([k, v]) => [k, { on: true, ...v }])),
     avatar_id: p.avatar_id ?? null, link_avatar: !!p.avatar_id,
-    look: p.avatar_look ?? null, show_look: !!p.avatar_look,
+    look: p.avatar_look ?? null, show_look: !!p.avatar_look, intro: p.intro ?? '', intro_voice: p.intro_voice ?? '',
   };
 }

@@ -167,7 +167,7 @@ def test_every_level_of_importance_is_accepted():
 def test_others_see_only_the_public_part(sign_up, client):
     p = sign_up(sensitive=[{"question_id": "religion", "answer": "hindu", "accepted": ["hindu"], "importance": "very"}]).json()["profile"]
     public = client.get(f"/api/dating/profiles/{p['id']}").json()
-    assert set(public) == {"id", "display_name", "age", "gender", "city", "intent", "languages", "interests", "has_avatar", "avatar_look"}
+    assert set(public) == {"id", "display_name", "age", "gender", "city", "intent", "languages", "interests", "has_avatar", "avatar_look", "intro", "intro_voice"}
     assert public["age"] == 25 and public["has_avatar"] is False
 
 
@@ -258,7 +258,24 @@ def test_avatar_on_the_card(client, sign_up, storage):
 def test_database_from_before_the_avatar_on_the_card(client, sign_up, storage):
     sign_up()
     con = sqlite3.connect(storage / "avatars.db")
-    con.execute("ALTER TABLE dating_profiles DROP COLUMN avatar_look")
+    for col in ("avatar_look", "intro", "intro_voice"):
+        con.execute(f"ALTER TABLE dating_profiles DROP COLUMN {col}")
     con.commit()
     con.close()
     assert sign_up(avatar_look={"kind": "male"}).json()["profile"]["avatar_look"] == {"kind": "male", "wear": {}}
+
+
+def test_the_hello_on_the_card(client, sign_up):
+    made = sign_up(intro="  Hi, I'm Asha!\n I have 2 cats. ", intro_voice="piper:en_US-kristin-medium").json()["profile"]
+    seen = client.get(f"/api/dating/profiles/{made['id']}").json()
+    assert (seen["intro"], seen["intro_voice"]) == ("Hi, I'm Asha! I have 2 cats.", "piper:en_US-kristin-medium")
+    none = sign_up(intro_voice="en+f2").json()["profile"]
+    assert (none["intro"], none["intro_voice"]) == ("", None)
+    sign_up(intro="నమస్తే, నేను ఆశ")  # any script
+    assert sign_up(intro="Born in 1999, 24 treks since 2015!").status_code == 201
+
+
+@pytest.mark.parametrize("intro", ["x" * (opt.MAX_INTRO + 1), "Call 98765 43210", "+91 (987) 654-3210", "asha@example.com", "I am @asha", "see https://x.y", "WWW.asha.in", "!!! 12"])
+def test_a_hello_that_is_refused(sign_up, intro):
+    r = sign_up(intro=intro)
+    assert r.status_code == 422 and "intro" in r.json()["fields"]

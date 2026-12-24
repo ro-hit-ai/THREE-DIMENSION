@@ -1,7 +1,7 @@
 // A date in a live room (docs/DATING_DATE.md): what both pages share (the place, the game, whose turn it is), and the cards. Either page may change
 // it; the newest change wins, the same way on both. No DOM and no network here, so the tests play two pages against each other.
 
-/** id, name, sign. candle and rooftop are drawn for dates (party.js DATE_PLACES), the others are Dress up's backdrops. */
+/** id, name, sign. candle is only for dates (party.js DATE_PLACES), the others are Dress up's backdrops. */
 export const PLACES = [['candle', 'Candlelight', '🕯️'], ['rooftop', 'Rooftop', '🌃'], ['sunset', 'Sunset', '🌇'], ['beach', 'Beach', '🏖️'], ['festival', 'Festival', '🪔'],
   ['forest', 'Forest', '🌲'], ['space', 'Stars', '🚀'], ['disco', 'Disco', '🪩']];
 export const GAMES = [['cards', 'Question cards'], ['pair', 'This or that'], ['guess', 'Guess me']];
