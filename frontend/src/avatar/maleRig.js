@@ -391,8 +391,6 @@ const fragmentShader = (ownSkin) => /* glsl */`
       float keepHair = (facialPhoto > 0.5 && facial >= facialPhoto) ? (facialPhoto > 1.5 ? beardZone(at) : moustacheZone(at)) * (1.0 - smoothstep(0.35, 0.7, blurLight)) : 0.0;
       nearEnd *= 1.0 - keepHair;
       // the brightness is moved by one factor (up to 4x on the upper face, for a photo whose light falls off hard at the sides) and the colour by a limited factor per channel, so a very dark edge is lifted without turning yellow or green
-      // where dark hair at the temple was lifted to the skin above (sideEdge), its surroundings count as that skin too: measured against the hair, the skin was corrected twice and turned orange
-      wide = mix(wide, max(wide, photoSkin * ${SIDE_EDGE_SKIN.toFixed(2)}), sideEdge);
       vec3 ratio = base / (wide * gain);
       float ratioL = clamp(dot(ratio, vec3(0.33)), 0.55, mix(4.0, 1.8, smoothstep(0.0, 0.6, at.y - 0.45 * smoothstep(0.5, 0.75, vEdge))) * (1.0 + plainSkin) * (1.0 + 3.0 * inShade)); // below the eyes (beard, jaw shadow) the old, smaller limit stays
       vec3 matched = p.rgb * mix(vec3(1.0), ratioL * clamp(ratio / max(dot(ratio, vec3(0.33)), 1e-4), vec3(0.75), vec3(1.35)), nearEnd);
