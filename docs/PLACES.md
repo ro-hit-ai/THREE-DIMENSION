@@ -18,3 +18,11 @@ Code: `frontend/src/places/`. `party.js` puts a place up and takes it away; `rea
 **A new place**: a function that returns `{ group, background, fog, light, update, dispose }`, one line in `places/index.js`, one in `party.js` and one in `WARDROBE.backdrop`. Keep everything higher than 10 cm at least 1.9 m away from the middle. `test/places.test.js` checks that, the number of triangles, and that everything is freed.
 
 With "reduce motion" on nothing moves in them. The share card's Polaroid shows the place too.
+
+## The streets
+
+`frontend/src/places/streets.js`, for rides in the avatar world: a small town in the evening, about 120 m across. A loop with round corners, two roads that cross in the middle, houses with flat roofs, a park, trees and lamps. Traffic keeps left: arrows, stop lines and signs say so.
+
+- `frontend/src/world/roads.js` has the measures, without three.js: `START` (left lane, on the way to the crossing), `onRoad(x, z, r)` (the nearest spot where something of radius r is wholly on the road), `LANE`, `MEETS`, `leftOf(yaw)`. A lane is 3.9 m wide. The place is drawn from the same numbers, and `test/roads.test.js` checks that nothing stands on the road.
+- The road is flat at y = 0, the lines on it lie at 3 mm. `update(dt, camera)` takes the sky along with the viewer.
+- About 75,000 triangles in six draw calls. Measured while moving through it (1366 x 768, laptop with integrated graphics, busy with tests at the time): 8 to 9 ms for one picture; building it took about 1.7 s then.
