@@ -80,7 +80,7 @@ export function createGroupRoom({ rooms, say, getAvatar, float, leave, blocked, 
   // draw and guess (games/drawView.js): its part of the panel, and what lies over the picture
   const draws = createDrawView({ stage, rooms, getAvatar, name: (id) => name(id), line: (l) => add(l), onChange: () => draw(), cover: () => { const [r, b] = lies(); return { right: r, bottom: b }; } });
   const playBtn = button('🎮 Draw and guess', () => draws.start(), 'game-start');
-  const play = createPetPlay(() => pets), tools = el('div', { className: 'world-row' }, stickerBtn, voiceBtn, mic, sit, play.button, ...(face ? [face.button()] : []));
+  const play = createPetPlay(() => pets), tools = el('div', { className: 'world-row world-tools' }, stickerBtn, voiceBtn, mic, sit, play.button, ...(face ? [face.button()] : []));
   const box = el('aside', { className: 'world-group world-rig', hidden: true }, el('div', { className: 'world-head' }, title, button('Leave', () => leave())), many, draws.box, playBtn, who, log, muted, trouble, stickers, play.row, tools, form);
   box.setAttribute('aria-label', 'Group hangout');
 
