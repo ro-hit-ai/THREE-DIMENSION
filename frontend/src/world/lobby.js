@@ -7,7 +7,7 @@ import { LOVE, TRICKS } from '../pets/pet.js';
 export const WALK = 1.7, FOUNTAIN = 1.9, EDGE = 8.02; // metres a second; how near the middle and how far out one can go
 const SEND = 0.1, TURN = 9;
 export const SIGNS = { wave: '👋', smile: '😊', heart: '❤️', laugh: '😂', dance: '🕺' };
-export const WHERE = { beach: ['🏖️', 'the beach'], mountains: ['🏔️', 'the mountains'], candle: ['🕯️', 'a candlelit table'] };
+export const WHERE = { beach: ['🏖️', 'the beach'], mountains: ['🏔️', 'the mountains'], candle: ['🕯️', 'a candlelit table'], drive: ['🚗', 'a car ride'] };
 /** Where a group hangout can be (backend/app/groups.py), and how many it can be for. */
 export const GROUP_PLACES = { beach: WHERE.beach, mountains: WHERE.mountains, rooftop: ['🌆', 'the rooftop'] };
 export const GROUP_SIZES = [3, 4, 5, 6, 7, 8, 9, 10];
@@ -76,7 +76,7 @@ export function createLobby({ connect, describe, storage, onChange = () => {}, o
       case 'lobby-pick': if (s.ask) s.ask = { id: s.ask.id, name: s.ask.name, date: s.ask.date, step: 'pick', again: m.again === true, places: Object.keys(WHERE).filter((k) => !Array.isArray(m.places) || m.places.includes(k)) }; break;
       case 'lobby-differ': if (s.ask && WHERE[m.yours] && WHERE[m.theirs]) s.ask = { id: s.ask.id, name: s.ask.name, date: s.ask.date, step: 'differ', yours: m.yours, theirs: m.theirs }; break;
       case 'lobby-over': s.note = !s.ask ? '' : m.why === 'apart' ? 'You walked on.' : 'Not this time. There are others to meet.'; s.ask = null; break;
-      case 'lobby-go': if (WHERE[m.place] && typeof m.room === 'string') { const go = { room: m.room, place: m.place, with: cleanName(m.with) || 'Guest', tag: String(m.tag ?? ''), date: PROFILE.test(m.date) ? m.date : null }; api.leave(); onGo(go); return; } break;
+      case 'lobby-go': if (WHERE[m.place] && typeof m.room === 'string') { const go = { room: m.room, place: m.place, with: cleanName(m.with) || 'Guest', tag: String(m.tag ?? ''), date: PROFILE.test(m.date) ? m.date : null, ...(m.place === 'drive' && { driver: m.driver === true, profile: PROFILE.test(m.profile) ? m.profile : null }) }; api.leave(); onGo(go); return; } break;
       case 'lobby-groups':
         s.groups = (Array.isArray(m.groups) ? m.groups : []).slice(0, 50).filter((g) => g && typeof g.room === 'string' && GROUP_PLACES[g.place] && Array.isArray(g.names))
           .map((g) => ({ room: g.room, label: cleanName(g.label), place: g.place, size: num(g.size, 10), names: g.names.slice(0, 10).map((n) => cleanName(n) || 'Guest') }));

@@ -14,7 +14,7 @@ More than two can meet in a group hangout about an interest: groups.py. Two with
                      lobby-report {key, id | room | room and who, reason, note, lines}: someone on the square, whom one went for a walk with, or someone of a group
   server -> browser  lobby {you, people, dating, signs} | lobby-in {person} | lobby-out {id} | lobby-at {id, x, z, yaw} | lobby-sign {id, sign} | lobby-pet {id, of, act}
                      lobby-sit {id, seat | null, taken}
-                     lobby-near {id, date} | lobby-waiting | lobby-pick {again, places} | lobby-differ {yours, theirs} | lobby-go {room, place, with, tag, date: their profile id | null}
+                     lobby-near {id, date} | lobby-waiting | lobby-pick {again, places} | lobby-differ {yours, theirs} | lobby-go {room, place, with, tag, date: their profile id | null, and for a drive: driver, profile}
                      lobby-over {why} | lobby-blocked {tag, name, id} | lobby-reported {ok}
 """
 
@@ -35,8 +35,8 @@ STEP = 1.5  # metres one message can move someone: walking, not jumping up to pe
 NEAR, APART = 1.4, 2.6  # closer than NEAR asks both; further than APART ends the question
 AGAIN = 60.0  # seconds before the same two are asked again
 AVATAR_MAX = 12000  # characters of how someone looks
-PLACES = ("beach", "mountains", "candle")
-WALKS = ("beach", "mountains")  # the candlelit table is for a date
+PLACES = ("beach", "mountains", "candle", "drive")
+WALKS = ("beach", "mountains", "drive")  # the candlelit table is for a date
 REPORTS_A_DAY, TRIP_KEPT, DAY = 10, 3600.0, 86400.0  # a walk can be reported for an hour after it began
 SIGNS = ("wave", "smile", "heart", "laugh", "dance")
 SIT = 1.6  # metres one can be from a seat to sit down on it
@@ -284,9 +284,11 @@ class Lobby:
             return self._end(a.id, "left") + self._blocks_now(a, b)[1]
         room, t = self.reserve(), self.now()
         self.trips = {r: trip for r, trip in self.trips.items() if t - trip[0] < TRIP_KEPT}
-        if not m.date:  # a date has its own report, in Dating
+        drive, date = place == "drive", m.date and place != "drive"  # a drive is shown by the World itself, also for two with a profile
+        if not date:  # a date has its own report, in Dating
             self.trips[room] = (t, {p.tag: (p.profile or "", p.name) for p in (a, b)})
-        out: Out = [(p.id, {"type": "lobby-go", "room": room, "place": place, "with": o.name, "tag": o.tag, "date": o.profile if m.date else None}) for p, o in ((a, b), (b, a))]
+        out: Out = [(p.id, {"type": "lobby-go", "room": room, "place": place, "with": o.name, "tag": o.tag, "date": o.profile if date else None,
+                                **({"driver": p is a, "profile": o.profile if m.date else None} if drive else {})}) for p, o in ((a, b), (b, a))]
         self._end(m.pair[0], "gone")
         for p in m.pair:
             out += [(to, msg) for to, msg in self.leave(p) if to not in m.pair]

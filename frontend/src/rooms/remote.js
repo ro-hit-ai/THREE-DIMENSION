@@ -77,7 +77,7 @@ export async function buildBody(kind, spec, renderer) {
  */
 export function createRemoteStage({ stage, reducedMotion = () => false }) {
   const them = new Map(); // id -> { avatar, kind, texture, textureId, wanted, label, tag }
-  let framedFor = '', ours = null, front = [], turn = 0;
+  let riding = null, framedFor = '', ours = null, front = [], turn = 0;
   const spoke = new Map(); // id -> when they last talked, for who stands on the stage
   let covered = { right: 0, bottom: 0 }; // pixels of the picture under a panel: the group stands in the middle of the rest
   const tall = () => stage.camera.aspect < 0.8, most = () => (tall() ? 3 : 5); // others on the stage at once; everyone is heard
@@ -92,6 +92,7 @@ export function createRemoteStage({ stage, reducedMotion = () => false }) {
   };
 
   function frame() {
+    if (riding) return; // whoever drives them about has the camera
     const n = order().length;
     const { clientWidth: w, clientHeight: h } = stage.renderer.domElement, { right, bottom } = covered, off = n > 1 && (right || bottom) && w && h;
     const key = `${n} ${tall()} ${right} ${bottom} ${off ? `${w} ${h}` : ''}`;
@@ -126,6 +127,8 @@ export function createRemoteStage({ stage, reducedMotion = () => false }) {
   }
 
   const api = {
+    /** While both sit in a car (world/rideView.js): fn (id) -> { x, z, yaw, ahead: eyes on the road }, id 'me' or theirs; null = everyone stands in their place again. */
+    ride(fn) { riding = fn; framedFor = ''; if (!fn && ours) release(ours); },
     /** How much of the picture a panel lies over, in pixels. */
     cover(right = 0, bottom = 0) { covered = { right: Math.round(right), bottom: Math.round(bottom) }; frame(); },
     /** Their avatar, or null while it is not built yet. */
@@ -189,14 +192,14 @@ export function createRemoteStage({ stage, reducedMotion = () => false }) {
       ids.forEach((id, i) => {
         const a = id === ME ? mine : them.get(id).avatar;
         if (!a) return;
-        stand(a, places[i]);
+        stand(a, riding?.(id) ?? places[i]);
         byId.set(id, a);
         if (id !== ME) tagFor(them.get(id), them.get(id).label, ids.length);
       });
       const head = (a) => [a.object3d.position.x, EYE_HEIGHT * a.viewScale, a.object3d.position.z];
       for (const [id, target] of looksFor([...byId.keys()], focus)) {
         const a = byId.get(id), to = target && byId.get(target);
-        a.setLookAt?.(to ? lookToward(head(a), a.object3d.rotation.y, head(to)) : null);
+        a.setLookAt?.(to && !riding?.(id)?.ahead ? lookToward(head(a), a.object3d.rotation.y, head(to)) : null);
       }
       for (const id of ids.slice(1)) { const a = them.get(id).avatar; a.setReducedMotion(reducedMotion()); a.update(dt); }
     },

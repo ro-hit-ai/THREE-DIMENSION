@@ -71,7 +71,7 @@ def test_two_with_profiles_become_a_match_when_they_go(w):
     assert w.got["p2"][-1]["type"] == "lobby-near" and b["id"] not in str(w.got), "one yes is not told"
     assert w.rows("SELECT choice FROM dating_choices") == [("pass",)]
     w.say("p2", "answer", yes=True)
-    assert w.got["p1"][-1]["places"] == ["beach", "mountains", "candle"]
+    assert w.got["p1"][-1]["places"] == ["beach", "mountains", "candle", "drive"]
     assert w.rows("SELECT choice FROM dating_choices") == [("pass",)], "either can still take the yes back"
     w.say("p1", "pick", place="candle")
     go = dict(w.say("p2", "pick", place="candle"))
@@ -84,7 +84,7 @@ def test_without_a_profile_it_is_a_walk(w):
     w.enter("p1", a); w.enter("p2")
     assert w.meet()["p1"]["date"] is False
     w.say("p1", "answer", yes=True); w.say("p2", "answer", yes=True)
-    assert w.got["p1"][-1]["places"] == ["beach", "mountains"]
+    assert w.got["p1"][-1]["places"] == ["beach", "mountains", "drive"]
     assert w.say("p1", "pick", place="candle") == []
     w.say("p1", "pick", place="beach")
     go = dict(w.say("p2", "pick", place="beach"))
@@ -170,3 +170,14 @@ def test_a_report_from_the_square_and_after_a_walk(w):
 def test_tags_are_still_not_keys(w):
     w.enter("p1"); w.enter("p2")
     assert KEY.format("p1") not in str(w.got["p2"]) and tag_of(KEY.format("p1")) not in str(w.got["p2"])
+
+
+def test_a_drive_connects_two_with_profiles_and_can_be_reported_like_a_walk(w):
+    a, b = w.sign_up("Asha"), w.sign_up("Bela")
+    w.enter("p1", a), w.enter("p2", b)
+    w.meet()
+    went = w.go("drive")
+    assert {c: (m["place"], m["date"], m["profile"]) for c, m in went.items()} == {"p1": ("drive", None, b["id"]), "p2": ("drive", None, a["id"])}
+    assert sorted(m["driver"] for m in went.values()) == [False, True], "one of them drives"
+    assert len(w.rows("SELECT * FROM dating_choices WHERE choice = 'like'")) == 2
+    assert w.lobby.trips[went["p1"]["room"]][1].keys() == {went["p1"]["tag"], went["p2"]["tag"]}
