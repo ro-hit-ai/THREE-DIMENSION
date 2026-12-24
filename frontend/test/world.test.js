@@ -9,7 +9,7 @@ function start({ storage = store() } = {}) {
   const say = (type, more = {}) => on.message({ type, ...more });
   lobby.enter(); on.state('open');
   say('lobby', { you: { id: 'p1', x: 0, z: 5, yaw: 0 }, people: [{ id: 'p2', name: 'Ravi', avatar: {}, open: true, x: 1, z: 5, yaw: 0 }] });
-  return { lobby, sent, went, signs, say, on, storage, run(s, push) { for (let i = 0; i < s * 60; i++) lobby.tick(1 / 60, push); } };
+  return { lobby, sent, went, signs, say, get on() { return on; }, storage, run(s, push) { for (let i = 0; i < s * 60; i++) lobby.tick(1 / 60, push); } };
 }
 const last = (w) => w.sent.at(-1);
 
@@ -31,12 +31,12 @@ test('others walk to where they are said to be, and stop there', () => {
   w.say('lobby-at', { id: 'p2', x: 'far', z: 1e9, yaw: null }); assert.deepEqual(p.to, { x: 0, z: 20, yaw: 0 });
 });
 test('two meet, pick, differ, agree, and go', () => {
-  const w = start(), s = w.lobby.state; w.say('lobby-near', { id: 'p2' }); assert.deepEqual(s.ask, { step: 'near', id: 'p2', name: 'Ravi' });
+  const w = start(), s = w.lobby.state; w.say('lobby-near', { id: 'p2' }); assert.deepEqual(s.ask, { step: 'near', id: 'p2', name: 'Ravi', date: false });
   w.lobby.answer(true); assert.deepEqual(last(w), { type: 'lobby-answer', yes: true }); w.say('lobby-waiting'); assert.ok(s.ask.wait);
   w.say('lobby-pick', { again: false }); w.lobby.pick('beach'); assert.deepEqual(last(w), { type: 'lobby-pick', place: 'beach' }); const n = w.sent.length; w.say('lobby-waiting'); w.lobby.pick('candle'); assert.equal(w.sent.length, n);
   const x = s.me.x; w.run(0.5, [1, 0]); assert.equal(s.me.x, x, 'nobody walks off while picking');
   w.say('lobby-differ', { yours: 'beach', theirs: 'mountains' }); w.lobby.agree(true); assert.deepEqual(last(w), { type: 'lobby-agree', yes: true });
-  const tag = 'b'.repeat(32); w.say('lobby-go', { room: 'K7P2QX', place: 'mountains', with: 'Ravi', tag }); assert.deepEqual(w.went, [{ room: 'K7P2QX', place: 'mountains', with: 'Ravi', tag }]); assert.equal(s.on, false);
+  const tag = 'b'.repeat(32); w.say('lobby-go', { room: 'K7P2QX', place: 'mountains', with: 'Ravi', tag }); assert.deepEqual(w.went, [{ room: 'K7P2QX', place: 'mountains', with: 'Ravi', tag, date: null }]); assert.equal(s.on, false);
   w.lobby.blockTag('nonsense', 'x'); w.lobby.blockTag(tag, 'Ravi'); assert.deepEqual(w.lobby.blocked, [{ tag, name: 'Ravi' }]);
 });
 test('a no is told kindly, without saying whose it was', () => {
@@ -52,4 +52,16 @@ test('after a dropped connection one comes in again', () => {
 });
 test('what is not right does nothing', () => {
   const w = start(); for (const m of [{ type: 'lobby-near', id: 'p9' }, { type: 'lobby-go', room: 5, place: 'moon' }, { type: 'lobby-sign', id: 'p2', sign: '<b>' }, { type: 'lobby-in' }, { type: 'lobby-differ' }, { type: 'x' }]) w.on.message(m); assert.deepEqual([w.lobby.state.ask, w.went, w.signs], [null, [], []]);
+});
+
+test('a date: the places the server allows, the profile of the other one, and a block that Dating knows', () => {
+  const w = start(), s = w.lobby.state, id = 'c'.repeat(32), tag = 'd'.repeat(32);
+  w.say('lobby-near', { id: 'p2', date: true }); assert.equal(s.ask.date, true); w.say('lobby-pick', { again: false, places: ['beach', 'mountains', 'moon'] }); assert.deepEqual(s.ask.places, ['beach', 'mountains']); assert.equal(s.ask.date, true);
+  w.say('lobby-blocked', { tag, name: 'Ravi', id }); assert.deepEqual(w.lobby.blocked, [{ tag, name: 'Ravi', id }]); w.lobby.unblock(tag); assert.deepEqual(last(w), { type: 'lobby-unblock', tag, id });
+  w.say('lobby-go', { room: 'K7P2QX', place: 'candle', with: 'Ravi', tag, date: id }); assert.equal(w.went[0].date, id);
+});
+test('a report goes on a line of its own and says whether it is saved', async () => {
+  const w = start(); w.sent.length = 0; const r = w.lobby.report({ id: 'p2' }, { reason: 'rude', note: '', lines: [] });
+  assert.equal(w.sent.length, 0, 'nothing is sent before the line is open'); w.on.state('open');
+  assert.equal(last(w).type, 'lobby-report'); assert.equal(last(w).key, '0123456789abcdef-key'); w.say('lobby-reported', { ok: true }); assert.equal(await r, true);
 });
