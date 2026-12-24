@@ -106,41 +106,61 @@ const pastLow = (cfg, d) => cfg.low && C[1] + d[1] * R[1] * skinAlong(d) < cfg.l
 
 /** The same arrays as buildHair in hairStyles.js. */
 export function buildCurls(style, { seed = 5 } = {}) {
-  const cfg = CURLS[style] ?? LOCKS[style], rand = rng(seed), n = cfg.segments + 1, pos = [], normals = [], along = [], card = [], shade = [], hairs = [], idx = [];
-  let made = 0;
+  // Some 180 000 points are worked out each time a style is chosen: plain numbers and arrays of the right size, no small lists for every point.
+  const cfg = CURLS[style] ?? LOCKS[style], rand = rng(seed), n = cfg.segments + 1, most = cfg.curls * cfg.each + (cfg.extras ?? 0), v = 2 * n * most;
+  const pos = new Float32Array(3 * v), normals = new Float32Array(3 * v), along = new Float32Array(3 * v), card = new Float32Array(3 * v), shade = new Float32Array(v), hairs = new Float32Array(v), idx = new Uint32Array(6 * cfg.segments * most);
+  const line = new Float64Array(3 * n), away = new Float64Array(3 * n), turnUp = new Float64Array(3 * n), across = new Float64Array(3 * n), ts = Float64Array.from({ length: n }, (_, i) => i / (n - 1));
+  const root = cfg.to ? 0.28 : 0.2, waves = !!cfg.spread, pull = waves ? 0.35 : 0.7, width = ts.map((t) => cfg.width * (root + (1 - root) * smooth(0, 0.22, t)) * (1 - 0.6 * smooth(0.6, 1, t))); // fine at the root: a hairline, not a row of teeth
+  const swell = ts.map((t) => smooth(0, 0.3, t) * (1 - 0.35 * t)), gather = ts.map((t) => (waves ? cfg.spread * smooth(-0.1, 0.25, t) * (1 - 0.85 * smooth(0.35, 1, t)) : 0)); // a wave is a bundle that ends in a point
+  const light = ts.map((t) => (cfg.tip ? 0.84 + 0.2 * smooth(0, 0.5, t) : 0.6 + 0.45 * smooth(0, 0.6, t))), inside = ts.map((t) => 0.28 * smooth(0.1, 0.4, t));
+  let at = 0, tri = 0, made = 0, strands = 0;
+  /** Two corners of a ribbon at a point (x, y, z) that runs along T and faces N. */
+  const put = (i, x, y, z, Tx, Ty, Tz, Nx, Ny, Nz, half, id, g) => {
+    let sx = Ty * Nz - Tz * Ny, sy = Tz * Nx - Tx * Nz, sz = Tx * Ny - Ty * Nx; const l = Math.hypot(sx, sy, sz) || 1; sx *= half / l; sy *= half / l; sz *= half / l;
+    if (i < n - 1) { idx[tri++] = at; idx[tri++] = at + 1; idx[tri++] = at + 2; idx[tri++] = at + 1; idx[tri++] = at + 3; idx[tri++] = at + 2; }
+    for (let e = -1; e < 2; e += 2, at++) {
+      const o = 3 * at; pos[o] = x + e * sx; pos[o + 1] = y + e * sy; pos[o + 2] = z + e * sz; normals[o] = Nx; normals[o + 1] = Ny; normals[o + 2] = Nz; along[o] = Tx; along[o + 1] = Ty; along[o + 2] = Tz;
+      card[o] = e > 0 ? 1 : 0; card[o + 1] = 0.15 + 0.85 * ts[i]; card[o + 2] = id; shade[at] = g; hairs[at] = (2 * half) / HAIR_GAP;
+    }
+  };
   for (let tries = 0; made < cfg.curls && tries < 40 * cfg.curls; tries++) {
     // spread evenly over the head (a spiral), not by lot: no bald spot, no knot
     const y = 1 - ((tries * 0.754877666) % 1) * 1.45, a = tries * 2.399963, w = Math.sqrt(1 - y * y), d = [Math.sin(a) * w, y, Math.cos(a) * w];
     if (C[1] + d[1] * R[1] * skinAlong(d) < lineOf(style, d) + 0.004 + (cfg.tip ? (cfg.even ?? 0.012) * ((tries * 0.618034) % 1) : 0) || pastLow(cfg, d)) continue; // locks do not start in a row
-    const r = rand(), pts = (cfg.tip ? wave : middle)(cfg, d, r, rand), phase = 6.283 * rand(), hand = rand() < 0.5 ? -1 : 1, tone = 0.78 + 0.4 * rand(), coil = cfg.coil * (0.75 + 0.5 * rand()), long = cfg.tip ? pts.reduce((sum, p, i) => sum + (i ? Math.hypot(...p.map((v, j) => v - pts[i - 1][j])) : 0), 0) : cfg.reach(d, pts[0], r);
-    const frame = cfg.spread ? carried(pts) : null;
+    const r = rand(), pts = (cfg.tip ? wave : middle)(cfg, d, r, rand), phase = 6.283 * rand(), hand = rand() < 0.5 ? -1 : 1, tone = 0.78 + 0.4 * rand(), coil = cfg.coil * (0.75 + 0.5 * rand());
+    const long = cfg.tip ? pts.reduce((sum, p, i) => sum + (i ? Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1], p[2] - pts[i - 1][2]) : 0), 0) : cfg.reach(d, pts[0], r), frame = waves ? carried(pts) : null;
+    for (let i = 0; i < n; i++) { // two directions across the lock, for all its strands
+      let U = frame?.[i][0], W = frame?.[i][1];
+      if (!frame) { const T = norm(pts[Math.min(n - 1, i + 1)].map((q, j) => q - pts[Math.max(0, i - 1)][j])); U = norm(cross(T, Math.abs(T[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0])); W = cross(T, U); }
+      for (let j = 0; j < 3; j++) { turnUp[3 * i + j] = U[j]; across[3 * i + j] = W[j]; }
+    }
     for (let s = 0; s < cfg.each; s++) {
-      const first = pos.length / 3, id = rand(), late = (cfg.spread ? 0.7 : 1.5) * (rand() - 0.5), lane = 6.283 * rand(), far = Math.sqrt(rand()), out = 0.7 + 0.6 * rand(), own = (0.88 + 0.24 * rand()) * tone, line = [], away = [], late0 = cfg.tip ? 0.14 * rand() : 0; // the hairs of a lock do not all start at one point
+      const id = rand(), late = (waves ? 0.7 : 1.5) * (rand() - 0.5), lane = 6.283 * rand(), far = Math.sqrt(rand()), out = 0.7 + 0.6 * rand(), own = (0.88 + 0.24 * rand()) * tone, late0 = cfg.tip ? 0.14 * rand() : 0; // the hairs of a lock do not all start at one point
+      const laneU = Math.cos(lane), laneW = Math.sin(lane);
       for (let i = 0; i < n; i++) {
-        const t = i / (n - 1), T = norm(pts[Math.min(n - 1, i + 1)].map((v, j) => v - pts[Math.max(0, i - 1)][j])), U = cfg.spread ? frame[i][0] : norm(cross(T, Math.abs(T[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0])), W = cfg.spread ? frame[i][1] : cross(T, U), wide = cfg.spread ? cfg.spread * far * smooth(-0.1, 0.25, t) * (1 - 0.85 * smooth(0.35, 1, t)) : 0; // a wave is a bundle that ends in a point
-        const turn = phase + hand * ((6.283 * t * long) / cfg.pitch) + late, size = coil * out * smooth(0, 0.3, t) * (1 - 0.35 * t), ring = [0, 1, 2].map((j) => Math.cos(turn) * U[j] + Math.sin(turn) * W[j]);
-        const x = (late0 + (1 - late0) * t) * (n - 1), k = Math.min(n - 2, Math.floor(x));
-        line.push(pts[k].map((v, j) => v + (x - k) * (pts[k + 1][j] - v) + size * ring[j] + wide * (Math.cos(lane) * U[j] + 0.6 * Math.sin(lane) * W[j]))); away.push(cfg.spread ? [0, 1, 2].map((j) => Math.cos(lane) * U[j] + Math.sin(lane) * W[j]) : ring);
+        const turn = phase + hand * ((6.283 * ts[i] * long) / cfg.pitch) + late, size = coil * out * swell[i], wide = far * gather[i], ringU = Math.cos(turn), ringW = Math.sin(turn);
+        const x = (late0 + (1 - late0) * ts[i]) * (n - 1), k = Math.min(n - 2, Math.floor(x)), f = x - k, p = pts[k], q = pts[k + 1], u = size * ringU + wide * laneU, m = size * ringW + 0.6 * wide * laneW;
+        for (let j = 0; j < 3; j++) { const o = 3 * i + j; line[o] = p[j] + f * (q[j] - p[j]) + u * turnUp[o] + m * across[o]; away[o] = waves ? laneU * turnUp[o] + laneW * across[o] : ringU * turnUp[o] + ringW * across[o]; }
       }
       for (let i = 0; i < n; i++) {
-        const t = i / (n - 1), p = line[i], T = norm(line[Math.min(n - 1, i + 1)].map((v, j) => v - line[Math.max(0, i - 1)][j])), head = norm(p.map((v, j) => (v - C[j]) / R[j] ** 2));
-        const nn = norm(head.map((v, j) => v + (cfg.spread ? 0.35 : 0.7) * away[i][j])), side = norm(cross(T, nn)), root = cfg.to ? 0.28 : 0.2, half = cfg.width * (root + (1 - root) * smooth(0, 0.22, t)) * (1 - 0.6 * smooth(0.6, 1, t)); // fine at the root: a hairline, not a row of teeth
-        const facing = head[0] * away[i][0] + head[1] * away[i][1] + head[2] * away[i][2], g = own * (cfg.tip ? 0.84 + 0.2 * smooth(0, 0.5, t) : 0.6 + 0.45 * smooth(0, 0.6, t)) * (1 + 0.28 * facing * smooth(0.1, 0.4, t)); // the inside of a curl and the roots lie in the shade
-        for (const e of [-1, 1]) { pos.push(p[0] + e * half * side[0], p[1] + e * half * side[1], p[2] + e * half * side[2]); normals.push(...nn); along.push(...T); card.push(e > 0 ? 1 : 0, 0.15 + 0.85 * t, id); shade.push(g); hairs.push((2 * half) / HAIR_GAP); }
-        if (i < n - 1) { const o = first + 2 * i; idx.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); }
+        const o = 3 * i, b = 3 * Math.min(n - 1, i + 1), c = 3 * Math.max(0, i - 1), ax = away[o], ay = away[o + 1], az = away[o + 2];
+        let Tx = line[b] - line[c], Ty = line[b + 1] - line[c + 1], Tz = line[b + 2] - line[c + 2], l = Math.hypot(Tx, Ty, Tz) || 1; Tx /= l; Ty /= l; Tz /= l;
+        let hx = (line[o] - C[0]) / R[0] ** 2, hy = (line[o + 1] - C[1]) / R[1] ** 2, hz = (line[o + 2] - C[2]) / R[2] ** 2; l = Math.hypot(hx, hy, hz) || 1; hx /= l; hy /= l; hz /= l; // away from the head
+        let Nx = hx + pull * ax, Ny = hy + pull * ay, Nz = hz + pull * az; l = Math.hypot(Nx, Ny, Nz) || 1; Nx /= l; Ny /= l; Nz /= l;
+        put(i, line[o], line[o + 1], line[o + 2], Tx, Ty, Tz, Nx, Ny, Nz, width[i], id, own * light[i] * (1 + inside[i] * (hx * ax + hy * ay + hz * az))); // the inside of a curl and the roots lie in the shade
       }
+      strands++;
     }
     made++;
   }
   // the tail or the knot behind the tie
-  const axis = cfg.extras ? Array.from({ length: 60 }, () => evenly(extraOf(style)(rand), n)).reduce((sum, l) => sum.map((p, i) => p.map((v, j) => v + l[i][j] / 60)), Array.from({ length: n }, () => [0, 0, 0])) : null;
-  for (let s = 0; s < (cfg.extras ?? 0); s++) {
-    const line = eased(evenly(extraOf(style)(rand), n)).map(([x, y, z]) => [x, y - (cfg.drop ?? 0), z]), first = pos.length / 3, id = rand(), own = 0.8 + 0.3 * rand();
+  const axis = cfg.extras ? Array.from({ length: 60 }, () => evenly(extraOf(style)(rand), n)).reduce((sum, l) => sum.map((p, i) => p.map((q, j) => q + l[i][j] / 60)), Array.from({ length: n }, () => [0, 0, 0])) : null, drop = cfg.drop ?? 0;
+  for (let s = 0; s < (cfg.extras ?? 0); s++, strands++) {
+    const tail = eased(evenly(extraOf(style)(rand), n)), id = rand(), own = 0.8 + 0.3 * rand();
     for (let i = 0; i < n; i++) {
-      const p = line[i], t = i / (n - 1), T = norm(line[Math.min(n - 1, i + 1)].map((v, j) => v - line[Math.max(0, i - 1)][j])), nn = norm(p.map((v, j) => v - axis[i][j] + (j === 1 ? cfg.drop ?? 0 : 0))), side = norm(cross(T, nn)), half = 0.8 * cfg.width * (1 - 0.7 * smooth(0.6, 1, t));
-      for (const e of [-1, 1]) { pos.push(p[0] + e * half * side[0], p[1] + e * half * side[1], p[2] + e * half * side[2]); normals.push(...nn); along.push(...T); card.push(e > 0 ? 1 : 0, 0.15 + 0.85 * t, id); shade.push(own); hairs.push((2 * half) / HAIR_GAP); }
-      if (i < n - 1) { const o = first + 2 * i; idx.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); }
+      const p = tail[i], T = norm(tail[Math.min(n - 1, i + 1)].map((q, j) => q - tail[Math.max(0, i - 1)][j])), N = norm(p.map((q, j) => q - axis[i][j]));
+      put(i, p[0], p[1] - drop, p[2], ...T, ...N, 0.8 * cfg.width * (1 - 0.7 * smooth(0.6, 1, ts[i])), id, own);
     }
   }
-  return { positions: new Float32Array(pos), shade: new Float32Array(shade), indices: new Uint32Array(idx), strands: made * cfg.each + (cfg.extras ?? 0), normals: new Float32Array(normals), along: new Float32Array(along), card: new Float32Array(card), silver: new Float32Array(shade.length), hairs: new Float32Array(hairs), head: null };
+  return { positions: pos.slice(0, 3 * at), shade: shade.slice(0, at), indices: idx.slice(0, tri), strands, normals: normals.slice(0, 3 * at), along: along.slice(0, 3 * at), card: card.slice(0, 3 * at), silver: new Float32Array(at), hairs: hairs.slice(0, at), head: null };
 }
