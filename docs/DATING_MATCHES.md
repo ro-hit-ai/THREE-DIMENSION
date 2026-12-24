@@ -15,14 +15,26 @@ this computer, for the friends test.
 
 ## Who is suggested
 
-Both must be what the other asked for: gender, age, distance (each one's limit; a city that is not in the list leaves nobody out) and every dealbreaker,
+The two must share a language, and both must be what the other asked for: gender, age, distance (each one's limit; a city that is not in the list leaves nobody out) and every dealbreaker,
 private fields included. A dealbreaker question the other did not answer leaves nobody out. Someone serious and someone casual still see each other, but last.
+
+Each day has five people: the best four and one **wildcard** from further down the list, the same all day. Every like or pass uses up one of the five. `GET
+people` still returns everyone who suits, today's first, with `today` (how many are today's) and `wildcard` (an id or null). **The People screen does not use
+these two yet:** it goes on through the whole list. From the sixth like someone gets in a day, each further one puts them a little lower in everybody's list
+until midnight; the fit that is shown does not change, or it would tell how many likes they got.
 
 ## The fit
 
 For every question both answered: how much of what matters to you do their answers meet, and the other way round. A question weighs 0, 1, 10, 50 or 50 points
-(not at all, a little, somewhat, very, dealbreaker). The fit is the geometric mean of the two shares, less 1/n for n questions in common, in steps of 5 %. It is
-the same number for both. Looks play no part, and nobody sees another's answers.
+(not at all, a little, somewhat, very, dealbreaker). Q is the geometric mean of the two shares, times n / (n + 5) for n questions in common. The fit is
+
+    0.6 Q + 0.2 interests + 0.1 distance + 0.1 intent
+
+- interests: those both have, as a share of all the two have; distance: e^(-km / 20), or 0.5 when a city is not in the list
+- intent: 1 for the same, 0.5 for close ones, 0 for serious with casual
+
+It is the same number for both and shown in steps of 5 %, so that nobody can work out another's answers from it. It never
+gets above about 90 %, because even 30 questions in common count for 30 / 35. Looks play no part, and nobody sees another's answers.
 
 ## Trying it alone
 
@@ -36,7 +48,7 @@ make yours first. They do not write back. For two real people, use two browsers 
 
 | Call | What it does |
 | --- | --- |
-| `GET people` | `{suggestions, matches, blocked, passed, liked}`; a card is the public profile with `fit`, `distance_km`, `shared_interests`, `shared_languages`; a match also `matched_at`, `unread`, `last`, `again` (both would meet again) |
+| `GET people` | `{suggestions, today, wildcard, matches, blocked, passed, liked}`; a card is the public profile with `fit`, `distance_km`, `shared_interests`, `shared_languages`; a match also `matched_at`, `unread`, `last`, `again` (both would meet again) |
 | `PUT choices/{other}` | `{choice: 'like' or 'pass'}` -> `{choice, matched}`; a pass on a match ends it |
 | `DELETE choices/{other}`, `DELETE passes` | undo one pass, or all |
 | `PUT` / `DELETE blocks/{other}` | block, unblock |
