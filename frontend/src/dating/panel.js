@@ -1,0 +1,273 @@
+// The dating profile panel (docs/DATING_PROFILES.md): sign up in six short steps, then come back to change or delete the profile. The panel is
+// made here and put in the drawer by src/ui/shell.js; its menu button is in index.html. Everything is saved on this computer's backend; the key
+// that opens the profile stays in this browser (localStorage), so the profile can be changed only from here.
+import './dating.css';
+import { deleteProfile, getDatingOptions, getProfile, saveProfile, signUpProfile } from '../api.js';
+import { STEPS, checkDraft, countAnswered, emptyDraft, forgetMe, fromProfile, loadMe, saveMe, setAnswer, stepOf, toBody, toggle } from './profile.js';
+
+function el(tag, props = {}, ...kids) {
+  const e = Object.assign(document.createElement(tag), props);
+  e.append(...kids.filter((k) => k !== null && k !== undefined && k !== false));
+  return e;
+}
+const field = (label, input, note) => el('label', { className: 'dating-field' }, el('span', { textContent: label }), input, note ? el('small', { className: 'hint', textContent: note }) : null);
+const select = (choices, value, blank) => {
+  const s = el('select');
+  if (blank) s.append(el('option', { value: '', textContent: blank }));
+  for (const c of choices) s.append(el('option', { value: c.id, textContent: c.label }));
+  s.value = value ?? '';
+  return s;
+};
+
+/** Checkbox chips for picking several of a list. */
+function chips(choices, list, { max = Infinity, onChange = () => {}, name }) {
+  const box = el('div', { className: 'dating-chips', role: 'group' });
+  box.setAttribute('aria-label', name);
+  const sync = () => { for (const i of box.querySelectorAll('input')) i.disabled = !i.checked && list.length >= max; };
+  for (const c of choices) {
+    const input = el('input', { type: 'checkbox', checked: list.includes(c.id) });
+    input.addEventListener('change', () => { input.checked = toggle(list, c.id, input.checked, max); sync(); onChange(); });
+    box.append(el('label', { className: 'dating-chip' }, input, el('span', { textContent: c.label })));
+  }
+  sync();
+  return box;
+}
+
+/** The answer, the answers accepted and how much it matters, for one question (or one private field). */
+function answerBlock(q, entries, options, onChange = () => {}) {
+  const wrap = el('div', { className: 'dating-question' });
+  const draw = () => {
+    const e = entries[q.id];
+    const mine = select(q.answers, e?.answer, 'Skip this one');
+    mine.setAttribute('aria-label', `Your answer: ${q.text}`);
+    mine.addEventListener('change', () => { setAnswer(entries, q, mine.value); draw(); onChange(); });
+    wrap.replaceChildren(el('p', { className: 'dating-q-text', textContent: q.text }), field('Your answer', mine));
+    if (!e?.answer) return;
+    const imp = select(options.importance, e.importance);
+    imp.addEventListener('change', () => { e.importance = imp.value; onChange(); });
+    wrap.append(
+      el('p', { className: 'dating-sub', textContent: 'Answers you accept from a partner' }),
+      chips(q.answers, e.accepted, { name: `Answers you accept: ${q.text}`, onChange }),
+      field('How much it matters', imp, e.importance === 'dealbreaker' ? 'Dealbreaker: you will never be matched with someone whose answer you do not accept.' : null),
+    );
+  };
+  draw();
+  return wrap;
+}
+
+/**
+ * @param currentAvatarId () -> id of the avatar built from a photo that is on the stage now, or null
+ */
+export function initDating({ currentAvatarId = () => null, storage = window.localStorage } = {}) {
+  const status = el('p', { id: 'dating-status', className: 'hint' });
+  status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
+  const stepsNav = el('ol', { id: 'dating-steps' });
+  const body = el('div', { id: 'dating-body' });
+  const back = el('button', { type: 'button', textContent: 'Back' });
+  const next = el('button', { type: 'button', className: 'primary', textContent: 'Next' });
+  const panel = el('aside', { id: 'dating-panel', hidden: true },
+    el('h2', { textContent: 'Dating profile' }),
+    el('p', { className: 'hint help', textContent: 'Your profile for avatar dates. Others will first meet your avatar, not your photo. '
+      + 'It is kept on this computer only, for testing with friends; nothing goes online. No question asks how you look.' }),
+    stepsNav, body, el('div', { className: 'row dating-nav' }, back, next), status);
+  document.body.appendChild(panel);
+
+  let options = null, draft = emptyDraft(), me = loadMe(storage), step = 0, q = 0, problems = {}, saving = false, confirmDelete = false;
+  const say = (text, kind = '') => { status.textContent = text; status.dataset.kind = kind; };
+
+  async function start() {
+    say('Loading…');
+    const o = await getDatingOptions();
+    if (!o.ok) { say(o.body?.error?.message ?? 'The backend did not give the profile questions. Start it again (it has them since this version).', 'error'); return; }
+    options = o.body;
+    if (me) {
+      const r = await getProfile(me.id, me.key);
+      if (r.ok) { draft = fromProfile(r.body); say(`Your profile is saved. Change anything and press Save changes.`); }
+      else if (r.status === 403 || r.status === 404) { forgetMe(storage); me = null; say('Your saved profile is no longer on this computer, so you can sign up again.'); }
+      else { say(r.body?.error?.message ?? 'Your profile could not be loaded.', 'error'); return; }
+    } else say('');
+    draw();
+  }
+
+  function goto(i) { step = Math.max(0, Math.min(STEPS.length - 1, i)); confirmDelete = false; draw(); body.scrollIntoView?.({ block: 'nearest' }); }
+
+  function draw() {
+    if (!options) return;
+    const all = checkDraft(draft, options, { signingUp: !me });
+    stepsNav.replaceChildren(...STEPS.map((s, i) => {
+      const b = el('button', { type: 'button', textContent: `${i + 1}`, title: s.title });
+      b.setAttribute('aria-label', `Step ${i + 1}: ${s.title}`);
+      if (i === step) b.setAttribute('aria-current', 'step');
+      if (Object.keys(all).some((f) => stepOf(f) === s.id)) b.dataset.todo = 'true';
+      b.addEventListener('click', () => goto(i));
+      return el('li', {}, b);
+    }));
+    const id = STEPS[step].id;
+    body.replaceChildren(el('h3', { textContent: STEPS[step].title }), ...DRAW[id](), ...errorsFor(id));
+    back.disabled = step === 0;
+    next.hidden = step === STEPS.length - 1;
+  }
+
+  const errorsFor = (id) => {
+    const list = Object.entries(problems).filter(([f]) => stepOf(f) === id).map(([, m]) => el('li', { textContent: m }));
+    return list.length ? [el('ul', { className: 'dating-errors' }, ...list)] : [];
+  };
+  const text = (key, props = {}) => {
+    const i = el('input', { type: 'text', value: draft[key] ?? '', ...props });
+    i.addEventListener('input', () => { draft[key] = i.value; });
+    return i;
+  };
+  const number = (key, min, max) => {
+    const i = el('input', { type: 'number', min, max, step: 1, value: draft[key] });
+    i.addEventListener('input', () => { draft[key] = i.value === '' ? '' : Number(i.value); });
+    return i;
+  };
+  const pick = (key, choices, blank) => {
+    const s = select(choices, draft[key], blank);
+    s.addEventListener('change', () => { draft[key] = s.value; });
+    return s;
+  };
+
+  const DRAW = {
+    about() {
+      const L = options.limits;
+      const birth = el('input', { type: 'date', value: draft.birth_date, max: new Date().toISOString().slice(0, 10) });
+      birth.addEventListener('input', () => { draft.birth_date = birth.value; });
+      const cities = el('datalist', { id: 'dating-cities' }, ...options.cities.map((c) => el('option', { value: c })));
+      const city = text('city', { maxLength: 60, autocomplete: 'off' });
+      city.setAttribute('list', 'dating-cities');
+      const out = [
+        field('Your name', text('display_name', { maxLength: 40, autocomplete: 'off' }), 'What others see: a first name or a nickname is enough.'),
+        field('Birth date', birth, `You must be ${L.min_age} or older. Others see only your age.`),
+        field('Gender', pick('gender', options.genders, 'Pick one')),
+        field('City', city, 'Pick from the list to be matched by distance; any other city is kept as you write it.'), cities,
+        el('p', { className: 'dating-sub', textContent: `Languages you speak (up to ${L.max_languages})` }),
+        chips(options.languages, draft.languages, { max: L.max_languages, name: 'Languages you speak' }),
+      ];
+      if (!me) {
+        const consent = el('input', { type: 'checkbox', checked: draft.consent });
+        consent.addEventListener('change', () => { draft.consent = consent.checked; });
+        out.push(el('label', { className: 'consent' }, consent, el('span', { textContent: 'I agree that my profile and answers are stored on this computer for the friends test. I can delete them here at any time.' })));
+      }
+      return out;
+    },
+    wants() {
+      const L = options.limits;
+      const ages = el('div', { className: 'row' }, number('age_min', L.min_age, L.max_age), el('span', { textContent: 'to' }), number('age_max', L.min_age, L.max_age));
+      ages.setAttribute('role', 'group'); ages.setAttribute('aria-label', 'Ages you would like to meet');
+      const intent = el('div', { className: 'dating-chips', role: 'radiogroup' });
+      intent.setAttribute('aria-label', 'What you are looking for');
+      for (const c of options.intents) {
+        const r = el('input', { type: 'radio', name: 'dating-intent', value: c.id, checked: draft.intent === c.id });
+        r.addEventListener('change', () => { if (r.checked) draft.intent = c.id; });
+        intent.append(el('label', { className: 'dating-chip' }, r, el('span', { textContent: c.label })));
+      }
+      return [
+        el('p', { className: 'dating-sub', textContent: 'I would like to meet' }),
+        chips(options.genders, draft.wants_genders, { name: 'Genders you would like to meet' }),
+        el('p', { className: 'dating-sub', textContent: 'Aged' }), ages,
+        field('How far you would travel (km)', number('travel_km', 1, L.max_travel_km)),
+        el('p', { className: 'dating-sub', textContent: 'Looking for' }), intent,
+      ];
+    },
+    questions() {
+      const all = options.questions, L = options.limits;
+      q = Math.max(0, Math.min(all.length - 1, q));
+      const count = el('p', { className: 'hint', id: 'dating-count' });
+      const showCount = () => { const n = countAnswered(draft); count.textContent = `Question ${q + 1} of ${all.length}. ${n} answered, ${n >= L.min_answers ? 'enough' : `${L.min_answers - n} more needed`}.`; };
+      showCount();
+      const prev = el('button', { type: 'button', textContent: '‹ Previous question', disabled: q === 0 });
+      const after = el('button', { type: 'button', textContent: 'Next question ›', disabled: q === all.length - 1 });
+      prev.addEventListener('click', () => { q -= 1; draw(); });
+      after.addEventListener('click', () => { q += 1; draw(); });
+      return [
+        el('p', { className: 'hint', textContent: `Answer at least ${L.min_answers}; skip any you would rather not. Your answers are used only for matching: nobody else sees them.` }),
+        count, answerBlock(all[q], draft.answers, options, showCount), el('div', { className: 'row' }, prev, after),
+      ];
+    },
+    interests() {
+      const n = el('p', { className: 'hint' }), L = options.limits;
+      const show = () => { n.textContent = `${draft.interests.length} of up to ${L.max_interests} picked.`; };
+      show();
+      return [n, chips(options.interests, draft.interests, { max: L.max_interests, name: 'Interests', onChange: show })];
+    },
+    private() {
+      const out = [el('p', { className: 'hint', textContent: 'Optional, and off unless you turn one on. When on, it is used only for matching and never shown to anyone. Turning it off deletes your answer.' })];
+      const entries = draft.sensitive, fresh = (sq, on) => ({ on, accepted: sq.answers.map((a) => a.id), importance: 'somewhat' });
+      for (const sq of options.sensitive) {
+        entries[sq.id] ??= fresh(sq, false);
+        const on = el('input', { type: 'checkbox', checked: !!entries[sq.id].on });
+        const inner = el('div', { hidden: !on.checked });
+        const fill = () => inner.replaceChildren(answerBlock(sq, entries, options));
+        on.addEventListener('change', () => { entries[sq.id] = fresh(sq, on.checked); inner.hidden = !on.checked; fill(); }); // off: the answer is dropped
+        inner.addEventListener('change', () => { entries[sq.id] ??= fresh(sq, true); entries[sq.id].on = true; }); // after answerBlock's own handler
+        fill();
+        out.push(el('label', { className: 'consent' }, on, el('span', { textContent: `Use ${sq.text.toLowerCase().replace(/^your /, 'my ')} for matching` })), inner);
+      }
+      return out;
+    },
+    save() {
+      const current = currentAvatarId(), have = current ?? draft.avatar_id;
+      const out = [];
+      if (have) {
+        const link = el('input', { type: 'checkbox', checked: draft.link_avatar });
+        link.addEventListener('change', () => { draft.link_avatar = link.checked; });
+        const which = current && draft.avatar_id && current !== draft.avatar_id ? 'Link the avatar on the stage now (in place of the one linked before)'
+          : current ? 'Link the avatar on the stage now' : 'Keep my linked avatar';
+        out.push(el('label', { className: 'consent' }, link, el('span', { textContent: `${which}. Others see the avatar first; your photo stays on this computer.` })));
+      } else out.push(el('p', { className: 'hint', textContent: 'No avatar yet. Build one from your photo in the Photo panel, then come back here to link it. You can save without one.' }));
+      const left = checkDraft(draft, options, { signingUp: !me });
+      if (Object.keys(left).length) out.push(el('p', { className: 'hint', textContent: 'Still to do before saving:' }), el('ul', { className: 'dating-errors' }, ...Object.values(left).map((m) => el('li', { textContent: m }))));
+      const save = el('button', { type: 'button', className: 'primary', textContent: me ? 'Save changes' : 'Create my profile', disabled: saving || !!Object.keys(left).length });
+      save.addEventListener('click', submit);
+      out.push(el('div', { className: 'row' }, save));
+      if (me) {
+        const del = el('button', { type: 'button', className: 'dating-delete', textContent: confirmDelete ? 'Press again to delete it for good' : 'Delete my profile' });
+        del.addEventListener('click', remove);
+        out.push(el('div', { className: 'row' }, del), el('p', { className: 'hint', textContent: 'Deleting removes your profile and answers from this computer. Your avatar stays; delete it in the Photo panel.' }));
+      }
+      return out;
+    },
+  };
+
+  async function submit() {
+    if (saving) return;
+    problems = checkDraft(draft, options, { signingUp: !me });
+    if (Object.keys(problems).length) { goto(STEPS.findIndex((s) => s.id === stepOf(Object.keys(problems)[0]))); return; }
+    saving = true; draw(); say('Saving…');
+    const sent = toBody(draft, options, { currentAvatar: currentAvatarId(), signingUp: !me });
+    const r = me ? await saveProfile(me.id, me.key, sent) : await signUpProfile(sent);
+    saving = false;
+    if (r.ok) {
+      const made = !me, profile = made ? r.body.profile : r.body;
+      if (made) { me = { id: profile.id, key: r.body.key }; saveMe(storage, me); }
+      draft = fromProfile(profile); problems = {};
+      say(made ? 'Your profile is made. You can change it here at any time.' : 'Saved.', 'good');
+    } else {
+      problems = r.body?.fields ?? {};
+      say(r.body?.error?.message ?? 'The profile could not be saved.', 'error');
+      if (r.status === 403 || r.status === 404) { forgetMe(storage); me = null; }
+      const first = Object.keys(problems)[0];
+      if (first) { step = STEPS.findIndex((s) => s.id === stepOf(first)); }
+    }
+    draw();
+  }
+
+  async function remove() {
+    if (!me) return;
+    if (!confirmDelete) { confirmDelete = true; draw(); return; }
+    const r = await deleteProfile(me.id, me.key);
+    if (r.ok || r.status === 404) {
+      forgetMe(storage); me = null; draft = emptyDraft(); step = 0; confirmDelete = false;
+      say('Your profile is deleted from this computer.', 'good');
+    } else say(r.body?.error?.message ?? 'The profile could not be deleted.', 'error');
+    draw();
+  }
+
+  back.addEventListener('click', () => goto(step - 1));
+  next.addEventListener('click', () => goto(step + 1));
+  let started = false;
+  new MutationObserver(() => { if (!panel.hidden && !started) { started = true; start(); } else if (!panel.hidden) draw(); })
+    .observe(panel, { attributes: true, attributeFilter: ['hidden'] });
+  return { panel };
+}

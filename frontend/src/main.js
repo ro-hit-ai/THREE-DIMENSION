@@ -16,6 +16,7 @@ import { initSpecEditor } from './specEditor.js';
 import { initSpeechPanel } from './speech/panel.js';
 import { initRecordPanel } from './record/panel.js';
 import { initRooms } from './rooms/panel.js';
+import { initDating } from './dating/panel.js';
 import { createFpsMeter, graphicsName } from './stats.js';
 import { createPacer, framesPerSecond } from './framePace.js';
 import { isRecording } from './record/hooks.js';
@@ -426,6 +427,9 @@ const rooms = initRooms({
     photo: photo.on && photo.texture ? { id: photo.texture.uuid, options: photoFaceOptions(), image: photo.texture.image } : null,
   }),
 });
+
+// ---- the dating profile (dating/, docs/DATING_PROFILES.md): links the avatar built from the photo, when there is one ----
+initDating({ currentAvatarId: () => linkedAvatarId });
 
 // ---- render loop ----
 const meter = createFpsMeter();

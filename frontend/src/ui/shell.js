@@ -9,7 +9,7 @@ const drawer = $('drawer'), tabs = $('talk-tabs'), help = $('drawer-help');
 const PHONE = window.matchMedia('(max-width: 560px), (max-width: 760px) and (orientation: portrait)'); // the same as in style.css
 
 // made by their own code somewhere on the page: into the drawer, the tabs and the top bar
-for (const id of ['chat-panel', 'rooms-panel']) if ($(id)) drawer.append($(id));
+for (const id of ['chat-panel', 'rooms-panel', 'dating-panel']) if ($(id)) drawer.append($(id));
 if ($('rooms-toggle')) { $('rooms-toggle').textContent = 'Live room'; tabs.append($('rooms-toggle')); }
 if ($('stage-record')) $('topbar').append($('stage-record'));
 
@@ -25,9 +25,9 @@ for (const [id, name] of [['face-view', 'Face view, or the full body'], ['autoro
 
 // ---- the drawer: one panel at a time ----
 const talk = new Set(['speech-panel', 'chat-panel', 'talk-panel', 'rooms-panel']);
-const TITLES = { 'spec-panel': 'Character', panel: 'Moves and moods', 'dress-panel': 'Dress up', 'upload-panel': 'Your photo' };
+const TITLES = { 'spec-panel': 'Character', panel: 'Moves and moods', 'dress-panel': 'Dress up', 'upload-panel': 'Your photo', 'dating-panel': 'Dating profile' };
 const list = [
-  ['spec-panel', 'nav-character'], ['panel', 'nav-moves'], ['dress-panel', 'dress-toggle', true], ['upload-panel', 'nav-photo'],
+  ['spec-panel', 'nav-character'], ['panel', 'nav-moves'], ['dress-panel', 'dress-toggle', true], ['upload-panel', 'nav-photo'], ['dating-panel', 'nav-dating'],
   ['speech-panel', 'tab-speak'], ['chat-panel', 'chat-toggle', true], ['talk-panel', 'talk-toggle', true], ['rooms-panel', 'rooms-toggle', true],
 ].map(([root, button, own = false]) => ({ root: $(root), button: $(button), own })).filter((p) => p.root && p.button);
 let lastTalk = 'speech-panel', opened = null;
