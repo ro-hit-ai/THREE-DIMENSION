@@ -1,6 +1,6 @@
 // The Dress-up panel: ready-made looks, hair, clothes, accessories, jewellery and backdrops. The look is kept in this browser.
 import { createJump } from './ui/jump.js';
-import { hairPicture, lookPicture, picture, wearPicture } from './ui/pictures.js';
+import { hairPicture, outfitPicture, picture, wearPicture } from './ui/pictures.js';
 import { FIGURES, MALE_HAIR_STYLES } from './avatar/spec.js';
 import { DEFAULT_LOOK, LOOKS, PRINT_LENGTH, WARDROBE, normalizeLook, surpriseLook } from './avatar/wardrobe.js';
 
@@ -91,7 +91,7 @@ export function initDressUp(root, toggle, { onWear, onHair, onParty, onSnapshot,
   }
 
   function looksPage() {
-    const ready = grid('Ready-made looks', ...LOOKS.map((l) => withPicture(tile(l.icon, l.name, false, () => { apply(l.look, l.hair); if (l.name !== 'Me') { onParty(); onPlay('success'); } }), lookPicture(l.name))));
+    const ready = grid('Ready-made looks', ...LOOKS.map((l) => withPicture(tile(l.icon, l.name, false, () => { apply(l.look, l.hair); if (l.name !== 'Me') { onParty(); onPlay('success'); } }), outfitPicture(l.name))));
     ready.classList.add('dress-looks');
     const mine = saved.map((s, i) => {
       const t = tile('💾', `Look ${i + 1}`, false, () => apply(s.look, s.hair)), x = button('×', () => { saved.splice(i, 1); keep(storage, SAVED, saved); render(); }, 'dress-remove');

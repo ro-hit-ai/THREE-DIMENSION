@@ -82,15 +82,27 @@ export function initDating({ currentAvatarId = () => null, rooms = null, say: sp
   tabs.setAttribute('aria-label', 'Friends');
   const peopleBox = el('div', { id: 'dating-people', hidden: true });
   const dateBox = el('div', { id: 'dating-date', hidden: true });
-  const form = el('div', { id: 'dating-form' }, stepsNav, body, el('div', { className: 'row dating-nav' }, back, next));
+  const about = el('p', { className: 'dating-step-of' });
+  // what somebody new reads first: what this is and what one gets, before anything is asked
+  const begin = el('button', { type: 'button', className: 'primary', textContent: 'Create my profile' }), around = el('button', { type: 'button', textContent: 'Look around the square first' });
+  const point = (sign, title, words) => el('li', {}, el('span', { textContent: sign, ariaHidden: 'true' }), el('div', {}, el('strong', { textContent: title }), el('p', { textContent: words })));
+  const greet = el('div', { id: 'dating-greet', hidden: true },
+    el('h3', { textContent: 'Make friends as your avatar' }),
+    el('ul', {},
+      point('🧩', 'Find people who fit you', 'Answer a few questions and see who shares your interests, and why.'),
+      point('👋', 'Say hello your way', 'Your avatar speaks for you. No photo is needed.'),
+      point('🏖️', 'Hang out together', 'Connect, write, then meet as avatars at the beach, in the mountains or by candlelight.')),
+    begin, around,
+    el('p', { className: 'hint', textContent: 'Six short steps; one of them is optional. In the square you can walk about without a profile.' }));
+  const form = el('div', { id: 'dating-form' }, stepsNav, about, body, el('div', { className: 'row dating-nav' }, back, next));
   const panel = el('aside', { id: 'dating-panel', hidden: true },
     el('h2', { textContent: 'Friends' }),
     el('p', { className: 'hint help', textContent: 'Make friends as avatars. Others will first meet your avatar, and no photo is needed. '
       + 'It is kept on this computer only, for testing with friends; nothing goes online. No question asks how you look.' }),
-    dateBox, tabs, peopleBox, form, status);
+    dateBox, tabs, peopleBox, greet, form, status);
   document.body.appendChild(panel);
 
-  let options = null, draft = emptyDraft(), me = loadMe(storage), step = 0, q = 0, problems = {}, saving = false, confirmDelete = false, tab = 'people';
+  let options = null, draft = emptyDraft(), me = loadMe(storage), step = 0, q = 0, problems = {}, saving = false, confirmDelete = false, tab = 'people', fresh = false; // fresh: nothing was filled in yet, so the welcome shows
   const say = (text, kind = '') => {
     status.textContent = text; status.dataset.kind = kind;
     if (kind) requestAnimationFrame(() => status.scrollIntoView({ block: 'nearest' })); // on a phone it is below what shows of the panel
@@ -127,7 +139,7 @@ export function initDating({ currentAvatarId = () => null, rooms = null, say: sp
     }
     const nav = document.getElementById('nav-dating');
     if (nav) { nav.dataset.news = me && news ? String(news) : ''; nav.title = me && news ? `${news} new in Connected` : ''; }
-    form.hidden = !!me && tab !== 'profile'; peopleBox.hidden = !form.hidden;
+    greet.hidden = !fresh || !!me || !options; form.hidden = !greet.hidden || (!!me && tab !== 'profile'); peopleBox.hidden = !me || !form.hidden;
   }
   function showTab(t) { tab = t; say(''); confirmDelete = false; draw(); people.show(); panel.scrollTop = 0; }
   for (const [id, label] of TABS) {
@@ -150,17 +162,21 @@ export function initDating({ currentAvatarId = () => null, rooms = null, say: sp
     } else say('');
     form.classList.remove('waiting');
     const kept = !me && keptDraft(session);
+    fresh = !me && !kept;
     if (kept) { ({ draft, step } = kept); q = Math.max(0, options.questions.findIndex((x) => !draft.answers[x.id]?.answer)); say('Welcome back. What you filled in is still here.'); }
     draw();
     people.show();
   }
+
+  begin.addEventListener('click', () => { fresh = false; say(''); goto(0); body.querySelector('input')?.focus({ preventScroll: true }); });
+  around.addEventListener('click', () => document.getElementById('nav-world')?.click());
 
   /** Nothing can be shown yet: says why, and the way on. */
   function away(why) { say(why, 'error'); const again = el('button', { type: 'button', className: 'primary', textContent: 'Try again' }); again.addEventListener('click', start); body.replaceChildren(again); }
   const keep = () => { if (options && !me) keepDraft(session, draft, step); };
   for (const type of ['input', 'change', 'click']) form.addEventListener(type, () => setTimeout(keep));
 
-  function goto(i) { step = Math.max(0, Math.min(STEPS.length - 1, i)); confirmDelete = false; draw(); body.scrollIntoView?.({ block: 'nearest' }); }
+  function goto(i) { step = Math.max(0, Math.min(STEPS.length - 1, i)); confirmDelete = false; draw(); panel.scrollTop = 0; }
 
   function draw() {
     if (!options) return;
@@ -177,8 +193,9 @@ export function initDating({ currentAvatarId = () => null, rooms = null, say: sp
     }));
     const id = STEPS[step].id;
     body.replaceChildren(el('h3', { textContent: STEPS[step].title }), ...DRAW[id](), ...errorsFor(id));
+    about.textContent = `Step ${step + 1} of ${STEPS.length}`;
     back.disabled = step === 0;
-    next.hidden = step === STEPS.length - 1;
+    next.hidden = step === STEPS.length - 1; next.textContent = next.hidden ? 'Next' : `Next: ${STEPS[step + 1].title}`;
   }
 
   const errorsFor = (id) => {
@@ -384,7 +401,7 @@ export function initDating({ currentAvatarId = () => null, rooms = null, say: sp
     if (!confirmDelete) { confirmDelete = true; draw(); return; }
     const r = await deleteProfile(me.id, me.key);
     if (r.ok || r.status === 404) {
-      forgetMe(storage); me = null; people.clear(); tab = 'people'; draft = emptyDraft(); dropDraft(session); step = 0; q = 0; problems = {}; confirmDelete = false;
+      forgetMe(storage); me = null; people.clear(); tab = 'people'; draft = emptyDraft(); dropDraft(session); step = 0; q = 0; problems = {}; confirmDelete = false; fresh = true;
       say(`Your profile is deleted from ${storedOn()}.`, 'good');
     } else say(r.body?.error?.message ?? 'The profile could not be deleted.', 'error');
     draw();

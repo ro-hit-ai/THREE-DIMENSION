@@ -51,12 +51,14 @@ test('her own ponytail is found: 200 vertices behind her head, nothing of her fa
 });
 
 test('long hair, long wavy hair and a bob: her own tail goes under them and comes back', async () => {
-  assert.deepEqual(FEMALE_HAIR_STYLES, ['ponytail', 'long', 'longwavy', 'bob']);
+  assert.deepEqual(FEMALE_HAIR_STYLES, ['ponytail', 'long', 'longwavy', 'bob', 'curly', 'afro']);
   const r = buildFemaleRig({ model: await load() }), { head, hair } = r.parts, all = head.geometry.index.count, loose = hair.geometry.index.count;
   r.applySpec({ ...DEFAULT_SPEC, hair_style: 'long' });
   assert.equal(r.hairStyle, 'long');
   assert.equal(all - head.geometry.index.count, 320 * 3);
-  assert.ok(hair.geometry.index.count < loose && hair.geometry.index.count > 0, 'the lashes stay');
+  assert.ok(hair.geometry.index.count <= loose && hair.geometry.index.count > 0, 'the lashes stay');
+  const strands = r.root.getObjectByName('hair-own-tail');
+  assert.ok(!strands?.visible, 'the hairs of her own tail (tail.js) go with it');
   const long = r.root.getObjectByName('hair-long-long');
   assert.ok(long?.isSkinnedMesh && long.visible);
   // drawn on her: from the top of her head down past her shoulders, never in front of her face
@@ -67,6 +69,7 @@ test('long hair, long wavy hair and a bob: her own tail goes under them and come
   for (const style of ['longwavy', 'bob', 'short']) { r.applySpec({ ...DEFAULT_SPEC, hair_style: style }); assert.equal(r.hairStyle, style === 'short' ? 'ponytail' : style); }
   assert.equal(head.geometry.index.count, all); assert.equal(hair.geometry.index.count, loose);
   assert.ok(!long.visible);
+  assert.ok(r.root.getObjectByName('hair-own-tail')?.visible, 'and come back with it');
 });
 
 test('long hair lies on her body: front and back measured in his measures (tools/measure-her-body.py)', () => {

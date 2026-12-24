@@ -5,7 +5,9 @@
 export const kindNow = () => document.querySelector('#spec-panel [id^="kind-"][aria-pressed="true"]')?.id.slice(5) ?? 'male';
 export const hairPicture = (style, kind = kindNow()) => (style === 'photo' ? null : `/ui/hair-${kind === 'female' || kind === 'styled' ? kind : 'male'}-${style}.webp`);
 /** A ready-made look, worn by the body shown now. */
-export const lookPicture = (name, kind = kindNow()) => `/ui/look-${kind === 'female' ? 'female' : 'male'}-${name.toLowerCase().replace(/[^a-z]+/g, '')}.webp`;
+export const outfitPicture = (name, kind = kindNow()) => `/ui/outfit-${kind === 'female' ? 'female' : 'male'}-${name.toLowerCase().replace(/[^a-z]+/g, '')}.webp`;
+/** The same face in one of the two looks (avatar/drawing.js). */
+export const lookPicture = (look, kind = kindNow()) => `/ui/look-${kind === 'female' ? 'female' : 'male'}-${look}.webp`;
 /** A garment on the body shown now. what: 'layer' (over the shirt) | 'bottom' */
 export const wearPicture = (what, value, kind = kindNow()) => `/ui/wear-${kind === 'female' ? 'female' : 'male'}-${what}-${value}.webp`;
 

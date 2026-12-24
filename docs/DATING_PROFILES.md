@@ -7,7 +7,7 @@ Connecting, messages and meeting in a live room are step 2: docs/DATING_MATCHES.
 
 ## Using it
 
-Press **Friends** in the menu. Six short steps, then **Create my profile** (afterwards they are under **My profile**):
+Press **Friends** in the menu. Whoever has no profile first sees what Friends is for, with **Create my profile** and **Look around the square first**; a form already begun opens where it was left. Six short steps, then **Create my profile** (afterwards they are under **My profile**):
 
 1. **About you:** the name others see, birth date (18 or older; others see only the age), gender, city, languages, and agreeing that the profile is
    stored on this computer.

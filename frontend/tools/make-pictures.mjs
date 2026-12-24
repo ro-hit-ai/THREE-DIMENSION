@@ -1,7 +1,8 @@
 // Makes the pictures of the characters, hair styles and beards in public/ui from the avatars themselves (src/ui/pictures.js shows them).
 // Run it again after the avatars or the studio light change:  node tools/make-pictures.mjs http://localhost:5173/ [chrome] [more flags for it]
 // On Linux without a screen Chrome may need --use-angle=gl-egl to have 3D graphics.
-// PICTURES=wear in front makes only the clothes, PICTURES=looks the ready-made looks, PICTURES=hair the characters, hair and beards; KIND=male or KIND=female only that body.
+// PICTURES=wear in front makes only the clothes, PICTURES=look only the realistic and the stylized look, PICTURES=outfits the ready-made looks of Dress up,
+// PICTURES=hair the characters, hair and beards; KIND=male or KIND=female: outfits on that body only.
 // It drives Google Chrome directly (no packages), with a fresh profile, so nothing of yours is in the pictures.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -58,7 +59,7 @@ async function clothes() {
   }
 }
 // the ready-made looks, head to knee; after the confetti and the cheer that come with pressing one
-async function looks() {
+async function outfits() {
   for (const kind of ['male', 'female'].filter((k) => (process.env.KIND ?? k) === k)) {
     await run(`document.getElementById('kind-${kind}').click()`);
     await ready();
@@ -67,11 +68,21 @@ async function looks() {
       await run("[...document.querySelectorAll('.dress-tab')].find((b) => b.title === 'Looks').click()");
       await run(`document.querySelectorAll('.dress-looks button')[${i}].click()`);
       await sleep(4200);
-      await shoot(`look-${kind}-${LOOKS[i].name.toLowerCase().replace(/[^a-z]+/g, '')}`, [165, 30, 270, 360], 150);
+      await shoot(`outfit-${kind}-${LOOKS[i].name.toLowerCase().replace(/[^a-z]+/g, '')}`, [165, 30, 270, 360], 150);
     }
   }
 }
-if (process.env.PICTURES === 'looks') { await looks(); await end(0); }
+if (process.env.PICTURES === 'outfits') { await outfits(); await end(0); }
+// the same face in both looks, for the choice in Character
+async function looks() {
+  for (const kind of ['male', 'female']) {
+    await run(`document.getElementById('kind-${kind}').click()`);
+    await ready();
+    await run("(() => { const b = document.getElementById('face-view'); if (b.getAttribute('aria-pressed') !== 'true') b.click(); })()");
+    for (const look of ['stylized', 'realistic']) { await run(`document.getElementById('drawing-${look}').click()`); await sleep(1200); await shoot(`look-${kind}-${look}`, [100, 90, 400, 260], 288); }
+  }
+}
+if (process.env.PICTURES === 'look') { await looks(); await end(0); }
 if (process.env.PICTURES === 'wear') { await clothes(); await end(0); }
 for (const kind of ['male', 'female', 'styled', 'mannequin']) {
   await run(`document.getElementById('kind-${kind}').click()`);
@@ -88,4 +99,5 @@ for (const kind of ['male', 'female', 'styled', 'mannequin']) {
 if (process.env.PICTURES === 'hair') await end(0);
 await clothes();
 await looks();
+await outfits();
 end(0);
