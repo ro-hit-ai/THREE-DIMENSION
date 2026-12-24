@@ -15,6 +15,7 @@ import { loadFaceModel } from './faceModel.js';
 import { morphWeights } from './faceMorphs.js';
 import { createFaceBones, expressionOffsets, squintLid } from './faceBones.js';
 import { FACE_MODEL_URL, SKIN_GLSL, THINK, mouthSpeech, mouthWidth, strandMaterial } from './maleRig.js';
+import { createFingers } from './fingers.js';
 import { BIPED, createRetarget, proxyJoints } from './retarget.js';
 import { DEFAULT_SPEC, FEMALE_HAIR, FEMALE_HAIR_STYLES, normalizeSpec } from './spec.js';
 import { bodyDress } from './cloth.js';
@@ -101,6 +102,7 @@ export function buildFemaleRig({ model, textures, faceModel = null, faceMap = nu
   const [head, body, hair] = ['head', 'body', 'hair'].map((n) => model.getObjectByName(n));
   const { joints, rest } = proxyJoints();
   const follow = createRetarget(model, BIPED);
+  const fingers = createFingers(model, THREE);
   if (follow.missing.length) throw new Error(`The body is missing bones: ${follow.missing.join(', ')}`);
   const look = createEyeTurner(model);
   const faceBones = createFaceBones(model, THREE); // moods move the face's own bones (faceBones.js), as on the man
@@ -262,7 +264,7 @@ export function buildFemaleRig({ model, textures, faceModel = null, faceMap = nu
   }
   applySpec(spec);
 
-  return { root, joints, rest, kind: 'female', poses: THINK, faceHeight: FACE_HEIGHT, applySpec, setExpression, wear, bones: follow.bones, parts: { head, body, hair }, colours: { tone, headHair, looseHair },
+  return { root, joints, rest, kind: 'female', poses: THINK, setFingers: fingers.set, faceHeight: FACE_HEIGHT, applySpec, setExpression, wear, bones: follow.bones, parts: { head, body, hair }, colours: { tone, headHair, looseHair },
     get hairStyle() { return style; }, outfit,
     setPhotoFace: face.setPhoto, setPhotoMatch: face.setMatch, setPhotoCast: face.setCast, faceShape: face.faceShape, get hasPhoto() { return !!face.photo; } };
 }

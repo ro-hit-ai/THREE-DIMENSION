@@ -14,6 +14,8 @@
 //   avatar.setSpeaking(on)                 // talking: small head movement (eased in/out)
 //   avatar.setMouth({open, widthFactor, shape})  // 0..1 mouth opening from the audio; the face follows (styled rigs)
 //   avatar.play(name, {strength, quiet})   // talking beats: 'beat_r' | 'beat_l' | 'beat_both'; quiet = never interrupt
+//   avatar.play('point_l' | 'point_r')     // the arm out to something beside it (its own left or right); acting.js has the other gestures that go with words
+//   avatar.feel('glad' | 'sorry', seconds) // the face of one sentence; a chosen mood stays as it is
 //   avatar.setMirror(state | null)         // mirror mode: copy a face from the webcam (state from mirror.js createMirror().update); null = own life
 //   avatar.setPhotoMatch(0..1)             // styled rigs: how far the photo's skin colour is moved to the body skin tone
 //   avatar.wear(look)                      // realistic body: clothes, hats, jewellery, dyed hair (wardrobe.js); avatar.canWear says whether it can
@@ -29,12 +31,15 @@
 import { buildRig, JOINT_NAMES } from './rig.js';
 import { mirrorJoints } from './mirror.js';
 import { GESTURES, GESTURE_NAMES, idle } from './gestures.js';
+import { ACT_GESTURES, FEELINGS } from './acting.js';
 import { easeInOutCubic, lerp } from './ease.js';
 import { buildStyledRig } from './styledRig.js';
 import { GAZE_LIMIT, createBlinker, createGaze, talkingHead } from './faceAnim.js';
 import { MOODS, MOOD_GESTURES, MOOD_NAMES, REACTION_NAMES, createMoodMixer, gestureFace } from './moods.js';
 
-const ALL_GESTURES = { ...GESTURES, ...MOOD_GESTURES };
+const ALL_GESTURES = { ...GESTURES, ...MOOD_GESTURES, ...ACT_GESTURES };
+const STRAIGHT = [0, 0, 0, 0, 0];
+const FEEL_FADE = 0.4; // seconds a feeling takes to come and to go
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 /** Convenience: an avatar with the stylised rig built from a spec. */
@@ -63,12 +68,15 @@ export function createAvatar(rig = buildRig()) {
   }
 
   const talk = { target: 0, k: 0, mouth: { open: 0, widthFactor: 1, shape: 0 } };
+  let feeling = null; // { face, t, seconds }: see feel()
   const blinker = createBlinker(), gaze = createGaze(), moods = createMoodMixer();
 
   function play(name, opts = {}) {
     const gesture = ALL_GESTURES[name];
     if (!gesture) return Promise.reject(new Error(`Unknown gesture "${name}"`));
     const quiet = !!opts.quiet;
+    // a talking beat does not cut off a gesture that goes with the words either
+    if (quiet && !gesture.act && layers.some((l) => l.gesture.act && l.state !== 'out')) return Promise.resolve();
     // a quiet gesture (a talking beat) never cuts off a gesture the user asked for; it is simply skipped
     if (quiet && layers.some((l) => !l.quiet && l.state !== 'out')) return Promise.resolve();
     for (const l of layers) {
@@ -104,11 +112,19 @@ export function createAvatar(rig = buildRig()) {
     const rot = {};
     for (const n of JOINT_NAMES) rot[n] = base.rot[n] ? [...base.rot[n]] : [0, 0, 0];
     let rootY = 0;
+    const fingers = { l: [...STRAIGHT], r: [...STRAIGHT] };
 
     // the mood: a posture added to the idle one, and its face (below)
     const mood = moods.update(dt, time, ctx);
     for (const n in mood.rot) if (rot[n]) for (let i = 0; i < 3; i++) rot[n][i] += mood.rot[n][i];
     const face = { ...mood.face };
+
+    if (feeling) {
+      feeling.t += dt;
+      const w = moods.mood ? 0 : easeInOutCubic(clamp(Math.min(feeling.t, feeling.seconds + FEEL_FADE - feeling.t) / FEEL_FADE, 0, 1));
+      for (const c in feeling.face) face[c] = lerp(face[c] ?? 0, feeling.face[c], w);
+      if (feeling.t >= feeling.seconds + FEEL_FADE) feeling = null;
+    }
 
     // talking: head movement, eased in and out
     talk.k += (talk.target - talk.k) * (1 - Math.exp(-dt / 0.25));
@@ -133,6 +149,7 @@ export function createAvatar(rig = buildRig()) {
         cur[1] = lerp(cur[1], target[1], w);
         cur[2] = lerp(cur[2], target[2], w);
       }
+      for (const s of ['l', 'r']) for (let i = 0; i < 5; i++) fingers[s][i] = lerp(fingers[s][i], pose.fingers?.[s]?.[i] ?? 0, w);
       if (pose.rootY !== undefined) rootY = lerp(rootY, pose.rootY, w);
       const gf = gestureFace(layer.gesture, layer.t); // a gesture with a face of its own (a laugh, a wave) takes over from the mood while it plays
       if (gf) {
@@ -159,6 +176,7 @@ export function createAvatar(rig = buildRig()) {
       const v = rot[n];
       joints[n].rotation.set(r[0] + v[0], r[1] + v[1], r[2] + v[2]);
     }
+    rig.setFingers?.(fingers);
     root.position.y = rootY;
     const turned = (i) => ['spine', 'neck', 'head'].reduce((sum, n) => sum + rot[n][i], 0);
     const look = gaze.update(dt, [turned(1), turned(0)], ctx.reduced).map((v, i) => clamp(v + mood.gaze[i], -GAZE_LIMIT[i], GAZE_LIMIT[i]));
@@ -185,6 +203,8 @@ export function createAvatar(rig = buildRig()) {
       return gesture && name && name !== before ? play(MOODS[name].gesture) : Promise.resolve();
     },
     get mood() { return moods.mood; },
+    /** A short feeling in the face (acting.js FEELINGS) for so many seconds; null ends it. It gives way to a mood. */
+    feel(name, seconds = 2) { if (name) feeling = { face: FEELINGS[name], t: 0, seconds }; else if (feeling) feeling.seconds = Math.min(feeling.seconds, feeling.t); },
     play,
     update,
     setReducedMotion(v) { ctx.reduced = !!v; },
@@ -207,6 +227,8 @@ export function createAvatar(rig = buildRig()) {
     /** Mirror mode (mirror.js): the head, eyes, lids and mouth follow the webcam's face; null gives the avatar its own life back. */
     setMirror(state) { mirror = state ?? null; if (!mirror) mk = 0; },
     setMouth(m) { talk.mouth = { open: m.open ?? 0, widthFactor: m.widthFactor ?? 1, shape: m.shape ?? 0, exact: !!m.exact }; },
+    /** Ends the gesture that is playing, softly. */
+    stop() { for (const l of layers) if (!l.quiet && l.state !== 'out') { l.state = 'out'; l.outRate = 1 / INTERRUPT_FADE; l.interrupted = true; } },
     /** The gesture playing now, or null; talking beats do not count. */
     get gesture() { return layers.find((l) => !l.quiet && l.state !== 'out')?.name ?? null; },
     get isPlaying() { return layers.some((l) => !l.quiet); },

@@ -65,8 +65,8 @@ function stand({ busy = false } = {}) {
 test('it glides to the face while the avatar talks, holds over a pause, and comes back to where it was', () => {
   const s = stand(), from = s.camera.position.clone();
   s.run(1, null); assert.ok(s.camera.position.equals(from), 'nothing to show: not moved at all');
-  s.run(4, 'talk'); assert.ok(s.far() < 1.6 && s.controls.target.y > 1.5);
-  s.run(1, null); assert.ok(s.far() < 1.6, 'a pause between two sentences');
+  s.run(4, 'talk'); assert.ok(s.far() < 2.1 && s.controls.target.y > 1.35, 'head to waist: the hands talk too');
+  s.run(1, null); assert.ok(s.far() < 2.1, 'a pause between two sentences');
   s.run(6, null); assert.ok(s.camera.position.distanceTo(from) < 0.03, `${s.camera.position.toArray()}`);
   assert.equal(s.film.scene, null);
 });
@@ -86,7 +86,7 @@ test('it leaves the view alone when switched off, when something else owns it, a
   s.run(2, 'talk'); assert.deepEqual(s.camera.position.toArray(), from);
   s.own.busy = false; s.stage.gliding = true; s.run(2, 'talk'); assert.deepEqual(s.camera.position.toArray(), from);
   s.stage.gliding = false; s.film.setOn(false); s.run(2, 'talk'); assert.deepEqual(s.camera.position.toArray(), from);
-  s.film.setOn(true); s.run(2, 'talk'); assert.ok(s.far() < 2);
+  s.film.setOn(true); s.run(2, 'talk'); assert.ok(s.far() < 2.3);
 });
 
 test('it goes round the avatar the short way and never through it', () => {

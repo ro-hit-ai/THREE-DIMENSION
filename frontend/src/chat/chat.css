@@ -27,3 +27,4 @@
   #chat-panel .hint { font-size: 11px; line-height: 1.3; }
 }
 @media (max-height: 520px) { .chat-row { gap: 3px; } .chat-row button { padding-inline: 6px; } }
+#chat-log li.user small { display: block; margin-top: 2px; font-size: 11px; opacity: 0.85; } /* what the page did about it (wishes.js) */

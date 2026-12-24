@@ -52,3 +52,34 @@ body:has(#living-fan.rows.low:not([hidden])) #view-tools { visibility: hidden; }
 #living-reveal { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100% - 24px); padding: 6px 6px 6px 18px; border-radius: 99px; background: rgba(20, 22, 29, 0.92); border: 1px solid rgba(255, 255, 255, 0.14); font-weight: 600; pointer-events: auto; animation: living-in 0.35s var(--ease); }
 #living-reveal button { min-height: 34px; padding: 0 14px; border-radius: 99px; }
 #living:has(#living-reveal:not([hidden])) #living-hint { display: none; }
+
+/* tell it what to change: one line, what was done above it (ask.js) */
+#living-ask { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); width: min(520px, calc(100% - 24px)); margin: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
+#living-ask > * { pointer-events: auto; }
+.ask-line { width: 100%; display: flex; align-items: center; gap: 2px; padding: 5px; border-radius: 99px; background: rgba(20, 22, 29, 0.92); border: 1px solid rgba(255, 255, 255, 0.16); transition: border-color 0.16s; }
+.ask-line:focus-within { border-color: var(--accent-hover); }
+.ask-line input { flex: 1; min-width: 0; height: 40px; padding: 0 10px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 15px; outline: none; }
+.ask-line input::placeholder { color: var(--muted); opacity: 1; }
+.ask-line button { flex: none; display: grid; place-items: center; width: 40px; height: 40px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink); }
+.ask-line button:hover:not(:disabled) { background: var(--softer); }
+.ask-line button:disabled { opacity: 0.32; }
+.ask-line button:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: -2px; }
+.ask-line svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.ask-line .ask-mic[aria-pressed='true'] { background: var(--rec); color: #fff; }
+.ask-out { display: flex; align-items: center; gap: 10px; max-width: 100%; padding: 8px 16px; border-radius: 18px; background: rgba(20, 22, 29, 0.92); border: 1px solid rgba(255, 255, 255, 0.14); font-weight: 600; text-align: center; animation: living-in 0.3s var(--ease); }
+.ask-out p { margin: 0; }
+.ask-out[data-kind='no'], .ask-out[data-kind='some'], .ask-out[data-kind='note'], .ask-out[data-kind='wait'] { font-weight: 500; }
+.ask-out button { flex: none; min-height: 32px; padding: 0 12px; border-radius: 99px; }
+.ask-try { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; animation: living-in 0.3s var(--ease); }
+.ask-try button { min-height: 34px; padding: 0 13px; border-radius: 99px; font-size: 13px; background: rgba(20, 22, 29, 0.92); border: 1px solid rgba(255, 255, 255, 0.16); }
+.ask-try button:hover { border-color: var(--accent-ink); }
+#living:has(#living-ask:not([hidden])) #living-hint { bottom: 84px; }
+@media (max-width: 560px), (max-width: 760px) and (orientation: portrait) { body[data-panel] #living #living-hint { bottom: 22px; } }
+#living:has(.ask-out:not([hidden]), .ask-try:not([hidden])) #living-hint { visibility: hidden; }
+@media (pointer: coarse) { .ask-line input { font-size: 16px; } }
+@media (max-width: 560px), (max-width: 760px) and (orientation: portrait) {
+  .ask-try { flex-wrap: nowrap; justify-content: flex-start; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .ask-try button { flex: none; }
+  body[data-panel] #living-ask { display: none; } /* half a stage is left: it would lie on the legs */
+  body:has(#welcome:not([hidden])) #living-ask { visibility: hidden; }
+}

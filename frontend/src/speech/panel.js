@@ -1,5 +1,6 @@
 // The speech panel: text box, voice picker, Speak and Stop. Plays the audio and, every frame, feeds the avatar the mouth
 // opening and the talking beats read from the audio clock (see sync.js).
+import { createActor } from './act.js';
 import { createSpeech, deleteSpeech, getVoices } from '../api.js';
 import { audioElementClock, estimateOutputDelay, createLipSync, pickBeatGesture } from './sync.js';
 
@@ -65,6 +66,7 @@ export function initSpeechPanel(root, { getAvatar, getAvatarId }) {
     const a = getAvatar();
     a.setSpeaking?.(false);
     a.setMouth?.({ open: 0 });
+    a.feel?.(null);
     deleteSpeech(c.id); // the audio file is only needed while it plays
     stop.disabled = true;
   }
@@ -108,7 +110,7 @@ export function initSpeechPanel(root, { getAvatar, getAvatarId }) {
     if (!hasSaved()) { const m = estimateOutputDelay(); if (m !== null) { delayMs = Math.round(m * 1000 / 10) * 10; showDelay(); } }
     const audio = new Audio(made.audio_url);
     audio.preload = 'auto';
-    const c = { id: made.id, audio, sync: createLipSync(made, audioElementClock(audio, () => delayMs / 1000)) };
+    const c = { id: made.id, audio, actor: createActor(made.said, made), length: made.duration, clock: () => audio.currentTime, sync: createLipSync(made, audioElementClock(audio, () => delayMs / 1000)) };
     const ended = new Promise((resolve) => { c.done = resolve; });
     current = c;
     beatCount = 0;
@@ -144,17 +146,19 @@ export function initSpeechPanel(root, { getAvatar, getAvatarId }) {
       const f = current.sync.update(dt);
       avatar.setMouth?.(f);
       avatar.setSpeaking?.(f.active);
+      current.actor.update(f, avatar); // a wave at "hello", fingers at "three things" (act.js); the beats fill the rest
       for (const b of f.beats) {
         const g = pickBeatGesture(b, beatCount++);
         avatar.play(g.name, { strength: g.strength, quiet: true });
       }
     },
     /** For a video made frame by frame: the avatar speaks silently along a clock that the caller moves. null when there is no speech to make. */
-    async prepare() {
-      const made = await make();
+    async prepare(words) { // words: these instead of the text box's
+      const made = await make(words);
       if (!made) return null;
       let at = -1;
-      const c = { id: made.id, audio: null, sync: createLipSync(made, { time: () => at, playing: () => at >= 0 && at < made.duration }) };
+      const c = { id: made.id, audio: null, actor: createActor(made.said, made), sync: createLipSync(made, { time: () => at, playing: () => at >= 0 && at < made.duration }) };
+      c.length = made.duration; c.clock = () => at;
       current = c; beatCount = 0;
       speak.disabled = true;
       say('');
@@ -163,6 +167,8 @@ export function initSpeechPanel(root, { getAvatar, getAvatarId }) {
     /** 'male' | 'female': the body on the stage. Picks a fitting voice when the chosen one is not. */
     setGender(g) { gender = g; matchVoice(); },
     get speaking() { return !!current; },
+    /** How much of the words has been said, 0..1; null when nothing is. */
+    get progress() { return current ? Math.max(0, Math.min(1, current.clock() / (current.length || 1))) : null; },
     stop() { halt(); },
     /** Makes the voice for words that will be said soon (hand it to speakText), so they follow without a pause. drop(): they will not be said after all. */
     prepareText(words) {

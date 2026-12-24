@@ -6,7 +6,7 @@ import { PARTS } from './parts.js';
 
 /** at: height looked at, far: distance, up and round: angles in radians, all for a body of standard height. sway and push: the slow drift. */
 export const SHOTS = {
-  talk: { at: 1.58, far: 1.22, up: 0.03, round: 0.16, sway: 0.1, push: 0.06 },
+  talk: { at: 1.4, far: 1.9, up: 0.04, round: 0.14, sway: 0.09, push: 0.05 },
   listen: { at: 1.55, far: 1.45, up: 0.03, round: -0.12, sway: 0.05, push: 0.03 },
   dance: { at: 1.0, far: 3.9, up: 0.02, round: 0, sway: 0.42, push: 0.05 },
   hair: { at: 1.66, far: 1.3, up: 0.05, round: 0, sway: 0.03, push: 0 },
@@ -26,7 +26,7 @@ const SECTIONS = { looks: 'outfit', clothes: 'outfit', hair: 'hair', extras: 'fa
 export const DANCES = new Set(['dance', 'disco', 'robot']);
 
 /** Shots the person asked for by touching a part: they are followed even right after turning the view. */
-const PART_SHOTS = new Set([...PARTS, 'reveal', 'revealed']);
+const PART_SHOTS = new Set([...PARTS, 'outfit', 'reveal', 'revealed']);
 const AFTER = 1.4; // seconds a shot is held after its reason ended, so the camera does not swing back between two sentences
 const REST = 6; // seconds after the person moved the view before a new scene may move it again
 const SPEED = 2.6; // of the spring: about 1.5 s for a move

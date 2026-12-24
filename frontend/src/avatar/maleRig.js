@@ -23,6 +23,7 @@ import { colorGains, hexToRgb } from './faceCanvas.js';
 import { AVERAGE_OUTLINE, fitOutline, withFaceEdge, measureHardLight, measureSideLight, measureOutline, modelHalfWidth } from './faceOutline.js';
 import { morphWeights } from './faceMorphs.js';
 import { createFaceBones, expressionOffsets, squintLid } from './faceBones.js';
+import { createFingers } from './fingers.js';
 import { BIPED, createRetarget, proxyJoints } from './retarget.js';
 import { DEFAULT_SPEC, SHAPE_REACH, fullnessOf, normalizeSpec, shapeWeights } from './spec.js';
 import { LENGTH_REACH, addShapeMorphs } from './headShape.js';
@@ -724,6 +725,7 @@ export function buildMaleRig({ model, textures, faceModel = null }, { renderer =
   const head = part('head'), body = part('body'), hair = part('hair');
   const { joints, rest } = proxyJoints();
   const follow = createRetarget(model, BIPED);
+  const fingers = createFingers(model, THREE);
   if (follow.missing.length) throw new Error(`The body is missing bones: ${follow.missing.join(', ')}`);
   const faceBones = createFaceBones(model, THREE); // moods move the face's own bones (faceBones.js); measured here, in the rest pose
 
@@ -1134,7 +1136,7 @@ export function buildMaleRig({ model, textures, faceModel = null }, { renderer =
   applySpec(spec);
 
   return {
-    root, joints, rest, kind: 'male', poses: THINK, applySpec, setPhotoFace, setPhotoHair, setExpression, wear, faceShape: () => shapeState,
+    root, joints, rest, kind: 'male', poses: THINK, setFingers: fingers.set, applySpec, setPhotoFace, setPhotoHair, setExpression, wear, faceShape: () => shapeState,
     setPhotoMatch(v) { if (photo) { photo.match = v; repaint(); } },
     setPhotoCast(gains) { if (photo) { photo.cast = gains; repaint(); } },
     bones: follow.bones, parts: { head, body, hair }, get hasPhoto() { return !!photo; },
