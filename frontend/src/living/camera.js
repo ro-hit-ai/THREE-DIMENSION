@@ -26,7 +26,7 @@ const SECTIONS = { looks: 'outfit', clothes: 'outfit', hair: 'hair', extras: 'fa
 export const DANCES = new Set(['dance', 'disco', 'robot']);
 
 /** Shots the person asked for by touching a part: they are followed even right after turning the view. */
-const PART_SHOTS = new Set([...PARTS, 'reveal', 'revealed']);
+const PART_SHOTS = new Set([...PARTS, 'outfit', 'reveal', 'revealed']);
 const AFTER = 1.4; // seconds a shot is held after its reason ended, so the camera does not swing back between two sentences
 const REST = 6; // seconds after the person moved the view before a new scene may move it again
 const SPEED = 2.6; // of the spring: about 1.5 s for a move
