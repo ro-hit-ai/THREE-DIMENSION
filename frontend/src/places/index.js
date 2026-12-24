@@ -3,6 +3,8 @@
 import { beach } from './beach.js';
 import { cafe } from './cafe.js';
 import { concert } from './concert.js';
+import { disco } from './disco.js';
+import { festival } from './festival.js';
 import { rooftop } from './rooftop.js';
 
-export const REAL_PLACES = { beach, cafe: (o) => cafe(o), candle: (o) => cafe({ ...o, evening: true }), stage: concert, rooftop };
+export const REAL_PLACES = { beach, cafe: (o) => cafe(o), candle: (o) => cafe({ ...o, evening: true }), stage: concert, rooftop, disco, festival };
