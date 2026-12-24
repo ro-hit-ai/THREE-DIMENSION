@@ -30,6 +30,7 @@
 // factory (object3d + joints for JOINT_NAMES + rest). The gestures and animator stay as is.
 import { buildRig, JOINT_NAMES } from './rig.js';
 import { walkPose } from './walk.js';
+import { sitPose } from './sit.js';
 import { mirrorJoints } from './mirror.js';
 import { GESTURES, GESTURE_NAMES, idle } from './gestures.js';
 import { ACT_GESTURES, FEELINGS } from './acting.js';
@@ -70,6 +71,7 @@ export function createAvatar(rig = buildRig()) {
 
   const talk = { target: 0, k: 0, mouth: { open: 0, widthFactor: 1, shape: 0 } };
   const walk = { speed: 0, gone: 0, k: 0 }; // setWalk()
+  const sit = { on: false, height: 0.47, k: 0 }; // setSit()
   let still = false; // for a picture: the eyes stay open
   let feeling = null; // { face, t, seconds }: see feel()
   const blinker = createBlinker(), gaze = createGaze(), moods = createMoodMixer();
@@ -138,6 +140,12 @@ export function createAvatar(rig = buildRig()) {
       rootY = step.rootY * root.scale.y;
     } else if (walk.speed <= 0.05) walk.gone = 0;
 
+    // sitting: the arms rest under the gestures, so one can wave; the legs and the height come after them, so nothing lifts one off the seat
+    sit.k = clamp(sit.k + (sit.on ? dt : -dt) / 0.7, 0, 1);
+    const seated = sit.k > 0 ? sitPose(sit.height, root.scale.y, ctx.reduced ? 0 : time) : null, sw = easeInOutCubic(sit.k);
+    const rest_ = (pose) => { for (const n in pose) for (let i = 0; i < 3; i++) rot[n][i] = lerp(rot[n][i], pose[n][i], sw); };
+    if (seated) rest_(seated.arms);
+
     // talking: head movement, eased in and out
     talk.k += (talk.target - talk.k) * (1 - Math.exp(-dt / 0.25));
     const th = talkingHead(time, talk.k < 0.01 ? 0 : talk.k, talk.mouth.open, ctx.reduced);
@@ -174,6 +182,8 @@ export function createAvatar(rig = buildRig()) {
       if (layer.state === 'out' && layer.k <= 0) layer.resolve();
     }
     layers = layers.filter((l) => !(l.state === 'out' && l.k <= 0));
+
+    if (seated) { rest_(seated.legs); rootY = lerp(rootY, seated.rootY, sw); }
 
     // looking at someone: added after the gestures, so a talking beat does not turn the head back to the front
     lookAt.now = lookAt.now.map((v, i) => v + (lookAt.want[i] - v) * (1 - Math.exp(-dt / 0.3)));
@@ -221,6 +231,8 @@ export function createAvatar(rig = buildRig()) {
     update,
     /** Walks on the spot at so many metres a second; whoever moves the avatar over the ground says how fast (world/). 0: stands. */
     setWalk(speed) { walk.speed = Math.max(0, speed); },
+    /** Sits down on a seat so many metres high, or stands up again (null). Whoever moves the avatar puts it on the seat. */
+    setSit(height) { sit.on = Number.isFinite(height); if (sit.on) sit.height = height; },
     /** For a picture: no blink while on. */
     setStill(on) { still = !!on; },
     setReducedMotion(v) { ctx.reduced = !!v; },

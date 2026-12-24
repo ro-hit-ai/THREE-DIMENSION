@@ -7,6 +7,7 @@ import { createLobby, SIGNS, WHERE } from './lobby.js';
 import { createGroupList, createGroupRoom } from './groups.js';
 import { STICKERS, createTogether } from './together.js';
 import { playable, recordNote } from './voiceNote.js';
+import { SEAT } from './seats.js';
 import { createSignal } from '../rooms/signal.js';
 import { roomServerUrl } from '../rooms/protocol.js';
 import { buildBody, dropTag, lookToward, nameTag } from '../rooms/remote.js';
@@ -53,6 +54,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, gr
   const guide = el('ul', { className: 'world-guide' },
     can('🚶', 'Walk:', matchMedia('(pointer: coarse)').matches ? 'touch the ground.' : 'click the ground, or use the arrow keys.'),
     can('🤝', 'Meet:', 'walk up to someone. You are both asked if you want to go somewhere together.'),
+    can('🛋️', 'Sit down:', 'click a couch or a bench, alone or next to someone.'),
     can('👋', 'Say hello:', 'press a sign below and your avatar does it.'),
     can('👥', 'Talk in a group:', 'press Group hangouts and join one, or start your own.'));
   const nameRow = el('label', { className: 'world-name' }, el('span', { textContent: 'Your name, for the others here' }), nameIn);
@@ -60,6 +62,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, gr
     el('label', { className: 'world-check' }, openIn, el('span', { textContent: 'Don’t approach me' })), list, keptBox, join);
   side.setAttribute('aria-label', 'Avatar world');
   const signs = el('div', { className: 'world-signs', role: 'group' }, ...Object.entries(SIGNS).map(([k, sign]) => { const b = button('', () => lobby.sign(k)); b.append(el('span', { textContent: sign, ariaHidden: 'true' }), k[0].toUpperCase() + k.slice(1)); return b; })); signs.setAttribute('aria-label', 'Signs');
+  const sitBtn = button('', () => { const me = lobby.state.me; if (!me) return; if (me.seat !== null) lobby.stand(); else { const n = lobby.seatBy(me.x, me.z, 3); if (n !== null) lobby.sit(n); } }, 'world-sit'), sitWord = document.createTextNode('Sit'); sitBtn.append(el('span', { textContent: '🛋️', ariaHidden: 'true' }), sitWord); sitBtn.hidden = true; signs.append(sitBtn);
   const hint = el('p', { className: 'world-hint', textContent: matchMedia('(pointer: coarse)').matches ? 'Touch the ground to walk. Walk up to someone to meet them.' : 'Click the ground to walk. Walk up to someone to meet them.' });
   const card = el('div', { className: 'world-card', role: 'dialog', hidden: true });
   const trip = el('div', { className: 'world-trip', hidden: true });
@@ -145,7 +148,9 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, gr
     const d = down; down = null;
     if (!d || !lobby.state.me || Math.hypot(e.clientX - d[0], e.clientY - d[1]) > 7 || performance.now() - d[2] > 500) return; // that was turning the camera
     const r = canvas.getBoundingClientRect(), ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), stage.camera);
-    const at = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
+    const me = lobby.state.me, on = (y) => ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -y), new THREE.Vector3()), top = on(SEAT), seat = top && lobby.seatBy(top.x + me.x, top.z + me.z, 0.55);
+    if (Number.isInteger(seat)) { lobby.sit(seat); return; }
+    const at = on(0);
     if (at) lobby.go(at.x + lobby.state.me.x, at.z + lobby.state.me.z);
   });
   function push() {
@@ -173,7 +178,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, gr
     unfold(false); looked = false; openIn.checked = !lobby.state.open; place('plaza'); opener.setAttribute('aria-pressed', 'true'); lobby.enter();
     return null;
   }
-  function still() { const a = getAvatar(); a.setWalk?.(0); a.setLookAt?.(null); a.object3d.rotation.y = 0; held.clear(); floats.forEach((f) => dropTag(f.t)); floats = []; sync(); }
+  function still() { const a = getAvatar(); a.setWalk?.(0); a.setSit?.(null); a.setLookAt?.(null); a.object3d.rotation.y = 0; held.clear(); floats.forEach((f) => dropTag(f.t)); floats = []; sync(); }
   function close() { allow?.(); allow = null; root.querySelector('.world-report')?.remove(); root.hidden = true; document.body.classList.remove('in-world'); opener.setAttribute('aria-pressed', 'false'); place(null); stage.resetView(); }
   function leave() { lobby.leave(); still(); card.hidden = true; cardKey = ''; close(); }
   function goTogether(go) {
@@ -280,11 +285,12 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, gr
       const me = lobby.state.me, mine = getAvatar(), g = ground();
       if (!me || !g) return;
       if (!looked && !stage.gliding) { looked = true; look(); } // behind us, toward the fountain
-      g.position.set(-me.x, 0, -me.z); mine.object3d.rotation.y = me.yaw; mine.setWalk?.(me.speed);
+      g.position.set(-me.x, 0, -me.z); mine.object3d.rotation.y = me.yaw; mine.setWalk?.(me.speed); mine.setSit?.(me.seat === null ? null : SEAT);
+      sitWord.data = me.seat === null ? 'Sit' : 'Stand'; sitBtn.hidden = me.seat === null && lobby.seatBy(me.x, me.z, 3) === null;
       const head = (a) => [a.object3d.position.x, EYES * a.viewScale, a.object3d.position.z];
       const met = lobby.state.ask && bodies.get(lobby.state.ask.id)?.avatar;
       mine.setLookAt?.(met ? lookToward(head(mine), me.yaw, head(met)) : null);
-      for (const p of lobby.people) { const a = bodies.get(p.id)?.avatar; if (!a) continue; a.object3d.position.x = p.x - me.x; a.object3d.position.z = p.z - me.z; a.object3d.rotation.y = p.yaw; a.setWalk?.(p.speed); a.setLookAt?.(a === met ? lookToward(head(a), p.yaw, head(mine)) : null); a.update(dt); }
+      for (const p of lobby.people) { const a = bodies.get(p.id)?.avatar; if (!a) continue; a.object3d.position.x = p.x - me.x; a.object3d.position.z = p.z - me.z; a.object3d.rotation.y = p.yaw; a.setWalk?.(p.speed); a.setSit?.(p.seat === null ? null : SEAT); a.setLookAt?.(a === met ? lookToward(head(a), p.yaw, head(mine)) : null); a.update(dt); }
     },
   };
 }

@@ -22,6 +22,9 @@ notice nothing; if one of the two runs the hangout, the other one leaves it. A h
 
 The signs at the bottom (wave, smile, heart, laugh, dance) are seen by everyone on the square.
 
+**Sitting.** Click a couch or a bench, or press **Sit** near one: four of each stand round the square, two places on each. Your avatar walks there, turns round and sits; waving and talking go
+on. **Stand**, or walking, gets it up. Someone sitting beside you counts as near, so you may both be asked as usual.
+
 **Keeping people away.** *Don't approach me*: you are never asked. *Mute*: their signs no longer reach you. *Block*: neither of you sees the other, also next time; they
 are not told. Between two with a profile a block counts in both, whichever place it was made in. *Report*: from the list on the square, on a walk (for an hour after it
 began) and on a hangout; read with `scripts/dating_reports.py` (docs/DATING_SAFETY.md). Your photo face is not shown on a walk, and nobody can record in the world.
@@ -40,6 +43,8 @@ began) and on a hangout; read with `scripts/dating_reports.py` (docs/DATING_SAFE
 - `frontend/src/world/groups.js` is the list and the panel. At most six avatars stand on the stage (four on a phone held upright), so an ordinary laptop keeps up: whoever talks comes up
   for the one who has been quiet longest (`rooms/group.js` pickFront). Everyone is heard and read.
 - `frontend/src/world/together.js` has the stickers, voice messages and the selfie. They go over the line for two that hangouts use; nothing is stored anywhere.
+- `frontend/src/world/seats.js` has the seats and `lobby.py` the same table: the server says who sits where, so nobody takes a taken seat. A seat of someone who blocked you is not said to be
+  taken, for that would give them away. `frontend/src/avatar/sit.js` is the pose.
 - `frontend/src/avatar/walk.js` is the walk: the pose follows from the distance gone, so the feet do not slide.
 - Blocks are kept in the browser that blocked, as a tag of the other browser. Someone who clears their browser's data, or uses another browser, comes back as someone new.
 

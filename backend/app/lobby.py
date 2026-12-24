@@ -7,10 +7,11 @@ Nothing is stored here. Where people stand and what they pick is forgotten when 
 More than two can meet in a group hangout about an interest: groups.py. Two with a Dating profile go on a date: when they go, they become a match (lobby_dating.py). If one has none it is only a walk, and neither is told why.
 
   browser -> server  lobby-enter {key, name, avatar, open, blocked: [tag], profile: {id, key} | null} | lobby-leave | lobby-move {x, z, yaw} | lobby-sign {sign}
+                     lobby-sit {seat: its number | null: stands up}
                      lobby-open {open} | lobby-mute {id, on} | lobby-block {id} | lobby-unblock {tag, id}
                      lobby-answer {yes} | lobby-pick {place} | lobby-agree {yes}
                      lobby-report {key, id | room | room and who, reason, note, lines}: someone on the square, whom one went for a walk with, or someone of a group
-  server -> browser  lobby {you, people, dating, signs} | lobby-in {person} | lobby-out {id} | lobby-at {id, x, z, yaw} | lobby-sign {id, sign}
+  server -> browser  lobby {you, people, dating, signs} | lobby-in {person} | lobby-out {id} | lobby-at {id, x, z, yaw} | lobby-sign {id, sign} | lobby-sit {id, seat | null, taken}
                      lobby-near {id, date} | lobby-waiting | lobby-pick {again, places} | lobby-differ {yours, theirs} | lobby-go {room, place, with, tag, date: their profile id | null}
                      lobby-over {why} | lobby-blocked {tag, name, id} | lobby-reported {ok}
 """
@@ -36,9 +37,20 @@ PLACES = ("beach", "mountains", "candle")
 WALKS = ("beach", "mountains")  # the candlelit table is for a date
 REPORTS_A_DAY, TRIP_KEPT, DAY = 10, 3600.0, 86400.0  # a walk can be reported for an hour after it began
 SIGNS = ("wave", "smile", "heart", "laugh", "dance")
+SIT = 1.6  # metres one can be from a seat to sit down on it
 KEY = re.compile(r"^[\w-]{16,64}$")
 TAG = re.compile(r"^[0-9a-f]{32}$")
 UNSEEN = re.compile(r"[\x00-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2066-\u2069]")
+
+
+def _seat(n: int) -> tuple[float, float, float]:
+    """Place n on the square, x, z and yaw: eight benches and couches round the edge, two places on each (frontend/src/world/seats.js has the same)."""
+    a = (n // 2) / 8 * math.tau
+    turn, side = a + math.pi, 0.37 if n % 2 else -0.37
+    return round(8.6 * math.sin(a) + side * math.cos(turn), 2), round(8.6 * math.cos(a) - side * math.sin(turn), 2), round(math.remainder(turn, math.tau), 3)
+
+
+SEATS = [_seat(n) for n in range(16)]
 
 
 def tag_of(key: str) -> str:
@@ -64,9 +76,10 @@ class Person:
     muted: set[str] = field(default_factory=set)  # ids
     profile: str | None = None  # their Dating profile; the others are not told
     parted: set[str] = field(default_factory=set)  # profiles: blocked in Dating, by either
+    seat: int | None = None
 
     def shown(self) -> dict:
-        return {"id": self.id, "name": self.name, "avatar": self.avatar, "open": self.open, "x": self.x, "z": self.z, "yaw": self.yaw}
+        return {"id": self.id, "name": self.name, "avatar": self.avatar, "open": self.open, "x": self.x, "z": self.z, "yaw": self.yaw, "seat": self.seat}
 
 
 @dataclass
@@ -153,7 +166,7 @@ class Lobby:
     # ---- walking ----
     def move(self, me: Person, msg: dict) -> Out:
         x, z, yaw = number(msg.get("x")), number(msg.get("z")), number(msg.get("yaw"))
-        if x is None or z is None or yaw is None:
+        if x is None or z is None or yaw is None or me.seat is not None:  # one stands up first
             return []
         dx, dz = x - me.x, z - me.z
         far = math.hypot(dx, dz)
@@ -166,6 +179,23 @@ class Lobby:
         me.x, me.z, me.yaw = round(x, 2), round(z, 2), round(math.remainder(yaw, math.tau), 3)
         out: Out = [(p.id, {"type": "lobby-at", "id": me.id, "x": me.x, "z": me.z, "yaw": me.yaw}) for p in self._seers(me)]
         return out + self._look_round(me)
+
+    def sit(self, me: Person, msg: dict) -> Out:
+        """Sits down on a free seat within reach, or stands up. Someone blocked is not seen, so their seat is not said to be taken either."""
+        n = msg.get("seat")
+        if n is None:
+            if me.seat is None:
+                return []
+            me.seat = None
+            return [(p.id, {"type": "lobby-sit", "id": me.id, "seat": None}) for p in self._seers(me)]
+        if isinstance(n, bool) or not isinstance(n, int) or not 0 <= n < len(SEATS):
+            return []
+        x, z, yaw = SEATS[n]
+        taken = any(p.seat == n for p in self._seers(me))
+        if taken or math.hypot(me.x - x, me.z - z) > SIT:
+            return [(me.id, {"type": "lobby-sit", "id": me.id, "seat": me.seat, "taken": taken})]
+        me.seat, me.x, me.z, me.yaw = n, x, z, yaw
+        return [(p.id, {"type": "lobby-sit", "id": me.id, "seat": n}) for p in [me, *self._seers(me)]] + self._look_round(me)
 
     def _look_round(self, me: Person) -> Out:
         """Whether someone is now near enough to be asked, or too far to go on being asked."""
@@ -333,7 +363,7 @@ class Lobby:
         if kind == "lobby-leave":
             return self.leave(cid)
         me = self.people.get(cid)
-        act = {"lobby-move": self.move, "lobby-sign": self.sign, "lobby-open": self.set_open, "lobby-mute": self.mute, "lobby-block": self.block,
+        act = {"lobby-move": self.move, "lobby-sit": self.sit, "lobby-sign": self.sign, "lobby-open": self.set_open, "lobby-mute": self.mute, "lobby-block": self.block,
                "lobby-unblock": self.unblock, "lobby-answer": self.answer, "lobby-pick": self.pick, "lobby-agree": self.agree,
                **({"lobby-start": self.groups.start, "lobby-join": self.groups.ask} if self.groups else {})}.get(kind)
         if not me or not act:
