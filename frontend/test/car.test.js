@@ -8,7 +8,7 @@ const parts = (g) => { const all = []; g.traverse((o) => { if (o.geometry) all.p
 const named = (car, name) => parts(car.group).filter((o) => o.name === name);
 /** Every corner of the parts, where it stands in the car. */
 function corners(car, names) { car.group.updateMatrixWorld(true); const out = []; for (const n of names) for (const o of named(car, n)) for (let i = 0, a = o.geometry.attributes.position; i < a.count; i++) out.push(new THREE.Vector3().fromBufferAttribute(a, i).applyMatrix4(o.matrixWorld)); return out; }
-const SOLID = ['paint', 'things', 'rear wheels', 'front wheel', 'steering wheel', 'glass'];
+const SOLID = ['paint', 'things', 'rear wheels', 'front wheel', 'steering wheel', 'glass', 'windscreen'];
 
 test('it stands on the ground, in the middle, and is as large as it says', () => {
   const car = createCar(), box = new THREE.Box3().setFromPoints(corners(car, SOLID)), size = box.getSize(new THREE.Vector3());
@@ -40,7 +40,7 @@ test('the wheels roll as far as the car goes, forwards and back, also while they
 
 test('light enough for an ordinary laptop, painted as asked, and gone completely afterwards', () => {
   const car = createCar({ colour: '#2f6fd0' }), all = parts(car.group), triangles = all.reduce((n, o) => n + o.geometry.index.count / 3, 0);
-  assert.ok(triangles < 40000, `${triangles} triangles`); assert.ok(all.length <= 8, `${all.length} meshes`); car.group.traverse((o) => assert.ok(!o.isLight));
+  assert.ok(triangles < 40000, `${triangles} triangles`); assert.ok(all.length <= 9, `${all.length} meshes`); car.group.traverse((o) => assert.ok(!o.isLight));
   const c = named(car, 'paint')[0].geometry.attributes.color; assert.ok(c.getZ(5) > c.getX(5), 'blue');
   const things = new Set(all.flatMap((o) => [o.geometry, o.material, o.material.map].filter(Boolean))), gone = new Set(); for (const x of things) x.addEventListener('dispose', () => gone.add(x));
   const scene = new THREE.Scene(); scene.add(car.group); car.dispose(); assert.equal(gone.size, things.size); assert.equal(scene.children.length, 0);
@@ -50,4 +50,9 @@ test('its skin faces outwards: the bonnet up, the sides away', () => {
   const g = named(createCar(), 'paint')[0].geometry, p = g.attributes.position, n = g.attributes.normal, s = g.attributes.gloss; let up = 0, out = 0;
   for (let i = 0; i < p.count; i++) { if (Math.abs(s.getX(i) - 0.4) > 0.01 || Math.abs(n.getZ(i)) > 0.99) continue; if (Math.abs(p.getX(i)) < 0.3 && p.getZ(i) > 0.7 && p.getZ(i) < 1.5 && p.getY(i) > 0.78) { up++; assert.ok(n.getY(i) > 0.5); } if (Math.abs(p.getX(i)) > 0.83) { out++; assert.ok(n.getX(i) * p.getX(i) > 0); } }
   assert.ok(up > 20 && out > 20);
+});
+
+test('for a photo the windscreen goes, frame and all, and comes back', () => {
+  const car = createCar(), all = [...named(car, 'windscreen'), ...named(car, 'glass')]; assert.equal(all.length, 2);
+  car.windscreen(false); assert.ok(all.every((o) => !o.visible)); car.windscreen(true); assert.ok(all.every((o) => o.visible));
 });

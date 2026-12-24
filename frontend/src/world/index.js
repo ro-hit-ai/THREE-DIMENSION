@@ -271,7 +271,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, gr
     if (rooms.debug.remote.withPets) { cam.position.set(0, high - 0.1, 4.7); cam.lookAt(0, high - 0.72, 0); } else { cam.position.set(0, high + 0.02, 3.15); cam.lookAt(0, high - 0.3, 0); } // with their pets: down to the ground
     if (drive.on) drive.aim(cam);
     cam.updateMatrixWorld(); floats.forEach((f) => { f.t.visible = false; }); rooms.debug.remote.plainPets(true);
-    stage.picture(size, size, (renderer, scene) => { renderer.render(scene, cam); c.getContext('2d').drawImage(renderer.domElement, 0, 0, size, size); }); floats.forEach((f) => { f.t.visible = true; }); rooms.debug.remote.plainPets(false);
+    stage.picture(size, size, (renderer, scene) => { renderer.render(scene, cam); c.getContext('2d').drawImage(renderer.domElement, 0, 0, size, size); }); floats.forEach((f) => { f.t.visible = true; }); rooms.debug.remote.plainPets(false); drive.plain(false);
     c.toBlob((blob) => {
       if (!blob || !away) return;
       dropPhoto(); shot = URL.createObjectURL(blob);

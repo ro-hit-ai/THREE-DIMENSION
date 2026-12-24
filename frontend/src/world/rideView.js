@@ -38,7 +38,8 @@ export function createRideView({ stage, remote, ground, getAvatar, send, onChang
       const { camera, controls } = stage, turn = turnTo(looked, c.yaw) * (1 - Math.exp(-2.6 * dt)); looked += turn; // the camera swings round behind the car, and one can still look about
       camera.position.sub(controls.target).applyAxisAngle(UP, turn); controls.target.add(middle().sub(old)); camera.position.add(controls.target);
     },
-    /** Puts a camera in front of the two, for the selfie. */
-    aim(cam) { const m = middle(-0.28), y = 0.98; cam.position.set(0.25, y + 0.22, 2.5).applyAxisAngle(UP, ride.car.yaw).add(new THREE.Vector3(m.x, 0, m.z)); cam.lookAt(m.x, y, m.z); },
+    /** Puts a camera in front of the two, for the selfie, and takes the windscreen out of the way; plain(false) puts it back. */
+    aim(cam) { const m = middle(-0.28), y = 0.94; cam.position.set(0.2, y + 0.45, 2.55).applyAxisAngle(UP, ride.car.yaw).add(new THREE.Vector3(m.x, 0, m.z)); cam.lookAt(m.x, y, m.z); car.windscreen(false); },
+    plain(on) { car?.windscreen(!on); },
   };
 }
