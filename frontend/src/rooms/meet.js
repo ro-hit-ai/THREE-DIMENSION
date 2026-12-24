@@ -191,7 +191,8 @@ export function createMeet({ url, iceServers = [], getAvatar, describe, name = (
       return;
     }
     const e = checkEvent(d);
-    if (!e || (silent(m.id) && ['chat', 'speech', 'date', 'gesture', 'pet'].includes(e.type))) return;
+    const seat = e?.type === 'date' && Object.keys(e.data ?? {}).join() === 'sit'; // where someone muted sits is still seen
+    if (!e || (silent(m.id) && !seat && ['chat', 'speech', 'date', 'gesture', 'pet'].includes(e.type))) return;
     switch (e.type) {
       case 'profile': {
         const p = e.profile, renamed = p.name !== m.profile?.name;
