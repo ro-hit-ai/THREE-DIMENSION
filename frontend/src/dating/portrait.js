@@ -47,9 +47,9 @@ export function createPortraits({ stage, reducedMotion = () => false }) {
       return avatar;
     }).catch((e) => { delete bodies[a.kind]; throw e; });
   }
-  async function dress(a, hue) {
+  async function dress(a, hue, name = stage.drawing.name) {
     const avatar = await body(a);
-    drawing.set(stage.drawing.name); lamps.setLook(stage.drawing.name); // realistic or stylized, as the stage
+    drawing.set(name); lamps.setLook(name); // realistic or stylized, as the stage
     if (on !== avatar) { if (on) scene.remove(on.object3d); scene.add(avatar.object3d); on = avatar; }
     avatar.applySpec(a.spec); avatar.wear(a.wear); avatar.object3d.rotation.y = 0.16;
     if (scene.userData.hue !== hue) { scene.background?.dispose(); scene.background = backdrop(hue); scene.userData.hue = hue; }
@@ -82,14 +82,14 @@ export function createPortraits({ stage, reducedMotion = () => false }) {
   return {
     /** A picture (data URL) of someone's avatar: view 'card' or 'face'. null when there is no avatar to show. */
     async picture(look, hue, view = 'card') {
-      const key = JSON.stringify([look, hue, stage.drawing.name]);
+      const name = stage.drawing.name, key = JSON.stringify([look, hue, name]); // drawn as it is named, also when the stage is switched before its turn comes
       if (!kept.has(key)) {
         if (kept.size >= KEPT) kept.delete(kept.keys().next().value);
         const a = lookToAvatar(look);
         kept.set(key, !a ? Promise.resolve(null) : body(a).then(() => queue(async () => {
-          await dress(a, hue);
+          await dress(a, hue, name);
           const out = {};
-          for (const name of Object.keys(VIEWS)) { const c = blank(name); shoot(c, name); out[name] = c.toDataURL('image/webp', 0.9); }
+          for (const view of Object.keys(VIEWS)) { const c = blank(view); shoot(c, view); out[view] = c.toDataURL('image/webp', 0.9); }
           await new Promise((r) => setTimeout(r)); // several in a row leave the page time to answer
           return out;
         })).catch((e) => { kept.delete(key); throw e; }));
