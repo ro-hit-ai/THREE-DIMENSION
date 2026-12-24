@@ -19,7 +19,7 @@ export const WARDROBE = {
   nosepin: [['none', 'None', '🚫'], ['stud', 'Stud', '✨'], ['ring', 'Ring', '⭕']],
   metal: [['gold', 'Gold', '🥇'], ['silver', 'Silver', '🥈'], ['rose', 'Rose gold', '🌹'], ['black', 'Black', '🖤']],
   hairFx: [['none', 'Natural', '💇'], ['tips', 'Dipped tips', '🖌️'], ['streaks', 'Streaks', '🎨'], ['rainbow', 'Rainbow', '🌈']],
-  backdrop: [['studio', 'Studio', '⬜'], ['sunset', 'Sunset', '🌇'], ['beach', 'Beach', '🏖️'], ['cafe', 'Café', '☕'], ['stage', 'Stage', '🎤'], ['disco', 'Disco', '🪩'], ['space', 'Space', '🚀'], ['forest', 'Forest', '🌲'], ['candy', 'Candy', '🍭'], ['festival', 'Festival', '🪔']],
+  backdrop: [['studio', 'Studio', '⬜'], ['sunset', 'Sunset', '🌇'], ['beach', 'Beach', '🏖️'], ['cafe', 'Café', '☕'], ['stage', 'Stage', '🎤'], ['rooftop', 'Rooftop', '🌃'], ['disco', 'Disco', '🪩'], ['space', 'Space', '🚀'], ['forest', 'Forest', '🌲'], ['candy', 'Candy', '🍭'], ['festival', 'Festival', '🪔']],
 };
 export const PATTERNS = WARDROBE.pattern.map(([v]) => v);
 export const METALS = { gold: '#e0a63a', silver: '#d5dae1', rose: '#dc9a86', black: '#2a2c31' };
