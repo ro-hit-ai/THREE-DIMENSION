@@ -29,6 +29,8 @@ on. **Stand**, or walking, gets it up. Someone sitting beside you counts as near
 are not told. Between two with a profile a block counts in both, whichever place it was made in. *Report*: from the list on the square, on a walk (for an hour after it
 began) and on a hangout; read with `scripts/dating_reports.py` (docs/DATING_SAFETY.md). Your photo face is not shown on a walk, and nobody can record in the world.
 
+**Pets.** Your pet walks beside you, and anyone near may stroke it (docs/PETS.md).
+
 ## How it works
 
 - `backend/app/lobby.py` has the rules; it runs in the room server (docs/ROOMS.md), one square per server, six people at once. Everything that protects people is decided there: who sees

@@ -2,6 +2,7 @@
 // server's (backend/app/lobby.py); this keeps what it says, checked, and moves us about. No DOM and no three.js, so the tests run it in node.
 import { cleanName } from '../rooms/group.js';
 import { SEATS, seatAlong, seatNear } from './seats.js';
+import { LOVE, TRICKS } from '../pets/pet.js';
 
 export const WALK = 1.7, FOUNTAIN = 1.9, EDGE = 8.02; // metres a second; how near the middle and how far out one can go
 const SEND = 0.1, TURN = 9;
@@ -32,15 +33,15 @@ function keptJson(storage, key) { try { return JSON.parse(storage.getItem(key));
 
 /**
  * @param connect (on) -> { send(msg), close(), open }: rooms/signal.js
- * @param describe () -> { name, avatar, profile: { id, key } of Dating, or null }; onGo ({ room, place, with, tag, date: their profile's id, or null for a walk }); onSign (id, sign)
+ * @param describe () -> { name, avatar, profile: { id, key } of Dating, or null }; onGo ({ room, place, with, tag, date: their profile's id, or null for a walk }); onSign (id, sign); onPet (who, act, whose pet): 'me' or an id
  */
-export function createLobby({ connect, describe, storage, onChange = () => {}, onGo = () => {}, onGroup = () => {}, onSign = () => {}, random = () => crypto.randomUUID() }) {
+export function createLobby({ connect, describe, storage, onChange = () => {}, onGo = () => {}, onGroup = () => {}, onSign = () => {}, onPet = () => {}, random = () => crypto.randomUUID() }) {
   let link = null, sendIn = 0, sent = '';
   const people = new Map();
   const s = { on: false, ready: false, error: '', me: null, open: storage.getItem(KEEP.open) !== 'false', ask: null, note: '', dating: false, groups: [], refused: '' }; // ask: { step: near | wait | pick | differ, id, ... }
   let goal = null; // the seat we walk to
   const free = (n) => ![...people.values()].some((p) => p.seat === n);
-  let target = null, blocked = (keptJson(storage, KEEP.blocked) ?? []);
+  let target = null, faced = null, blocked = (keptJson(storage, KEEP.blocked) ?? []);
   blocked = (Array.isArray(blocked) ? blocked : []).filter((b) => b && /^[0-9a-f]{32}$/.test(b.tag)).map((b) => ({ tag: b.tag, name: cleanName(b.name) || 'Guest', ...(PROFILE.test(b.id) && { id: b.id }) }));
   const keepBlocked = () => storage.setItem(KEEP.blocked, JSON.stringify(blocked.slice(-500)));
   const post = (type, more = {}) => link?.send({ type: `lobby-${type}`, ...more });
@@ -69,6 +70,7 @@ export function createLobby({ connect, describe, storage, onChange = () => {}, o
         break;
       }
       case 'lobby-sign': if (people.has(m.id) && SIGNS[m.sign]) onSign(m.id, m.sign); return;
+      case 'lobby-pet': { const of = m.of === s.me?.id ? 'me' : m.of; if (people.has(m.id) && (of === 'me' || people.has(of)) && (m.act === LOVE || (of === m.id && Object.hasOwn(TRICKS, m.act)))) onPet(m.id, m.act, of); return; }
       case 'lobby-near': if (people.has(m.id)) { s.ask = { step: 'near', id: m.id, name: people.get(m.id).name, date: m.date === true }; s.note = ''; if (goal === null) target = null; } break; // on the way to a seat beside them one goes on
       case 'lobby-waiting': if (s.ask) s.ask = { ...s.ask, wait: true }; break;
       case 'lobby-pick': if (s.ask) s.ask = { id: s.ask.id, name: s.ask.name, date: s.ask.date, step: 'pick', again: m.again === true, places: Object.keys(WHERE).filter((k) => !Array.isArray(m.places) || m.places.includes(k)) }; break;
@@ -112,11 +114,13 @@ export function createLobby({ connect, describe, storage, onChange = () => {}, o
     seatBy: (x, z, reach) => seatNear(x, z, reach, free),
     /** The free seat pointed at along a line (seats.js), or null. */
     seatAt: (from, way) => seatAlong(from, way, free),
+    /** Turn to this spot, until we walk on. */
+    face(x, z) { target = goal = null; faced = { x, z }; },
     /** Every frame. push: [x, z] the way the keys point, up to 1 long, or null. */
     tick(dt, push = null) {
       const me = s.me;
       if (!me || !s.ready) return;
-      const held = s.ask && (s.ask.step === 'pick' || s.ask.step === 'differ'), facing = s.ask && people.get(s.ask.id);
+      const held = s.ask && (s.ask.step === 'pick' || s.ask.step === 'differ'), facing = (s.ask && people.get(s.ask.id)) || faced;
       let way = null;
       if (push && !held && Math.hypot(...push) > 0.05) api.stand();
       if (push && !held && Math.hypot(...push) > 0.05) { target = null; way = push; } else if (target && !held) {
@@ -135,6 +139,7 @@ export function createLobby({ connect, describe, storage, onChange = () => {}, o
       }
       if (me.seat !== null) { const at = SEATS[me.seat], k = 1 - Math.exp(-6 * dt); me.x += (at.x - me.x) * k; me.z += (at.z - me.z) * k; me.yaw += turnTo(me.yaw, at.yaw) * k; was[0] = me.x; was[1] = me.z; }
       me.speed = dt > 0 ? Math.hypot(me.x - was[0], me.z - was[1]) / dt : 0;
+      if (me.speed > 0.1) faced = null;
       const look = me.speed > 0.1 ? Math.atan2(me.x - was[0], me.z - was[1]) : facing && me.seat === null ? Math.atan2(facing.x - me.x, facing.z - me.z) : me.yaw;
       me.yaw += turnTo(me.yaw, look) * (1 - Math.exp(-TURN * dt));
       for (const p of people.values()) {
@@ -147,6 +152,8 @@ export function createLobby({ connect, describe, storage, onChange = () => {}, o
       if (sendIn <= 0 && me.seat === null) { sendIn = SEND; tellWhere(); }
     },
     sign(sign) { if (SIGNS[sign] && s.ready) { post('sign', { sign }); onSign('me', sign); } },
+    /** A trick of our own pet, or stroking a pet: ours, or that of the person with this id. */
+    pet(act, id = 'me') { if (s.ready && (act === LOVE || (id === 'me' && TRICKS[act]))) { post('pet', { act, ...(id !== 'me' && { id }) }); onPet('me', act, id); } },
     startGroup(interest, place, size) { s.refused = ''; post('start', { interest, place, size }); },
     joinGroup(room) { s.refused = ''; post('join', { room }); },
     answer(yes) { if (s.ask) post('answer', { yes: !!yes }); },

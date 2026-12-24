@@ -8,10 +8,12 @@ More than two can meet in a group hangout about an interest: groups.py. Two with
 
   browser -> server  lobby-enter {key, name, avatar, open, blocked: [tag], profile: {id, key} | null} | lobby-leave | lobby-move {x, z, yaw} | lobby-sign {sign}
                      lobby-sit {seat: its number | null: stands up}
+                     lobby-pet {act, id: whose pet, when it is stroked}
                      lobby-open {open} | lobby-mute {id, on} | lobby-block {id} | lobby-unblock {tag, id}
                      lobby-answer {yes} | lobby-pick {place} | lobby-agree {yes}
                      lobby-report {key, id | room | room and who, reason, note, lines}: someone on the square, whom one went for a walk with, or someone of a group
-  server -> browser  lobby {you, people, dating, signs} | lobby-in {person} | lobby-out {id} | lobby-at {id, x, z, yaw} | lobby-sign {id, sign} | lobby-sit {id, seat | null, taken}
+  server -> browser  lobby {you, people, dating, signs} | lobby-in {person} | lobby-out {id} | lobby-at {id, x, z, yaw} | lobby-sign {id, sign} | lobby-pet {id, of, act}
+                     lobby-sit {id, seat | null, taken}
                      lobby-near {id, date} | lobby-waiting | lobby-pick {again, places} | lobby-differ {yours, theirs} | lobby-go {room, place, with, tag, date: their profile id | null}
                      lobby-over {why} | lobby-blocked {tag, name, id} | lobby-reported {ok}
 """
@@ -38,6 +40,8 @@ WALKS = ("beach", "mountains")  # the candlelit table is for a date
 REPORTS_A_DAY, TRIP_KEPT, DAY = 10, 3600.0, 86400.0  # a walk can be reported for an hour after it began
 SIGNS = ("wave", "smile", "heart", "laugh", "dance")
 SIT = 1.6  # metres one can be from a seat to sit down on it
+TRICKS = ("sit", "paw", "spin", "jump", "beg", "roll", "speak", "sleep")  # what one tells one's own pet; "love" is stroking it, and that others may do as well
+REACH, PET_EVERY = 3.5, 0.4  # metres one can be from someone whose pet one strokes; seconds between two such messages
 KEY = re.compile(r"^[\w-]{16,64}$")
 TAG = re.compile(r"^[0-9a-f]{32}$")
 UNSEEN = re.compile(r"[\x00-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2066-\u2069]")
@@ -77,6 +81,7 @@ class Person:
     profile: str | None = None  # their Dating profile; the others are not told
     parted: set[str] = field(default_factory=set)  # profiles: blocked in Dating, by either
     seat: int | None = None
+    petted: float = -math.inf  # when they last did something with a pet
 
     def shown(self) -> dict:
         return {"id": self.id, "name": self.name, "avatar": self.avatar, "open": self.open, "x": self.x, "z": self.z, "yaw": self.yaw, "seat": self.seat}
@@ -331,6 +336,17 @@ class Lobby:
         s = msg.get("sign")
         return [(p.id, {"type": "lobby-sign", "id": me.id, "sign": s}) for p in self._seers(me) if me.id not in p.muted] if s in SIGNS else []
 
+    def pet(self, me: Person, msg: dict) -> Out:
+        """A trick of one's own pet, or stroking one: ours, or that of someone we see and stand near. How a pet looks came with its owner's avatar."""
+        act, of = msg.get("act"), msg.get("id", me.id)
+        o = self.people.get(of) if isinstance(of, str) else None
+        if not o or not isinstance(o.avatar.get("pet"), dict) or act not in (("love", *TRICKS) if o is me else ("love",)) or self.now() - me.petted < PET_EVERY:
+            return []
+        if o is not me and (self._apart(me, o) or me.id in o.muted or math.hypot(me.x - o.x, me.z - o.z) > REACH):
+            return []
+        me.petted = self.now()
+        return [(p.id, {"type": "lobby-pet", "id": me.id, "of": o.id, "act": act}) for p in self._seers(me) if me.id not in p.muted and (p is o or not self._apart(p, o))]
+
     def report(self, cid: str, msg: dict) -> Out:
         """Who reports is known by their key, so it works from the square and after a walk. The other one is not told."""
         no, key, t = [(cid, {"type": "lobby-reported", "ok": False})], msg.get("key"), self.now()
@@ -363,7 +379,7 @@ class Lobby:
         if kind == "lobby-leave":
             return self.leave(cid)
         me = self.people.get(cid)
-        act = {"lobby-move": self.move, "lobby-sit": self.sit, "lobby-sign": self.sign, "lobby-open": self.set_open, "lobby-mute": self.mute, "lobby-block": self.block,
+        act = {"lobby-move": self.move, "lobby-sit": self.sit, "lobby-sign": self.sign, "lobby-pet": self.pet, "lobby-open": self.set_open, "lobby-mute": self.mute, "lobby-block": self.block,
                "lobby-unblock": self.unblock, "lobby-answer": self.answer, "lobby-pick": self.pick, "lobby-agree": self.agree,
                **({"lobby-start": self.groups.start, "lobby-join": self.groups.ask} if self.groups else {})}.get(kind)
         if not me or not act:

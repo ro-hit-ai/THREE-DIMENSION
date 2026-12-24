@@ -230,3 +230,41 @@ def test_a_seat_does_not_give_away_someone_blocked(w):
     assert w.take("p2") == []
     w.say("p2", "sit", seat=0)
     assert w.take("p2") == [{"type": "lobby-sit", "id": "p2", "seat": 0}]
+
+
+DOG = {"kind": "male", "pet": {"animal": "dog", "name": "Bruno"}}
+
+
+def test_pets_do_tricks_for_their_owner_and_anyone_near_may_stroke_them(w):
+    w.enter("p1", avatar=DOG)
+    w.enter("p2")
+    w.enter("p3")
+    w.stand("p1", 0, 3); w.stand("p2", 2, 3); w.stand("p3", 0, -5)
+    w.take("p1"); w.take("p2"); w.take("p3")
+    w.t = 100
+    assert sorted(w.say("p1", "pet", act="paw")) == [(c, {"type": "lobby-pet", "id": "p1", "of": "p1", "act": "paw"}) for c in ("p2", "p3")]
+    assert w.say("p1", "pet", act="sit") == []  # not faster than a pet can follow
+    assert {to for to, _ in w.say("p2", "pet", act="love", id="p1")} == {"p1", "p3"}
+    w.t = 200
+    assert w.say("p2", "pet", act="sit", id="p1") == []  # only its owner tells it what to do
+    assert w.say("p3", "pet", act="love", id="p1") == []  # too far away
+    assert w.say("p1", "pet", act="love", id="p2") == []  # there is no pet
+    for bad in ({"act": "fly"}, {}, {"act": ["love"]}, {"act": "love", "id": 5}, {"act": "love", "id": "p9"}):
+        assert w.say("p1", "pet", **bad) == []
+
+
+def test_a_muted_or_blocked_person_does_not_reach_a_pet(w):
+    w.enter("p1", avatar=DOG)
+    w.enter("p2")
+    w.enter("p3")
+    w.stand("p1", 0, 3); w.stand("p2", 2, 3)
+    w.say("p1", "mute", id="p2", on=True)
+    w.t = 100
+    assert w.say("p2", "pet", act="love", id="p1") == []
+    w.say("p1", "mute", id="p2", on=False)
+    w.say("p3", "block", id="p1")
+    w.t = 200
+    assert {to for to, _ in w.say("p2", "pet", act="love", id="p1")} == {"p1"}  # p3 does not see p1, nor who strokes their pet
+    w.say("p1", "block", id="p2")
+    w.t = 300
+    assert w.say("p2", "pet", act="love", id="p1") == []

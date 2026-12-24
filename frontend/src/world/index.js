@@ -3,7 +3,7 @@
 // and the shadow need nothing new. The rules are in lobby.js and on the server.
 import * as THREE from 'three';
 import './world.css';
-import { createLobby, SIGNS, WHERE } from './lobby.js';
+import { createLobby, EDGE, onGround, SIGNS, turnTo, WHERE } from './lobby.js';
 import { createGroupList, createGroupRoom } from './groups.js';
 import { STICKERS, createTogether } from './together.js';
 import { playable, recordNote } from './voiceNote.js';
@@ -15,6 +15,8 @@ import { forbidRecording } from '../record/hooks.js';
 import { linesOf, reportForm } from '../dating/report.js';
 import { getDatingOptions } from '../api.js';
 import { normalizeSpec } from '../avatar/spec.js';
+import { createCompanion, TURN } from '../pets/companion.js';
+import { ANIMALS, LOVE, TRICKS, normalizePet } from '../pets/pet.js';
 import { normalizeLook } from '../avatar/wardrobe.js';
 
 const KEYS = { ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0] };
@@ -26,16 +28,17 @@ const button = (text, act, className = '') => { const b = el('button', { type: '
 /**
  * @param place (name | null) shows a place, ground () -> its group; describe () -> { kind, spec, look }; rooms rooms/panel.js
  * @param dating dating/panel.js: me, and meet () for a date
+ * @param pets pets/index.js: our own pet
  * @param allowed () -> why one cannot go now, or null; say (words) -> our avatar says them; onEnter () puts everything else away
  */
-export function initWorld({ stage, opener, getAvatar, describe, rooms, place, ground, say, dating = null, allowed = () => null, onEnter = () => {}, reducedMotion = () => false, storage = window.localStorage }) {
+export function initWorld({ stage, opener, getAvatar, describe, rooms, place, ground, say, pets = null, dating = null, allowed = () => null, onEnter = () => {}, reducedMotion = () => false, storage = window.localStorage }) {
   const bodies = new Map(), held = new Set(), canvas = stage.renderer.domElement;
   let away = null, down = null, floats = [], allow = null;
   const ownServer = () => !storage.getItem('roomServer'); // the key of our profile goes to our own backend only
   const lobby = createLobby({
-    storage, onChange: draw, onGo: goTogether, onGroup: goToGroup, onSign: showSign,
+    storage, onChange: draw, onGo: goTogether, onGroup: goToGroup, onSign: showSign, onPet: showPet,
     connect: (on) => createSignal(roomServerUrl(storage.getItem('roomServer') ?? '') ?? roomServerUrl(''), on),
-    describe: () => { const d = describe(); return { name: storage.getItem('roomName') ?? '', avatar: { kind: d.kind, spec: d.spec, look: d.look }, profile: ownServer() ? dating?.me ?? null : null }; },
+    describe: () => { const d = describe(); return { name: storage.getItem('roomName') ?? '', avatar: { kind: d.kind, spec: d.spec, look: d.look, ...(pets?.pet && { pet: pets.pet }) }, profile: ownServer() ? dating?.me ?? null : null }; },
   });
 
   // ---- the screen ----
@@ -56,6 +59,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, gr
     can('🤝', 'Meet:', 'walk up to someone. You are both asked if you want to go somewhere together.'),
     can('🛋️', 'Sit down:', 'click a couch or a bench, alone or next to someone.'),
     can('👋', 'Say hello:', 'press a sign below and your avatar does it.'),
+    can('🐾', 'Pets:', 'touch a pet near you to stroke it. Your own you pick in My avatar, Pet.'),
     can('👥', 'Talk in a group:', 'press Group hangouts and join one, or start your own.'));
   const nameRow = el('label', { className: 'world-name' }, el('span', { textContent: 'Your name, for the others here' }), nameIn);
   const side = el('aside', { className: 'world-side' }, el('div', { className: 'world-head' }, el('h2', { textContent: 'Avatar world' }), more, button('Leave', leave)), count, groupList.opener, guide, nameRow,
@@ -63,11 +67,14 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, gr
   side.setAttribute('aria-label', 'Avatar world');
   const signs = el('div', { className: 'world-signs', role: 'group' }, ...Object.entries(SIGNS).map(([k, sign]) => { const b = button('', () => lobby.sign(k)); b.append(el('span', { textContent: sign, ariaHidden: 'true' }), k[0].toUpperCase() + k.slice(1)); return b; })); signs.setAttribute('aria-label', 'Signs');
   const sitBtn = button('', () => { const me = lobby.state.me; if (!me) return; if (me.seat !== null) lobby.stand(); else { const n = lobby.seatBy(me.x, me.z, 3); if (n !== null) lobby.sit(n); } }, 'world-sit'), sitWord = document.createTextNode('Sit'); sitBtn.append(el('span', { textContent: '🛋️', ariaHidden: 'true' }), sitWord); sitBtn.hidden = true; signs.append(sitBtn);
+  const petRow = el('div', { className: 'world-pet', role: 'group', hidden: true }, ...[[LOVE, ['❤️', 'Stroke']], ...Object.entries(TRICKS)].map(([k, [sign, label]]) => { const b = button('', () => pets.act(k)); b.append(el('span', { textContent: sign, ariaHidden: 'true' }), label); return b; })); petRow.setAttribute('aria-label', 'Your pet');
+  const petBtn = button('', () => showTricks(petRow.hidden), 'world-pet-open'); petBtn.append(el('span', { ariaHidden: 'true' }), el('b')); petBtn.setAttribute('aria-expanded', 'false'); signs.append(petBtn);
+  function showTricks(on) { petRow.hidden = !on; petBtn.setAttribute('aria-expanded', String(on)); }
   const hint = el('p', { className: 'world-hint', textContent: matchMedia('(pointer: coarse)').matches ? 'Touch the ground to walk, or a couch to sit. Walk up to someone to meet them.' : 'Click the ground to walk, or a couch to sit. Walk up to someone to meet them.' });
   const card = el('div', { className: 'world-card', role: 'dialog', hidden: true });
   const trip = el('div', { className: 'world-trip', hidden: true });
   const groupRoom = createGroupRoom({ rooms, say, getAvatar, float, leave: (why) => { if (away?.group) backToSquare(why); }, blocked: (m) => lobby.blockTag(String(m.tag), m.name, m.profile), report: (name, whom, lines, block) => askReport(name, whom, lines, block) });
-  const root = el('div', { id: 'world', hidden: true }, side, signs, hint, note, card, groupList.box, trip, groupRoom.box);
+  const root = el('div', { id: 'world', hidden: true }, side, signs, petRow, hint, note, card, groupList.box, trip, groupRoom.box);
   document.body.append(root);
 
   const placeButtons = (places) => el('div', { className: 'world-places' }, ...places.map((k) => { const [sign, name] = WHERE[k]; const b = button('', () => lobby.pick(k)); b.append(el('span', { textContent: sign }), name[0].toUpperCase() + name.slice(1)); return b; }));
@@ -75,7 +82,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, gr
   function drawCard() {
     const a = lobby.state.ask, key = JSON.stringify(a);
     if (key === cardKey) return;
-    cardKey = key; card.hidden = !a; if (a) { unfold(false); groupList.close(); }
+    cardKey = key; card.hidden = !a; if (a) { showTricks(false); unfold(false); groupList.close(); }
     if (!a) { card.replaceChildren(); return; }
     const title = (t) => el('h3', { textContent: t }), p = (t) => el('p', { textContent: t }), row = (...b) => el('div', { className: 'world-row' }, ...b), later = () => button('Not now', () => lobby.answer(false));
     if (a.step === 'near') card.replaceChildren(title(`You met ${a.name}`), p(a.wait ? `Waiting for ${a.name}…` : a.date ? 'Would you like to hang out? If you both go, you are connected and find each other again in Friends.' : 'Would you like to go for a walk together?'), a.wait ? row(later()) : row(later(), button(a.date ? 'Yes, let’s hang out' : 'Yes, let’s go', () => lobby.answer(true), 'primary')));
@@ -95,12 +102,15 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, gr
     const key = JSON.stringify([people.map((p) => [p.id, p.name, p.open, p.muted]), lobby.blocked]);
     if (key !== listKey) {
       listKey = key;
-      list.replaceChildren(...people.map((p) => { const m = button(p.muted ? 'Unmute' : 'Mute', () => lobby.mute(p.id, !p.muted)), b = button('Block', () => lobby.block(p.id)); m.setAttribute('aria-label', `${m.textContent} ${p.name}`); b.setAttribute('aria-label', `Block ${p.name}`); const c = button('Report', () => askReport(p.name, { id: p.id }, [], () => lobby.block(p.id))); c.setAttribute('aria-label', `Report ${p.name}`); return el('li', {}, el('span', { textContent: p.name + (p.open ? '' : ' (not now)') }), m, b, c); }));
+      list.replaceChildren(...people.map((p) => { const m = button(p.muted ? 'Unmute' : 'Mute', () => lobby.mute(p.id, !p.muted)), b = button('Block', () => lobby.block(p.id)); m.setAttribute('aria-label', `${m.textContent} ${p.name}`); b.setAttribute('aria-label', `Block ${p.name}`); const c = button('Report', () => askReport(p.name, { id: p.id }, [], () => lobby.block(p.id))); c.setAttribute('aria-label', `Report ${p.name}`); return el('li', {}, el('span', { textContent: p.name + (p.open ? '' : ' (not now)') }, el('small', { textContent: with_(p) })), m, b, c); }));
       keptBox.hidden = !lobby.blocked.length;
       kept.replaceChildren(...lobby.blocked.map((x) => el('li', {}, el('span', { textContent: x.name }), button('Unblock', () => lobby.unblock(x.tag)))));
     }
     drawCard(); groupList.draw();
   }
+
+  /** Whose pet is which, in the list. */
+  function with_(p) { const pet = normalizePet(p.avatar.pet); return pet ? `with ${ANIMALS[pet.animal].icon} ${pet.name}` : ''; }
 
   /** The form of Dating (dating/report.js), over the stage. whom: { id } on the square, { room } on a walk. */
   async function askReport(name, whom, lines, block) {
@@ -118,15 +128,17 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, gr
   // ---- everyone's avatars ----
   function sync() {
     const here = new Set(lobby.people.map((p) => p.id));
-    for (const [id, b] of bodies) if (!here.has(id)) { bodies.delete(id); b.gone = true; if (b.avatar) stage.scene.remove(b.avatar.object3d); dropTag(b.tag); }
+    for (const [id, b] of bodies) if (!here.has(id)) { bodies.delete(id); b.gone = true; if (b.avatar) stage.scene.remove(b.avatar.object3d); dropTag(b.tag); b.pet?.dispose(); }
     for (const p of lobby.people) {
       if (bodies.has(p.id)) continue;
-      const b = { avatar: null, tag: null, gone: false }; bodies.set(p.id, b);
+      const b = { avatar: null, tag: null, pet: null, gone: false }; bodies.set(p.id, b);
       const spec = normalizeSpec(p.avatar.spec);
       buildBody(['male', 'female', 'styled'].includes(p.avatar.kind) ? p.avatar.kind : 'male', spec, stage.renderer).then((a) => {
         if (b.gone) return;
         a.applySpec(spec); a.wear(normalizeLook(p.avatar.look)); a.setReducedMotion(reducedMotion());
         b.avatar = a; b.tag = nameTag(p.name); b.tag.scale.multiplyScalar(0.75); b.tag.position.set(0, EYES + 0.36, 0); a.object3d.add(b.tag); stage.scene.add(a.object3d);
+        const pet = normalizePet(p.avatar.pet); // after their avatar: making both at once would hold up the picture
+        if (pet) setTimeout(() => { if (b.gone) return; b.pet = createCompanion(pet, { ground: onGround, named: true }); b.pet.rig.setReducedMotion(reducedMotion()); stage.scene.add(b.pet.object3d); }, 60);
       }).catch((e) => console.warn('world: their avatar', e));
     }
   }
@@ -135,6 +147,24 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, gr
     if (!a) return;
     if (sign === 'smile' || sign === 'heart') a.feel?.('glad', 2.5); else a.play(sign).catch(() => {});
     float(a, SIGNS[sign]);
+    if (id !== 'me') bodies.get(id).pet?.react(sign); else if (sign === 'smile' || sign === 'heart') pets?.own?.react(sign); // our own sees the other signs in what our avatar does
+  }
+  // ---- pets: one's own does tricks, and anyone near may stroke one ----
+  const petOf = (id) => (id === 'me' ? pets?.own : bodies.get(id)?.pet);
+  let toStroke = null; // someone's pet we walk to: { id, left }
+  function showPet(who, act, of) {
+    const pet = petOf(of), a = who === 'me' ? getAvatar() : bodies.get(who)?.avatar; if (!pet) return;
+    if (who === 'me' && of === 'me') { pets.show(act); return; }
+    pet.act(act, { own: who === of });
+    if (act === LOVE) a?.play('stroke', { low: ANIMALS[pet.rig.animal].low, turn: who === of ? -TURN : 0 }).catch(() => {});
+    if (of === 'me') { lobby.state.note = `${lobby.people.find((p) => p.id === who)?.name ?? 'Someone'} strokes ${pet.pet.name} ❤️`; draw(); clearTimeout(noteEnds); noteEnds = setTimeout(() => { lobby.state.note = ''; draw(); }, 6000); }
+  }
+  let noteEnds = 0;
+  function strokeNear(dt) {
+    const pet = toStroke && petOf(toStroke.id), me = lobby.state.me; if (!toStroke) return;
+    if (!pet || (toStroke.left -= dt) < 0 || held.size || lobby.state.ask) { toStroke = null; return; }
+    const s = pet.follow.state, d = Math.hypot(s.x - me.x, s.z - me.z);
+    if (d < 0.95 && Math.hypot(me.x, me.z) < EDGE + 0.05) { lobby.face(s.x, s.z); if (me.speed < 0.1 && Math.abs(turnTo(me.yaw, Math.atan2(s.x - me.x, s.z - me.z))) < 0.3) { const { id } = toStroke; toStroke = null; lobby.pet(LOVE, id); } } else if (!toStroke.going) { toStroke.going = true; /* off a seat first, too */ lobby.go(s.x + ((me.x - s.x) / d) * 0.66, s.z + ((me.z - s.z) / d) * 0.66); }
   }
   /** An emoji rising over a head. */
   function float(a, emoji) { const t = nameTag(emoji); t.scale.multiplyScalar(away ? 1.25 : 1.7); a.object3d.add(t); floats.push({ t, at: 0 }); }
@@ -146,8 +176,12 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, gr
   canvas.addEventListener('pointerdown', (e) => { if (lobby.state.on) unfold(false); down = lobby.state.on && e.isPrimary && !e.button ? [e.clientX, e.clientY, performance.now()] : null; });
   canvas.addEventListener('pointerup', (e) => {
     const d = down; down = null;
+    const near = (list) => list.filter((x) => x[1] !== null).sort((x, y) => x[1] - y[1])[0]?.[0];
     if (!d || !lobby.state.me || Math.hypot(e.clientX - d[0], e.clientY - d[1]) > 7 || performance.now() - d[2] > 500) return; // that was turning the camera
     const r = canvas.getBoundingClientRect(), ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), stage.camera);
+    const on = near([['me', petOf('me')?.touched(ray.ray) ?? null], ...[...bodies.keys()].map((id) => [id, petOf(id)?.touched(ray.ray) ?? null])]);
+    if (on === 'me') { pets.act(LOVE); return; }
+    toStroke = on ? { id: on, left: 8 } : null; if (on) return;
     const me = lobby.state.me, { origin: o, direction: w } = ray.ray, seat = lobby.seatAt([o.x + me.x, o.y, o.z + me.z], w.toArray()); // any part of a couch means sitting on it
     if (seat !== null) { lobby.sit(seat); return; }
     const at = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
@@ -175,10 +209,12 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, gr
     if (lobby.state.on || away) return null;
     allow ??= forbidRecording('Nobody is recorded in the avatar world');
     onEnter(); root.hidden = false; document.body.classList.add('in-world'); side.hidden = signs.hidden = hint.hidden = false; trip.hidden = true;
-    unfold(false); looked = false; openIn.checked = !lobby.state.open; place('plaza'); opener.setAttribute('aria-pressed', 'true'); lobby.enter();
+    unfold(false); looked = false; openIn.checked = !lobby.state.open; place('plaza'); showTricks(false); toStroke = null; petBtn.hidden = !pets?.pet;
+    if (pets?.pet) { petBtn.firstChild.textContent = ANIMALS[pets.pet.animal].icon; petBtn.lastChild.textContent = pets.pet.name; petBtn.setAttribute('aria-label', `${pets.pet.name}: tricks`); } pets?.onSquare((act) => lobby.pet(act), onGround);
+    opener.setAttribute('aria-pressed', 'true'); lobby.enter();
     return null;
   }
-  function still() { const a = getAvatar(); a.setWalk?.(0); a.setSit?.(null); a.setLookAt?.(null); a.object3d.rotation.y = 0; held.clear(); floats.forEach((f) => dropTag(f.t)); floats = []; sync(); }
+  function still() { const a = getAvatar(); a.setWalk?.(0); a.setSit?.(null); a.setLookAt?.(null); a.object3d.rotation.y = 0; held.clear(); pets?.onSquare(null, null); showTricks(false); toStroke = null; floats.forEach((f) => dropTag(f.t)); floats = []; sync(); }
   function close() { allow?.(); allow = null; root.querySelector('.world-report')?.remove(); root.hidden = true; document.body.classList.remove('in-world'); opener.setAttribute('aria-pressed', 'false'); place(null); stage.resetView(); }
   function leave() { lobby.leave(); still(); card.hidden = true; cardKey = ''; close(); }
   function goTogether(go) {
@@ -284,13 +320,14 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, gr
       lobby.tick(dt, push());
       const me = lobby.state.me, mine = getAvatar(), g = ground();
       if (!me || !g) return;
+      strokeNear(dt); pets?.own?.update(dt, me, me);
       if (!looked && !stage.gliding) { looked = true; look(); } // behind us, toward the fountain
       g.position.set(-me.x, 0, -me.z); mine.object3d.rotation.y = me.yaw; mine.setWalk?.(me.speed); mine.setSit?.(me.seat === null ? null : SEAT);
       sitWord.data = me.seat === null ? 'Sit' : 'Stand'; sitBtn.hidden = me.seat === null && lobby.seatBy(me.x, me.z, 3) === null;
       const head = (a) => [a.object3d.position.x, EYES * a.viewScale, a.object3d.position.z];
       const met = lobby.state.ask && bodies.get(lobby.state.ask.id)?.avatar;
       mine.setLookAt?.(met ? lookToward(head(mine), me.yaw, head(met)) : null);
-      for (const p of lobby.people) { const a = bodies.get(p.id)?.avatar; if (!a) continue; a.object3d.position.x = p.x - me.x; a.object3d.position.z = p.z - me.z; a.object3d.rotation.y = p.yaw; a.setWalk?.(p.speed); a.setSit?.(p.seat === null ? null : SEAT); a.setLookAt?.(a === met ? lookToward(head(a), p.yaw, head(mine)) : null); a.update(dt); }
+      for (const p of lobby.people) { const a = bodies.get(p.id)?.avatar; if (!a) continue; a.object3d.position.x = p.x - me.x; a.object3d.position.z = p.z - me.z; a.object3d.rotation.y = p.yaw; a.setWalk?.(p.speed); a.setSit?.(p.seat === null ? null : SEAT); a.setLookAt?.(a === met ? lookToward(head(a), p.yaw, head(mine)) : null); a.update(dt); bodies.get(p.id).pet?.update(dt, p, me); }
     },
   };
 }
