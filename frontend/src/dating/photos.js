@@ -12,7 +12,7 @@ export function photoOffer(photos, name) {
   if (!their_photo) return { text: `${name} has no avatar made from a photo yet, so there is nothing to show step by step.`, act: null };
   if (mine > step) return { text: `You said yes to \u201c${STEP_NAMES[mine]}\u201d. ${name} finds out only by saying yes too.`, act: 'wait', next: mine };
   if (step < steps) return { text: step ? `You both see: ${STEP_NAMES[step].toLowerCase()}.` : 'You know each other\u2019s avatars. Your photos appear step by step, each step only when you both say yes.', act: 'ask', next: step + 1, what: WHAT[step + 1] };
-  return { text: 'You both see the photo. On a date, your avatars wear your photo faces.', act: null };
+  return { text: 'You both see the photo. On a date, your avatars wear your photo faces, and you can go on to video when you both want it.', act: null };
 }
 
 function el(tag, props = {}, ...kids) {

@@ -112,7 +112,7 @@ export function createMeet({ url, iceServers = [], getAvatar, describe, name = (
       id, offerer, peer: null, link: 'connecting', retries: 0, retryTimer: null,
       clock: createClockSync(), frames: createFrameBuffer(), events: createEventQueue(), photos: createAssembler(),
       profile: null, photo: null, photoId: null, building: Promise.resolve(), mirror: false, speech: null,
-      lag: null, prevStats: null, statsClock: 0, sentKey: null, sentPhotoId: null,
+      lag: null, prevStats: null, statsClock: 0, videoOut: null, videoIn: null, sentKey: null, sentPhotoId: null,
     };
     members.set(id, m);
     profileClock = PROFILE_SECONDS; // our look goes to them on the next frame
@@ -157,13 +157,15 @@ export function createMeet({ url, iceServers = [], getAvatar, describe, name = (
         },
         message(obj) { if (m.peer === mine) onData(m, obj); },
         track(stream) { if (m.peer === mine) voice.playRemote(m.id, stream); },
+        video(stream) { if (m.peer === mine) { m.videoIn = stream; changed(); } },
       },
     });
     m.peer = mine;
     mine.setAudioTrack(voice.current());
+    if (m.videoOut) mine.setVideoTrack(m.videoOut);
     mine.start();
   }
-  function closePeer(m) { m.peer?.close(); m.peer = null; voice.playRemote(m.id, null); }
+  function closePeer(m) { m.peer?.close(); m.peer = null; m.videoIn = null; voice.playRemote(m.id, null); }
 
   // ---- what comes from the others ----
   function onData(m, d) {
@@ -318,6 +320,10 @@ export function createMeet({ url, iceServers = [], getAvatar, describe, name = (
     chat(text) { const t = String(text ?? '').trim().slice(0, 500); if (!t) return false; note('me', t); return post({ k: 'e', type: 'chat', text: t }); },
     /** For a date (dating/date.js): sent to everyone in the room. */
     date(data) { return members.size > 0 && post({ k: 'e', type: 'date', data }); },
+    /** Our camera to this one person (a MediaStreamTrack), or null: nothing more goes out. For a date (dating/video.js), which asks both first. */
+    video(id, track) { const m = members.get(id); if (!m) return false; m.videoOut = track; m.peer?.setVideoTrack(track); return true; },
+    /** The line their video comes on, or null. It is there from the start and black until they send. */
+    videoOf: (id) => members.get(id)?.videoIn ?? null,
     /** Our avatar began to say this (the Speak button): the others see the words, and say them themselves when they have no voice line from us. */
     spoke(text, gender) { if (text && members.size) post({ k: 'e', type: 'speech', t: now(), text: String(text).slice(0, 1000), gender }); },
     /** Every frame, after our avatar's update. */

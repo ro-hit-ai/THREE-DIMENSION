@@ -80,6 +80,12 @@ CREATE TABLE IF NOT EXISTS dating_messages (
     text    TEXT NOT NULL,
     seen    INTEGER NOT NULL DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS dating_video (  -- app/dating_video.py: who wants video on a date now; a yes runs out by itself
+    from_id TEXT NOT NULL,
+    to_id   TEXT NOT NULL,
+    until   REAL NOT NULL,        -- seconds since 1970
+    PRIMARY KEY (from_id, to_id)
+);
 CREATE TABLE IF NOT EXISTS dating_photos (  -- app/dating_photos.py: how far someone shows their photo to a match, if the match does too
     from_id   TEXT NOT NULL,
     to_id     TEXT NOT NULL,
