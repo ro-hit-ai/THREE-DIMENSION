@@ -36,18 +36,20 @@ export const ME = 'me'; // our own avatar, among the ids handed to the stage
  *   speak(text, gender) -> {tick(dt) -> frame|null, stop()}, outputDelay() }
  * @param onChange (view) -> for the panel; onDate (id, data) -> what a date's other page sends (dating/date.js)
  */
-export function createMeet({ url, iceServers = [], getAvatar, describe, name = () => '', photoData = async () => null, sharePhoto = () => false, remote, voice, onChange = () => {}, onDate = () => {},
+export function createMeet({ url, iceServers = [], getAvatar, describe, name = () => '', photoData = async () => null, sharePhoto = () => false, remote, voice, onChange = () => {}, onDate = () => {}, onGroup = () => {},
   now = () => performance.now() / 1000, WebSocketImpl = globalThis.WebSocket, RTCPeerConnectionImpl = globalThis.RTCPeerConnection, isSpeaking = () => false }) {
-  const view = { server: 'off', room: null, me: null, peers: [], peer: null, link: null, error: '', log: [], here: [] }; // here: the others who are windows on this computer, as the room server says
+  const view = { server: 'off', room: null, me: null, peers: [], peer: null, link: null, error: '', log: [], here: [], group: null }; // here: the others who are windows on this computer, as the room server says
   const members = new Map(); // id -> everything about one other person in the room
   const focus = createFocus();
-  const besideUs = new Set();
+  const besideUs = new Set(), hushed = new Set(); // hushed: whom we muted, here only
+  const silent = (id) => hushed.has(id) || !!view.group?.muted.includes(id);
+  const hush = () => voice.setSilent?.([...members.keys()].filter(silent));
   let signal = null, tapped = null, tappedAvatar = null, myId = null;
   let micWas = false, sendClock = 0, relayClock = 0, profileClock = PROFILE_SECONDS, lastFrameKey = '', lastDirectAt = -Infinity, lastRelayAt = -Infinity;
   let photoCache = { id: null, data: null };
   const counts = { framesIn: 0, framesOut: 0, applied: 0, lastOpenIn: 0, lastOpenOut: 0 }; // for checks, all people together
 
-  const label = (id) => labelFor(id, members.get(id)?.profile?.name);
+  const label = (id) => labelFor(id, view.group?.names[id] ?? members.get(id)?.profile?.name); // in a group hangout the name the server knows
   function refreshView() {
     const ids = [...members.keys()].sort(byArrival);
     view.peers = ids.map((id) => ({ id, label: label(id), link: members.get(id).link }));
@@ -83,7 +85,8 @@ export function createMeet({ url, iceServers = [], getAvatar, describe, name = (
         for (const id of [...members.keys()]) if (!msg.peers.includes(id)) partWays(id, true); // back after a dropped connection: whoever left meanwhile
         for (const id of msg.peers) if (!members.has(id)) meet(id, false);
         if (msg.peers.length) note('note', msg.peers.length === 1 ? 'You are in the room with one other person.' : `You are in the room with ${msg.peers.length} others.`);
-        else note('note', `Room ${msg.room} is open. Give the code to the others.`);
+        else if (!view.group) note('note', `Room ${msg.room} is open. Give the code to the others.`);
+        else changed();
         break;
       case 'peer-joined':
         if (msg.id === myId) break;
@@ -93,6 +96,14 @@ export function createMeet({ url, iceServers = [], getAvatar, describe, name = (
         if (members.has(msg.id)) { const who = label(msg.id); partWays(msg.id); note('note', members.size ? `${who} left.` : `${who} left. The room stays open for others to come.`); }
         break;
       case 'left': view.room = null; changed(); break;
+      case 'group': { // a group hangout (backend/app/groups.py): what it is, who runs it, who is muted
+        const names = {}, ids = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string').slice(0, 20) : []);
+        for (const [id, n] of Object.entries(msg.names ?? {}).slice(0, 20)) names[id] = cleanName(n);
+        view.group = { label: cleanName(msg.label), place: String(msg.place), size: Number(msg.size) || 0, host: typeof msg.host === 'string' ? msg.host : null, names, muted: ids(msg.muted) };
+        hush(); changed(); break;
+      }
+      case 'group-out': api.leave(); onGroup('out', msg); break;
+      case 'group-blocked': onGroup('blocked', msg); break;
       case 'error': view.error = msg.message ?? 'Something went wrong.'; changed(); break;
       case 'relay': {
         const d = msg.data, m = members.get(msg.from);
@@ -156,7 +167,7 @@ export function createMeet({ url, iceServers = [], getAvatar, describe, name = (
           }
         },
         message(obj) { if (m.peer === mine) onData(m, obj); },
-        track(stream) { if (m.peer === mine) voice.playRemote(m.id, stream); },
+        track(stream) { if (m.peer === mine) { voice.playRemote(m.id, stream); if (silent(m.id)) hush(); } },
         video(stream) { if (m.peer === mine) { m.videoIn = stream; changed(); } },
       },
     });
@@ -178,7 +189,7 @@ export function createMeet({ url, iceServers = [], getAvatar, describe, name = (
       return;
     }
     const e = checkEvent(d);
-    if (!e) return;
+    if (!e || (silent(m.id) && ['chat', 'speech', 'date', 'gesture'].includes(e.type))) return;
     switch (e.type) {
       case 'profile': {
         const p = e.profile, renamed = p.name !== m.profile?.name;
@@ -305,7 +316,7 @@ export function createMeet({ url, iceServers = [], getAvatar, describe, name = (
     const off = m.clock.offset;
     if (off !== null) {
       const delay = m.link === 'direct' ? playoutDelay(m.lag ?? DEFAULT_LAG, m.frames.last?.lipDelay ?? 0) : DEFAULT_LAG;
-      const t = now() - off - delay, s = m.frames.sample(t);
+      const t = now() - off - delay, now_ = m.frames.sample(t), s = now_ && silent(m.id) ? { ...now_, open: 0, speaking: false } : now_;
       if (s && !m.speech) { a.setMouth(s); a.setSpeaking(s.speaking); talking = s.speaking && !s.stale; counts.applied++; }
       if (s?.mirror && !s.stale) { a.setMirror?.(s.mirror); m.mirror = true; } else if (m.mirror) { a.setMirror?.(null); m.mirror = false; }
       for (const e of m.events.due(t)) apply(m, e);
@@ -315,8 +326,13 @@ export function createMeet({ url, iceServers = [], getAvatar, describe, name = (
 
   const api = {
     create() { ensureSignal().create(); },
-    join(code) { ensureSignal().join(code); },
-    leave() { if (!signal) return; signal.leave(); partWithAll(); view.room = null; changed(); },
+    join(code, ticket = null) { view.group = null; hushed.clear(); ensureSignal().join(code, ticket); },
+    leave() { if (!signal) return; signal.leave(); partWithAll(); view.room = view.group = null; hushed.clear(); changed(); },
+    /** In a group hangout: mute { id, on } and remove { id } by who runs it, block { id } by anyone. The server decides. */
+    group(what, detail) { signal?.send({ type: `group-${what}`, ...detail }); },
+    /** Not to hear or read someone, on this page only. */
+    hush(id, on) { if (on) hushed.add(id); else hushed.delete(id); hush(); changed(); },
+    hushed: (id) => hushed.has(id),
     chat(text) { const t = String(text ?? '').trim().slice(0, 500); if (!t) return false; note('me', t); return post({ k: 'e', type: 'chat', text: t }); },
     /** For a date (dating/date.js): sent to everyone in the room. */
     date(data) { return members.size > 0 && post({ k: 'e', type: 'date', data }); },

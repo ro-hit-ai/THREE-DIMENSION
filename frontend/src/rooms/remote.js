@@ -9,7 +9,7 @@ import { buildMaleRig, loadMaleBody } from '../avatar/maleRig.js';
 import { buildFemaleRig, loadFemaleBody } from '../avatar/femaleRig.js';
 import { normalizeSpec } from '../avatar/spec.js';
 import { normalizeLook } from '../avatar/wardrobe.js';
-import { PAIR, byArrival, frameFor, looksFor, panFor, placeAll } from './group.js';
+import { pickFront, PAIR, byArrival, frameFor, looksFor, panFor, placeAll } from './group.js';
 
 export const PLACE = PAIR;
 const LOOK_SHARE = 0.45, MAX_YAW = 0.8, EYE_HEIGHT = 1.686; // eye height of the man at standard height; viewScale scales it
@@ -77,21 +77,32 @@ export async function buildBody(kind, spec, renderer) {
  */
 export function createRemoteStage({ stage, reducedMotion = () => false }) {
   const them = new Map(); // id -> { avatar, kind, texture, textureId, wanted, label, tag }
-  let framedFor = 0, ours = null;
+  let framedFor = '', ours = null, front = [], turn = 0;
+  const spoke = new Map(); // id -> when they last talked, for who stands on the stage
+  let covered = { right: 0, bottom: 0 }; // pixels of the picture under a panel: the group stands in the middle of the rest
+  const tall = () => stage.camera.aspect < 0.8, most = () => (tall() ? 3 : 5); // others on the stage at once; everyone is heard
 
   const build = (k, spec) => buildBody(k, spec, stage.renderer);
 
   /** Ids in their places: ours first, then the others in the order they came into the room. Only the ones whose avatar is up. */
-  const order = () => [ME, ...[...them.keys()].filter((id) => them.get(id).avatar).sort(byArrival)];
+  const order = (speaker = null) => {
+    front = pickFront([...them.keys()].filter((id) => them.get(id).avatar).sort(byArrival), front, { speaker, spoke, most: most() });
+    for (const [id, t] of them) if (t.avatar) t.avatar.object3d.visible = front.includes(id);
+    return [ME, ...front];
+  };
 
   function frame() {
     const n = order().length;
-    if (n === framedFor) return;
-    framedFor = n;
+    const { clientWidth: w, clientHeight: h } = stage.renderer.domElement, { right, bottom } = covered, off = n > 1 && (right || bottom) && w && h;
+    const key = `${n} ${tall()} ${right} ${bottom} ${off ? `${w} ${h}` : ''}`;
+    if (key === framedFor) return;
+    framedFor = key;
+    if (off) stage.camera.setViewOffset(w, h, right / 2, bottom / 2, w, h); else if (stage.camera.view?.enabled) stage.camera.clearViewOffset();
     if (n > 1) { // all in view, from the knees up
       const f = frameFor(n);
       stage.controls.target.set(...f.target);
-      stage.camera.position.set(...f.position);
+      const wide = Math.max(...placeAll(n).map((p) => p.x)) + 0.45, back = wide / (Math.tan((stage.camera.fov * Math.PI) / 360) * stage.camera.aspect * (off ? 1 - right / w : 1)); // on a narrow screen further back, so nobody is cut off
+      stage.camera.position.set(f.position[0], f.position[1], n > 2 ? Math.max(f.position[2], back) : f.position[2]);
       stage.controls.update();
     } else stage.resetView();
   }
@@ -105,7 +116,7 @@ export function createRemoteStage({ stage, reducedMotion = () => false }) {
     if (t.avatar) stage.scene.remove(t.avatar.object3d);
     dropTag(t.tag);
     t.texture?.dispose();
-    them.delete(id);
+    them.delete(id); spoke.delete(id);
   }
   function tagFor(t, label, count) {
     const want = count >= 3 && label ? label : null; // two: everyone knows who the other one is
@@ -115,6 +126,8 @@ export function createRemoteStage({ stage, reducedMotion = () => false }) {
   }
 
   const api = {
+    /** How much of the picture a panel lies over, in pixels. */
+    cover(right = 0, bottom = 0) { covered = { right: Math.round(right), bottom: Math.round(bottom) }; frame(); },
     /** Their avatar, or null while it is not built yet. */
     avatarOf: (id) => them.get(id)?.avatar ?? null,
     /** The first other avatar (a room of two: the other one), for the test page. */
@@ -166,8 +179,10 @@ export function createRemoteStage({ stage, reducedMotion = () => false }) {
     panOf(id) { const ids = order(), i = ids.indexOf(id); return i < 0 ? 0 : panFor(placeAll(ids.length)[i].x, ids.length); },
     /** Every frame: their avatars move on; everyone stands in their place and looks at whoever talks. focus: { speaker, previous } (group.js). */
     update(dt, mine, focus = {}) {
-      const ids = order();
+      if (focus.speaker && them.has(focus.speaker)) spoke.set(focus.speaker, ++turn);
+      const ids = order(focus.speaker);
       if (ids.length < 2) return;
+      frame();
       if (ours && ours !== mine) release(ours); // our body changed
       ours = mine;
       const places = placeAll(ids.length), byId = new Map();

@@ -10,7 +10,7 @@ const BACKOFF = [1, 2, 4, 8, 10]; // seconds before each new try
  * @param on { message(msg), state(state, detail) }: every message from the server; state is 'connecting' | 'open' | 'closed' | 'lost'
  */
 export function createSignal(url, on, { WebSocketImpl = globalThis.WebSocket, setTimer = setTimeout, clearTimer = clearTimeout } = {}) {
-  let ws = null, room = null, wantOpen = true, tries = 0, ping = null, retry = null, ever = false;
+  let ws = null, room = null, ticket = null, wantOpen = true, tries = 0, ping = null, retry = null, ever = false;
   const queue = []; // sent while not connected: goes once the connection is open
 
   function connect() {
@@ -23,7 +23,7 @@ export function createSignal(url, on, { WebSocketImpl = globalThis.WebSocket, se
       if (ws !== sock) return;
       tries = 0; ever = true;
       on.state?.('open');
-      if (room) raw({ type: 'join', room }); // after a dropped connection: back into the same room
+      if (room) raw(joining(room)); // after a dropped connection: back into the same room
       while (queue.length) raw(queue.shift());
       ping = setInterval(() => raw({ type: 'ping' }), PING_SECONDS * 1000);
     };
@@ -49,11 +49,13 @@ export function createSignal(url, on, { WebSocketImpl = globalThis.WebSocket, se
   function raw(msg) { if (ws?.readyState === 1) ws.send(JSON.stringify(msg)); }
   function send(msg) { if (ws?.readyState === 1) raw(msg); else if (msg.type !== 'relay' || queue.length < 200) queue.push(msg); }
 
+  const joining = (code) => ({ type: 'join', room: code, ...(ticket && { ticket }) });
   connect();
   return {
-    create() { room = null; send({ type: 'create' }); },
-    join(code) { room = null; send({ type: 'join', room: code }); },
-    leave() { room = null; send({ type: 'leave' }); },
+    create() { room = ticket = null; send({ type: 'create' }); },
+    /** ticket: only for a group hangout of the avatar world, whose room does not open without. */
+    join(code, ticket_ = null) { room = null; ticket = ticket_; send(joining(code)); },
+    leave() { room = ticket = null; send({ type: 'leave' }); },
     /** to: null for everyone else in the room, or a list of their ids. */
     relay(data, to = null) { send(to ? { type: 'relay', data, to } : { type: 'relay', data }); },
     /** Any other message (the avatar world, world/lobby.js); lost while not connected. */

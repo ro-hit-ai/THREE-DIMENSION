@@ -15,7 +15,7 @@ export function createRoomVoice({ spatial = true } = {}) {
   let micStream = null, micTrack = null, micAnalyser = null, micAsked = 0, gate = null, listener = null, micTalking = false;
   let speechTrack = null, speechDelay = 0, onTrack = () => {};
   let ctx = null, placeVoices = spatial;
-  let near = new Set(); // ids that are windows on this computer
+  let near = new Set(), silent = new Set(); // ids that are windows on this computer
   const heard = new Map(); // id -> { el, stream, source, analyser, panner, pan }
   const out = estimateOutputDelay() ?? 0.02;
   const buf = new Float32Array(1024);
@@ -26,6 +26,7 @@ export function createRoomVoice({ spatial = true } = {}) {
     return ctx;
   };
   function routeAll() { for (const [id, h] of heard) route(id, h); }
+  const quiet = (id) => near.has(id) || silent.has(id);
   const current = () => speechTrack ?? (gate && ctx?.state === 'running' ? gate.track : micTrack) ?? null; // sound not running: the microphone as it is
   const changed = () => onTrack(current());
   function analyse(stream) {
@@ -37,14 +38,14 @@ export function createRoomVoice({ spatial = true } = {}) {
   }
   /** Through the panner while placing voices, with our microphone off and sound allowed; else the audio element plays it, in the middle. */
   function route(id, h) {
-    const placed = placeVoices && !micStream && !near.has(id) && !!h.panner && ctx?.state === 'running';
+    const placed = placeVoices && !micStream && !quiet(id) && !!h.panner && ctx?.state === 'running';
     try { if (placed) h.panner.connect(ctx.destination); else h.panner?.disconnect(); } catch { /* not connected */ }
-    h.el.muted = placed || near.has(id); // Chrome only lets a call's sound into Web Audio while an element plays it too: muted then, so it is heard once
+    h.el.muted = placed || quiet(id); // Chrome only lets a call's sound into Web Audio while an element plays it too: muted then, so it is heard once
   }
   /** How loud the voices coming out of our loudspeakers are now. */
   function playedLevel() {
     let best = 0;
-    for (const [id, h] of heard) if (h.analyser && !near.has(id)) { h.analyser.getFloatTimeDomainData(buf); best = Math.max(best, rmsOf(buf)); }
+    for (const [id, h] of heard) if (h.analyser && !quiet(id)) { h.analyser.getFloatTimeDomainData(buf); best = Math.max(best, rmsOf(buf)); }
     return best;
   }
   function forget(id) {
@@ -67,6 +68,8 @@ export function createRoomVoice({ spatial = true } = {}) {
     setSpatial(on) { placeVoices = !!on; routeAll(); },
     /** The others who are windows on this computer: their voices are not played here. */
     setNear(ids) { near = new Set(ids); routeAll(); },
+    /** Those who are muted, by us or for everyone. */
+    setSilent(ids) { silent = new Set(ids); routeAll(); },
     get spatial() { return placeVoices; },
     /** The microphone on or off; device: which one ('': the computer's usual one). Throws when the browser or the person refuses it. */
     async setMic(on, device = '') {
