@@ -3,7 +3,7 @@
 import { askPhotoStep, getPhotoPreview, getTheirPhoto } from '../api.js';
 
 export const STEP_NAMES = ['Avatars only', 'A first hint', 'Clearer', 'The photo'];
-const WHAT = ['', 'only soft colours', 'the outline of your head and hair, still very blurred', 'your photo, and your photo face on your avatar when you are on a date'];
+const WHAT = ['', 'only soft colours', 'the outline of your head and hair, still very blurred', 'your photo, and your photo face on your avatar when you hang out'];
 
 /** What to say and offer. photos: what the backend gives ({ step, mine, steps, my_photo, their_photo }). No DOM, so the tests run it. */
 export function photoOffer(photos, name) {
@@ -12,7 +12,7 @@ export function photoOffer(photos, name) {
   if (!their_photo) return { text: `${name} has no avatar made from a photo yet, so there is nothing to show step by step.`, act: null };
   if (mine > step) return { text: `You said yes to \u201c${STEP_NAMES[mine]}\u201d. ${name} finds out only by saying yes too.`, act: 'wait', next: mine };
   if (step < steps) return { text: step ? `You both see: ${STEP_NAMES[step].toLowerCase()}.` : 'You know each other\u2019s avatars. Your photos appear step by step, each step only when you both say yes.', act: 'ask', next: step + 1, what: WHAT[step + 1] };
-  return { text: 'You both see the photo. On a date, your avatars wear your photo faces, and you can go on to video when you both want it.', act: null };
+  return { text: 'You both see the photo. When you hang out, your avatars wear your photo faces, and you can go on to video when you both want it.', act: null };
 }
 
 function el(tag, props = {}, ...kids) {

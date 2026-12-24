@@ -1,6 +1,6 @@
 # 3D places
 
-Six of the backdrops in Dress up (Party tab) are places the avatar stands in, not pictures: **Beach**, **Café**, **Stage**, **Rooftop**, **Disco** and **Festival**. The view can turn all the way round. On a date, *Beach*, *Rooftop*, *Disco* and *Festival* are the same ones and *Candlelight* is the café in the evening. The others (Sunset, Space, Forest, Candy) are still pictures behind the avatar. "Take me to a café" or "put me on stage" works in the line on the stage.
+Six of the backdrops in Dress up (Party tab) are places the avatar stands in, not pictures: **Beach**, **Café**, **Stage**, **Rooftop**, **Disco** and **Festival**. The view can turn all the way round. On a hangout, *Beach*, *Rooftop*, *Disco* and *Festival* are the same ones and *Candlelight* is the café in the evening. The others (Sunset, Space, Forest, Candy) are still pictures behind the avatar. "Take me to a café" or "put me on stage" works in the line on the stage.
 
 Code: `frontend/src/places/`. `party.js` puts a place up and takes it away; `real:` in its tables names the place.
 

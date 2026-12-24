@@ -1,6 +1,6 @@
-# Dating with friends on their own computers
+# Friends on their own computers
 
-Your computer stays the one home of Dating. Invited friends open a link in their browser, over a private network, and find the page there: nothing of the
+Your computer stays the one home of Friends. Invited friends open a link in their browser, over a private network, and find the page there: nothing of the
 project is installed on their side. The owner agreed to this on 2026-12-24, as an exception to "no external services": the private network (Tailscale) is one.
 
 **State:** the entrance, the invites and the page are built and were tried on one computer, with a stand-in for Tailscale. *Not tried:* Tailscale itself,
@@ -12,14 +12,14 @@ a second computer, sound and microphone between two networks.
 photos, 3D heads, the AI chat and the talking photo open without a password in the usual backend, so they are **not** there at all.
 
 - **Making a profile** needs an invite; each makes one profile. Only a hash of the code is stored.
-- **Photos:** none leave a friend's computer. The photo steps, and video on a date, which comes after them, are therefore not available with these friends.
+- **Photos:** none leave a friend's computer. The photo steps, and video on a hangout, which comes after them, are therefore not available with these friends.
 - **Limits:** 64 KB for a message to it, 60 spoken sentences a minute for everyone together. At most six people are in the avatar world at once.
 - **The room server** is open to everyone in the private network, with or without a profile, as live rooms need none.
 
 ## What is stored on your computer
 
 Their profile, answers, choices and messages, and reports with their note and last messages (docs/DATING_SAFETY.md). Whoever can open the files of this
-computer can read them; the sign-up page says so. What someone types on a date is made into sound here and deleted after it has played. Dates are not
+computer can read them; the sign-up page says so. What someone types on a hangout is made into sound here and deleted after it has played. Hangouts are not
 recorded, and speech from the microphone goes from browser to browser.
 
 ## Setting it up
@@ -59,7 +59,7 @@ A friend who clears the browser's data loses the key of their profile, and needs
 - [ ] Open the address on a second device of your own, on another network (a phone's mobile data). The page opens and says *Backend: ok*.
 - [ ] `/api/heads` after the address says that it is not part of the friends' page.
 - [ ] Make a profile with an invite; the same link does not work a second time.
-- [ ] A match and a date between both devices: both avatars, the typed words, then the microphone.
+- [ ] A connection and a hangout between both devices: both avatars, the typed words, then the microphone.
 - [ ] If the voice does not come through: note it. It needs a direct line between the browsers; everything else goes through the room server.
 
 Then docs/FRIENDS_TEST.md, without the photo step.

@@ -32,11 +32,11 @@ export function turnOf({ suggestions, today = suggestions.length, wildcard = nul
   return { person, left: Math.max(0, n - 1), wildcard: !!person && person.id === wildcard, hidden: suggestions.length - n };
 }
 
-export const invitation = (code) => `Would you like to go on an avatar date with me? The code is ${showCode(normalizeCode(code))}.`;
+export const invitation = (code) => `Would you like to hang out with me as avatars? The code is ${showCode(normalizeCode(code))}.`;
 export const INVITED_FOR = 3 * 3600 * 1000; // ms an invitation keeps its button: the room is long gone after that
-/** The room code in an invitation, or null: only in the sentence the button writes, so no other six letters turn into a button. */
+/** The room code in an invitation, or null: only in the sentence the button writes (or wrote, before it said "hang out"), so no other six letters turn into a button. */
 export function invitedTo(text) {
-  const m = /avatar date with me\? The code is ([A-Z0-9]{3} ?[A-Z0-9]{3})\./.exec(text ?? '');
+  const m = /(?:hang out with me as avatars|avatar date with me)\? The code is ([A-Z0-9]{3} ?[A-Z0-9]{3})\./.exec(text ?? '');
   const code = m && normalizeCode(m[1]);
   return code && validCode(code) ? code : null;
 }

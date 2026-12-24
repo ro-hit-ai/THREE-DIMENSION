@@ -43,7 +43,7 @@ def main(args: list[str], storage: Path) -> str:
             if r is None:
                 return f"There is no invite {args[1]}."
             if r["display_name"] and args[2:] != ["yes"]:
-                return f"{r['name']} joined as {r['display_name']}. Removing deletes that profile with its matches and messages, for good. If you are sure, add: yes"
+                return f"{r['name']} joined as {r['display_name']}. Removing deletes that profile with its connections and messages, for good. If you are sure, add: yes"
             if r["display_name"]:
                 erase(con, r["user_id"])
             con.execute("DELETE FROM dating_invites WHERE id = ?", (r["id"],))

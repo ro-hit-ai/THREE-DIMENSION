@@ -1,16 +1,16 @@
-# Dating matches (step 2 of avatar-first dating)
+# Connecting (step 2 of making friends as avatars)
 
-Once there is a profile (docs/DATING_PROFILES.md), the **Dating** panel has three parts: **People**, **Matches** and **My profile**. Everything stays on
+Once there is a profile (docs/DATING_PROFILES.md), the **Friends** panel has three parts: **People**, **Connected** and **My profile**. Everything stays on
 this computer, for the friends test.
 
 ## Using it
 
-- **People** shows five people a day, one at a time, the best fit first and a wildcard last; **Show more** goes on with the others: name, age, city, the fit, what you both like, and what they are looking for. **Like** or
-  **Pass**; a pass can be undone, and everyone you passed can be shown again. They are not told about a like unless they like you too, and never about a pass.
-- **Matches** lists everyone who likes you back. Open one to write to each other. Until the first message there are a few ideas for one, made from
-  the interests you share. A number on **Dating** in the menu tells of new matches and messages (looked up every 20 seconds, every 4 in an open chat).
-- **♥ Invite on an avatar date** sends an invitation; the other person gets a **Go on the date** button. See docs/DATING_DATE.md.
-- **End this match** deletes the messages between you. **Block** does too, and neither sees the other any more; the other person is not told. You can
+- **People** shows five people a day, one at a time, the best fit first and a wildcard last; **Show more** goes on with the others: name, age, city, the fit, what you both like, and what they are looking for. **Connect** or
+  **Pass**; a pass can be undone, and everyone you passed can be shown again. They are not told that you want to connect unless they do too, and never about a pass.
+- **Connected** lists everyone who wanted to connect too. Open one to write to each other. Until the first message there are a few ideas for one, made from
+  the interests you share. A number on **Friends** in the menu tells of new connections and messages (looked up every 20 seconds, every 4 in an open chat).
+- **Invite to hang out** sends an invitation; the other person gets a **Go to the hangout** button. See docs/DATING_DATE.md.
+- **End this connection** deletes the messages between you. **Block** does too, and neither sees the other any more; the other person is not told. You can
   unblock under **Blocked** in People.
 
 ## Who is suggested
@@ -35,19 +35,19 @@ For every question both answered: how much of what matters to you do their answe
 It is the same number for both and shown in steps of 5 %, so that nobody can work out another's answers from it. It never
 gets above about 90 %, because even 30 questions in common count for 30 / 35. Looks play no part, and nobody sees another's answers.
 
-## Learning from dates
+## Learning from hangouts
 
-After a date, your answer to **Would you like to meet again?** also changes who comes first in People: people like your good dates a little earlier, people
-like the bad ones a little later (`backend/app/dating_learn.py`). How good a date was, 0 to 1:
+After a hangout, your answer to **Would you like to meet again?** also changes who comes first in People: people like your good hangouts a little earlier, people
+like the bad ones a little later (`backend/app/dating_learn.py`). How good a hangout was, 0 to 1:
 
     0.5 your yes + 0.15 a yes from both + 0.1 photo steps both reached + 0.15 how evenly you both talked + 0.1 length (full from 15 minutes)
 
 - *Like* means what a card shows: interests (60 %), what they look for (20 %), age (20 %). It moves the order by at most 0.15 of the score, less after only a
-  few dates, and never the fit that is shown. The wildcard stays.
+  few hangouts, and never the fit that is shown. The wildcard stays.
 - It uses only what you may know yourself. The other's no, or a yes that was not returned, is never used, or the order would give it away.
-- Stored: seconds together and how long each talked (`dating_dates`), never what was said. When the match ends only the one number stays, until either
+- Stored: seconds together and how long each talked (`dating_dates`), never what was said. When the connection ends only the one number stays, until either
   profile is deleted. **Not now** teaches nothing.
-- **Report** (docs/DATING_SAFETY.md) with a block makes the date count as 0.
+- **Report** (docs/DATING_SAFETY.md) with a block makes the hangout count as 0.
 
 ## Trying it alone
 
@@ -61,13 +61,13 @@ make yours first. They do not write back. For two real people, use two browsers 
 
 | Call | What it does |
 | --- | --- |
-| `GET people` | `{suggestions, today, wildcard, matches, blocked, passed, liked}`; a card is the public profile with `fit`, `distance_km`, `shared_interests`, `shared_languages`; a match also `matched_at`, `unread`, `last`, `again` (both would meet again) |
-| `PUT choices/{other}` | `{choice: 'like' or 'pass'}` -> `{choice, matched}`; a pass on a match ends it |
+| `GET people` | `{suggestions, today, wildcard, matches, blocked, passed, liked}`; a card is the public profile with `fit`, `distance_km`, `shared_interests`, `shared_languages`; a connection also `matched_at`, `unread`, `last`, `again` (both would meet again) |
+| `PUT choices/{other}` | `{choice: 'like' or 'pass'}` -> `{choice, matched}`; a pass on a connection ends it |
 | `DELETE choices/{other}`, `DELETE passes` | undo one pass, or all |
 | `PUT` / `DELETE blocks/{other}` | block, unblock |
-| `PUT dates/{other}` | `{seconds, mine, theirs}` after a date, from each one's own page (since version 20) |
+| `PUT dates/{other}` | `{seconds, mine, theirs}` after a hangout, from each one's own page (since version 20) |
 | `POST reports/{other}` | docs/DATING_SAFETY.md (version 21) |
-| `GET messages/{other}?after=id`, `POST messages/{other}` | the messages of a match (`{text}`, up to 1000 characters); reading marks them as seen |
+| `GET messages/{other}?after=id`, `POST messages/{other}` | the messages of a connection (`{text}`, up to 1000 characters); reading marks them as seen |
 
 Someone who blocked you, is gone or does not suit is always the same 404 `not_found`. Tables: `dating_choices`, `dating_blocks`, `dating_messages`; deleting a
 profile deletes its rows in all three. Messages are stored as plain text in `storage/avatars.db`: anyone with access to this computer's files can read them.

@@ -1,6 +1,6 @@
-# Friends test of Dating: checklist
+# Friends test: checklist
 
-**One computer.** Dating profiles live on the computer that runs the backend, so for now everyone tests on that one: two windows side by side, or one after
+**One computer.** Profiles live on the computer that runs the backend, so for now everyone tests on that one: two windows side by side, or one after
 the other. Friends on their own computers: docs/FRIENDS_ONLINE.md.
 
 ## Before
@@ -22,25 +22,25 @@ open: `scripts.dating_samples add` (docs/DATING_MATCHES.md).
 
 | | Do | It should |
 | --- | --- | --- |
-| [ ] | **Profile** (a friend, in a new private window): Dating, fill in the steps, save | say what is missing in plain words, and refuse anyone under 18 |
+| [ ] | **Profile** (a friend, in a new private window): Friends, fill in the steps, save | say what is missing in plain words, and refuse anyone under 18 |
 | [ ] | **People:** look at a card, press *Hear* | show the avatar, say the hello, and a fit that seems fair |
 | [ ] | Go through the five of today | end with a wildcard, then *That is everyone for today* and *Show more* (with more than five people) |
-| [ ] | **Like** each other from both windows | stay quiet after the first like and show the match after the second |
-| [ ] | **Write** to each other | arrive within a few seconds, with a number on Dating |
-| [ ] | **Invite on an avatar date**, in the other window *Go on the date* | put both avatars in one place |
+| [ ] | **Connect** from both windows | stay quiet after the first one and show the connection after the second |
+| [ ] | **Write** to each other | arrive within a few seconds, with a number on Friends |
+| [ ] | **Invite to hang out**, in the other window *Go to the hangout* | put both avatars in one place |
 | [ ] | Change the place, play all three games, talk or type | show the same on both sides, with lips that move |
 | [ ] | **Photos, step by step** (both need an avatar from a photo, linked in My profile) | show nothing until both say yes |
-| [ ] | **Leave the date**, one says yes and one says no | never tell about the no |
-| [ ] | Look at People again | order people a little differently, more like a good date (it takes a few dates to notice) |
-| [ ] | On another date: **Report**, give a reason | leave the date, block, and not tell the other. `scripts.dating_reports` lists it |
-| [ ] | Try **Record** during a date | not work, on both sides |
-| [ ] | **My profile:** delete it | take the matches and messages away in the other window too |
+| [ ] | **Leave the hangout**, one says yes and one says no | never tell about the no |
+| [ ] | Look at People again | order people a little differently, more like a good hangout (it takes a few hangouts to notice) |
+| [ ] | On another hangout: **Report**, give a reason | leave the hangout, block, and not tell the other. `scripts.dating_reports` lists it |
+| [ ] | Try **Record** during a hangout | not work, on both sides |
+| [ ] | **My profile:** delete it | take the connections and messages away in the other window too |
 
 ## Ask each friend
 
 1. What was the first moment you did not know what to do?
 2. Did the people at the top suit you better than those further down?
-3. How did the date feel: too long, too short, awkward, fun? What did you do most?
+3. How did the hangout feel: too long, too short, awkward, fun? What did you do most?
 4. Was there anything you would not want the other person, or the owner of this computer, to know?
 5. Would you use it again? What is missing?
 
