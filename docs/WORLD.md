@@ -32,7 +32,8 @@ are not told. Your photo face is never shown to someone met here, and the Record
 Checked: the rules (`backend/tests/test_lobby.py`), our side (`frontend/test/world.test.js`), the walk (`frontend/test/walk.test.js`), and two real Chrome windows on one computer that
 met, picked different places, agreed and went, one of them of phone size.
 
-Measured on a laptop with integrated graphics, six people walking: 53 pictures a second in the realistic look, 26 in the stylized one, which draws every body twice.
+Measured on a laptop with integrated graphics (window 1366 x 768), six people walking: 60 pictures a second in both looks, 15 ms for one picture; alone on the square 10 ms.
+Before far avatars were drawn more simply (docs/CARTOON_LOOK.md), the stylized look came to 26 with six.
 
 Not checked: two real computers, a real phone, more than two real people at once.
 
