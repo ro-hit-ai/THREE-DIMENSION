@@ -51,10 +51,20 @@ function put(g, shot, { x, top, bottom, width }) {
   g.drawImage(c, 0, box.top, c.width, tall, x - middle * k, bottom - tall * k, c.width * k, tall * k);
   return { k, top: bottom - tall * k };
 }
+/** How much of the avatar's height on the card a pet takes that sits; it is in front, so a little larger than life. */
+const PET_TALL = { dog: 0.44, cat: 0.38, rabbit: 0.38 };
+/** Where the avatar's middle is with a pet beside it, in parts of the width. */
+const ASIDE = 0.4;
+/** The pet at the avatar's side: its feet below `bottom`, where the picture cuts the avatar as well. */
+function beside(g, pet, { x, width, top, bottom }) {
+  if (!pet) return;
+  const { canvas: c, box } = pet, pw = box.right - box.left, ph = box.bottom - box.top, tall = (bottom - top) * PET_TALL[pet.animal], k = Math.min((tall * 1.16) / ph, (width * 0.5) / pw), at = Math.min(x + width * 0.29, x + width * 0.49 - (pw * k) / 2);
+  g.drawImage(c, box.left, box.top, pw, ph, at - (pw * k) / 2, bottom - ph * k + tall * 0.16, pw * k, ph * k);
+}
 function mark(g, x, y, ink, a = 0.75) { g.save(); g.globalAlpha = a; g.fillStyle = ink; g.font = `600 24px ${SANS}`; g.textAlign = 'center'; g.fillText('Made with Avatar Studio', x, y); g.restore(); }
 
-// ---- the designs: (g, w, h, { shot, name, line, colour, look, scene }) ----
-function cover(g, w, h, { shot, name, line, colour }) {
+// ---- the designs: (g, w, h, { shot, pet, name, line, colour, look, scene }); pet: takePetShot, or null ----
+function cover(g, w, h, { shot, pet, name, line, colour }) {
   const deep = mix(colour, '#0b0c12', 0.55), ink = inkOn(colour), title = (name || 'Hello').toUpperCase(), font = (s) => `900 ${s}px ${SANS}`;
   g.fillStyle = down(g, 0, h, [[0, mix(colour, '#ffffff', 0.08)], [0.55, colour], [1, deep]]); g.fillRect(0, 0, w, h);
   spot(g, w / 2, h * 0.46, w * 0.75, mix(colour, '#ffffff', 0.55), 0.6);
@@ -63,7 +73,7 @@ function cover(g, w, h, { shot, name, line, colour }) {
   g.save(); // short names are pulled tall, as on a magazine
   const tall = Math.min(1.7, Math.max(1, (h * 0.2) / (size * 0.73))), low = up + size * 0.73 * tall;
   g.translate(w / 2, low); g.scale(1, tall); g.fillText(title, 0, 0); g.restore();
-  put(g, shot, { x: w / 2, top: up + (low - up) * 0.52, bottom: h, width: w });
+  put(g, shot, { x: w * (pet ? ASIDE : 0.5), top: up + (low - up) * 0.52, bottom: h, width: w * (pet ? 0.86 : 1) }); beside(g, pet, { x: w / 2, width: w, top: up + (low - up) * 0.52, bottom: line ? h * 0.93 : h });
   if (line) {
     g.fillStyle = down(g, h * 0.74, h, [[0, alpha(deep, 0)], [0.5, alpha(deep, 0.78)], [1, alpha(deep, 0.96)]]); g.fillRect(0, h * 0.74, w, h * 0.26);
     g.fillStyle = '#ffffff'; const s = Math.round(w * 0.05); g.font = `600 ${s}px ${SANS}`; const two = g.measureText(line).width > w - 160; words(g, line, w / 2, h - 96 - (two ? s * 1.25 : 0), w - 160, s * 1.25, 2);
@@ -71,7 +81,7 @@ function cover(g, w, h, { shot, name, line, colour }) {
   mark(g, w / 2, h - 38, '#ffffff'); return base;
 }
 
-function card(g, w, h, { shot, name, line, colour, look }) {
+function card(g, w, h, { shot, pet, name, line, colour, look }) {
   const dark = mix(colour, '#0b0c12', 0.78), pale = mix(colour, '#ffffff', 0.62), m = Math.round(w * 0.05), top = h > w * 1.6 ? h * 0.1 : m, x = m, cw = w - 2 * m, ch = h - 2 * top - (h > w * 1.6 ? 0 : 26), r = 56;
   g.fillStyle = down(g, 0, h, [[0, mix(dark, '#ffffff', 0.05)], [1, '#0b0c12']]); g.fillRect(0, 0, w, h); spot(g, w / 2, h * 0.4, w * 0.9, colour, 0.5);
   const foil = g.createLinearGradient(x, top, x + cw, top + ch); [[0, pale], [0.2, colour], [0.38, '#ffffff'], [0.5, pale], [0.68, mix(colour, '#0b0c12', 0.2)], [0.85, pale], [1, colour]].forEach(([at, c]) => foil.addColorStop(at, c));
@@ -82,7 +92,7 @@ function card(g, w, h, { shot, name, line, colour, look }) {
   g.fillStyle = alpha('#ffffff', 0.1); const cx = w / 2, cy = iy + (ih - foot) * 0.5; // rays from behind the head
   for (let i = 0; i < 24; i += 2) { const a = (i / 24) * 2 * Math.PI, d = Math.PI / 24, R = 2 * h; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a - d) * R, cy + Math.sin(a - d) * R); g.lineTo(cx + Math.cos(a + d) * R, cy + Math.sin(a + d) * R); g.fill(); }
   spot(g, cx, cy, iw * 0.55, '#ffffff', 0.35);
-  put(g, shot, { x: cx, top: iy + ih * 0.05, bottom: iy + ih - foot + 8, width: iw });
+  put(g, shot, { x: pet ? ix + iw * ASIDE : cx, top: iy + ih * 0.05, bottom: iy + ih - foot + 8, width: iw * (pet ? 0.86 : 1) }); beside(g, pet, { x: cx, width: iw, top: iy + ih * 0.05, bottom: iy + ih - foot + 8 });
   const fy = iy + ih - foot; g.fillStyle = dark; g.fillRect(ix, fy, iw, foot); g.fillStyle = foil; g.fillRect(ix, fy, iw, 8);
   g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillStyle = '#ffffff'; const s = fit(g, name || 'Avatar', (v) => `800 ${v}px ${SANS}`, iw - 80, 84); let y = fy + 36 + s * 0.8; g.fillText(name || 'Avatar', ix + 40, y);
   if (line) { y += 58; g.fillStyle = pale; fit(g, line, (v) => `500 ${v}px ${SANS}`, iw - 80, 38, 20); g.fillText(line, ix + 40, y); }
@@ -91,7 +101,7 @@ function card(g, w, h, { shot, name, line, colour, look }) {
   g.restore(); mark(g, w / 2, h - (h > w * 1.6 ? top * 0.45 : 18), '#ffffff', 0.7);
 }
 
-function polaroid(g, w, h, { shot, name, line, colour, scene }) {
+function polaroid(g, w, h, { shot, pet, name, line, colour, scene }) {
   g.fillStyle = down(g, 0, h, [[0, mix(colour, '#ffffff', 0.72)], [1, mix(colour, '#ffffff', 0.45)]]); g.fillRect(0, 0, w, h);
   const pw = Math.min(w * 0.82, h * 0.7), foot = pw * 0.24, b = pw * 0.055, ph = Math.min(h * 0.86, pw * 0.98 + foot + b), iw = pw - 2 * b, ih = ph - foot - b;
   g.save(); g.translate(w / 2, h / 2 - 12); g.rotate(-0.045);
@@ -99,16 +109,16 @@ function polaroid(g, w, h, { shot, name, line, colour, scene }) {
   g.save(); g.beginPath(); g.rect(-iw / 2, -ph / 2 + b, iw, ih); g.clip();
   if (scene) { const k = Math.max(iw / scene.width, ih / scene.height); g.drawImage(scene, (-scene.width * k) / 2, -ph / 2 + b + ih - scene.height * k, scene.width * k, scene.height * k); }
   else { g.fillStyle = down(g, -ph / 2, -ph / 2 + ih, [[0, mix(colour, '#ffffff', 0.25)], [1, mix(colour, '#0b0c12', 0.35)]]); g.fillRect(-iw / 2, -ph / 2 + b, iw, ih); spot(g, 0, -ph / 2 + ih * 0.45, iw * 0.7, '#ffffff', 0.45); }
-  put(g, shot, { x: 0, top: -ph / 2 + b + ih * 0.09, bottom: -ph / 2 + b + ih + 2, width: iw });
+  put(g, shot, { x: pet ? iw * (ASIDE - 0.5) : 0, top: -ph / 2 + b + ih * 0.09, bottom: -ph / 2 + b + ih + 2, width: iw * (pet ? 0.86 : 1) }); beside(g, pet, { x: 0, width: iw, top: -ph / 2 + b + ih * 0.09, bottom: -ph / 2 + b + ih + 2 });
   const shine = g.createLinearGradient(-iw / 2, -ph / 2, iw / 2, ih / 2); shine.addColorStop(0, 'rgba(255,255,255,0.16)'); shine.addColorStop(0.45, 'rgba(255,255,255,0)'); g.fillStyle = shine; g.fillRect(-iw / 2, -ph / 2, iw, ih + b); g.restore();
   g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillStyle = '#2a2733'; const y = ph / 2 - foot, t = name || 'A good day', s = fit(g, t, (v) => `italic 700 ${v}px ${SERIF}`, iw, foot * (line ? 0.38 : 0.44)); g.fillText(t, 0, y + foot * (line ? 0.46 : 0.62));
   if (line) { g.fillStyle = '#6a6577'; fit(g, line, (v) => `italic 400 ${v}px ${SERIF}`, iw, Math.min(s, foot * 0.2)); g.fillText(line, 0, y + foot * 0.78); }
   g.restore(); mark(g, w / 2, h - 34, mix(colour, '#0b0c12', 0.7), 0.8);
 }
 
-function sticker(g, w, h, { shot, name, colour }) { // nothing behind it: for chats
+function sticker(g, w, h, { shot, pet, name, colour }) { // nothing behind it: for chats
   const layer = Object.assign(document.createElement('canvas'), { width: w, height: h }), l = layer.getContext('2d'), low = name ? h * 0.86 : h * 0.95;
-  l.save(); round(l, 0, 0, w, low, [0, 0, 90, 90]); l.clip(); put(l, shot, { x: w / 2, top: h * 0.05, bottom: low, width: w * 0.8 }); l.restore();
+  l.save(); round(l, 0, 0, w, low, [0, 0, 90, 90]); l.clip(); put(l, shot, { x: w * (pet ? ASIDE : 0.5), top: h * 0.05, bottom: low, width: w * (pet ? 0.7 : 0.8) }); beside(l, pet, { x: w / 2, width: w * 0.84, top: h * 0.05, bottom: low }); l.restore();
   if (name) { l.textAlign = 'center'; l.textBaseline = 'middle'; const s = fit(l, name, (v) => `900 ${v}px ${SANS}`, w * 0.72, 104), tw = l.measureText(name).width + 90, ph = s * 1.45; l.fillStyle = colour; round(l, (w - tw) / 2, h * 0.965 - ph, tw, ph, ph / 2); l.fill(); l.fillStyle = inkOn(colour); l.fillText(name, w / 2, h * 0.965 - ph / 2 + s * 0.05); }
   const line = Object.assign(document.createElement('canvas'), { width: w, height: h }), o = line.getContext('2d'); o.drawImage(layer, 0, 0); o.globalCompositeOperation = 'source-in'; o.fillStyle = '#ffffff'; o.fillRect(0, 0, w, h);
   g.save(); g.shadowColor = 'rgba(0,0,0,0.3)'; g.shadowBlur = 10; for (let i = 0; i < 40; i++) { const a = (i / 40) * 2 * Math.PI; g.drawImage(line, Math.cos(a) * 15, Math.sin(a) * 15); if (i === 0) g.shadowBlur = 0; } g.restore();

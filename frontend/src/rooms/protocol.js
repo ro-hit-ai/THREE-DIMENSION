@@ -3,8 +3,9 @@
 // Through the room server (backend/app/rooms.py) go the room itself (create, join, leave) and `relay` messages for the other pages: first the
 // WebRTC handshakes (each to one person), and to anyone without a direct connection, everything else too. Over the direct connection (WebRTC data channels):
 //   frames (channel 'state', unreliable, 20 a second): { k: 'f', t, m: [open, width, shape, exact], s: speaking, d: lip delay, mi?: mirror state }
-//   events (channel 'events', reliable): { k: 'e', type, t, ... }: profile, photo parts, gesture, mood, feel, chat, speech, date
+//   events (channel 'events', reliable): { k: 'e', type, t, ... }: profile, photo parts, gesture, mood, feel, chat, speech, date, pet
 // Everything that arrives is checked here before the avatar sees it: the other pages are someone else's.
+import { LOVE, TRICKS, normalizePet } from '../pets/pet.js';
 import { cleanName } from './group.js';
 
 export const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -92,6 +93,8 @@ export function checkEvent(e) {
       return e.name === null || NAME_RE.test(e.name ?? '') ? { type: 'mood', t, name: e.name, gesture: e.gesture !== false } : null;
     case 'feel':
       return e.name === null || NAME_RE.test(e.name ?? '') ? { type: 'feel', t, name: e.name, seconds: num(e.seconds, 0, 10, 2) } : null;
+    case 'pet': // a trick of their own pet, or stroking one: `of` is whose, when it is not their own
+      return e.act === LOVE || (e.of === undefined && typeof e.act === 'string' && Object.hasOwn(TRICKS, e.act)) ? (e.of === undefined || (typeof e.of === 'string' && /^[\w-]{1,32}$/.test(e.of)) ? { type: 'pet', act: e.act, of: e.of ?? null } : null) : null;
     case 'date': // a date's place and games (dating/date.js checks what is in it)
       return e.data && typeof e.data === 'object' && !Array.isArray(e.data) && JSON.stringify(e.data).length <= 4000 ? { type: 'date', data: e.data } : null;
     case 'chat': case 'speech': {
@@ -104,7 +107,7 @@ export function checkEvent(e) {
       if (!p || typeof p !== 'object' || !BODY_KINDS.includes(p.kind)) return null;
       const photo = p.photo && typeof p.photo.id === 'string' && /^[\w-]{1,64}$/.test(p.photo.id) && p.photo.options && typeof p.photo.options === 'object'
         ? { id: p.photo.id, options: p.photo.options } : null;
-      return { type: 'profile', profile: { kind: p.kind, name: cleanName(p.name), spec: obj(p.spec), look: obj(p.look), hair: obj(p.hair, null), photo } };
+      return { type: 'profile', profile: { kind: p.kind, name: cleanName(p.name), spec: obj(p.spec), look: obj(p.look), hair: obj(p.hair, null), photo, pet: normalizePet(p.pet) } };
     }
     case 'photo-part':
       return typeof e.id === 'string' && /^[\w-]{1,64}$/.test(e.id) && Number.isInteger(e.i) && Number.isInteger(e.n) && e.n > 0 && e.n <= 200 && e.i >= 0 && e.i < e.n && typeof e.data === 'string' && e.data.length <= PART && /^[A-Za-z0-9+/=]*$/.test(e.data)

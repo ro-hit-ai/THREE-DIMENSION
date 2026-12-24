@@ -11,6 +11,11 @@ import { createPet } from '../src/pets/rig.js';
 import { stroke } from '../src/avatar/stroke.js';
 import { createLobby, onGround } from '../src/world/lobby.js';
 import { createDrawing } from '../src/avatar/drawing.js';
+import { createCompanion } from '../src/pets/companion.js';
+import { checkEvent } from '../src/rooms/protocol.js';
+import { petSpot, placeAll } from '../src/rooms/group.js';
+import { tapAvatar } from '../src/rooms/tap.js';
+import { POSES } from '../src/card/shot.js';
 
 const store = (o = {}) => ({ o, getItem: (k) => o[k] ?? null, setItem(k, v) { o[k] = String(v); } });
 const run = (p, s, fn = () => {}) => { for (let t = 0; t < s; t += 1 / 60) { p.update(1 / 60); fn(t); } };
@@ -95,3 +100,28 @@ test('on the square: tricks of one’s own pet, stroking anyone’s, and nothing
   for (const bad of [{ id: 'p9', of: 'p1', act: 'love' }, { id: 'p2', of: 'p1', act: 'sit' }, { id: 'p2', of: 'p2', act: 'constructor' }, { id: 'p2', of: 'p7', act: 'love' }]) w.say(bad); assert.equal(w.pets.length, 2);
 });
 test('one turns to a pet to stroke it, until one walks on', () => { const w = square(), me = w.lobby.state.me; w.lobby.face(3, 5); for (let i = 0; i < 90; i++) w.lobby.tick(1 / 60); assert.ok(Math.abs(me.yaw - Math.PI / 2) < 0.02); for (let i = 0; i < 60; i++) w.lobby.tick(1 / 60, [0, 1]); assert.ok(Math.abs(me.yaw) < 0.05); });
+
+// ---- on walks, in hangouts and groups, and on the share card ----
+const event = (e) => checkEvent({ k: 'e', type: 'pet', ...e });
+test('in a room: tricks of their own pet, stroking anyone’s, and nothing else is taken', () => {
+  assert.deepEqual(event({ act: 'paw' }), { type: 'pet', act: 'paw', of: null }); assert.deepEqual(event({ act: 'love', of: 'p2' }), { type: 'pet', act: 'love', of: 'p2' }); assert.deepEqual(event({ act: 'love' }), { type: 'pet', act: 'love', of: null });
+  for (const bad of [{}, { act: 'fly' }, { act: 'constructor' }, { act: 'paw', of: 'p2' }, { act: 'love', of: '<b>' }, { act: 'love', of: 7 }, { act: ['paw'] }]) assert.equal(event(bad), null, JSON.stringify(bad));
+  const p = checkEvent({ k: 'e', type: 'profile', profile: { kind: 'male', pet: { animal: 'cat', name: 'Mi\u202elo', coat: 'url(x)' } } }).profile; assert.deepEqual([p.pet.animal, p.pet.name, p.pet.coat], ['cat', 'Milo', ANIMALS.cat.coat]);
+  assert.equal(checkEvent({ k: 'e', type: 'profile', profile: { kind: 'male', pet: { animal: 'dragon' } } }).profile.pet, null);
+});
+test('stroking is told with the pet, not a second time as a gesture', () => {
+  const a = { play: async () => {}, setMouth() {}, setSpeaking() {} }, told = [], t = tapAvatar(a, (...x) => told.push(x)); a.play('stroke', { low: 1 }); a.play('wave'); assert.deepEqual(told.map((x) => x[1].name), ['wave']); t.untap();
+});
+test('beside others: every pet has a place of its own, off everyone’s feet', () => {
+  for (const tall of [false, true]) for (const n of [2, 3, 4, 5, 6]) {
+    const places = placeAll(n), pets = places.map((p, i) => besides(p, petSpot(i, n, tall)));
+    pets.forEach((a, i) => { for (const p of places) assert.ok(Math.hypot(a.x - p.x, a.z - p.z) > 0.42, `${n} ${tall} ${i}`); pets.forEach((b, j) => { if (j > i) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 0.4, `${n} ${tall}: ${i} ${j} ${Math.hypot(a.x - b.x, a.z - b.z)}`); }); });
+  }
+  const f = createFollower(), o = { x: 0.45, z: 0, yaw: -0.5, speed: 0, spot: petSpot(1, 2) }; go(f, o, 0.1); assert.ok(f.state.x > 0.8, 'outside');
+});
+test('stroked by someone else, it goes to their hand and comes back to its owner', () => {
+  const [a, b] = placeAll(2), c = createCompanion(standardPet('dog'), { ground: undefined }), owner = { ...b, speed: 0, spot: petSpot(1, 2) }, them = { ...a, speed: 0 };
+  c.rig.object3d.removeFromParent(); const near = (p) => Math.hypot(c.follow.state.x - p.x, c.follow.state.z - p.z), step = (s) => { for (let t = 0; t < s; t += 1 / 60) c.update(1 / 60, c.follow.called ? them : owner); };
+  step(0.5); assert.ok(near(b) < near(a)); c.follow.call(5); step(2.5); assert.ok(near(a) < 0.8, `${near(a)}`); step(6); assert.ok(!c.follow.called && near(b) < near(a));
+});
+test('on the share card every pose has something for the pet to do', () => { for (const p of POSES) assert.ok(p.pet[0] in TRICKS && p.pet[1] > 0.4, p.id); });

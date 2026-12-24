@@ -34,10 +34,10 @@ function el(tag, props = {}, ...kids) {
 /**
  * @param stage createStage's; speech the speech panel; getAvatar () -> our avatar
  * @param describe () -> { kind, spec, look, hair, photo: { id, options, image } | null }
- * @param reducedMotion () -> boolean
+ * @param reducedMotion () -> boolean; pets () -> pets/index.js, our own pet
  * @returns { tick(dt) } to call every frame
  */
-export function initRooms({ stage, speech, getAvatar, describe, reducedMotion = () => false, storage = window.localStorage }) {
+export function initRooms({ stage, speech, getAvatar, describe, reducedMotion = () => false, pets = () => null, storage = window.localStorage }) {
   // ---- the button and the panel ----
   const toggle = el('button', { type: 'button', id: 'rooms-toggle', textContent: '🌐 Live room' });
   toggle.setAttribute('aria-controls', 'rooms-panel'); toggle.setAttribute('aria-expanded', 'false');
@@ -105,7 +105,7 @@ export function initRooms({ stage, speech, getAvatar, describe, reducedMotion = 
 
   // ---- the parts ----
   const voice = createRoomVoice({ spatial: spatial.checked });
-  const remote = createRemoteStage({ stage, reducedMotion });
+  const remote = createRemoteStage({ stage, reducedMotion, pets });
   let meet = null, view = null;
 
   // other windows on this computer in the same room (near.js)
@@ -185,7 +185,7 @@ export function initRooms({ stage, speech, getAvatar, describe, reducedMotion = 
     const stunUrl = stun.value.trim();
     const m = createMeet({
       url, iceServers: /^stuns?:/i.test(stunUrl) ? [{ urls: stunUrl }] : [],
-      getAvatar, remote, voice, onChange: render, onDate: (id, data) => { for (const l of listeners) l.date?.(id, data); }, onGroup: (what, msg) => { for (const l of listeners) l.group?.(what, msg); }, isSpeaking: () => speech.speaking, name: () => nameIn.value,
+      getAvatar, remote, voice, pet: () => pets()?.pet ?? null, onChange: render, onDate: (id, data) => { for (const l of listeners) l.date?.(id, data); }, onGroup: (what, msg) => { for (const l of listeners) l.group?.(what, msg); }, isSpeaking: () => speech.speaking, name: () => nameIn.value,
       describe() { const d = describe(); return d && { ...d, photo: d.photo ? { id: d.photo.id, options: d.photo.options } : null }; },
       sharePhoto: () => (photoRule ? photoRule() : share.checked),
       photoData: () => jpegOf(describe()?.photo?.image),
@@ -267,6 +267,12 @@ export function initRooms({ stage, speech, getAvatar, describe, reducedMotion = 
     hushed: (id) => meet?.hushed(id) ?? false,
     chat(text) { return meet?.chat(text) ?? false; },
     date(data) { return meet?.date(data) ?? false; },
+    /** Something done with a pet: act, and whose it is ('me' or an id). */
+    pet(act, of) { meet?.pet(act, of); },
+    /** Whether someone else's avatar stands on the stage, so ours has its place beside them. */
+    get together() { return remote.ids.length > 0; },
+    /** Whose pet a ray meets: { id, far }, or null. */
+    petOn: (ray) => remote.petOn(ray),
     video(id, track) { return meet?.video(id, track) ?? false; },
     videoOf(id) { return meet?.videoOf(id) ?? null; },
     /** on({ view(v), date(id, data), mic() }): told of changes in the room. */

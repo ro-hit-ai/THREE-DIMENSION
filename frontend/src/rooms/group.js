@@ -40,6 +40,16 @@ export function pickFront(ids, front, { speaker = null, spoke = new Map(), most 
   return up.sort(byArrival);
 }
 
+/**
+ * Where the pet of number i of n people belongs, as pets/follow.js besides() reads it. Two in a wide picture have theirs on the outside; on a narrow one,
+ * and in a group, a pet stands before its owner.
+ */
+export function petSpot(i, n, tall = false) {
+  if (n === 2 && !tall) return { side: i ? 1 : -1, gap: 0.62, ahead: 0.2 };
+  const x = placeAll(n)[i].x;
+  return n === 2 ? { side: i ? 1 : -1, gap: 0.2, ahead: 0.62 } : { side: x > 0.05 ? 1 : -1, gap: 0.24, ahead: 0.55 };
+}
+
 /** Where the camera stands to see n people from the knees up: { target: [x, y, z], position: [x, y, z] }. */
 export function frameFor(n) {
   const places = placeAll(n), width = Math.max(...places.map((p) => Math.abs(p.x)));

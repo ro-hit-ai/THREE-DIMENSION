@@ -1,15 +1,16 @@
 // A picture of the avatar alone, cut out: drawn once on black and once on white. What differs between the two is what one sees through, so
 // single hairs and soft edges come out right, whatever the shaders do. docs/SHARE_CARD.md.
 import * as THREE from 'three';
+import { createPet } from '../pets/rig.js';
 
-/** The poses on offer: a gesture and the moment of it that makes a good picture (s). */
+/** The poses on offer: a gesture and the moment of it that makes a good picture (s); pet: what a pet beside it does, and the moment of that. */
 export const POSES = [
-  { id: 'relaxed', label: 'Relaxed', icon: '🙂' },
-  { id: 'wave', label: 'Wave', icon: '👋', play: 'wave', at: 1.15 },
-  { id: 'cheer', label: 'Cheer', icon: '🙌', play: 'success', at: 1.3 },
-  { id: 'think', label: 'Think', icon: '🤔', play: 'think', at: 1.7, calm: true },
-  { id: 'dance', label: 'Dance', icon: '🕺', play: 'dance', at: 2.2 },
-  { id: 'point', label: 'Point', icon: '👉', play: 'point_l', at: 0.9 },
+  { id: 'relaxed', label: 'Relaxed', icon: '🙂', pet: ['sit', 1.4] },
+  { id: 'wave', label: 'Wave', icon: '👋', play: 'wave', at: 1.15, pet: ['paw', 1.5] },
+  { id: 'cheer', label: 'Cheer', icon: '🙌', play: 'success', at: 1.3, pet: ['beg', 1.5] },
+  { id: 'think', label: 'Think', icon: '🤔', play: 'think', at: 1.7, calm: true, pet: ['sit', 1.4] },
+  { id: 'dance', label: 'Dance', icon: '🕺', play: 'dance', at: 2.2, pet: ['beg', 1.5] },
+  { id: 'point', label: 'Point', icon: '👉', play: 'point_l', at: 0.9, pet: ['paw', 1.5] },
 ];
 const STEP = 1 / 30;
 
@@ -54,8 +55,13 @@ export function takeShot(stage, avatar, { pose, part = 'half', turn = 0.12, heig
   const size = avatar.viewScale || 1, low = { bust: 1.12, half: 0.78, whole: -0.06 }[part], high = 2.32, tall = (high - low) * size, width = Math.round(height * Math.min(1.35, 1.9 / (high - low)));
   const far = 5.2, camera = new THREE.PerspectiveCamera((2 * Math.atan(tall / 2 / far) * 180) / Math.PI, width / height, 0.1, 40), mid = ((high + low) / 2) * size;
   camera.position.set(Math.sin(turn) * far, mid, Math.cos(turn) * far); camera.lookAt(0, mid, 0); camera.updateMatrixWorld(); // from afar, like a portrait lens
-  return posed(avatar, pose, () => stage.picture(width, height, (renderer, scene) => {
-    const hidden = scene.children.filter((o) => o !== avatar.object3d && o.visible && !o.isLight && !o.getObjectByProperty('isLight', true));
+  return posed(avatar, pose, () => ({ ...cutFrom(stage, avatar.object3d, camera, width, height), unit: height / (high - low) }));
+}
+
+/** Only this object, cut out: { canvas, box }. */
+function cutFrom(stage, only, camera, width, height) {
+  return stage.picture(width, height, (renderer, scene) => {
+    const hidden = scene.children.filter((o) => o !== only && o.visible && !o.isLight && !o.getObjectByProperty('isLight', true));
     const read = (colour) => {
       scene.background = new THREE.Color(colour); renderer.render(scene, camera);
       const c = Object.assign(document.createElement('canvas'), { width, height }), g = c.getContext('2d', { willReadFrequently: true });
@@ -65,9 +71,20 @@ export function takeShot(stage, avatar, { pose, part = 'half', turn = 0.12, heig
     try {
       const black = read(0x000000), white = read(0xffffff);
       cutOut(black.image.data, white.image.data); black.g.putImageData(black.image, 0, 0);
-      return { canvas: black.c, box: filled(black.image.data, width, height) ?? { left: 0, top: 0, right: width, bottom: height }, unit: height / (high - low) };
+      return { canvas: black.c, box: filled(black.image.data, width, height) ?? { left: 0, top: 0, right: width, bottom: height } };
     } finally { hidden.forEach((o) => { o.visible = true; }); }
-  }));
+  });
+}
+
+/** The pet for the same card, sitting (or up, with a paw) and looking at us, cut out by itself. The one on the stage is left alone. */
+export function takePetShot(stage, pet, { pose, height = 900 }) {
+  const rig = createPet(pet), size = 1.25, camera = new THREE.PerspectiveCamera((2 * Math.atan(size / 2 / 4) * 180) / Math.PI, 1, 0.1, 40), [trick, at] = pose.pet;
+  camera.position.set(0, 0.75, 4); camera.lookAt(0, size / 2 - 0.08, 0); camera.updateMatrixWorld(); stage.scene.add(rig.object3d); rig.object3d.rotation.y = -0.42; // turned a little to its owner
+  try {
+    rig.setReducedMotion(true); rig.lookAt({ yaw: 0.3, pitch: -0.1 }); rig.do(trick).catch(() => {}); for (let t = 0; t < at; t += STEP) rig.update(STEP);
+    for (let i = 0; !rig.awake && i < 10; i++) rig.update(STEP);
+    return { ...cutFrom(stage, rig.object3d, camera, height, height), animal: pet.animal };
+  } finally { rig.dispose(); }
 }
 
 /** The 3D place behind the avatar as a picture, seen as in a portrait, without anyone in it: for the Polaroid. */
