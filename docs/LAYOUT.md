@@ -27,6 +27,9 @@ it. (On a phone the round corners of the sheet lie on the edge of the picture, a
 **Sections** (`ui/jump.js`): Character and Dress up are long pages, so a row of buttons at the top names every heading and scrolls to it. Nothing is folded away or a level
 deeper. A new heading (`h3` in Dress up, `titles` in `specEditor.js`) gets its button by itself.
 
+**On phones and tablets** (`ui/choices.css`): in Character, Dress up, Moves and Photo everything to press is at least 44 px. On a small screen lists of pictures and colours run
+sideways, and Dress up shows **Surprise me** only under Looks, so the choices get the height.
+
 **A new panel**: a button with the class `nav-btn` in `#rail` (or a tab in `#talk-tabs`) and the panel in `#drawer` (index.html), and a line
 in the list in `ui/shell.js`.
 

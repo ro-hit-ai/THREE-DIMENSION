@@ -133,12 +133,16 @@ export function initDressUp(root, toggle, { onWear, onHair, onParty, onSnapshot,
     const key = r.key ?? r.tiles, tiles = grid(r.label ?? key, ...WARDROBE[r.tiles].map(([v, l, i]) => withPicture(tile(i, l, look[key] === v, () => set({ [key]: v })), ['layer', 'bottom'].includes(r.tiles) ? wearPicture(r.tiles, v) : null)));
     return r.label ? [el('h3', { textContent: r.label }), tiles] : [tiles];
   }
+  /** Where the lists run sideways (choices.css), what is chosen stands in sight. */
+  function inSight() {
+    for (const g of page.querySelectorAll('.dress-grid')) { const on = g.querySelector('[aria-pressed="true"]'); if (on && g.scrollWidth > g.clientWidth + 2) g.scrollLeft = Math.max(0, on.offsetLeft - g.offsetLeft - 60); }
+  }
   function render() {
-    say.textContent = '';
+    say.textContent = ''; root.dataset.section = tab;
     const focus = document.activeElement?.closest?.('.dress-page') ? [...page.querySelectorAll('button, input')].indexOf(document.activeElement) : -1, top = page.scrollTop;
     tabs.replaceChildren(...TABS.map(([id, icon, label]) => { const b = tile(icon, label, id === tab, () => { tab = id; page.scrollTop = 0; render(); onView({ hair: 'face', extras: 'face', looks: 'body', clothes: 'body', scene: 'body' }[id] ?? null); }); b.className = 'dress-tab'; return b; }));
     page.replaceChildren(...(tab === 'looks' ? looksPage() : TABS.find(([id]) => id === tab)[3].flatMap(row)));
-    page.scrollTop = top; jump.refresh(); if (focus >= 0) page.querySelectorAll('button, input')[focus]?.focus({ preventScroll: true }); // the page was drawn anew: the keyboard stays where it was
+    page.scrollTop = top; jump.refresh(); inSight(); if (focus >= 0) page.querySelectorAll('button, input')[focus]?.focus({ preventScroll: true }); // the page was drawn anew: the keyboard stays where it was
   }
   function open(on) { root.hidden = !on; toggle.setAttribute('aria-expanded', String(on)); document.body.classList.toggle('dressing', on); if (on) render(); }
   toggle.addEventListener('click', () => open(root.hidden));
