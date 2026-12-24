@@ -1,4 +1,5 @@
 import { initCard } from './card/panel.js';
+import { placePicture } from './card/shot.js';
 import { herStyleFromPhoto } from './avatar/herHair.js';
 import { initConversation } from './conversation/panel.js';
 import * as THREE from 'three';
@@ -381,7 +382,8 @@ initHeadPanel(document.getElementById('head-panel'), {
 });
 
 // ---- dress-up: hair, clothes, jewellery, backdrops (realistic body) ----
-const party = createParty(stage);
+let placeLight = null, moodLight = null; // the light of the 3D place, and what takes it (living/light.js), made further down
+const party = createParty(stage, { calm: () => mq.matches, onPlace(l) { placeLight = l; moodLight?.setPlace(l); } });
 let datePlace = null; // where a date is (dating/dateView.js); null: no date
 function takePhoto() { // the picture is gone from the graphics chip after the frame: draw and read it in one go
   stage.render(0);
@@ -533,7 +535,7 @@ function advance(dt, step) {
 // ---- the share card: a picture of the avatar to send to friends (card/, docs/SHARE_CARD.md) ----
 const card = initCard({
   opener: document.getElementById('card-open'), stage, getAvatar: () => avatar, getLook: () => (avatar.canWear ? dressing.getLook() : {}), fromPhoto: () => !!linkedAvatarId && photo.on && avatar.kind !== 'mannequin',
-  scene: () => (party.shown ? stage.scene.background.image : null),
+  scene: () => party.picture ?? (party.place ? placePicture(stage, party.place) : null),
   allowed: () => (isRecording() || recording.drives ? 'Finish the video first.' : presenter?.on ? 'Stop presenting first.' : conversation?.playing ? 'Stop the conversation first.' : null),
   onOpen() { living?.reveal.end(); speech.stop(); },
 });
@@ -554,8 +556,9 @@ living = initLiving({
     mood(name) { avatar.setMood(name); showMood(); }, stop() { avatar.stop?.(); speech.stop(); setAutoRotate(false); }, hush: () => speech.stop(), speak: (words) => speech.speakText(words),
     toChat: (words) => chat.draft(words), // the person presses Send: the chat may use a model elsewhere
   },
-  light: createMoodLight({ stage, reducedMotion: () => mq.matches }), opener: createOpener({ dressing }),
+  light: (moodLight = createMoodLight({ stage, reducedMotion: () => mq.matches })), opener: createOpener({ dressing }),
 });
+moodLight.setPlace(placeLight);
 function frame(now = performance.now()) {
   if (!pacer.due(now, framesPerSecond({ writing: !!chat?.writing, talking: speech.speaking, smooth: smooth(now) }))) { requestAnimationFrame(frame); return; }
   meter.frame(now);

@@ -69,3 +69,12 @@ export function takeShot(stage, avatar, { pose, part = 'half', turn = 0.12, heig
     } finally { hidden.forEach((o) => { o.visible = true; }); }
   }));
 }
+
+/** The 3D place behind the avatar as a picture, seen as in a portrait, without anyone in it: for the Polaroid. */
+export function placePicture(stage, place, { width = 900, height = 900 } = {}) {
+  const camera = new THREE.PerspectiveCamera(30, width / height, 0.1, 60); camera.position.set(0.55, 1.5, 4.6); camera.lookAt(0, 1.45, 0); camera.updateMatrixWorld();
+  return stage.picture(width, height, (renderer, scene) => {
+    const hidden = scene.children.filter((o) => o !== place && o.visible && !o.isLight); hidden.forEach((o) => { o.visible = false; });
+    try { renderer.render(scene, camera); const c = Object.assign(document.createElement('canvas'), { width, height }); c.getContext('2d').drawImage(renderer.domElement, 0, 0); return c; } finally { hidden.forEach((o) => { o.visible = true; }); }
+  });
+}

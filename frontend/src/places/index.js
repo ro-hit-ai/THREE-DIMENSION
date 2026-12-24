@@ -1,0 +1,7 @@
+// The 3D places the avatar can stand in (docs/PLACES.md). Each is a function: it builds the place and returns { group, background, fog: [colour, near,
+// far], light, update(dt), dispose() }. `light` is what the studio's lamps do there while no mood is set (living/light.js).
+import { beach } from './beach.js';
+import { cafe } from './cafe.js';
+import { concert } from './concert.js';
+
+export const REAL_PLACES = { beach, cafe: (o) => cafe(o), candle: (o) => cafe({ ...o, evening: true }), stage: concert };
