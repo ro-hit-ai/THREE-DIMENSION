@@ -97,3 +97,8 @@ body.in-world #stage-record { display: none; } /* nobody is filmed by someone th
 .world-pad { position: absolute; right: 18px; bottom: 300px; width: 124px; height: 124px; border-radius: 50%; background: rgba(20, 22, 29, 0.55); border: 2px solid rgba(255, 255, 255, 0.35); touch-action: none; pointer-events: auto; }
 .world-pad[hidden] { display: none; } .world-pad i { position: absolute; inset: 36px; border-radius: 50%; background: rgba(255, 255, 255, 0.85); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4); }
 @media (min-width: 900px) { .world-trip.driving { left: 20px; transform: none; width: 340px; } .world-pad { bottom: 40px; right: 40px; } }
+.world-ride-more { display: none; }
+@media (max-width: 560px), (max-width: 1100px) and (orientation: portrait) {
+  .world-trip.driving { padding: 10px; gap: 8px; } #world .world-trip.driving .world-ride-more { display: block; } .world-pad { bottom: 196px; }
+  .world-trip.driving:not(.open) > :is(form, .world-safety), .world-trip.driving:not(.open) .world-rig > :is(.world-row:last-of-type, .world-stickers) { display: none; } .world-trip.driving.open ~ .world-pad { display: none; }
+}

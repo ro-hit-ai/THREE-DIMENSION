@@ -2,7 +2,7 @@
 // together.js does. What arrives is checked here. No DOM and no three.js, so the tests play two pages against each other.
 import { turnTo } from './lobby.js';
 
-export const TOP = 9, BACK = 2.5, BASE = 2.32, MOST = 0.55, RADIUS = 1.15; // metres a second forwards and backwards; between the axles; radians of the front wheels; what the car needs round its middle
+export const TOP = 9, BACK = 2.5, BASE = 2.32, MOST = 0.55, RADIUS = 0.95; // metres a second forwards and backwards; between the axles; radians of the front wheels; what the car needs round its middle
 const SEND = 0.125, PULL = 3, BRAKE = 8, ROLL = 1.4;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), fine = (v, most) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= most;
 

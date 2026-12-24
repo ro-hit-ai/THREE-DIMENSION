@@ -15,6 +15,8 @@ export function createRideView({ stage, remote, ground, getAvatar, send, onChang
   const place = (id) => { const c = ride.car, mine = at(car.seats[ride.driving ? 0 : 1], c), them = at(car.seats[ride.driving ? 1 : 0], c); return id === 'me' ? { x: 0, z: 0, yaw: c.yaw, ahead: ride.driving } : { x: them[0] - mine[0], z: them[1] - mine[1], yaw: c.yaw, ahead: !ride.driving }; };
   /** The middle of the car between the two, as it stands on the stage. */
   const middle = (z = 0.1) => { const m = at(car.seats[ride.driving ? 0 : 1], ride.car), c = at({ x: 0, z }, ride.car); return new THREE.Vector3(c[0] - m[0], 0.72, c[1] - m[1]); };
+  /** The car stands beside the panel, or over it on a phone. */
+  function aside() { const { clientWidth: w, clientHeight: h } = stage.renderer.domElement; stage.standAt(w < h * 0.8 ? { x: 0, y: -0.1 } : { x: w < 1200 ? 0.17 : 0.1 }); }
   function behind() {
     const { camera, controls } = stage, tall = camera.aspect < 0.8; controls.minDistance = 2.2; controls.maxDistance = 11;
     looked = ride.car.yaw; controls.target.copy(middle()); camera.position.set(0.5, tall ? 2.7 : 1.95, tall ? -7.6 : -5.2).applyAxisAngle(UP, looked).add(controls.target); controls.update();
@@ -22,8 +24,8 @@ export function createRideView({ stage, remote, ground, getAvatar, send, onChang
   return {
     get on() { return !!ride; },
     get ride() { return ride; },
-    begin(first) { car ??= createCar({}); ride = createRide({ send, first, start: START, onRoad, onChange }); seen = false; car.group.visible = false; stage.scene.add(car.group); remote.ride(place); },
-    end() { if (!ride) return; ride = null; car.group.removeFromParent(); remote.ride(null); const a = getAvatar(); a.setSit?.(null); a.setLookAt?.(null); a.object3d.rotation.y = 0; },
+    begin(first) { car ??= createCar({}); ride = createRide({ send, first, start: START, onRoad, onChange }); seen = false; car.group.visible = false; stage.scene.add(car.group); remote.ride(place); aside(); },
+    end() { if (!ride) return; ride = null; stage.standAt(null); car.group.removeFromParent(); remote.ride(null); const a = getAvatar(); a.setSit?.(null); a.setLookAt?.(null); a.object3d.rotation.y = 0; },
     /** Every frame, before our avatar's update. theirs: their avatar, or null. */
     tick(dt, push, theirs) {
       const g = ground(); if (!ride || !g) return;
@@ -32,7 +34,7 @@ export function createRideView({ stage, remote, ground, getAvatar, send, onChang
       g.position.set(-mine[0], -CAR.floor, -mine[1]); car.group.position.set(c.x - mine[0], -CAR.floor, c.z - mine[1]); car.group.rotation.y = c.yaw; car.group.visible = true;
       car.steer(c.steer); car.roll(c.rolled); me.object3d.rotation.y = c.yaw;
       me.setSit?.(CAR.sit, ride.driving ? c.steer : null); theirs?.setSit?.(CAR.sit, ride.driving ? null : c.steer);
-      if (!seen && !stage.gliding) { seen = true; behind(); return; }
+      if (!seen && !stage.gliding) { seen = true; behind(); const shade = g.getObjectByName('shadow'); if (shade) shade.visible = false; return; } // the car has its own shadow: two people sitting on nothing would lie on the road
       const { camera, controls } = stage, turn = turnTo(looked, c.yaw) * (1 - Math.exp(-2.6 * dt)); looked += turn; // the camera swings round behind the car, and one can still look about
       camera.position.sub(controls.target).applyAxisAngle(UP, turn); controls.target.add(middle().sub(old)); camera.position.add(controls.target);
     },

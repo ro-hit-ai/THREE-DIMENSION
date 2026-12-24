@@ -298,6 +298,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, gr
   // the car ride: who drives, and the round pad for thumbs
   const drive = createRideView({ stage, ground, getAvatar, remote: rooms.debug.remote, send: (d) => rooms.date(d), onChange: () => drawTrip() });
   const wheelSays = el('p'), wheelBtns = [0, 1].map(() => button('', () => {})), wheelRow = el('div', { className: 'world-row world-wheel', hidden: true }, wheelSays, ...wheelBtns); wheelSays.setAttribute('role', 'status');
+  const moreRide = button('More', () => { const on = trip.classList.toggle('open'); moreRide.textContent = on ? 'Less' : 'More'; moreRide.setAttribute('aria-expanded', String(on)); }, 'world-ride-more'); moreRide.setAttribute('aria-expanded', 'false'); // on a phone the road needs the room
   function drawWheel(here) {
     const r = drive.ride; wheelRow.hidden = !r || !away.met; if (!r) return;
     const them = away.with, [says, ...acts] = !here ? ['You have the wheel.'] : r.handing ? [`Stopping, then ${them} drives.`] : r.driving ? (r.ask === 'asks' ? [`${them} would like to drive.`, ['Not now', () => r.answer(false)], ['Yes', () => r.answer(true)]] : [coarse ? 'You drive: use the round pad.' : 'You drive: use the arrow keys.'])
@@ -317,7 +318,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, gr
   const steering = () => { if (stick.at) return stick.at; let x = 0, z = 0; for (const k of held) { x += KEYS[k][0]; z += KEYS[k][1]; } return x || z ? [Math.sign(x), Math.sign(z)] : null; };
   const rig = el('div', { className: 'world-rig' }, play, selfieAsk, stickers, tools, trouble);
   root.append(picture);
-  trip.append(where, wheelRow, heard, rig, speak, el('div', { className: 'world-row' }, mic, button('Back', () => backToSquare())), el('div', { className: 'world-row world-safety' }, button('Block', blockThem),
+  trip.append(where, wheelRow, heard, rig, speak, el('div', { className: 'world-row' }, mic, button('Back', () => backToSquare()), moreRide), el('div', { className: 'world-row world-safety' }, button('Block', blockThem),
     button('Report', () => { const a = away; if (rooms.micOn) rooms.mic(); askReport(a.with, { room: a.room }, linesOf(rooms.view?.log), () => { if (away === a) blockThem(); else { lobby.blockTag(a.tag, a.with, a.profile ?? null); blockInFriends(a); } }); })));
   function drawTrip() {
     if (!away || away.group) return;

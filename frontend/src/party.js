@@ -20,7 +20,7 @@ export const BACKDROPS = {
 
 /** Only for dates (dating/date.js), not in Dress up. */
 export const DATE_PLACES = {
-  candle: { real: REAL_PLACES.candle }, mountains: { real: REAL_PLACES.mountains }, plaza: { real: WALK_PLACES.plaza }, // the avatar world (world/)
+  candle: { real: REAL_PLACES.candle }, mountains: { real: REAL_PLACES.mountains }, plaza: { real: WALK_PLACES.plaza }, streets: { real: WALK_PLACES.streets }, // the avatar world (world/)
 };
 
 /** calm() -> boolean: nothing in a place moves; onPlace(light | null): a 3D place has its own light. */
