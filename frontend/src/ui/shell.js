@@ -9,7 +9,7 @@ import { initWelcome } from './welcome.js';
 
 const $ = (id) => document.getElementById(id);
 const drawer = $('drawer'), tabs = $('talk-tabs'), looks = $('avatar-tabs'), help = $('drawer-help');
-const PHONE = window.matchMedia('(max-width: 560px), (max-width: 760px) and (orientation: portrait)'); // the same as in style.css
+const PHONE = window.matchMedia('(max-width: 560px), (max-width: 1100px) and (orientation: portrait)'); // the same as in style.css
 
 // made by their own code somewhere on the page: into the drawer, the tabs and the top bar
 for (const id of ['chat-panel', 'rooms-panel', 'dating-panel']) if ($(id)) drawer.append($(id));

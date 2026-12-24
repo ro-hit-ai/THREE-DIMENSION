@@ -31,7 +31,7 @@ For both looks, and only for the one picture being drawn:
 
 - Who stands outside the shadow's picture (3.2 m round the middle) is not drawn into it, and who is behind the camera is not drawn at all. Not one pixel changes.
 - From 6.5 m on (as seen through the stage's lens; back below 6 m) hair has half its strands and a third of their steps: about a sixth of the triangles.
-- In Stylized, someone that far away has a dark edge in the shader in place of the outline mesh, and no smoothing.
+- In Stylized, someone from 5.4 m on (back below 5.1 m; one's own avatar on the square is at 4.7 m) has a dark edge in the shader in place of the outline mesh, and no smoothing.
 
 Measured on the owner's laptop, 1920x1080, six people, four of them far away, the variants taking turns picture by picture (median of 116, other programs running):
 

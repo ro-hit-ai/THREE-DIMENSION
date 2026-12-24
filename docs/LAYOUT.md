@@ -7,7 +7,7 @@ it. (On a phone the round corners of the sheet lie on the edge of the picture, a
 | Screen | Menu | Drawer |
 | --- | --- | --- |
 | Computer, tablet | bar on the left | beside the menu, full height; narrower on a tablet |
-| Phone upright (to 560 px, or to 760 px held upright) | tabs along the bottom | a sheet over the tabs |
+| Phone, and a tablet held upright (to 560 px, or to 1100 px held upright) | tabs along the bottom | a sheet over the tabs |
 | Low screen, a phone on its side (to 520 px high) | bar of pictures only | beside the menu |
 
 - `frontend/src/style.css`: the colours and sizes (`:root`) and the layouts. The other style files say what is inside a panel.
@@ -40,3 +40,18 @@ The four pictures of the home screen come from `tools/make-home-pictures.mjs`.
 
 **The pictures** in `frontend/public/ui` are taken from the app's own avatars, never from a photo. After changing a hair style, make them
 again with the app running: `node tools/make-pictures.mjs http://localhost:5173/ google-chrome --use-angle=gl-egl`.
+
+## Fitting every screen (`ui/responsive.css`, `ui/sheet.js`)
+
+| Screen | Menu | Panel |
+| --- | --- | --- |
+| Computer, tablet on its side | bar at the left | drawer beside it |
+| Phone on its side (lower than 520 px) | bar at the left, only pictures | drawer, at most 46 % of the width |
+| Phone, tablet held upright (up to 1100 px wide) | along the bottom | a sheet over it, pulled by its top edge |
+
+- `responsive.css` is loaded last and holds what is special to these screens. The border between drawer and sheet is one media query, `SHEET` in `sheet.js`; `test/sheet.test.js`
+  checks that every file uses the same one.
+- The sheet rests at three heights, is closed when let go near the bottom, and also takes a tap or the arrow keys on its grip. The stage changes size only when the finger lets go.
+- What a finger presses is at least 44 px high.
+- `src/quality.js`: when the stage falls below 42 pictures a second it is drawn with fewer pixels, in steps, never fewer than 0.75 for one of the page; with time to spare it gets
+  them back. A step that does not help is taken back. Recordings, share cards and the words on the page keep their sharpness.

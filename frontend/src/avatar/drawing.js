@@ -20,10 +20,10 @@ const INK = '#38211f'; // the outline: a warm dark brown, softer than black
  * The depth counts as seen through the stage's lens (40 degrees): through a longer one, as the share card's, things are larger and the line is not. */
 export const inkWidth = (depth) => 0.0002 + 0.0007 * depth;
 const LENS = 1 / Math.tan((20 * Math.PI) / 180);
-/** Metres from the camera (through the stage's lens) from which someone is drawn the cheaper way: no second mesh for the line but a dark edge, and no
- * smoothing, which nobody sees at that size. Two numbers, so that someone who stands just there does not change all the time. */
-export const FAR = { from: 6.5, until: 6 };
-export const isFar = (depth, was) => depth > (was ? FAR.until : FAR.from);
+/** Metres from the camera (through the stage's lens) from which someone is drawn the cheaper way. EDGE: no second mesh for the line but a dark edge, and no
+ * smoothing; it begins behind one's own avatar on the square (4.7 m). FAR: lighter hair too. Two numbers each, so that someone who stands just there does not change all the time. */
+export const EDGE = { from: 5.4, until: 5.1 }, FAR = { from: 6.5, until: 6 };
+export const isFar = (depth, was, at = FAR) => depth > (was ? at.until : at.from);
 const SMALL = 0.02; // things smaller than this (metres, radius) have no outline: it would swallow them (rings, buttons, studs)
 
 const LUM = 'vec3(0.3, 0.6, 0.1)';
@@ -117,7 +117,7 @@ export function hasOutline(mesh) {
 export function createDrawing(scene, { name = 'realistic' } = {}) {
   const uniform = { value: 0 }, ready = new WeakSet(), outlines = new WeakMap(), inks = new WeakMap(), fars = new WeakMap(), at = new THREE.Vector3();
   let now = 'realistic', fresh = [];
-  const told = [], farOff = new WeakSet(), unseen = createUnseen();
+  const told = [], farOff = new WeakSet(), edged = new WeakSet(), unseen = createUnseen();
 
   function teach(material) {
     ready.add(material);
@@ -162,10 +162,12 @@ export function createDrawing(scene, { name = 'realistic' } = {}) {
     scene.traverse((o) => {
       if (o.isDirectionalLight && o.castShadow) lights.push(o);
       if (!isRoot(o)) return;
-      const its = [], away = !!camera && isFar(-at.set(0, 1, 0).applyMatrix4(o.matrixWorld).applyMatrix4(camera.matrixWorldInverse).z * LENS / camera.projectionMatrix.elements[5], farOff.has(o));
+      const its = [], depth = camera ? -at.set(0, 1, 0).applyMatrix4(o.matrixWorld).applyMatrix4(camera.matrixWorldInverse).z * LENS / camera.projectionMatrix.elements[5] : 0;
+      const away = isFar(depth, farOff.has(o)), edge = isFar(depth, edged.has(o), EDGE);
       if (away) farOff.add(o); else farOff.delete(o);
+      if (edge) edged.add(o); else edged.delete(o);
       o.traverse((m) => { if (m.isMesh && m.name !== 'cartoon-outline') its.push(m); });
-      meshes.push(...its); roots.push({ root: o, meshes: its, away }); for (const m of its) if (away) distant.add(m);
+      meshes.push(...its); roots.push({ root: o, meshes: its, away }); for (const m of its) if (edge) distant.add(m);
     });
     for (const mesh of meshes) {
       const m = mesh.material;
