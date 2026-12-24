@@ -40,7 +40,7 @@ body:not([data-panel]) #drawer { display: none; }
 #drawer .drawer-tabs button { flex: 1 1 auto; min-height: 34px; padding: 4px 6px; border: 0; border-radius: 10px; background: none; color: var(--muted); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
 #drawer .drawer-tabs button:hover { color: var(--ink); }
 #drawer .drawer-tabs button[aria-expanded='true'] { background: var(--accent); color: #fff; }
-#panel, #spec-panel, #dress-panel, #upload-panel, #present-panel, #speech-panel, #chat-panel, #talk-panel, #rooms-panel, #dating-panel {
+#panel, #spec-panel, #dress-panel, #pet-panel, #upload-panel, #present-panel, #speech-panel, #chat-panel, #talk-panel, #rooms-panel, #dating-panel {
   flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 14px; padding: 6px 18px 20px; overflow-y: auto; overscroll-behavior: contain;
   scrollbar-width: thin; scrollbar-color: var(--softer) transparent; font-size: 13px; animation: panel-in 0.24s var(--ease);
 }

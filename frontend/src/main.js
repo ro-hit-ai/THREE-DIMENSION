@@ -22,6 +22,7 @@ import { initRecordPanel } from './record/panel.js';
 import { initRooms } from './rooms/panel.js';
 import { initDating } from './dating/panel.js';
 import { initWorld } from './world/index.js';
+import { initPets } from './pets/index.js';
 import { createFpsMeter, graphicsName } from './stats.js';
 import { createPacer, framesPerSecond } from './framePace.js';
 import { isRecording, whyNoRecording } from './record/hooks.js';
@@ -43,6 +44,7 @@ import { createOpener } from './ui/open.js';
 let dressing = null; // the dress-up panel, made further down
 let presenter = null; // slides beside the avatar (present/), made further down
 let conversation = null; // the two avatars talking (conversation/), made further down
+let world = null; // the avatar world (world/), made further down
 let living = null; // touch to change, the film camera and the mood light (living/), made further down
 const stage = createStage(document.getElementById('stage'));
 const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -525,9 +527,15 @@ const dating = initDating({
   },
 });
 
+// ---- the pet: beside the avatar here, and with it on the square (pets/, docs/PETS.md) ----
+const pets = initPets({
+  stage, root: document.getElementById('pet-panel'), getAvatar: () => avatar, speaking: () => speech.speaking, reducedMotion: () => mq.matches, toWorld: () => document.getElementById('nav-world').click(),
+  where: () => (world?.on ? 'world' : world?.away || conversation?.playing || presenter?.on || rooms.view?.room || datePlace || living?.reveal.scene || !avatar.object3d.parent || !['male', 'female', 'styled'].includes(avatar.kind) ? null : 'stage'),
+});
+
 // ---- the avatar world: walk about and meet others (world/, docs/WORLD.md) ----
-const world = initWorld({
-  stage, opener: document.getElementById('nav-world'), getAvatar: () => avatar, rooms, reducedMotion: () => mq.matches, say: (words) => speech.speakText(words), ground: () => party.place,
+world = initWorld({
+  stage, pets, opener: document.getElementById('nav-world'), getAvatar: () => avatar, rooms, reducedMotion: () => mq.matches, say: (words) => speech.speakText(words), ground: () => party.place,
   describe: () => ({ kind: avatar.kind, spec: shown(editor.getSpec()), look: dressing.getLook() }), dating,
   place(name) { datePlace = name; showPlace(); },
   allowed: () => (isRecording() || recording.drives ? 'Finish the video first.' : presenter?.on ? 'Stop presenting first.' : conversation?.playing ? 'Stop the conversation first.' : rooms.view?.room ? 'Leave the room or end the hangout first.' : !['male', 'female', 'styled'].includes(avatar.kind) ? 'Choose a body for your avatar first.' : null),
@@ -558,6 +566,7 @@ function advance(dt, step) {
   conversation?.tick(dt); // before the avatar's update: where both look and whose mouth moves
   world.tick(dt); // before the avatar's update: how fast it walks
   avatar.update(dt);
+  pets.update(dt);
   rooms.tick(dt); // the other person's avatar, and what this one did, for them
   party.update(dt);
   stage.followHeight(avatar.viewScale);
@@ -589,6 +598,7 @@ living = initLiving({
     mood(name) { avatar.setMood(name); showMood(); }, stop() { avatar.stop?.(); speech.stop(); setAutoRotate(false); }, hush: () => speech.stop(), speak: (words) => speech.speakText(words),
     toChat: (words) => chat.draft(words), // the person presses Send: the chat may use a model elsewhere
   },
+  section: () => (document.getElementById('pet-panel').hidden || !pets.pet ? dressing.section : 'pet'),
   light: (moodLight = createMoodLight({ stage, reducedMotion: () => mq.matches })), opener: createOpener({ dressing }),
 });
 moodLight.setPlace(placeLight);

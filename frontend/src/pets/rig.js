@@ -107,6 +107,11 @@ export function createPet(pet) {
     for (const s of [1, -1]) turn(s > 0 ? 'ear_l' : 'ear_r', -p.ears * (animal === 'dog' ? 0.2 : 0.7), 0, s * p.ears * (animal === 'dog' ? 0.55 : -0.22));
     root.updateMatrixWorld(true); inv.copy(body.matrixWorld).invert();
     for (const l of legs) reach(l, p[l.n]);
+    const drawn = Math.min(1, 5 * p.fl[3]); // whatever is lowest lies on the ground, not in it: on its back, on its haunches, an elbow on the way down
+    if (p.up < 0.12 && (drawn > 0 || p.y < -0.02)) {
+      root.updateMatrixWorld(true); let lowest = 0.022; const floor = root.matrixWorld.elements[13]; for (const n of BONES) lowest = Math.min(lowest, bones[n].matrixWorld.elements[13] - floor);
+      if (lowest < 0.022) { body.position.y += (0.022 - lowest) * drawn; if (drawn < 1) { bones.hips.position.y += Math.max(0, 0.005 - lowest) * (1 - drawn); root.updateMatrixWorld(true); inv.copy(body.matrixWorld).invert(); for (const l of legs) reach(l, p[l.n]); } }
+    }
     eyes.scale.y = Math.max(0.09, p.open); tongue.scale.setScalar(Math.max(0.001, p.tongue)); tongue.visible = p.tongue > 0.03; gape.scale.setScalar(Math.max(0.001, p.mouth)); gape.visible = p.mouth > 0.03;
   }
 

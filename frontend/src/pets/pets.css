@@ -1,0 +1,20 @@
+/* The Pet panel (pets/panel.js) and the pet's tricks on the square (world/index.js). Tiles and colours are those of Dress up. */
+#pet-panel { overflow: hidden; padding-bottom: 8px; }
+.pet-animals { grid-template-columns: repeat(4, 1fr); }
+.pet-animals .dress-tile { justify-content: flex-end; font-size: 12px; font-weight: 600; } .pet-animals .dress-tile .dress-icon { flex: 1; display: grid; place-items: center; } .pet-animals .dress-tile .dress-icon[hidden] { display: none; }
+.pet-coats { grid-template-columns: repeat(3, 1fr); }
+.pet-name { display: grid; gap: 5px; font-size: 13px; }
+.pet-name input { min-width: 0; min-height: 40px; padding: 8px 12px; border: 1px solid var(--edge); border-radius: 12px; background: var(--soft); color: var(--ink); font: inherit; font-size: 16px; }
+.pet-tricks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
+.pet-tricks .dress-tile { padding: 7px 2px; }
+.pet-colours { display: grid; gap: 6px; font-size: 13px; } .pet-colours > span { color: var(--muted); }
+.pet-colours input[type='color'] { width: 44px; height: 30px; padding: 2px; border: 1px solid var(--edge); border-radius: 10px; background: var(--soft); cursor: pointer; }
+.world-pet { position: absolute; right: 16px; bottom: 20px; width: 210px; padding: 8px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; border-radius: 18px; background: rgba(20, 22, 29, 0.93); border: 1px solid var(--line); }
+.world-pet[hidden] { display: none !important; }
+#world .world-pet button { display: grid; justify-items: center; gap: 1px; min-height: 52px; padding: 4px 0; font-size: 11px; color: var(--muted); background: none; border-color: transparent; }
+#world .world-pet button:hover { background: var(--softer); }
+.world-pet span { font-size: 21px; line-height: 1.25; }
+#world .world-signs .world-pet-open { color: var(--ink); overflow: hidden; } #world .world-signs .world-pet-open[aria-expanded='true'] { background: var(--accent-soft); }
+.world-pet-open b { font-weight: 600; max-width: 52px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 560px), (max-width: 1100px) and (orientation: portrait) { .world-pet { left: 10px; right: 10px; bottom: 82px; width: auto; display: flex; overflow-x: auto; scrollbar-width: none; } #world .world-pet button { flex: 0 0 62px; } } /* one row: the pet stays in view */
+@media (max-width: 400px) { #world .world-signs { gap: 2px; padding: 5px; } #world .world-signs button { width: 50px; } }

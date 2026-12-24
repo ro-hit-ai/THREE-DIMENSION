@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { addStudioLights, studioEnvironment, useSoftHighlights } from '../studio.js';
 import { createDrawing } from '../avatar/drawing.js';
 import { createPet } from './rig.js';
-import { standardPet } from './pet.js';
+import { PATTERN_NAMES, standardPet } from './pet.js';
 
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true }), scene = new THREE.Scene(); useSoftHighlights(renderer); renderer.shadowMap.enabled = true;
 scene.background = new THREE.Color('#8b93a6'); scene.environment = studioEnvironment(renderer); scene.environmentIntensity = 0.45; const lamps = addStudioLights(scene), drawing = createDrawing(scene);
@@ -19,5 +19,11 @@ window.sheet = (cells, columns = 4, size = 300) => {
     const x = (i % columns) * size, r = rows - 1 - Math.floor(i / columns); renderer.setViewport(x, r * size, size, size); renderer.setScissor(x, r * size, size, size); renderer.render(scene, cam); renderer.render(scene, cam); p.dispose();
   });
   return renderer.info.programs.length;
+};
+/** The pictures on the tiles of the Pet panel (public/ui/pet-*.webp): { name: data URL }. */
+window.pictures = (size = 168) => {
+  const out = {}, put = (name, pet) => { floor.visible = false; scene.background = new THREE.Color('#343a49'); window.sheet([{ animal: pet.animal, pet, view: 'three', at: 0.6 }], 1, size); out[name] = renderer.domElement.toDataURL('image/webp', 0.86); };
+  for (const a of ['dog', 'cat', 'rabbit']) { put(a, { animal: a }); for (const pattern of PATTERN_NAMES) put(`${a}-${pattern}`, { animal: a, pattern, ...(pattern === 'mask' && { coat: '#ead2a8', second: '#6a4329' }), ...(pattern === 'spots' && { coat: '#f4efe8', second: '#4a4d55' }) }); }
+  return out;
 };
 window.ready = true;
