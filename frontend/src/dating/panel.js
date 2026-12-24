@@ -395,5 +395,17 @@ export function initDating({ currentAvatarId = () => null, rooms = null, say: sp
   let started = false;
   new MutationObserver(() => { if (!panel.hidden && !started) { started = true; start(); } else if (!panel.hidden) { draw(); if (me) people.show(); } })
     .observe(panel, { attributes: true, attributeFilter: ['hidden'] });
-  return { panel };
+  return {
+    panel,
+    /** Our profile, { id, key }, or null. */
+    get me() { return me; },
+    /** A date with someone who became a match in the avatar world: opens the panel. from: see dateView.js join. */
+    async meet(who, code, from) {
+      if (!dates || !me) return false;
+      if (!started) { started = true; await start(); }
+      if (panel.hidden) document.getElementById('nav-dating')?.click();
+      dates.join(who, code, from);
+      return dates.on;
+    },
+  };
 }

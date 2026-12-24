@@ -1,8 +1,8 @@
 // A date in a live room (docs/DATING_DATE.md): what both pages share (the place, the game, whose turn it is), and the cards. Either page may change
 // it; the newest change wins, the same way on both. No DOM and no network here, so the tests play two pages against each other.
 
-/** id, name, sign. candle is only for dates (party.js DATE_PLACES), the others are Dress up's backdrops. */
-export const PLACES = [['candle', 'Candlelight', '🕯️'], ['rooftop', 'Rooftop', '🌃'], ['sunset', 'Sunset', '🌇'], ['beach', 'Beach', '🏖️'], ['festival', 'Festival', '🪔'],
+/** id, name, sign. candle and mountains are only for dates (party.js DATE_PLACES), the others are Dress up's backdrops. */
+export const PLACES = [['candle', 'Candlelight', '🕯️'], ['rooftop', 'Rooftop', '🌃'], ['sunset', 'Sunset', '🌇'], ['beach', 'Beach', '🏖️'], ['mountains', 'Mountains', '🏔️'], ['festival', 'Festival', '🪔'],
   ['forest', 'Forest', '🌲'], ['space', 'Stars', '🚀'], ['disco', 'Disco', '🪩']];
 export const GAMES = [['cards', 'Question cards'], ['pair', 'This or that'], ['guess', 'Guess me']];
 
@@ -61,10 +61,10 @@ export function cleanShared(s) {
 
 /**
  * @param me () -> our id in the room, them () -> theirs (null: not here); send (data) to the other page; onChange () when something to show changed
- * @param seed for the order of the cards; onAgree (game) when a pick turned out the same on both sides, once a round
+ * @param place where it begins (the same on both pages); seed for the order of the cards; onAgree (game) when a pick turned out the same on both sides, once a round
  */
-export function createDate({ me, them, send, onChange = () => {}, onAgree = () => {}, seed = Math.floor(Math.random() * 4294967296) }) {
-  let shared = { rev: 0, seed, place: 'candle', game: 'cards', turn: { cards: 0, pair: 0, guess: 0 } }, from = null; // from: who made the last change
+export function createDate({ me, them, send, onChange = () => {}, onAgree = () => {}, place = 'candle', seed = Math.floor(Math.random() * 4294967296) }) {
+  let shared = { rev: 0, seed, place: known(PLACES, place) ?? 'candle', game: 'cards', turn: { cards: 0, pair: 0, guess: 0 } }, from = null; // from: who made the last change
   const picks = { mine: {}, theirs: {} }; // 'pair:3' -> 0 | 1
   const agreed = new Set();
   const key = (g = shared.game) => `${shared.seed}:${g}:${shared.turn[g]}`;

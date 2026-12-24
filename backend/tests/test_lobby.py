@@ -103,8 +103,8 @@ def test_one_can_block_whom_one_was_away_with(w):
 
 def test_the_room_is_for_two_and_is_forgotten_when_unused(w):
     picking(w)
-    w.say("p1", "pick", place="candle")
-    room = w.say("p2", "pick", place="candle")[0][1]["room"]
+    w.say("p1", "pick", place="beach")
+    room = w.say("p2", "pick", place="beach")[0][1]["room"]
     for p in ("p1", "p2"):
         assert w.hub.join(p, room)[0][1]["type"] == "joined"
     assert w.hub.join("p9", room)[0][1]["code"] == "room_full"

@@ -74,9 +74,10 @@ class Hub:
     reserved: dict[str, float] = field(default_factory=dict)  # rooms for two from the avatar world -> when they were made
     now: object = time.monotonic
     lobby: Lobby = None
+    dating: object = None  # lobby_dating.py, for the avatar world
 
     def __post_init__(self):
-        self.lobby = self.lobby or Lobby(self.reserve, now=self.now)
+        self.lobby = self.lobby or Lobby(self.reserve, now=self.now, dating=self.dating)
 
     def reserve(self) -> str:
         """An empty room for two, for those who are given its code."""
@@ -445,8 +446,8 @@ def clamp_capacity(n: object) -> int:
         return CAPACITY
 
 
-async def start_room_server(host: str, port: int, capacity: int = CAPACITY) -> asyncio.Server:
-    return await RoomServer(Hub(capacity=clamp_capacity(capacity)), host=host, port=port).start()
+async def start_room_server(host: str, port: int, capacity: int = CAPACITY, dating: object = None) -> asyncio.Server:
+    return await RoomServer(Hub(capacity=clamp_capacity(capacity), dating=dating), host=host, port=port).start()
 
 
 def main() -> None:
