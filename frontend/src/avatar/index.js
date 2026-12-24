@@ -68,6 +68,7 @@ export function createAvatar(rig = buildRig()) {
   }
 
   const talk = { target: 0, k: 0, mouth: { open: 0, widthFactor: 1, shape: 0 } };
+  let still = false; // for a picture: the eyes stay open
   let feeling = null; // { face, t, seconds }: see feel()
   const blinker = createBlinker(), gaze = createGaze(), moods = createMoodMixer();
 
@@ -184,7 +185,7 @@ export function createAvatar(rig = buildRig()) {
     // the face's own mouth opening (surprise, a laugh) gives way to speech, so the lips still shape the words
     const faceOpen = clamp(face.open ?? 0, 0, 1) * (1 - 0.75 * talk.k), mouth = { ...talk.mouth };
     if (faceOpen > mouth.open) { mouth.open = faceOpen; mouth.widthFactor = lerp(mouth.widthFactor, 0.72, clamp(face.round ?? 0, 0, 1)); } // "oh"
-    rig.setExpression?.({ blink: blinker.update(dt), gaze: look, ...mouth, talk: talk.k * (0.5 + 0.5 * Math.sin(time * 1.7) * Math.sin(time * 0.6)), face });
+    rig.setExpression?.({ blink: blinker.update(dt) * (still ? 0 : 1), gaze: look, ...mouth, talk: talk.k * (0.5 + 0.5 * Math.sin(time * 1.7) * Math.sin(time * 0.6)), face });
   }
 
   update(0);
@@ -207,6 +208,8 @@ export function createAvatar(rig = buildRig()) {
     feel(name, seconds = 2) { if (name) feeling = FEELINGS[name] && { face: FEELINGS[name], t: 0, seconds }; else if (feeling) feeling.seconds = Math.min(feeling.seconds, feeling.t); },
     play,
     update,
+    /** For a picture: no blink while on. */
+    setStill(on) { still = !!on; },
     setReducedMotion(v) { ctx.reduced = !!v; },
     kind: rig.kind ?? (rig.applySpec ? 'styled' : 'mannequin'),
     applySpec(spec) { rig.applySpec?.(spec); },

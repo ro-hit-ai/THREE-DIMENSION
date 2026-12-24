@@ -73,7 +73,7 @@ export function initLiving({ stage, container, getAvatar, editor, dressing, spea
     if (r.mood !== undefined) tools.mood(r.mood);
     for (const c of r.commands) {
       if (c === 'undo' || c === 'redo') { if (!(await history[c]())) return [`Nothing to ${c}`]; }
-      else if (c === 'surprise') dressing.surprise(); else if (c === 'confetti') dressing.confetti(); else if (c === 'photo') dressing.snapshot(); else if (c === 'reset') dressing.change(DEFAULT_LOOK);
+      else if (c === 'surprise') dressing.surprise(); else if (c === 'confetti') dressing.confetti(); else if (c === 'photo') dressing.snapshot(); else if (c === 'card') { const no = tools.card(); if (no) return [no]; } else if (c === 'reset') dressing.change(DEFAULT_LOOK);
       else if (c === 'face' || c === 'body') { film.release(); tools.view(c); } else if (c === 'turn' || c === 'still') tools.turn(c === 'turn'); else if (c === 'stop') { turn++; tools.stop(); }
     }
     const parts = [...r.parts]; // the camera shows what changed, when that is one place

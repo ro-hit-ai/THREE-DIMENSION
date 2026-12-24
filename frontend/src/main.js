@@ -1,3 +1,4 @@
+import { initCard } from './card/panel.js';
 import { herStyleFromPhoto } from './avatar/herHair.js';
 import { initConversation } from './conversation/panel.js';
 import * as THREE from 'three';
@@ -515,6 +516,13 @@ function advance(dt, step) {
   living.update(dt);
   stage.render(step);
 }
+// ---- the share card: a picture of the avatar to send to friends (card/, docs/SHARE_CARD.md) ----
+const card = initCard({
+  opener: document.getElementById('card-open'), stage, getAvatar: () => avatar, getLook: () => (avatar.canWear ? dressing.getLook() : {}), fromPhoto: () => !!linkedAvatarId && photo.on && avatar.kind !== 'mannequin',
+  scene: () => (party.shown ? stage.scene.background.image : null),
+  allowed: () => (isRecording() || recording.drives ? 'Finish the video first.' : presenter?.on ? 'Stop presenting first.' : conversation?.playing ? 'Stop the conversation first.' : null),
+  onOpen() { living?.reveal.end(); speech.stop(); },
+});
 let chat = null; // the AI chat panel, made below
 // While a model on this computer writes an answer the stage is drawn less often, which leaves it more of the processor (framePace.js).
 const pacer = createPacer();
@@ -527,6 +535,7 @@ living = initLiving({
   speaking: () => speech.speaking, writing: () => !!chat?.writing, turning: () => stage.controls.autoRotate,
   busy: () => isRecording() || recording.drives || mirror.running || !!conversation?.playing || !!presenter?.on || !!rooms.view?.peers.length || avatar.kind === 'head3d' || avatar.kind === 'mannequin',
   tools: {
+    card: () => card.open(),
     kind: () => wanted, showKind, view: (v) => setFaceView(v === 'face'), turn: setAutoRotate,
     mood(name) { avatar.setMood(name); showMood(); }, stop() { avatar.stop?.(); speech.stop(); setAutoRotate(false); }, hush: () => speech.stop(), speak: (words) => speech.speakText(words),
     toChat: (words) => chat.draft(words), // the person presses Send: the chat may use a model elsewhere
