@@ -2,7 +2,7 @@
 // made here and put in the drawer by src/ui/shell.js; its menu button is in index.html. Everything is saved on this computer's backend; the key
 // that opens the profile stays in this browser (localStorage), so the profile can be changed only from here.
 import './dating.css';
-import { blockPerson, deleteProfile, getDatingOptions, getProfile, meetAgain, reportPerson, saveProfile, signUpProfile, tellDate } from '../api.js';
+import { askVideo, blockPerson, deleteProfile, getDatingOptions, getProfile, meetAgain, reportPerson, saveProfile, signUpProfile, tellDate } from '../api.js';
 import { createDateView } from './dateView.js';
 import { createFigure } from './figure.js';
 import { createIntro } from './intro.js';
@@ -107,6 +107,7 @@ export function initDating({ currentAvatarId = () => null, rooms = null, say: sp
     async again(id, yes) { const r = await meetAgain(me, id, yes); return r.ok ? r.body : null; },
     dated: (id, date) => { tellDate(me, id, date); }, // only for the suggestions: nothing to say when it fails
     photo: (id) => people.photoStep(id) >= 3 && !!draft.avatar_id && currentAvatarId() === draft.avatar_id, // the photo they said yes for, not another on the stage
+    async video(id, word) { const r = await askVideo(me, id, word); return r.ok ? r.body : r.status ? { ready: false, mine: false, both: false } : null; }, // refused: no match any more, or the photos are hidden
     async block(id) { const r = await blockPerson(me, id); return r.ok || r.status === 404; }, // 404: they blocked first, or are gone
     async report(id, report) { const r = await reportPerson(me, id, report); return r.ok ? null : r.body?.error?.message ?? 'The report could not be saved. Is the backend running?'; },
     reasons: () => options?.report_reasons ?? [],

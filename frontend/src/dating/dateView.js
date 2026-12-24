@@ -3,6 +3,7 @@
 import { forbidRecording } from '../record/hooks.js';
 import { GAMES, PLACES, createDate, createMeter } from './date.js';
 import { linesOf, reportForm } from './report.js';
+import { videoPart } from './video.js';
 
 const NO_RECORDING = 'Dates are not recorded, by either of you';
 
@@ -20,10 +21,11 @@ const button = (text, act, className = '') => { const b = el('button', { type: '
  * @param invite (matchId, code) -> sends the invitation, resolves to whether it went; again (matchId, yes) -> { both } | null
  * @param dated (matchId, { seconds, mine, theirs }): the date is over, how long it was and how long each talked
  * @param photo (matchId) -> whether our avatar may wear its photo face with this match
+ * @param video (matchId, word?) -> { ready, mine, both } | null: the two yeses for video (video.js)
  * @param block (matchId) -> whether it went; report (matchId, { reason, note, lines, block }) -> null or why not; reasons () -> [{ id, label }]
  * @param onEnd () the date is over and the panel is free again
  */
-export function createDateView({ box, rooms, name, say, stage, body, invite, again, dated = () => {}, photo = () => false, block, report, reasons = () => [], onEnd }) {
+export function createDateView({ box, rooms, name, say, stage, body, invite, again, dated = () => {}, photo = () => false, video = async () => null, block, report, reasons = () => [], onEnd }) {
   let allow = null, allowGuest = null; // allows recording again: after a date, and after a room where someone else is on a date
   let date = null; // { who: { id, display_name }, game: createDate, met, peer, over, code, trouble, reporting }
   const id = () => rooms.view?.me ?? null, peer = () => rooms.view?.peer ?? null;
@@ -44,8 +46,12 @@ export function createDateView({ box, rooms, name, say, stage, body, invite, aga
     speak.addEventListener('submit', (e) => { e.preventDefault(); const t = words.value.trim(); if (!t) return; words.value = ''; date.own.push({ who: 'me-said', text: t, at: rooms.view?.log.at(-1)?.at ?? 0 }); say(t); });
     const change = el('div', { className: 'dating-body-row', hidden: true }), swap = button('', () => { body.use(body.wanted()); change.hidden = true; });
     change.append(el('span', { className: 'hint' }), swap);
-    const during = el('div', { className: 'dating-during' }, places, games, table, mic, speak);
-    Object.assign(parts, { line, heard, places, games, table, mic, during, change, swap });
+    let to = null; // whom our camera goes to
+    const film = videoPart({ name: who.display_name, button, ask: (word) => video(who.id, word), theirs: () => rooms.videoOf(peer()),
+      alone: () => { const v = rooms.view; return !!date?.peer && v?.peers.length === 1 && v.link === 'direct'; },
+      send(track) { if (track) to = peer(); const went = !!to && rooms.video(to, track); if (!track) to = null; return went; } });
+    const during = el('div', { className: 'dating-during' }, film.box, places, games, table, mic, speak);
+    Object.assign(parts, { film, line, heard, places, games, table, mic, during, change, swap });
     box.replaceChildren(el('div', { className: 'dating-date-head' }, el('h3', { textContent: `Date with ${who.display_name}` }), button('Leave the date', end)), safety(who), line, change, during, heard);
     box.hidden = false; box.closest('#dating-panel')?.classList.add('on-date');
   }
@@ -63,11 +69,12 @@ export function createDateView({ box, rooms, name, say, stage, body, invite, aga
     stop.addEventListener('blur', () => { if (!stop.disabled) { sure = false; stop.textContent = 'Block'; } });
     return el('div', { className: 'row dating-safety' }, stop, button('Report', () => askReport(who), 'dating-delete'));
   }
-  /** The form in place of the date. Its lines are taken now; while it is open the microphone is off, and the date goes on behind it until it is sent. */
+  /** The form in place of the date. Its lines are taken now; while it is open the microphone and the camera are off, and the date goes on behind it until it is sent. */
   function askReport(who) {
     if (date.reporting) return;
     const before = [...box.children];
     date.lines = date.over ? date.lines : linesOf(rooms.view?.log, date.own);
+    if (!date.over) parts.film.video.stop();
     if (!date.over && rooms.micOn) rooms.mic();
     const form = reportForm({ name: who.display_name, reasons: reasons(), lines: date.lines ?? [],
       back() { date.reporting = false; box.replaceChildren(...before); draw(); },
@@ -113,6 +120,7 @@ export function createDateView({ box, rooms, name, say, stage, body, invite, aga
     parts.line.textContent = date.trouble ? date.trouble : here ? (v.link === 'direct' ? 'You are together.' : v.link === 'relay' ? 'You are together, without a voice line: type what you want to say.' : `${them} is coming in\u2026`)
       : date.met ? `${them} has left. They can come back with the same invitation.` : date.code === null ? 'Getting the place ready\u2026' : date.host ? `The invitation is in your chat. Waiting for ${them}\u2026` : 'Going there\u2026';
     parts.during.hidden = !here;
+    parts.film.video.check(); parts.film.draw();
     const want = body.wanted(), now = body.now(), man = want === 'male';
     parts.change.hidden = !want || !['male', 'female'].includes(now) || now === want;
     parts.change.firstChild.textContent = `Your avatar is the ${man ? 'woman' : 'man'} now.`; parts.swap.textContent = `Use the ${man ? 'man' : 'woman'}`;
@@ -141,6 +149,7 @@ export function createDateView({ box, rooms, name, say, stage, body, invite, aga
   function leave() {
     if (!date || date.over) return;
     date.lines ??= linesOf(rooms.view?.log, date.own);
+    parts.film.video.stop(); // the camera first
     date.over = true; clearInterval(clock);
     rooms.leave(); stage.place(null); allow?.(); allow = null;
   }

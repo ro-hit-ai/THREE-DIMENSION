@@ -46,6 +46,11 @@ button.dating-delete { color: var(--bad); }
 .dating-hello { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 .dating-hello q { font-size: 15px; line-height: 1.45; overflow-wrap: anywhere; }
 #dating-panel textarea { width: 100%; resize: vertical; }
+.dating-video { display: flex; flex-direction: column; gap: 8px; }
+.dating-video video { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px; background: #000; }
+.dating-video video.own { transform: scaleX(-1); }
+.dating-video-both { position: relative; }
+.dating-video-both video.own { position: absolute; right: 8px; bottom: 8px; width: 28%; border: 2px solid var(--surface); }
 .dating-safety button { padding: 6px 12px; font-size: 13px; }
 .dating-report { display: flex; flex-direction: column; gap: 14px; }
 .dating-report h3:focus { outline: none; }

@@ -110,6 +110,8 @@ export const sendMessage = (me, id, text) => mine(me, `messages/${encodeURICompo
 export const meetAgain = (me, id, again) => mine(me, `again/${encodeURIComponent(id)}`, 'PUT', { again });
 /** After a date: { seconds, mine, theirs }, for this person's own suggestions. */
 export const tellDate = (me, id, date) => mine(me, `dates/${encodeURIComponent(id)}`, 'PUT', date);
+/** Video on a date: word 'yes', 'keep' (renews a yes) or 'no'; without one only looks. -> { ready, mine, both } */
+export const askVideo = (me, id, word) => mine(me, `video/${encodeURIComponent(id)}`, ...(word ? ['PUT', { say: word }] : []));
 export const askPhotoStep = (me, id, step) => mine(me, `photos/${encodeURIComponent(id)}`, 'PUT', { step });
 /** A picture: { ok, blob } or { ok: false, body }. */
 async function pictureOf(me, path) {

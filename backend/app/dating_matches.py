@@ -157,7 +157,7 @@ def _part(con, a: str, b: str) -> None:
     for x, y in ((a, b), (b, a)):
         dating_learn.keep(con, x, y, dating_learn.outcome_now(con, x, y))
     con.execute("DELETE FROM dating_choices WHERE from_id = ? AND to_id = ?", (a, b))
-    for table in ("dating_messages", "dating_again", "dating_photos"):
+    for table in ("dating_messages", "dating_again", "dating_photos", "dating_video"):
         con.execute(f"DELETE FROM {table} WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?)", (a, b, b, a))
 
 

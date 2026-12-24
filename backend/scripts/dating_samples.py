@@ -79,7 +79,7 @@ def remove(storage: Path) -> int:
         for i in ids:
             for table in ("dating_profiles", "profile_answers"):
                 con.execute(f"DELETE FROM {table} WHERE user_id = ?", (i,))
-            for table in ("dating_choices", "dating_blocks", "dating_messages", "dating_again", "dating_photos", "dating_dates", "dating_reports"):
+            for table in ("dating_choices", "dating_blocks", "dating_messages", "dating_again", "dating_photos", "dating_dates", "dating_reports", "dating_video"):
                 con.execute(f"DELETE FROM {table} WHERE from_id = ? OR to_id = ?", (i, i))
             con.execute("DELETE FROM users WHERE id = ?", (i,))
     return len(ids)
