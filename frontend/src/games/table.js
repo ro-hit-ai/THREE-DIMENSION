@@ -7,7 +7,7 @@ import { SEAT } from '../world/seats.js';
 import { fitCamera } from './fit.js';
 
 const TOP = 0.76, CELL = 0.115, FROM = 0.6, YAW = 1.3; // the table's top; between two fields; how far from the board one sits, and how one is turned: a little toward the camera
-const SEATS = [-1, 1].map((s) => ({ x: s * FROM * Math.sin(YAW), z: -FROM * Math.cos(YAW), yaw: -s * YAW, spot: { side: s < 0 ? -1 : 1, gap: 0.5, ahead: -0.05 } }));
+const SEATS = [-1, 1].map((s) => ({ x: s * FROM * Math.sin(YAW), z: -FROM * Math.cos(YAW), yaw: -s * YAW, spot: { side: s < 0 ? -1 : 1, gap: 0.42, ahead: 0.16 } }));
 /** Where field `cell` is on the table; the first is at the back on the left, as both see it on their screen. */
 export const fieldAt = (cell) => [((cell % 3) - 1) * CELL, (Math.floor(cell / 3) - 1) * CELL];
 /** Where that is for whoever sits on the left (0) or the right (1): for avatar.play('reach'). */
@@ -69,7 +69,7 @@ export function createTable({ stage, remote, getAvatar, cover, onField }) {
     win(line) { won = line && { line, at: time + 1 }; },
     clear() { won = null; for (const p of pieces) { p.at = null; p.cross.visible = p.ring.visible = false; } },
     tick(dt, theirs, calm) {
-      if (!on) return; time += dt; shown = fitCamera(stage, cover(), { wide: 1.75, high: 1.5, at: 0.86, tilt: Math.PI / 6, more: 0.3 }, shown); getAvatar().setSit?.(SEAT); theirs?.setSit?.(SEAT);
+      if (!on) return; time += dt; shown = fitCamera(stage, cover(), { wide: 2.05, high: 1.6, at: 0.86, tilt: Math.PI / 6, more: 0.3 }, shown); getAvatar().setSit?.(SEAT); theirs?.setSit?.(SEAT);
       pieces.forEach((p, i) => {
         if (p.at === null) return;
         const t = time - p.at, m = p.now; m.visible = t >= 0; if (t < 0) return;
