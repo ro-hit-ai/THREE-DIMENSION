@@ -154,3 +154,14 @@ test('a thin beard is only a soft shade when stylized; the hair of the head keep
   const start = (style) => buildFuzz(head, style).material.userData.cartoon.start;
   assert.match(start('beard'), /fuzzFull < 0\.55\) discard/); assert.doesNotMatch(start('short'), /discard/);
 });
+
+test('stylized black hair: only the locks that shine are lit, so it is neither one black nor one grey shape', async () => {
+  const avatar = createAvatar(buildMaleRig({ model: await load('male08') })), { scene } = onStage(avatar, 'stylized'); draw(scene);
+  const hair = meshes(avatar.object3d).map((m) => m.material).filter((m) => m.userData.cartoon?.hair); assert.ok(hair.length);
+  for (const m of hair) {
+    const code = compiled(m).fragmentShader, [from, to] = code.match(/lock = smoothstep\(([\d.]+), ([\d.]+), dot\(reflectedLight\.directSpecular/).slice(1).map(Number);
+    const lock = (shine) => THREE.MathUtils.smoothstep(shine, from, to);
+    assert.ok(lock(0.012) < 0.05, 'the even light on all of the hair'); assert.ok(lock(0.06) === 1, 'the band where it shines'); // both measured in the browser in the studio light
+    assert.match(code, /\(own \+ 0\.02\) \/ \(grey \+ 0\.02\) \* mix\(0\.005, 0\.067, lock\)/);
+  }
+});
