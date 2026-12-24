@@ -22,16 +22,25 @@ export function viewPose(view, scale = 1) {
   return { position: target.clone().add(new THREE.Vector3(0, 0.03, FACE_DISTANCE)), target, min: 0.3, max: 2.5 };
 }
 
+const BACKDROP = { // from the middle to the edges, for each look (avatar/drawing.js)
+  realistic: [[0, '#7d8499'], [0.35, '#575d70'], [0.7, '#2c303c'], [1, '#171920']],
+  stylized: [[0, '#b39a9c'], [0.35, '#86707f'], [0.7, '#4c4258'], [1, '#2c2739']],
+};
 /** The dark studio: a soft light behind the avatar (so dark hair and clothes stand out), darker toward the edges. */
 function studioBackdrop() {
-  const c = document.createElement('canvas'), g = c.getContext('2d');
+  const c = document.createElement('canvas');
   c.width = c.height = 512;
-  const f = g.createRadialGradient(256, 225, 0, 256, 225, 370);
-  for (const [at, colour] of [[0, '#7d8499'], [0.35, '#575d70'], [0.7, '#2c303c'], [1, '#171920']]) f.addColorStop(at, colour);
-  g.fillStyle = f; g.fillRect(0, 0, 512, 512);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
+  paintBackdrop(tex, 'realistic');
   return tex;
+}
+function paintBackdrop(tex, look) {
+  const g = tex.image.getContext('2d');
+  const f = g.createRadialGradient(256, 225, 0, 256, 225, 370);
+  for (const [at, colour] of BACKDROP[look] ?? BACKDROP.realistic) f.addColorStop(at, colour);
+  g.fillStyle = f; g.fillRect(0, 0, 512, 512);
+  tex.needsUpdate = true;
 }
 /** The floor is a pool of light: full under the feet, gone toward its rim, so it has no edge against the backdrop. */
 function poolOfLight() {
@@ -84,6 +93,7 @@ export function createStage(container) {
   scene.add(ground);
 
   const drawing = createDrawing(scene); // realistic or stylized: hooked to the scene, so every picture made of it follows
+  drawing.onChange((name) => { lamps.setLook(name); paintBackdrop(backdrop, name); }); // the stylized studio is warm; the light that follows the mood (living/light.js) builds on it
 
   const camera = new THREE.PerspectiveCamera(40, 1, 0.05, 60);
   camera.position.copy(HOME);
