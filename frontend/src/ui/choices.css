@@ -37,5 +37,5 @@
   .dress-grid.dress-cloths { grid-auto-columns: 66px; }
   :is(.swatches, .dress-swatches) { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: -12px; padding: 4px 28px 4px 4px; }
   .dress-row .dress-swatches { flex-basis: calc(100% + 12px); }
-  #spec-panel [aria-label='Character type'] img { aspect-ratio: 1; }
+  #spec-panel [aria-label='Character type'] img { aspect-ratio: 5 / 4; }
 }

@@ -64,7 +64,7 @@ await appPage.goto(`${base}/index.html`);
 await appPage.waitForSelector('#mirror-toggle', { state: 'attached', timeout: 120000 });
 await appPage.waitForFunction(() => !document.getElementById('spec-status')?.textContent.includes('Loading'), null, { timeout: 180000 }).catch(() => {});
 await appPage.waitForTimeout(3000);
-await appPage.click('#nav-moves'); // mirror mode is in the Moves panel
+await appPage.click('#nav-avatar'); await appPage.click('#nav-moves'); // mirror mode is in the Moves panel
 await appPage.click('#mirror-toggle');
 const appStates = [];
 for (let i = 0; i < 40; i++) {
