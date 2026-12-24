@@ -1,0 +1,29 @@
+// Sitting down while out together (world/sitting.js, places/sits.js): two pages against each other.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { SITS } from '../src/places/sits.js';
+import { placeAll } from '../src/rooms/group.js';
+import { createSitting } from '../src/world/sitting.js';
+
+function pair(place = 'rooftop') {
+  let a, b; const lost = { now: false }, on = (get, from) => (d) => { if (!lost.now) get().take(from, JSON.parse(JSON.stringify(d))); };
+  a = createSitting({ me: () => 'p1', send: on(() => b, 'p1') }); b = createSitting({ me: () => 'p2', send: on(() => a, 'p2') }); a.begin(SITS[place]); b.begin(SITS[place]);
+  const run = (s) => { let r; for (let i = 0; i < s * 60; i++) r = [a.tick(1 / 60, ['me', 'p2'], placeAll(2)), b.tick(1 / 60, ['me', 'p1'], placeAll(2))]; return r; };
+  return { a, b, run, lost };
+}
+test('one walks to the seat and sits; the other stands beside it until they sit down themselves', () => {
+  const w = pair(); assert.deepEqual(w.run(0.1), [null, null]); w.a.toggle(); let [a, b] = w.run(0.5); assert.ok(a[0].speed > 1 && a[0].sit === null); [a, b] = w.run(6);
+  assert.ok(a[0].sit > 0.4 && a[0].speed === 0 && a[1].sit === null); assert.ok(Math.hypot(a[0].x - b[1].x, a[0].z - b[1].z) < 0.02, 'both pages see the same'); assert.ok(Math.hypot(a[0].x, a[0].z) < 1.2, 'in the middle of the picture');
+  w.b.toggle(); [a, b] = w.run(6); assert.ok(a.every((p) => p.sit) && Math.abs(Math.hypot(a[0].x - a[1].x, a[0].z - a[1].z) - 0.76) < 0.05, 'beside each other');
+  w.a.toggle(); w.b.toggle(); assert.deepEqual(w.run(12), [null, null], 'back where they were'); assert.deepEqual(w.a.middle, [0, 0]);
+});
+test('both press at once: whoever came first keeps the seat, the other one gets the next', () => {
+  const w = pair(); w.lost.now = true; w.a.toggle(); w.b.toggle(); w.lost.now = false; w.run(3); const [a, b] = w.run(6); assert.ok(a.every((p) => p.sit) && b.every((p) => p.sit)); assert.ok(Math.hypot(a[0].x - b[1].x, a[0].z - b[1].z) < 0.02 && Math.hypot(a[0].x - a[1].x, a[0].z - a[1].z) > 0.5);
+});
+test('someone who leaves frees the seat; what is not right is ignored', () => {
+  const w = pair('beach'); w.b.toggle(); assert.ok(w.a.any); w.a.tick(0.1, ['me'], placeAll(1)); assert.ok(!w.a.any);
+  for (const bad of [null, {}, { sit: 9 }, { sit: -1 }, { sit: '0' }, { sit: 0.5 }]) w.a.take('p2', bad); assert.ok(!w.a.any); w.a.begin(null); w.a.toggle(); w.a.take('p2', { sit: 0 }); assert.ok(!w.a.any && !w.a.can);
+});
+test('every place: room for each of six, and nobody stands in a seat or in somebody else', () => {
+  for (const [name, p] of Object.entries(SITS)) { const all = [...p.seats, ...p.stand]; assert.ok(p.seats.length >= 2 && p.stand.length >= 5, name); all.forEach((a, i) => all.slice(i + 1).forEach((b) => assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 0.45, `${name}: ${JSON.stringify([a, b])}`))); }
+});
