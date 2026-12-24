@@ -40,15 +40,17 @@ function answerBlock(q, entries, options, onChange = () => {}) {
     const e = entries[q.id];
     const mine = select(q.answers, e?.answer, 'Skip this one');
     mine.setAttribute('aria-label', `Your answer: ${q.text}`);
-    mine.addEventListener('change', () => { setAnswer(entries, q, mine.value); draw(); onChange(); });
+    mine.addEventListener('change', () => { setAnswer(entries, q, mine.value); draw(); wrap.querySelector('select').focus(); onChange(); });
     wrap.replaceChildren(el('p', { className: 'dating-q-text', textContent: q.text }), field('Your answer', mine));
     if (!e?.answer) return;
     const imp = select(options.importance, e.importance);
-    imp.addEventListener('change', () => { e.importance = imp.value; onChange(); });
+    imp.addEventListener('change', () => { e.importance = imp.value; draw(); wrap.querySelector('.dating-importance select')?.focus(); onChange(); }); // drawn again: the Dealbreaker note
+    const matters = field('How much it matters', imp, e.importance === 'dealbreaker' ? 'Dealbreaker: you will never be matched with someone whose answer you do not accept.' : null);
+    matters.classList.add('dating-importance');
     wrap.append(
       el('p', { className: 'dating-sub', textContent: 'Answers you accept from a partner' }),
       chips(q.answers, e.accepted, { name: `Answers you accept: ${q.text}`, onChange }),
-      field('How much it matters', imp, e.importance === 'dealbreaker' ? 'Dealbreaker: you will never be matched with someone whose answer you do not accept.' : null),
+      matters,
     );
   };
   draw();
@@ -73,7 +75,10 @@ export function initDating({ currentAvatarId = () => null, storage = window.loca
   document.body.appendChild(panel);
 
   let options = null, draft = emptyDraft(), me = loadMe(storage), step = 0, q = 0, problems = {}, saving = false, confirmDelete = false;
-  const say = (text, kind = '') => { status.textContent = text; status.dataset.kind = kind; };
+  const say = (text, kind = '') => {
+    status.textContent = text; status.dataset.kind = kind;
+    if (kind) requestAnimationFrame(() => status.scrollIntoView({ block: 'nearest' })); // on a phone it is below what shows of the panel
+  };
 
   async function start() {
     say('Loading…');
@@ -258,7 +263,7 @@ export function initDating({ currentAvatarId = () => null, storage = window.loca
     if (!confirmDelete) { confirmDelete = true; draw(); return; }
     const r = await deleteProfile(me.id, me.key);
     if (r.ok || r.status === 404) {
-      forgetMe(storage); me = null; draft = emptyDraft(); step = 0; confirmDelete = false;
+      forgetMe(storage); me = null; draft = emptyDraft(); step = 0; q = 0; problems = {}; confirmDelete = false;
       say('Your profile is deleted from this computer.', 'good');
     } else say(r.body?.error?.message ?? 'The profile could not be deleted.', 'error');
     draw();
