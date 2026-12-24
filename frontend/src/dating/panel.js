@@ -4,11 +4,13 @@
 import './dating.css';
 import { deleteProfile, getDatingOptions, getProfile, meetAgain, saveProfile, signUpProfile } from '../api.js';
 import { createDateView } from './dateView.js';
+import { createFigure } from './figure.js';
+import { createIntro } from './intro.js';
 import { LOOK_KINDS, hairFor, lookFromStage, withKind } from './look.js';
 import { createPeople } from './people.js';
 import { createPortraits } from './portrait.js';
 import { invitation } from './talk.js';
-import { STEPS, checkDraft, countAnswered, dropDraft, emptyDraft, forgetMe, fromProfile, keepDraft, keptDraft, loadMe, saveMe, setAnswer, stepOf, toBody, toggle } from './profile.js';
+import { STEPS, checkDraft, countAnswered, dropDraft, emptyDraft, forgetMe, fromProfile, introProblem, keepDraft, keptDraft, loadMe, saveMe, setAnswer, stepOf, toBody, toggle } from './profile.js';
 
 function el(tag, props = {}, ...kids) {
   const e = Object.assign(document.createElement(tag), props);
@@ -65,7 +67,7 @@ function answerBlock(q, entries, options, onChange = () => {}) {
 /**
  * @param rooms rooms/panel.js, say (words), stage and body: for a date with a match (dateView.js)
  * @param currentAvatarId () -> id of the avatar built from a photo that is on the stage now, or null
- * @param view { stage, reducedMotion }: for drawing the avatars on the cards (portrait.js); onStage () -> { kind, spec, look } of the avatar on the stage
+ * @param view { stage, reducedMotion, hush, lipDelay }: for the avatars on the cards (portrait.js) and what they say (intro.js); onStage () -> { kind, spec, look } of the avatar on the stage
  */
 export function initDating({ currentAvatarId = () => null, rooms = null, say: speak = () => {}, stage = null, body: avatarBody = null, view = null, onStage = null, storage = window.localStorage, session = window.sessionStorage } = {}) {
   const status = el('p', { id: 'dating-status', className: 'hint' });
@@ -92,7 +94,8 @@ export function initDating({ currentAvatarId = () => null, rooms = null, say: sp
     if (kind) requestAnimationFrame(() => status.scrollIntoView({ block: 'nearest' })); // on a phone it is below what shows of the panel
   };
 
-  const portraits = view && createPortraits(view);
+  const portraits = view && createPortraits(view), intro = view && createIntro({ hush: view.hush, lipDelay: view.lipDelay });
+  let mine = null; // the figure of their own card in step 6
   view?.stage.drawing.onChange(() => { if (panel.hidden) return; if (tab === 'profile') draw(); if (me) people.refresh(); }); // realistic or stylized: the cards as the stage
 
   // ---- people, matches, my profile: once there is a profile ----
@@ -105,7 +108,7 @@ export function initDating({ currentAvatarId = () => null, rooms = null, say: sp
     photo: (id) => people.photoStep(id) >= 3 && !!draft.avatar_id && currentAvatarId() === draft.avatar_id, // the photo they said yes for, not another on the stage
     onEnd: () => { people.show(); panel.scrollTop = 0; },
   });
-  const people = createPeople({ box: peopleBox, dates, portraits, say, me: () => me, options: () => options, shown: () => !panel.hidden && tab !== 'profile' && !dates?.on, view: () => tab, go: (t) => showTab(t), onCount: drawTabs });
+  const people = createPeople({ box: peopleBox, dates, portraits, intro, say, me: () => me, options: () => options, shown: () => !panel.hidden && tab !== 'profile' && !dates?.on, view: () => tab, go: (t) => showTab(t), onCount: drawTabs });
   function drawTabs() {
     tabs.hidden = !me || !options;
     const news = people.news;
@@ -277,8 +280,10 @@ export function initDating({ currentAvatarId = () => null, rooms = null, say: sp
           : current ? 'Link the avatar on the stage now' : 'Keep my linked avatar';
         out.push(el('label', { className: 'consent' }, link, el('span', { textContent: `${which}. Others see the avatar first; your photo stays on this computer.` })));
       } else out.push(el('p', { className: 'hint', textContent: 'No avatar yet. Build one from your photo in the Photo panel, then come back here to link it. You can save without one.' }));
+      mine = null;
       if (portraits && onStage) out.push(...cardAvatar());
-      const left = checkDraft(draft, options, { signingUp: !me });
+      if (intro) out.push(...cardHello());
+      const { intro: hello, ...left } = checkDraft(draft, options, { signingUp: !me }); // the hello is still being typed here: it is checked on saving
       if (Object.keys(left).length) out.push(el('p', { className: 'hint', textContent: 'Still to do before saving:' }), el('ul', { className: 'dating-errors' }, ...Object.values(left).map((m) => el('li', { textContent: m }))));
       const save = el('button', { type: 'button', className: 'primary', textContent: me ? 'Save changes' : 'Create my profile', disabled: saving || !!Object.keys(left).length });
       save.addEventListener('click', submit);
@@ -300,9 +305,9 @@ export function initDating({ currentAvatarId = () => null, rooms = null, say: sp
     show.addEventListener('change', () => { draft.show_look = show.checked; draw(); });
     const out = [el('label', { className: 'consent' }, show, el('span', { textContent: 'Show my avatar on my card. Others see its body, colours, hair and clothes; never your photo or anything measured on your face.' }))];
     if (!draft.show_look) return out;
-    const img = el('img', { alt: 'How your avatar looks on your card' }), pic = el('div', { className: 'dating-figure' }, img), hue = me ? parseInt(me.id.slice(0, 4), 16) % 360 : 255;
-    pic.style.setProperty('--hue', String(hue));
-    const redraw = () => { const look = draft.look; portraits.picture(look, hue).then((src) => { if (src && draft.look === look) img.src = src; }).catch((e) => { console.warn('dating: my card', e); if (draft.look === look) pic.replaceChildren(el('p', { className: 'hint', textContent: 'The picture could not be drawn. Saving still works.' })); }); };
+    const hue = me ? parseInt(me.id.slice(0, 4), 16) % 360 : 255;
+    mine = createFigure({ portraits, hue, name: 'How your avatar looks on your card', press: false });
+    const redraw = () => mine.set(draft.look);
     const hair = el('select'), fill = () => { hair.replaceChildren(...hairFor(draft.look.kind).map((h) => el('option', { value: h, textContent: h === 'longwavy' ? 'Long, wavy' : h[0].toUpperCase() + h.slice(1) }))); hair.value = draft.look.hair_style; };
     hair.addEventListener('change', () => { draft.look = { ...draft.look, hair_style: hair.value }; redraw(); });
     const kinds = el('div', { className: 'dating-chips', role: 'radiogroup' });
@@ -315,7 +320,28 @@ export function initDating({ currentAvatarId = () => null, rooms = null, say: sp
     const again = el('button', { type: 'button', textContent: 'Copy the avatar on the stage' });
     again.addEventListener('click', () => { take(); draw(); });
     fill(); redraw();
-    return [...out, pic, kinds, field('Hair', hair), el('div', { className: 'row' }, again), el('p', { className: 'hint', textContent: 'To change the clothes, use Dress up first, then copy it here.' })];
+    return [...out, mine.box, kinds, field('Hair', hair), el('div', { className: 'row' }, again), el('p', { className: 'hint', textContent: 'To change the clothes, use Dress up first, then copy it here.' })];
+  }
+
+  /** What their avatar says on the card, the voice, and hearing it. */
+  function cardHello() {
+    const most = options.limits.max_intro ?? 160;
+    const words = el('textarea', { rows: 3, maxLength: most, value: draft.intro, placeholder: 'Hi, I\u2019m \u2026 I love \u2026' });
+    const voice = el('select', {}, el('option', { value: '', textContent: 'One that fits my avatar' }));
+    const left = el('small', { className: 'hint' }), hear = el('button', { type: 'button', textContent: '\u25B6 Hear it' });
+    const count = () => { const wrong = introProblem(draft.intro, most); left.textContent = wrong ?? `${[...draft.intro].length} of ${most}. Everyone who sees your card can read and hear it. The voices speak English.`; hear.disabled = !draft.intro.trim() || !!wrong; };
+    words.addEventListener('input', () => { draft.intro = words.value; count(); });
+    voice.addEventListener('change', () => { draft.intro_voice = voice.value; });
+    intro.voices().then((list) => { for (const v of list) voice.append(el('option', { value: v.id, textContent: `${v.name} (${v.gender.toLowerCase()})` })); voice.value = draft.intro_voice; if (voice.selectedIndex < 0) voice.value = ''; });
+    hear.addEventListener('click', async () => {
+      if (hear.dataset.on) { intro.stop(); return; }
+      hear.dataset.on = 'yes'; hear.textContent = '\u25A0 Stop'; say('');
+      const wrong = await intro.say({ text: draft.intro.trim(), voice: draft.intro_voice, kind: draft.show_look ? draft.look?.kind : null, gender: draft.gender, figure: mine, anchor: hear });
+      delete hear.dataset.on; hear.textContent = '\u25B6 Hear it';
+      if (wrong) say(wrong, 'error');
+    });
+    count();
+    return [field('Say hello (optional): your avatar says it on your card', words), left, field('Voice', voice), el('div', { className: 'row' }, hear)];
   }
 
   async function submit() {
