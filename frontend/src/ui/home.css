@@ -35,3 +35,7 @@ body.at-home #stage { right: -34vw; } /* the picture goes on past the edge, so t
 }
 /* fingers */
 @media (pointer: coarse) { #drawer .drawer-tabs button { min-height: 44px; } #drawer-head button.round { width: 44px; height: 44px; } }
+/* a narrow phone: the headline says it, and all four pictures fit under it */
+@media (max-width: 400px) { #home-text { display: none; } }
+@media (max-width: 400px) and (min-height: 641px) { #home-go span { display: none; } #home-go img { height: 80px; } }
+@media (max-width: 400px) and (max-height: 640px) { #home-go img { height: 40px; } #home-go strong { font-size: 13px; } #home h2 { font-size: 18px; } #home h2 br { display: none; } }
