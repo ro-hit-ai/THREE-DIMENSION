@@ -1,5 +1,6 @@
 // Things that stand in more than one place. kit: see kit.js; r: random numbers.
-import { pipe, strip } from './kit.js';
+import * as THREE from 'three';
+import { FINISH, pipe, strip } from './kit.js';
 
 /** Floorboards, going on at the picture's edges. hue, strong, light: their colour, as in hsl(). */
 export const boards = (hue = 27, strong = 38, light = 41) => (g, w, h, r) => {
@@ -34,4 +35,21 @@ export function plant(kit, r, x, y, z, size, leaves) {
     const a = k * 2.4 + r(), d = 0.35 + 0.35 * r(), h = 0.55 + 0.75 * r(), points = Array.from({ length: 6 }, (_, i) => { const t = i / 5; return [d * t * Math.cos(a), 0.26 + h * (1.55 * t - 0.72 * t * t), d * t * Math.sin(a)]; });
     kit.add(strip(points, (t) => (t < 0.35 ? 0.012 : 0.24 * Math.sin(Math.PI * Math.min(1, (t - 0.3) / 0.7)) + 0.004), [-Math.sin(a), 0, Math.cos(a)]), ['#3c7a45', '#4f9150', '#2d6440'][k % 3], { at: [x, y, z], size, thin: true });
   }
+}
+
+/**
+ * Lamps hanging down, each with its light as a cone in the haze. list: [colour, x, y, z]; the floor is at 0, where the light has faded.
+ * Returns one group for each lamp: turn it, and the light turns.
+ */
+export function beams(kit, list, { long = 5.4, wide = 0.66, strength = 0.66 } = {}) {
+  const ray = kit.keep(new THREE.CylinderGeometry(0.07, wide, long, 48, 1, true).translate(0, -long / 2, 0)), base = kit.keep(new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.BackSide, uniforms: { colour: { value: new THREE.Color() } },
+    vertexShader: 'varying vec2 at; varying float edge, high; void main() { at = uv; high = (modelMatrix * vec4(position, 1.0)).y; vec4 p = modelViewMatrix * vec4(position, 1.0); vec3 n = normalize(normalMatrix * normal); edge = abs(dot(n, normalize(p.xyz))); gl_Position = projectionMatrix * p; }',
+    fragmentShader: `uniform vec3 colour; varying vec2 at; varying float edge, high; void main() { gl_FragColor = vec4(colour * (0.12 + 0.88 * pow(at.y, 1.5)) * pow(edge, 2.4) * smoothstep(0.0, 1.5, high) * ${strength.toFixed(2)}, 1.0); ${FINISH} }`,
+  }));
+  return list.map(([c, x, y, z]) => {
+    const o = new THREE.Group(), m = kit.keep(base.clone()); m.uniforms.colour.value.set(c); const cone = new THREE.Mesh(ray, m); cone.renderOrder = 2; cone.name = 'beam'; o.add(cone); o.position.set(x, y, z); kit.group.add(o);
+    kit.add(kit.tube(0.11, 0.13, 0.26, 16), '#24242f', { at: [x, y, z] }).add(kit.box(0.3, 0.08, 0.16), '#2c2c38', { at: [x, y + 0.15, z] }).add(kit.tube(0.1, 0.1, 0.02, 16), c, { at: [x, y - 0.135, z], glow: 1.8 }).halo([x, y - 0.17, z], 1.3, c, 0.6);
+    return o;
+  });
 }
