@@ -90,6 +90,7 @@ function hairMaterial(map, gain) {
       '#include <map_fragment>\n if (!(vMapUv.x > 0.74 && vMapUv.y < 0.15)) diffuseColor.rgb *= hairGain;');
   };
   m.customProgramCacheKey = () => 'female-hair';
+  m.userData.cartoon = { hair: true };
   return m;
 }
 

@@ -193,5 +193,6 @@ export function clothMaterial({ a, b, kind = 'plain', cut = [0, 0, 1, -9], neck 
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, 0.25, clothShine);')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = mix(metalnessFactor, 0.7, clothShine);');
   };
+  m.userData.cartoon = { cut: m.onBeforeCompile }; // drawing.js: its outline ends where the garment does
   return m;
 }
