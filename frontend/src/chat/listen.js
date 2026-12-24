@@ -15,7 +15,8 @@ const ERRORS = {
   'language-not-supported': 'This language is not supported by the browser.',
 };
 
-export function createListener(Recognition, { lang = 'en-US' } = {}) {
+/** @param openMic async () -> { track, close() } the microphone to listen to (sound/microphone.js), or null: the browser opens its own */
+export function createListener(Recognition, { lang = 'en-US', openMic = null } = {}) {
   let active = null;
   let local = null; // whether the browser said it can listen on the computer
 
@@ -33,7 +34,19 @@ export function createListener(Recognition, { lang = 'en-US' } = {}) {
   function listen({ onPartial } = {}) {
     if (!Recognition) return Promise.reject(new Error('This browser cannot turn speech into text. Use Chrome or Edge, or type instead.'));
     cancel();
-    return where().then(() => new Promise((resolve, reject) => {
+    const mine = { abort() {} }; // stands for this time until there is a recogniser
+    active = mine;
+    return where().then(() => openMic?.()).catch((e) => {
+      if (e?.name === 'NotAllowedError') { if (active === mine) active = null; throw new Error(ERRORS['not-allowed']); }
+      return null; // any other trouble: the browser's own way
+    }).then((mic) => {
+      if (active !== mine) { mic?.close(); return ''; } // cancelled meanwhile
+      return hear(mic?.track ?? null, onPartial).catch((e) => { if (mic && e.again) { mic.close(); mic = null; return hear(null, onPartial); } throw e; }).finally(() => mic?.close());
+    });
+  }
+
+  function hear(track, onPartial) {
+    return new Promise((resolve, reject) => {
       const r = new Recognition();
       active = r;
       r.lang = lang;
@@ -54,11 +67,11 @@ export function createListener(Recognition, { lang = 'en-US' } = {}) {
       };
       r.onerror = (e) => {
         if (e.error === 'no-speech' || e.error === 'aborted') done(resolve, finalText.trim());
-        else done(reject, new Error(ERRORS[e.error] ?? `Speech to text stopped (${e.error}).`));
+        else done(reject, Object.assign(new Error(ERRORS[e.error] ?? `Speech to text stopped (${e.error}).`), { again: e.error === 'audio-capture' }));
       };
       r.onend = () => done(resolve, finalText.trim());
-      try { r.start(); } catch (err) { done(reject, new Error(`Speech to text could not start (${err.message}).`)); }
-    }));
+      try { if (track) r.start(track); else r.start(); } catch (err) { done(reject, Object.assign(new Error(`Speech to text could not start (${err.message}).`), { again: true })); }
+    });
   }
 
   function cancel() {

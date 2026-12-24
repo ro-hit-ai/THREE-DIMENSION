@@ -44,10 +44,18 @@ stored there or on the room server.
   loopback address, asked for by a local name) is marked `here` for the others that did too.
 - **Another device in the same room as you** (a phone on the table) still hears you and sends your voice back. Use headphones and keep the
   microphone on in one device only.
-- **Background sounds**: the microphone goes through a gate (`public/audio/voice-gate.js`, on the browser's sound thread) that only opens for a
-  sound clearly over the background and longer than a click. It learns the background from the last seconds and sends the sound 60 ms late,
-  so beginnings of words are kept. Between words it leaves 2 % of the sound. While you speak, the background is heard with you; other
-  voices near the microphone (a television) open it too. A browser without AudioWorklet sends the microphone as it is.
+- **Background sounds** (`frontend/src/sound/microphone.js`, `public/audio/voice-gate.js`): after the browser's own noise and echo filters, the
+  microphone goes through ours, on the browser's sound thread. It is 60 ms late, so beginnings of words are kept, and takes about 4 % of one
+  processor core. The AI chat and "Tell me what to change" listen through it too.
+  - *Cleaning*: a steady background (a fan, traffic) is turned down by up to 19 dB in each pitch, also while you speak (log-spectral rule
+    of Ephraim and Malah, with the background followed as the quietest of the last one to two seconds).
+  - *Gate*: it opens for a sound over the background that lasts longer than a click, and stays open only while it hears a pitch, as voices
+    have (passing cars have none; after such a mistake it is wary for a minute). Once your own voice was heard, a voice more than 14 dB
+    quieter (a television across the room) stays out; if you move away, that limit comes down 1 dB in 4 seconds. Shut, 2 % of the sound is left.
+  - *Measured* in Chrome with a made voice, a fan and traffic, over the browser's filter and the earlier gate: not speaking -55 to -100 dB, with
+    typing -51 to -88 dB, between words -48 to -52 dB, the words as loud as before.
+  - *Not solved*: someone close by or a loud television, above all while you speak; before your first words any voice opens it; whispering is
+    cut after a moment. A headset helps. A browser without AudioWorklet sends the microphone as it is.
 - **The wrong microphone**: once the microphone was allowed, the panel lists the microphones to choose from. A continuous stutter that starts with
   the microphone, even alone, can mean the computer's usual "microphone" is its own sound output (seen with Bluetooth earbuds on Linux):
   choose the real one, here or in the sound settings.
