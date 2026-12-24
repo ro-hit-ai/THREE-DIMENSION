@@ -18,7 +18,7 @@ from fastapi import APIRouter, Depends, Header
 from fastapi.responses import Response
 from pydantic import BaseModel
 
-from . import db
+from . import dating_photos, db
 from . import dating_options as opt
 from .config import Settings, get_settings
 from .dating import ID_RE, _clean_text, _error, _now, _owner, _read, age_on
@@ -110,9 +110,9 @@ def _matched(con, a: str, b: str) -> bool:
 
 
 def _part(con, a: str, b: str) -> None:
-    """Whatever was between the two is gone: the choice of the one who leaves, and the messages and the answers after a date of both."""
+    """Whatever was between the two is gone: the choice of the one who leaves, and the messages, the answers after a date and the photo steps of both."""
     con.execute("DELETE FROM dating_choices WHERE from_id = ? AND to_id = ?", (a, b))
-    for table in ("dating_messages", "dating_again"):
+    for table in ("dating_messages", "dating_again", "dating_photos"):
         con.execute(f"DELETE FROM {table} WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?)", (a, b, b, a))
 
 
@@ -167,7 +167,7 @@ def people(user_id: str, s: Settings = Depends(get_settings), x_profile_key: str
                                     (user_id, other, other, user_id)).fetchone()[0]
                 unread = con.execute("SELECT COUNT(*) FROM dating_messages WHERE from_id = ? AND to_id = ? AND seen = 0", (other, user_id)).fetchone()[0]
                 matches.append({**_card(con, me, _person(con, other, today), today), "matched_at": since, "unread": unread, "last": _message(last, user_id) if last else None,
-                                "again": _again(con, user_id, other)})
+                                "again": _again(con, user_id, other), "photos": dating_photos.state(con, user_id, other)})
             elif other not in mine and suits(me, them := _person(con, other, today)):
                 suggestions.append(_card(con, me, them, today))
         apart = lambda c: frozenset((me["intent"], c["intent"])) in OPPOSITE  # noqa: E731

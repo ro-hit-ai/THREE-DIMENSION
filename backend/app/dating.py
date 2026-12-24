@@ -5,7 +5,7 @@ answers (each with the answers accepted from a partner and how much it matters),
 person turns them on. No field rates looks, and no photo is kept here: the profile only links the person's avatar by its id.
 
 There are no accounts yet. Sign-up returns a key that the person's browser keeps; changing, reading in full or deleting the profile needs it.
-Others (later: the matching and the date rooms) see only the public part: name, age, gender, city, intent, languages, interests and the avatar.
+Others (later: the matching and the date rooms) see only the public part: name, age, gender, city, intent, languages, interests and whether there is an avatar.
 """
 
 from __future__ import annotations
@@ -173,14 +173,14 @@ def _read(con, user_id: str, owner: bool, today: date) -> dict | None:
     avatar = u["avatar_id"] if _avatar_exists(con, u["avatar_id"]) else None  # an avatar deleted since is no longer linked
     public = {
         "id": u["id"], "display_name": u["display_name"], "age": age_on(birth, today), "gender": p["gender"], "city": p["city"],
-        "intent": p["intent"], "languages": json.loads(p["languages"]), "interests": json.loads(p["interests"]), "avatar_id": avatar,
+        "intent": p["intent"], "languages": json.loads(p["languages"]), "interests": json.loads(p["interests"]), "has_avatar": avatar is not None,  # not its id: that opens the photo (dating_photos.py)
     }
     if not owner:
         return public
     answers = con.execute("SELECT * FROM profile_answers WHERE user_id = ? ORDER BY rowid", (user_id,)).fetchall()
     shape = lambda a: {"question_id": a["question_id"], "answer": a["answer"], "accepted": json.loads(a["accepted"]), "importance": a["importance"]}  # noqa: E731
     return {
-        **public, "birth_date": u["birth_date"], "wants_genders": json.loads(p["wants_genders"]), "age_min": p["age_min"], "age_max": p["age_max"],
+        **public, "avatar_id": avatar, "birth_date": u["birth_date"], "wants_genders": json.loads(p["wants_genders"]), "age_min": p["age_min"], "age_max": p["age_max"],
         "travel_km": p["travel_km"], "has_place": p["lat"] is not None,
         "answers": [shape(a) for a in answers if not a["sensitive"]], "sensitive": [shape(a) for a in answers if a["sensitive"]],
         "created_at": u["created_at"], "updated_at": u["updated_at"],
@@ -267,6 +267,6 @@ def delete_profile(user_id: str, s: Settings = Depends(get_settings), x_profile_
             return err
         for table, col in (("profile_answers", "user_id"), ("dating_profiles", "user_id"), ("users", "id")):
             con.execute(f"DELETE FROM {table} WHERE {col} = ?", (user_id,))
-        for table in ("dating_choices", "dating_blocks", "dating_messages", "dating_again"):  # what they chose and wrote, and what others did about them
+        for table in ("dating_choices", "dating_blocks", "dating_messages", "dating_again", "dating_photos"):  # what they chose and wrote, and what others did about them
             con.execute(f"DELETE FROM {table} WHERE from_id = ? OR to_id = ?", (user_id, user_id))
     return Response(status_code=204)

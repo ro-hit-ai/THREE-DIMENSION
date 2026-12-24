@@ -108,6 +108,7 @@ export function initRooms({ stage, speech, getAvatar, describe, reducedMotion = 
   let meet = null, view = null;
 
   // other windows on this computer in the same room (near.js)
+  let photoRule = null; // () -> whether our photo face may be shown, on a date; null: the tick decides
   const listeners = []; // on() below
   let nearIds = [], found = []; // found: by near.js; a private window or another browser only the room server knows
   const setNear = () => { const ids = [...new Set([...found, ...(view?.here ?? [])])]; if (ids.join() === nearIds.join()) return; nearIds = ids; voice.setNear(ids); showMic(); };
@@ -185,7 +186,7 @@ export function initRooms({ stage, speech, getAvatar, describe, reducedMotion = 
       url, iceServers: /^stuns?:/i.test(stunUrl) ? [{ urls: stunUrl }] : [],
       getAvatar, remote, voice, onChange: render, onDate: (id, data) => { for (const l of listeners) l.date?.(id, data); }, isSpeaking: () => speech.speaking, name: () => nameIn.value,
       describe() { const d = describe(); return d && { ...d, photo: d.photo ? { id: d.photo.id, options: d.photo.options } : null }; },
-      sharePhoto: () => share.checked,
+      sharePhoto: () => (photoRule ? photoRule() : share.checked),
       photoData: () => jpegOf(describe()?.photo?.image),
     });
     m.url = url;
@@ -201,7 +202,7 @@ export function initRooms({ stage, speech, getAvatar, describe, reducedMotion = 
   };
   joinBtn.addEventListener('click', join);
   codeIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') join(); });
-  leaveBtn.addEventListener('click', () => { meet?.leave(); });
+  leaveBtn.addEventListener('click', () => { meet?.leave(); setRule(null); });
   share.addEventListener('change', () => storage.setItem(KEEP.photo, String(share.checked)));
   nameIn.addEventListener('change', () => storage.setItem(KEEP.name, nameIn.value.trim()));
   spatial.addEventListener('change', () => { storage.setItem(KEEP.spatial, String(spatial.checked)); voice.unlock(); voice.setSpatial(spatial.checked); });
@@ -234,23 +235,27 @@ export function initRooms({ stage, speech, getAvatar, describe, reducedMotion = 
   /** Opens the panel, as its button does. */
   const showPanel = () => { if (panel.hidden) toggle.click(); };
   const callMe = (name) => { if (name && !nameIn.value.trim()) nameIn.value = name.slice(0, nameIn.maxLength); }; // a name given here before stays
+  /** On a date the photo face follows the photo steps of the two (dating/photos.js), not the tick here. */
+  const setRule = (fn) => { photoRule = fn; share.disabled = !!fn; };
   return {
     /** For a date (dating/dateView.js): starts a room of its own, leaving another one. -> its code, or null. */
-    async start(name = '') {
+    async start(name = '', photo = null) {
       callMe(name);
       if (view?.room) meet?.leave();
+      setRule(photo);
       startBtn.click();
       for (let i = 0; i < 80 && !view?.room; i++) await new Promise((r) => setTimeout(r, 100));
       return view?.room ?? null;
     },
     /** Joins the room with this code, leaving another one. */
-    join(code, name = '') {
+    join(code, name = '', photo = null) {
       callMe(name);
       if (view?.room === normalizeCode(code)) return;
       if (view?.room) meet?.leave();
+      setRule(photo);
       codeIn.value = showCode(normalizeCode(code)); join();
     },
-    leave() { if (voice.micOn) { voice.setMic(false); showMic(); } meet?.leave(); },
+    leave() { if (voice.micOn) { voice.setMic(false); showMic(); } meet?.leave(); setRule(null); },
     /** The microphone on or off, as its button does; the panel's line says why when it cannot. */
     mic() { micBtn.click(); },
     get micOn() { return voice.micOn; },

@@ -107,4 +107,14 @@ export const unblockPerson = (me, id) => mine(me, `blocks/${encodeURIComponent(i
 export const getMessages = (me, id, after = 0) => mine(me, `messages/${encodeURIComponent(id)}?after=${after}`);
 export const sendMessage = (me, id, text) => mine(me, `messages/${encodeURIComponent(id)}`, 'POST', { text });
 export const meetAgain = (me, id, again) => mine(me, `again/${encodeURIComponent(id)}`, 'PUT', { again });
+export const askPhotoStep = (me, id, step) => mine(me, `photos/${encodeURIComponent(id)}`, 'PUT', { step });
+/** A picture: { ok, blob } or { ok: false, body }. */
+async function pictureOf(me, path) {
+  try {
+    const r = await fetch(`/api/dating/profiles/${encodeURIComponent(me.id)}/photos/${path}`, { headers: keyed(me.key), cache: 'no-store' });
+    return r.ok ? { ok: true, blob: await r.blob() } : { ok: false, status: r.status, body: await r.json().catch(() => null) };
+  } catch { return { ok: false, status: 0, body: null }; }
+}
+export const getTheirPhoto = (me, id) => pictureOf(me, encodeURIComponent(id));
+export const getPhotoPreview = (me, id, step) => pictureOf(me, `${encodeURIComponent(id)}/preview?step=${step}`);
 export const deleteProfile = (id, key) => call(`/api/dating/profiles/${encodeURIComponent(id)}`, { method: 'DELETE', headers: keyed(key) });

@@ -1,7 +1,7 @@
 # An avatar date (step 3 of avatar-first dating)
 
 Two people who matched (docs/DATING_MATCHES.md) meet as avatars in a live room of their own (docs/ROOMS.md), with things to do together. The photo face
-stays off unless its owner ticked it in the Live room panel.
+stays off until both have reached the last photo step (docs/DATING_PHOTOS.md).
 
 ## Using it
 

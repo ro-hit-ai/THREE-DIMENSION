@@ -14,9 +14,10 @@ const button = (text, act, className = '') => { const b = el('button', { type: '
  * @param stage { place(name | null), confetti(), glad() }: the picture behind, confetti, our avatar's happy face
  * @param body { wanted() -> 'male' | 'female' | null, from the profile; now() -> what stands on the stage; use(kind) }
  * @param invite (matchId, code) -> sends the invitation, resolves to whether it went; again (matchId, yes) -> { both } | null
+ * @param photo (matchId) -> whether our avatar may wear its photo face with this match
  * @param onEnd () the date is over and the panel is free again
  */
-export function createDateView({ box, rooms, name, say, stage, body, invite, again, onEnd }) {
+export function createDateView({ box, rooms, name, say, stage, body, invite, again, photo = () => false, onEnd }) {
   let date = null; // { who: { id, display_name }, game: createDate, met, peer, over, code, trouble }
   const id = () => rooms.view?.me ?? null, peer = () => rooms.view?.peer ?? null;
   const parts = {};
@@ -116,7 +117,7 @@ export function createDateView({ box, rooms, name, say, stage, body, invite, aga
     date(from, data) { if (date && !date.over && from === peer()) { date.peer = from; date.game.take(data); } },
     view(v) {
       if (!date || date.over) return;
-      if (v.error && !v.peers.length) date.trouble = v.error;
+      if (v.error && !v.peers.length) date.trouble = !date.host && /^There is no room/.test(v.error) ? `This date is over. Ask ${date.who.display_name} for a new invitation, or send one yourself.` : v.error;
       else if (v.room) date.trouble = '';
       const now = v.peer;
       if (now && v.link !== 'connecting' && now !== date.peer) { date.peer = now; date.met = true; date.shown = ''; date.game.greet(); }
@@ -130,14 +131,14 @@ export function createDateView({ box, rooms, name, say, stage, body, invite, aga
     /** Invites a match: { id, display_name }. */
     async invite(who) {
       if (date) return;
-      const d = begin(who, true), code = await rooms.start(name());
+      const d = begin(who, true), code = await rooms.start(name(), () => photo(who.id));
       if (date !== d || d.over) return;
       if (!code) { d.trouble = 'The place could not be opened. Is the backend running?'; draw(); return; }
       if (await invite(who.id, code)) d.code = code; else d.trouble = 'The invitation could not be sent.';
       draw();
     },
     /** Accepts an invitation. */
-    join(who, code) { if (date) return; begin(who, false); rooms.join(code, name()); },
+    join(who, code) { if (date) return; begin(who, false); rooms.join(code, name(), () => photo(who.id)); },
     end,
   };
 }

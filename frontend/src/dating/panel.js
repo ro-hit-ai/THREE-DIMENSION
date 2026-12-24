@@ -96,6 +96,7 @@ export function initDating({ currentAvatarId = () => null, rooms = null, say: sp
     body: { wanted: () => ({ woman: 'female', man: 'male' })[draft.gender] ?? null, now: () => avatarBody?.now() ?? null, use: (kind) => avatarBody?.use(kind) },
     invite: (id, code) => people.write(id, invitation(code)),
     async again(id, yes) { const r = await meetAgain(me, id, yes); return r.ok ? r.body : null; },
+    photo: (id) => people.photoStep(id) >= 3 && !!draft.avatar_id && currentAvatarId() === draft.avatar_id, // the photo they said yes for, not another on the stage
     onEnd: () => { people.show(); panel.scrollTop = 0; },
   });
   const people = createPeople({ box: peopleBox, dates, say, me: () => me, options: () => options, shown: () => !panel.hidden && tab !== 'profile' && !dates?.on, view: () => tab, go: (t) => showTab(t), onCount: drawTabs });
