@@ -11,7 +11,7 @@ function seeded(a) { return () => { a = (a * 1664525 + 1013904223) >>> 0; return
 /** ground: the floor's colour, fog: what it fades into, draw: the picture behind. real: a place in 3D instead (places/). */
 export const BACKDROPS = {
   sunset: { ground: '#d98a63', fog: '#ffb27a', draw(g) { sky(g, [[0, '#4b2a7b'], [0.35, '#c4487a'], [0.6, '#ff8a5c'], [1, '#ffd18a']]); glow(g, 700, 370, 260, 'rgba(255,240,190,0.9)'); dot(g, 700, 370, 62, '#fff1c4'); for (const [y, c, n] of [[430, '#a4466f', 3], [480, '#7c3464', 5], [540, '#552653', 4]]) { g.fillStyle = c; g.beginPath(); g.moveTo(0, H); for (let x = 0; x <= W; x += 8) g.lineTo(x, y + 26 * Math.sin(x / 90 * n / 3 + n) + 12 * Math.sin(x / 31 + n)); g.lineTo(W, H); g.fill(); } } },
-  beach: { real: REAL_PLACES.beach }, cafe: { real: REAL_PLACES.cafe }, stage: { real: REAL_PLACES.stage },
+  beach: { real: REAL_PLACES.beach }, cafe: { real: REAL_PLACES.cafe }, stage: { real: REAL_PLACES.stage }, rooftop: { real: REAL_PLACES.rooftop },
   disco: { ground: '#6b3fc4', fog: '#2a1050', draw(g, r) { sky(g, [[0, '#12042e'], [0.7, '#4a1480'], [1, '#8a2bb8']]); g.globalCompositeOperation = 'lighter'; ['#ff3d9a', '#2ad4ff', '#ffe04a', '#7bff6a', '#ff7a3d'].forEach((c, i) => { const x = 110 + i * 200, to = x + (i - 2) * -150; const f = g.createLinearGradient(x, 0, to, H); f.addColorStop(0, `${c}aa`); f.addColorStop(1, `${c}00`); g.fillStyle = f; g.beginPath(); g.moveTo(x - 8, 0); g.lineTo(x + 8, 0); g.lineTo(to + 130, H); g.lineTo(to - 130, H); g.fill(); }); for (let i = 0; i < 130; i++) dot(g, r() * W, r() * H, 2 + r() * 5, `hsla(${r() * 360},90%,75%,0.6)`); g.globalCompositeOperation = 'source-over'; } },
   space: { ground: '#4a4f7a', fog: '#0c0b26', draw(g, r) { sky(g, [[0, '#05050f'], [1, '#1b1747']]); glow(g, 260, 200, 330, 'rgba(150,60,200,0.45)'); glow(g, 720, 420, 360, 'rgba(40,110,220,0.4)'); for (let i = 0; i < 420; i++) dot(g, r() * W, r() * H, r() ** 4 * 2.6 + 0.5, `rgba(255,255,${200 + 55 * r()},${0.4 + 0.6 * r()})`); const f = g.createRadialGradient(800, 130, 8, 830, 160, 90); f.addColorStop(0, '#ffdca8'); f.addColorStop(1, '#a34f6b'); dot(g, 825, 155, 66, f); g.strokeStyle = 'rgba(255,225,190,0.75)'; g.lineWidth = 9; g.beginPath(); g.ellipse(825, 155, 118, 24, -0.35, -0.35, 3.5); g.stroke(); } },
   forest: { ground: '#7fa86a', fog: '#cfe6cf', draw(g, r) { sky(g, [[0, '#a9dbe8'], [0.6, '#e8f6dc'], [1, '#9ccf86']]); for (const [n, y, s, c] of [[22, 420, 0.75, '#9cc7a4'], [17, 480, 1, '#5f9d72'], [12, 560, 1.35, '#2f6f4c']]) for (let i = 0; i < n; i++) { const x = (i + r()) * (W / n), h = s * (150 + 80 * r()); g.fillStyle = c; for (let k = 0; k < 3; k++) { const top = y - h + k * h * 0.26, half = s * (26 + 17 * k); g.beginPath(); g.moveTo(x, top); g.lineTo(x + half, top + h * 0.45); g.lineTo(x - half, top + h * 0.45); g.fill(); } g.fillRect(x - 5 * s, y - h * 0.1, 10 * s, 300); } } },
@@ -19,32 +19,9 @@ export const BACKDROPS = {
   festival: { ground: '#c98a3c', fog: '#7a2b4a', draw(g, r) { sky(g, [[0, '#1d0f3d'], [0.6, '#6d1f56'], [1, '#d1693a']]); for (let k = 0; k < 4; k++) { const y0 = 20 + k * 34; g.strokeStyle = 'rgba(255,220,150,0.35)'; g.lineWidth = 2; g.beginPath(); for (let x = 0; x <= W; x += 8) g.lineTo(x, y0 + 60 * Math.abs(Math.sin((x / W) * Math.PI * (3 + k)))); g.stroke(); for (let x = 12; x < W; x += 34) { const y = y0 + 60 * Math.abs(Math.sin((x / W) * Math.PI * (3 + k))); glow(g, x, y, 20, 'rgba(255,200,90,0.6)'); dot(g, x, y, 4, '#fff0b8'); } } for (let i = 0; i < 26; i++) { const x = r() * W, y = 330 + r() * 260, s = 8 + 14 * r(); glow(g, x, y, s * 5, 'rgba(255,170,60,0.5)'); dot(g, x, y, s * 0.6, '#ffe9a0'); } } },
 };
 
-// a town at night: dark houses with lit windows along the bottom
-function town(g, r, y, tall, house, lit) {
-  for (let x = -20; x < W;) {
-    const w = 46 + 60 * r(), h = tall * (0.45 + 0.55 * r());
-    g.fillStyle = house; g.fillRect(x, y - h, w, H - y + h);
-    for (let a = x + 8; a < x + w - 10; a += 13) for (let b = y - h + 10; b < y - 6; b += 17) if (r() < 0.42) { g.fillStyle = lit[Math.floor(r() * lit.length)]; g.fillRect(a, b, 6, 9); }
-    x += w + 3;
-  }
-}
-function lamps(g, y0, sag, n, size) {
-  for (let k = 0; k < 3; k++) {
-    const y = y0 + 34 * k, at = (t) => y + sag * (1 - (2 * ((t * 3) % 1) - 1) ** 2);
-    g.strokeStyle = 'rgba(30,18,14,0.8)'; g.lineWidth = 2; g.beginPath(); for (let t = 0; t <= 1.0001; t += 0.01) g.lineTo(t * W, at(t)); g.stroke();
-    for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; glow(g, t * W, at(t) + 5, size * 5, 'rgba(255,196,110,0.5)'); dot(g, t * W, at(t) + 5, size, '#fff0c8'); }
-  }
-}
 /** Only for dates (dating/date.js), not in Dress up. */
 export const DATE_PLACES = {
   candle: { real: REAL_PLACES.candle },
-  rooftop: { ground: '#4a4660', fog: '#1b1a3a', draw(g, r) {
-    sky(g, [[0, '#070a20'], [0.35, '#2a2358'], [0.55, '#7a3f6a'], [1, '#c8705a']]);
-    for (let i = 0; i < 150; i++) dot(g, r() * W, r() * 300, 0.6 + 1.1 * r(), `rgba(255,255,255,${0.3 + 0.6 * r()})`);
-    glow(g, 800, 130, 150, 'rgba(255,244,214,0.45)'); dot(g, 800, 130, 34, '#fff6dc');
-    town(g, r, 350, 150, '#171634', ['#ffd98a', '#ffb25e', '#8fb8ff']); town(g, r, 385, 105, '#0c0c20', ['#ffe3a3', '#ffc070']);
-    lamps(g, 26, 24, 18, 4);
-  } },
 };
 
 /** calm() -> boolean: nothing in a place moves; onPlace(light | null): a 3D place has its own light. */

@@ -1,7 +1,8 @@
 // The café: a corner room with a counter, tables, plants and tall windows on the street. By day the sun comes in from the right; in the evening
 // (the Candlelight of a date) the town is dark, the lamps are low and every table has a candle.
 import * as THREE from 'three';
-import { createKit, fade, grain, paint, pipe, seeded, soft, strip } from './kit.js';
+import { createKit, fade, grain, paint, pipe, seeded, soft } from './kit.js';
+import { boards, candle, chair, plant, wineGlass } from './things.js';
 
 const X = 5, BACK = -4.3, FRONT = 5, H = 3.3; // the room: from -X to X, from BACK to FRONT, H high
 
@@ -19,15 +20,6 @@ function street(evening) {
     else for (let i = 0; i < 34; i++) soft(g, r() * w, h * (0.45 + 0.45 * r()), 5 + 12 * r(), ['255,196,110', '255,140,90', '150,190,255', '255,226,170'][i % 4], 0.55);
     const c = g.canvas, small = Object.assign(document.createElement('canvas'), { width: w / 5, height: h / 5 }); small.getContext('2d').drawImage(c, 0, 0, w / 5, h / 5); g.imageSmoothingQuality = 'high'; g.drawImage(small, 0, 0, w, h);
   };
-}
-function boards(g, w, h, r) { // oak floorboards, 4 by 4 metres
-  const n = 22, d = h / n;
-  for (let i = 0; i < n; i++) for (let k0 = 0, x0 = r() * w * 0.5, cut = w * (0.35 + 0.3 * r()); k0 < 2; k0++) for (const [x, l, c] of [[x0 + (k0 ? cut : 0), k0 ? w - cut : cut, `hsl(${27 + 5 * r()},${38 + 8 * r()}%,${41 + 9 * r()}%)`]].flatMap(([a, b, c]) => [[a, b, c], [a - w, b, c]])) { // two boards to a row, going on at the other side
-    g.fillStyle = c; g.fillRect(x, i * d, l, d);
-    for (let k = 0; k < 9; k++) { const y = i * d + r() * d; g.strokeStyle = `rgba(58,30,12,${0.05 + 0.13 * r()})`; g.lineWidth = 0.6 + 1.4 * r(); g.beginPath(); g.moveTo(x, y); g.bezierCurveTo(x + l * 0.3, y + 5 * (r() - 0.5), x + l * 0.7, y + 5 * (r() - 0.5), x + l, y); g.stroke(); }
-    g.fillStyle = 'rgba(30,14,6,0.55)'; g.fillRect(x, i * d, 2, d);
-  }
-  for (let i = 0; i < n; i++) { g.fillStyle = 'rgba(30,14,6,0.55)'; g.fillRect(0, i * d, w, 2); g.fillStyle = 'rgba(255,226,180,0.12)'; g.fillRect(0, i * d + 2, w, 1.5); }
 }
 const bricks = (g, w, h, r) => {
   g.fillStyle = '#cdbba6'; g.fillRect(0, 0, w, h);
@@ -73,7 +65,7 @@ export function cafe({ evening = false, calm = () => false } = {}) {
   // floor, walls, ceiling. Walls are seen from inside only: from outside one looks through them, so the view can turn all the way round.
   const floor = new THREE.PlaneGeometry(2 * X, FRONT - BACK, 60, 56).rotateX(-Math.PI / 2).translate(0, 0, (FRONT + BACK) / 2);
   for (let i = 0, a = floor.attributes; i < a.position.count; i++) a.uv.setXY(i, a.position.getX(i) / 3.4, a.position.getZ(i) / 3.4);
-  kit.sheet(floor, paint(1024, 1024, boards, { repeat: [1, 1] }), { name: 'floor' }).renderOrder = 5;
+  kit.sheet(floor, paint(1024, 1024, boards(), { repeat: [1, 1] }), { name: 'floor' }).renderOrder = 5;
   kit.sheet(wall(2 * X, H, BIG), paint(1536, 512, bricks), { at: [0, 0, BACK], name: 'back' });
   const green = plaster('#e9dcc6', evening ? '#2c4a41' : '#3d6257');
   const sides = paint(1536, 512, green);
@@ -126,13 +118,9 @@ export function cafe({ evening = false, calm = () => false } = {}) {
   // tables with chairs, on each a cup or a candle, and a small vase
   for (const [x, z, turn] of TABLES) {
     kit.under(x, z, 1.5, 1.5, 0.55).add(kit.tube(0.4, 0.4, 0.035, 32), '#9a6539', { at: [x, 0.745, z] }).add(kit.tube(0.385, 0.36, 0.02, 32), '#6d4425', { at: [x, 0.72, z] }).add(kit.tube(0.028, 0.034, 0.7, 12), '#23211f', { at: [x, 0.37, z] }).add(kit.turned([[0.001, 0.05], [0.06, 0.045], [0.22, 0.015], [0.23, 0], [0.001, 0]], 24), '#23211f', { at: [x, 0, z] });
-    for (const a of [turn, turn + Math.PI * 0.95]) {
-      const inside = { at: [x + 0.68 * Math.sin(a), 0, z + 0.68 * Math.cos(a)], turn: [0, a, 0] }, c = '#5e3a22'; kit.under(inside.at[0], inside.at[2], 0.75, 0.75, 0.5);
-      kit.add(kit.tube(0.2, 0.19, 0.035, 20), '#a87143', { at: [0, 0.455, 0], inside }); for (const [lx, lz] of [[-0.14, -0.13], [0.14, -0.13]]) kit.add(kit.tube(0.013, 0.016, 0.46, 8), c, { at: [lx * 1.1, 0.23, lz * 1.1], turn: [0.09, 0, -Math.sign(lx) * -0.08], inside });
-      for (const s of [-1, 1]) kit.add(pipe([[s * 0.18, 0, 0.19], [s * 0.165, 0.45, 0.15], [s * 0.16, 0.72, 0.19], [s * 0.1, 0.885, 0.215], [0, 0.915, 0.22]], 0.014, 8, 16), c, { inside }).add(pipe([[s * 0.06, 0.46, 0.16], [s * 0.075, 0.68, 0.18], [s * 0.03, 0.9, 0.215]], 0.009, 6, 8), c, { inside });
-    }
-    if (evening) { kit.add(kit.turned([[0.001, 0], [0.05, 0], [0.046, 0.012], [0.02, 0.02], [0.02, 0.04], [0.001, 0.04]], 16), '#c79a4b', { at: [x, 0.763, z] }).add(kit.tube(0.014, 0.014, 0.13, 10), '#fff1d6', { at: [x, 0.865, z], glow: 0.95 }).add(kit.ball(0.011, 8), '#ffdf94', { at: [x, 0.948, z], size: [1, 2.1, 1], glow: 2.2 }).halo([x, 0.95, z], 0.62, '#ff9a3c', 0.62);
-      for (const s of [-1, 1]) { const gx = x + 0.2 * Math.sin(turn + (s > 0 ? 0 : 3)), gz = z + 0.2 * Math.cos(turn + (s > 0 ? 0 : 3)); kit.add(kit.turned([[0.001, 0], [0.03, 0], [0.004, 0.008], [0.004, 0.075], [0.03, 0.1], [0.035, 0.13], [0.03, 0.165]], 14), '#7c1f2c', { at: [gx, 0.763, gz], tint: (c, p) => { if (p.y < 0.85 || p.y > 0.9) c.set('#d8c8b8'); } }); }
+    for (const a of [turn, turn + Math.PI * 0.95]) chair(kit, x + 0.68 * Math.sin(a), z + 0.68 * Math.cos(a), a);
+    if (evening) {
+      candle(kit, x, 0.763, z); for (const s of [0, 3]) wineGlass(kit, x + 0.2 * Math.sin(turn + s), 0.763, z + 0.2 * Math.cos(turn + s));
     } else {
       cup(x + 0.17, 0.77, z + 0.09); kit.add(kit.tube(0.07, 0.05, 0.01, 20), '#fffaf2', { at: [x + 0.17, 0.767, z + 0.09] }).add(kit.turned([[0.001, 0], [0.03, 0], [0.036, 0.05], [0.02, 0.1], [0.024, 0.12]], 14), '#eef3f0', { at: [x - 0.06, 0.763, z - 0.05] });
       for (let k = 0; k < 5; k++) { const a = k * 1.26, q = [x - 0.06 + 0.05 * Math.cos(a), 0.985 + 0.02 * (k % 2), z - 0.05 + 0.05 * Math.sin(a)]; kit.add(pipe([[x - 0.06, 0.86, z - 0.05], q], 0.003, 4, 3), '#4f7f3f').add(kit.ball(0.024, 8), ['#ff8f7a', '#ffd166', '#ffffff'][k % 3], { at: q }); }
@@ -141,10 +129,8 @@ export function cafe({ evening = false, calm = () => false } = {}) {
   // lamps on their cords
   for (const [x, y, z] of pendants) kit.add(kit.tube(0.006, 0.006, H - y, 5), '#1c1a19', { at: [x, (H + y) / 2, z] }).add(kit.turned([[0.02, 0.12], [0.05, 0.1], [0.15, -0.05], [0.17, -0.09], [0.16, -0.09], [0.045, 0.08], [0.001, 0.09]], 24), evening ? '#b0793a' : '#2f5a50', { at: [x, y, z], thin: true }).add(kit.ball(0.045, 12), '#fff0cf', { at: [x, y - 0.06, z], glow: 1.5 }).halo([x, y - 0.08, z], evening ? 1.15 : 0.6, evening ? '#ff9f45' : '#ffd08a', evening ? 0.5 : 0.28);
   // plants in the corners and hanging at the window
-  const plant = (x, y, z, size, leaves) => { kit.add(kit.turned([[0.001, 0], [0.13, 0], [0.18, 0.3], [0.165, 0.3], [0.15, 0.25], [0.001, 0.25]], 20), '#c8694a', { at: [x, y, z], size, tint: (c, p) => { if (p.y > y + 0.24 * size && Math.hypot(p.x - x, p.z - z) < 0.12 * size) c.set('#3d2a1e'); } });
-    for (let k = 0; k < leaves; k++) { const a = k * 2.4 + r(), d = 0.35 + 0.35 * r(), h = 0.55 + 0.75 * r(), pts = Array.from({ length: 6 }, (_, i) => { const t = i / 5; return [d * t * Math.cos(a), 0.26 + h * (1.55 * t - 0.72 * t * t), d * t * Math.sin(a)]; }); kit.add(strip(pts, (t) => (t < 0.35 ? 0.012 : 0.24 * Math.sin(Math.PI * Math.min(1, (t - 0.3) / 0.7)) + 0.004), [-Math.sin(a), 0, Math.cos(a)]), ['#3c7a45', '#4f9150', '#2d6440'][k % 3], { at: [x, y, z], size, thin: true }); } };
-  for (const [x, z, s] of [[4.5, -3.75, 1.25], [-4.5, -1.1, 1.05], [4.5, 4.5, 1.2], [-1.4, -3.9, 0.7]]) { kit.under(x, z, 1.1 * s, 1.1 * s, 0.6); plant(x, 0, z, s, 15); }
-  for (const [x, z] of [[X - 0.16, -1.5], [X - 0.16, -2.6], [X - 0.16, 1.6]]) plant(x, 0.74, z, 0.42, 11);
+  for (const [x, z, s] of [[4.5, -3.75, 1.25], [-4.5, -1.1, 1.05], [4.5, 4.5, 1.2], [-1.4, -3.9, 0.7]]) { kit.under(x, z, 1.1 * s, 1.1 * s, 0.6); plant(kit, r, x, 0, z, s, 15); }
+  for (const [x, z] of [[X - 0.16, -1.5], [X - 0.16, -2.6], [X - 0.16, 1.6]]) plant(kit, r, x, 0.74, z, 0.42, 11);
 
   kit.done(); let t = 0;
   return {
