@@ -8,7 +8,9 @@ A garden square where people walk about as their avatars. Two who come near each
 2. Come near someone. Both are asked: **Would you like to go somewhere together?** Walking on, or **Not now**, ends it; the same two are not asked again for a minute.
 3. If both say yes, each picks the beach, the mountains or a candlelit table. Neither sees the other's pick before both have picked.
 4. Different picks: each is told the other's, and can go there instead or keep their own. If both keep theirs, both pick again.
-5. You arrive together: talk, or type and your avatar says it. **Back to the square** ends it.
+5. You arrive together: talk, or type and your avatar says it.
+   There are also stickers, voice messages (up to 30 seconds, played when one presses them), and **Selfie**: a picture of you both, taken only when both
+   say yes. Each keeps it or throws it away on their own page. **Block** ends it and hides you from each other; **Back** goes to the square.
 
 The signs at the bottom (wave, smile, heart, laugh, dance) are seen by everyone on the square.
 
@@ -21,6 +23,7 @@ are not told. Your photo face is never shown to someone met here, and the Record
   whom, who may be asked, how far one can move at a time, and that a pick is secret. Nothing is stored.
 - When two agree, the server makes a room for exactly two, and both pages join it as they would any live room.
 - `frontend/src/world/lobby.js` keeps what the server says and walks; `index.js` shows it. Our avatar stays in the middle of the stage and the square moves under it.
+- `frontend/src/world/together.js` has the stickers, voice messages and the selfie. They go over the line for two that dates use; nothing is stored anywhere.
 - `frontend/src/avatar/walk.js` is the walk: the pose follows from the distance gone, so the feet do not slide.
 - Blocks are kept in the browser that blocked, as a tag of the other browser. Someone who clears their browser's data, or uses another browser, comes back as someone new.
 
