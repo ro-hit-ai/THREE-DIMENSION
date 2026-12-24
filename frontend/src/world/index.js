@@ -6,6 +6,8 @@ import './world.css';
 import { createLobby, EDGE, onGround, SIGNS, turnTo, WHERE } from './lobby.js';
 import { createGroupList, createGroupRoom } from './groups.js';
 import { STICKERS, createTogether } from './together.js';
+import { createSitting } from './sitting.js';
+import { SITS } from '../places/sits.js';
 import { playable, recordNote } from './voiceNote.js';
 import { SEAT } from './seats.js';
 import { createRideView } from './rideView.js';
@@ -77,8 +79,19 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, gr
   const hint = el('p', { className: 'world-hint', textContent: matchMedia('(pointer: coarse)').matches ? 'Touch the ground to walk, or a couch to sit. Walk up to someone to meet them.' : 'Click the ground to walk, or a couch to sit. Walk up to someone to meet them.' });
   const card = el('div', { className: 'world-card', role: 'dialog', hidden: true });
   const trip = el('div', { className: 'world-trip', hidden: true });
+  // sitting down at the beach, in the mountains and on the rooftop: on a walk for two and in a group (sitting.js)
+  const sitting = createSitting({ me: () => rooms.view?.me, send: (d) => rooms.date(d), onChange: () => { drawTrip(); groupRoom.draw(); } });
+  const seatBtn = () => { const b = button('', () => sitting.toggle(), 'world-seat'); b.show = (here) => { b.hidden = !here || !sitting.can || rooms.debug.remote.riding; b.textContent = sitting.seated ? '🧍 Stand' : '🛋 Sit'; b.title = sitting.seated ? 'Stand up' : 'Sit down'; }; b.show(false); return b; };
+  function settle(go) { sitting.begin(go && !go.date ? SITS[go.place] : null); rooms.debug.remote.lay(go && !go.date ? sitting.tick : null); ground()?.position.set(0, 0, 0); }
+  let staged = false; // a ride or a game has the stage: everyone gets up
+  function seats() {
+    if (!SITS[away.place] || away.date) return;
+    const r = rooms.debug.remote.riding; if (r !== staged) { staged = r; drawTrip(); groupRoom.draw(); }
+    if (r || !rooms.view?.peers.length) { if (sitting.any || sitting.middle[0] || sitting.middle[1]) { sitting.clear(); ground()?.position.set(0, 0, 0); } return; }
+    const [x, z] = sitting.middle; ground()?.position.set(-x, 0, -z);
+  }
   const face = createLiveFace({ getAvatar }); // only while away with others: it ends with that
-  const groupRoom = createGroupRoom({ rooms, stage, pets, face, say, getAvatar, float, leave: (why) => { if (away?.group) backToSquare(why); }, blocked: (m) => lobby.blockTag(String(m.tag), m.name, m.profile), report: (name, whom, lines, block) => askReport(name, whom, lines, block) });
+  const groupRoom = createGroupRoom({ rooms, stage, sit: seatBtn(), pets, face, say, getAvatar, float, leave: (why) => { if (away?.group) backToSquare(why); }, blocked: (m) => lobby.blockTag(String(m.tag), m.name, m.profile), report: (name, whom, lines, block) => askReport(name, whom, lines, block) });
   const root = el('div', { id: 'world', hidden: true }, side, signs, petRow, hint, note, card, groupList.box, trip, groupRoom.box);
   document.body.append(root);
 
@@ -224,14 +237,14 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, gr
   function leave() { lobby.leave(); still(); card.hidden = true; cardKey = ''; close(); }
   function goTogether(go) {
     still(); card.hidden = true; cardKey = ''; side.hidden = signs.hidden = hint.hidden = true;
-    endTogether(); away = { ...go, met: false }; root.querySelector('.world-report')?.remove(); stage.resetView(); place(go.place === 'drive' ? 'streets' : go.place);
+    endTogether(); away = { ...go, met: false }; root.querySelector('.world-report')?.remove(); stage.resetView(); place(go.place === 'drive' ? 'streets' : go.place); settle(go);
     if (go.place === 'drive') drive.begin(go.driver);
     if (go.date) { onDate(); return; }
     drawTrip(); rooms.join(go.room, storage.getItem('roomName') ?? '', () => false); // no photo face with someone just met
   }
   function goToGroup(go) {
     still(); card.hidden = true; cardKey = ''; side.hidden = signs.hidden = hint.hidden = true; groupList.close();
-    endTogether(); away = { ...go, group: true }; root.querySelector('.world-report')?.remove(); stage.resetView(); place(go.place);
+    endTogether(); away = { ...go, group: true }; root.querySelector('.world-report')?.remove(); stage.resetView(); place(go.place); settle(go);
     groupRoom.begin(go); rooms.join(go.room, storage.getItem('roomName') ?? '', () => false, go.ticket);
   }
   /** The date itself is Dating's (dating/dateView.js), in its panel; stickers, voice messages and the selfie go with it. */
@@ -272,6 +285,10 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, gr
     const size = 1080, cam = new THREE.PerspectiveCamera(30, 1, 0.1, 60), c = document.createElement('canvas'); c.width = c.height = size; // its own camera: both of them, whatever the window's shape
     const both = [getAvatar(), rooms.debug.remote.avatarOf(rooms.view?.peer)].filter(Boolean), high = both.reduce((t, a) => t + EYES * a.viewScale, 0) / both.length;
     if (rooms.debug.remote.withPets) { cam.position.set(0, high - 0.1, 4.7); cam.lookAt(0, high - 0.72, 0); } else { cam.position.set(0, high + 0.02, 3.15); cam.lookAt(0, high - 0.3, 0); } // with their pets: down to the ground
+    if (sitting.any) { // seated heads are lower, and one of the two may stand beside the seat
+      const xs = both.map((a) => a.object3d.position.x), mid = xs.reduce((t, x) => t + x, 0) / xs.length, far = Math.max(3.15, (Math.max(...xs) - Math.min(...xs) + 1) / 0.536), low = sitting.seated && both.length ? high - 0.3 : high - 0.15;
+      cam.position.set(mid, low + 0.1, far); cam.lookAt(mid, low - 0.25, 0);
+    }
     if (drive.on) drive.aim(cam); else if (duo.on) duo.aim(cam);
     cam.updateMatrixWorld(); floats.forEach((f) => { f.t.visible = false; }); rooms.debug.remote.plainPets(true);
     stage.picture(size, size, (renderer, scene) => { renderer.render(scene, cam); c.getContext('2d').drawImage(renderer.domElement, 0, 0, size, size); }); floats.forEach((f) => { f.t.visible = true; }); rooms.debug.remote.plainPets(false); drive.plain(false);
@@ -283,12 +300,12 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, gr
     }, 'image/png');
   }
   function dropPhoto() { if (shot) URL.revokeObjectURL(shot); shot = null; picture.hidden = true; picture.replaceChildren(); }
-  function endTogether() { face.stop(); duo.end(); note_?.stop(false); note_ = null; theirs?.free(); theirs = null; together.noSelfie(); dropPhoto(); stickers.hidden = true; stickerBtn.setAttribute('aria-expanded', 'false'); trouble.textContent = ''; }
+  function endTogether() { face.stop(); duo.end(); settle(null); note_?.stop(false); note_ = null; theirs?.free(); theirs = null; together.noSelfie(); dropPhoto(); stickers.hidden = true; stickerBtn.setAttribute('aria-expanded', 'false'); trouble.textContent = ''; }
   function drawTogether(here) {
     const them = away.with, k = together.selfie;
     if (k === 'count' && !smiled) for (const a of [getAvatar(), rooms.debug.remote.avatarOf(rooms.view?.peer)]) a?.feel?.('glad', 4);
     smiled = k === 'count';
-    duo.draw(here && !drive.on); tools.hidden = !here; if (!here) { stickers.hidden = true; if (k !== 'none') together.noSelfie(); if (note_) { note_.stop(false); note_ = null; } }
+    duo.draw(here && !drive.on); tools.hidden = !here; seat.show(here && !away.date); if (!here) { stickers.hidden = true; if (k !== 'none') together.noSelfie(); if (note_) { note_.stop(false); note_ = null; } }
     voiceBtn.textContent = note_ ? '⏹ Send' : together.sending ? 'Sending…' : '🎙 Voice'; voiceBtn.title = 'Send a voice message'; voiceBtn.disabled = together.sending; voiceBtn.classList.toggle('recording', !!note_);
     play.hidden = !theirs; if (theirs) play.textContent = theirs.audio.paused || theirs.audio.ended ? `▶ ${them}’s voice message, ${theirs.seconds} s` : '⏹ Stop';
     selfieBtn.disabled = k !== 'none';
@@ -299,8 +316,8 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, gr
         : k === 'asked' ? [el('p', { textContent: `Waiting for ${them}’s yes…` }), button('Never mind', () => together.noSelfie())] : k === 'count' ? [el('p', { className: 'world-counting', textContent: String(together.count) }), button('Stop', () => together.noSelfie())] : []));
     }
   }
-  const tools = el('div', { className: 'world-row world-tools' }, stickerBtn, voiceBtn, selfieBtn, face.button());
-  rooms.on({ date(id, data) { if (away && !away.group && id === rooms.view?.peer) { together.take(data); drive.ride?.take(data); if (!drive.on) duo.take(data); } } });
+  const seat = seatBtn(), tools = el('div', { className: 'world-row world-tools' }, stickerBtn, voiceBtn, selfieBtn, seat, face.button());
+  rooms.on({ date(id, data) { if (away && !away.date) sitting.take(id, data); if (away && !away.group && id === rooms.view?.peer) { together.take(data); drive.ride?.take(data); if (!drive.on) duo.take(data); } } });
   // the car ride: who drives, and the round pad for thumbs
   const drive = createRideView({ stage, ground, getAvatar, remote: rooms.debug.remote, send: (d) => rooms.date(d), onChange: () => drawTrip() });
   const wheelSays = el('p'), wheelBtns = [0, 1].map(() => button('', () => {})), wheelRow = el('div', { className: 'world-row world-wheel', hidden: true }, wheelSays, ...wheelBtns); wheelSays.setAttribute('role', 'status');
@@ -361,7 +378,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, gr
     tick(dt) {
       for (const f of floats) { f.at += dt; f.t.position.set(0, EYES + (away ? 0.3 : 0.62) + 0.1 * f.at, 0); f.t.material.opacity = Math.min(1, (2.6 - f.at) * 2.5); }
       if (floats.some((f) => f.at > 2.6)) { floats.filter((f) => f.at > 2.6).forEach((f) => dropTag(f.t)); floats = floats.filter((f) => f.at <= 2.6); }
-      if (away?.group) groupRoom.tick(dt); else if (away) { together.tick(dt); duo.tick(dt); if (drive.on) drive.tick(dt, away.met ? steering() : null, rooms.debug.remote.avatarOf(rooms.view?.peer)); } lift();
+      if (away?.group) groupRoom.tick(dt); else if (away) { together.tick(dt); duo.tick(dt); if (drive.on) drive.tick(dt, away.met ? steering() : null, rooms.debug.remote.avatarOf(rooms.view?.peer)); } if (away) seats(); lift();
       if (!lobby.state.on) return;
       lobby.tick(dt, push());
       const me = lobby.state.me, mine = getAvatar(), g = ground();

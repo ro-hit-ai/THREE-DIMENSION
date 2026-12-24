@@ -50,6 +50,12 @@ export function petSpot(i, n, tall = false) {
   return n === 2 ? { side: i ? 1 : -1, gap: 0.2, ahead: 0.62 } : { side: x > 0.05 ? 1 : -1, gap: 0.24, ahead: 0.55 };
 }
 
+/** The same while someone sits (world/sitting.js): beside its owner, on the side away from the others, so not in the fire or on the table between them. */
+export function petAside(i, places) {
+  const p = places[i], x = places.reduce((t, o) => t + p.x - o.x, 0), z = places.reduce((t, o) => t + p.z - o.z, 0);
+  return { side: x * Math.cos(p.yaw) - z * Math.sin(p.yaw) >= 0 ? 1 : -1, gap: 0.68, ahead: 0.35 };
+}
+
 /** Where the camera stands to see n people from the knees up: { target: [x, y, z], position: [x, y, z] }. */
 export function frameFor(n) {
   const places = placeAll(n), width = Math.max(...places.map((p) => Math.abs(p.x)));
