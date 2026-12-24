@@ -98,6 +98,11 @@ export function faceFromScores(s, rest = {}, mirrored = true) {
   out.jawOpen = ramp(0.04 + 0.6 * (rest.jawOpen ?? 0), 0.6, v('jawOpen'));
   out.mouthPucker = ramp(0.25, 0.9, v('mouthPucker'));
   out.mouthFunnel = ramp(0.15, 0.8, v('mouthFunnel'));
+  // the brows (moved by the face's bones, faceBones.js): each side up on its own, both down together, and wide eyes
+  const above = (name, full) => ramp((rest[name] ?? 0) + 0.08, Math.max(full, (rest[name] ?? 0) + 0.3), v(name)), both = (base, full) => (above(`${base}Left`, full) + above(`${base}Right`, full)) / 2;
+  for (const side of ['L', 'R']) out[`browUp${mirrored ? (side === 'L' ? 'Right' : 'Left') : (side === 'L' ? 'Left' : 'Right')}`] = Math.max(above(own('browOuterUp', side), 0.7), 0.9 * above('browInnerUp', 0.75));
+  out.browDown = both('browDown', 0.55) * (1 - Math.max(out.browUpLeft, out.browUpRight));
+  out.eyeWide = both('eyeWide', 0.45);
   // a closed mouth reads as no gap even when the jaw drops a little (mouthClose = lips pressed while the jaw is open)
   out.jawOpen *= 1 - 0.8 * clamp01(v('mouthClose') * 2.5);
   return out;

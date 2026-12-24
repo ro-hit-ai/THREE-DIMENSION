@@ -2,6 +2,7 @@ import { defineConfig } from 'vite';
 
 export default defineConfig(({ mode }) => ({
   define: { __FRIENDS__: JSON.stringify(mode === 'friends') }, // npm run build:friends (src/friends.js)
+  worker: { format: 'es' }, // the face tracker (src/mirror/tracker.worker.js)
   server: {
     port: 5173,
     proxy: {

@@ -1,7 +1,7 @@
 // Mirror mode's button and camera: the avatar copies the face in front of the webcam (blinks, smile, mouth, head turns), live.
 // The camera's picture stays in this browser: it is shown in a small preview, read by the tracker (tracker.js) and never stored or sent.
 import './mirror.css';
-import { createMirror } from '../avatar/mirror.js';
+import { createFollower, whyNoCamera } from './follow.js';
 
 const TEXT = {
   idle: 'The avatar copies your face through the webcam. The picture stays on this computer and is not saved.',
@@ -37,7 +37,8 @@ export function initMirrorPanel(container, { getAvatar, onStart = () => {}, onSt
   const say = (key, extra = '') => { status.textContent = TEXT[key] + extra; status.dataset.state = key; };
   say('idle');
 
-  let stream = null, tracker = null, mirror = null, running = false, frameReq = 0, lastT = 0, shown = null, starting = null;
+  let starting = null;
+  const follow = createFollower({ video, getAvatar, onState: say, onEnd: ended, ...(loadTracker && { loadTracker }), ...(getUserMedia && { getUserMedia }) });
 
   function setButtons(on) {
     btn.setAttribute('aria-pressed', String(on));
@@ -45,71 +46,28 @@ export function initMirrorPanel(container, { getAvatar, onStart = () => {}, onSt
     centreBtn.hidden = flipRow.hidden = video.hidden = !on;
   }
 
-  function step(now) {
-    if (!running) return;
-    schedule();
-    if (video.readyState < 2) return;
-    const dt = lastT ? (now - lastT) / 1000 : 1 / 30;
-    lastT = now;
-    let frame = null;
-    try { frame = tracker.detect(video, now); } catch (e) { console.error(e); }
-    const state = mirror.update(frame, dt);
-    const avatar = getAvatar();
-    if (shown && shown !== avatar) shown.setMirror?.(null); // the character was changed: the old one gets its own life back
-    shown = avatar;
-    avatar.setMirror?.(state);
-    const key = !state.found ? 'lost' : state.centring ? 'centring' : 'following';
-    if (status.dataset.state !== key) say(key);
-  }
-  // a new camera frame, where the browser can say so; otherwise every screen frame (the tracker then skips repeats cheaply)
-  const schedule = () => { frameReq = video.requestVideoFrameCallback ? video.requestVideoFrameCallback(step) : requestAnimationFrame(step); };
-
   async function start() {
     say('loading');
     btn.disabled = true;
     try {
-      const media = getUserMedia ?? ((c) => navigator.mediaDevices.getUserMedia(c));
-      stream = await media({ video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user', frameRate: { ideal: 30 } }, audio: false });
-      video.srcObject = stream;
-      await video.play();
-      tracker ??= await (loadTracker ?? (await import('./tracker.js')).loadTracker)();
-      mirror = createMirror({ mirrored: flip.checked });
-      running = true; lastT = 0;
+      if (!await follow.start({ mirrored: flip.checked })) return;
       setButtons(true);
       onStart();
-      say('centring');
-      schedule();
     } catch (e) {
       console.error(e);
-      stopCamera();
-      const key = e?.name === 'NotAllowedError' || e?.name === 'SecurityError' ? 'denied' : e?.name === 'NotFoundError' || e?.name === 'OverconstrainedError' ? 'none' : e?.name === 'NotReadableError' ? 'busy' : 'failed';
+      const key = whyNoCamera(e);
       say(key, key === 'failed' ? `: ${e?.message ?? e}` : '');
     } finally {
       btn.disabled = false;
     }
   }
+  function ended() { setButtons(false); say('idle'); onStop(); }
+  function stop() { follow.stop(); ended(); }
 
-  function stopCamera() {
-    running = false;
-    if (frameReq) { if (video.cancelVideoFrameCallback) video.cancelVideoFrameCallback(frameReq); else cancelAnimationFrame(frameReq); frameReq = 0; }
-    for (const t of stream?.getTracks() ?? []) t.stop();
-    stream = null;
-    video.srcObject = null;
-  }
+  btn.addEventListener('click', () => { if (follow.running) stop(); else starting ??= start().finally(() => { starting = null; }); });
+  centreBtn.addEventListener('click', () => { follow.recentre(); say('centring'); });
+  flip.addEventListener('change', () => { follow.flip(flip.checked); });
+  window.addEventListener('pagehide', follow.stop);
 
-  function stop() {
-    stopCamera();
-    (shown ?? getAvatar())?.setMirror?.(null);
-    shown = null;
-    setButtons(false);
-    say('idle');
-    onStop();
-  }
-
-  btn.addEventListener('click', () => { if (running) stop(); else starting ??= start().finally(() => { starting = null; }); });
-  centreBtn.addEventListener('click', () => { mirror?.recentre(); say('centring'); });
-  flip.addEventListener('change', () => { if (running) mirror = createMirror({ mirrored: flip.checked }); });
-  window.addEventListener('pagehide', stopCamera);
-
-  return { start, stop, get running() { return running; } };
+  return { start, stop, get running() { return follow.running; } };
 }
