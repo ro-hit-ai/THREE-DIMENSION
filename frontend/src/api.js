@@ -85,3 +85,12 @@ export async function streamChat(body, { onPart = () => {}, signal } = {}) {
 }
 export const sendChat = (body) =>
   call('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+// ---- dating profiles (docs/DATING_PROFILES.md); the key is the profile's own, kept by this browser ----
+const keyed = (key, extra = {}) => ({ ...(key ? { 'X-Profile-Key': key } : {}), ...extra });
+const json = { 'Content-Type': 'application/json' };
+export const getDatingOptions = () => call('/api/dating/options');
+export const signUpProfile = (body) => call('/api/dating/profiles', { method: 'POST', headers: json, body: JSON.stringify(body) });
+export const getProfile = (id, key) => call(`/api/dating/profiles/${encodeURIComponent(id)}`, { headers: keyed(key), cache: 'no-store' });
+export const saveProfile = (id, key, body) =>
+  call(`/api/dating/profiles/${encodeURIComponent(id)}`, { method: 'PUT', headers: keyed(key, json), body: JSON.stringify(body) });
+export const deleteProfile = (id, key) => call(`/api/dating/profiles/${encodeURIComponent(id)}`, { method: 'DELETE', headers: keyed(key) });
