@@ -9,6 +9,7 @@ import { buildFemaleRig } from '../src/avatar/femaleRig.js';
 import { FACE_CHANNELS } from '../src/avatar/faceBones.js';
 import { GESTURE_NAMES } from '../src/avatar/gestures.js';
 import { createAvatar } from '../src/avatar/index.js';
+import { REST_FACE } from '../src/avatar/gestures.js';
 import { buildMaleRig } from '../src/avatar/maleRig.js';
 import { JOINT_NAMES } from '../src/avatar/rig.js';
 import { createActor, pausesOf, planActs, timing } from '../src/speech/act.js';
@@ -110,7 +111,7 @@ test('fingers: counting shows as many as the number on both bodies, and the hand
 test('a feeling comes, goes by itself, and gives way to a mood', async () => {
   const seen = [], r = await man(), own = r.setExpression; r.setExpression = (e) => { seen.push(e.face?.smile ?? 0); own(e); };
   const a = createAvatar(r), run = (s) => { for (let i = 0; i < s * 40; i++) a.update(0.025); return seen.at(-1); };
-  a.feel('glad', 1.5); assert.ok(run(1) > 0.5); assert.equal(run(1.5), 0);
-  a.feel('glad', 5); run(1); a.feel(null); assert.equal(run(0.6), 0);
+  a.feel('glad', 1.5); assert.ok(run(1) > 0.5); assert.ok(Math.abs(run(1.5) - REST_FACE.smile) < 1e-9, 'back to the face at rest');
+  a.feel('glad', 5); run(1); a.feel(null); assert.ok(Math.abs(run(0.6) - REST_FACE.smile) < 1e-9);
   a.setMood('angry', { gesture: false }); run(1); a.feel('glad', 2); assert.equal(run(1), 0);
 });

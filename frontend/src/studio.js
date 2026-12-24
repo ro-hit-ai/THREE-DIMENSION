@@ -26,7 +26,7 @@ export function studioEnvironment(renderer) {
   const room = new THREE.Scene();
   const glow = (v, tint = 0xffffff) => new THREE.MeshBasicMaterial({ color: new THREE.Color(tint).multiplyScalar(v), side: THREE.DoubleSide });
   room.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), glow(0.3, 0xf4f6fa)));
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(9.5, 32), glow(0.32, 0xf6f1ec));
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(9.5, 32), glow(0.42, 0xf9ece0));
   floor.rotation.x = -Math.PI / 2; floor.position.y = -2; room.add(floor);
   const lamp = (w, h, pos, v, tint) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), glow(v, tint));
@@ -35,10 +35,10 @@ export function studioEnvironment(renderer) {
   // The room itself is dimmer, so the lamps shape the face rather than light from everywhere evening it out.
   // the key softbox stands well to the side and above, the fill on the other side is weaker (about 1 to 3), so the face has shape:
   // a soft shadow beside the nose, under the brows and under the chin. Straight from the front the light was even and the face flat.
-  lamp(3.6, 3.6, [5.2, 3.8, 2.6], 6.5, 0xfff9f3);
-  lamp(3, 4, [-5.5, 1.5, 3.5], 1.2, 0xf1f5ff);
-  lamp(1.4, 5, [-4, 2.5, -5], 6, 0xf4f8ff);
-  lamp(1.4, 5, [4.5, 2.5, -4.5], 4, 0xffffff);
+  lamp(3.6, 3.6, [5.2, 3.8, 2.6], 6.5, 0xfff3e6);
+  lamp(3, 4, [-5.5, 1.5, 3.5], 1.7, 0xf8f6f6);
+  lamp(1.4, 5, [-4, 2.5, -5], 8, 0xf4f8ff);
+  lamp(1.4, 5, [4.5, 2.5, -4.5], 6, 0xffffff);
   const pmrem = new THREE.PMREMGenerator(renderer), env = pmrem.fromScene(room, 0.02, 0.1, 40).texture;
   pmrem.dispose();
   room.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
@@ -47,7 +47,7 @@ export function studioEnvironment(renderer) {
 
 // The lamps for each look (avatar/drawing.js): the stylized one is warmer and softer, with more light in the shade.
 export const LOOK_LAMPS = {
-  realistic: { key: 0xfff7f0, power: 2.0, sky: 0xffffff, floor: 0xc4bfb9, around: 0.2 },
+  realistic: { key: 0xffefdf, power: 2.0, sky: 0xfffaf4, floor: 0xd8c4b4, around: 0.34 },
   stylized: { key: 0xffe9d0, power: 2.0, sky: 0xfff3e4, floor: 0xe0c3ab, around: 0.45 },
 };
 
@@ -65,7 +65,7 @@ export function addStudioLights(scene) {
   Object.assign(key.shadow.camera, { left: -1.6, right: 1.6, top: 2, bottom: -2, near: 0.5, far: 14 }); // just the avatar: finer shadows on the face
   scene.add(key, key.target);
   key.target.position.set(0, 1, 0);
-  const [, ...rims] = [[0xe8eeff, 0.28, [-3, 2, 1.5]], [0xf2f6ff, 1.0, [-2.2, 3, -3.5]], [0xffffff, 0.6, [2.8, 2.6, -3]]].map(([colour, power, at]) => {
+  const [, ...rims] = [[0xe8eeff, 0.28, [-3, 2, 1.5]], [0xf2f6ff, 1.0, [-2.2, 3, -3.5]], [0xfff4e8, 0.6, [2.8, 2.6, -3]]].map(([colour, power, at]) => {
     const l = new THREE.DirectionalLight(colour, power);
     l.position.set(...at); scene.add(l);
     return l;

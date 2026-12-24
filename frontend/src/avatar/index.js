@@ -120,7 +120,8 @@ export function createAvatar(rig = buildRig()) {
     // the mood: a posture added to the idle one, and its face (below)
     const mood = moods.update(dt, time, ctx);
     for (const n in mood.rot) if (rot[n]) for (let i = 0; i < 3; i++) rot[n][i] += mood.rot[n][i];
-    const face = { ...mood.face };
+    const face = { ...mood.face }, atRest = (1 - Object.values(moods.shares).reduce((a, b) => a + b, 0)) * (1 - mk) * (1 - 0.5 * talk.k); // the trace of a smile belongs to a face without a mood; in mirror mode the face is the person's own
+    if (atRest > 0.001) for (const c in base.face) face[c] = (face[c] ?? 0) + atRest * base.face[c];
 
     if (feeling) {
       feeling.t += dt;
