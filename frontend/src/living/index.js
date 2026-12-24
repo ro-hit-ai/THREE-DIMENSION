@@ -18,7 +18,7 @@ const keep = (key, v) => { try { localStorage.setItem(key, v); } catch { /* a pr
 
 /**
  * @param from getAvatar(), editor (specEditor.js), dressing (dressUp.js), speaking(), writing(), busy(): something else owns the stage
- * @param tools for what the person tells it (ask.js): { kind(): the body asked for, showKind(kind), stop(), speak(text), hush(), toChat(text), view('face' | 'body'), turn(on), hairStyles } or null
+ * @param tools for what the person tells it (ask.js): { kind(): the body asked for, showKind(kind), stop(), speak(text), hush(), toChat(text), view('face' | 'body'), turn(on), draw('realistic' | 'stylized'), hairStyles } or null
  * @param light { setMood(name), update(dt) } or null (light.js); opener { openAt(part), canOpen(part) } (ui/open.js); reducedMotion()
  */
 export function initLiving({ stage, container, getAvatar, editor, dressing, speaking, writing, busy, turning, light = null, opener, reducedMotion = () => false, tools = null }) {
@@ -74,7 +74,7 @@ export function initLiving({ stage, container, getAvatar, editor, dressing, spea
     for (const c of r.commands) {
       if (c === 'undo' || c === 'redo') { if (!(await history[c]())) return [`Nothing to ${c}`]; }
       else if (c === 'surprise') dressing.surprise(); else if (c === 'confetti') dressing.confetti(); else if (c === 'photo') dressing.snapshot(); else if (c === 'card') { const no = tools.card(); if (no) return [no]; } else if (c === 'reset') dressing.change(DEFAULT_LOOK);
-      else if (c === 'face' || c === 'body') { film.release(); tools.view(c); } else if (c === 'turn' || c === 'still') tools.turn(c === 'turn'); else if (c === 'stop') { turn++; tools.stop(); }
+      else if (c === 'face' || c === 'body') { film.release(); tools.view(c); } else if (c === 'turn' || c === 'still') tools.turn(c === 'turn'); else if (c === 'stylized' || c === 'realistic') tools.draw(c); else if (c === 'stop') { turn++; tools.stop(); }
     }
     const parts = [...r.parts]; // the camera shows what changed, when that is one place
     if (parts.length && !r.plays.length && !r.commands.length) { shows = parts.length === 1 && parts[0] !== 'all' ? parts[0] : 'outfit'; showsFor = 3; }

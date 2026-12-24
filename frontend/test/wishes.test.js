@@ -14,6 +14,8 @@ test('orders are done by the page, the rest goes to the model', () => {
   assert.deepEqual(split('make your hair pink. How old are you?'), ['Pink hair', 'How old are you?']);
   assert.deepEqual(split('Can you dance and then explain gravity?'), ['Dancing', 'explain gravity?']);
   assert.deepEqual(split('can you please dance?')[0], 'Dancing');
+  assert.deepEqual(split('switch to stylized and tell me a joke'), ['Stylized look', 'tell me a joke']);
+  for (const t of ['make the story realistic', 'switch to French', 'is that realistic?']) assert.deepEqual(split(t), ['', t], t);
 });
 
 test('one order may go on: the colour is for all of them', () => {
