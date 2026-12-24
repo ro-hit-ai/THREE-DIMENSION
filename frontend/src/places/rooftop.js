@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createKit, dome, fade, paint, pipe, seeded, soft, strip } from './kit.js';
-import { boards, candle, chair, plant, wineGlass } from './things.js';
+import { boards, candle, chair, plant, wineGlass, cushion } from './things.js';
 
 const X = 5.2, BACK = -4.4, FRONT = 5, DOWN = -26; // the terrace, and how far below it the streets are
 const HAZE = '#4a3560';
@@ -51,11 +51,6 @@ function town(kit, r) {
 }
 
 /** One unit across: a ball pressed towards a box, so it has soft corners. */
-function cushion() {
-  const g = new THREE.SphereGeometry(1, 24, 16), at = g.attributes.position, press = (v) => 0.5 * Math.sign(v) * Math.abs(v) ** 0.42;
-  for (let i = 0; i < at.count; i++) at.setXYZ(i, press(at.getX(i)), press(at.getY(i)), press(at.getZ(i)));
-  g.computeVertexNormals(); return g;
-}
 
 export function rooftop({ calm = () => false } = {}) {
   // the strings of lamps: from post to post, hanging a little; each a list of points

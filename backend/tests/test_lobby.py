@@ -192,6 +192,46 @@ def test_what_is_not_right_is_refused(w):
     assert w.enter("p99")[0][1]["code"] == "lobby_full"
 
 
+def test_sitting_down_and_standing_up(w):
+    from app.lobby import SEATS
+
+    assert len(SEATS) == 16 and SEATS[0][:2] == (0.37, 8.6) and SEATS[5] == (8.6, 0.37, -1.571)  # as in frontend/test/sit.test.js
+    for c in ("p1", "p2", "p3"):
+        w.enter(c)
+    w.say("p1", "open", open=False), w.say("p2", "open", open=False)
+    w.stand("p1", 0.3, 8.0), w.stand("p2", -0.4, 8.0), w.stand("p3", 0, -6)
+    for c in ("p1", "p2", "p3"):
+        w.take(c)
+    w.say("p3", "sit", seat=0)
+    assert w.take("p3") == [{"type": "lobby-sit", "id": "p3", "seat": None, "taken": False}], "too far away"
+    w.say("p1", "sit", seat=0)
+    assert {"type": "lobby-sit", "id": "p1", "seat": 0} in w.take("p2") and w.take("p1") == [{"type": "lobby-sit", "id": "p1", "seat": 0}]
+    w.say("p2", "sit", seat=0)
+    assert w.take("p2") == [{"type": "lobby-sit", "id": "p2", "seat": None, "taken": True}]
+    w.say("p2", "sit", seat=1)
+    assert w.hub.lobby.people["p2"].seat == 1
+    assert w.say("p1", "move", x=0, z=5, yaw=0) == [], "one stands up first"
+    w.take("p2")
+    w.say("p1", "sit", seat=None)
+    assert w.take("p2") == [{"type": "lobby-sit", "id": "p1", "seat": None}] and w.say("p1", "sit", seat=None) == []
+    for bad in (True, 1.0, -1, 16, "0", []):
+        assert w.say("p1", "sit", seat=bad) == []
+    w.enter("p4")
+    assert next(p for p in w.take("p4")[0]["people"] if p["id"] == "p2")["seat"] == 1
+
+
+def test_a_seat_does_not_give_away_someone_blocked(w):
+    from app.lobby import tag_of
+
+    w.enter("p1"), w.enter("p2", blocked=[tag_of("key-of-p1-0123456789")])
+    w.stand("p1", 0.3, 8.0), w.stand("p2", 0.3, 8.0)
+    w.take("p1"), w.take("p2")
+    w.say("p1", "sit", seat=0)
+    assert w.take("p2") == []
+    w.say("p2", "sit", seat=0)
+    assert w.take("p2") == [{"type": "lobby-sit", "id": "p2", "seat": 0}]
+
+
 DOG = {"kind": "male", "pet": {"animal": "dog", "name": "Bruno"}}
 
 

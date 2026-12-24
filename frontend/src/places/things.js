@@ -53,3 +53,20 @@ export function beams(kit, list, { long = 5.4, wide = 0.66, strength = 0.66 } = 
     return o;
   });
 }
+/** A soft cushion, one metre each way: `size` makes it what it is to be. */
+export function cushion() {
+  const g = new THREE.SphereGeometry(1, 24, 16), at = g.attributes.position, press = (v) => 0.5 * Math.sign(v) * Math.abs(v) ** 0.42;
+  for (let i = 0; i < at.count; i++) at.setXYZ(i, press(at.getX(i)), press(at.getY(i)), press(at.getZ(i)));
+  g.computeVertexNormals(); return g;
+}
+
+/** A couch for two, 1.7 m wide; the front is +z before `inside` turns it. */
+export function couch(kit, inside, cloth, pillow) {
+  const w = 1.7, wood = '#6b4634', back = '#' + new THREE.Color(cloth).multiplyScalar(0.86).getHexString();
+  kit.under(inside.at[0], inside.at[2], w + 0.5, 1.5, 0.55, inside.turn[1]).add(kit.box(w, 0.14, 0.8), wood, { at: [0, 0.2, 0], inside }).add(cushion(), back, { at: [0, 0.52, -0.37], size: [w, 0.74, 0.2], inside });
+  for (const s of [-1, 1]) {
+    kit.add(cushion(), back, { at: [s * (w / 2), 0.4, 0], size: [0.2, 0.5, 0.84], inside }).add(cushion(), cloth, { at: [s * 0.38, 0.36, 0.04], size: [0.75, 0.24, 0.76], inside }).add(cushion(), cloth, { at: [s * 0.38, 0.66, -0.25], turn: [-0.14, 0, 0], size: [0.72, 0.42, 0.16], inside });
+    for (const z of [-0.3, 0.3]) kit.add(kit.box(0.07, 0.14, 0.07), wood, { at: [s * (w / 2 - 0.1), 0.07, z], inside });
+  }
+  kit.add(cushion(), pillow, { at: [0, 0.6, -0.14], turn: [-0.3, 0, 0.12], size: [0.34, 0.34, 0.14], inside });
+}
