@@ -6,8 +6,8 @@ const STEPS = [
   ['speech-panel', 'Make it talk', 'Type a sentence and press the round button. The other tabs have an AI chat, a duet and live rooms.'],
 ];
 
-/** show(id): opens a panel. Returns whether the steps are shown now. */
-export function initWelcome({ show, opener, storage = window.localStorage }) {
+/** show(id): opens a panel; first: whether a first visit shows the steps. Returns whether the steps are shown now. */
+export function initWelcome({ show, opener, storage = window.localStorage, first = true }) {
   const box = document.createElement('section');
   box.id = 'welcome'; box.hidden = true;
   box.setAttribute('role', 'dialog'); box.setAttribute('aria-labelledby', 'welcome-title');
@@ -32,6 +32,6 @@ export function initWelcome({ show, opener, storage = window.localStorage }) {
   opener.addEventListener('click', () => { open(); $('title').focus(); });
   let seen = null;
   try { seen = storage.getItem(KEY); } catch { /* */ }
-  if (!seen) open();
-  return !seen;
+  if (!seen && first) open();
+  return !seen && first;
 }

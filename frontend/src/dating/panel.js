@@ -3,6 +3,7 @@
 // that opens the profile stays in this browser (localStorage), so the profile can be changed only from here.
 import './dating.css';
 import { askVideo, blockPerson, deleteProfile, getDatingOptions, getProfile, meetAgain, reportPerson, saveProfile, signUpProfile, tellDate } from '../api.js';
+import { FRIENDS, consentText, dropInvite, keptInvite, storedOn } from '../friends.js';
 import { createDateView } from './dateView.js';
 import { createFigure } from './figure.js';
 import { createIntro } from './intro.js';
@@ -219,7 +220,7 @@ export function initDating({ currentAvatarId = () => null, rooms = null, say: sp
       if (!me) {
         const consent = el('input', { type: 'checkbox', checked: draft.consent });
         consent.addEventListener('change', () => { draft.consent = consent.checked; });
-        out.push(el('label', { className: 'consent' }, consent, el('span', { textContent: 'I agree that my profile and answers are stored on this computer for the friends test. I can delete them here at any time.' })));
+        out.push(el('label', { className: 'consent' }, consent, el('span', { textContent: consentText() })));
       }
       return out;
     },
@@ -292,7 +293,7 @@ export function initDating({ currentAvatarId = () => null, rooms = null, say: sp
       if (me) {
         const del = el('button', { type: 'button', className: 'dating-delete', textContent: confirmDelete ? 'Press again to delete it for good' : 'Delete my profile' });
         del.addEventListener('click', remove);
-        out.push(el('div', { className: 'row' }, del), el('p', { className: 'hint', textContent: 'Deleting removes your profile, answers and messages from this computer; reports about anyone stay for whoever runs this test. Your avatar stays; delete it in the Photo panel.' }));
+        out.push(el('div', { className: 'row' }, del), el('p', { className: 'hint', textContent: `Deleting removes your profile, answers and messages from ${storedOn()}; reports about anyone stay for whoever runs this test.${FRIENDS ? '' : ' Your avatar stays; delete it in the Photo panel.'}` }));
       }
       return out;
     },
@@ -359,11 +360,11 @@ export function initDating({ currentAvatarId = () => null, rooms = null, say: sp
     if (Object.keys(problems).length) { goto(STEPS.findIndex((s) => s.id === stepOf(Object.keys(problems)[0]))); return; }
     saving = true; draw(); say('Saving…');
     const sent = toBody(draft, options, { currentAvatar: currentAvatarId(), signingUp: !me });
-    const r = me ? await saveProfile(me.id, me.key, sent) : await signUpProfile(sent);
+    const r = me ? await saveProfile(me.id, me.key, sent) : await signUpProfile(sent, keptInvite());
     saving = false;
     if (r.ok) {
       const made = !me, profile = made ? r.body.profile : r.body;
-      if (made) { me = { id: profile.id, key: r.body.key }; saveMe(storage, me); dropDraft(session); }
+      if (made) { me = { id: profile.id, key: r.body.key }; saveMe(storage, me); dropDraft(session); dropInvite(); }
       draft = fromProfile(profile); problems = {};
       if (made) { tab = 'people'; step = 0; }
       people.refresh();
@@ -384,7 +385,7 @@ export function initDating({ currentAvatarId = () => null, rooms = null, say: sp
     const r = await deleteProfile(me.id, me.key);
     if (r.ok || r.status === 404) {
       forgetMe(storage); me = null; people.clear(); tab = 'people'; draft = emptyDraft(); dropDraft(session); step = 0; q = 0; problems = {}; confirmDelete = false;
-      say('Your profile is deleted from this computer.', 'good');
+      say(`Your profile is deleted from ${storedOn()}.`, 'good');
     } else say(r.body?.error?.message ?? 'The profile could not be deleted.', 'error');
     draw();
   }

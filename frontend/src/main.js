@@ -1,3 +1,5 @@
+import './friends.css';
+import { FRIENDS, takeInvite } from './friends.js';
 import { initCard } from './card/panel.js';
 import { placePicture } from './card/shot.js';
 import { herStyleFromPhoto } from './avatar/herHair.js';
@@ -466,6 +468,8 @@ presenter = initPresenter(document.getElementById('present-panel'), {
   stage, speech, recording, getAvatar: () => avatar, reducedMotion: () => mq.matches,
   async ready() { conversation.stop(); setAutoRotate(false); if (avatar.kind === 'head3d' || !avatar.object3d.parent) await showKind(wanted); setFaceView(false); stage.resetView(); return avatar.object3d.parent ? avatar : null; },
 });
+
+if (FRIENDS) { document.body.classList.add('friends'); takeInvite(); } // before Dating is made (docs/FRIENDS_ONLINE.md)
 
 // ---- backend health badge ----
 const badge = document.getElementById('health');

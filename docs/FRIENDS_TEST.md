@@ -1,7 +1,7 @@
 # Friends test of Dating: checklist
 
 **One computer.** Dating profiles live on the computer that runs the backend, so for now everyone tests on that one: two windows side by side, or one after
-the other. Friends with Avatar Studio on their own computers can meet in a live room (docs/ROOMS.md), but do not find each other in Dating.
+the other. Friends on their own computers: docs/FRIENDS_ONLINE.md.
 
 ## Before
 

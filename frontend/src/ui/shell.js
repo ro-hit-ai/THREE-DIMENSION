@@ -1,5 +1,6 @@
 // The page around the avatar: the main menu, the drawer with its panels, and what the first visit shows (docs/LAYOUT.md). It only shows,
 // hides and places what the features made; what each button does stays in its own file. Loaded after main.js, which makes some of the parts.
+import { FRIENDS } from '../friends.js';
 import { createPanels } from './panels.js';
 import { hairPicture, pictureChoices, swatches } from './pictures.js';
 import { initWelcome } from './welcome.js';
@@ -65,4 +66,6 @@ document.addEventListener('keydown', (e) => {
 });
 for (const b of document.querySelectorAll('.nav-btn')) b.title ||= b.textContent.trim(); // on a low screen the menu is only pictures
 
-if (!initWelcome({ show, opener: $('welcome-open') })) show(PHONE.matches ? 'speech-panel' : 'spec-panel');
+const seenBefore = !initWelcome({ show, opener: $('welcome-open'), first: !FRIENDS });
+if (FRIENDS) show('dating-panel'); // what friends came for
+else if (seenBefore) show(PHONE.matches ? 'speech-panel' : 'spec-panel');

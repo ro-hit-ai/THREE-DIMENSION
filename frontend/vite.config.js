@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite';
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
+  define: { __FRIENDS__: JSON.stringify(mode === 'friends') }, // npm run build:friends (src/friends.js)
   server: {
     port: 5173,
     proxy: {
@@ -8,4 +9,4 @@ export default defineConfig({
       '/rooms': { target: 'http://127.0.0.1:8001', ws: true }, // live rooms (backend/app/rooms.py, a port of its own); the page's own address is kept for the room server's check
     },
   },
-});
+}));

@@ -278,6 +278,18 @@ def test_bad_frames_close_the_connection():
     run(go())
 
 
+def test_a_proxy_may_take_rooms_off_the_address():
+    async def go():
+        rs, server = await serve()
+        assert (await Browser.open(rs.port, path="/")).status == "101"
+        assert (await Browser.open(rs.port, path="/", origin="https://evil.example")).status == "403"
+        reader, writer = await asyncio.open_connection("127.0.0.1", rs.port)
+        writer.write(b"GET /info HTTP/1.1\r\nHost: x\r\n\r\n")
+        assert (await reader.read()).startswith(b"HTTP/1.1 200")
+        server.close()
+    run(go())
+
+
 def test_pages_from_elsewhere_and_other_paths_are_refused():
     async def go():
         rs, server = await serve()

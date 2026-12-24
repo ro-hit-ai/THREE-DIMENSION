@@ -85,7 +85,7 @@ def create_app(page: Path) -> FastAPI:
 
     @app.get("/api/health")
     def health() -> dict:
-        return {"status": "ok", "app": "Avatar Studio", "version": "friends", "schema": API_SCHEMA}
+        return {"status": "ok", "app": "Avatar Studio", "version": get_settings().version, "schema": API_SCHEMA}
 
     # these come before the routers, so they stand in for the ones of the same address there
     @app.post("/api/dating/profiles", status_code=201)
@@ -146,7 +146,8 @@ def main() -> int:
         print("The friends' page is not built yet. In the frontend folder: npm run build:friends", file=sys.stderr)
         return 1
     print(f"The friends' entrance is open on this computer: http://127.0.0.1:{s.friends_port}  (Ctrl+C closes it; docs/FRIENDS_ONLINE.md)")
-    uvicorn.run(create_app(s.friends_page), host="127.0.0.1", port=s.friends_port, access_log=False, log_level="warning")
+    uvicorn.run(create_app(s.friends_page), host="127.0.0.1", port=s.friends_port, access_log=False, log_level="warning",
+                timeout_keep_alive=120)  # longer than the proxy in front keeps a line open, or a request can meet one that is just being closed
     return 0
 
 

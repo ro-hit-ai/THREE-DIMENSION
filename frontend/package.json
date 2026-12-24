@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:friends": "vite build --mode friends --outDir dist-friends --emptyOutDir",
     "preview": "vite preview",
     "test": "node --test test/*.test.js"
   },
