@@ -24,13 +24,14 @@ export function createChatSession({ send, speak, prepare, setMood, play, onChang
   let busy = false, thinking = false, writing = false, turn = 0, abort = null;
   const changed = () => onChange({ messages: [...messages], busy, thinking });
 
-  async function ask(text) {
+  /** more: { shown: what the person said, when only a part of it is for the model; did: what the page did about the other part } */
+  async function ask(text, { shown = null, did = null } = {}) {
     const said = String(text ?? '').trim().slice(0, MAX_CHARS);
     if (!said) return { ok: false, message: 'Say or type something first.' };
     if (busy) return { ok: false, message: 'The avatar is still answering.' };
     const mine = ++turn;
     busy = true; thinking = true;
-    messages.push({ role: 'user', content: said });
+    messages.push({ role: 'user', content: said, ...(shown && { shown }), ...(did && { did }) });
     changed();
     setMood?.('thinking', { gesture: false }); // a thoughtful face while the model works
     let answer = null, reaction = null, spoken = true, talking = null;
@@ -71,8 +72,20 @@ export function createChatSession({ send, speak, prepare, setMood, play, onChang
     return { ok: true, text: answer.content, mood: answer.mood, reaction, spoken }; // cut off half way (r not ok): what was said stands
   }
 
+  /** Something the page did by itself: it is in the conversation, and the avatar says its own short answer. The model hears of it with the next question. */
+  async function note(text, did, reply = '') {
+    if (busy) return { ok: false, message: 'The avatar is still answering.' };
+    const mine = ++turn; busy = true;
+    messages.push({ role: 'user', content: String(text).trim().slice(0, MAX_CHARS), did }, { role: 'assistant', content: reply || 'Done.' });
+    changed();
+    const spoken = reply ? !!(await speak(reply)) : true;
+    if (mine !== turn) return { ok: false, message: 'Stopped.' };
+    busy = false; changed();
+    return { ok: true, spoken };
+  }
+
   return {
-    ask,
+    ask, note,
     stop() { if (busy) { turn++; abort?.abort(); busy = false; thinking = false; writing = false; setMood?.(null, { gesture: false }); changed(); } },
     clear() { turn++; abort?.abort(); messages.length = 0; busy = false; thinking = false; writing = false; changed(); },
     get messages() { return [...messages]; },

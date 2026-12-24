@@ -11,6 +11,9 @@ async function call(url, opts) {
   return { ok: res.ok, status: res.status, body };
 }
 
+/** What is stored about a photo: { id, photo_url, image, faces, checks }. */
+export const getAvatarInfo = (id) => call(`/api/avatars/${id}`, { cache: 'no-store' });
+export const deleteAvatarPhoto = (id) => call(`/api/avatars/${id}`, { method: 'DELETE' });
 export const buildSpec = (id) => call(`/api/avatars/${id}/spec`, { method: 'POST' });
 export const saveSpec = (id, spec) =>
   call(`/api/avatars/${id}/spec`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(spec) });

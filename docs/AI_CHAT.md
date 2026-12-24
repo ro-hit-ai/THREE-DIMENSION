@@ -102,3 +102,7 @@ to text: the button is greyed out there.
 
 - A hosted model: only fake servers that answer the same way were used. (`llama3.2` through Ollama was used for real, also in the browser.)
 - The microphone in a browser.
+
+## Changing the look while chatting
+"Put on something for a party and tell me a joke": the page changes the clothes at once (`frontend/src/chat/wishes.js`, with the words of `living/understand.js`), and only "tell me a joke" goes to the model. The list shows what was done under the message.
+Only a piece that begins as an order (put on, wear, take off, make your ..., dance, smile, ...) and of which every word is understood counts; everything else is talk and goes to the model as it is. When nothing is left for the model the avatar answers with a short sentence of its own, so this works without a model too.

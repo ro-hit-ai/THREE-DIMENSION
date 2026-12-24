@@ -19,7 +19,9 @@ import { initRooms } from './rooms/panel.js';
 import { createFpsMeter, graphicsName } from './stats.js';
 import { createPacer, framesPerSecond } from './framePace.js';
 import { isRecording } from './record/hooks.js';
-import { buildFaceTexture, buildSpec, saveSpec } from './api.js';
+import { buildFaceTexture, buildSpec, deleteAvatarPhoto, getAvatarInfo, saveSpec } from './api.js';
+import { initMyAvatars } from './avatars/panel.js';
+import { DEFAULT_LOOK } from './avatar/wardrobe.js';
 import { initHeadPanel } from './heads/panel.js';
 import { initDressUp, keepFigure, keepHair, keptFigure, keptHair } from './dressUp.js';
 import { createParty } from './party.js';
@@ -53,6 +55,7 @@ let lipsMeasured = null, earsMeasured = null; // where the lips meet and where t
 let featuresMeasured = null, sideProfile = null; // nose, lips and chin in the front photo (measurements.features); the profile from the optional side photo
 let skinInPhoto = null; // the skin tone as the photo shows it, measured the same way as the avatar's tone (measurements.skin_in_photo)
 let hairMeasured = null; // the shape of the hair in the photo (measurements.hair)
+let photoAnswer = null; // what the backend measured on the photo, as it came: kept with a saved avatar (avatars/)
 let measured = null; // the spec measured from the photo (skin tone corrected for exposure, mouth width, ...)
 let cast = null; // the colour cast read from the whites of the eyes: { gains (full strength, linear RGB), skinBefore (hex, before the correction) }; null = not found
 let castShare = DEFAULT_SPEC.colour_cast;
@@ -270,6 +273,7 @@ const editor = initSpecEditor(document.getElementById('spec-panel'), {
 function showPhotoSpec({ id, spec, notes = [], measurements = {} }) {
   if (id !== linkedAvatarId) { sideProfile = null; living?.history.forget(); } // another person
   linkedAvatarId = id;
+  photoAnswer = { id, spec, notes, measurements };
   const s = normalizeSpec({ ...spec, ...keptFigure(localStorage) }); // a man or a woman is the person's choice: a new photo or a reset keeps it
   measured = s;
   faceOval = measurements.face_oval ?? null;
@@ -295,10 +299,32 @@ function showPhotoSpec({ id, spec, notes = [], measurements = {} }) {
   console.info('measured proportions', measurements);
   editor.showReset(true);
   editor.setStatus('Using the tones and proportions measured from your photo.', 'ok');
-  Promise.allSettled([body, loadPhotoFace(id)]).then(() => living?.reveal.ready());
+  return Promise.allSettled([body, loadPhotoFace(id)]).then(() => living?.reveal.ready());
+}
+/** The photo is not the avatar's any more: the standard look, whether the photo is deleted or only put aside. */
+function unlinkPhoto() {
+  living?.reveal.end();
+  linkedAvatarId = photoAnswer = null; living?.history.forget();
+  clearPhotoTexture();
+  measured = null;
+  faceOval = faceMesh = outlineNow = faceRatioRaw = beardMeasured = lipsMeasured = earsMeasured = glassesMeasured = featuresMeasured = sideProfile = null;
+  hairMeasured = null;
+  editor.setHerStyle('ponytail');
+  avatar.setPhotoHair(null);
+  editor.setOutline(null);
+  cast = null;
+  editor.setCastAvailable(false);
+  editor.setPhotoFace(false, false);
+  const plain = { ...standardSpec(wanted), ...keptHair(localStorage), ...keptFigure(localStorage) };
+  editor.setSpec(plain); // the spec went with the photo
+  avatar.setPhotoFace(null);
+  avatar.applySpec(plain);
+  editor.setNotes([]);
+  editor.setMeasurements(null);
+  editor.showReset(false);
 }
 
-initUploadPanel(document.getElementById('upload-panel'), {
+const uploads = initUploadPanel(document.getElementById('upload-panel'), {
   onSpec: showPhotoSpec,
   onBuild: (photo) => living?.reveal.begin(photo),
   onBuildFailed: () => living?.reveal.end(),
@@ -308,26 +334,9 @@ initUploadPanel(document.getElementById('upload-panel'), {
     applyPhotoFace();
   },
   onDeleted(id) {
+    mine.photoDeleted(id);
     if (id !== linkedAvatarId) return;
-    living?.reveal.end();
-    linkedAvatarId = null; living?.history.forget();
-    clearPhotoTexture();
-    measured = null;
-    faceOval = faceMesh = outlineNow = faceRatioRaw = beardMeasured = lipsMeasured = earsMeasured = glassesMeasured = featuresMeasured = sideProfile = null;
-    hairMeasured = null;
-    editor.setHerStyle('ponytail');
-    avatar.setPhotoHair(null);
-    editor.setOutline(null);
-    cast = null;
-    editor.setCastAvailable(false);
-    editor.setPhotoFace(false, false);
-    const plain = { ...standardSpec(wanted), ...keptHair(localStorage), ...keptFigure(localStorage) };
-    editor.setSpec(plain); // the spec went with the photo
-    avatar.setPhotoFace(null);
-    avatar.applySpec(plain);
-    editor.setNotes([]);
-    editor.setMeasurements(null);
-    editor.showReset(false);
+    unlinkPhoto();
     editor.setStatus('Photo deleted, back to the standard look.');
   },
 });
@@ -372,6 +381,40 @@ dressing = initDressUp(document.getElementById('dress-panel'), document.getEleme
   hairStyles: () => editor.hairStyles(), getSpec: () => editor.getSpec(),
 });
 party.backdrop(dressing.getLook().backdrop);
+
+// ---- my avatars: whole avatars kept in this browser (avatars/, docs/MY_AVATARS.md) ----
+/** A small picture of the avatar's head and shoulders. The view on the stage is not touched: both pictures are drawn before the browser shows one. */
+function portrait() {
+  const { renderer, scene, camera, controls } = stage, from = camera.position.clone(), turn = camera.quaternion.clone(), y = 1.6 * (avatar.viewScale || 1);
+  camera.position.set(0.12, y + 0.02, 1.12); camera.lookAt(0, y, 0); camera.updateMatrixWorld();
+  renderer.render(scene, camera);
+  const c = Object.assign(document.createElement('canvas'), { width: 180, height: 180 }), { width: w, height: h } = renderer.domElement, side = Math.min(w, h) * 0.94;
+  c.getContext('2d').drawImage(renderer.domElement, (w - side) / 2, (h - side) / 2, side, side, 0, 0, 180, 180);
+  camera.position.copy(from); camera.quaternion.copy(turn); camera.updateMatrixWorld(); controls.update(0); renderer.render(scene, camera);
+  return c.toDataURL('image/webp', 0.88);
+}
+const mine = initMyAvatars(document.getElementById('my-avatars'), {
+  portrait,
+  capture: () => ({ kind: wanted, spec: editor.getSpec(), look: dressing.getLook(), photo: linkedAvatarId && photoAnswer ? { ...photoAnswer, side: sideProfile, on: photo.on } : null }),
+  async show(saved) {
+    let missing = null, info = null;
+    if (saved.photo) {
+      const r = await getAvatarInfo(saved.photo.id);
+      if (r.ok) info = r.body; else if (r.status === 404) missing = 'The photo of this avatar was deleted, so it is shown without the face.'; else throw new Error('The photo could not be read. Is the backend running?');
+    }
+    living?.reveal.end(); wanted = saved.kind;
+    if (info) {
+      const loading = showPhotoSpec(saved.photo);
+      sideProfile = saved.photo.side ?? null; uploads.adopt(info);
+      await loading;
+      if (!saved.photo.on && photo.on) { photo.on = false; editor.setPhotoFace(true, false); }
+    } else { if (linkedAvatarId) unlinkPhoto(); await showKind(saved.kind); }
+    castShare = saved.spec.colour_cast; // the skin kept with it is already the corrected one
+    editor.change(saved.spec); dressing.change({ ...DEFAULT_LOOK, ...saved.look }); applyPhotoFace(); showMood();
+    return missing;
+  },
+  async dropPhoto(id) { const r = await deleteAvatarPhoto(id); return r.ok || r.status === 404; },
+});
 
 // ---- mirror mode: the avatar copies the face in front of the webcam; the face view frames it ----
 const mirror = initMirrorPanel(document.getElementById('panel'), { getAvatar: () => avatar, onStart: () => { if (stage.view !== 'face') setFaceView(true); } });
@@ -492,4 +535,4 @@ function frame(now = performance.now()) {
 frame();
 
 // ---- AI chat: type or say something and the avatar answers out loud, with a mood (chat/, docs/AI_CHAT.md) ----
-chat = initChatPanel(document.getElementById('chat-toggle'), { speech, getAvatar: () => avatar });
+chat = initChatPanel(document.getElementById('chat-toggle'), { speech, getAvatar: () => avatar, wishes: { now: living.state, perform: living.act } });

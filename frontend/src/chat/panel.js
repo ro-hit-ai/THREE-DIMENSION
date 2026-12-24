@@ -4,6 +4,7 @@ import './chat.css';
 import { getChatStatus, streamChat, warmChat } from '../api.js';
 import { createChatSession, describeStatus } from './session.js';
 import { createListener } from './listen.js';
+import { replyTo, splitWishes } from './wishes.js';
 
 const PANEL = `
   <div class="chat-head"><h2>Talk to the avatar</h2><button id="chat-close" type="button" aria-label="Close the chat">Close</button></div>
@@ -27,8 +28,9 @@ const PANEL = `
  * @param toggle the button that opens and closes the panel
  * @param speech the speech panel (speakText, stop)
  * @param getAvatar () => the avatar on the stage (setMood and play when it has them)
+ * @param wishes { now(), perform(result) async -> what was done, in words }: changes the avatar as the line on the stage does (living/), or null
  */
-export function initChatPanel(toggle, { speech, getAvatar }) {
+export function initChatPanel(toggle, { speech, getAvatar, wishes = null }) {
   const root = document.createElement('section');
   root.id = 'chat-panel';
   root.setAttribute('aria-label', 'Talk to the avatar');
@@ -42,7 +44,7 @@ export function initChatPanel(toggle, { speech, getAvatar }) {
 
   const Recognition = globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
   const ear = createListener(Recognition, { lang: navigator.language || 'en-US' });
-  let ready = false, onThisComputer = false;
+  let ready = false, onThisComputer = false, doing = false;
 
   const figure = () => { const k = getAvatar().kind; return k === 'female' || k === 'male' ? k : undefined; };
   const chat = createChatSession({
@@ -59,13 +61,14 @@ export function initChatPanel(toggle, { speech, getAvatar }) {
     if (!messages.length) {
       const li = document.createElement('li');
       li.className = 'empty';
-      li.textContent = 'Say hello, ask a question, or tell the avatar about your day.';
+      li.textContent = 'Say hello, ask a question, or say "put on a red hat and tell me a joke".';
       log.appendChild(li);
     }
     for (const m of messages) {
       const li = document.createElement('li');
       li.className = m.role;
-      li.textContent = m.content; // text, never HTML: the answer comes from a model
+      li.textContent = m.shown ?? m.content; // text, never HTML: the answer comes from a model
+      if (m.did) li.append(Object.assign(document.createElement('small'), { textContent: `✓ ${m.did}` }));
       if (m.role === 'assistant' && m.mood && m.mood !== 'neutral') {
         const s = document.createElement('small');
         s.textContent = m.mood;
@@ -80,15 +83,31 @@ export function initChatPanel(toggle, { speech, getAvatar }) {
       log.appendChild(li);
     }
     log.scrollTop = log.scrollHeight;
-    send.disabled = busy || !ready;
+    send.disabled = busy || (!ready && !wishes);
     stop.disabled = !busy;
     if (thinking) say('Thinking...'); else if (busy) say(''); // it is talking
   }
   render({ messages: [], busy: false, thinking: false });
 
+  let answers = Math.floor(Math.random() * 5), lastThing = null;
+  /** Does what of the words is for the page (wishes.js): { did: in words or null, rest: for the model, reply }. */
+  async function doWishes(words) {
+    const found = wishes ? splitWishes(words, { ...wishes.now(), last: lastThing }) : { wishes: [], rest: words }, did = [];
+    if (!found.wishes.length) return { did: null, rest: words };
+    for (const w of found.wishes) { try { did.push(...(await wishes.perform(w))); lastThing = w.last; } catch (e) { console.error(e); } }
+    return { did: did.join(' · ') || null, rest: found.rest, reply: replyTo(found.wishes, answers++) };
+  }
   async function ask(words) {
-    if (!ready) { say(model.textContent, 'error'); return; }
-    const r = await chat.ask(words);
+    if (chat.busy || doing) return;
+    doing = true; let wish;
+    try { wish = await doWishes(words); } finally { doing = false; }
+    if (wish.did && !/[\p{L}\p{N}]/u.test(wish.rest)) { // nothing for the model: it works without one, too
+      const r = await chat.note(words, wish.did, wish.reply);
+      if (r.ok) { say(r.spoken ? '' : 'The answer could not be spoken (see the Speak panel).', r.spoken ? '' : 'error'); if (handsFree.checked && ear.supported && !root.hidden) listen(); }
+      return;
+    }
+    if (!ready) { say(`${wish.did ? `${wish.did}. ` : ''}${model.textContent}`, 'error'); return; }
+    const r = await chat.ask(wish.rest, wish.did ? { shown: words, did: wish.did } : {});
     if (!r.ok) {
       if (r.said && !text.value) text.value = r.said; // keep what was said, to send again
       if (r.message !== 'Stopped.') say(r.message, 'error');
@@ -144,7 +163,7 @@ export function initChatPanel(toggle, { speech, getAvatar }) {
     model.dataset.ready = String(d.ready);
     privacy.hidden = !(r.ok && r.body.leaves_computer);
     if (!privacy.hidden) privacy.textContent = 'This model is not on your computer: what you say is sent to that company, and it may charge for it.';
-    send.disabled = chat.busy || !ready;
+    send.disabled = chat.busy || (!ready && !wishes);
     if (ready && !r.body.leaves_computer) warmChat({ figure: figure() }); // while the first question is being typed
     if (ear.supported) {
       const where = await ear.where();

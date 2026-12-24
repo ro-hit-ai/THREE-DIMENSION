@@ -45,6 +45,7 @@ export function initLiving({ stage, container, getAvatar, editor, dressing, spea
 
   const reveal = createReveal({ stage, root: layer, getAvatar, reducedMotion, allowed: () => !busy(), onStart: () => fan.close() });
 
+  const state = () => { const a = getAvatar(); return { kind: a.kind, canWear: a.canWear, hairStyles: editor.hairStyles(), spec: editor.getSpec(), look: dressing.getLook() }; };
   // ---- tell it what to change, and undo ----
   let ask = null, history = null, shows = null, showsFor = 0, turn = 0; // turn: which row of moves is playing
   if (tools) {
@@ -55,29 +56,31 @@ export function initLiving({ stage, container, getAvatar, editor, dressing, spea
     });
     ask = createAsk({
       root: layer, history, hush: tools.hush, toChat: tools.toChat, allowed: () => !busy() && !fan.part && !reveal.scene,
-      now: () => { const a = getAvatar(); return { kind: a.kind, canWear: a.canWear, hairStyles: editor.hairStyles(), spec: editor.getSpec(), look: dressing.getLook() }; },
-      async act(r) {
-        if (hint) { hint.remove(); hint = null; keep(SEEN, 'yes'); }
-        let words = r.words;
-        if (r.kind && r.kind !== getAvatar().kind) await tools.showKind(r.kind);
-        const styles = editor.hairStyles().map(([v]) => v);
-        if (r.spec.hair_style && !styles.includes(r.spec.hair_style)) { delete r.spec.hair_style; words = words.filter((w) => !/hair|bald|afro|mohawk|bob|quiff|tail|knot/i.test(w)); words.push('Not this hairstyle on this body'); }
-        if (Object.keys(r.spec).length) editor.change(r.spec);
-        if (Object.keys(r.look).length && getAvatar().canWear) dressing.change(r.look); else if ('backdrop' in r.look) dressing.change({ backdrop: r.look.backdrop });
-        dressing.refresh();
-        if (r.mood !== undefined) tools.mood(r.mood);
-        for (const c of r.commands) {
-          if (c === 'undo' || c === 'redo') { if (!(await history[c]())) return [`Nothing to ${c}`]; }
-          else if (c === 'surprise') dressing.surprise(); else if (c === 'confetti') dressing.confetti(); else if (c === 'photo') dressing.snapshot(); else if (c === 'reset') dressing.change(DEFAULT_LOOK);
-          else if (c === 'face' || c === 'body') { film.release(); tools.view(c); } else if (c === 'turn' || c === 'still') tools.turn(c === 'turn'); else if (c === 'stop') { turn++; tools.stop(); }
-        }
-        const parts = [...r.parts]; // the camera shows what changed, when that is one place
-        if (parts.length && !r.plays.length && !r.commands.length) { shows = parts.length === 1 && parts[0] !== 'all' ? parts[0] : 'outfit'; showsFor = 3; }
-        if (r.plays.length) (async () => { const a = getAvatar(), mine = ++turn; for (const name of r.plays) { if (getAvatar() !== a || turn !== mine) return; await a.play(name); } })();
-        if (r.say) tools.speak(r.say);
-        return words;
-      },
+      now: state,
+      act,
     });
+  }
+  /** Does what understand() found; resolves to what was done, in words. */
+  async function act(r) {
+    if (hint) { hint.remove(); hint = null; keep(SEEN, 'yes'); }
+    let words = r.words;
+    if (r.kind && r.kind !== getAvatar().kind) await tools.showKind(r.kind);
+    const styles = editor.hairStyles().map(([v]) => v);
+    if (r.spec.hair_style && !styles.includes(r.spec.hair_style)) { delete r.spec.hair_style; words = words.filter((w) => !/hair|bald|afro|mohawk|bob|quiff|tail|knot/i.test(w)); words.push('Not this hairstyle on this body'); }
+    if (Object.keys(r.spec).length) editor.change(r.spec);
+    if (Object.keys(r.look).length && getAvatar().canWear) dressing.change(r.look); else if ('backdrop' in r.look) dressing.change({ backdrop: r.look.backdrop });
+    dressing.refresh();
+    if (r.mood !== undefined) tools.mood(r.mood);
+    for (const c of r.commands) {
+      if (c === 'undo' || c === 'redo') { if (!(await history[c]())) return [`Nothing to ${c}`]; }
+      else if (c === 'surprise') dressing.surprise(); else if (c === 'confetti') dressing.confetti(); else if (c === 'photo') dressing.snapshot(); else if (c === 'reset') dressing.change(DEFAULT_LOOK);
+      else if (c === 'face' || c === 'body') { film.release(); tools.view(c); } else if (c === 'turn' || c === 'still') tools.turn(c === 'turn'); else if (c === 'stop') { turn++; tools.stop(); }
+    }
+    const parts = [...r.parts]; // the camera shows what changed, when that is one place
+    if (parts.length && !r.plays.length && !r.commands.length) { shows = parts.length === 1 && parts[0] !== 'all' ? parts[0] : 'outfit'; showsFor = 3; }
+    if (r.plays.length) (async () => { const a = getAvatar(), mine = ++turn; for (const name of r.plays) { if (getAvatar() !== a || turn !== mine) return; await a.play(name); } })();
+    if (r.say) tools.speak(r.say);
+    return words;
   }
 
   function pick(part) {
@@ -97,7 +100,7 @@ export function initLiving({ stage, container, getAvatar, editor, dressing, spea
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && (fan.part || reveal.scene) && !e.defaultPrevented) { e.preventDefault(); reveal.end(); fan.close(); } }, true);
 
   return {
-    film, touch, fan, reveal, ask, history,
+    film, touch, fan, reveal, ask, history, state, act,
     /** The person pressed a view button: that view stays. */
     viewChosen() { film.release(); },
     /** Another body is on the stage. */

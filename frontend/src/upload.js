@@ -226,6 +226,15 @@ export function initUploadPanel(root, { onSpec = () => {}, onDeleted = () => {},
     sideClear.hidden = false;
     setSide('Profile used: nose, lips and chin follow your side photo.', 'ok');
   }
+  /** A photo stored before is on the avatar again (My avatars): it is shown here, with its Delete button. info: api.getAvatarInfo's. */
+  function adopt(info) {
+    reset();
+    avatarId = info.id; img.src = info.photo_url; result.hidden = false;
+    drawFaces(info.faces, info.image); showChecks(info.checks);
+    del.hidden = build.hidden = sideRow.hidden = false;
+    setStatus('The photo of the avatar on the stage.');
+    refresh();
+  }
   side.addEventListener('change', addSide);
   sideClear.addEventListener('click', () => { onSide(avatarId, null); sideClear.hidden = true; setSide('Side photo removed.'); });
   input.addEventListener('change', () => pick(input.files[0]));
@@ -240,6 +249,8 @@ export function initUploadPanel(root, { onSpec = () => {}, onDeleted = () => {},
     dropzone.addEventListener(ev, (e) => { e.preventDefault(); dropzone.classList.remove('drag'); });
   }
   dropzone.addEventListener('drop', (e) => pick(e.dataTransfer.files[0]));
+  const api = { adopt };
   // Keep the box aligned if the layout changes size: boxes use percentages of the image, so nothing to do.
   refresh();
+  return api;
 }
