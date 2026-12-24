@@ -110,9 +110,15 @@ def _matched(con, a: str, b: str) -> bool:
 
 
 def _part(con, a: str, b: str) -> None:
-    """Whatever was between the two is gone: the choice of the one who leaves, and the messages of both."""
+    """Whatever was between the two is gone: the choice of the one who leaves, and the messages and the answers after a date of both."""
     con.execute("DELETE FROM dating_choices WHERE from_id = ? AND to_id = ?", (a, b))
-    con.execute("DELETE FROM dating_messages WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?)", (a, b, b, a))
+    for table in ("dating_messages", "dating_again"):
+        con.execute(f"DELETE FROM {table} WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?)", (a, b, b, a))
+
+
+def _again(con, a: str, b: str) -> bool:
+    """Both said they would meet again. One yes alone is never told."""
+    return con.execute("SELECT COUNT(*) FROM dating_again WHERE again = 1 AND ((from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?))", (a, b, b, a)).fetchone()[0] == 2
 
 
 def _message(m, user_id: str) -> dict:
@@ -123,6 +129,10 @@ def _message(m, user_id: str) -> dict:
 
 class Choice(BaseModel):
     choice: Literal["like", "pass"]
+
+
+class AgainIn(BaseModel):
+    again: bool
 
 
 class MessageIn(BaseModel):
@@ -156,7 +166,8 @@ def people(user_id: str, s: Settings = Depends(get_settings), x_profile_key: str
                 since = con.execute("SELECT MAX(at) FROM dating_choices WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?)",
                                     (user_id, other, other, user_id)).fetchone()[0]
                 unread = con.execute("SELECT COUNT(*) FROM dating_messages WHERE from_id = ? AND to_id = ? AND seen = 0", (other, user_id)).fetchone()[0]
-                matches.append({**_card(con, me, _person(con, other, today), today), "matched_at": since, "unread": unread, "last": _message(last, user_id) if last else None})
+                matches.append({**_card(con, me, _person(con, other, today), today), "matched_at": since, "unread": unread, "last": _message(last, user_id) if last else None,
+                                "again": _again(con, user_id, other)})
             elif other not in mine and suits(me, them := _person(con, other, today)):
                 suggestions.append(_card(con, me, them, today))
         apart = lambda c: frozenset((me["intent"], c["intent"])) in OPPOSITE  # noqa: E731
@@ -251,3 +262,14 @@ def write(user_id: str, other_id: str, body: MessageIn, s: Settings = Depends(ge
             return _error(422, "invalid_message", f"Write 1 to {MESSAGE_MAX} characters.")
         cur = con.execute("INSERT INTO dating_messages (from_id, to_id, at, text) VALUES (?,?,?,?)", (user_id, other_id, _now(), text))
         return _message(con.execute("SELECT * FROM dating_messages WHERE id = ?", (cur.lastrowid,)).fetchone(), user_id)
+
+
+@router.put("/again/{other_id}")
+def meet_again(user_id: str, other_id: str, body: AgainIn, s: Settings = Depends(get_settings), x_profile_key: str | None = Header(None)):
+    """After a date: would this person meet them again? `both` only when both said yes; a no is never passed on."""
+    with db.connect(s.storage_dir) as con:
+        if (err := _owner(con, user_id, x_profile_key) or _not_matched(con, user_id, other_id)) is not None:
+            return err
+        con.execute("INSERT INTO dating_again (from_id, to_id, again, at) VALUES (?,?,?,?)"
+                    " ON CONFLICT (from_id, to_id) DO UPDATE SET again = excluded.again, at = excluded.at", (user_id, other_id, int(body.again), _now()))
+        return {"again": body.again, "both": _again(con, user_id, other_id)}

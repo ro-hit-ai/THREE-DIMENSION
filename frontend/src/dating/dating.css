@@ -66,3 +66,25 @@ button.dating-delete { color: var(--bad); }
 .dating-write input { flex: 1; min-width: 0; }
 #dating-panel .dating-news { padding: 12px; border-radius: 14px; background: var(--accent-soft); color: var(--accent-ink); font-size: 15px; font-weight: 650; text-align: center; }
 #dating-people > button:first-child, .dating-news + button { align-self: flex-start; }
+/* a date (dateView.js) */
+#dating-panel.on-date > :is(#dating-tabs, #dating-people, #dating-form, #dating-status) { display: none; }
+#dating-date, .dating-during, .dating-table { display: flex; flex-direction: column; gap: 14px; }
+.dating-date-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.dating-date-line { font-weight: 550; }
+.dating-date-line[data-kind='error'] { color: var(--bad); }
+.dating-places { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: thin; }
+.dating-places button { flex: none; border-radius: 999px; font-weight: 550; }
+.dating-games { display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: var(--soft); }
+.dating-games button { flex: 1; min-width: 0; padding: 7px 4px; border-radius: 11px; background: none; font-weight: 600; }
+:is(.dating-places, .dating-games) button[aria-pressed='true'] { background: var(--accent); color: #fff; }
+.dating-table { padding: 18px 16px; border-radius: 18px; background: var(--bg); text-align: center; }
+#dating-panel .dating-card-text { font-size: 19px; font-weight: 650; line-height: 1.35; text-wrap: balance; }
+.dating-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.dating-pair button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; height: auto; min-height: 76px; border-radius: 14px; font-size: 15px; font-weight: 650; white-space: normal; }
+.dating-pair button:disabled { opacity: 1; }
+.dating-pair button.mine { background: var(--accent-soft); color: var(--accent-ink); outline: 2px solid var(--accent); }
+.dating-pair small { font-weight: 500; }
+.dating-result { min-height: 1.4em; font-weight: 650; }
+.dating-heard { padding: 10px 14px; border-radius: 14px; background: var(--soft); overflow-wrap: anywhere; }
+body:has(#dating-panel.on-date) #living-hint { display: none; }
+.dating-body-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; border-radius: 14px; background: var(--soft); }

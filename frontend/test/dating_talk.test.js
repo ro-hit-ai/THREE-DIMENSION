@@ -12,7 +12,7 @@ test('ideas for a first message come from what both like, and there are always s
 test('an invitation carries the room code; other messages never get a Join button', () => {
   assert.equal(invitedTo(invitation('K7P2QX')), 'K7P2QX');
   assert.equal(invitedTo(invitation('k7p 2qx')), 'K7P2QX');
-  for (const t of ['Let us meet in a live room!', 'K7P 2QX', 'live room. The code is 111 OOO.', '', null]) assert.equal(invitedTo(t), null, String(t));
+  for (const t of ['Would you like an avatar date?', 'K7P 2QX', 'avatar date with me? The code is 111 OOO.', '', null]) assert.equal(invitedTo(t), null, String(t));
 });
 
 test('the fit in words', () => {

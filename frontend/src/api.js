@@ -106,4 +106,5 @@ export const blockPerson = (me, id) => mine(me, `blocks/${encodeURIComponent(id)
 export const unblockPerson = (me, id) => mine(me, `blocks/${encodeURIComponent(id)}`, 'DELETE');
 export const getMessages = (me, id, after = 0) => mine(me, `messages/${encodeURIComponent(id)}?after=${after}`);
 export const sendMessage = (me, id, text) => mine(me, `messages/${encodeURIComponent(id)}`, 'POST', { text });
+export const meetAgain = (me, id, again) => mine(me, `again/${encodeURIComponent(id)}`, 'PUT', { again });
 export const deleteProfile = (id, key) => call(`/api/dating/profiles/${encodeURIComponent(id)}`, { method: 'DELETE', headers: keyed(key) });

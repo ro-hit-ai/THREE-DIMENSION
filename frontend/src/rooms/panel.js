@@ -108,6 +108,7 @@ export function initRooms({ stage, speech, getAvatar, describe, reducedMotion = 
   let meet = null, view = null;
 
   // other windows on this computer in the same room (near.js)
+  const listeners = []; // on() below
   let nearIds = [], found = []; // found: by near.js; a private window or another browser only the room server knows
   const setNear = () => { const ids = [...new Set([...found, ...(view?.here ?? [])])]; if (ids.join() === nearIds.join()) return; nearIds = ids; voice.setNear(ids); showMic(); };
   const near = createNear({
@@ -122,6 +123,7 @@ export function initRooms({ stage, speech, getAvatar, describe, reducedMotion = 
     const text = nearIds.length ? 'Another window on this computer is in this room too. Its voice is not played here, so you do not hear yourself. Use the microphone in one window only.'
       : on ? 'If you hear an echo, or the other person is in the same room as you, use headphones.' : '';
     micNote.hidden = !text; micNote.textContent = text;
+    for (const l of listeners) l.mic?.();
   }
 
   /** The microphones to choose from: their names are only given once the microphone was allowed. */
@@ -170,6 +172,7 @@ export function initRooms({ stage, speech, getAvatar, describe, reducedMotion = 
       log.replaceChildren(...v.log.map((l) => el('li', { className: `from-${l.who}`, textContent: l.who === 'me' ? `You: ${l.text}` : l.who === 'them' ? `${who(l)}: ${l.text}` : l.who === 'them-said' ? `${who(l)} said: \u201c${l.text}\u201d` : l.text })));
       log.scrollTop = log.scrollHeight;
     }
+    for (const l of listeners) l.view?.(v);
   }
 
   function open() {
@@ -180,7 +183,7 @@ export function initRooms({ stage, speech, getAvatar, describe, reducedMotion = 
     const stunUrl = stun.value.trim();
     const m = createMeet({
       url, iceServers: /^stuns?:/i.test(stunUrl) ? [{ urls: stunUrl }] : [],
-      getAvatar, remote, voice, onChange: render, isSpeaking: () => speech.speaking, name: () => nameIn.value,
+      getAvatar, remote, voice, onChange: render, onDate: (id, data) => { for (const l of listeners) l.date?.(id, data); }, isSpeaking: () => speech.speaking, name: () => nameIn.value,
       describe() { const d = describe(); return d && { ...d, photo: d.photo ? { id: d.photo.id, options: d.photo.options } : null }; },
       sharePhoto: () => share.checked,
       photoData: () => jpegOf(describe()?.photo?.image),
@@ -232,20 +235,29 @@ export function initRooms({ stage, speech, getAvatar, describe, reducedMotion = 
   const showPanel = () => { if (panel.hidden) toggle.click(); };
   const callMe = (name) => { if (name && !nameIn.value.trim()) nameIn.value = name.slice(0, nameIn.maxLength); }; // a name given here before stays
   return {
-    /** For an invitation from elsewhere on the page (dating/people.js): starts a room, or keeps the one we are in. -> its code, or null. */
+    /** For a date (dating/dateView.js): starts a room of its own, leaving another one. -> its code, or null. */
     async start(name = '') {
-      showPanel(); callMe(name);
-      if (!view?.room) startBtn.click();
+      callMe(name);
+      if (view?.room) meet?.leave();
+      startBtn.click();
       for (let i = 0; i < 80 && !view?.room; i++) await new Promise((r) => setTimeout(r, 100));
       return view?.room ?? null;
     },
     /** Joins the room with this code, leaving another one. */
     join(code, name = '') {
-      showPanel(); callMe(name);
+      callMe(name);
       if (view?.room === normalizeCode(code)) return;
       if (view?.room) meet?.leave();
       codeIn.value = showCode(normalizeCode(code)); join();
     },
+    leave() { if (voice.micOn) { voice.setMic(false); showMic(); } meet?.leave(); },
+    /** The microphone on or off, as its button does; the panel's line says why when it cannot. */
+    mic() { micBtn.click(); },
+    get micOn() { return voice.micOn; },
+    open: showPanel,
+    date(data) { return meet?.date(data) ?? false; },
+    /** on({ view(v), date(id, data), mic() }): told of changes in the room. */
+    on(listener) { listeners.push(listener); },
     tick(dt) { meet?.tick(dt); },
     get view() { return view; },
     /** For the test page: the parts inside. */

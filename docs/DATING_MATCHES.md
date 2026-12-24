@@ -9,8 +9,7 @@ this computer, for the friends test.
   **Pass**; a pass can be undone, and everyone you passed can be shown again. They are not told about a like unless they like you too, and never about a pass.
 - **Matches** lists everyone who likes you back. Open one to write to each other. Until the first message there are a few ideas for one, made from
   the interests you share. A number on **Dating** in the menu tells of new matches and messages (looked up every 20 seconds, every 4 in an open chat).
-- **Meet as avatars in a live room** starts a room (docs/ROOMS.md) and sends its code; the other person gets a **Join the room** button. The photo face
-  stays off there unless its owner ticks it.
+- **♥ Invite on an avatar date** sends an invitation; the other person gets a **Go on the date** button. See docs/DATING_DATE.md.
 - **End this match** deletes the messages between you. **Block** does too, and neither sees the other any more; the other person is not told. You can
   unblock under **Blocked** in People.
 
@@ -37,7 +36,7 @@ make yours first. They do not write back. For two real people, use two browsers 
 
 | Call | What it does |
 | --- | --- |
-| `GET people` | `{suggestions, matches, blocked, passed, liked}`; a card is the public profile with `fit`, `distance_km`, `shared_interests`, `shared_languages`; a match also `matched_at`, `unread`, `last` |
+| `GET people` | `{suggestions, matches, blocked, passed, liked}`; a card is the public profile with `fit`, `distance_km`, `shared_interests`, `shared_languages`; a match also `matched_at`, `unread`, `last`, `again` (both would meet again) |
 | `PUT choices/{other}` | `{choice: 'like' or 'pass'}` -> `{choice, matched}`; a pass on a match ends it |
 | `DELETE choices/{other}`, `DELETE passes` | undo one pass, or all |
 | `PUT` / `DELETE blocks/{other}` | block, unblock |

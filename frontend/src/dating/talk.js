@@ -1,4 +1,4 @@
-// The words around a match (docs/DATING_MATCHES.md): how a fit reads, ideas for a first message, and the invitation to a live room inside a
+// The words around a match (docs/DATING_MATCHES.md): how a fit reads, ideas for a first message, and the invitation to a date inside a
 // message. No DOM here, so the tests run it.
 import { normalizeCode, showCode, validCode } from '../rooms/protocol.js';
 
@@ -26,10 +26,11 @@ export function fitText(fit) {
   return `${fit}% fit`;
 }
 
-export const invitation = (code) => `Let\u2019s meet in a live room. The code is ${showCode(normalizeCode(code))}.`;
+export const invitation = (code) => `Would you like to go on an avatar date with me? The code is ${showCode(normalizeCode(code))}.`;
+export const INVITED_FOR = 3 * 3600 * 1000; // ms an invitation keeps its button: the room is long gone after that
 /** The room code in an invitation, or null: only in the sentence the button writes, so no other six letters turn into a button. */
 export function invitedTo(text) {
-  const m = /live room\. The code is ([A-Z0-9]{3} ?[A-Z0-9]{3})\./.exec(text ?? '');
+  const m = /avatar date with me\? The code is ([A-Z0-9]{3} ?[A-Z0-9]{3})\./.exec(text ?? '');
   const code = m && normalizeCode(m[1]);
   return code && validCode(code) ? code : null;
 }

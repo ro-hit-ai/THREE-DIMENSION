@@ -2,8 +2,10 @@
 // made here and put in the drawer by src/ui/shell.js; its menu button is in index.html. Everything is saved on this computer's backend; the key
 // that opens the profile stays in this browser (localStorage), so the profile can be changed only from here.
 import './dating.css';
-import { deleteProfile, getDatingOptions, getProfile, saveProfile, signUpProfile } from '../api.js';
+import { deleteProfile, getDatingOptions, getProfile, meetAgain, saveProfile, signUpProfile } from '../api.js';
+import { createDateView } from './dateView.js';
 import { createPeople } from './people.js';
+import { invitation } from './talk.js';
 import { STEPS, checkDraft, countAnswered, emptyDraft, forgetMe, fromProfile, loadMe, saveMe, setAnswer, stepOf, toBody, toggle } from './profile.js';
 
 function el(tag, props = {}, ...kids) {
@@ -59,10 +61,10 @@ function answerBlock(q, entries, options, onChange = () => {}) {
 }
 
 /**
- * @param rooms rooms/panel.js: { start() -> code, join(code) }, for meeting a match
+ * @param rooms rooms/panel.js, say (words), stage and body: for a date with a match (dateView.js)
  * @param currentAvatarId () -> id of the avatar built from a photo that is on the stage now, or null
  */
-export function initDating({ currentAvatarId = () => null, rooms = null, storage = window.localStorage } = {}) {
+export function initDating({ currentAvatarId = () => null, rooms = null, say: speak = () => {}, stage = null, body: avatarBody = null, storage = window.localStorage } = {}) {
   const status = el('p', { id: 'dating-status', className: 'hint' });
   status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
   const stepsNav = el('ol', { id: 'dating-steps' });
@@ -72,12 +74,13 @@ export function initDating({ currentAvatarId = () => null, rooms = null, storage
   const tabs = el('div', { id: 'dating-tabs', role: 'group', hidden: true });
   tabs.setAttribute('aria-label', 'Dating');
   const peopleBox = el('div', { id: 'dating-people', hidden: true });
+  const dateBox = el('div', { id: 'dating-date', hidden: true });
   const form = el('div', { id: 'dating-form' }, stepsNav, body, el('div', { className: 'row dating-nav' }, back, next));
   const panel = el('aside', { id: 'dating-panel', hidden: true },
     el('h2', { textContent: 'Dating' }),
     el('p', { className: 'hint help', textContent: 'Your profile for avatar dates. Others will first meet your avatar, not your photo. '
       + 'It is kept on this computer only, for testing with friends; nothing goes online. No question asks how you look.' }),
-    tabs, peopleBox, form, status);
+    dateBox, tabs, peopleBox, form, status);
   document.body.appendChild(panel);
 
   let options = null, draft = emptyDraft(), me = loadMe(storage), step = 0, q = 0, problems = {}, saving = false, confirmDelete = false, tab = 'people';
@@ -88,7 +91,14 @@ export function initDating({ currentAvatarId = () => null, rooms = null, storage
 
   // ---- people, matches, my profile: once there is a profile ----
   const TABS = [['people', 'People'], ['matches', 'Matches'], ['profile', 'My profile']];
-  const people = createPeople({ box: peopleBox, rooms, name: () => draft.display_name, say, me: () => me, options: () => options, shown: () => !panel.hidden && tab !== 'profile', view: () => tab, go: (t) => showTab(t), onCount: drawTabs });
+  const dates = rooms && stage && createDateView({
+    box: dateBox, rooms, name: () => draft.display_name, say: speak, stage,
+    body: { wanted: () => ({ woman: 'female', man: 'male' })[draft.gender] ?? null, now: () => avatarBody?.now() ?? null, use: (kind) => avatarBody?.use(kind) },
+    invite: (id, code) => people.write(id, invitation(code)),
+    async again(id, yes) { const r = await meetAgain(me, id, yes); return r.ok ? r.body : null; },
+    onEnd: () => { people.show(); panel.scrollTop = 0; },
+  });
+  const people = createPeople({ box: peopleBox, dates, say, me: () => me, options: () => options, shown: () => !panel.hidden && tab !== 'profile' && !dates?.on, view: () => tab, go: (t) => showTab(t), onCount: drawTabs });
   function drawTabs() {
     tabs.hidden = !me || !options;
     const news = people.news;

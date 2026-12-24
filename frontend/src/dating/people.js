@@ -1,7 +1,7 @@
 // People and matches in the Dating panel (docs/DATING_MATCHES.md): one suggestion at a time to like or pass, then the matches and their chat, with
-// an invitation to a live room. The backend decides who fits; this file shows it. What is new is looked up now and then while the page is open.
+// an invitation to a date (dateView.js). The backend decides who fits; this file shows it. What is new is looked up now and then while the page is open.
 import { blockPerson, choosePerson, forgetPasses, getMessages, getPeople, sendMessage, unblockPerson, undoPass } from '../api.js';
-import { countNews, fitText, invitation, invitedTo, openers, timeText } from './talk.js';
+import { INVITED_FOR, countNews, fitText, invitedTo, openers, timeText } from './talk.js';
 
 const LOOK = 20000, LOOK_CHAT = 4000; // ms between looks for something new: everywhere, and in an open chat
 const SEEN = 'datingSeenMatches';
@@ -16,10 +16,10 @@ const p = (text, className = 'hint') => el('p', { textContent: text, className }
 
 /**
  * @param me () -> { id, key } | null; options () -> GET /options; view () -> 'people' | 'matches' | 'profile'; shown () -> whether this is on screen
- * @param rooms { start(name) -> code, join(code, name) }; name () -> what they go by in the room
+ * @param dates dateView.js: invite(match), join(match, code); null: none
  * @param go (tab) opens a tab; say (text, kind) the line under the panel; onCount () when `news` changed
  */
-export function createPeople({ box, me, options, rooms, name = () => '', say, view, shown, go, onCount = () => {}, storage = window.localStorage }) {
+export function createPeople({ box, me, options, dates, say, view, shown, go, onCount = () => {}, storage = window.localStorage }) {
   let data = null, chat = null, lastPass = null, busy = false, asked = 0, sure = null; // chat: { id, last, list }; sure: the button that waits for a second press
   const seen = () => { try { return JSON.parse(storage.getItem(SEEN) ?? '[]'); } catch { return []; } };
   const label = (list, id) => options()?.[list]?.find((x) => x.id === id)?.label ?? id;
@@ -135,17 +135,17 @@ export function createPeople({ box, me, options, rooms, name = () => '', say, vi
     if (view() !== 'matches') go('matches'); else { draw(); top(); }
     look();
   }
-  function line(m) {
-    const code = invitedTo(m.text);
+  function line(m, c) {
+    const code = Date.now() - new Date(m.at) < INVITED_FOR ? invitedTo(m.text) : null;
     return el('li', { className: m.mine ? 'mine' : 'theirs' }, el('span', { textContent: m.text }),
-      code && !m.mine && rooms ? button('Join the room', () => rooms.join(code, name()), 'primary') : null, el('small', { textContent: timeText(m.at) }));
+      code && !m.mine && dates ? button('Go on the date', () => dates.join(c, code), 'primary') : null, el('small', { textContent: timeText(m.at) }));
   }
   function add(list) {
     if (!chat?.list) return;
     const fresh = list.filter((m) => m.id > chat.last); // the answer to sending and a look for new ones may bring the same message
     if (!fresh.length) return;
     chat.last = fresh.at(-1).id;
-    chat.list.append(...fresh.map(line)); chat.ideas.hidden = true;
+    chat.list.append(...fresh.map((m) => line(m, chat.who))); chat.ideas.hidden = true;
     chat.list.scrollTop = chat.list.scrollHeight;
   }
   function drawChat() {
@@ -162,15 +162,13 @@ export function createPeople({ box, me, options, rooms, name = () => '', say, vi
     const write = el('form', { className: 'dating-write' }, input, el('button', { type: 'submit', className: 'primary', textContent: 'Send' }));
     write.addEventListener('submit', (e) => { e.preventDefault(); const text = input.value.trim(); if (text) once(async () => { if (await post(text)) input.value = ''; }); });
     const ideas = el('div', { className: 'dating-ideas' }, p('To start:'), ...openers(c, (i) => label('interests', i)).map((t) => button(t, () => { input.value = t; input.focus(); })));
-    Object.assign(chat, { list, ideas, last: 0 });
-    const meet = rooms && button('Meet as avatars in a live room', () => once(async () => {
-      const code = await rooms.start(name());
-      if (code) await post(invitation(code)); else say('The live room could not be opened.', 'error');
-    }));
+    const again = p('You both would like to meet again.', 'dating-news'); again.hidden = !c.again;
+    Object.assign(chat, { list, ideas, last: 0, who: c, again });
+    const meet = dates && button('\u2665 Invite on an avatar date', () => { say(''); dates.invite(c); });
     return [
       chat.fresh ? el('p', { className: 'dating-news', role: 'status', textContent: `It\u2019s a match! ${c.display_name} likes you too.` }) : null,
       button('\u2039 All matches', () => { chat = null; say(''); draw(); }), about(c),
-      list, ideas, write, meet,
+      chat.again, list, ideas, write, meet,
       el('details', {}, el('summary', { textContent: `About ${c.display_name}` }), el('div', { className: 'dating-card' }, ...facts(c).filter(Boolean)),
         el('div', { className: 'row' }, twice('End this match', 'Press again: your messages are deleted', async () => {
           const r = await choosePerson(me(), c.id, 'pass'); if (!r.ok) { problem(r); return; }
@@ -196,7 +194,7 @@ export function createPeople({ box, me, options, rooms, name = () => '', say, vi
   /** Looks for something new; an open chat only gets its new messages, so what is being typed stays. */
   async function look() {
     asked = Date.now();
-    if (chat && shown()) { await catchUp(); await load(); return; }
+    if (chat && shown()) { await catchUp(); await load(); if (chat?.again) chat.again.hidden = !data?.matches.find((m) => m.id === chat.id)?.again; return; }
     if (await load() && shown() && !box.contains(document.activeElement)) draw();
   }
   setInterval(() => { if (me() && !document.hidden && !busy && Date.now() - asked >= (chat && shown() ? LOOK_CHAT : LOOK)) look(); }, 1000);
@@ -206,6 +204,8 @@ export function createPeople({ box, me, options, rooms, name = () => '', say, vi
     async show() { if (!me() || view() === 'profile') return; if (data) draw(); else box.replaceChildren(p('Looking for people\u2026')); await load(); draw(); if (chat) await catchUp(); },
     async refresh() { await load(); if (shown() && !chat) draw(); },
     clear() { data = chat = lastPass = null; box.replaceChildren(); onCount(); },
+    /** Writes to a match, from outside the chat. */
+    async write(id, text) { const r = await sendMessage(me(), id, text); if (r.ok && chat?.id === id) await catchUp(); return r.ok; },
     get news() { return data ? countNews(data.matches, seen()) : 0; },
   };
 }

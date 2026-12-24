@@ -200,6 +200,19 @@ def test_a_block_hides_both_from_each_other(asha, ravi, storage):
     assert asha.do("DELETE", f"blocks/{ravi.id}").status_code == 204 and asha.suggested() == [ravi.id]
 
 
+def test_meeting_again_is_told_only_when_both_say_yes(asha, ravi, storage):
+    say = lambda a, b, yes: a.do("PUT", f"again/{b.id}", json={"again": yes})  # noqa: E731
+    assert say(asha, ravi, True).status_code == 403, "only for a match"
+    asha.like(ravi), ravi.like(asha)
+    assert say(asha, ravi, True).json() == {"again": True, "both": False}
+    [seen] = ravi.people()["matches"]
+    assert seen["again"] is False and "True" not in str({k: v for k, v in seen.items() if k != "again"}), "he is not told"
+    assert say(ravi, asha, False).json()["both"] is False and asha.people()["matches"][0]["again"] is False
+    assert say(ravi, asha, True).json()["both"] is True and asha.people()["matches"][0]["again"] is True
+    ravi.passes(asha)
+    assert count(storage, "dating_again") == 0
+
+
 def test_deleting_the_profile_deletes_choices_and_messages(client, asha, ravi, storage):
     asha.like(ravi), ravi.like(asha), asha.say(ravi), ravi.say(asha)
     assert client.delete(f"/api/dating/profiles/{asha.id}", headers=asha.head).status_code == 204

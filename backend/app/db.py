@@ -77,6 +77,13 @@ CREATE TABLE IF NOT EXISTS dating_messages (
     text    TEXT NOT NULL,
     seen    INTEGER NOT NULL DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS dating_again (   -- after a date: would they meet this person again? Shown only when both said yes
+    from_id TEXT NOT NULL,
+    to_id   TEXT NOT NULL,
+    again   INTEGER NOT NULL,
+    at      TEXT NOT NULL,
+    PRIMARY KEY (from_id, to_id)
+);
 """
 
 
