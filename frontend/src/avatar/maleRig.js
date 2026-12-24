@@ -281,7 +281,9 @@ const fragmentShader = (ownSkin) => /* glsl */`
       // the whole face: to its outline, up to the hairline, down under the chin; a soft end everywhere
       // (how far back it goes is a depth in metres: the cheeks to just before the ears, at the chin only the chin, not the neck)
       float back = mix(0.015, 0.085, smoothstep(1.2, 1.7, at.y));
-      float cover = smoothstep(back, back + mix(0.045, 0.02, smoothstep(1.2, 1.7, at.y)), vDepth) * smoothstep(0.05, 0.45, facing) * (1.0 - smoothstep(top - 0.12, top, -at.y));
+      // no hair of the photo above the forehead (bald, or a cut with its own high hairline): the end of the photo is in plain sight, so it fades over most of the forehead
+      float openTop = bald && !clean ? 1.0 : 0.0, fadeTop = mix(0.12, 0.55, openTop);
+      float cover = smoothstep(back, back + mix(0.045, 0.02, smoothstep(1.2, 1.7, at.y)), vDepth) * smoothstep(0.05, 0.45, facing) * (1.0 - smoothstep(top - fadeTop, top - 0.05 * openTop, -at.y));
       // nothing past the outline of the face (it would only repeat the edge colour as streaks over the side of the head),
       // and nothing on the underside of the chin (that is where the photo shows collar, shirt or background)
       cover *= (1.0 - smoothstep(0.97, 1.1, vEdge)) * (1.0 - smoothstep(1.85, 2.1, at.y));
@@ -365,7 +367,7 @@ const fragmentShader = (ownSkin) => /* glsl */`
       float upper = smoothstep(0.42, 0.62, -at.y); // the forehead above the brows: no detail to protect there, so shade is evened out more locally and further in
       wide = mix(wide, max(b, vec3(0.02)), upper);
       float nearEnd = max(smoothstep(mix(${NEAR_FROM}, 0.12, smoothstep(0.1, 0.4, -at.y)), mix(0.97, 0.62, upper), vEdge), max(smoothstep(1.2, 1.85, at.y), 1.0 - smoothstep(back, back + 0.07, vDepth)));
-      nearEnd = max(nearEnd, smoothstep(top - 0.7, top - 0.1, -at.y)); // the top of the forehead: its shade (hairline shadow, light falling off) fades to the head's skin too
+      nearEnd = max(nearEnd, smoothstep(top - 0.7, top - mix(0.1, 0.4, openTop), -at.y)); // the top of the forehead: its shade (hairline shadow, light falling off) fades to the head's skin too
       nearEnd = max(nearEnd, smoothstep(chin - 0.55, chin - 0.05, downPhoto)); // the shadow and stubble on the jaw line fade to the neck's tone as the photo ends
       // the whole face: part of the light the photo was taken in is evened out, because the scene brings its own (least at the eyes, whose sockets are dark in any light)
       nearEnd = max(nearEnd, 0.4 * (1.0 - 0.7 * (1.0 - smoothstep(0.2, 0.5, abs(at.y)))));
@@ -403,7 +405,7 @@ const fragmentShader = (ownSkin) => /* glsl */`
       // where the sharp photo ends, carry on with its own blurred colour instead of the flat skin tone: a forehead in shade or a
       // sunlit cheek then fades into the same tone, not into a lighter or darker band (only from skin-like pixels, never hair or background)
       float skinLike = smoothstep(0.5, 0.8, blurLight) * (1.0 - smoothstep(1.6, 2.2, blurLight)) * smoothstep(0.5, 1.0, warm);
-      float reach = smoothstep(0.0, 0.03, vDepth) * smoothstep(0.0, 0.4, facing) * (1.0 - smoothstep(top - 0.1, top + 0.1, -at.y)) * (1.0 - smoothstep(1.3, 1.6, at.y)) * (1.0 - smoothstep(0.5, 0.9, at.y) * smoothstep(0.45, 0.7, vEdge)); // not along the jaw, where the blur holds the wall too, and not under the jaw: a blurred beard there only makes a dark band
+      float reach = smoothstep(0.0, 0.03, vDepth) * smoothstep(0.0, 0.4, facing) * (1.0 - smoothstep(top - mix(0.1, 0.6, openTop), top + mix(0.1, -0.05, openTop), -at.y)) * (1.0 - smoothstep(1.3, 1.6, at.y)) * (1.0 - smoothstep(0.5, 0.9, at.y) * smoothstep(0.45, 0.7, vEdge)); // not along the jaw, where the blur holds the wall too, and not under the jaw: a blurred beard there only makes a dark band
       float free = 1.0 - ownHair(vTex);
       cover *= free;
       base = mix(base, b * gain, reach * skinLike * (1.0 - cover) * 0.35 * free);
