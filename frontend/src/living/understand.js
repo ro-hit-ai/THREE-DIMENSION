@@ -65,9 +65,11 @@ const COMMANDS = {
   undo: 'undo', 'make a card': 'card', 'share card': 'card', 'make a share card': 'card', 'make a sticker': 'card', 'share my avatar': 'card', 'go back': 'undo', 'undo that': 'undo', redo: 'redo', 'surprise me': 'surprise', surprise: 'surprise', random: 'surprise', confetti: 'confetti', 'take a photo': 'photo', 'take a picture': 'photo', 'take a snapshot': 'photo', 'take my picture': 'photo', 'take my photo': 'photo',
   'show my face': 'face', 'show the face': 'face', 'face view': 'face', closer: 'face', 'zoom in': 'face', 'close up': 'face', 'full body': 'body', 'whole body': 'body', 'zoom out': 'body', 'further away': 'body', 'turn around': 'turn', spin: 'turn', rotate: 'turn', 'stop turning': 'still', 'stop spinning': 'still', 'stop rotating': 'still',
   reset: 'reset', 'start over': 'reset', 'back to normal': 'reset', 'original clothes': 'reset', 'take everything off': 'reset', 'remove everything': 'reset', stop: 'stop', 'stop dancing': 'stop', 'be quiet': 'stop',
+  stylized: 'stylized', stylised: 'stylized', realistic: 'realistic', // how the avatar is drawn (avatar/drawing.js), not another body
 };
-const COMMAND_WORDS = { card: 'Your card', undo: 'Undone', redo: 'Done again', surprise: 'Surprise!', confetti: 'Confetti!', photo: 'Picture saved', face: 'Closer', body: 'Full body', turn: 'Turning around', still: 'Standing still', reset: 'Back to the start', stop: 'Stopped' };
-const KINDS = { man: 'male', male: 'male', boy: 'male', guy: 'male', woman: 'female', female: 'female', girl: 'female', lady: 'female', stylised: 'styled', stylized: 'styled', cartoon: 'styled', mannequin: 'mannequin' };
+const COMMAND_WORDS = { card: 'Your card', undo: 'Undone', redo: 'Done again', surprise: 'Surprise!', confetti: 'Confetti!', photo: 'Picture saved', face: 'Closer', body: 'Full body', turn: 'Turning around', still: 'Standing still', stylized: 'Stylized look', realistic: 'Realistic look', reset: 'Back to the start', stop: 'Stopped' };
+const KINDS = { man: 'male', male: 'male', boy: 'male', guy: 'male', woman: 'female', female: 'female', girl: 'female', lady: 'female', cartoon: 'styled', mannequin: 'mannequin' };
+const OTHER_DRAWING = { stylized: 'realistic', realistic: 'stylized' };
 const KIND_WORDS = { male: 'The man', female: 'The woman', styled: 'The cartoon figure', mannequin: 'The mannequin' };
 const SHADES = { dark: -0.32, deep: -0.32, light: 0.38, pastel: 0.5, pale: 0.5, bright: 0.12 };
 
@@ -129,6 +131,7 @@ const SAME = [
   [/\bshave (?:my |the |his |your )?head\b/g, 'bald'], [/\b(?:clean[ -]shaven|shaved?(?: off)?(?: (?:my|the|his|your))?(?: (?:beard|moustache|mustache|stubble|face))?)\b/g, 'remove beard'],
   [/\bsun glasses\b/g, 'sunglasses'],
   [/\bgo back to (?!normal)/g, 'to '],
+  [/\bswitch (?:back )?(?=to (?:the )?(?:styli[sz]ed|realistic)\b)/g, ''],
   [/\b((?:me|him|her|you|avatar)(?: look)?(?: a (?:little )?bit| a little)?) shorter\b(?! (?:hair|skirt))/g, '$1 smaller'],
   [new RegExp(`\\b(?:take|get|put|pull|want|keep)\\s+((?:${NOT_OFF}){1,4})off\\b`, 'g'), 'remove $1'],
   [new RegExp(`(^|,\\s*|\\b(?:and|then)\\s+)((?:${NOT_OFF}){1,3})off\\b(?! white)`, 'g'), '$1remove $2'],
@@ -236,10 +239,13 @@ export function understand(text, now) {
     else if (t.type === 'look') {
       if (no) { instead(); continue; }
       const l = LOOKS.find((x) => x.name === t.value); out.look = { ...DEFAULT_LOOK, ...l.look, ...out.look }; if (l.hair) for (const [k, v] of Object.entries(l.hair)) if (k !== 'hair_style' || styles.has(v)) out.spec[k] = v; out.words.push(`${l.name} look`); out.parts.add('all'); out.last = null;
+    } else if (t.type === 'command' && OTHER_DRAWING[t.value]) {
+      if (p.it && !described(p)) p = fresh(); // "make it stylized": the avatar, not the hat named before
+      const v = no ? OTHER_DRAWING[t.value] : t.value; no = null; out.commands.push(v); out.words.push(COMMAND_WORDS[v]);
     } else if (t.type === 'command') {
       if (no) { if (t.value === 'turn') { out.commands.push('still'); out.words.push(COMMAND_WORDS.still); } no = null; continue; } // "don't stop"
       // "reset the hair", "undo the red hat": there is only one step back and one start, and that is not what was asked
-      if (['undo', 'redo', 'reset'].includes(t.value) && next && !['break', 'command', 'unknown', 'yes', 'it'].includes(next.type)) { out.problems.push(t.value === 'reset' ? 'I can only put everything back: say "reset". Or name what you want, for example "brown hair".' : `Say only "${t.value}" for the last change, or name what you want.`); while (tokens[i + 1] && tokens[i + 1].type !== 'break') tokens.splice(i + 1, 1); continue; }
+      if (['undo', 'redo', 'reset'].includes(t.value) && next && (OTHER_DRAWING[next.value] || !['break', 'command', 'unknown', 'yes', 'it'].includes(next.type))) { out.problems.push(t.value === 'reset' ? 'I can only put everything back: say "reset". Or name what you want, for example "brown hair".' : `Say only "${t.value}" for the last change, or name what you want.`); while (tokens[i + 1] && tokens[i + 1].type !== 'break') tokens.splice(i + 1, 1); continue; }
       out.commands.push(t.value); out.words.push(COMMAND_WORDS[t.value]);
     } else if (t.type === 'kind') { if (no) { instead(); continue; } out.kind = t.value; out.last = null; out.words.push(KIND_WORDS[t.value]); }
     else if (t.type === 'size' && (p.thing || p.style || p.it || ahead(i + 1) >= 0)) { p.size = true; if (!p.thing && !p.style && !p.it) p.length = null; }
