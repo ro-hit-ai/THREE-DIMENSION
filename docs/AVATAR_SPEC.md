@@ -4,7 +4,7 @@
 1. Upload a photo (M1). It passes the checks and is stored with its face box and 5 landmarks.
 2. `POST /api/avatars/{id}/spec` measures the stored photo (`backend/app/analysis.py`) and saves an `AvatarSpec`.
 3. The frontend builds the stylised character from the spec (`frontend/src/avatar/styledRig.js`). `PUT` saves edits.
-4. Deleting the photo deletes the spec; the UI falls back to the mannequin.
+4. Deleting the photo deletes the spec; the UI goes back to the standard avatar.
 
 ## API (errors use `{"error": {"code", "message"}}`)
 | Route | Behaviour |
@@ -33,6 +33,6 @@
 ## Frontend
 - `buildStyledRig(spec)` has the same joints, joint positions and rest pose as the mannequin (tested), so gestures are unchanged.
   `rig.applySpec(spec)` updates colours, face layout, hair, body thickness and size live without rebuilding the skeleton.
-- Character panel: Mannequin / Cartoon switch, colour pickers, hair style, sliders. With a photo avatar linked, edits are
+- Character panel: Male / Female / Cartoon switch, colour pickers, hair style, sliders. With a photo avatar linked, edits are
   saved (debounced PUT) and "Reset to values from the photo" re-measures.
 - Not yet: projecting the photo onto the face (next step).
