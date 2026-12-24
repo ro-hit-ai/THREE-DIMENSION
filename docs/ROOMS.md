@@ -96,7 +96,7 @@ browser shows their own app from `localhost`.
   from other web sites (the `Origin` check), messages over 64 KB, binary messages and floods (40 a second on average).
 - **Direct line** (`frontend/src/rooms/peer.js`): WebRTC between each two browsers, set up through the room server. The one who was in the
   room first makes the offer. Two data channels: `state` (unordered, never resent: the avatar's mouth, talking and mirror mode's face, 20
-  times a second) and `events` (reliable: gestures, moods, chat, the look of the avatar, the photo face in parts of 12,000 characters), and
+  times a second) and `events` (reliable: gestures, moods, the face of one sentence, chat, the look of the avatar, the photo face in parts of 12,000 characters), and
   one audio line both ways. The audio line carries the Speak button's sound while it plays (taken from its audio element with
   `captureStream`) or the microphone; switching does not need a new handshake.
 - **Without the direct line** (no WebRTC, or it fails twice): everything except the voice goes through the room server, 10 frames a second.
