@@ -13,6 +13,8 @@ One avatar, two ways of drawing it (`frontend/src/avatar/drawing.js`). No second
 - **Light:** the light three.js worked out (lamps, room, shadows, the mood's light) is turned into three soft steps, with warm shade.
 - **Skin and cloth:** the picture is averaged with what is around it that has about the same colour, so pores, blotches and small folds go while brows, lips, seams and prints keep their edge. Fine relief is off.
 - **Eyes:** a little brighter, with one round glint on a photo's iris. **Hair:** strands differ less, the shine is one clean band.
+- **Studio:** the lamps are warmer with more light in the shade (`LOOK_LAMPS` in `studio.js`), and the backdrop is a warm plum (`BACKDROP` in `stage.js`). The mood's light builds on whichever lamps are set.
+- **Black hair and thin beards:** black hair gets a soft light on its locks, or it would be one flat shape. A thin beard is a soft shade: its few single hairs looked like specks.
 - **Outline:** each solid mesh is drawn once more, a little larger and seen from inside, in dark brown. It shares geometry, bones and face shapes, so it follows every movement.
   Its width follows the distance: about one and a half pixels. Hair darkens at its own edge instead; glasses and jewellery have none.
 - The points of the face are never moved for the look, so the likeness is the avatar's own.
@@ -26,4 +28,4 @@ A new material on an avatar needs nothing. Hair, eyes, and shapes that are cut o
 ## Limits
 
 - A photo-real 3D head from a video (docs/HEAD_3D.md) and the talking photo are pictures, not lit surfaces: they look the same in both.
-- The skin smoothing reads the picture 17 times per pixel and the outline draws the solid meshes again, so Stylized costs more than Realistic. Its frame rate on the laptop has not been measured.
+- The skin smoothing reads the picture 17 times per pixel and the outline draws the solid meshes again, so Stylized costs more than Realistic. On the owner's laptop at 1920x1080 the first version took 13.8 ms a picture for the body (Realistic 13.1) and 22.1 ms close to the face (19.4).

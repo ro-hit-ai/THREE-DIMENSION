@@ -60,11 +60,17 @@ export function createMoodLight({ stage, reducedMotion = () => false }) {
     if (wasOwn) ground.material.color.copy(now.floor);
   }
 
-  return {
+  const light = {
     get mood() { return mood; },
     /** Whether it is still changing (the stage may draw less often when nothing moves). */
     get moving() { return moving || (to.turning && !reducedMotion()); },
     setMood(name) { const next = name ?? 'neutral'; if (next === mood) return; mood = next; start(); },
+    /** The lamps were set anew (another way of drawing, stage.js): the mood's light goes on from those, at once. */
+    lookChanged() {
+      plain.key = key.intensity; plain.keyColor.copy(key.color);
+      to = target(); now.keyColor.copy(to.keyColor);
+      show();
+    },
     setEnabled(on) { if (enabled === !!on) return; enabled = !!on; start(); },
     /** Every frame, before the picture is drawn; does nothing while the light stands still. */
     update(dt) {
@@ -83,4 +89,6 @@ export function createMoodLight({ stage, reducedMotion = () => false }) {
       show();
     },
   };
+  stage.drawing?.onChange(light.lookChanged); // after the stage's own: its lamps are set by then
+  return light;
 }

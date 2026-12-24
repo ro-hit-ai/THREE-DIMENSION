@@ -28,7 +28,7 @@ function backdrop(hue) {
 /** @param stage createStage's; reducedMotion () -> boolean */
 export function createPortraits({ stage, reducedMotion = () => false }) {
   const { renderer } = stage, bodies = {}, kept = new Map(), camera = new THREE.PerspectiveCamera(FOV, 1.6, 0.05, 20), size = new THREE.Vector2();
-  let scene = null, drawing = null, on = null, room = 1, line = Promise.resolve();
+  let scene = null, lamps = null, drawing = null, on = null, room = 1, line = Promise.resolve();
 
   const build = {
     male: async (spec) => createAvatar(buildMaleRig(await loadMaleBody(), { renderer, spec })),
@@ -41,8 +41,8 @@ export function createPortraits({ stage, reducedMotion = () => false }) {
   async function dress(look, hue) {
     const a = lookToAvatar(look);
     if (!a) return null;
-    if (!scene) { scene = new THREE.Scene(); scene.environment = stage.scene.environment; scene.environmentIntensity = stage.scene.environmentIntensity; addStudioLights(scene); drawing = createDrawing(scene); }
-    drawing.set(stage.drawing.name); // realistic or stylized, as the stage
+    if (!scene) { scene = new THREE.Scene(); scene.environment = stage.scene.environment; scene.environmentIntensity = stage.scene.environmentIntensity; lamps = addStudioLights(scene); drawing = createDrawing(scene); }
+    drawing.set(stage.drawing.name); lamps.setLook(stage.drawing.name); // realistic or stylized, as the stage
     const avatar = await (bodies[a.kind] ??= build[a.kind](a.spec).catch((e) => { delete bodies[a.kind]; throw e; }));
     if (on !== avatar) { if (on) scene.remove(on.object3d); scene.add(avatar.object3d); on = avatar; }
     avatar.applySpec(a.spec); avatar.wear(a.wear); avatar.object3d.rotation.y = 0.16;
