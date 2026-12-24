@@ -6,7 +6,7 @@ export const STEPS = [
   { id: 'wants', title: 'Who you want to meet' },
   { id: 'questions', title: 'Questions' },
   { id: 'interests', title: 'Interests' },
-  { id: 'private', title: 'Private fields' },
+  { id: 'private', title: 'Private (optional)' },
   { id: 'save', title: 'Avatar and save' },
 ];
 const FIELD_STEP = {

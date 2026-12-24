@@ -1,7 +1,7 @@
 // Makes the pictures of the characters, hair styles and beards in public/ui from the avatars themselves (src/ui/pictures.js shows them).
 // Run it again after the avatars or the studio light change:  node tools/make-pictures.mjs http://localhost:5173/ [chrome] [more flags for it]
 // On Linux without a screen Chrome may need --use-angle=gl-egl to have 3D graphics.
-// PICTURES=wear in front makes only the clothes.
+// PICTURES=wear in front makes only the clothes, PICTURES=look only the realistic and the stylized look.
 // It drives Google Chrome directly (no packages), with a fresh profile, so nothing of yours is in the pictures.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -57,6 +57,16 @@ async function clothes() {
     }
   }
 }
+// the same face in both looks, for the choice in Character
+async function looks() {
+  for (const kind of ['male', 'female']) {
+    await run(`document.getElementById('kind-${kind}').click()`);
+    await ready();
+    await run("(() => { const b = document.getElementById('face-view'); if (b.getAttribute('aria-pressed') !== 'true') b.click(); })()");
+    for (const look of ['stylized', 'realistic']) { await run(`document.getElementById('drawing-${look}').click()`); await sleep(1200); await shoot(`look-${kind}-${look}`, [100, 90, 400, 260], 288); }
+  }
+}
+if (process.env.PICTURES === 'look') { await looks(); await end(0); }
 if (process.env.PICTURES === 'wear') { await clothes(); await end(0); }
 for (const kind of ['male', 'female', 'styled', 'mannequin']) {
   await run(`document.getElementById('kind-${kind}').click()`);
@@ -71,4 +81,5 @@ for (const kind of ['male', 'female', 'styled', 'mannequin']) {
   if (kind === 'male') { for (const b of ['none', 'stubble', 'moustache', 'beard']) { await choose('Facial hair', b); await sleep(600); await shoot(`beard-${b}`, [150, 190, 300, 300], 132); } await choose('Facial hair', 'none'); }
 }
 await clothes();
+await looks();
 end(0);
