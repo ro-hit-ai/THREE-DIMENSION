@@ -21,6 +21,8 @@
       <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5Z" /></symbol>
       <symbol id="i-world" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.3 3.8 5.2 3.8 8.5s-1.2 6.2-3.8 8.5c-2.6-2.3-3.8-5.2-3.8-8.5s1.2-6.2 3.8-8.5Z"/></symbol>
       <symbol id="i-friends" viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3.5"/><path d="M2.5 20c0-3.7 2.9-6 6.5-6s6.5 2.3 6.5 6M15.5 5.3a3.5 3.5 0 0 1 0 6.4M18 14.6c2.1.8 3.5 2.7 3.5 5.4"/></symbol>
+      <symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 3.5a2.8 2.8 0 0 0-2.8 2.8v5a2.8 2.8 0 0 0 5.6 0v-5A2.8 2.8 0 0 0 12 3.5zM6 11a6 6 0 0 0 12 0M12 17v3.5" /></symbol>
+      <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19V5.5M6 11.5l6-6 6 6" /></symbol>
       <symbol id="i-gear" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9" /><circle cx="16" cy="7" r="2.6" /><circle cx="8" cy="17" r="2.6" /></symbol>
     </svg>
 
@@ -223,11 +225,11 @@
       <p class="hint help">The man and the woman stand together and take turns, each in their own voice. Start each line with who says it: Him: or Her: (or two names).</p>
       <textarea id="talk-script" rows="7" aria-label="Conversation script"></textarea>
       <div class="talk-voices">
-        <label>His voice <select id="talk-voice-male"></select></label>
-        <label>Her voice <select id="talk-voice-female"></select></label>
+        <label><span>His voice</span><select id="talk-voice-male"></select></label>
+        <label><span>Her voice</span><select id="talk-voice-female"></select></label>
       </div>
       <p id="talk-voice-note" class="hint" hidden></p>
-      <div class="row"><button id="talk-play" class="primary" type="button">Play conversation</button><button id="talk-stop" type="button" disabled>Stop</button></div>
+      <div class="row"><button id="talk-play" class="primary" type="button">Play the conversation</button><button id="talk-stop" type="button" disabled>Stop</button></div>
       <p id="talk-status" role="status" aria-live="polite"></p>
     </section>
     </div>

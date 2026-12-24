@@ -1,6 +1,6 @@
 # Conversation: two avatars talking
 
-Speak > **💬 Conversation** opens a panel with a short script. **Play conversation** puts the man (Character > Male) and the woman
+Speak > **💬 Conversation** opens a panel with a short script. **Play the conversation** puts the man (Character > Male) and the woman
 (Character > Female) on the stage together and they say the lines in turn, each in their own voice, with lip sync.
 
 ```

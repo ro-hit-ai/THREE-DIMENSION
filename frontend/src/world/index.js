@@ -159,8 +159,13 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, gr
   // ---- coming, going, being away together ----
   function look() { stage.controls.target.set(0, 1.15, 0); const m = lobby.state.me, a = (m?.yaw ?? 0) + Math.PI; stage.camera.position.set(4.6 * Math.sin(a), 2.15, 4.6 * Math.cos(a)); stage.controls.update(); }
   let looked = false;
+  let noAway = 0;
+  function tellNo(text) { // why not, for a moment, where it is seen
+    let p = document.getElementById('world-no'); if (!p) { p = el('p', { id: 'world-no' }); p.setAttribute('role', 'status'); document.body.append(p); }
+    p.textContent = text; p.hidden = false; clearTimeout(noAway); noAway = setTimeout(() => { p.hidden = true; }, 4000);
+  }
   function enter() {
-    const no = allowed(); if (no) { opener.title = no; return no; }
+    const no = allowed(); if (no) { opener.title = no; tellNo(no); return no; }
     if (away?.date && !rooms.view?.room) away.done(); // the date is over, only its last question is still open
     if (lobby.state.on || away) return null;
     allow ??= forbidRecording('Nobody is recorded in the avatar world');
