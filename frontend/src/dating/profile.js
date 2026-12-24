@@ -1,21 +1,5 @@
-// A dating profile while it is filled in (docs/DATING_PROFILES.md): the draft, the steps of the sign-up, the same checks as the backend
+// A dating profile while it is filled in (docs/DATING_PROFILES.md): the draft, the same checks as the backend
 // (backend/app/dating.py, which has the last word), and turning the draft into what the API takes and back. No DOM here, so the tests run it.
-
-export const STEPS = [
-  { id: 'about', title: 'About you' },
-  { id: 'wants', title: 'Who you want to meet' },
-  { id: 'questions', title: 'Questions' },
-  { id: 'interests', title: 'Interests' },
-  { id: 'private', title: 'Private (optional)' },
-  { id: 'save', title: 'Avatar and save' },
-];
-const FIELD_STEP = {
-  display_name: 'about', birth_date: 'about', gender: 'about', city: 'about', languages: 'about', consent: 'about',
-  wants_genders: 'wants', age_range: 'wants', travel_km: 'wants', intent: 'wants',
-  answers: 'questions', interests: 'interests', sensitive: 'private', avatar_id: 'save', avatar_look: 'save', intro: 'save', intro_voice: 'save',
-};
-/** The step a field of the backend's answer belongs to ('answers.3' -> 'questions'). */
-export const stepOf = (field) => FIELD_STEP[String(field).split('.')[0]] ?? 'save';
 
 const STORE = 'datingProfile';
 /** { id, key } of this browser's own profile, or null. */
@@ -30,13 +14,13 @@ export const forgetMe = (storage) => storage.removeItem(STORE);
 
 const DRAFT = 'datingDraft';
 /** A sign-up that is not finished yet, so a reload does not lose it. For session storage: it is gone when the tab is closed. */
-export const keepDraft = (session, draft, step) => { try { session.setItem(DRAFT, JSON.stringify({ draft, step })); } catch { /* full or blocked: only not kept */ } };
+export const keepDraft = (session, draft, at) => { try { session.setItem(DRAFT, JSON.stringify({ draft, at })); } catch { /* full or blocked: only not kept */ } };
 export const dropDraft = (session) => { try { session.removeItem(DRAFT); } catch { /* as above */ } };
 export function keptDraft(session) {
   try {
-    const { draft, step } = JSON.parse(session.getItem(DRAFT)), empty = emptyDraft();
+    const { draft, at } = JSON.parse(session.getItem(DRAFT)), empty = emptyDraft();
     if (Object.keys(empty).some((k) => empty[k] !== null && (typeof draft[k] !== typeof empty[k] && !k.startsWith('age_') && k !== 'travel_km' || Array.isArray(draft[k]) !== Array.isArray(empty[k])))) return null;
-    return { draft: { ...empty, ...draft }, step: Number.isInteger(step) && step >= 0 && step < STEPS.length ? step : 0 };
+    return { draft: { ...empty, ...draft }, at: typeof at === 'string' ? at : null };
   } catch { return null; }
 }
 

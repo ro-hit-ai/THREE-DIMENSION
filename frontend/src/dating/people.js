@@ -24,7 +24,7 @@ const p = (text, className = 'hint') => el('p', { textContent: text, className }
  * @param intro intro.js: says the hello on a card
  * @param go (tab) opens a tab; say (text, kind) the line under the panel; onCount () when `news` changed
  */
-export function createPeople({ box, me, options, dates, portraits = null, intro = null, say, view, shown, go, onCount = () => {}, storage = window.localStorage }) {
+export function createPeople({ box, me, options, dates, portraits = null, intro = null, say, view, shown, go, change = () => go('profile'), onCount = () => {}, storage = window.localStorage }) {
   let data = null, chat = null, lastPass = null, busy = false, asked = 0, sure = null, reporting = false, allOn = ''; // allOn: the day on which Show more was pressed; chat: { id, last, list }; sure: the button that waits for a second press
   const seen = () => { try { return JSON.parse(storage.getItem(SEEN) ?? '[]'); } catch { return []; } };
   const label = (list, id) => options()?.[list]?.find((x) => x.id === id)?.label ?? id;
@@ -131,10 +131,10 @@ export function createPeople({ box, me, options, dates, portraits = null, intro 
     if (!c) {
       return [el('h3', { textContent: 'Nobody new right now' }),
         p(data.liked ? `You asked to connect with ${data.liked === 1 ? '1 person' : `${data.liked} people`} who ${data.liked === 1 ? 'has' : 'have'} not answered yet. If they want to connect too, they show up in Connected.` : 'People show up here when each of you is what the other is looking for.'),
-        p('To see more people, ask a friend to make a profile, or widen the ages or the distance in My profile (step 2).'),
+        p('To see more people, ask a friend to make a profile, or widen the ages or the distance under People in My profile.'),
         el('div', { className: 'row' }, undo, data.passed ? button(`Show the ${data.passed === 1 ? 'person' : `${data.passed} people`} I passed again`, () => once(async () => {
           const r = await forgetPasses(me()); if (!r.ok) { problem(r); return; } lastPass = null; await load(); draw();
-        })) : null, button('Change what I look for', () => go('profile'))), ...blockedList()];
+        })) : null, button('Change what I look for', () => change())), ...blockedList()];
     }
     if (portraits && next?.avatar_look) portraits.picture(next.avatar_look, hueOf(next)).catch(() => {}); // so the next one is there at once
     const choose = (choice) => once(async () => {

@@ -1,0 +1,72 @@
+/* The Friends profile on the whole screen (dating/guide.js): the avatar at the left, or above on a phone; the question beside it. */
+body.dating-full #stage { left: 0; right: 0; top: 0; bottom: 0; }
+body.dating-full :is(#topbar, #rail, #drawer, #view-tools, #home, #welcome) { visibility: hidden; }
+body.dating-full [id^='living'] { display: none !important; }
+#dating-guide { --side: 54vw; position: fixed; z-index: 18; inset: 0; background: linear-gradient(90deg, transparent 32%, rgb(12 13 18 / 0.84) 54%, rgb(12 13 18 / 0.94) 76%); font-size: 16px; }
+#dating-guide header { position: absolute; top: 0; right: 0; width: var(--side); display: flex; align-items: flex-start; gap: 14px; padding: 18px 24px 0 0; }
+#guide-bar { flex: 1; display: flex; gap: 8px; }
+#guide-bar button { flex: 1; min-width: 0; min-height: 44px; padding: 6px 0 0; border: 0; border-radius: 6px; background: none; color: #cdd2e0; font-size: 13px; font-weight: 600; text-align: left; }
+#guide-bar button[aria-current] { color: #fff; }
+#guide-bar i { display: block; height: 6px; margin-bottom: 6px; border-radius: 6px; background: rgb(255 255 255 / 0.24); overflow: hidden; }
+#guide-bar b { display: block; width: 0; height: 100%; border-radius: 6px; background: var(--accent-ink); transition: width 0.5s var(--ease); }
+#dating-guide header .round { width: 46px; height: 46px; font-size: 17px; }
+#dating-guide main { position: absolute; right: 0; top: 78px; bottom: 96px; width: var(--side); display: flex; flex-direction: column; padding-right: 4vw; overflow-y: auto; scrollbar-width: thin; }
+#guide-body { margin: auto 0; padding: 8px 6px 20px; }
+.guide-screen { display: flex; flex-direction: column; gap: 14px; max-width: 760px; animation: guide-in 0.4s var(--ease); }
+@keyframes guide-in { from { opacity: 0; transform: translateY(20px); } }
+#dating-guide h1 { margin: 0; font-size: clamp(25px, 3vw, 42px); font-weight: 750; line-height: 1.14; letter-spacing: -0.025em; outline: none; text-wrap: balance; }
+#dating-guide h2 { margin: 6px 0 -4px; font-size: 16px; font-weight: 650; }
+#dating-guide p { margin: 0; }
+#dating-guide .guide-note { margin: -6px 0 6px; max-width: 60ch; color: #b9bfd0; }
+#dating-guide .guide-big { width: 100%; max-width: 520px; padding: 15px 20px; border: 2px solid var(--edge); border-radius: 18px; background: rgb(31 34 44 / 0.94); font-size: 23px; font-weight: 600; }
+.guide-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+.guide-tiles button { display: flex; flex-direction: column; align-items: flex-start; gap: 9px; min-height: 112px; padding: 16px; border: 2px solid transparent; border-radius: 20px; background: rgb(31 34 44 / 0.94); font-size: 17px; font-weight: 650; line-height: 1.25; text-align: left; transition: transform 0.2s var(--ease), border-color 0.2s, background 0.2s; }
+.guide-tiles button > span[aria-hidden] { font-size: 31px; line-height: 1; }
+.guide-tiles button:hover:not(:disabled) { transform: translateY(-4px); border-color: var(--accent-hover); }
+.guide-pills { display: flex; flex-wrap: wrap; gap: 9px; }
+.guide-pills button { display: inline-flex; align-items: center; gap: 7px; min-height: 45px; padding: 7px 16px; border: 2px solid transparent; border-radius: 99px; background: rgb(31 34 44 / 0.94); font-size: 15px; font-weight: 600; }
+.guide-pills button:hover:not(:disabled) { border-color: var(--accent-hover); }
+:is(.guide-tiles, .guide-pills) button[aria-pressed='true'] { background: var(--accent); border-color: var(--accent-ink); }
+.guide-birth { display: flex; flex-wrap: wrap; gap: 10px; }
+.guide-birth select { flex: 1 1 110px; max-width: 210px; min-height: 58px; padding: 0 16px; border: 2px solid var(--edge); border-radius: 18px; font-size: 19px; font-weight: 600; }
+.guide-tells { min-height: 24px; color: var(--accent-ink); font-weight: 600; }
+.guide-sliders { display: grid; gap: 14px; max-width: 560px; }
+.guide-slider { display: grid; grid-template-columns: 1fr auto; align-items: center; font-weight: 600; }
+.guide-slider output { font-size: 25px; font-weight: 750; } .guide-slider input { grid-column: 1 / -1; width: 100%; height: 44px; margin: 0; cursor: pointer; }
+.guide-more summary { display: flex; align-items: center; min-height: 44px; color: var(--accent-ink); font-weight: 600; cursor: pointer; }
+.guide-more > div { display: grid; gap: 12px; }
+.guide-todo { display: grid; gap: 8px; justify-items: start; } .guide-todo button { min-height: 45px; padding: 8px 18px; text-align: left; }
+#dating-guide .consent { max-width: 60ch; padding: 14px 16px; border-radius: 16px; background: rgb(31 34 44 / 0.94); }
+#dating-guide .dating-build { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px 20px; }
+#dating-guide .dating-figure { max-width: 420px; } #dating-guide textarea { font-size: 18px; } #dating-guide .guide-hello { max-width: 620px; }
+#dating-guide footer { position: absolute; right: 0; bottom: 0; width: var(--side); padding: 0 4vw 22px 6px; }
+#dating-guide footer > div { display: flex; align-items: center; gap: 10px; }
+#dating-guide footer button { white-space: nowrap; min-height: 50px; padding: 0 20px; border-radius: 15px; font-size: 16px; font-weight: 650; }
+#dating-guide footer .primary { margin-left: auto; padding: 0 30px; }
+#guide-status { min-height: 22px; padding-bottom: 6px; font-size: 15px; } #guide-status.bad { color: var(--bad); font-weight: 600; }
+#guide-say { position: absolute; left: 2.5vw; top: 18px; max-width: 200px; padding: 12px 17px; border-radius: 20px 20px 20px 5px; background: #fff; color: #1a1530; font-weight: 600; box-shadow: 0 12px 36px rgb(0 0 0 / 0.5); animation: guide-in 0.5s var(--ease); }
+#guide-card { position: absolute; left: 2.5vw; bottom: 22px; display: flex; flex-direction: column; width: 250px; padding: 14px 17px; border: 1px solid #3a3f50; border-radius: 20px; background: rgb(20 22 29 / 0.93); box-shadow: 0 14px 40px rgb(0 0 0 / 0.55); }
+#guide-card small { color: var(--accent-ink); font-weight: 650; } #guide-card strong { font-size: 19px; overflow-wrap: anywhere; } #guide-card > span { color: var(--muted); }
+#guide-card div { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; } #guide-card div:empty { display: none; } #guide-card div span { padding: 3px 10px; border-radius: 99px; background: var(--accent-soft); font-size: 12.5px; }
+#dating-guide[data-kind='card'] #guide-card { display: none; }
+
+/* a phone, and a tablet held upright: the avatar above, the question on a sheet */
+@media (max-width: 560px), (max-width: 1100px) and (orientation: portrait) {
+  body.dating-full #stage { bottom: 60dvh; }
+  #dating-guide { --side: 100%; background: none; }
+  #dating-guide header { padding: calc(8px + env(safe-area-inset-top)) 10px 14px 14px; gap: 10px; background: linear-gradient(rgb(12 13 18 / 0.75), transparent); }
+  #guide-bar { gap: 5px; } #guide-bar button { font-size: 11.5px; } #guide-bar i { margin-bottom: 4px; } #dating-guide header .round { width: 44px; height: 44px; }
+  #dating-guide main { top: 38dvh; bottom: 0; padding: 10px 14px 124px; border-radius: 26px 26px 0 0; background: var(--surface); }
+  #guide-body { margin: 0; } .guide-tiles { grid-template-columns: 1fr 1fr; gap: 10px; } .guide-tiles button { min-height: 90px; padding: 13px; gap: 6px; font-size: 15px; } .guide-tiles button > span[aria-hidden] { font-size: 25px; }
+  #dating-guide footer { padding: 8px 14px calc(14px + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--line); } #dating-guide footer button { padding: 0 15px; font-size: 15px; } #dating-guide footer .primary { padding: 0 24px; } #guide-status:empty { display: none; }
+  #guide-say { left: 12px; top: 74px; max-width: 128px; padding: 9px 12px; font-size: 13px; line-height: 1.3; }
+  #guide-card { left: auto; right: 10px; bottom: calc(62dvh + 10px); width: auto; max-width: 128px; padding: 8px 12px; border-radius: 14px; } #guide-card div { display: none; } #guide-card strong { font-size: 14px; } #guide-card small { font-size: 11px; } #guide-card > span { font-size: 12px; }
+}
+@media (min-width: 700px) and (max-width: 1100px) and (orientation: portrait) { #guide-body { width: 100%; max-width: 720px; margin-inline: auto; } #guide-say, #guide-card { max-width: 210px; font-size: 16px; } }
+/* a phone on its side */
+@media (max-height: 520px) and (min-width: 561px) {
+  #dating-guide { --side: 62vw; } #dating-guide header { padding: 8px 12px 0 0; } #dating-guide header .round { width: 44px; height: 44px; } #dating-guide main { top: 56px; bottom: 62px; } #dating-guide h1 { font-size: 22px; }
+  .guide-screen { gap: 9px; } .guide-tiles { gap: 8px; } .guide-tiles button { flex-direction: row; align-items: center; min-height: 56px; padding: 8px 12px; font-size: 15px; } .guide-tiles button > span[aria-hidden] { font-size: 22px; }
+  #guide-card { display: none; } #guide-say { top: 14px; left: 12px; max-width: 130px; padding: 8px 12px; font-size: 13px; } #dating-guide footer { padding-bottom: 8px; } #dating-guide footer button { min-height: 44px; } #guide-status:empty { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .guide-screen, #guide-say { animation: none; } #guide-bar b, .guide-tiles button { transition: none; } }

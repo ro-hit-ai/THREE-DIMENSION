@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { STEPS, ageOn, checkDraft, countAnswered, dropDraft, emptyDraft, forgetMe, fromProfile, keepDraft, keptDraft, loadMe, saveMe, setAnswer, stepOf, toBody, toggle } from '../src/dating/profile.js';
+import { ageOn, checkDraft, countAnswered, dropDraft, emptyDraft, forgetMe, fromProfile, keepDraft, keptDraft, loadMe, saveMe, setAnswer, toBody, toggle } from '../src/dating/profile.js';
 
 const q = (id, ...answers) => ({ id, text: `${id}?`, answers: answers.map((a) => ({ id: a, label: a })) });
 const QUESTIONS = Array.from({ length: 22 }, (_, i) => q(`q${i}`, 'a', 'b', 'c'));
@@ -107,14 +107,6 @@ test('a saved profile comes back as the same draft', () => {
   assert.equal(fromProfile({ ...saved, avatar_id: null }).link_avatar, false);
 });
 
-test("the backend's field names lead to the step that asks for them", () => {
-  assert.equal(stepOf('answers.4'), 'questions');
-  assert.equal(stepOf('age_range'), 'wants');
-  assert.equal(stepOf('sensitive.0'), 'private');
-  assert.equal(stepOf('birth_date'), 'about');
-  assert.equal(STEPS.length, 6);
-});
-
 test('the key is kept in this browser, and anything odd there is ignored', () => {
   const s = memory();
   assert.equal(loadMe(s), null);
@@ -139,9 +131,9 @@ test('the page has the menu button, the panel is put in the drawer, and nothing 
 test('an unfinished sign-up is kept for a reload, and nothing broken comes back', () => {
   const s = memory();
   assert.equal(keptDraft(s), null);
-  const d = filled(); d.age_min = ''; keepDraft(s, d, 3);
-  assert.deepEqual(keptDraft(s), { draft: d, step: 3 });
+  const d = filled(); d.age_min = ''; keepDraft(s, d, 'city');
+  assert.deepEqual(keptDraft(s), { draft: d, at: 'city' });
   dropDraft(s); assert.equal(keptDraft(s), null);
   for (const bad of ['x', '{}', '{"draft":{"languages":"en"}}', JSON.stringify({ draft: { ...filled(), answers: [] } })]) { s.setItem('datingDraft', bad); assert.equal(keptDraft(s), null, bad); }
-  s.setItem('datingDraft', JSON.stringify({ draft: filled(), step: 99 })); assert.equal(keptDraft(s).step, 0);
+  s.setItem('datingDraft', JSON.stringify({ draft: filled(), at: 99 })); assert.equal(keptDraft(s).at, null);
 });

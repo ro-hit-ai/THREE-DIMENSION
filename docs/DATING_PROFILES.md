@@ -7,25 +7,27 @@ Connecting, messages and meeting in a live room are step 2: docs/DATING_MATCHES.
 
 ## Using it
 
-Press **Friends** in the menu. Whoever has no profile first sees what Friends is for, with **Create my profile** and **Look around the square first**; a form already begun opens where it was left. Six short steps, then **Create my profile** (afterwards they are under **My profile**):
+Press **Friends** in the menu. Whoever has no profile first sees what Friends is for, with **Create my profile** and **Look around the square first**.
 
-1. **About you:** the name others see, birth date (18 or older; others see only the age), gender, city, languages, and agreeing that the profile is
-   stored on this computer.
-2. **Who you want to meet:** genders, ages, how far you would travel, and what you are looking for (serious, casual, friends first).
-3. **Questions:** 30 values and lifestyle questions; answer at least 20 and skip any. For each: your answer, the answers you accept from a friend, and
-   how much it matters (not at all, a little, somewhat, very, dealbreaker).
-4. **Interests:** up to 15 from a fixed list.
-5. **Private fields:** religion and political views, both off. Turned on, they work like a question and are used only for suggesting people, never shown.
-   Turning one off deletes the answer.
-6. **Avatar and save:** build your avatar by hand; no photo is needed to join, connect or hang out. The body follows the gender you gave (Woman, Man or
-   Cartoon; change it there); pick skin, hair, beard and clothes, or press **Surprise me**. For hats, jewellery and more use Dress up, then **Copy the
-   avatar on the stage**. **Show it on the stage** does the opposite. On a hangout the avatar on the stage is seen; when it is not the one on your card, the hangout
-   offers **Wear the one from my card**. **Optional: an avatar from your photo** links the one built in the Photo panel; it is only needed for showing
-   photos step by step (docs/DATING_PHOTOS.md) and can be added any time later. Untick **Show my avatar on my card** and others see only your first letter. Later changes on the stage do not change the card.
-   **Say hello** (optional, up to 160 characters) is written on your card, and your avatar says it when someone presses **Hear**. Pick a voice, or
-   leave the one that fits your avatar; **Hear it** tries it. Phone numbers, emails and links are refused, because everyone who sees the card can read it.
+**Create my profile** fills the whole screen (`dating/guide.js`, `guide.css`): the avatar stands beside one question at a time, says a few words and moves, and a small card shows what
+others will see. Where one picks one thing, a tap goes on by itself. On a phone and an upright tablet the avatar is above the question. **✕** or Escape closes it and keeps what is filled
+in; **Go on with my profile** opens it at the same place. The bar at the top leads to its five parts (`dating/screens.js`):
 
-Open the panel again to change anything (**Save changes**) or to **Delete my profile** (press twice). Deleting removes the profile and its answers;
+1. **You:** the name others see, birth date (18 or older; others see only the age), gender, city, languages. While signing up, the avatar on the stage takes a woman's or a man's body to
+   fit the answer; one made from a photo stays.
+2. **People:** genders, ages, how far one would travel, and what one hopes for.
+3. **Your life:** 30 values and lifestyle questions, the easy ones first; answer at least 20 and skip any. Under **Does a friend have to answer the same?** one says which answers are fine
+   and how much it matters (not at all, a little, somewhat, very, dealbreaker); until then every answer is fine and it matters somewhat.
+4. **Likes:** up to 15 interests from a fixed list.
+5. **Finish:** the avatar on the card (body, skin, hair, beard, clothes, **Surprise me**; for hats and more use Dress up, then **Copy the avatar on the stage**; **Show it on the stage**
+   does the opposite; untick **Show my avatar on my card** and others see only the first letter). **Optional: an avatar from your photo** links the one built in the Photo panel; it is only
+   needed for showing photos step by step (docs/DATING_PHOTOS.md). **Say hello** (optional, up to 160 characters) is on the card, and the avatar says it; phone numbers, emails and links
+   are refused. **Private questions**, religion and politics, are off; turned on they are used only for suggesting people, never shown, and turning one off deletes the answer. The last
+   screen names what is missing, asks to agree that the profile is stored, and creates it.
+
+On a hangout the avatar on the stage is seen; when it is not the one on the card, the hangout offers **Wear the one from my card**. Later changes on the stage do not change the card.
+
+**My profile** shows the card and the five parts, each with **Change**; what was changed is saved with **Save**. **Delete my profile** (press twice) removes the profile and its answers;
 the avatar stays until it is deleted in the Photo panel.
 
 An unfinished sign-up is kept in this tab (sessionStorage), so a reload does not lose it; closing the tab does.
@@ -60,4 +62,4 @@ No photo is stored in Friends, and no field describes or rates how a person look
 | `PUT /profiles/{id}` | replaces the profile (needs the key) |
 | `DELETE /profiles/{id}` | deletes the user, profile and answers (needs the key) |
 
-A missing key is 401 `key_required`, a wrong one 403 `wrong_key`. Tests: `backend/tests/test_dating.py`, `frontend/test/dating.test.js`, `frontend/test/dating_look.test.js`, `frontend/test/dating_intro.test.js`.
+A missing key is 401 `key_required`, a wrong one 403 `wrong_key`. Tests: `backend/tests/test_dating.py`, `frontend/test/dating.test.js`, `frontend/test/dating_screens.test.js`, `frontend/test/dating_look.test.js`, `frontend/test/dating_intro.test.js`.

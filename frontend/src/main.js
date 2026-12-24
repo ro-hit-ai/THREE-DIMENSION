@@ -521,6 +521,7 @@ const dating = initDating({
   stage: { // on a date the place is the one both picked; afterwards Dress up's own backdrop is back
     place(name) { datePlace = name; showPlace(); },
     confetti() { if (!mq.matches) party.confetti(); }, glad() { avatar.feel?.('glad', 2.5); },
+    act(name) { if (!mq.matches && avatar.kind !== 'head3d') avatar.play(name)?.catch?.(() => {}); }, body: () => { setAutoRotate(false); setFaceView(false); }, // for the profile on the whole screen (dating/guide.js)
   },
 });
 
