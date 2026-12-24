@@ -16,6 +16,7 @@ from .dating import ID_RE, _clean_text, _now, _owner
 from .dating_matches import _blocked, _part
 from .dating_reports import LINE_MAX, LINES, NOTE_MAX
 
+WAIT = 0.5  # seconds, not the usual five: every live room waits meanwhile
 log = logging.getLogger("avatar.rooms")
 
 
@@ -25,7 +26,7 @@ class LobbyDating:
 
     def _do(self, what, default):
         try:
-            with db.connect(self.storage_dir) as con:
+            with db.connect(self.storage_dir, WAIT) as con:
                 return what(con)
         except sqlite3.Error as e:
             log.warning("avatar world: the dating database could not be used (%s)", type(e).__name__)

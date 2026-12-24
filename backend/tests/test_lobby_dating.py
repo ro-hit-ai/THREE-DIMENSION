@@ -120,6 +120,25 @@ def test_blocked_meanwhile_ends_it_without_a_match(w):
     w.dating.block(b["id"], a["id"])
     assert {m["type"] for m in w.go().values()} == {"lobby-over"}
     assert w.rows("SELECT * FROM dating_choices") == []
+    assert [m["type"] for m in w.got["p1"][-2:]] == [m["type"] for m in w.got["p2"][-2:]] == ["lobby-over", "lobby-out"], "and they no longer see each other"
+    assert w.meet() == {}
+
+
+def test_blocked_in_dating_while_both_walk_about(w):
+    a, b = w.sign_up("Asha"), w.sign_up("Bela")
+    w.enter("p1", a); w.enter("p2", b)
+    w.dating.block(b["id"], a["id"])
+    assert w.meet() == {"p1": {"type": "lobby-out", "id": "p2"}, "p2": {"type": "lobby-out", "id": "p1"}}, "never asked, and gone"
+    assert w.meet() == {}
+
+
+def test_nobody_is_asked_while_the_blocks_cannot_be_read(w, monkeypatch):
+    a, b = w.sign_up("Asha"), w.sign_up("Bela")
+    w.enter("p1", a); w.enter("p2", b)
+    monkeypatch.setattr(w.dating, "apart", lambda i: None)
+    assert {m["type"] for m in w.meet().values()} <= {"lobby-at"} and not w.lobby.meetings
+    monkeypatch.undo()
+    assert w.meet()["p1"]["date"] is True
 
 
 def test_a_block_here_counts_in_dating_and_can_be_taken_back(w):

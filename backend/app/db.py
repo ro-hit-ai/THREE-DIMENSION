@@ -127,9 +127,9 @@ CREATE TABLE IF NOT EXISTS dating_dates (   -- app/dating_learn.py: the last dat
 
 
 @contextmanager
-def connect(storage_dir: Path):
+def connect(storage_dir: Path, timeout: float = 5.0):  # seconds to wait while another call is writing
     storage_dir.mkdir(parents=True, exist_ok=True)
-    con = sqlite3.connect(storage_dir / "avatars.db")
+    con = sqlite3.connect(storage_dir / "avatars.db", timeout=timeout)
     con.row_factory = sqlite3.Row
     try:
         con.execute(SCHEMA)

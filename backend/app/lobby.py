@@ -102,6 +102,16 @@ class Lobby:
     def _seers(self, p: Person) -> list[Person]:
         return [o for o in self.people.values() if o.id != p.id and not self._apart(p, o)]
 
+    def _blocks_now(self, *two: Person) -> tuple[bool, Out]:
+        """Reads the blocks of Dating again, for one can be made there while both are here. Whether they could be read, and who disappears for whom."""
+        a, b = two
+        before = self._apart(a, b)
+        now = {p.id: self.dating.apart(p.profile) for p in two}
+        for p in two:
+            p.parted = p.parted if now[p.id] is None else now[p.id]
+        gone = self._apart(a, b) and not before
+        return None not in now.values(), [(a.id, {"type": "lobby-out", "id": b.id}), (b.id, {"type": "lobby-out", "id": a.id})] if gone else []
+
     # ---- coming and going ----
     def enter(self, cid: str, msg: dict) -> Out:
         key, avatar, tags = msg.get("key"), msg.get("avatar"), msg.get("blocked")
@@ -168,6 +178,10 @@ class Lobby:
             return []
         o = min(free, key=lambda f: f[0])[1]
         date = bool(me.profile and o.profile and me.profile != o.profile)
+        if date:
+            read, gone = self._blocks_now(me, o)
+            if gone or not read:  # not read: asked at the next step
+                return gone
         self.meetings[me.id] = self.meetings[o.id] = Meeting((me.id, o.id), date)
         return [(me.id, {"type": "lobby-near", "id": o.id, "date": date}), (o.id, {"type": "lobby-near", "id": me.id, "date": date})]
 
@@ -229,7 +243,7 @@ class Lobby:
     def _go(self, m: Meeting, place: str) -> Out:
         a, b = (self.people[p] for p in m.pair)
         if m.date and not self.dating.match(a.profile, b.profile):  # blocked in Dating meanwhile, or a profile is gone
-            return self._end(a.id, "left")
+            return self._end(a.id, "left") + self._blocks_now(a, b)[1]
         room, t = self.reserve(), self.now()
         self.trips = {r: trip for r, trip in self.trips.items() if t - trip[0] < TRIP_KEPT}
         if not m.date:  # a date has its own report, in Dating
