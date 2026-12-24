@@ -29,7 +29,6 @@
   .dress-page > .dress-head { flex: none; }
   .dress-say:empty { display: none; }
   .dress-page { gap: 6px; padding-bottom: 14px; }
-  #spec-panel, .dress-page { overflow-x: hidden; }
 
   #spec-panel .picture-choices, .dress-grid { display: grid; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 82px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; margin-right: -12px; padding-right: 28px; scroll-snap-type: x proximity; }
   #spec-panel .picture-choices[hidden] { display: none; }

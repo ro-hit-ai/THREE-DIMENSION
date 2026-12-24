@@ -12,7 +12,7 @@
 .dress-page > * { flex: none; }
 .dress-page h3 { margin: 6px 0 0; font-size: 14px; }
 .dress-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 7px; }
-.dress-tile { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 2px; font-size: 11px; line-height: 1.15; border-radius: 14px; border: 2px solid transparent; background: var(--soft); }
+.dress-tile { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 2px; font-size: 11px; line-height: 1.15; border-radius: 14px; border: 2px solid transparent; background: var(--soft); }
 .dress-tile .dress-icon { font-size: 25px; line-height: 1.2; }
 .dress-tile[aria-pressed='true'], .dress-tile[aria-pressed='true']:hover:not(:disabled) { background: var(--accent-soft); border-color: var(--accent); color: #fff; font-weight: 700; }
 .dress-tile img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; }
@@ -34,7 +34,7 @@
 /* The buttons that go to a heading (ui/jump.js): in the Character panel and in Dress up. */
 .jump { flex: none; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
 .jump[hidden] { display: none; }
-.jump button { flex: 1 0 auto; min-height: 34px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; background: none; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.jump button { flex: 1 0 auto; min-height: 34px; padding: 4px 9px; border: 1px solid var(--line); border-radius: 999px; background: none; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
 .jump button[aria-current] { background: var(--accent); border-color: var(--accent); color: #fff; }
 #spec-panel > .jump { position: sticky; top: -6px; z-index: 2; margin: 0 -18px; padding: 6px 18px 8px; background: var(--surface); }
 .spec-title { margin: 8px 0 0; font-size: 15px; font-weight: 700; }
@@ -47,7 +47,8 @@
 .dress-looks { grid-template-columns: repeat(3, 1fr); }
 .dress-looks .dress-tile { padding: 0 0 7px; overflow: hidden; font-size: 12px; font-weight: 600; justify-content: flex-end; }
 .dress-looks .dress-tile img { aspect-ratio: 3 / 4; border-radius: 0; margin-bottom: 4px; }
-.dress-cloths { grid-template-columns: repeat(5, 1fr); }
+.dress-cloths { grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); }
+#spec-panel, .dress-page { overflow-x: hidden; }
 .dress-cloths .dress-tile { padding: 4px 2px 5px; }
 .dress-cloth { width: 100%; height: 34px; border-radius: 9px; background-color: var(--cloth); }
 .cloth-stripes { background-image: repeating-linear-gradient(0deg, var(--cloth2) 0 5px, transparent 5px 11px); }
