@@ -1,11 +1,11 @@
 # Dating profiles (step 1 of avatar-first dating)
 
 Sign-up and a dating profile for the friends test: a few friends each make a profile on this computer, before anything about dating goes online.
-Matching, date rooms and the reveal ladder are later steps; this step only collects and keeps the profile. Everything stays local and free.
+Matching, messages and meeting in a live room are step 2: docs/DATING_MATCHES.md. The reveal ladder is a later step. Everything stays local and free.
 
 ## Using it
 
-Press **Dating** in the menu. Six short steps, then **Create my profile**:
+Press **Dating** in the menu. Six short steps, then **Create my profile** (afterwards they are under **My profile**):
 
 1. **About you:** the name others see, birth date (18 or older; others see only the age), gender, city, languages, and agreeing that the profile is
    stored on this computer.
@@ -33,7 +33,7 @@ a kilometre, for distances later) and `profile_answers` (one row per answered qu
 No photo is stored for dating, and no field describes or rates how a person looks. The questions, interests, languages and cities are fixed lists in
 `backend/app/dating_options.py`; their ids are stored, so never rename or reuse one.
 
-## API (`/api/dating`, API version 13)
+## API (`/api/dating`, since API version 13)
 
 | Call | What it does |
 | --- | --- |

@@ -19,11 +19,49 @@ export const BACKDROPS = {
   festival: { ground: '#c98a3c', fog: '#7a2b4a', draw(g, r) { sky(g, [[0, '#1d0f3d'], [0.6, '#6d1f56'], [1, '#d1693a']]); for (let k = 0; k < 4; k++) { const y0 = 20 + k * 34; g.strokeStyle = 'rgba(255,220,150,0.35)'; g.lineWidth = 2; g.beginPath(); for (let x = 0; x <= W; x += 8) g.lineTo(x, y0 + 60 * Math.abs(Math.sin((x / W) * Math.PI * (3 + k)))); g.stroke(); for (let x = 12; x < W; x += 34) { const y = y0 + 60 * Math.abs(Math.sin((x / W) * Math.PI * (3 + k))); glow(g, x, y, 20, 'rgba(255,200,90,0.6)'); dot(g, x, y, 4, '#fff0b8'); } } for (let i = 0; i < 26; i++) { const x = r() * W, y = 330 + r() * 260, s = 8 + 14 * r(); glow(g, x, y, s * 5, 'rgba(255,170,60,0.5)'); dot(g, x, y, s * 0.6, '#ffe9a0'); } } },
 };
 
+// a town at night: dark houses with lit windows along the bottom
+function town(g, r, y, tall, house, lit) {
+  for (let x = -20; x < W;) {
+    const w = 46 + 60 * r(), h = tall * (0.45 + 0.55 * r());
+    g.fillStyle = house; g.fillRect(x, y - h, w, H - y + h);
+    for (let a = x + 8; a < x + w - 10; a += 13) for (let b = y - h + 10; b < y - 6; b += 17) if (r() < 0.42) { g.fillStyle = lit[Math.floor(r() * lit.length)]; g.fillRect(a, b, 6, 9); }
+    x += w + 3;
+  }
+}
+function lamps(g, y0, sag, n, size) {
+  for (let k = 0; k < 3; k++) {
+    const y = y0 + 34 * k, at = (t) => y + sag * (1 - (2 * ((t * 3) % 1) - 1) ** 2);
+    g.strokeStyle = 'rgba(30,18,14,0.8)'; g.lineWidth = 2; g.beginPath(); for (let t = 0; t <= 1.0001; t += 0.01) g.lineTo(t * W, at(t)); g.stroke();
+    for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; glow(g, t * W, at(t) + 5, size * 5, 'rgba(255,196,110,0.5)'); dot(g, t * W, at(t) + 5, size, '#fff0c8'); }
+  }
+}
+/** Only for dates (dating/date.js), not in Dress up. */
+export const DATE_PLACES = {
+  candle: { ground: '#6a3f2c', fog: '#2a1414', draw(g, r) {
+    sky(g, [[0, '#1c0d12'], [0.6, '#4a201c'], [1, '#2c1410']]);
+    for (const x of [70, 397, 724]) { // tall windows on the town
+      g.save(); g.beginPath(); g.rect(x, 60, 230, 235); g.clip();
+      const f = g.createLinearGradient(0, 60, 0, 295); f.addColorStop(0, '#0d1433'); f.addColorStop(1, '#3a2a55'); g.fillStyle = f; g.fillRect(x, 60, 230, 235);
+      town(g, r, 295, 130, '#0b0d1c', ['#ffd98a', '#ffb25e', '#9fc4ff']); g.restore();
+      g.strokeStyle = '#7a4a30'; g.lineWidth = 10; g.strokeRect(x, 60, 230, 235); g.lineWidth = 5; g.beginPath(); g.moveTo(x + 115, 60); g.lineTo(x + 115, 295); g.moveTo(x, 178); g.lineTo(x + 230, 178); g.stroke();
+    }
+    g.fillStyle = '#5b3423'; g.fillRect(0, 328, W, 312); g.fillStyle = '#8a5638'; g.fillRect(0, 322, W, 8); // a sideboard along the wall, with candles
+    for (let i = 0; i < 14; i++) { const x = 38 + i * 73, h = 16 + 12 * r(); glow(g, x, 316 - h, 62, 'rgba(255,170,80,0.55)'); g.fillStyle = '#f7e8cf'; g.fillRect(x - 5, 322 - h, 10, h); g.fillStyle = '#ffdf8f'; g.beginPath(); g.ellipse(x, 314 - h, 4, 9, 0, 0, 7); g.fill(); }
+  } },
+  rooftop: { ground: '#4a4660', fog: '#1b1a3a', draw(g, r) {
+    sky(g, [[0, '#070a20'], [0.35, '#2a2358'], [0.55, '#7a3f6a'], [1, '#c8705a']]);
+    for (let i = 0; i < 150; i++) dot(g, r() * W, r() * 300, 0.6 + 1.1 * r(), `rgba(255,255,255,${0.3 + 0.6 * r()})`);
+    glow(g, 800, 130, 150, 'rgba(255,244,214,0.45)'); dot(g, 800, 130, 34, '#fff6dc');
+    town(g, r, 350, 150, '#171634', ['#ffd98a', '#ffb25e', '#8fb8ff']); town(g, r, 385, 105, '#0c0c20', ['#ffe3a3', '#ffc070']);
+    lamps(g, 26, 24, 18, 4);
+  } },
+};
+
 export function createParty({ scene, camera }) {
   const ground = scene.children.find((o) => o.geometry?.type === 'CircleGeometry'), plain = { background: scene.background, fog: scene.fog?.color.clone(), ground: ground?.material.color.clone() };
   let picture = null;
   function backdrop(name) {
-    const b = BACKDROPS[name];
+    const b = BACKDROPS[name] ?? DATE_PLACES[name];
     picture?.dispose(); picture = null;
     if (ground) { ground.material.transparent = !b; ground.material.needsUpdate = true; } // the studio's floor fades out; a backdrop's is whole
     if (!b) { scene.background = plain.background; if (scene.fog) scene.fog.color.copy(plain.fog); ground?.material.color.copy(plain.ground); return; }

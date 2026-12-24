@@ -1,0 +1,83 @@
+"""Sample people for trying Dating alone (docs/DATING_MATCHES.md). They are made up, and their names end in "(sample)".
+
+    cd backend
+    .venv/bin/python -m scripts.dating_samples add       (Windows: .venv\\Scripts\\python -m scripts.dating_samples add)
+    .venv/bin/python -m scripts.dating_samples remove
+
+Half of them already like everyone who has a profile when they are added, so a like can become a match. Nobody answers for them.
+"""
+
+from __future__ import annotations
+
+import json
+import random
+import sys
+import uuid
+from datetime import date
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from app import db  # noqa: E402
+from app import dating_options as opt  # noqa: E402
+from app.config import get_settings  # noqa: E402
+from app.dating import _now  # noqa: E402
+
+KEY = "sample"  # in place of a key's hash: no key opens these profiles, and this is how they are found again
+PEOPLE = [  # name, gender, age, city, intent, interests, languages
+    ("Ananya", "woman", 26, "Hyderabad", "serious", "music trekking coffee reading travel", "en te hi"),
+    ("Meera", "woman", 29, "Hyderabad", "friends_first", "cooking movies yoga photography", "en te"),
+    ("Kavya", "woman", 24, "Secunderabad", "serious", "dancing festivals street_food comedy", "te hi en"),
+    ("Priya", "woman", 31, "Hyderabad", "casual", "running startups podcasts coffee", "en hi"),
+    ("Nisha", "woman", 27, "Bengaluru", "serious", "tech board_games cycling music", "en kn"),
+    ("Arjun", "man", 28, "Hyderabad", "serious", "cricket music road_trips cooking", "en te hi"),
+    ("Rahul", "man", 30, "Hyderabad", "friends_first", "gym movies tech coffee", "en hi"),
+    ("Kiran", "man", 25, "Secunderabad", "serious", "photography trekking reading chess", "te en"),
+    ("Vikram", "man", 33, "Hyderabad", "casual", "football travel comedy street_food", "en te"),
+    ("Aditya", "man", 27, "Bengaluru", "serious", "coding space board_games badminton", "en kn hi"),
+    ("Sam", "nonbinary", 26, "Hyderabad", "friends_first", "painting anime karaoke animals", "en te"),
+    ("Noor", "nonbinary", 29, "Hyderabad", "serious", "poetry theatre tea museums", "en ur hi"),
+]
+
+
+def remove(storage: Path) -> int:
+    with db.connect(storage) as con:
+        ids = [r[0] for r in con.execute("SELECT id FROM users WHERE key_hash = ?", (KEY,))]
+        for i in ids:
+            for table in ("dating_profiles", "profile_answers"):
+                con.execute(f"DELETE FROM {table} WHERE user_id = ?", (i,))
+            for table in ("dating_choices", "dating_blocks", "dating_messages", "dating_again"):
+                con.execute(f"DELETE FROM {table} WHERE from_id = ? OR to_id = ?", (i, i))
+            con.execute("DELETE FROM users WHERE id = ?", (i,))
+    return len(ids)
+
+
+def add(storage: Path) -> int:
+    remove(storage)
+    rnd, now = random.Random(7), _now()
+    with db.connect(storage) as con:
+        real = [r[0] for r in con.execute("SELECT id FROM users")]
+        for n, (name, gender, age, city, intent, interests, languages) in enumerate(PEOPLE):
+            i, (lat, lon) = uuid.uuid4().hex, opt.CITIES[city]
+            con.execute("INSERT INTO users (id, created_at, updated_at, key_hash, consent_at, display_name, birth_date, avatar_id) VALUES (?,?,?,?,?,?,?,NULL)",
+                        (i, now, now, KEY, now, f"{name} (sample)", date(date.today().year - age, 1, 1).isoformat()))
+            con.execute("INSERT INTO dating_profiles (user_id, gender, wants_genders, age_min, age_max, city, lat, lon, travel_km, languages, intent, interests)"
+                        " VALUES (?,?,?,?,?,?,?,?,?,?,?,?)", (i, gender, json.dumps(list(opt.GENDERS)), opt.MIN_AGE, opt.MAX_AGE, city, lat, lon, opt.MAX_TRAVEL_KM,
+                                                             json.dumps(languages.split()), intent, json.dumps(interests.split())))
+            for q in rnd.sample(opt.QUESTIONS, 26):
+                ids = [a["id"] for a in q["answers"]]
+                answer = rnd.choice(ids)
+                accepted = [a for a in ids if a == answer or rnd.random() < 0.6]
+                con.execute("INSERT INTO profile_answers (user_id, question_id, sensitive, answer, accepted, importance) VALUES (?,?,0,?,?,?)",
+                            (i, q["id"], answer, json.dumps(accepted), rnd.choice(["a_little", "somewhat", "somewhat", "very"])))
+            if n % 2 == 0:
+                con.executemany("INSERT INTO dating_choices (from_id, to_id, choice, at) VALUES (?,?,'like',?)", [(i, r, now) for r in real])
+    return len(PEOPLE)
+
+
+if __name__ == "__main__":
+    what = sys.argv[1:] or [""]
+    if what[0] not in ("add", "remove"):
+        sys.exit(__doc__)
+    folder = get_settings().storage_dir
+    print(f"{add(folder)} sample people added." if what[0] == "add" else f"{remove(folder)} sample people removed.")

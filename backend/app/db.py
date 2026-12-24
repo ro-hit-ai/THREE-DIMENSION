@@ -55,6 +55,35 @@ CREATE TABLE IF NOT EXISTS profile_answers (
     importance  TEXT NOT NULL,
     PRIMARY KEY (user_id, question_id)
 );
+-- step 2 (app/dating_matches.py): likes and passes, blocks, and the messages of a match
+CREATE TABLE IF NOT EXISTS dating_choices (
+    from_id TEXT NOT NULL,
+    to_id   TEXT NOT NULL,
+    choice  TEXT NOT NULL,        -- 'like' or 'pass'; two likes both ways are a match
+    at      TEXT NOT NULL,
+    PRIMARY KEY (from_id, to_id)
+);
+CREATE TABLE IF NOT EXISTS dating_blocks (
+    from_id TEXT NOT NULL,
+    to_id   TEXT NOT NULL,
+    at      TEXT NOT NULL,
+    PRIMARY KEY (from_id, to_id)
+);
+CREATE TABLE IF NOT EXISTS dating_messages (
+    id      INTEGER PRIMARY KEY AUTOINCREMENT,
+    from_id TEXT NOT NULL,
+    to_id   TEXT NOT NULL,
+    at      TEXT NOT NULL,
+    text    TEXT NOT NULL,
+    seen    INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS dating_again (   -- after a date: would they meet this person again? Shown only when both said yes
+    from_id TEXT NOT NULL,
+    to_id   TEXT NOT NULL,
+    again   INTEGER NOT NULL,
+    at      TEXT NOT NULL,
+    PRIMARY KEY (from_id, to_id)
+);
 """
 
 

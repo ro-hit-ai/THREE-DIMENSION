@@ -34,9 +34,9 @@ export const ME = 'me'; // our own avatar, among the ids handed to the stage
  * @param remote { show(id, profile, photo|null, label) -> Promise, hide(id), hideAll(), avatarOf(id), update(dt, ours, focus), panOf(id) -> -1..1 }
  * @param voice { current(), setOnTrack(fn), lipDelay(), micMouth(dt) -> 0..1 | null, micTalking?() -> boolean, playRemote(id, stream|null), place?(id, pan),
  *   speak(text, gender) -> {tick(dt) -> frame|null, stop()}, outputDelay() }
- * @param onChange (view) -> for the panel
+ * @param onChange (view) -> for the panel; onDate (id, data) -> what a date's other page sends (dating/date.js)
  */
-export function createMeet({ url, iceServers = [], getAvatar, describe, name = () => '', photoData = async () => null, sharePhoto = () => false, remote, voice, onChange = () => {},
+export function createMeet({ url, iceServers = [], getAvatar, describe, name = () => '', photoData = async () => null, sharePhoto = () => false, remote, voice, onChange = () => {}, onDate = () => {},
   now = () => performance.now() / 1000, WebSocketImpl = globalThis.WebSocket, RTCPeerConnectionImpl = globalThis.RTCPeerConnection, isSpeaking = () => false }) {
   const view = { server: 'off', room: null, me: null, peers: [], peer: null, link: null, error: '', log: [], here: [] }; // here: the others who are windows on this computer, as the room server says
   const members = new Map(); // id -> everything about one other person in the room
@@ -194,6 +194,7 @@ export function createMeet({ url, iceServers = [], getAvatar, describe, name = (
       case 'gesture': case 'mood': case 'feel':
         if (e.t === null) apply(m, e); else m.events.push(e);
         break;
+      case 'date': onDate(m.id, e.data); break;
       case 'chat': note('them', e.text, m.id); break;
       case 'speech':
         note('them-said', e.text, m.id);
@@ -315,6 +316,8 @@ export function createMeet({ url, iceServers = [], getAvatar, describe, name = (
     join(code) { ensureSignal().join(code); },
     leave() { if (!signal) return; signal.leave(); partWithAll(); view.room = null; changed(); },
     chat(text) { const t = String(text ?? '').trim().slice(0, 500); if (!t) return false; note('me', t); return post({ k: 'e', type: 'chat', text: t }); },
+    /** For a date (dating/date.js): sent to everyone in the room. */
+    date(data) { return members.size > 0 && post({ k: 'e', type: 'date', data }); },
     /** Our avatar began to say this (the Speak button): the others see the words, and say them themselves when they have no voice line from us. */
     spoke(text, gender) { if (text && members.size) post({ k: 'e', type: 'speech', t: now(), text: String(text).slice(0, 1000), gender }); },
     /** Every frame, after our avatar's update. */

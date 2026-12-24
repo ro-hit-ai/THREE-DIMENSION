@@ -1,0 +1,211 @@
+// People and matches in the Dating panel (docs/DATING_MATCHES.md): one suggestion at a time to like or pass, then the matches and their chat, with
+// an invitation to a date (dateView.js). The backend decides who fits; this file shows it. What is new is looked up now and then while the page is open.
+import { blockPerson, choosePerson, forgetPasses, getMessages, getPeople, sendMessage, unblockPerson, undoPass } from '../api.js';
+import { INVITED_FOR, countNews, fitText, invitedTo, openers, timeText } from './talk.js';
+
+const LOOK = 20000, LOOK_CHAT = 4000; // ms between looks for something new: everywhere, and in an open chat
+const SEEN = 'datingSeenMatches';
+
+function el(tag, props = {}, ...kids) {
+  const e = Object.assign(document.createElement(tag), props);
+  e.append(...kids.filter((k) => k !== null && k !== undefined && k !== false));
+  return e;
+}
+const button = (text, act, className = '') => { const b = el('button', { type: 'button', textContent: text, className }); b.addEventListener('click', act); return b; };
+const p = (text, className = 'hint') => el('p', { textContent: text, className });
+
+/**
+ * @param me () -> { id, key } | null; options () -> GET /options; view () -> 'people' | 'matches' | 'profile'; shown () -> whether this is on screen
+ * @param dates dateView.js: invite(match), join(match, code); null: none
+ * @param go (tab) opens a tab; say (text, kind) the line under the panel; onCount () when `news` changed
+ */
+export function createPeople({ box, me, options, dates, say, view, shown, go, onCount = () => {}, storage = window.localStorage }) {
+  let data = null, chat = null, lastPass = null, busy = false, asked = 0, sure = null; // chat: { id, last, list }; sure: the button that waits for a second press
+  const seen = () => { try { return JSON.parse(storage.getItem(SEEN) ?? '[]'); } catch { return []; } };
+  const label = (list, id) => options()?.[list]?.find((x) => x.id === id)?.label ?? id;
+  const problem = (r) => say(r.body?.error?.message ?? 'The backend does not answer. Is it running?', 'error');
+
+  async function load() {
+    const who = me();
+    if (!who) return false;
+    const r = await getPeople(who);
+    if (me()?.id !== who.id) return false;
+    if (!r.ok) { if (shown()) problem(r); return false; }
+    const same = JSON.stringify(r.body) === JSON.stringify(data);
+    data = r.body; onCount();
+    return !same;
+  }
+  /** Does one thing at a time: a second press while the first is on its way is ignored. */
+  async function once(act) { if (busy) return; busy = true; try { await act(); } finally { busy = false; } }
+  /** The first press asks, the second does it. */
+  function twice(text, again, act) {
+    const b = button(text, () => { if (sure === b) { sure = null; once(act); return; } sure = b; b.textContent = again; }, 'dating-delete');
+    b.addEventListener('blur', () => { if (sure === b) { sure = null; b.textContent = text; } });
+    return b;
+  }
+
+  const top = () => { const s = box.closest('#dating-panel'); if (s) s.scrollTop = 0; }; // a new person or chat is read from its beginning
+
+  // ---- what a person looks like here: no photo, their avatar comes first in a live room ----
+  function badge(c) {
+    const b = el('span', { className: 'dating-face', textContent: [...c.display_name][0]?.toUpperCase() ?? '?' });
+    b.style.setProperty('--hue', String(parseInt(c.id.slice(0, 4), 16) % 360)); b.setAttribute('aria-hidden', 'true');
+    return b;
+  }
+  function about(c) {
+    const where = c.distance_km ? `${c.city}, about ${c.distance_km} km away` : c.city;
+    return el('div', { className: 'dating-who' }, badge(c), el('div', {}, el('h3', { textContent: `${c.display_name}, ${c.age}` }), p(where)));
+  }
+  function facts(c) {
+    const meter = el('div', { className: 'dating-meter' }, el('span'));
+    meter.firstChild.style.width = `${c.fit ?? 0}%`; meter.setAttribute('aria-hidden', 'true');
+    const shared = c.shared_interests, rest = c.interests.filter((i) => !shared.includes(i));
+    const chip = (i, both) => el('span', { className: both ? 'dating-tag both' : 'dating-tag', textContent: label('interests', i) });
+    return [
+      el('div', { className: 'dating-fit' }, el('strong', { textContent: fitText(c.fit) }), meter),
+      p('How well your answers suit each other, both ways. Neither of you sees the other\u2019s answers.'),
+      p(label('intents', c.intent), 'dating-intent'),
+      shared.length ? el('div', {}, p(shared.length === 1 ? 'You both like' : `You both like these ${shared.length}`, 'dating-sub'), el('div', { className: 'dating-chips' }, ...shared.map((i) => chip(i, true)))) : null,
+      rest.length ? el('div', {}, p(shared.length ? 'Also into' : 'Into', 'dating-sub'), el('div', { className: 'dating-chips' }, ...rest.map((i) => chip(i, false)))) : null,
+      p(`Speaks ${c.languages.map((l) => label('languages', l)).join(', ')}`),
+    ];
+  }
+  const blockButton = (c) => twice('Block', `Press again to block ${c.display_name}`, async () => {
+    const r = await blockPerson(me(), c.id);
+    if (!r.ok) { problem(r); return; }
+    chat = null; await load(); draw(); say(`${c.display_name} is blocked. You no longer see each other, and they are not told.`, 'good');
+  });
+
+  // ---- People ----
+  function drawPeople() {
+    const [c, ...more] = data.suggestions;
+    const undo = lastPass && button(`Undo: ${lastPass.name}`, () => once(async () => {
+      const r = await undoPass(me(), lastPass.id); if (!r.ok) { problem(r); return; }
+      const back = lastPass.id; lastPass = null; await load();
+      data.suggestions.sort((a, b) => (b.id === back) - (a.id === back)); draw(); say('');
+    }));
+    if (!c) {
+      return [el('h3', { textContent: 'Nobody new right now' }),
+        p(data.liked ? `You like ${data.liked === 1 ? '1 person' : `${data.liked} people`} who ${data.liked === 1 ? 'has' : 'have'} not answered yet. If they like you too, they show up in Matches.` : 'People show up here when each of you is what the other is looking for.'),
+        p('To see more people, ask a friend to make a profile, or widen the ages or the distance in My profile (step 2).'),
+        el('div', { className: 'row' }, undo, data.passed ? button(`Show the ${data.passed === 1 ? 'person' : `${data.passed} people`} I passed again`, () => once(async () => {
+          const r = await forgetPasses(me()); if (!r.ok) { problem(r); return; } lastPass = null; await load(); draw();
+        })) : null, button('Change what I look for', () => go('profile'))), ...blockedList()];
+    }
+    const choose = (choice) => once(async () => {
+      const r = await choosePerson(me(), c.id, choice);
+      if (!r.ok) { problem(r); await load(); draw(); return; }
+      lastPass = choice === 'pass' ? { id: c.id, name: c.display_name } : null;
+      await load(); draw(); top();
+      if (r.body.matched) openChat(c.id, true);
+      else say(choice === 'like' ? `You like ${c.display_name}. They only find out if they like you too.` : '');
+    });
+    return [
+      el('article', { className: 'dating-card' }, about(c), ...facts(c)),
+      el('div', { className: 'row dating-choose' }, button('Pass', () => choose('pass')), button('\u2665 Like', () => choose('like'), 'primary')),
+      el('div', { className: 'row' }, undo, blockButton(c)),
+      more.length ? p(`${more.length} more after ${c.display_name}`) : null, ...blockedList(),
+    ];
+  }
+  function blockedList() {
+    if (!data.blocked.length) return [];
+    return [el('details', { className: 'dating-blocked' }, el('summary', { textContent: `Blocked (${data.blocked.length})` }),
+      ...data.blocked.map((b) => el('div', { className: 'row' }, el('span', { textContent: b.display_name }), button('Unblock', () => once(async () => {
+        const r = await unblockPerson(me(), b.id); if (!r.ok) { problem(r); return; } await load(); draw();
+      })))))];
+  }
+
+  // ---- Matches ----
+  function drawMatches() {
+    if (!data.matches.length) return [el('h3', { textContent: 'No matches yet' }), p('When you and someone else like each other, you can write to each other here and meet as avatars in a live room.'), button('See people', () => go('people'), 'primary')];
+    return [el('ul', { className: 'dating-matches' }, ...data.matches.map((m) => {
+      const isNew = m.unread || (!m.last && !seen().includes(m.id));
+      const line = m.last ? `${m.last.mine ? 'You: ' : ''}${m.last.text}` : 'You like each other. Say hello!';
+      const b = el('button', { type: 'button', className: 'dating-match' }, badge(m),
+        el('span', { className: 'dating-match-text' }, el('strong', { textContent: `${m.display_name}, ${m.age}` }), el('span', { textContent: line })),
+        isNew ? el('span', { className: 'dating-new', textContent: m.unread ? String(m.unread) : 'New' }) : el('span', { className: 'hint', textContent: m.last ? timeText(m.last.at) : '' }));
+      b.addEventListener('click', () => openChat(m.id));
+      return el('li', {}, b);
+    }))];
+  }
+
+  function openChat(id, fresh = false) {
+    storage.setItem(SEEN, JSON.stringify([...new Set([...seen(), id])].slice(-200)));
+    chat = { id, last: 0, fresh };
+    if (view() !== 'matches') go('matches'); else { draw(); top(); }
+    look();
+  }
+  function line(m, c) {
+    const code = Date.now() - new Date(m.at) < INVITED_FOR ? invitedTo(m.text) : null;
+    return el('li', { className: m.mine ? 'mine' : 'theirs' }, el('span', { textContent: m.text }),
+      code && !m.mine && dates ? button('Go on the date', () => dates.join(c, code), 'primary') : null, el('small', { textContent: timeText(m.at) }));
+  }
+  function add(list) {
+    if (!chat?.list) return;
+    const fresh = list.filter((m) => m.id > chat.last); // the answer to sending and a look for new ones may bring the same message
+    if (!fresh.length) return;
+    chat.last = fresh.at(-1).id;
+    chat.list.append(...fresh.map((m) => line(m, chat.who))); chat.ideas.hidden = true;
+    chat.list.scrollTop = chat.list.scrollHeight;
+  }
+  function drawChat() {
+    const c = data.matches.find((m) => m.id === chat.id);
+    if (!c) { chat = null; say('This match has ended.'); return drawMatches(); }
+    const input = el('input', { type: 'text', maxLength: 1000, placeholder: `Write to ${c.display_name}`, autocomplete: 'off' });
+    input.setAttribute('aria-label', `Message to ${c.display_name}`);
+    const list = el('ul', { className: 'dating-chat' }); list.setAttribute('aria-live', 'polite'); list.setAttribute('aria-label', 'Messages');
+    const post = async (text) => {
+      const r = await sendMessage(me(), c.id, text);
+      if (!r.ok) { problem(r); return false; }
+      await catchUp(); say(''); return true;
+    };
+    const write = el('form', { className: 'dating-write' }, input, el('button', { type: 'submit', className: 'primary', textContent: 'Send' }));
+    write.addEventListener('submit', (e) => { e.preventDefault(); const text = input.value.trim(); if (text) once(async () => { if (await post(text)) input.value = ''; }); });
+    const ideas = el('div', { className: 'dating-ideas' }, p('To start:'), ...openers(c, (i) => label('interests', i)).map((t) => button(t, () => { input.value = t; input.focus(); })));
+    const again = p('You both would like to meet again.', 'dating-news'); again.hidden = !c.again;
+    Object.assign(chat, { list, ideas, last: 0, who: c, again });
+    const meet = dates && button('\u2665 Invite on an avatar date', () => { say(''); dates.invite(c); });
+    return [
+      chat.fresh ? el('p', { className: 'dating-news', role: 'status', textContent: `It\u2019s a match! ${c.display_name} likes you too.` }) : null,
+      button('\u2039 All matches', () => { chat = null; say(''); draw(); }), about(c),
+      chat.again, list, ideas, write, meet,
+      el('details', {}, el('summary', { textContent: `About ${c.display_name}` }), el('div', { className: 'dating-card' }, ...facts(c).filter(Boolean)),
+        el('div', { className: 'row' }, twice('End this match', 'Press again: your messages are deleted', async () => {
+          const r = await choosePerson(me(), c.id, 'pass'); if (!r.ok) { problem(r); return; }
+          chat = null; await load(); draw(); say(`Your match with ${c.display_name} has ended.`, 'good');
+        }), blockButton(c))),
+    ];
+  }
+  async function catchUp() {
+    const now = chat, who = me();
+    if (!now?.list || !who) return;
+    const r = await getMessages(who, now.id, now.last);
+    if (chat !== now) return;
+    if (r.ok) add(r.body.messages);
+    else if (r.status === 403 || r.status === 404) { if (await load()) draw(); }
+  }
+
+  function draw() {
+    if (!data || !me() || view() === 'profile') return;
+    sure = null;
+    if (view() === 'people') chat = null;
+    box.replaceChildren(...(view() === 'people' ? drawPeople() : chat ? drawChat() : drawMatches()).filter(Boolean));
+  }
+  /** Looks for something new; an open chat only gets its new messages, so what is being typed stays. */
+  async function look() {
+    asked = Date.now();
+    if (chat && shown()) { await catchUp(); await load(); if (chat?.again) chat.again.hidden = !data?.matches.find((m) => m.id === chat.id)?.again; return; }
+    if (await load() && shown() && !box.contains(document.activeElement)) draw();
+  }
+  setInterval(() => { if (me() && !document.hidden && !busy && Date.now() - asked >= (chat && shown() ? LOOK_CHAT : LOOK)) look(); }, 1000);
+
+  return {
+    /** The tab was opened, or the panel. */
+    async show() { if (!me() || view() === 'profile') return; if (data) draw(); else box.replaceChildren(p('Looking for people\u2026')); await load(); draw(); if (chat) await catchUp(); },
+    async refresh() { await load(); if (shown() && !chat) draw(); },
+    clear() { data = chat = lastPass = null; box.replaceChildren(); onCount(); },
+    /** Writes to a match, from outside the chat. */
+    async write(id, text) { const r = await sendMessage(me(), id, text); if (r.ok && chat?.id === id) await catchUp(); return r.ok; },
+    get news() { return data ? countNews(data.matches, seen()) : 0; },
+  };
+}

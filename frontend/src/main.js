@@ -368,12 +368,13 @@ initHeadPanel(document.getElementById('head-panel'), {
 
 // ---- dress-up: hair, clothes, jewellery, backdrops (realistic body) ----
 const party = createParty(stage);
+let datePlace = null; // where a date is (dating/dateView.js); null: no date
 function takePhoto() { // the picture is gone from the graphics chip after the frame: draw and read it in one go
   stage.render(0);
   stage.renderer.domElement.toBlob((blob) => { if (!blob) return; const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'my-avatar.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }, 'image/png');
 }
 dressing = initDressUp(document.getElementById('dress-panel'), document.getElementById('dress-toggle'), {
-  onWear(look) { if (!avatar.canWear && wanted !== 'male') showKind('male'); avatar.wear(look); party.backdrop(look.backdrop); },
+  onWear(look) { if (!avatar.canWear && wanted !== 'male') showKind('male'); avatar.wear(look); if (!datePlace) party.backdrop(look.backdrop); },
   onHair(patch) { editor.change(patch); avatar.wear(dressing.getLook()); }, // a hat sits on the new hair
   onParty() { if (!mq.matches) party.confetti(); },
   onSnapshot: takePhoto,
@@ -482,7 +483,13 @@ const rooms = initRooms({
 });
 
 // ---- the dating profile (dating/, docs/DATING_PROFILES.md): links the avatar built from the photo, when there is one ----
-initDating({ currentAvatarId: () => linkedAvatarId });
+initDating({
+  currentAvatarId: () => linkedAvatarId, rooms, say: (words) => speech.speakText(words), body: { now: () => wanted, use: showKind },
+  stage: { // on a date the place is the one both picked; afterwards Dress up's own backdrop is back
+    place(name) { datePlace = name; party.backdrop(name ?? dressing.getLook().backdrop); },
+    confetti() { if (!mq.matches) party.confetti(); }, glad() { avatar.feel?.('glad', 2.5); },
+  },
+});
 
 // ---- render loop ----
 const meter = createFpsMeter();

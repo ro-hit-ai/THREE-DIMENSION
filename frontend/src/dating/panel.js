@@ -2,7 +2,10 @@
 // made here and put in the drawer by src/ui/shell.js; its menu button is in index.html. Everything is saved on this computer's backend; the key
 // that opens the profile stays in this browser (localStorage), so the profile can be changed only from here.
 import './dating.css';
-import { deleteProfile, getDatingOptions, getProfile, saveProfile, signUpProfile } from '../api.js';
+import { deleteProfile, getDatingOptions, getProfile, meetAgain, saveProfile, signUpProfile } from '../api.js';
+import { createDateView } from './dateView.js';
+import { createPeople } from './people.js';
+import { invitation } from './talk.js';
 import { STEPS, checkDraft, countAnswered, emptyDraft, forgetMe, fromProfile, loadMe, saveMe, setAnswer, stepOf, toBody, toggle } from './profile.js';
 
 function el(tag, props = {}, ...kids) {
@@ -58,27 +61,62 @@ function answerBlock(q, entries, options, onChange = () => {}) {
 }
 
 /**
+ * @param rooms rooms/panel.js, say (words), stage and body: for a date with a match (dateView.js)
  * @param currentAvatarId () -> id of the avatar built from a photo that is on the stage now, or null
  */
-export function initDating({ currentAvatarId = () => null, storage = window.localStorage } = {}) {
+export function initDating({ currentAvatarId = () => null, rooms = null, say: speak = () => {}, stage = null, body: avatarBody = null, storage = window.localStorage } = {}) {
   const status = el('p', { id: 'dating-status', className: 'hint' });
   status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
   const stepsNav = el('ol', { id: 'dating-steps' });
   const body = el('div', { id: 'dating-body' });
   const back = el('button', { type: 'button', textContent: 'Back' });
   const next = el('button', { type: 'button', className: 'primary', textContent: 'Next' });
+  const tabs = el('div', { id: 'dating-tabs', role: 'group', hidden: true });
+  tabs.setAttribute('aria-label', 'Dating');
+  const peopleBox = el('div', { id: 'dating-people', hidden: true });
+  const dateBox = el('div', { id: 'dating-date', hidden: true });
+  const form = el('div', { id: 'dating-form' }, stepsNav, body, el('div', { className: 'row dating-nav' }, back, next));
   const panel = el('aside', { id: 'dating-panel', hidden: true },
-    el('h2', { textContent: 'Dating profile' }),
+    el('h2', { textContent: 'Dating' }),
     el('p', { className: 'hint help', textContent: 'Your profile for avatar dates. Others will first meet your avatar, not your photo. '
       + 'It is kept on this computer only, for testing with friends; nothing goes online. No question asks how you look.' }),
-    stepsNav, body, el('div', { className: 'row dating-nav' }, back, next), status);
+    dateBox, tabs, peopleBox, form, status);
   document.body.appendChild(panel);
 
-  let options = null, draft = emptyDraft(), me = loadMe(storage), step = 0, q = 0, problems = {}, saving = false, confirmDelete = false;
+  let options = null, draft = emptyDraft(), me = loadMe(storage), step = 0, q = 0, problems = {}, saving = false, confirmDelete = false, tab = 'people';
   const say = (text, kind = '') => {
     status.textContent = text; status.dataset.kind = kind;
     if (kind) requestAnimationFrame(() => status.scrollIntoView({ block: 'nearest' })); // on a phone it is below what shows of the panel
   };
+
+  // ---- people, matches, my profile: once there is a profile ----
+  const TABS = [['people', 'People'], ['matches', 'Matches'], ['profile', 'My profile']];
+  const dates = rooms && stage && createDateView({
+    box: dateBox, rooms, name: () => draft.display_name, say: speak, stage,
+    body: { wanted: () => ({ woman: 'female', man: 'male' })[draft.gender] ?? null, now: () => avatarBody?.now() ?? null, use: (kind) => avatarBody?.use(kind) },
+    invite: (id, code) => people.write(id, invitation(code)),
+    async again(id, yes) { const r = await meetAgain(me, id, yes); return r.ok ? r.body : null; },
+    onEnd: () => { people.show(); panel.scrollTop = 0; },
+  });
+  const people = createPeople({ box: peopleBox, dates, say, me: () => me, options: () => options, shown: () => !panel.hidden && tab !== 'profile' && !dates?.on, view: () => tab, go: (t) => showTab(t), onCount: drawTabs });
+  function drawTabs() {
+    tabs.hidden = !me || !options;
+    const news = people.news;
+    for (const b of tabs.children) {
+      b.setAttribute('aria-pressed', String(b.dataset.tab === tab));
+      if (b.dataset.tab === 'matches') { b.dataset.news = news || ''; b.setAttribute('aria-label', news ? `Matches, ${news} new` : 'Matches'); }
+    }
+    const nav = document.getElementById('nav-dating');
+    if (nav) { nav.dataset.news = me && news ? String(news) : ''; nav.title = me && news ? `${news} new in Matches` : ''; }
+    form.hidden = !!me && tab !== 'profile'; peopleBox.hidden = !form.hidden;
+  }
+  function showTab(t) { tab = t; say(''); confirmDelete = false; draw(); people.show(); panel.scrollTop = 0; }
+  for (const [id, label] of TABS) {
+    const b = el('button', { type: 'button', textContent: label });
+    b.dataset.tab = id;
+    b.addEventListener('click', () => showTab(id));
+    tabs.append(b);
+  }
 
   async function start() {
     say('Loading…');
@@ -87,17 +125,20 @@ export function initDating({ currentAvatarId = () => null, storage = window.loca
     options = o.body;
     if (me) {
       const r = await getProfile(me.id, me.key);
-      if (r.ok) { draft = fromProfile(r.body); say(`Your profile is saved. Change anything and press Save changes.`); }
+      if (r.ok) { draft = fromProfile(r.body); say(''); }
       else if (r.status === 403 || r.status === 404) { forgetMe(storage); me = null; say('Your saved profile is no longer on this computer, so you can sign up again.'); }
       else { say(r.body?.error?.message ?? 'Your profile could not be loaded.', 'error'); return; }
     } else say('');
     draw();
+    people.show();
   }
 
   function goto(i) { step = Math.max(0, Math.min(STEPS.length - 1, i)); confirmDelete = false; draw(); body.scrollIntoView?.({ block: 'nearest' }); }
 
   function draw() {
     if (!options) return;
+    drawTabs();
+    if (form.hidden) return;
     const all = checkDraft(draft, options, { signingUp: !me });
     stepsNav.replaceChildren(...STEPS.map((s, i) => {
       const b = el('button', { type: 'button', textContent: `${i + 1}`, title: s.title });
@@ -247,7 +288,9 @@ export function initDating({ currentAvatarId = () => null, storage = window.loca
       const made = !me, profile = made ? r.body.profile : r.body;
       if (made) { me = { id: profile.id, key: r.body.key }; saveMe(storage, me); }
       draft = fromProfile(profile); problems = {};
-      say(made ? 'Your profile is made. You can change it here at any time.' : 'Saved.', 'good');
+      if (made) { tab = 'people'; step = 0; }
+      people.refresh();
+      say(made ? 'Your profile is made. Here is who fits you; change your profile in My profile.' : 'Saved.', 'good');
     } else {
       problems = r.body?.fields ?? {};
       say(r.body?.error?.message ?? 'The profile could not be saved.', 'error');
@@ -263,7 +306,7 @@ export function initDating({ currentAvatarId = () => null, storage = window.loca
     if (!confirmDelete) { confirmDelete = true; draw(); return; }
     const r = await deleteProfile(me.id, me.key);
     if (r.ok || r.status === 404) {
-      forgetMe(storage); me = null; draft = emptyDraft(); step = 0; q = 0; problems = {}; confirmDelete = false;
+      forgetMe(storage); me = null; people.clear(); tab = 'people'; draft = emptyDraft(); step = 0; q = 0; problems = {}; confirmDelete = false;
       say('Your profile is deleted from this computer.', 'good');
     } else say(r.body?.error?.message ?? 'The profile could not be deleted.', 'error');
     draw();
@@ -271,8 +314,9 @@ export function initDating({ currentAvatarId = () => null, storage = window.loca
 
   back.addEventListener('click', () => goto(step - 1));
   next.addEventListener('click', () => goto(step + 1));
+  if (me) people.refresh(); // so the menu shows new matches and messages before the panel is opened
   let started = false;
-  new MutationObserver(() => { if (!panel.hidden && !started) { started = true; start(); } else if (!panel.hidden) draw(); })
+  new MutationObserver(() => { if (!panel.hidden && !started) { started = true; start(); } else if (!panel.hidden) { draw(); if (me) people.show(); } })
     .observe(panel, { attributes: true, attributeFilter: ['hidden'] });
   return { panel };
 }
