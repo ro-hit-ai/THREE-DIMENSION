@@ -92,8 +92,7 @@ export const sendChat = (body) =>
 const keyed = (key, extra = {}) => ({ ...(key ? { 'X-Profile-Key': key } : {}), ...extra });
 const json = { 'Content-Type': 'application/json' };
 export const getDatingOptions = () => call('/api/dating/options');
-/** invite: only on the friends' page (friends.js). */
-export const signUpProfile = (body, invite = null) => call('/api/dating/profiles', { method: 'POST', headers: { ...json, ...(invite && { 'X-Invite': invite }) }, body: JSON.stringify(body) });
+export const signUpProfile = (body) => call('/api/dating/profiles', { method: 'POST', headers: json, body: JSON.stringify(body) });
 export const getProfile = (id, key) => call(`/api/dating/profiles/${encodeURIComponent(id)}`, { headers: keyed(key), cache: 'no-store' });
 export const saveProfile = (id, key, body) =>
   call(`/api/dating/profiles/${encodeURIComponent(id)}`, { method: 'PUT', headers: keyed(key, json), body: JSON.stringify(body) });
