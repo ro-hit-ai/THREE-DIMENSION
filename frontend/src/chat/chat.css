@@ -1,16 +1,21 @@
 /* What is in the AI chat panel (chat/panel.js; where it stands: style.css). */
 .chat-head { display: none; } /* the drawer has a title and a close button */
 #chat-model { margin: 0; color: var(--muted); }
-#chat-model[data-ready='false'] { color: var(--warn); }
+#chat-model[data-ready='false'] { color: var(--warn); } #chat-model[data-ready='true'] { display: none; } /* said only when something is missing */
 #chat-log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; min-height: 90px; }
 #chat-panel > #chat-log { flex: 1 1 90px; } /* the list gives way, the box to write in stays in view */
 #chat-log li { padding: 6px 10px; border-radius: 12px; max-width: 85%; line-height: 1.35; overflow-wrap: anywhere; }
 #chat-log li.user { align-self: flex-end; background: var(--accent); color: #fff; }
 #chat-log li.assistant { align-self: flex-start; background: var(--soft); color: var(--ink); }
 #chat-log li.assistant small { display: block; opacity: 0.65; font-size: 11px; margin-top: 2px; }
-#chat-log li.empty { align-self: center; background: none; color: var(--muted); max-width: none; text-align: center; }
-.chat-input { display: flex; gap: 6px; }
-#chat-text { flex: 1; min-width: 0; font: inherit; resize: none; }
+#chat-log li.empty { align-self: stretch; margin: auto 0; padding: 0; background: none; max-width: none; text-align: center; }
+#chat-log li.empty strong { font-size: 18px; letter-spacing: -0.01em; } #chat-log li.empty p { margin: 4px 0 14px; color: var(--muted); }
+.chat-ideas { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; } .chat-ideas button { border-radius: 99px; padding: 9px 15px; }
+/* one box to write in, with the microphone and Send inside, as in Speak */
+.chat-input { display: flex; align-items: flex-end; gap: 6px; padding: 6px; border: 1px solid var(--edge); border-radius: 20px; background: var(--soft); } .chat-input:focus-within { border-color: var(--accent-ink); }
+#chat-text { flex: 1; min-width: 0; min-height: 44px; padding: 5px 8px; border: 0; outline: none; background: none; font: inherit; font-size: 15px; resize: none; }
+.chat-input button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 50%; } .chat-input svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#chat-stop:disabled, #chat-clear:disabled { display: none; } .chat-row label { margin-right: auto; }
 #chat-mic[aria-pressed='true'] { background: var(--rec); color: #fff; }
 .chat-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .chat-row label { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
@@ -20,7 +25,6 @@
 /* Phones and low windows: one row of buttons, so the answers keep their place. */
 @media (max-width: 560px), (max-width: 1100px) and (orientation: portrait), (max-height: 520px) {
   #chat-panel { gap: 8px; }
-  #chat-model[data-ready='true'] { display: none; }
   .chat-row { flex-wrap: nowrap; justify-content: space-between; gap: 5px; }
   .chat-row button { padding-inline: 9px; font-size: 12px; white-space: nowrap; }
   .chat-row label { font-size: 12px; }

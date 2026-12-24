@@ -22,7 +22,7 @@ async function open(name, query) {
   page.on('request', (r) => { const u = new URL(r.url()); if (!['localhost', '127.0.0.1', ''].includes(u.hostname) && !['blob:', 'data:'].includes(u.protocol)) outside.add(u.hostname); });
   await page.goto(`${base}/rooms-test.html${query}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
   await page.waitForFunction(() => window.roomsTest, null, { timeout: 180000 });
-  await page.evaluate((addr) => { // the room server of the test, as a person would type it in Connection settings
+  await page.evaluate((addr) => { // the room server of the test, as a person would type it in More settings
     const input = document.querySelector('#rooms-panel details input');
     input.value = addr; input.dispatchEvent(new Event('change'));
     document.querySelector('#rooms-panel .consent input').checked = true; // show the photo face

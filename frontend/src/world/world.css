@@ -89,3 +89,5 @@ body.in-world #stage-record { display: none; } /* nobody is filmed by someone th
   .world-group { left: 10px; right: 10px; top: auto; bottom: 10px; width: auto; max-height: 56%; padding: 10px 12px; gap: 8px; } .world-log { max-height: 130px; flex-basis: 90px; }
 }
 #world .world-group .world-row > button { white-space: nowrap; padding-inline: 8px; font-size: 14px; }
+#world-no { position: fixed; z-index: 30; left: 50%; bottom: calc(var(--stage-bottom, 0px) + 28px); transform: translateX(-50%); margin: 0; padding: 12px 20px; border-radius: 99px; background: var(--accent); color: #fff; font-weight: 600; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.45); }
+#world-no[hidden] { display: none; }

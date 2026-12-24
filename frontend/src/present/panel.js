@@ -191,7 +191,7 @@ export function initPresenter(root, { stage, speech, recording, getAvatar, ready
   if (!root.hidden) enter();
   read();
   return {
-    get on() { return on; }, get playing() { return !!running; }, start, stop,
+    get on() { return on; }, get playing() { return !!running; }, leave, start, stop,
     /** Another body is about to go on the stage: this one goes back to its place. */
     bodyLeaves() { if (!on) return; const a = getAvatar(); a.object3d.position.x = 0; a.object3d.rotation.y = 0; a.setLookAt?.(null); },
     bodyCame() { if (on) arrange(); },

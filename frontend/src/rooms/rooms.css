@@ -17,3 +17,9 @@
 .rooms-field input { flex: 1; }
 #rooms-people { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; }
 #rooms-people li { padding: 2px 8px; border-radius: 999px; background: var(--soft); color: var(--ink); }
+/* two ways in; inside a room they make place for the code, the microphone and the messages */
+.rooms-ways { display: grid; gap: 10px; margin-top: 4px; } .rooms-way { display: grid; gap: 4px; padding: 14px; border: 1px solid var(--line); border-radius: 18px; background: var(--soft); }
+.rooms-way strong { font-size: 16px; } .rooms-way p { color: var(--muted); } .rooms-way > button, .rooms-way .row { margin-top: 8px; } #rooms-panel .rooms-way .row { flex-wrap: nowrap; }
+.rooms-way.first { border-color: var(--accent-hover); background: var(--accent-soft); } .rooms-way.first p { color: var(--accent-ink); }
+.rooms-way #rooms-code-in { flex: 1; width: 0; background: var(--surface); } .rooms-way .row button { background: var(--softer); }
+#rooms-panel.inside .rooms-ways, #rooms-panel:not(.inside) .rooms-inside { display: none; } #rooms-status:empty { display: none; }

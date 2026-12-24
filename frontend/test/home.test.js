@@ -54,3 +54,8 @@ test('the tour: every step has its button in the menu, and the card stays on the
 });
 
 test('two characters to pick: Male and Female', () => { assert.deepEqual([...at('index.html').matchAll(/id="kind-(\w+)"/g)].map((m) => m[1]), ['male', 'female']); });
+test('Talk: icons that are used are there, and World can be entered from Present', () => {
+  const html = at('index.html'), used = ['src/chat/panel.js', 'index.html'].flatMap((f) => [...at(f).matchAll(/href="#(i-[\w-]+)"/g)].map((m) => m[1]));
+  assert.ok(used.includes('i-mic') && used.includes('i-send')); for (const id of used) assert.ok(html.includes(`symbol id="${id}"`), id);
+  assert.match(at('src/main.js'), /presenter\?\.leave\(\)/);
+});
