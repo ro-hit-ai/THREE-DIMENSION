@@ -67,7 +67,7 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
     if (key === 'skin_tone') controls.append($('#skin-note'));
   }
   const select = document.createElement('select');
-  const HAIR_LABELS = { long: 'Long', longwavy: 'Long, wavy', wavy: 'Medium wavy', quiff: 'Swept up', swept: 'Swept back', cropped: 'Cropped, receding', photo: 'From the photo', topknot: 'Top knot' };
+  const HAIR_LABELS = { long: 'Long', longwavy: 'Long, wavy', wavy: 'Medium wavy', quiff: 'Swept up', swept: 'Swept back', cropped: 'Cropped, receding', photo: 'From the photo', topknot: 'Top knot', sidepart: 'Side parting', curlytop: 'Curly top' };
   for (const s of HAIR_STYLES) select.add(new Option(HAIR_LABELS[s] ?? s[0].toUpperCase() + s.slice(1), s));
   inputs.hair_style = select;
   row('Hair style', select);
@@ -136,6 +136,10 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
     }
     // hair and facial hair choices: the realistic body has fewer styles; the stylised one has no facial hair
     const own = { male: MALE_HAIR_STYLES, female: FEMALE_HAIR_STYLES }[kind];
+    if (own) { // in this body's own order: the everyday cuts first
+      const chosen = select.value, options = Object.fromEntries([...select.options].map((o) => [o.value, o]));
+      select.append(...own.map((v) => options[v])); select.value = chosen;
+    }
     for (const o of select.options) o.hidden = o.disabled = o.value === 'photo' ? !(kind === 'male' && hairMeasured) && select.value !== 'photo' : !!own && !own.includes(o.value);
     // Character > Female has a few styles of her own: the man's style is put back when he is shown again, unless it was changed meanwhile
     // (quietly: the body being shown is still the other one, and the new one is given the spec when it is shown)

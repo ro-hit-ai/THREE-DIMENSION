@@ -1,7 +1,7 @@
 // AvatarSpec on the client: defaults, ranges and the pure mapping from spec to colours and proportions.
 // Ranges and defaults mirror backend/app/spec.py - keep them in sync.
 
-export const HAIR_STYLES = ['short', 'buzz', 'long', 'bun', 'bald', 'wavy', 'quiff', 'swept', 'cropped', 'afro', 'curly', 'spiky', 'mohawk', 'bob', 'ponytail', 'topknot', 'longwavy', 'photo']; // photo: built from the hair measured in the photo
+export const HAIR_STYLES = ['short', 'buzz', 'long', 'bun', 'bald', 'wavy', 'quiff', 'swept', 'cropped', 'afro', 'curly', 'spiky', 'mohawk', 'bob', 'ponytail', 'topknot', 'longwavy', 'sidepart', 'curlytop', 'photo']; // photo: built from the hair measured in the photo
 export const FACIAL_HAIR = ['none', 'stubble', 'moustache', 'beard'];
 /** The realistic body's shape: as shipped (a man), or a woman made from him (female.js). Chosen by the user, never guessed from the photo. */
 export const FIGURES = ['male', 'female'];
@@ -62,7 +62,7 @@ export function normalizeSpec(spec = {}) {
 }
 
 /** Hair styles the realistic body can show (the others need the stylised body), and the facial hair choices. */
-export const MALE_HAIR_STYLES = ['photo', 'short', 'wavy', 'quiff', 'swept', 'cropped', 'afro', 'curly', 'spiky', 'mohawk', 'bob', 'long', 'longwavy', 'ponytail', 'topknot', 'bald'];
+export const MALE_HAIR_STYLES = ['photo', 'short', 'sidepart', 'swept', 'quiff', 'curlytop', 'wavy', 'cropped', 'afro', 'curly', 'spiky', 'mohawk', 'bob', 'long', 'longwavy', 'ponytail', 'topknot', 'bald'];
 /** Character > Female: 'ponytail' is her own tied-back hair; the others are built in code (femaleRig.js). */
 export const FEMALE_HAIR_STYLES = ['ponytail', 'long', 'longwavy', 'bob', 'curly', 'afro'];
 

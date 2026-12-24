@@ -33,6 +33,7 @@ await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-m
 await send('Page.navigate', { url });
 const ready = async () => { for (let i = 0; i < 200; i++) { if (await run("document.readyState === 'complete' && !!document.querySelector('.picture-choices') && !document.getElementById('spec-status').textContent.includes('Loading')")) return sleep(1500); await sleep(200); } throw new Error('the avatar did not load'); };
 await ready();
+await run("document.getElementById('nav-avatar').click()"); // off the home screen, which has a place of its own behind the avatar
 await run("document.head.append(Object.assign(document.createElement('style'), { textContent: 'body > :not(#stage) { visibility: hidden !important; } #stage { inset: 0 !important; } #living { display: none; }' }))");
 /** clip: [x, y, w, h] of the 600 x 600 stage; width: of the picture. */
 async function shoot(name, [x, y, width, height], to) {

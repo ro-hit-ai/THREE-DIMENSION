@@ -162,8 +162,8 @@ function clumpOf(size, d) {
 function tied(to) {
   const { c, r } = HEAD_TOP, k = norm(to.map((v, i) => (v - c[i]) / r[i]));
   return {
-    skull: HEAD_TOP, start: 1.012, capGrow: 1.015, width: 0.0032, free: true, clump: 0.11, fuzz: { top: 0.002, sides: 0.002, front: 0, recede: 0.012, sideRise: 0.006, soft: 0.013, comb: [0, 0.3, -0.8] },
-    strands: 9000, segments: 9, higher: 0.012, recede: 0.012, fade: 0.014, lift: 0.04, gravity: 0, wave: 0.001, waveLength: 0.05, offset: 1.035, extras: 1500,
+    skull: HEAD_TOP, start: 1.012, capGrow: 1.015, width: 0.0032, free: true, clump: 0.11, fuzz: { top: 0.002, sides: 0.002, front: 0, recede: 0.003, sideRise: 0.006, soft: 0.018, comb: [0, 0.3, -0.8] },
+    strands: 9000, segments: 9, higher: 0.014, recede: 0.003, fade: 0.014, lift: 0.04, gravity: 0, wave: 0.001, waveLength: 0.05, offset: 1.035, extras: 1500,
     length: (t) => 0.9 * 0.1 * Math.acos(Math.max(-1, Math.min(1, t.d[0] * k[0] + t.d[1] * k[1] + t.d[2] * k[2]))) + 0.004, toward: k, comb: (t, d) => k.map((v, i) => v - d[i]),
   };
 }
@@ -318,6 +318,9 @@ const NATURAL = { line: [1.08, 1.06, 1.0, 0.86], low: -0.35, light: 9, soft: 0.1
 lyingCut('short', { ...NATURAL, volume: 1.07, side: 1.13, contrast: 6 }, { strands: 13000, width: 0.0018 });
 lyingCut('swept', { ...NATURAL, line: [1.14, 1.13, 1.1, 1.0], volume: 1.15, side: 1.17, contrast: 6 }, { strands: 13000, width: 0.0018 });
 lyingCut('quiff', { ...NATURAL, line: [1.12, 1.11, 1.08, 0.98], volume: 1.42, side: 1.15, contrast: 7, comb: [-20, -8, 0, 8, 20] }, { strands: 14000, width: 0.0018 });
+// Two cuts of today with faded sides; their tops are locks (curls.js), the numbers here are for the sides and the hairline
+STYLES.sidepart = { ...STYLES.short, higher: 0.012, recede: 0.007, fuzz: { ...STYLES.short.fuzz, top: 0.005, recede: 0.007, sideRise: 0.02 } };
+STYLES.curlytop = { ...STYLES.short, higher: 0.012, recede: 0.007, sideRise: 0.06, fuzz: { ...STYLES.short.fuzz, top: 0.006, recede: 0.007, sideRise: 0.022, soft: 0.012 } };
 /** The hairline at the front, or null: [left of the photo, right], each with the heights at 0, 1/4, 1/2 and 3/4 eye distance from the middle. */
 export const curveOf = (style) => STYLES[style]?.curve ?? null;
 export const CURVE_GLSL = /* glsl */`
