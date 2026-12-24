@@ -16,3 +16,9 @@ test('what the friends\' page leaves out is still called that in the page', () =
   const made = ['src/chat/panel.js', 'src/dating/photos.js', 'src/dating/panel.js', 'src/dating/video.js'].map((f) => fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8')).join('');
   for (const [, kind, name] of css.match(/:is\((.*?)\)/)[1].matchAll(/([#.])([\w-]+)/g)) assert.ok(html.includes(`id="${name}"`) || made.includes(`'${name}'`), kind + name);
 });
+
+test('the look choice shows the same face in both looks, for a man and a woman', async () => {
+  const { lookPicture } = await import('../src/ui/pictures.js'), html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  for (const kind of ['male', 'female', 'styled']) for (const look of ['realistic', 'stylized']) assert.ok(fs.existsSync(new URL(`../public${lookPicture(look, kind)}`, import.meta.url)), `${kind} ${look}`);
+  for (const look of ['realistic', 'stylized']) assert.ok(html.includes(`src="${lookPicture(look, 'male')}"`));
+});

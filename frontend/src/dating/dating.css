@@ -6,6 +6,15 @@
 #dating-steps button[aria-current='step'] { background: var(--accent); color: #fff; }
 #dating-steps li { position: relative; }
 #dating-steps button[data-todo='true']:not([aria-current])::after { content: ''; position: absolute; top: 1px; right: 1px; width: 8px; height: 8px; border-radius: 50%; background: var(--warn); }
+#dating-panel .dating-step-of { margin-bottom: -10px; font-size: 13px; color: var(--muted); }
+#dating-greet { display: grid; gap: 14px; }
+#dating-panel #dating-greet h3 { font-size: 20px; line-height: 1.25; }
+#dating-greet ul { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+#dating-greet li { display: flex; gap: 12px; align-items: flex-start; }
+#dating-greet li > span { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: var(--accent-soft); font-size: 22px; }
+#dating-greet li p { color: var(--muted); }
+#dating-greet button { min-height: 46px; }
+#dating-greet[hidden] { display: none; }
 #dating-body { display: flex; flex-direction: column; gap: 12px; }
 .dating-field { display: flex; flex-direction: column; gap: 5px; font-weight: 550; }
 .dating-field small { font-weight: 400; }
