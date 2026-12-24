@@ -3,7 +3,7 @@
 import { askPhotoStep, getPhotoPreview, getTheirPhoto } from '../api.js';
 
 export const STEP_NAMES = ['Avatars only', 'A first hint', 'Clearer', 'The photo'];
-const WHAT = ['', 'only soft colours', 'a blurred face', 'your photo, and your photo face on your avatar when you are on a date'];
+const WHAT = ['', 'only soft colours', 'the outline of your head and hair, still very blurred', 'your photo, and your photo face on your avatar when you are on a date'];
 
 /** What to say and offer. photos: what the backend gives ({ step, mine, steps, my_photo, their_photo }). No DOM, so the tests run it. */
 export function photoOffer(photos, name) {

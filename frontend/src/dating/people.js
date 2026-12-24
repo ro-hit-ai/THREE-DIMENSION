@@ -198,7 +198,7 @@ export function createPeople({ box, me, options, dates, say, view, shown, go, on
   /** What the last look changed around an open chat: meeting again, the photo steps, or that the match is over. */
   function news() {
     const m = chat?.list && data?.matches.find((x) => x.id === chat.id);
-    if (!m) return;
+    if (!m) { if (chat?.list && data) draw(); return; } // the match is over
     chat.again.hidden = !m.again; chat.photos.update(m.photos);
   }
   /** Looks for something new; an open chat only gets its new messages, so what is being typed stays. */
@@ -211,7 +211,10 @@ export function createPeople({ box, me, options, dates, say, view, shown, go, on
 
   return {
     /** The tab was opened, or the panel. */
-    async show() { if (!me() || view() === 'profile') return; if (data) draw(); else box.replaceChildren(p('Looking for people\u2026')); await load(); draw(); if (chat) await catchUp(); },
+    async show() { if (!me() || view() === 'profile') return; const had = !!data; if (had) draw(); else box.replaceChildren(p('Looking for people\u2026'));
+      const other = await load();
+      if (chat?.list) { news(); await catchUp(); } else if (other || !had) draw(); // an open chat is not drawn twice: someone may be typing in it already
+    },
     async refresh() { await load(); if (shown() && !chat) draw(); },
     clear() { data = chat = lastPass = null; box.replaceChildren(); onCount(); },
     /** Writes to a match, from outside the chat. */

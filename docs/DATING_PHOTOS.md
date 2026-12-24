@@ -5,8 +5,8 @@ three steps, and each step only when both say yes to it.
 
 | Step | What the other gets |
 | --- | --- |
-| 1 A first hint | soft colours: 9 x 9 pixels, enlarged |
-| 2 Clearer | a blurred face: 24 x 24 pixels, enlarged |
+| 1 A first hint | soft colours: 5 x 5 pixels, enlarged |
+| 2 Clearer | the outline of head, hair and clothes: 12 x 12 pixels, enlarged |
 | 3 The photo | head and shoulders, up to 640 pixels; on a date the avatar wears its photo face |
 
 - Before saying yes you see your own photo as the other would see it.
