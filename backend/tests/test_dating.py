@@ -167,8 +167,8 @@ def test_every_level_of_importance_is_accepted():
 def test_others_see_only_the_public_part(sign_up, client):
     p = sign_up(sensitive=[{"question_id": "religion", "answer": "hindu", "accepted": ["hindu"], "importance": "very"}]).json()["profile"]
     public = client.get(f"/api/dating/profiles/{p['id']}").json()
-    assert set(public) == {"id", "display_name", "age", "gender", "city", "intent", "languages", "interests", "avatar_id"}
-    assert public["age"] == 25 and public["avatar_id"] is None
+    assert set(public) == {"id", "display_name", "age", "gender", "city", "intent", "languages", "interests", "has_avatar"}
+    assert public["age"] == 25 and public["has_avatar"] is False
 
 
 def test_the_key_opens_the_whole_profile(sign_up, client):
@@ -222,9 +222,9 @@ def test_a_profile_links_an_existing_avatar(sign_up, upload, client):
     assert "avatar_id" in sign_up(avatar_id="a" * 32).json()["fields"]
     avatar = upload(to_bytes(make_image())).json()["id"]
     p = sign_up(avatar_id=avatar).json()["profile"]
-    assert client.get(f"/api/dating/profiles/{p['id']}").json()["avatar_id"] == avatar
+    assert client.get(f"/api/dating/profiles/{p['id']}").json()["has_avatar"] is True, "its id would open the photo"
     client.delete(f"/api/avatars/{avatar}")
-    assert client.get(f"/api/dating/profiles/{p['id']}").json()["avatar_id"] is None
+    assert client.get(f"/api/dating/profiles/{p['id']}").json()["has_avatar"] is False
 
 
 # ---------- deleting ----------

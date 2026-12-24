@@ -28,6 +28,18 @@ export function loadMe(storage) {
 export const saveMe = (storage, me) => storage.setItem(STORE, JSON.stringify({ id: me.id, key: me.key }));
 export const forgetMe = (storage) => storage.removeItem(STORE);
 
+const DRAFT = 'datingDraft';
+/** A sign-up that is not finished yet, so a reload does not lose it. For session storage: it is gone when the tab is closed. */
+export const keepDraft = (session, draft, step) => { try { session.setItem(DRAFT, JSON.stringify({ draft, step })); } catch { /* full or blocked: only not kept */ } };
+export const dropDraft = (session) => { try { session.removeItem(DRAFT); } catch { /* as above */ } };
+export function keptDraft(session) {
+  try {
+    const { draft, step } = JSON.parse(session.getItem(DRAFT)), empty = emptyDraft();
+    if (Object.keys(empty).some((k) => empty[k] !== null && (typeof draft[k] !== typeof empty[k] && !k.startsWith('age_') && k !== 'travel_km' || Array.isArray(draft[k]) !== Array.isArray(empty[k])))) return null;
+    return { draft: { ...empty, ...draft }, step: Number.isInteger(step) && step >= 0 && step < STEPS.length ? step : 0 };
+  } catch { return null; }
+}
+
 export function emptyDraft() {
   return {
     display_name: '', birth_date: '', gender: '', city: '', languages: [], consent: false,

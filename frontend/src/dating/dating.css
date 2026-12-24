@@ -88,3 +88,20 @@ button.dating-delete { color: var(--bad); }
 .dating-heard { padding: 10px 14px; border-radius: 14px; background: var(--soft); overflow-wrap: anywhere; }
 body:has(#dating-panel.on-date) #living-hint { display: none; }
 .dating-body-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; border-radius: 14px; background: var(--soft); }
+/* the photos of a match (photos.js) */
+.dating-photos { padding: 12px 14px; border-radius: 14px; background: var(--bg); }
+.dating-photos summary { font-weight: 600; cursor: pointer; }
+.dating-photos[open] summary { margin-bottom: 12px; }
+.dating-dots { display: inline-flex; gap: 4px; margin-left: 6px; vertical-align: middle; }
+.dating-dots i { width: 9px; height: 9px; border-radius: 50%; background: var(--soft); box-shadow: inset 0 0 0 1px var(--edge); }
+.dating-dots i.on { background: var(--accent); }
+.dating-photo-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+.dating-photos figure { margin: 0; text-align: center; }
+.dating-photos img, .dating-nophoto { display: block; width: 100%; aspect-ratio: 1; border-radius: 14px; object-fit: cover; background: var(--soft); animation: dating-appear 0.9s ease-out; }
+.dating-photo-ask img { max-width: 180px; margin: 0 auto; }
+.dating-nophoto { display: grid; place-items: center; font-size: 28px; color: var(--muted); }
+.dating-photos figcaption { margin-top: 6px; font-size: 12px; color: var(--muted); }
+.dating-photo-ask { display: flex; flex-direction: column; gap: 10px; }
+@keyframes dating-appear { from { opacity: 0; filter: blur(16px); } }
+@media (prefers-reduced-motion: reduce) { .dating-photos img { animation: none; } }
+#dating-form.waiting > :is(#dating-steps, .dating-nav) { display: none; }

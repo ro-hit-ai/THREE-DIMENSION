@@ -1,7 +1,7 @@
 # Dating profiles (step 1 of avatar-first dating)
 
 Sign-up and a dating profile for the friends test: a few friends each make a profile on this computer, before anything about dating goes online.
-Matching, messages and meeting in a live room are step 2: docs/DATING_MATCHES.md. The reveal ladder is a later step. Everything stays local and free.
+Matching, messages and meeting in a live room are step 2: docs/DATING_MATCHES.md. Photos step by step: docs/DATING_PHOTOS.md. Everything stays local and free.
 
 ## Using it
 
@@ -19,6 +19,8 @@ Press **Dating** in the menu. Six short steps, then **Create my profile** (after
 
 Open the panel again to change anything (**Save changes**) or to **Delete my profile** (press twice). Deleting removes the profile and its answers;
 the avatar stays until it is deleted in the Photo panel.
+
+An unfinished sign-up is kept in this tab (sessionStorage), so a reload does not lose it; closing the tab does.
 
 There are no accounts yet. Sign-up gives this browser a key (kept in localStorage); changing, reading in full or deleting the profile needs it. So
 each friend makes their profile in their own browser profile. Clearing the browser's site data loses the key, and the profile can then no longer be
@@ -39,7 +41,7 @@ No photo is stored for dating, and no field describes or rates how a person look
 | --- | --- |
 | `GET /options` | the questions, lists and limits the page shows |
 | `POST /profiles` | sign-up; 201 with `{key, profile}`. 400 `consent_required`, 422 `under_18` or `invalid_profile` with `fields` (field: message) |
-| `GET /profiles/{id}` | the public part (name, age, gender, city, intent, languages, interests, avatar); with header `X-Profile-Key`, the whole profile |
+| `GET /profiles/{id}` | the public part (name, age, gender, city, intent, languages, interests, and whether there is an avatar); with header `X-Profile-Key`, the whole profile |
 | `PUT /profiles/{id}` | replaces the profile (needs the key) |
 | `DELETE /profiles/{id}` | deletes the user, profile and answers (needs the key) |
 

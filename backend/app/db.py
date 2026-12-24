@@ -77,6 +77,14 @@ CREATE TABLE IF NOT EXISTS dating_messages (
     text    TEXT NOT NULL,
     seen    INTEGER NOT NULL DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS dating_photos (  -- app/dating_photos.py: how far someone shows their photo to a match, if the match does too
+    from_id   TEXT NOT NULL,
+    to_id     TEXT NOT NULL,
+    step      INTEGER NOT NULL,
+    avatar_id TEXT NOT NULL,      -- the photo they said yes for
+    at        TEXT NOT NULL,
+    PRIMARY KEY (from_id, to_id)
+);
 CREATE TABLE IF NOT EXISTS dating_again (   -- after a date: would they meet this person again? Shown only when both said yes
     from_id TEXT NOT NULL,
     to_id   TEXT NOT NULL,

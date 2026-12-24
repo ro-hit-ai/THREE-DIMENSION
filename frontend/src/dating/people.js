@@ -1,6 +1,7 @@
 // People and matches in the Dating panel (docs/DATING_MATCHES.md): one suggestion at a time to like or pass, then the matches and their chat, with
 // an invitation to a date (dateView.js). The backend decides who fits; this file shows it. What is new is looked up now and then while the page is open.
 import { blockPerson, choosePerson, forgetPasses, getMessages, getPeople, sendMessage, unblockPerson, undoPass } from '../api.js';
+import { createPhotos } from './photos.js';
 import { INVITED_FOR, countNews, fitText, invitedTo, openers, timeText } from './talk.js';
 
 const LOOK = 20000, LOOK_CHAT = 4000; // ms between looks for something new: everywhere, and in an open chat
@@ -138,14 +139,15 @@ export function createPeople({ box, me, options, dates, say, view, shown, go, on
   function line(m, c) {
     const code = Date.now() - new Date(m.at) < INVITED_FOR ? invitedTo(m.text) : null;
     return el('li', { className: m.mine ? 'mine' : 'theirs' }, el('span', { textContent: m.text }),
-      code && !m.mine && dates ? button('Go on the date', () => dates.join(c, code), 'primary') : null, el('small', { textContent: timeText(m.at) }));
+      code && dates ? button(m.mine ? 'Go back to the date' : 'Go on the date', () => dates.join(c, code), 'primary dating-go') : null, el('small', { textContent: timeText(m.at) }));
   }
   function add(list) {
     if (!chat?.list) return;
     const fresh = list.filter((m) => m.id > chat.last); // the answer to sending and a look for new ones may bring the same message
     if (!fresh.length) return;
     chat.last = fresh.at(-1).id;
-    chat.list.append(...fresh.map((m) => line(m, chat.who))); chat.ideas.hidden = true;
+    chat.list.append(...fresh.map((m) => line(m, chat.who)));
+    if (fresh.some((m) => invitedTo(m.text))) for (const b of [...chat.list.querySelectorAll('.dating-go')].slice(0, -1)) b.remove(); // an older invitation leads to an empty room chat.ideas.hidden = true;
     chat.list.scrollTop = chat.list.scrollHeight;
   }
   function drawChat() {
@@ -164,11 +166,13 @@ export function createPeople({ box, me, options, dates, say, view, shown, go, on
     const ideas = el('div', { className: 'dating-ideas' }, p('To start:'), ...openers(c, (i) => label('interests', i)).map((t) => button(t, () => { input.value = t; input.focus(); })));
     const again = p('You both would like to meet again.', 'dating-news'); again.hidden = !c.again;
     Object.assign(chat, { list, ideas, last: 0, who: c, again });
+    chat.photos?.close();
+    chat.photos = createPhotos({ c, photos: c.photos, me, button, twice, once, say, go, suggest(t) { input.value = t; input.focus(); }, onStep(now) { const m = data?.matches.find((x) => x.id === c.id); if (m) m.photos = now; } });
     const meet = dates && button('\u2665 Invite on an avatar date', () => { say(''); dates.invite(c); });
     return [
       chat.fresh ? el('p', { className: 'dating-news', role: 'status', textContent: `It\u2019s a match! ${c.display_name} likes you too.` }) : null,
-      button('\u2039 All matches', () => { chat = null; say(''); draw(); }), about(c),
-      chat.again, list, ideas, write, meet,
+      button('\u2039 All matches', () => { chat.photos.close(); chat = null; say(''); draw(); }), about(c),
+      chat.again, list, ideas, write, meet, chat.photos.box,
       el('details', {}, el('summary', { textContent: `About ${c.display_name}` }), el('div', { className: 'dating-card' }, ...facts(c).filter(Boolean)),
         el('div', { className: 'row' }, twice('End this match', 'Press again: your messages are deleted', async () => {
           const r = await choosePerson(me(), c.id, 'pass'); if (!r.ok) { problem(r); return; }
@@ -191,10 +195,16 @@ export function createPeople({ box, me, options, dates, say, view, shown, go, on
     if (view() === 'people') chat = null;
     box.replaceChildren(...(view() === 'people' ? drawPeople() : chat ? drawChat() : drawMatches()).filter(Boolean));
   }
+  /** What the last look changed around an open chat: meeting again, the photo steps, or that the match is over. */
+  function news() {
+    const m = chat?.list && data?.matches.find((x) => x.id === chat.id);
+    if (!m) return;
+    chat.again.hidden = !m.again; chat.photos.update(m.photos);
+  }
   /** Looks for something new; an open chat only gets its new messages, so what is being typed stays. */
   async function look() {
     asked = Date.now();
-    if (chat && shown()) { await catchUp(); await load(); if (chat?.again) chat.again.hidden = !data?.matches.find((m) => m.id === chat.id)?.again; return; }
+    if (chat && shown()) { await catchUp(); await load(); news(); return; }
     if (await load() && shown() && !box.contains(document.activeElement)) draw();
   }
   setInterval(() => { if (me() && !document.hidden && !busy && Date.now() - asked >= (chat && shown() ? LOOK_CHAT : LOOK)) look(); }, 1000);
@@ -206,6 +216,8 @@ export function createPeople({ box, me, options, dates, say, view, shown, go, on
     clear() { data = chat = lastPass = null; box.replaceChildren(); onCount(); },
     /** Writes to a match, from outside the chat. */
     async write(id, text) { const r = await sendMessage(me(), id, text); if (r.ok && chat?.id === id) await catchUp(); return r.ok; },
+    /** How far the photos of a match are shown (0 to 3), as far as known here. */
+    photoStep: (id) => data?.matches.find((m) => m.id === id)?.photos.step ?? 0,
     get news() { return data ? countNews(data.matches, seen()) : 0; },
   };
 }
