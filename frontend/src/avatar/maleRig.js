@@ -391,6 +391,8 @@ const fragmentShader = (ownSkin) => /* glsl */`
       float keepHair = (facialPhoto > 0.5 && facial >= facialPhoto) ? (facialPhoto > 1.5 ? beardZone(at) : moustacheZone(at)) * (1.0 - smoothstep(0.35, 0.7, blurLight)) : 0.0;
       nearEnd *= 1.0 - keepHair;
       // the brightness is moved by one factor (up to 4x on the upper face, for a photo whose light falls off hard at the sides) and the colour by a limited factor per channel, so a very dark edge is lifted without turning yellow or green
+      // where dark hair at the temple was lifted to the skin above (sideEdge), its surroundings count as that skin too: measured against the hair, the skin was corrected twice and turned orange
+      wide = mix(wide, max(wide, photoSkin * ${SIDE_EDGE_SKIN.toFixed(2)}), sideEdge);
       vec3 ratio = base / (wide * gain);
       float ratioL = clamp(dot(ratio, vec3(0.33)), 0.55, mix(4.0, 1.8, smoothstep(0.0, 0.6, at.y - 0.45 * smoothstep(0.5, 0.75, vEdge))) * (1.0 + plainSkin) * (1.0 + 3.0 * inShade)); // below the eyes (beard, jaw shadow) the old, smaller limit stays
       vec3 matched = p.rgb * mix(vec3(1.0), ratioL * clamp(ratio / max(dot(ratio, vec3(0.33)), 1e-4), vec3(0.75), vec3(1.35)), nearEnd);
@@ -402,13 +404,17 @@ const fragmentShader = (ownSkin) => /* glsl */`
       // a flash highlight held at the skin's brightness was left without colour: a grey patch. It takes the skin's colour (not the teeth, nor the corners of the eyes)
       float teeth = (1.0 - smoothstep(0.5, 0.65, at.x)) * smoothstep(0.75, 0.85, at.y) * (1.0 - smoothstep(1.3, 1.4, at.y));
       p.rgb = mix(p.rgb, base * dot(p.rgb, vec3(0.33)) / max(dot(base, vec3(0.33)), 1e-4), 0.85 * smoothstep(1.0, 1.4, matchedL / max(limitL, 1e-4)) * (1.0 - teeth) * (1.0 - eyeHere));
+      // at the temple the photo ends in the reddish edge of hair and shade: it keeps its brightness there, the colour is the head's own
+      float baseL = max(dot(base, vec3(0.33)), 1e-4);
+      p.rgb = mix(p.rgb, base * dot(p.rgb, vec3(0.33)) / baseL, sideEdge);
+      vec3 beyond = mix(b * gain, base * dot(b * gain, vec3(0.33)) / baseL, sideEdge);
       // where the sharp photo ends, carry on with its own blurred colour instead of the flat skin tone: a forehead in shade or a
       // sunlit cheek then fades into the same tone, not into a lighter or darker band (only from skin-like pixels, never hair or background)
       float skinLike = smoothstep(0.5, 0.8, blurLight) * (1.0 - smoothstep(1.6, 2.2, blurLight)) * smoothstep(0.5, 1.0, warm);
       float reach = smoothstep(0.0, 0.03, vDepth) * smoothstep(0.0, 0.4, facing) * (1.0 - smoothstep(top - mix(0.1, 0.6, openTop), top + mix(0.1, -0.05, openTop), -at.y)) * (1.0 - smoothstep(1.3, 1.6, at.y)) * (1.0 - smoothstep(0.5, 0.9, at.y) * smoothstep(0.45, 0.7, vEdge)); // not along the jaw, where the blur holds the wall too, and not under the jaw: a blurred beard there only makes a dark band
       float free = 1.0 - ownHair(vTex);
       cover *= free;
-      base = mix(base, b * gain, reach * skinLike * (1.0 - cover) * 0.35 * free);
+      base = mix(base, beyond, reach * skinLike * (1.0 - cover) * 0.35 * free);
       base = mix(base, p.rgb * gain, cover);
       shown = cover;
     }
