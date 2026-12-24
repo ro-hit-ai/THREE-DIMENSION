@@ -1,0 +1,107 @@
+// Draws the avatars on the dating cards: one body of each kind is kept beside the stage, in a small scene of its own, and dressed as whoever is asked
+// for. The page has one 3D picture (the stage), so a card is drawn there, copied, and the stage drawn again before the browser shows anything.
+import * as THREE from 'three';
+import { createAvatar, createStyledAvatar } from '../avatar/index.js';
+import { buildFemaleRig, loadFemaleBody } from '../avatar/femaleRig.js';
+import { buildMaleRig, loadMaleBody } from '../avatar/maleRig.js';
+import { addStudioLights } from '../studio.js';
+import { lookToAvatar } from './look.js';
+
+const VIEWS = { // y: what is in the middle, at standard height; tall: how much shows (metres); wide: width / height
+  card: { y: 1.43, tall: 0.98, wide: 1.6, w: 640, h: 400 },
+  face: { y: 1.64, tall: 0.46, wide: 1, w: 144, h: 144 },
+};
+const FOV = 24, KEPT = 80, WAVE = 3.2; // degrees; pictures kept; seconds
+
+function backdrop(hue) {
+  const c = document.createElement('canvas'), g = c.getContext('2d');
+  c.width = 320; c.height = 200;
+  const f = g.createRadialGradient(160, 80, 0, 160, 80, 210);
+  f.addColorStop(0, `hsl(${hue} 32% 62%)`); f.addColorStop(1, `hsl(${hue} 38% 24%)`);
+  g.fillStyle = f; g.fillRect(0, 0, 320, 200);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+/** @param stage createStage's; reducedMotion () -> boolean */
+export function createPortraits({ stage, reducedMotion = () => false }) {
+  const { renderer } = stage, bodies = {}, kept = new Map(), camera = new THREE.PerspectiveCamera(FOV, 1.6, 0.05, 20), size = new THREE.Vector2();
+  let scene = null, on = null, room = 1, line = Promise.resolve();
+
+  const build = {
+    male: async (spec) => createAvatar(buildMaleRig(await loadMaleBody(), { renderer, spec })),
+    female: async (spec) => createAvatar(buildFemaleRig(await loadFemaleBody(), { renderer, spec })),
+    styled: async (spec) => createStyledAvatar(spec),
+  };
+  /** One after the other: there is one body of each kind. */
+  const queue = (job) => { const p = line.then(job); line = p.catch(() => {}); return p; };
+
+  async function dress(look, hue) {
+    const a = lookToAvatar(look);
+    if (!a) return null;
+    if (!scene) { scene = new THREE.Scene(); scene.environment = stage.scene.environment; scene.environmentIntensity = stage.scene.environmentIntensity; addStudioLights(scene); }
+    const avatar = await (bodies[a.kind] ??= build[a.kind](a.spec).catch((e) => { delete bodies[a.kind]; throw e; }));
+    if (on !== avatar) { if (on) scene.remove(on.object3d); scene.add(avatar.object3d); on = avatar; }
+    avatar.applySpec(a.spec); avatar.wear(a.wear); avatar.object3d.rotation.y = 0.16;
+    if (scene.userData.hue !== hue) { scene.background?.dispose(); scene.background = backdrop(hue); scene.userData.hue = hue; }
+    room = a.kind === 'styled' || a.wear.hat !== 'none' ? 1.2 : 1; // his large head, or a hat, needs more above
+    for (let i = 0; i < 12; i++) avatar.update(1 / 30); // hair and clothes come to rest
+    await renderer.compileAsync(scene, camera).catch(() => {}); // the graphics chip gets ready while the page goes on
+    return avatar;
+  }
+  /** Draws what is dressed into a canvas, and the stage back. */
+  function shoot(canvas, view) {
+    const v = VIEWS[view], k = on.viewScale || 1, tall = v.tall * room, y = (v.y + (tall - v.tall) * 0.3) * k;
+    renderer.getSize(size);
+    const r = renderer.getPixelRatio(), w = Math.min(size.x, size.y * v.wide), h = w / v.wide, W = Math.floor(w * r), H = Math.floor(h * r), high = renderer.domElement.height;
+    camera.aspect = v.wide; camera.updateProjectionMatrix();
+    camera.position.set(0, y + 0.03, tall / 2 / Math.tan((FOV * Math.PI) / 360)); camera.lookAt(0, y, 0); camera.updateMatrixWorld();
+    try {
+      renderer.setViewport(0, 0, w, h);
+      renderer.render(scene, camera);
+      canvas.getContext('2d').drawImage(renderer.domElement, 0, high - H + 1, W - 1, H - 1, 0, 0, // whole pixels: no edge of the stage
+         canvas.width, canvas.height);
+    } finally {
+      renderer.setViewport(0, 0, size.x, size.y);
+      renderer.render(stage.scene, stage.camera);
+    }
+  }
+  const blank = (view) => Object.assign(document.createElement('canvas'), { width: VIEWS[view].w, height: VIEWS[view].h });
+
+  return {
+    /** A picture (data URL) of someone's avatar: view 'card' or 'face'. null when there is no avatar to show. */
+    async picture(look, hue, view = 'card') {
+      const key = JSON.stringify([look, hue]);
+      if (!kept.has(key)) {
+        if (kept.size >= KEPT) kept.delete(kept.keys().next().value);
+        kept.set(key, queue(async () => {
+          if (!await dress(look, hue)) return null;
+          const out = {};
+          for (const name of Object.keys(VIEWS)) { const c = blank(name); shoot(c, name); out[name] = c.toDataURL('image/webp', 0.9); }
+          await new Promise((r) => setTimeout(r)); // several in a row leave the page time to answer
+          return out;
+        }).catch((e) => { kept.delete(key); throw e; }));
+      }
+      return (await kept.get(key))?.[view] ?? null;
+    },
+    /** The avatar waves in a canvas on the page, then `done` is called. Stops when the canvas is taken away. */
+    wave: (look, hue, canvas) => queue(async () => {
+      if (reducedMotion() || !canvas.isConnected) return;
+      const avatar = await dress(look, hue);
+      if (!avatar) return;
+      Object.assign(canvas, { width: VIEWS.card.w, height: VIEWS.card.h });
+      avatar.play('wave').catch(() => {});
+      await new Promise((resolve) => {
+        const from = performance.now();
+        let last = from, drawn = 0;
+        const step = (now) => {
+          if (!canvas.isConnected || now - from > WAVE * 1000) { avatar.stop?.(); resolve(); return; }
+          if (now - drawn > 45) { avatar.update(Math.min(0.1, Math.max(0, now - last) / 1000)); last = now; drawn = now; shoot(canvas, 'card'); }
+          requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+      });
+    }),
+  };
+}

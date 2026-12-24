@@ -15,7 +15,9 @@ Press **Dating** in the menu. Six short steps, then **Create my profile** (after
 4. **Interests:** up to 15 from a fixed list.
 5. **Private fields:** religion and political views, both off. Turned on, they work like a question and are used only for matching, never shown.
    Turning one off deletes the answer.
-6. **Avatar and save:** links the avatar built from your photo (Photo panel), when there is one, and saves.
+6. **Avatar and save:** links the avatar built from your photo (Photo panel), when there is one; shows how your avatar looks on your card, and saves.
+   The body follows the gender you gave (Woman, Man or Cartoon; change it there, and the hair). For other clothes use Dress up, then **Copy the
+   avatar on the stage**. Untick **Show my avatar on my card** and others see only your first letter. Later changes on the stage do not change the card.
 
 Open the panel again to change anything (**Save changes**) or to **Delete my profile** (press twice). Deleting removes the profile and its answers;
 the avatar stays until it is deleted in the Photo panel.
@@ -32,6 +34,10 @@ In the same SQLite file as the avatars (`storage/avatars.db`, git-ignored): tabl
 sha256, the linked avatar id), `dating_profiles` (the basics, wishes and interests; a city from the fixed list also gets its centre, rounded to about
 a kilometre, for distances later) and `profile_answers` (one row per answered question or private field that is on).
 
+`dating_profiles.avatar_look` holds the avatar on the card (`backend/app/dating_look.py`): body, skin and hair colour, hair style, build, height and
+clothes. The colours may have been read from the photo when the avatar was built; the proportions of the face, the hair as photographed, words on the
+chest and the photo itself are never kept there. The page that shows a card draws the avatar (`frontend/src/dating/portrait.js`).
+
 No photo is stored for dating, and no field describes or rates how a person looks. The questions, interests, languages and cities are fixed lists in
 `backend/app/dating_options.py`; their ids are stored, so never rename or reuse one.
 
@@ -41,8 +47,8 @@ No photo is stored for dating, and no field describes or rates how a person look
 | --- | --- |
 | `GET /options` | the questions, lists and limits the page shows |
 | `POST /profiles` | sign-up; 201 with `{key, profile}`. 400 `consent_required`, 422 `under_18` or `invalid_profile` with `fields` (field: message) |
-| `GET /profiles/{id}` | the public part (name, age, gender, city, intent, languages, interests, and whether there is an avatar); with header `X-Profile-Key`, the whole profile |
+| `GET /profiles/{id}` | the public part (name, age, gender, city, intent, languages, interests, whether there is an avatar, and `avatar_look`, the one on the card, or null); with header `X-Profile-Key`, the whole profile |
 | `PUT /profiles/{id}` | replaces the profile (needs the key) |
 | `DELETE /profiles/{id}` | deletes the user, profile and answers (needs the key) |
 
-A missing key is 401 `key_required`, a wrong one 403 `wrong_key`. Tests: `backend/tests/test_dating.py`, `frontend/test/dating.test.js`.
+A missing key is 401 `key_required`, a wrong one 403 `wrong_key`. Tests: `backend/tests/test_dating.py`, `frontend/test/dating.test.js`, `frontend/test/dating_look.test.js`.

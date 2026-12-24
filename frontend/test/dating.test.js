@@ -86,11 +86,13 @@ test('the body has the answers in question order, private fields only when on, a
   assert.deepEqual(b.sensitive, [{ question_id: 'religion', answer: 'x', accepted: ['x', 'y'], importance: 'very' }]);
   assert.equal(b.avatar_id, 'f'.repeat(32));
   assert.equal(b.consent, true);
+  const look = { kind: 'male', wear: {} };
+  assert.deepEqual([b.avatar_look, toBody({ ...d, look }, OPTIONS).avatar_look, toBody({ ...d, look, show_look: false }, OPTIONS).avatar_look], [null, look, null]);
   assert.equal(toBody({ ...d, link_avatar: false }, OPTIONS, { currentAvatar: 'f'.repeat(32) }).avatar_id, null);
   assert.equal(toBody({ ...d, avatar_id: 'e'.repeat(32) }, OPTIONS).avatar_id, 'e'.repeat(32), 'keeps the one linked before');
   assert.equal('consent' in toBody(d, OPTIONS, { signingUp: false }), false);
   const keys = Object.keys(b).sort();
-  assert.deepEqual(keys, ['age_max', 'age_min', 'answers', 'avatar_id', 'birth_date', 'city', 'consent', 'display_name', 'gender', 'intent', 'interests',
+  assert.deepEqual(keys, ['age_max', 'age_min', 'answers', 'avatar_id', 'avatar_look', 'birth_date', 'city', 'consent', 'display_name', 'gender', 'intent', 'interests',
     'languages', 'sensitive', 'travel_km', 'wants_genders']);
 });
 

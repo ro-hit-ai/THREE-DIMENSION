@@ -39,6 +39,12 @@ button.dating-delete { color: var(--bad); }
 .dating-who > div { min-width: 0; overflow-wrap: anywhere; }
 #dating-panel .dating-who h3 { font-size: 17px; }
 .dating-face { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: hsl(var(--hue) 45% 38%); color: #fff; font-size: 20px; font-weight: 650; }
+#dating-panel .dating-figure { position: relative; display: block; width: 100%; aspect-ratio: 8 / 5; padding: 0; border: 0; border-radius: 14px; overflow: hidden; background: hsl(var(--hue) 34% 32%); }
+.dating-figure > img, .dating-figure > canvas { display: block; width: 100%; height: 100%; object-fit: cover; }
+.dating-figure > img:not([src]) { visibility: hidden; }
+.dating-figure > span { position: absolute; right: 10px; bottom: 10px; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: rgb(0 0 0 / 0.45); font-size: 18px; }
+.dating-face { overflow: hidden; }
+.dating-face > img { width: 100%; height: 100%; object-fit: cover; }
 .dating-fit { display: flex; align-items: center; gap: 12px; font-size: 16px; }
 .dating-fit strong { white-space: nowrap; }
 .dating-meter { flex: 1; height: 8px; border-radius: 4px; background: var(--soft); overflow: hidden; }

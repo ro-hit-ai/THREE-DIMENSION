@@ -22,6 +22,7 @@ from app import db  # noqa: E402
 from app import dating_options as opt  # noqa: E402
 from app.config import get_settings  # noqa: E402
 from app.dating import _now  # noqa: E402
+from app.dating_look import clean_look  # noqa: E402
 
 KEY = "sample"  # in place of a key's hash: no key opens these profiles, and this is how they are found again
 PEOPLE = [  # name, gender, age, city, intent, interests, languages
@@ -38,6 +39,26 @@ PEOPLE = [  # name, gender, age, city, intent, interests, languages
     ("Sam", "nonbinary", 26, "Hyderabad", "friends_first", "painting anime karaoke animals", "en te"),
     ("Noor", "nonbinary", 29, "Hyderabad", "serious", "poetry theatre tea museums", "en ur hi"),
 ]
+LOOKS = {  # the avatar on the card: body, skin, hair colour and style, clothes. Noor has none, as anyone may.
+    "Ananya": ("female", "#c68f65", "#241a16", "long", {"topColor": "#e8a33d", "topPattern": "floral", "topColor2": "#ffffff", "earrings": "jhumka"}),
+    "Meera": ("female", "#b57d55", "#1d1614", "bob", {"topColor": "#2f7f79", "necklace": "pendant"}),
+    "Kavya": ("female", "#a56f49", "#1b1513", "longwavy", {"topColor": "#b8326b", "bottom": "longskirt", "bottomColor": "#5a2350", "wrist": "bangles"}),
+    "Priya": ("female", "#d2a07a", "#3a2519", "ponytail", {"topColor": "#f2f2f0", "layer": "blazer", "layerColor": "#27324a"}),
+    "Nisha": ("female", "#bd875f", "#2a1c17", "bob", {"topColor": "#6a5acd", "eyewear": "round"}),
+    "Arjun": ("male", "#a87450", "#1a1412", "short", {"topColor": "#35618e", "wrist": "watch"}),
+    "Rahul": ("male", "#c08a62", "#201713", "cropped", {"topColor": "#33363d", "layer": "hoodie", "layerColor": "#8a3b32"}),
+    "Kiran": ("male", "#94623f", "#15100e", "curly", {"topColor": "#4d7a4a", "topPattern": "check", "topColor2": "#e9e4d4"}),
+    "Vikram": ("male", "#b98259", "#1c1512", "quiff", {"topColor": "#f3f1ec", "layer": "jacket", "layerColor": "#2a2c33"}),
+    "Aditya": ("male", "#cb966c", "#241a15", "cropped", {"topColor": "#7a4fa0", "eyewear": "square"}),
+    "Sam": ("styled", "#b27b54", "#5b3a86", "bob", {}),
+}
+
+
+def look_of(name: str) -> str | None:
+    if name not in LOOKS:
+        return None
+    kind, skin, hair, style, wear = LOOKS[name]
+    return json.dumps(clean_look({"kind": kind, "skin_tone": skin, "hair_color": hair, "hair_style": style, "wear": wear}))
 
 
 def remove(storage: Path) -> int:
@@ -61,9 +82,9 @@ def add(storage: Path) -> int:
             i, (lat, lon) = uuid.uuid4().hex, opt.CITIES[city]
             con.execute("INSERT INTO users (id, created_at, updated_at, key_hash, consent_at, display_name, birth_date, avatar_id) VALUES (?,?,?,?,?,?,?,NULL)",
                         (i, now, now, KEY, now, f"{name} (sample)", date(date.today().year - age, 1, 1).isoformat()))
-            con.execute("INSERT INTO dating_profiles (user_id, gender, wants_genders, age_min, age_max, city, lat, lon, travel_km, languages, intent, interests)"
-                        " VALUES (?,?,?,?,?,?,?,?,?,?,?,?)", (i, gender, json.dumps(list(opt.GENDERS)), opt.MIN_AGE, opt.MAX_AGE, city, lat, lon, opt.MAX_TRAVEL_KM,
-                                                             json.dumps(languages.split()), intent, json.dumps(interests.split())))
+            con.execute("INSERT INTO dating_profiles (user_id, gender, wants_genders, age_min, age_max, city, lat, lon, travel_km, languages, intent, interests, avatar_look)"
+                        " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", (i, gender, json.dumps(list(opt.GENDERS)), opt.MIN_AGE, opt.MAX_AGE, city, lat, lon, opt.MAX_TRAVEL_KM,
+                                                             json.dumps(languages.split()), intent, json.dumps(interests.split()), look_of(name)))
             for q in rnd.sample(opt.QUESTIONS, 26):
                 ids = [a["id"] for a in q["answers"]]
                 answer = rnd.choice(ids)
