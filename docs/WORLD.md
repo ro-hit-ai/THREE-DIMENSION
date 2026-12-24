@@ -4,7 +4,7 @@ A garden square where people walk about as their avatars. Two who come near each
 
 ## Using it
 
-1. Press **World** in the menu. On a phone **People** opens and closes the list with your name and who is there. You stand on the square. Walk with the arrow keys or W A S D, or click or touch the ground. Drag to look round.
+1. Press **World** in the menu. On a phone **People** opens and closes the list with your name and who is there. A short guide in it says how to walk, meet someone and say hello. You stand on the square. Walk with the arrow keys or W A S D, or click or touch the ground. Drag to look round.
 2. Come near someone. Two with a profile are both asked whether they would like to **hang out**; if one has none, whether they would
    like to go **for a walk**. Walking on, or **Not now**, ends it; the same two are not asked again for a minute.
 3. If both say yes, each picks the beach, the mountains or, on a hangout, a candlelit table. Neither sees the other's pick before both have picked.

@@ -21,10 +21,14 @@
 .world-people li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 #world .world-people button { min-height: 32px; padding: 4px 10px; font-size: 13px; }
 .world-signs { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; gap: 6px; padding: 7px; border-radius: 18px; background: rgba(20, 22, 29, 0.93); border: 1px solid var(--line); }
-#world .world-signs button { width: 46px; min-height: 46px; padding: 0; font-size: 23px; background: none; border-color: transparent; }
+#world .world-signs button { display: grid; justify-items: center; gap: 1px; width: 54px; min-height: 52px; padding: 3px 0; font-size: 11px; color: var(--muted); background: none; border-color: transparent; }
+#world .world-signs span { font-size: 23px; line-height: 1.25; }
 #world .world-signs button:hover { background: var(--softer); }
-.world-hint, .world-note { position: absolute; left: 50%; transform: translateX(-50%); margin: 0; padding: 7px 14px; border-radius: 99px; background: rgba(20, 22, 29, 0.85); white-space: nowrap; }
-.world-hint { bottom: 92px; font-size: 13px; animation: world-away 1s 7s forwards; }
+.world-hint, .world-note { position: absolute; left: 50%; transform: translateX(-50%); margin: 0; padding: 7px 14px; border-radius: 99px; background: rgba(20, 22, 29, 0.85); width: max-content; max-width: calc(100% - 24px); text-align: center; text-wrap: balance; }
+.world-guide { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 13px; color: var(--muted); }
+.world-guide li { display: flex; gap: 10px; } .world-guide li > span { font-size: 18px; line-height: 1.2; } .world-guide strong { color: var(--ink); }
+.world-name { display: grid; gap: 5px; font-size: 13px; }
+.world-hint { bottom: 98px; font-size: 13px; animation: world-away 1s 12s forwards; }
 .world-note { top: 16px; } .world-note:empty { display: none; }
 @keyframes world-away { to { opacity: 0; visibility: hidden; } }
 .world-card { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); width: min(430px, calc(100% - 32px)); padding: 18px; display: grid; gap: 12px; text-align: center; animation: world-up 0.3s var(--ease); }
@@ -43,7 +47,7 @@ body.in-world #rail .nav-btn:not(#nav-world) { opacity: 0.35; pointer-events: no
   #world { inset: var(--top) 0 var(--nav-h) 0; }
   .world-side { left: 10px; right: 10px; top: 10px; width: auto; padding: 8px 12px; gap: 6px; max-height: 60%; }
   .world-side:not(.open) > :not(.world-head, .world-count, .world-groups-open) { display: none; } #world .world-more { display: block; }
-  .world-note { top: 96px; } .world-card { bottom: 82px; } .world-hint { bottom: 78px; } .world-signs, .world-trip { bottom: 10px; }
+  .world-note { top: 146px; } .world-card { bottom: 82px; } .world-hint { bottom: 86px; } .world-signs, .world-trip { bottom: 10px; }
   #rail .nav-btn span { font-size: 10px; letter-spacing: -0.03em; white-space: nowrap; } #rail .nav-btn { padding-inline: 0; min-width: 0; flex: 1 1 0; }
 }
 @media (prefers-reduced-motion: reduce) { .world-card { animation: none; } }

@@ -44,16 +44,23 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, gr
   nameIn.addEventListener('change', () => { storage.setItem('roomName', nameIn.value.trim()); if (lobby.state.on) { lobby.leave(); lobby.enter(); } });
   const openIn = el('input', { type: 'checkbox', checked: !lobby.state.open }); openIn.addEventListener('change', () => lobby.setOpen(!openIn.checked));
   const list = el('ul', { className: 'world-people' }), kept = el('ul', { className: 'world-people' }), keptBox = el('details', { hidden: true }, el('summary', { textContent: 'Blocked' }), kept);
-  const join = el('div', { className: 'world-join', hidden: true }, el('p', { textContent: 'With a profile you can also connect and hang out with people you meet here.' }), button('Make a profile', () => { leave(); document.getElementById('nav-dating')?.click(); }));
+  const join = el('div', { className: 'world-join', hidden: true }, el('p', { textContent: 'With a Friends profile you can stay in touch with people you meet here.' }), button('Make a profile', () => { leave(); document.getElementById('nav-dating')?.click(); }));
   const more = button('People', () => unfold(!side.classList.contains('open')), 'world-more'); more.setAttribute('aria-expanded', 'false');
   /** On a phone the list covers the square, so it folds: with its button, and by itself on touching the ground, after the name, and when someone is met. */
   function unfold(on) { side.classList.toggle('open', on); more.setAttribute('aria-expanded', String(on)); more.textContent = on ? '✕ Close' : 'People'; if (!on && side.contains(document.activeElement) && document.activeElement !== more) document.activeElement.blur(); }
   const groupList = createGroupList({ lobby, options: getDatingOptions, onOpen: () => unfold(false) });
-  const side = el('aside', { className: 'world-side' }, el('div', { className: 'world-head' }, el('h2', { textContent: 'Avatar world' }), more, button('Leave', leave)), count, groupList.opener, nameIn,
+  const can = (sign, title, words) => el('li', {}, el('span', { textContent: sign, ariaHidden: 'true' }), el('div', {}, el('strong', { textContent: title }), ` ${words}`));
+  const guide = el('ul', { className: 'world-guide' },
+    can('🚶', 'Walk:', matchMedia('(pointer: coarse)').matches ? 'touch the ground.' : 'click the ground, or use the arrow keys.'),
+    can('🤝', 'Meet:', 'walk up to someone. You are both asked if you want to go somewhere together.'),
+    can('👋', 'Say hello:', 'press a sign below and your avatar does it.'),
+    can('👥', 'Talk in a group:', 'press Group hangouts and join one, or start your own.'));
+  const nameRow = el('label', { className: 'world-name' }, el('span', { textContent: 'Your name, for the others here' }), nameIn);
+  const side = el('aside', { className: 'world-side' }, el('div', { className: 'world-head' }, el('h2', { textContent: 'Avatar world' }), more, button('Leave', leave)), count, groupList.opener, guide, nameRow,
     el('label', { className: 'world-check' }, openIn, el('span', { textContent: 'Don’t approach me' })), list, keptBox, join);
   side.setAttribute('aria-label', 'Avatar world');
-  const signs = el('div', { className: 'world-signs', role: 'group' }, ...Object.entries(SIGNS).map(([k, sign]) => { const b = button(sign, () => lobby.sign(k)); b.title = k[0].toUpperCase() + k.slice(1); b.setAttribute('aria-label', b.title); return b; })); signs.setAttribute('aria-label', 'Signs');
-  const hint = el('p', { className: 'world-hint', textContent: matchMedia('(pointer: coarse)').matches ? 'Touch the ground to walk there' : 'Click the ground or use the arrow keys to walk' });
+  const signs = el('div', { className: 'world-signs', role: 'group' }, ...Object.entries(SIGNS).map(([k, sign]) => { const b = button('', () => lobby.sign(k)); b.append(el('span', { textContent: sign, ariaHidden: 'true' }), k[0].toUpperCase() + k.slice(1)); return b; })); signs.setAttribute('aria-label', 'Signs');
+  const hint = el('p', { className: 'world-hint', textContent: matchMedia('(pointer: coarse)').matches ? 'Touch the ground to walk. Walk up to someone to meet them.' : 'Click the ground to walk. Walk up to someone to meet them.' });
   const card = el('div', { className: 'world-card', role: 'dialog', hidden: true });
   const trip = el('div', { className: 'world-trip', hidden: true });
   const groupRoom = createGroupRoom({ rooms, say, getAvatar, float, leave: (why) => { if (away?.group) backToSquare(why); }, blocked: (m) => lobby.blockTag(String(m.tag), m.name, m.profile), report: (name, whom, lines, block) => askReport(name, whom, lines, block) });
@@ -81,7 +88,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, gr
     sync();
     count.textContent = s.error ? s.error : !s.ready ? 'Coming in…' : people.length ? `${people.length} ${people.length === 1 ? 'other person is' : 'others are'} here` : 'Nobody else is here yet. Whoever comes in appears by the fountain.';
     count.dataset.kind = s.error ? 'error' : '';
-    note.textContent = s.note; nameIn.hidden = s.dating; join.hidden = !s.ready || s.dating || !dating || !ownServer();
+    note.textContent = s.note; nameRow.hidden = s.dating; join.hidden = !s.ready || s.dating || !dating || !ownServer();
     const key = JSON.stringify([people.map((p) => [p.id, p.name, p.open, p.muted]), lobby.blocked]);
     if (key !== listKey) {
       listKey = key;
