@@ -2,7 +2,7 @@
 
 The brush button at the side of the stage (and **Realistic look / Stylized look** in the Character panel) changes how the avatar is drawn. The choice is kept in this browser (`avatarDrawing` in localStorage).
 
-This is not the **Stylised** character in the Character panel: that is another body, built in code. The look works on every body.
+This is not the **Cartoon** character in the Character panel (called Stylised before, `styled` in the code): that is another body, built in code. The look works on every body.
 
 ## How it works
 

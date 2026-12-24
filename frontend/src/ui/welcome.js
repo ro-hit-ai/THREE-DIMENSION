@@ -1,7 +1,7 @@
 // The first visit: three steps, each opening the panel it is about. Shown once (kept in this browser), and again with "?" in the top bar.
 const KEY = 'studioWelcomed';
 const STEPS = [
-  ['spec-panel', 'Choose a character', 'Pick a man, a woman or a stylised figure. Then choose the hair and the skin.'],
+  ['spec-panel', 'Choose a character', 'Pick a man, a woman or a cartoon figure. Then choose the hair and the skin.'],
   ['dress-panel', 'Dress it up', 'Try a ready-made look, or choose clothes, extras and a backdrop yourself.'],
   ['speech-panel', 'Make it talk', 'Type a sentence and press the round button. The other tabs have an AI chat, a duet and live rooms.'],
 ];

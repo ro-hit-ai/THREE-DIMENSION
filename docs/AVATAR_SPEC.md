@@ -33,6 +33,6 @@
 ## Frontend
 - `buildStyledRig(spec)` has the same joints, joint positions and rest pose as the mannequin (tested), so gestures are unchanged.
   `rig.applySpec(spec)` updates colours, face layout, hair, body thickness and size live without rebuilding the skeleton.
-- Character panel: Mannequin / Stylised switch, colour pickers, hair style, sliders. With a photo avatar linked, edits are
+- Character panel: Mannequin / Cartoon switch, colour pickers, hair style, sliders. With a photo avatar linked, edits are
   saved (debounced PUT) and "Reset to values from the photo" re-measures.
 - Not yet: projecting the photo onto the face (next step).

@@ -137,7 +137,7 @@ async function showKind(kind) {
     console.error(e);
     if (wanted !== kind) return;
     showKind('styled');
-    editor.setStatus('The realistic body could not be loaded, so this is the stylised one.', 'error');
+    editor.setStatus('The realistic body could not be loaded, so this is the cartoon one.', 'error');
   }
 }
 
