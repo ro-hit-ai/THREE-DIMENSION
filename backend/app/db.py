@@ -95,6 +95,22 @@ CREATE TABLE IF NOT EXISTS dating_again (   -- after a date: would they meet thi
     at      TEXT NOT NULL,
     PRIMARY KEY (from_id, to_id)
 );
+CREATE TABLE IF NOT EXISTS dating_dates (   -- app/dating_learn.py: the last date as from_id's page measured it, for their own suggestions only
+    from_id TEXT NOT NULL,
+    to_id   TEXT NOT NULL,
+    seconds INTEGER NOT NULL DEFAULT 0,     -- together
+    mine    INTEGER NOT NULL DEFAULT 0,     -- of these, how long from_id talked, and the other
+    theirs  INTEGER NOT NULL DEFAULT 0,
+    outcome REAL,                           -- set when the match ends: 0 to 1, all that stays of the date
+    PRIMARY KEY (from_id, to_id)
+);
+CREATE TABLE IF NOT EXISTS dating_reports ( -- for whoever runs this computer; nobody in the app sees them
+    id      INTEGER PRIMARY KEY AUTOINCREMENT,
+    from_id TEXT NOT NULL,
+    to_id   TEXT NOT NULL,
+    reason  TEXT NOT NULL,
+    at      TEXT NOT NULL
+);
 """
 
 

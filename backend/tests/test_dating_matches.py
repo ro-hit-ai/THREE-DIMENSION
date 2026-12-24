@@ -5,13 +5,13 @@ import sqlite3
 import pytest
 
 from app import dating_options as opt
-from app.dating_matches import distance_km, fit, suits
+from app.dating_matches import A_DAY, CROWD_FREE, distance_km, fit, in_order, score, suits
 from test_dating import answers, body, years_ago
 
 
 def person(**over):
     p = {"id": "a", "age": 25, "gender": "woman", "wants_genders": ["man"], "age_min": 20, "age_max": 35, "city": "Hyderabad", "lat": 17.39, "lon": 78.49,
-         "travel_km": 30, "answers": {}}
+         "travel_km": 30, "intent": "serious", "languages": ["te"], "interests": [], "answers": {}}
     return {**p, **over}
 
 
@@ -57,15 +57,60 @@ def test_the_fit_is_the_same_both_ways_and_weighs_what_matters():
     qs = [q["id"] for q in opt.QUESTIONS[:20]]
     all_good = {q: said("x", ["x"]) for q in qs}
     a, b = person(answers=all_good), man(answers=dict(all_good))
-    assert fit(a, b) == fit(b, a) == 95, "less 1/20: only 20 questions in common"
+    assert score(a, b) == pytest.approx(0.6 * 20 / 25 + 0.1 + 0.1), "20 questions in common, no interests, the same city and wish"
+    assert fit(a, b) == fit(b, a) == 70
     little = {**all_good, qs[0]: said("y", ["x"], "a_little")}
     b["answers"] = little
-    assert fit(a, b) == fit(b, a) == 90
+    assert score(a, b) == score(b, a) == pytest.approx(0.48 * (190 / 200) ** 0.5 + 0.2)
     a["answers"] = {**all_good, qs[0]: said("x", ["x"], "very")}  # the same difference, now one that matters a lot to her
-    assert fit(a, b) == fit(b, a) < 90
+    assert score(a, b) == score(b, a) == pytest.approx(0.48 * (190 / 240) ** 0.5 + 0.2) and fit(a, b) == 65
     assert fit(person(), man()) is None
     dont_care = {q: said("x", ["x"], "not_at_all") for q in qs}
-    assert fit(person(answers=dont_care), man(answers={q: said("y", ["y"], "not_at_all") for q in qs})) == 95
+    assert fit(person(answers=dont_care), man(answers={q: said("y", ["y"], "not_at_all") for q in qs})) == 70
+
+
+def test_a_shared_language_is_needed():
+    assert suits(person(languages=["te", "en"]), man(languages=["hi", "en"]))
+    assert not suits(person(languages=["te"]), man(languages=["hi"]))
+
+
+def test_interests_distance_and_wishes_count_a_little():
+    base = score(person(), man())
+    assert base == pytest.approx(0.2), "no answers: the same city and wish"
+    assert score(person(interests=["chess", "music"]), man(interests=["music", "yoga"])) == pytest.approx(base + 0.2 / 3)
+    assert score(person(), man(intent="friends_first")) == pytest.approx(base - 0.05)
+    assert score(person(), man(intent="casual")) == pytest.approx(base - 0.1)
+    assert score(person(), man(city="Karimnagar", lat=None, lon=None)) == pytest.approx(base - 0.05), "an unknown place is neither near nor far"
+    assert score(person(), man(city="Chennai", lat=13.08, lon=80.27)) == pytest.approx(base - 0.1)
+    few, more = ({q["id"]: said("x", ["x"]) for q in opt.QUESTIONS[:n]} for n in (5, 20))
+    assert score(person(answers=few), man(answers=few)) < score(person(answers=more), man(answers=more)), "little is known from a few questions"
+
+
+def test_five_a_day_the_last_a_wildcard():
+    me, crowd = person(interests=["chess", "music", "yoga"]), [man(id=f"m{i:02}", interests=["chess", "music", "yoga", *(f"x{k}" for k in range(i))]) for i in range(12)]
+    ids = lambda r: [p["id"] for p in r[0]]  # noqa: E731
+    order, n, wild = first = in_order(me, crowd, {}, 0, "2026-12-24")
+    assert n == A_DAY and ids(first)[:4] == ["m00", "m01", "m02", "m03"] and order[4]["id"] == wild and int(wild[1:]) >= 4
+    assert sorted(ids(first)) == [p["id"] for p in crowd], "the others follow, nobody is lost"
+    assert ids(in_order(me, crowd[::-1], {}, 0, "2026-12-24")) == ids(first), "the same all day"
+    after = in_order(me, crowd[1:], {}, 1, "2026-12-24")
+    assert after[1:] == (4, wild) and ids(after)[:4] == ids(first)[1:5], "one chosen: the other four stay"
+    assert len({in_order(me, crowd, {}, 0, f"2026-12-{d:02}")[2] for d in range(1, 29)}) > 3, "another day, another wildcard"
+    assert in_order(me, crowd, {}, 7, "2026-12-24")[1:] == (0, None), "enough for today"
+    assert in_order(me, crowd[:3], {}, 0, "2026-12-24")[1:] == (3, None), "no wildcard when all fit in" and in_order(me, [], {}, 0, "x") == ([], 0, None)
+
+
+def test_the_wildcard_is_not_someone_with_the_opposite_wish_while_there_are_others():
+    crowd = [man(id=f"m{i}") for i in range(6)] + [man(id=f"c{i}", intent="casual") for i in range(20)]
+    for d in range(1, 29):
+        order, _, wild = in_order(person(), crowd, {}, 0, f"2026-12-{d:02}")
+        assert wild[0] == "m" and all(p["id"][0] == "c" for p in order[6:])
+
+
+def test_someone_with_many_likes_today_comes_later():
+    a, b = man(id="a1", interests=["chess"]), man(id="b1", interests=["chess", "yoga"])
+    first = lambda likes: in_order(person(interests=["chess"]), [a, b], likes, 0, "2026-12-24")[0][0]["id"]  # noqa: E731
+    assert first({}) == first({"a1": CROWD_FREE}) == "a1" and first({"a1": 30}) == "b1"
 
 
 # ---------- the calls ----------
@@ -118,7 +163,7 @@ def test_people_need_the_key(client, asha, ravi):
 
 def test_a_suggestion_shows_the_public_part_and_what_they_share(asha, ravi):
     [card] = asha.people()["suggestions"]
-    assert card["id"] == ravi.id and card["fit"] == 95 and card["distance_km"] == 0
+    assert card["id"] == ravi.id and card["fit"] == 75 and card["distance_km"] == 0
     assert card["shared_interests"] == ["trekking"] and card["shared_languages"] == ["te"]
     assert not {"answers", "sensitive", "birth_date", "wants_genders", "age_min", "travel_km"} & card.keys()
 
@@ -131,6 +176,28 @@ def test_best_fit_first_and_opposite_wishes_last(client, asha):
     casual = Who(client, display_name="Casual", intent="casual", **man_)
     good = Who(client, display_name="Good", **man_)
     assert asha.suggested() == [good.id, worse.id, casual.id]
+
+
+def test_todays_people_get_fewer_with_every_choice(client, asha):
+    men = [Who(client, display_name=f"Man {i}", gender="man", wants_genders=["woman"]) for i in range(7)]
+    r = asha.people()
+    assert len(r["suggestions"]) == 7 and r["today"] == 5 and r["wildcard"] == r["suggestions"][4]["id"]
+    by_id = {m.id: m for m in men}
+    asha.passes(by_id[r["suggestions"][0]["id"]])
+    now = asha.people()
+    assert now["today"] == 4 and now["wildcard"] == r["wildcard"]
+    for c in now["suggestions"][:4]:
+        asha.like(by_id[c["id"]])
+    r = asha.people()
+    assert len(r["suggestions"]) == 2 and r["today"] == 0 and r["wildcard"] is None
+
+
+def test_a_choice_of_another_day_does_not_count(asha, ravi, storage):
+    asha.passes(ravi)
+    assert asha.people()["today"] == 0
+    with sqlite3.connect(storage / "avatars.db") as con:
+        con.execute("UPDATE dating_choices SET at = '2020-01-01T10:00:00+00:00'")
+    assert asha.people()["passed"] == 1 and ravi.people()["today"] == 1
 
 
 def test_a_like_is_quiet_until_it_is_returned(asha, ravi):
