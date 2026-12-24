@@ -63,7 +63,7 @@ export function createDateView({ box, rooms, name, say, stage, body, invite, aga
       if (!sure) { sure = true; stop.textContent = `Press again to block ${who.display_name}`; return; }
       stop.disabled = true;
       leave(); // first out of the room, whatever the backend says
-      if (await block(who.id)) { finished('Blocked', `You and ${who.display_name} no longer see each other. They are not told.`); return; }
+      if (await block(who.id)) { date.blocked?.(); finished('Blocked', `You and ${who.display_name} no longer see each other. They are not told.`); return; }
       box.replaceChildren(el('h3', { textContent: 'You have left the date' }), el('p', { className: 'dating-wrong', textContent: `${who.display_name} could not be blocked. Is the backend running? Please try again.` }), safety(who), button('Back to Dating', close));
     }, 'dating-delete');
     stop.addEventListener('blur', () => { if (!stop.disabled) { sure = false; stop.textContent = 'Block'; } });
@@ -81,7 +81,7 @@ export function createDateView({ box, rooms, name, say, stage, body, invite, aga
       async send(r) {
         const why = await report(who.id, r);
         if (why) return why;
-        leave();
+        leave(); if (r.block) date.blocked?.();
         finished('Thank you for telling us', r.block ? `Your report is saved, and you and ${who.display_name} no longer see each other.` : 'Your report is saved.');
         return null;
       } });
@@ -135,15 +135,15 @@ export function createDateView({ box, rooms, name, say, stage, body, invite, aga
     if (date.set !== date.game.place) { date.set = date.game.place; stage.place(date.set); const b = parts.places.querySelector(`[data-place='${date.set}']`); parts.places.scrollLeft = b.offsetLeft - parts.places.offsetLeft - 40; }
   }
 
-  function begin(who, host) {
-    const game = createDate({ me: id, them: peer, send: (d) => rooms.date(d), onChange: draw, onAgree: () => stage.glad() });
+  function begin(who, host, { place, extra = null, done = null, blocked = null } = {}) {
+    const game = createDate({ place, me: id, them: peer, send: (d) => rooms.date(d), onChange: draw, onAgree: () => stage.glad() });
     allow?.(); allow = forbidRecording(NO_RECORDING);
-    date = { who, game, host, met: false, peer: null, code: host ? null : '', over: false, trouble: '', shown: '', set: '', reporting: false, lines: null, own: [], meter: createMeter() };
+    date = { who, game, host, met: false, peer: null, code: host ? null : '', over: false, trouble: '', shown: '', set: '', extra, done, blocked, reporting: false, lines: null, own: [], meter: createMeter() };
     const d = date;
     let last = performance.now();
     clearInterval(clock);
     clock = setInterval(() => { const t = performance.now(); d.meter.tick((t - last) / 1000, !!d.peer && peer() === d.peer, rooms.speaker); last = t; }, 250);
-    build(who); draw();
+    build(who); if (extra) parts.during.insertBefore(extra, parts.mic); draw();
     return date;
   }
   /** Out of the room, at once. */
@@ -174,7 +174,7 @@ export function createDateView({ box, rooms, name, say, stage, body, invite, aga
     box.replaceChildren(el('h3', { textContent: `Would you like to meet ${who.display_name} again?` }), ask,
       el('div', { className: 'row dating-choose' }, button('No, thank you', () => answer(false)), button('Yes', () => answer(true), 'primary')), button('Not now', close), safety(who));
   }
-  function close() { date = null; box.hidden = true; box.replaceChildren(); box.closest('#dating-panel')?.classList.remove('on-date'); onEnd(); }
+  function close() { const done = date?.done; date = null; box.hidden = true; box.replaceChildren(); box.closest('#dating-panel')?.classList.remove('on-date'); done?.(); onEnd(); }
 
   rooms.on({
     mic: () => draw(),
@@ -206,8 +206,8 @@ export function createDateView({ box, rooms, name, say, stage, body, invite, aga
       if (await invite(who.id, code)) d.code = code; else d.trouble = 'The invitation could not be sent.';
       draw();
     },
-    /** Accepts an invitation. */
-    join(who, code) { if (date) return; begin(who, false); rooms.join(code, name(), () => photo(who.id)); },
+    /** Accepts an invitation. From the avatar world (world/index.js) both come this way: place where it begins, extra something of theirs to show with it, blocked () they are blocked now, done () it is over. */
+    join(who, code, from = {}) { if (date && !date.over) return; begin(who, false, from); rooms.join(code, name(), () => photo(who.id)); },
     end,
   };
 }

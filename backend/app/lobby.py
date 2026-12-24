@@ -2,14 +2,17 @@
 
 Only the rules, no networking: every call returns the (browser id, message) pairs to send, as Hub in rooms.py does. What protects people is decided
 here and not in the pages, which anyone can change: who sees whom, who may be asked, and that nobody learns a pick before both have picked.
-Nothing is stored. Where people stand and what they pick is forgotten when they leave.
+Nothing is stored here. Where people stand and what they pick is forgotten when they leave.
 
-  browser -> server  lobby-enter {key, name, avatar, open, blocked: [tag]} | lobby-leave | lobby-move {x, z, yaw} | lobby-sign {sign}
-                     lobby-open {open} | lobby-mute {id, on} | lobby-block {id} | lobby-unblock {tag}
+Two with a Dating profile go on a date: when they go, they become a match (lobby_dating.py). If one has none it is only a walk, and neither is told why.
+
+  browser -> server  lobby-enter {key, name, avatar, open, blocked: [tag], profile: {id, key} | null} | lobby-leave | lobby-move {x, z, yaw} | lobby-sign {sign}
+                     lobby-open {open} | lobby-mute {id, on} | lobby-block {id} | lobby-unblock {tag, id}
                      lobby-answer {yes} | lobby-pick {place} | lobby-agree {yes}
-  server -> browser  lobby {you, people, places, signs} | lobby-in {person} | lobby-out {id} | lobby-at {id, x, z, yaw} | lobby-sign {id, sign}
-                     lobby-near {id} | lobby-waiting | lobby-pick {again} | lobby-differ {yours, theirs} | lobby-go {room, place, with, tag}
-                     lobby-over {why} | lobby-blocked {tag, name}
+                     lobby-report {key, id | room, reason, note, lines}: someone on the square, or whom one went for a walk with
+  server -> browser  lobby {you, people, dating, signs} | lobby-in {person} | lobby-out {id} | lobby-at {id, x, z, yaw} | lobby-sign {id, sign}
+                     lobby-near {id, date} | lobby-waiting | lobby-pick {again, places} | lobby-differ {yours, theirs} | lobby-go {room, place, with, tag, date: their profile id | null}
+                     lobby-over {why} | lobby-blocked {tag, name, id} | lobby-reported {ok}
 """
 
 from __future__ import annotations
@@ -28,6 +31,8 @@ NEAR, APART = 1.4, 2.6  # closer than NEAR asks both; further than APART ends th
 AGAIN = 60.0  # seconds before the same two are asked again
 AVATAR_MAX = 12000  # characters of how someone looks
 PLACES = ("beach", "mountains", "candle")
+WALKS = ("beach", "mountains")  # the candlelit table is for a date
+REPORTS_A_DAY, TRIP_KEPT, DAY = 10, 3600.0, 86400.0  # a walk can be reported for an hour after it began
 SIGNS = ("wave", "smile", "heart", "laugh", "dance")
 KEY = re.compile(r"^[\w-]{16,64}$")
 TAG = re.compile(r"^[0-9a-f]{32}$")
@@ -55,6 +60,8 @@ class Person:
     yaw: float
     blocked: set[str] = field(default_factory=set)  # tags
     muted: set[str] = field(default_factory=set)  # ids
+    profile: str | None = None  # their Dating profile; the others are not told
+    parted: set[str] = field(default_factory=set)  # profiles: blocked in Dating, by either
 
     def shown(self) -> dict:
         return {"id": self.id, "name": self.name, "avatar": self.avatar, "open": self.open, "x": self.x, "z": self.z, "yaw": self.yaw}
@@ -63,6 +70,7 @@ class Person:
 @dataclass
 class Meeting:
     pair: tuple[str, str]
+    date: bool = False  # both have a Dating profile
     stage: str = "ask"  # ask -> pick -> differ (-> pick) -> gone
     yes: set[str] = field(default_factory=set)
     picks: dict[str, str] = field(default_factory=dict)
@@ -79,14 +87,17 @@ Out = list[tuple[str, dict]]
 class Lobby:
     reserve: object  # () -> str: a room of their own for two (rooms.py Hub.reserve)
     now: object = time.monotonic
+    dating: object = None  # lobby_dating.LobbyDating, or None: only walks, no reports
     people: dict[str, Person] = field(default_factory=dict)
     meetings: dict[str, Meeting] = field(default_factory=dict)  # both ids -> the same meeting
     asked: dict[frozenset, float] = field(default_factory=dict)  # tags of two -> when their last meeting ended
+    trips: dict[str, tuple[float, dict]] = field(default_factory=dict)  # room of a walk -> when, and tag -> (profile or '', name): for a report
+    reports: dict[str, list[float]] = field(default_factory=dict)  # tag -> when they reported
 
     # ---- who sees whom ----
     def _apart(self, a: Person, b: Person) -> bool:
         """Blocked, whoever did it: neither sees the other, and neither is told why."""
-        return b.tag in a.blocked or a.tag in b.blocked
+        return b.tag in a.blocked or a.tag in b.blocked or bool(a.profile and b.profile and (b.profile in a.parted or a.profile in b.parted))
 
     def _seers(self, p: Person) -> list[Person]:
         return [o for o in self.people.values() if o.id != p.id and not self._apart(p, o)]
@@ -101,13 +112,19 @@ class Lobby:
             return out + [(cid, {"type": "error", "code": "lobby_full", "message": f"The avatar world is full: {PEOPLE} people are in it. Try again in a moment."})]
         name = msg.get("name")
         name = " ".join(UNSEEN.sub("", name).split())[:24] if isinstance(name, str) else ""
+        who = self.dating.who(msg.get("profile")) if self.dating else None
+        parted = self.dating.apart(who[0]) if who else set()
+        if parted is None:  # whom they blocked is not known now: better nobody than someone they blocked
+            return out + [(cid, {"type": "error", "code": "busy", "message": "The avatar world is busy. Try again in a moment."})]
         n = int(re.sub(r"\D", "", cid) or 0)  # everyone comes in at another spot of the edge, looking at the middle
         a = n * 2.399963
         me = Person(cid, tag_of(key), name or f"Guest {n}", avatar, msg.get("open") is not False, round(6 * math.sin(a), 2), round(6 * math.cos(a), 2), round(math.remainder(a + math.pi, math.tau), 3),
-                    {t for t in tags[:500] if isinstance(t, str) and TAG.match(t)} if isinstance(tags, list) else set())
+                    {t for t in tags[:500] if isinstance(t, str) and TAG.match(t)} if isinstance(tags, list) else set(), profile=who[0] if who else None, parted=parted)
+        if who:
+            me.name = who[1]  # as in Dating
         self.people[cid] = me
         seers = self._seers(me)
-        return out + [(cid, {"type": "lobby", "you": me.shown(), "people": [p.shown() for p in seers], "places": list(PLACES), "signs": list(SIGNS)})] + [
+        return out + [(cid, {"type": "lobby", "you": me.shown(), "people": [p.shown() for p in seers], "dating": bool(who), "signs": list(SIGNS)})] + [
             (p.id, {"type": "lobby-in", "person": me.shown()}) for p in seers]
 
     def leave(self, cid: str) -> Out:
@@ -150,8 +167,9 @@ class Lobby:
         if not free:
             return []
         o = min(free, key=lambda f: f[0])[1]
-        self.meetings[me.id] = self.meetings[o.id] = Meeting((me.id, o.id))
-        return [(me.id, {"type": "lobby-near", "id": o.id}), (o.id, {"type": "lobby-near", "id": me.id})]
+        date = bool(me.profile and o.profile and me.profile != o.profile)
+        self.meetings[me.id] = self.meetings[o.id] = Meeting((me.id, o.id), date)
+        return [(me.id, {"type": "lobby-near", "id": o.id, "date": date}), (o.id, {"type": "lobby-near", "id": me.id, "date": date})]
 
     # ---- two people meeting ----
     def _end(self, cid: str, why: str) -> Out:
@@ -177,11 +195,14 @@ class Lobby:
         if len(m.yes) < 2:
             return [(me.id, {"type": "lobby-waiting"})]
         m.stage = "pick"
-        return [(p, {"type": "lobby-pick", "again": False}) for p in m.pair]
+        return self._ask_place(m, False)
+
+    def _ask_place(self, m: Meeting, again: bool) -> Out:
+        return [(p, {"type": "lobby-pick", "again": again, "places": list(PLACES if m.date else WALKS)}) for p in m.pair]
 
     def pick(self, me: Person, msg: dict) -> Out:
         m, place = self.meetings.get(me.id), msg.get("place")
-        if not m or m.stage != "pick" or place not in PLACES or me.id in m.picks:
+        if not m or m.stage != "pick" or place not in (PLACES if m.date else WALKS) or me.id in m.picks:
             return []
         m.picks[me.id] = place
         if len(m.picks) < 2:
@@ -203,11 +224,17 @@ class Lobby:
         if len(m.kept) < 2:
             return [(me.id, {"type": "lobby-waiting"})]
         m.stage, m.picks = "pick", {}
-        return [(p, {"type": "lobby-pick", "again": True}) for p in m.pair]
+        return self._ask_place(m, True)
 
     def _go(self, m: Meeting, place: str) -> Out:
-        room = self.reserve()
-        out: Out = [(p, {"type": "lobby-go", "room": room, "place": place, "with": self.people[m.other(p)].name, "tag": self.people[m.other(p)].tag}) for p in m.pair]
+        a, b = (self.people[p] for p in m.pair)
+        if m.date and not self.dating.match(a.profile, b.profile):  # blocked in Dating meanwhile, or a profile is gone
+            return self._end(a.id, "left")
+        room, t = self.reserve(), self.now()
+        self.trips = {r: trip for r, trip in self.trips.items() if t - trip[0] < TRIP_KEPT}
+        if not m.date:  # a date has its own report, in Dating
+            self.trips[room] = (t, {p.tag: (p.profile or "", p.name) for p in (a, b)})
+        out: Out = [(p.id, {"type": "lobby-go", "room": room, "place": place, "with": o.name, "tag": o.tag, "date": o.profile if m.date else None}) for p, o in ((a, b), (b, a))]
         self._end(m.pair[0], "gone")
         for p in m.pair:
             out += [(to, msg) for to, msg in self.leave(p) if to not in m.pair]
@@ -228,13 +255,20 @@ class Lobby:
         m = self.meetings.get(me.id)
         out = self._end(me.id, "left") if m and m.other(me.id) == o.id else []
         me.blocked.add(o.tag)
-        return out + [(me.id, {"type": "lobby-out", "id": o.id}), (o.id, {"type": "lobby-out", "id": me.id}), (me.id, {"type": "lobby-blocked", "tag": o.tag, "name": o.name})]
+        both = bool(self.dating and me.profile and o.profile and me.profile != o.profile) and self.dating.block(me.profile, o.profile)
+        if both:
+            me.parted.add(o.profile)
+        return out + [(me.id, {"type": "lobby-out", "id": o.id}), (o.id, {"type": "lobby-out", "id": me.id}), (me.id, {"type": "lobby-blocked", "tag": o.tag, "name": o.name, "id": o.profile if both else None})]
 
     def unblock(self, me: Person, msg: dict) -> Out:
         tag = msg.get("tag")
         if not isinstance(tag, str) or tag not in me.blocked:
             return []
         me.blocked.discard(tag)
+        if self.dating and me.profile and isinstance(msg.get("id"), str):  # blocked in Dating as well, from here
+            self.dating.unblock(me.profile, msg["id"])
+            now = self.dating.apart(me.profile)
+            me.parted = me.parted if now is None else now
         out: Out = []
         for o in self._seers(me):
             if o.tag == tag:
@@ -250,8 +284,31 @@ class Lobby:
         s = msg.get("sign")
         return [(p.id, {"type": "lobby-sign", "id": me.id, "sign": s}) for p in self._seers(me) if me.id not in p.muted] if s in SIGNS else []
 
+    def report(self, cid: str, msg: dict) -> Out:
+        """Who reports is known by their key, so it works from the square and after a walk. The other one is not told."""
+        no, key, t = [(cid, {"type": "lobby-reported", "ok": False})], msg.get("key"), self.now()
+        if not self.dating or not isinstance(key, str) or not KEY.match(key):
+            return no
+        tag, room, i = tag_of(key), msg.get("room"), msg.get("id")
+        me = them = None
+        if isinstance(room, str) and room in self.trips and t - self.trips[room][0] < TRIP_KEPT:
+            two = self.trips[room][1]
+            me, them = two.get(tag), next((v for k, v in two.items() if k != tag), None)
+        elif isinstance(i, str) and i in self.people:
+            o, mine = self.people[i], next((p for p in self.people.values() if p.tag == tag), None)
+            if mine and o.tag != tag and not self._apart(mine, o):
+                me, them = (mine.profile or "", mine.name), (o.profile or "", o.name)
+        self.reports = {k: v for k, v in self.reports.items() if t - v[-1] < DAY}
+        mine_ = [at for at in self.reports.get(tag, []) if t - at < DAY]
+        if not me or not them or len(mine_) >= REPORTS_A_DAY or not self.dating.report(me, them, msg):
+            return no
+        self.reports[tag] = [*mine_, t]
+        return [(cid, {"type": "lobby-reported", "ok": True})]
+
     def handle(self, cid: str, msg: dict) -> Out:
         kind = msg.get("type")
+        if kind == "lobby-report":
+            return self.report(cid, msg)
         if kind == "lobby-enter":
             return self.enter(cid, msg)
         if kind == "lobby-leave":

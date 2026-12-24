@@ -14,6 +14,7 @@ from .dating_reports import router as dating_reports_router
 from .dating_video import router as dating_video_router
 from .config import API_SCHEMA, get_settings
 from .heads import router as heads_router
+from .lobby_dating import LobbyDating
 from .rooms import start_room_server
 from .speech import router as speech_router
 from .talking_api import router as talking_router
@@ -27,7 +28,7 @@ async def lifespan(_: FastAPI):
     rooms = None
     if settings.rooms_port:
         try:
-            rooms = await start_room_server(settings.rooms_host, settings.rooms_port, settings.rooms_capacity)
+            rooms = await start_room_server(settings.rooms_host, settings.rooms_port, settings.rooms_capacity, LobbyDating(settings.storage_dir))
         except OSError as e:  # the port is taken (another backend running?): the rest of the app still works
             logging.getLogger("avatar.rooms").warning("Live rooms are off: port %s could not be opened (%s)", settings.rooms_port, e)
     yield

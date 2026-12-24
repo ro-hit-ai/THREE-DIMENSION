@@ -8,6 +8,7 @@ export const SIGNS = { wave: '👋', smile: '😊', heart: '❤️', laugh: '�
 export const WHERE = { beach: ['🏖️', 'the beach'], mountains: ['🏔️', 'the mountains'], candle: ['🕯️', 'a candlelit table'] };
 const KEEP = { key: 'worldKey', blocked: 'worldBlocked', open: 'worldOpen' };
 
+const PROFILE = /^[0-9a-f]{32}$/;
 const num = (v, most) => (Number.isFinite(v) ? Math.max(-most, Math.min(most, v)) : 0);
 export const turnTo = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 /** Where one can stand: not in the fountain, not outside. */
@@ -26,27 +27,26 @@ function keptJson(storage, key) { try { return JSON.parse(storage.getItem(key));
 
 /**
  * @param connect (on) -> { send(msg), close(), open }: rooms/signal.js
- * @param describe () -> { name, avatar }; onGo ({ room, place, with }); onSign (id, sign)
+ * @param describe () -> { name, avatar, profile: { id, key } of Dating, or null }; onGo ({ room, place, with, tag, date: their profile's id, or null for a walk }); onSign (id, sign)
  */
 export function createLobby({ connect, describe, storage, onChange = () => {}, onGo = () => {}, onSign = () => {}, random = () => crypto.randomUUID() }) {
   let link = null, sendIn = 0, sent = '';
   const people = new Map();
-  const s = { on: false, ready: false, error: '', me: null, open: storage.getItem(KEEP.open) !== 'false', ask: null, note: '' }; // ask: { step: near | wait | pick | differ, id, ... }
+  const s = { on: false, ready: false, error: '', me: null, open: storage.getItem(KEEP.open) !== 'false', ask: null, note: '', dating: false }; // ask: { step: near | wait | pick | differ, id, ... }
   let target = null, blocked = (keptJson(storage, KEEP.blocked) ?? []);
-  blocked = (Array.isArray(blocked) ? blocked : []).filter((b) => b && /^[0-9a-f]{32}$/.test(b.tag)).map((b) => ({ tag: b.tag, name: cleanName(b.name) || 'Guest' }));
+  blocked = (Array.isArray(blocked) ? blocked : []).filter((b) => b && /^[0-9a-f]{32}$/.test(b.tag)).map((b) => ({ tag: b.tag, name: cleanName(b.name) || 'Guest', ...(PROFILE.test(b.id) && { id: b.id }) }));
   const keepBlocked = () => storage.setItem(KEEP.blocked, JSON.stringify(blocked.slice(-500)));
   const post = (type, more = {}) => link?.send({ type: `lobby-${type}`, ...more });
 
+  function ourKey() { let key = storage.getItem(KEEP.key); if (!/^[\w-]{16,64}$/.test(key ?? '')) { key = random(); storage.setItem(KEEP.key, key); } return key; }
   function enter() {
-    let key = storage.getItem(KEEP.key);
-    if (!/^[\w-]{16,64}$/.test(key ?? '')) { key = random(); storage.setItem(KEEP.key, key); }
     const d = describe();
-    post('enter', { key, name: cleanName(d.name), avatar: d.avatar, open: s.open, blocked: blocked.map((b) => b.tag) });
+    post('enter', { key: ourKey(), profile: d.profile ?? null, name: cleanName(d.name), avatar: d.avatar, open: s.open, blocked: blocked.map((b) => b.tag) });
   }
   function take(m) {
     switch (m.type) {
       case 'lobby': {
-        s.ready = true; s.error = ''; s.ask = null; people.clear();
+        s.ready = true; s.error = ''; s.dating = m.dating === true; s.ask = null; people.clear();
         const me = person(m.you); if (me) { s.me = { id: me.id, x: me.x, z: me.z, yaw: me.yaw, speed: 0 }; }
         for (const p of Array.isArray(m.people) ? m.people : []) { const q = person(p); if (q) people.set(q.id, q); }
         break;
@@ -55,13 +55,13 @@ export function createLobby({ connect, describe, storage, onChange = () => {}, o
       case 'lobby-out': people.delete(m.id); break;
       case 'lobby-at': { const p = people.get(m.id); if (p) p.to = { x: num(m.x, 20), z: num(m.z, 20), yaw: num(m.yaw, 7) }; return; }
       case 'lobby-sign': if (people.has(m.id) && SIGNS[m.sign]) onSign(m.id, m.sign); return;
-      case 'lobby-near': if (people.has(m.id)) { s.ask = { step: 'near', id: m.id, name: people.get(m.id).name }; s.note = ''; target = null; } break;
+      case 'lobby-near': if (people.has(m.id)) { s.ask = { step: 'near', id: m.id, name: people.get(m.id).name, date: m.date === true }; s.note = ''; target = null; } break;
       case 'lobby-waiting': if (s.ask) s.ask = { ...s.ask, wait: true }; break;
-      case 'lobby-pick': if (s.ask) s.ask = { id: s.ask.id, name: s.ask.name, step: 'pick', again: m.again === true }; break;
-      case 'lobby-differ': if (s.ask && WHERE[m.yours] && WHERE[m.theirs]) s.ask = { id: s.ask.id, name: s.ask.name, step: 'differ', yours: m.yours, theirs: m.theirs }; break;
+      case 'lobby-pick': if (s.ask) s.ask = { id: s.ask.id, name: s.ask.name, date: s.ask.date, step: 'pick', again: m.again === true, places: Object.keys(WHERE).filter((k) => !Array.isArray(m.places) || m.places.includes(k)) }; break;
+      case 'lobby-differ': if (s.ask && WHERE[m.yours] && WHERE[m.theirs]) s.ask = { id: s.ask.id, name: s.ask.name, date: s.ask.date, step: 'differ', yours: m.yours, theirs: m.theirs }; break;
       case 'lobby-over': s.note = !s.ask ? '' : m.why === 'apart' ? 'You walked on.' : 'Not this time. There are others to meet.'; s.ask = null; break;
-      case 'lobby-go': if (WHERE[m.place] && typeof m.room === 'string') { const go = { room: m.room, place: m.place, with: cleanName(m.with) || 'Guest', tag: String(m.tag ?? '') }; api.leave(); onGo(go); return; } break;
-      case 'lobby-blocked': api.blockTag(String(m.tag), m.name); return;
+      case 'lobby-go': if (WHERE[m.place] && typeof m.room === 'string') { const go = { room: m.room, place: m.place, with: cleanName(m.with) || 'Guest', tag: String(m.tag ?? ''), date: PROFILE.test(m.date) ? m.date : null }; api.leave(); onGo(go); return; } break;
+      case 'lobby-blocked': api.blockTag(String(m.tag), m.name, m.id); return;
       case 'error': s.error = typeof m.message === 'string' ? m.message.slice(0, 200) : 'Something went wrong.'; break;
       default: return;
     }
@@ -124,8 +124,16 @@ export function createLobby({ connect, describe, storage, onChange = () => {}, o
     mute(id, on) { const p = people.get(id); if (p) { p.muted = !!on; post('mute', { id, on: !!on }); onChange(); } },
     block(id) { post('block', { id }); },
     /** Someone we were away with, by the tag the server gave us of them. */
-    blockTag(tag, name) { if (!/^[0-9a-f]{32}$/.test(tag)) return; blocked = [...blocked.filter((b) => b.tag !== tag), { tag, name: cleanName(name) || 'Guest' }]; keepBlocked(); onChange(); },
-    unblock(tag) { blocked = blocked.filter((b) => b.tag !== tag); keepBlocked(); post('unblock', { tag }); onChange(); },
+    blockTag(tag, name, id = null) { if (!/^[0-9a-f]{32}$/.test(tag)) return; blocked = [...blocked.filter((b) => b.tag !== tag), { tag, name: cleanName(name) || 'Guest', ...(PROFILE.test(id) && { id }) }]; keepBlocked(); onChange(); },
+    unblock(tag) { const id = blocked.find((b) => b.tag === tag)?.id; blocked = blocked.filter((b) => b.tag !== tag); keepBlocked(); post('unblock', { tag, ...(id && { id }) }); onChange(); },
+    /** Reports someone on the square ({ id }) or whom we went for a walk with ({ room }). A line of its own, for it also works when we have left. Resolves to whether it is saved. */
+    report(whom, { reason, note, lines }) {
+      return new Promise((done) => {
+        let l = null; const end = (ok) => { clearTimeout(late); l?.close(); l = null; done(ok); }, late = setTimeout(() => end(false), 8000);
+        l = connect({ message(m) { if (m.type === 'lobby-reported') end(m.ok === true); }, state() {} });
+        l.send({ type: 'lobby-report', key: ourKey(), ...whom, reason, note, lines });
+      });
+    },
   };
   return api;
 }

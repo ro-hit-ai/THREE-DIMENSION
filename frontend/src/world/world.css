@@ -49,13 +49,18 @@ body.in-world #rail .nav-btn:not(#nav-world) { opacity: 0.35; pointer-events: no
 @media (prefers-reduced-motion: reduce) { .world-card { animation: none; } }
 body.in-world #stage-record { display: none; } /* nobody is filmed by someone they just met */
 .world-stickers { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
-#world .world-stickers button { padding: 0; min-height: 42px; font-size: 22px; background: none; border-color: transparent; }
-#world .world-stickers button:hover { background: var(--softer); }
-#world .world-trip .world-row > button { padding-inline: 8px; }
-#world button.recording { background: var(--rec); border-color: transparent; color: #fff; }
-.world-trip .world-row { align-items: center; } .world-trip .world-row p { flex: 2; }
-#world .world-trip .world-counting { font-size: 40px; font-weight: 700; line-height: 1; color: var(--ink); }
+.world-rig .world-stickers button { padding: 0; min-height: 42px; font-size: 22px; background: none; border-color: transparent; }
+.world-rig .world-stickers button:hover { background: var(--softer); }
+.world-rig .world-row > button, #world .world-trip .world-row > button { padding-inline: 8px; }
+.world-rig button.recording { background: var(--rec); border-color: transparent; color: #fff; }
+.world-rig .world-row { align-items: center; } .world-rig .world-row p { flex: 2; margin: 0; }
+#world .world-rig .world-counting, .world-rig .world-counting { font-size: 40px; font-weight: 700; line-height: 1; color: var(--ink); }
 .world-trouble:empty { display: none; }
 .world-photo { position: absolute; right: 16px; top: 16px; width: min(250px, 60%); padding: 10px; display: grid; gap: 8px; background: #fff; border-radius: 10px; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.45); transform: rotate(1.5deg); }
 .world-photo img { width: 100%; display: block; border-radius: 4px; }
 .world-save { flex: 1; min-height: 40px; display: grid; place-items: center; border-radius: 12px; background: var(--accent); color: #fff; font-weight: 600; text-decoration: none; }
+.world-rig { display: grid; gap: 10px; } .world-rig > [hidden], .world-side > [hidden] { display: none; }
+#world .world-safety button { min-height: 32px; padding: 4px 10px; font-size: 13px; }
+.world-join { display: grid; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); } .world-join p { margin: 0; font-size: 13px; color: var(--muted); }
+.world-report { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(430px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow: auto; padding: 18px; display: grid; gap: 12px; background: rgba(20, 22, 29, 0.98); border: 1px solid var(--line); border-radius: 18px; z-index: 2; }
+.world-report h3 { margin: 0; } .world-report p { margin: 0; color: var(--muted); }
