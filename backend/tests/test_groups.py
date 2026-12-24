@@ -64,7 +64,7 @@ def test_one_is_started_listed_on_the_square_and_joined(w):
 def test_only_what_is_allowed_is_started(w):
     w.enter("p1")
     ok = {"interest": "music", "place": "beach", "size": 5}
-    for wrong in ({"size": 2}, {"size": 11}, {"size": 5.0}, {"size": True}, {"interest": "x"}, {"interest": ["music"]}, {"place": "candle"}):
+    for wrong in ({"size": 2}, {"size": 11}, {"size": 5.0}, {"size": True}, {"interest": "x"}, {"interest": ["music"]}, {"place": "candle"}, {"place": "disco"}):
         assert w.say("p1", "start", **{**ok, **wrong}) == []
     assert w.hub.groups.all == {}
 

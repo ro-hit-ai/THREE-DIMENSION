@@ -42,7 +42,7 @@ body.in-world #rail .nav-btn:not(#nav-world) { opacity: 0.35; pointer-events: no
 @media (max-width: 560px), (max-width: 760px) and (orientation: portrait) {
   #world { inset: var(--top) 0 var(--nav-h) 0; }
   .world-side { left: 10px; right: 10px; top: 10px; width: auto; padding: 8px 12px; gap: 6px; max-height: 60%; }
-  .world-side:not(.open) > :not(.world-head, .world-count) { display: none; } #world .world-more { display: block; }
+  .world-side:not(.open) > :not(.world-head, .world-count, .world-groups-open) { display: none; } #world .world-more { display: block; }
   .world-note { top: 96px; } .world-card { bottom: 82px; } .world-hint { bottom: 78px; } .world-signs, .world-trip { bottom: 10px; }
   #rail .nav-btn span { font-size: 10px; letter-spacing: -0.03em; white-space: nowrap; } #rail .nav-btn { padding-inline: 0; min-width: 0; flex: 1 1 0; }
 }
@@ -64,3 +64,23 @@ body.in-world #stage-record { display: none; } /* nobody is filmed by someone th
 .world-join { display: grid; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); } .world-join p { margin: 0; font-size: 13px; color: var(--muted); }
 .world-report { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(430px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow: auto; padding: 18px; display: grid; gap: 12px; background: rgba(20, 22, 29, 0.98); border: 1px solid var(--line); border-radius: 18px; z-index: 2; }
 .world-report h3 { margin: 0; } .world-report p { margin: 0; color: var(--muted); }
+/* group hangouts (world/groups.js) */
+.world-hangouts { width: min(460px, calc(100% - 24px)); } .world-hangouts > [hidden], .world-group > [hidden] { display: none; }
+.world-groups li { padding: 10px 12px; border: 1px solid var(--line); border-radius: 14px; } .world-groups li span { display: grid; gap: 2px; } .world-groups small, .world-log small, .world-person small { color: var(--muted); font-size: 12px; }
+#world button:disabled { opacity: 0.45; cursor: default; }
+.world-start { display: grid; gap: 10px; padding-top: 12px; border-top: 1px solid var(--line); } .world-start h4 { margin: 0; font-size: 15px; }
+.world-pick { display: grid; grid-template-columns: 90px 1fr; align-items: center; }
+#world select { min-height: 40px; min-width: 0; padding: 8px 12px; border: 1px solid var(--edge); border-radius: 12px; background: var(--soft); color: var(--ink); font: inherit; }
+.world-group { position: absolute; right: 16px; top: 16px; bottom: 16px; width: 330px; padding: 14px; display: flex; flex-direction: column; gap: 10px; background: rgba(20, 22, 29, 0.93); border: 1px solid var(--line); border-radius: 18px; }
+.world-group h2 { margin: 0; font-size: 17px; overflow-wrap: anywhere; } .world-group .world-trouble { margin: 0; color: var(--ink); }
+.world-who { flex: 0 1 auto; max-height: 45%; overflow: auto; } .world-who summary { cursor: pointer; min-height: 28px; color: var(--muted); } .world-who li { flex-wrap: wrap; padding: 2px 4px; border-radius: 12px; border: 1px solid transparent; }
+.world-who li.talks { border-color: var(--good, #5fd08a); } .world-who li.open { background: var(--soft); }
+#world .world-person { flex: 1 1 100%; display: flex; align-items: center; gap: 8px; min-height: 36px; font-size: 14px; text-align: left; background: none; border-color: transparent; } #world .world-who .world-row { flex: 1 1 100%; flex-wrap: wrap; padding-bottom: 6px; } #world .world-who .world-row > button { flex: 1 1 40%; }
+.world-log { flex: 1 1 90px; min-height: 60px; overflow: auto; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.world-log li { max-width: 88%; align-self: flex-start; display: grid; gap: 1px; padding: 6px 11px; border-radius: 14px; background: var(--soft); overflow-wrap: anywhere; } .world-log li:first-child { margin-top: auto; }
+.world-log li.me { align-self: flex-end; background: var(--accent); color: #fff; } .world-log li.note { align-self: center; background: none; color: var(--muted); font-size: 13px; padding-block: 0; }
+@media (max-width: 560px), (max-width: 760px) and (orientation: portrait) {
+  .world-side:not(.open) > .world-groups-open { display: block; }
+  .world-group { left: 10px; right: 10px; top: auto; bottom: 10px; width: auto; max-height: 56%; padding: 10px 12px; gap: 8px; } .world-log { max-height: 130px; flex-basis: 90px; }
+}
+#world .world-group .world-row > button { white-space: nowrap; padding-inline: 8px; font-size: 14px; }

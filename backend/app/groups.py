@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 from .dating_options import INTERESTS
 
 SMALLEST, LARGEST = 3, 10
-PLACES = ("beach", "mountains", "rooftop", "disco", "festival")
+PLACES = ("beach", "mountains", "rooftop")  # not the disco and the festival: the camera stands far back for a group, and things there would be in the way
 GROUPS = 20  # at once
 SEAT_KEPT = 60.0  # seconds a place is kept for someone on the way, or whose connection dropped
 SEEN_KEPT = 3600.0  # how long after it ended someone in it can still be reported

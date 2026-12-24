@@ -1,0 +1,148 @@
+// Group hangouts of the avatar world (docs/WORLD.md): the list on the square with the form to start one, and the panel while one is in it. The rules are
+// the server's (backend/app/groups.py): it says who runs the hangout and who is muted, and the pages do as it says.
+import { GROUP_PLACES, GROUP_SIZES } from './lobby.js';
+import { STICKERS, createTogether } from './together.js';
+import { playable, recordNote } from './voiceNote.js';
+
+function el(tag, props = {}, ...kids) { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(Boolean)); return e; }
+const button = (text, act, className = '') => { const b = el('button', { type: 'button', textContent: text, className }); b.addEventListener('click', act); return b; };
+const upper = (t) => t[0].toUpperCase() + t.slice(1);
+export const OUT = { removed: 'You were removed from the hangout.', block: 'You blocked the person who runs the hangout, so you left it.', over: 'That hangout is over.' };
+
+/** On the square. options () -> /api/dating/options, for the interests. */
+export function createGroupList({ lobby, options, onOpen }) {
+  let interests = null, drawn = '';
+  const list = el('ul', { className: 'world-people world-groups' }), none = el('p', { textContent: 'No group hangouts yet. Start the first one!' }), refused = el('p', { className: 'world-trouble' }); refused.setAttribute('role', 'status');
+  const pick = (label, items) => { const s = el('select', {}, ...items.map(([v, t]) => el('option', { value: v, textContent: t }))); return [s, el('label', { className: 'world-pick' }, el('span', { textContent: label }), s)]; };
+  const [about, aboutRow] = pick('About', []), [where, whereRow] = pick('Where', Object.entries(GROUP_PLACES).map(([k, [sign, name]]) => [k, `${sign} ${upper(name)}`])), [size, sizeRow] = pick('How many', GROUP_SIZES.map((n) => [n, `Up to ${n} people`]));
+  size.value = '6';
+  const start = button('Start it', () => lobby.startGroup(about.value, where.value, Number(size.value)), 'primary');
+  const form = el('div', { className: 'world-start' }, el('h4', { textContent: 'Start one' }), aboutRow, whereRow, sizeRow, start);
+  const box = el('div', { className: 'world-report world-hangouts', role: 'dialog', hidden: true }, el('div', { className: 'world-head' }, el('h3', { textContent: 'Group hangouts', tabIndex: -1 }), button('✕ Close', () => close())), list, none, refused, form);
+  box.setAttribute('aria-label', 'Group hangouts');
+  const opener = button('', async () => {
+    if (!box.hidden) { close(); return; }
+    onOpen(); box.hidden = false; drawn = ''; draw(); box.querySelector('h3').focus({ preventScroll: true });
+    if (interests) return;
+    const o = await options().catch(() => null);
+    if (!o?.ok) { refused.textContent = 'Starting one needs the backend. Is it running?'; return; }
+    interests = o.body.interests; about.replaceChildren(...interests.map((i) => el('option', { value: i.id, textContent: i.label }))); draw();
+  }, 'world-groups-open');
+  function close() { box.hidden = true; }
+  function draw() {
+    const s = lobby.state, n = s.groups.length;
+    opener.hidden = !s.ready; opener.textContent = n ? `👥 Group hangouts (${n})` : '👥 Group hangouts';
+    if (box.hidden) return;
+    start.disabled = !interests || !s.ready; if (interests) refused.textContent = s.refused;
+    const key = JSON.stringify(s.groups);
+    if (key === drawn) return;
+    drawn = key; none.hidden = n > 0;
+    list.replaceChildren(...s.groups.map((g) => {
+      const [sign, name] = GROUP_PLACES[g.place], full = g.names.length >= g.size, b = button(full ? 'Full' : 'Join', () => lobby.joinGroup(g.room), 'primary'); b.disabled = full; b.setAttribute('aria-label', full ? `${g.label} is full` : `Join ${g.label}`);
+      return el('li', {}, el('span', {}, el('strong', { textContent: g.label }), el('small', { textContent: `${sign} ${upper(name)} · ${g.names.length} of ${g.size}` }), el('small', { textContent: g.names.join(', ') })), b);
+    }));
+  }
+  return { box, opener, draw, close };
+}
+
+/**
+ * In a group hangout. float (avatar, emoji); leave (why) -> back to the square; blocked (msg) keeps whom we blocked;
+ * report (name, whom, lines, block) opens the form
+ */
+export function createGroupRoom({ rooms, say, getAvatar, float, leave, blocked, report }) {
+  let on = null, own = [], open = null, note = null, starting = false, sure = null, playing = null, was = '';
+  const others = new Map(); // id -> what comes from them: stickers and voice messages
+  const now = () => performance.now() / 1000;
+  const add = (l) => { own.push({ at: now(), ...l }); if (own.length > 100) own.shift()?.sound?.free(); draw(); };
+  const title = el('h2'), many = el('p', { className: 'world-count' }), people = el('ul', { className: 'world-people' }), log = el('ul', { className: 'world-log' }), muted = el('p', { className: 'world-trouble' }), trouble = el('p', { className: 'world-trouble' });
+  log.setAttribute('aria-live', 'polite'); log.setAttribute('aria-label', 'What was said'); log.tabIndex = 0; muted.setAttribute('role', 'status'); trouble.setAttribute('role', 'status');
+  const who = el('details', { className: 'world-who' }, el('summary', { textContent: 'People' }), people);
+  const mine = createTogether({ send: (d) => rooms.date(d), onChange: () => draw(), onSticker(_, s) { float(getAvatar(), s); add({ who: 'me', id: 'me', text: s }); } });
+  const stickers = el('div', { className: 'world-stickers', hidden: true, role: 'group' }, ...STICKERS.map((s) => button(s, () => mine.sticker(s)))); stickers.setAttribute('aria-label', 'Stickers');
+  const stickerBtn = button('😊 Stickers', () => { stickers.hidden = !stickers.hidden; stickerBtn.setAttribute('aria-expanded', String(!stickers.hidden)); }); stickerBtn.setAttribute('aria-expanded', 'false');
+  const voiceBtn = button('', async () => {
+    if (note) { note.stop(); return; }
+    if (starting) return;
+    starting = true; trouble.textContent = '';
+    try {
+      const here = on, n = await recordNote({ deviceId: localStorage.getItem('roomMicrophone') ?? '', onStop(v) { if (note === n) note = null; if (v && on && on === here && mine.voice(v)) add({ who: 'me', id: 'me', text: `🎙 Voice message, ${Math.max(1, Math.round(v.seconds))} s` }); draw(); } });
+      if (on !== here || !on) n.stop(false); else note = n;
+    } catch { trouble.textContent = 'The microphone could not be used.'; }
+    starting = false; draw();
+  }); voiceBtn.title = 'Send a voice message';
+  const mic = button('', () => rooms.mic());
+  const words = el('input', { type: 'text', maxLength: 300, placeholder: 'Write to everyone', autocomplete: 'off' }); words.setAttribute('aria-label', 'Your message');
+  const take = () => { const t = words.value.trim(); words.value = ''; return t; };
+  const aloud = button('Say it', () => { const t = take(); if (t) { say(t); add({ who: 'me', id: 'me', text: t }); } }); aloud.title = 'Your avatar says it out loud';
+  const form = el('form', { className: 'world-row' }, words, el('button', { type: 'submit', className: 'primary', textContent: 'Send' }), aloud); form.addEventListener('submit', (e) => { e.preventDefault(); const t = take(); if (t) rooms.chat(t); });
+  const tools = el('div', { className: 'world-row' }, stickerBtn, voiceBtn, mic);
+  const box = el('aside', { className: 'world-group world-rig', hidden: true }, el('div', { className: 'world-head' }, title, button('Leave', () => leave())), many, who, log, muted, trouble, stickers, tools, form);
+  box.setAttribute('aria-label', 'Group hangout');
+
+  function from(id) {
+    if (!others.has(id)) others.set(id, createTogether({
+      send() {},
+      onSticker(_, s) { const a = rooms.debug.remote.avatarOf(id); if (a) float(a, s); add({ who: 'them', id, name: name(id), text: s }); },
+      onVoice(v) { const sound = playable(v); sound.seconds = v.seconds; sound.audio.onended = draw; add({ who: 'them', id, name: name(id), text: '', sound }); },
+    }));
+    return others.get(id);
+  }
+  const name = (id) => rooms.view?.peers.find((p) => p.id === id)?.label ?? 'Guest';
+  function toggle(sound) { if (playing && playing !== sound) { playing.audio.pause(); playing.audio.currentTime = 0; } if (sound.audio.paused) { playing = sound; sound.audio.play().catch(() => {}); } else { sound.audio.pause(); sound.audio.currentTime = 0; } was = ''; draw(); }
+  /** What was said, written, sent and who came and went, in order. */
+  const lines = () => [...(rooms.view?.log ?? []).filter((l) => l.at >= on.since).map((l) => ({ who: l.who, id: l.who === 'me' ? 'me' : l.from, name: l.name, text: l.text, at: l.at })), ...own].sort((a, b) => a.at - b.at);
+  function person(p, g, runs) {
+    const id = p.id, off = g.muted.includes(id), hush = rooms.hushed(id), more = open === id;
+    const head = button('', () => { open = more ? null : id; sure = null; draw(); }, 'world-person'); head.setAttribute('aria-expanded', String(more));
+    head.append(el('span', { textContent: p.label }), el('small', { textContent: [g.host === id && 'runs this', off && 'muted', hush && !off && 'muted for you', p.link === 'connecting' && 'connecting'].filter(Boolean).join(', ') }));
+    if (!more) return el('li', {}, head);
+    const acts = el('div', { className: 'world-row world-safety' },
+      runs ? button(off ? 'Unmute' : 'Mute for everyone', () => rooms.group('mute', { id, on: !off })) : button(hush ? 'Unmute' : 'Mute for me', () => rooms.hush(id, !hush)),
+      runs && button(sure === id ? 'Really remove?' : 'Remove', () => { if (sure !== id) { sure = id; draw(); return; } sure = null; rooms.group('remove', { id }); }),
+      button('Block', () => rooms.group('block', { id })),
+      button('Report', () => report(p.label, { room: on.room, who: id }, lines().filter((l) => (l.id === id || l.id === 'me') && l.text).slice(-20).map((l) => ({ mine: l.id === 'me', text: l.text.slice(0, 300) })), () => rooms.group('block', { id }))));
+    return el('li', { className: 'open' }, head, acts);
+  }
+  function draw() {
+    if (!on) return;
+    const v = rooms.view, g = v?.group, here = !!(v?.room && g);
+    title.textContent = on.label; box.setAttribute('aria-label', `Group hangout: ${on.label}`);
+    many.textContent = here ? `${GROUP_PLACES[on.place][0]} ${v.peers.length + 1} of ${g.size} people${v.peers.length ? '' : '. Others on the square can join you now.'}` : v?.error || 'On the way…';
+    const me = v?.me, hushed = here && g.muted.includes(me), runs = here && g.host === me;
+    if (hushed) { if (rooms.micOn) rooms.mic(); note?.stop(false); note = null; stickers.hidden = true; }
+    muted.textContent = hushed ? 'You are muted here by the person who runs this hangout. You can still listen and read.' : '';
+    for (const b of [words, ...form.querySelectorAll('button'), stickerBtn, mic]) b.disabled = !here || hushed;
+    mic.textContent = rooms.micOn ? '🎤 On' : '🎤 Talk'; mic.setAttribute('aria-pressed', String(!!rooms.micOn)); mic.title = rooms.micOn ? 'Turn your microphone off' : 'Talk with your microphone';
+    voiceBtn.textContent = note ? '⏹ Send' : mine.sending ? 'Sending…' : '🎙 Voice'; voiceBtn.disabled = !here || hushed || mine.sending; voiceBtn.classList.toggle('recording', !!note);
+    const all = lines(), key = JSON.stringify([here && v.peers, g, open, sure, here && v.peers.map((p) => rooms.hushed(p.id)), all.length, all.at(-1)?.at, all.map((l) => l.sound && !l.sound.audio.paused)]);
+    if (key === was) return;
+    was = key;
+    who.firstChild.textContent = here ? `People (${v.peers.length + 1})` : 'People';
+    const kept = document.activeElement?.closest?.('.world-group') ? document.activeElement.textContent : null;
+    people.replaceChildren(...(here ? [el('li', {}, el('span', { textContent: runs ? 'You run this hangout' : 'You' })), ...v.peers.map((p) => person(p, g, runs))] : []));
+    if (kept && document.activeElement === document.body) [...people.querySelectorAll('button')].find((b) => b.textContent === kept)?.focus();
+    log.replaceChildren(...all.map((l) => (l.who === 'note' ? el('li', { className: 'note', textContent: l.text }) : el('li', { className: l.id === 'me' ? 'me' : '' }, l.id !== 'me' && el('small', { textContent: l.name ?? 'Guest' }),
+      l.sound ? button(l.sound.audio.paused || l.sound.audio.ended ? `▶ Voice message, ${l.sound.seconds} s` : '⏹ Stop', () => toggle(l.sound)) : el('span', { textContent: l.text })))));
+    log.scrollTop = log.scrollHeight;
+  }
+  /** The avatars stand where the panel is not. */
+  let covers = '';
+  function cover() {
+    const phone = box.offsetLeft < 20, r = phone ? 0 : box.offsetWidth + 16, b = phone ? Math.round(box.offsetHeight / 20) * 20 : 0, key = `${r} ${b}`;
+    if (key !== covers) { covers = key; rooms.debug.remote.cover(r, b); }
+  }
+  /** Lights up who is talking. */
+  let lit = null;
+  function light() { const s = rooms.speaker; if (s === lit) return; lit = s; const ids = [null, ...(rooms.view?.peers ?? []).map((p) => p.id)]; [...people.children].forEach((li, i) => li.classList.toggle('talks', !!s && (i ? ids[i] === s : s === 'me'))); }
+  rooms.on({
+    view: () => draw(), mic: () => draw(),
+    date(id, data) { if (on) from(id).take(data); },
+    group(what, m) { if (!on) return; if (what === 'blocked') blocked(m); if (what === 'out') leave(OUT[m.why] ?? OUT.over); },
+  });
+  return {
+    box,
+    begin(go) { on = { ...go, since: now() }; own = []; others.clear(); open = sure = null; was = ''; trouble.textContent = ''; who.open = !matchMedia('(max-width: 760px)').matches; box.hidden = false; draw(); },
+    end() { note?.stop(false); note = null; own.forEach((l) => l.sound?.free()); own = []; playing = null; others.clear(); on = null; covers = ''; rooms.debug.remote.cover(); stickers.hidden = true; box.hidden = true; },
+    tick(dt) { mine.tick(dt); for (const o of others.values()) o.tick(dt); light(); cover(); },
+  };
+}
