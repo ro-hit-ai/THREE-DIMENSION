@@ -47,6 +47,7 @@ export function createPortraits({ stage, reducedMotion = () => false }) {
     if (scene.userData.hue !== hue) { scene.background?.dispose(); scene.background = backdrop(hue); scene.userData.hue = hue; }
     room = a.kind === 'styled' || a.wear.hat !== 'none' ? 1.2 : 1; // his large head, or a hat, needs more above
     for (let i = 0; i < 12; i++) avatar.update(1 / 30); // hair and clothes come to rest
+    await renderer.compileAsync(scene, camera).catch(() => {}); // the graphics chip gets ready while the page goes on
     return avatar;
   }
   /** Draws what is dressed into a canvas, and the stage back. */

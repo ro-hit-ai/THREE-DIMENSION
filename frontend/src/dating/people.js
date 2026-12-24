@@ -113,6 +113,7 @@ export function createPeople({ box, me, options, dates, portraits = null, say, v
           const r = await forgetPasses(me()); if (!r.ok) { problem(r); return; } lastPass = null; await load(); draw();
         })) : null, button('Change what I look for', () => go('profile'))), ...blockedList()];
     }
+    if (portraits && more[0]?.avatar_look) portraits.picture(more[0].avatar_look, hueOf(more[0])).catch(() => {}); // so the next one is there at once
     const choose = (choice) => once(async () => {
       const r = await choosePerson(me(), c.id, choice);
       if (!r.ok) { problem(r); await load(); draw(); return; }
