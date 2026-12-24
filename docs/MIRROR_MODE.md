@@ -12,6 +12,18 @@ its own blinking and movement back.
 - When no face is seen (you look away, or the light is poor), the avatar eases back to its own life and picks up again when the face is back.
 - Gestures still play while mirroring. Speech still works too, but the mouth then follows yours.
 
+## In a hangout
+
+**🙂 My face** on a walk, a car ride, a hangout for two and in a group turns this on while one is away with others (`src/mirror/liveFace.js`). It is off until pressed, each time; the first
+time it says what it does before the camera starts. While the camera is on, a sign with a red edge says so on top of everything, with one's own small picture and **Turn off**. It ends
+by itself when one goes back, when the other person leaves, and when the camera is unplugged. The others see **🙂 live face** by the name.
+
+What goes to the others are the numbers in `cleanMirror` (`src/rooms/protocol.js`): the head's turn, the eyes, and how far the lids, brows, smile and mouth are moved. Never a picture. They wait
+for the voice like the lips do, and are eased between two frames (`src/rooms/timeline.js`). The face of someone muted is not shown moving.
+
+The face is read in a worker (`src/mirror/tracker.worker.js`), at most 20 times a second from a small picture: one reading takes about 45 ms on this laptop, and on the page it held up the
+drawing for that long. A browser that cannot do it in a worker reads on the page.
+
 ## Privacy
 
 The camera picture stays in the browser. It is shown in the small preview, read by the face tracker frame by frame, and not stored or sent.
@@ -53,7 +65,7 @@ anything from elsewhere. The browser asks for the camera the first time; that pe
 
 ## Limits
 
-- No eyebrows: the bodies have no brow shapes, so raised or frowning brows are not copied.
+- Eyebrows are moved by the face's bones (`src/avatar/faceBones.js`): each side up on its own, both down together. With a photo face the picture moves with them.
 - Leaning and moving sideways are not copied, only turning.
 - A wink on a photo face closes both of the photo's drawn eyes (the photo has one closed-eyes picture); the lids themselves close one at a time.
 - One face at a time: the nearest one the tracker finds.

@@ -22,6 +22,14 @@ export function createClockSync({ window = 20 } = {}) {
   };
 }
 
+/** The live face between two frames: every number on its way from a to b. */
+function between(a, b, k) {
+  if (typeof a === 'number' && typeof b === 'number') return a + (b - a) * k;
+  if (Array.isArray(a) && Array.isArray(b)) return a.map((v, i) => between(v, b[i] ?? v, k));
+  if (a && b && typeof a === 'object' && typeof b === 'object') { const out = {}; for (const n in a) out[n] = between(a[n], b[n] ?? a[n], k); return out; }
+  return a;
+}
+
 /**
  * The other avatar's frames, played back late: sample(t) at their time t gives the mouth eased between the two frames around it.
  * A frame older than `keep` seconds is dropped. With nothing for `gap` seconds the mouth shuts (the connection paused, or they stopped).
@@ -46,7 +54,7 @@ export function createFrameBuffer({ keep = 3, gap = 0.75 } = {}) {
       const a = frames[i - 1], b = frames[i];
       if (b.t - a.t > gap) return t - a.t > gap ? { ...a, open: 0, speaking: false, stale: true } : a;
       const k = (t - a.t) / (b.t - a.t);
-      return { ...a, open: a.open + (b.open - a.open) * k, widthFactor: a.widthFactor + (b.widthFactor - a.widthFactor) * k, shape: k < 0.5 ? a.shape : b.shape };
+      return { ...a, open: a.open + (b.open - a.open) * k, widthFactor: a.widthFactor + (b.widthFactor - a.widthFactor) * k, shape: k < 0.5 ? a.shape : b.shape, ...(a.mirror && b.mirror && { mirror: between(a.mirror, b.mirror, k) }) };
     },
     reset() { frames = []; },
   };
