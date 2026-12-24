@@ -265,7 +265,7 @@ const editor = initSpecEditor(document.getElementById('spec-panel'), {
 });
 
 function showPhotoSpec({ id, spec, notes = [], measurements = {} }) {
-  if (id !== linkedAvatarId) sideProfile = null; // another person
+  if (id !== linkedAvatarId) { sideProfile = null; living?.history.forget(); } // another person
   linkedAvatarId = id;
   const s = normalizeSpec({ ...spec, ...keptFigure(localStorage) }); // a man or a woman is the person's choice: a new photo or a reset keeps it
   measured = s;
@@ -307,7 +307,7 @@ initUploadPanel(document.getElementById('upload-panel'), {
   onDeleted(id) {
     if (id !== linkedAvatarId) return;
     living?.reveal.end();
-    linkedAvatarId = null;
+    linkedAvatarId = null; living?.history.forget();
     clearPhotoTexture();
     measured = null;
     faceOval = faceMesh = outlineNow = faceRatioRaw = beardMeasured = lipsMeasured = earsMeasured = glassesMeasured = featuresMeasured = sideProfile = null;
@@ -461,6 +461,11 @@ living = initLiving({
   stage, container: document.getElementById('stage'), getAvatar: () => avatar, editor, dressing, reducedMotion: () => mq.matches,
   speaking: () => speech.speaking, writing: () => !!chat?.writing, turning: () => stage.controls.autoRotate,
   busy: () => isRecording() || recording.drives || mirror.running || !!conversation?.playing || !!rooms.view?.peers.length || avatar.kind === 'head3d' || avatar.kind === 'mannequin',
+  tools: {
+    kind: () => wanted, showKind, view: (v) => setFaceView(v === 'face'), turn: setAutoRotate,
+    mood(name) { avatar.setMood(name); showMood(); }, stop() { avatar.stop?.(); speech.stop(); setAutoRotate(false); }, hush: () => speech.stop(), speak: (words) => speech.speakText(words),
+    toChat(words) { chat.open(true); const box = document.getElementById('chat-text'); box.value = words; box.focus(); }, // the person presses Send: the chat may use a model elsewhere
+  },
   light: createMoodLight({ stage, reducedMotion: () => mq.matches }), opener: createOpener({ dressing }),
 });
 function frame(now = performance.now()) {

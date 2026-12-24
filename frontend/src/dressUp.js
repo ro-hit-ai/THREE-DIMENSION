@@ -140,6 +140,7 @@ export function initDressUp(root, toggle, { onWear, onHair, onParty, onSnapshot,
     get section() { return root.hidden ? null : tab; },
     /** Changes some of what is worn, as pressing the tiles does (living/). */
     change(patch) { set(patch, !root.hidden); },
+    surprise, confetti: () => onParty(), snapshot: () => onSnapshot(),
     refresh() { if (!root.hidden) render(); },
   };
 }
