@@ -45,15 +45,17 @@ COOKIE, BROWSERS, OPEN_DAYS, KEEP_DAYS = "friend", 3, 7, 60  # an invite opens i
 TRUST = 30.0  # seconds a cookie is not looked up again: so long someone shut out can still go on
 
 GATE = """<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
-<title>Invitation</title><style>body{font:18px/1.5 system-ui,sans-serif;background:#12141c;color:#eceef6;display:grid;place-items:center;min-height:90vh;margin:0;padding:20px;text-align:center}</style>
-<p id="t" role="status">This page is for invited friends. Please open the link you were sent.</p>
+<title>You are invited</title><style>body{font:17px/1.5 system-ui,sans-serif;background:radial-gradient(circle at 50% 0,#352a63,#12141c 65%) #12141c;color:#eceef6;display:grid;place-items:center;min-height:100vh;margin:0;padding:20px;box-sizing:border-box}
+main{max-width:400px;padding:28px;border-radius:22px;background:#1a1d27;border:1px solid #2d3140;text-align:center}h1{font-size:24px;line-height:1.25;margin:10px 0}p{margin:0;color:#b4b9cb}
+b{display:block;font-size:44px;line-height:1.1}.w b{animation:w 1.2s ease-in-out infinite alternate}@keyframes w{to{transform:translateY(-8px)}}@media(prefers-reduced-motion:reduce){.w b{animation:none}}</style>
+<main id="m"><b aria-hidden="true">\U0001F44B</b><h1 id="h">A place for invited friends</h1><p id="t" role="status">Here friends meet as 3D avatars. To come in, open the whole link you were sent, in Chrome or Safari. No link? Ask the friend who told you about it.</p></main>
 <script>
-const code = location.hash.match(/^#invite=([\\w-]{16,64})$/)?.[1], t = document.getElementById('t');
+const code = location.hash.match(/^#invite=([\\w-]{16,64})$/)?.[1], at = (id) => document.getElementById(id), show = (h, t) => { at('h').textContent = h; at('t').textContent = t; at('m').className = ''; };
 if (code) {
-  history.replaceState(null, '', location.pathname); t.textContent = 'One moment\\u2026';
+  history.replaceState(null, '', location.pathname); show('Welcome!', 'Opening your invitation. The first time can take a minute\\u2026'); at('m').className = 'w';
   fetch('/enter', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) })
-    .then((r) => { if (r.ok) location.reload(); else t.textContent = 'This invitation does not work any more. Please ask your friend for a new one.'; })
-    .catch(() => { t.textContent = 'That did not work. Please open the link again.'; });
+    .then((r) => { if (r.ok) location.reload(); else show('This invitation does not work any more', 'It may be too old, or opened in too many browsers. Please ask your friend for a new one.'); })
+    .catch(() => show('That did not work', 'Please check your internet connection and open the link again.'));
 }
 </script></html>"""
 

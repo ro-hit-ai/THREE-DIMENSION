@@ -28,6 +28,7 @@ import { isRecording, whyNoRecording } from './record/hooks.js';
 import { buildFaceTexture, buildSpec, deleteAvatarPhoto, getAvatarInfo, saveSpec } from './api.js';
 import { initMyAvatars } from './avatars/panel.js';
 import { keepDrawing, keptDrawing } from './avatar/drawing.js';
+import { lookPicture } from './ui/pictures.js';
 import { DEFAULT_LOOK } from './avatar/wardrobe.js';
 import { initHeadPanel } from './heads/panel.js';
 import { initDressUp, keepFigure, keepHair, keptFigure, keptHair } from './dressUp.js';
@@ -197,6 +198,8 @@ function setDrawing(name) {
 const chooseDrawing = (name) => { setDrawing(name); keepDrawing(localStorage, stage.drawing.name); };
 drawingBtn.addEventListener('click', () => chooseDrawing(stage.drawing.name === 'stylized' ? 'realistic' : 'stylized'));
 for (const n of ['realistic', 'stylized']) document.getElementById(`drawing-${n}`).addEventListener('click', () => chooseDrawing(n));
+new MutationObserver(() => { for (const n of ['realistic', 'stylized']) document.querySelector(`#drawing-${n} img`).src = lookPicture(n); }) // a man's or a woman's face, as on the stage
+  .observe(document.getElementById('kind-female'), { attributes: true, attributeFilter: ['aria-pressed'] });
 setDrawing(keptDrawing(localStorage));
 mq.addEventListener('change', applyMotion);
 applyMotion();
