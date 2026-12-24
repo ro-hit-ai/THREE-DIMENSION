@@ -24,6 +24,9 @@ it. (On a phone the round corners of the sheet lie on the edge of the picture, a
 - `living/light.js`: the lamps follow the mood (warm, cool and dim, slow stage lamps while dancing). The lamp on the face changes little, so skin
   keeps its colour. A Dress up backdrop keeps its own floor and brightness.
 
+**Sections** (`ui/jump.js`): Character and Dress up are long pages, so a row of buttons at the top names every heading and scrolls to it. Nothing is folded away or a level
+deeper. A new heading (`h3` in Dress up, `titles` in `specEditor.js`) gets its button by itself.
+
 **A new panel**: a button with the class `nav-btn` in `#rail` (or a tab in `#talk-tabs`) and the panel in `#drawer` (index.html), and a line
 in the list in `ui/shell.js`.
 

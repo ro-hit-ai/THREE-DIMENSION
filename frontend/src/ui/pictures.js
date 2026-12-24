@@ -4,6 +4,8 @@
 /** The body shown now, from the Character buttons. */
 export const kindNow = () => document.querySelector('#spec-panel [id^="kind-"][aria-pressed="true"]')?.id.slice(5) ?? 'male';
 export const hairPicture = (style, kind = kindNow()) => (style === 'photo' ? null : `/ui/hair-${kind === 'female' || kind === 'styled' ? kind : 'male'}-${style}.webp`);
+/** A ready-made look, worn by the body shown now. */
+export const lookPicture = (name, kind = kindNow()) => `/ui/look-${kind === 'female' ? 'female' : 'male'}-${name.toLowerCase().replace(/[^a-z]+/g, '')}.webp`;
 /** A garment on the body shown now. what: 'layer' (over the shirt) | 'bottom' */
 export const wearPicture = (what, value, kind = kindNow()) => `/ui/wear-${kind === 'female' ? 'female' : 'male'}-${what}-${value}.webp`;
 
@@ -57,6 +59,19 @@ export function pictureChoices(select, image) {
   new MutationObserver(draw).observe(select, { subtree: true, childList: true, attributes: true, attributeFilter: ['disabled', 'hidden'] });
   onValue(select, mark);
   draw();
+}
+
+/** A short list as buttons side by side, each choice to be seen. */
+export function segments(select) {
+  const box = Object.assign(document.createElement('div'), { className: 'segments' });
+  under(select, box).classList.add('has-pictures');
+  for (const o of select.options) {
+    const b = Object.assign(document.createElement('button'), { type: 'button', textContent: o.text });
+    b.dataset.value = o.value; b.addEventListener('click', () => change(select, o.value)); box.append(b);
+  }
+  const mark = () => { for (const b of box.children) b.setAttribute('aria-pressed', String(b.dataset.value === select.value)); };
+  onValue(select, mark);
+  mark();
 }
 
 /** Colours to choose from; the colour box stays for any other colour. colours: [[hex, name]] */
