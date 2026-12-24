@@ -1,4 +1,6 @@
 // Character panel: male / female switch and the spec editor (colour pickers, sliders, hair style).
+import { createJump } from './ui/jump.js';
+import { segments } from './ui/pictures.js';
 import { HAIR_STYLES, MALE_HAIR_STYLES, FEMALE_HAIR_STYLES, FACIAL_HAIR, FIGURES, SPEC_RANGES, DEFAULT_SPEC, normalizeSpec } from './avatar/spec.js';
 
 // Which controls do something on each body.
@@ -7,7 +9,7 @@ export const EDITABLE = {
   styled: ['skin_tone', 'hair_color', 'hair_style', 'shirt_color', 'trouser_color', 'face_ratio', 'eye_spacing', 'mouth_width', 'build', 'height'],
   female: ['skin_tone', 'colour_cast', 'hair_color', 'hair_style', 'height'],
 };
-// Sliders that shape the head: on the realistic body they sit under "Fine-tune"; the stylised body keeps them where they were.
+// Sliders that shape the head: on the realistic body they sit under "Face shape"; the stylised body keeps them where they were.
 export const FINE_TUNE = ['face_ratio', 'jaw_width', 'chin', 'chin_shorten', 'eye_spacing', 'nose_width', 'mouth_width'];
 EDITABLE.male.push(...FINE_TUNE);
 const FACIAL_LABELS = { none: 'None', stubble: 'Stubble', moustache: 'Moustache', beard: 'Full beard' };
@@ -89,6 +91,20 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
   const fineBox = $('#fine-tune'), fineRows = $('#fine-tune-rows');
   const fineLabels = FINE_TUNE.map((k) => inputs[k].closest('label'));
 
+  // One page in sections, with a button for each at the top (ui/jump.js)
+  const heading = (text) => Object.assign(document.createElement('h3'), { className: 'spec-title', textContent: text });
+  const titles = { body: heading('Body'), skin: heading('Skin'), hair: heading('Hair'), face: heading('Face'), clothes: heading('Clothes') }, faceEnd = document.createElement('span');
+  const rowsOf = (...keys) => keys.map((k) => inputs[k].closest('label')), dressBtn = Object.assign(document.createElement('button'), { type: 'button', id: 'spec-dress', textContent: '👕 Clothes, hats and jewellery' });
+  faceEnd.hidden = true;
+  dressBtn.addEventListener('click', () => document.getElementById('dress-toggle').click());
+  root.querySelector('[aria-label="Character type"]').before(titles.body);
+  controls.append(...rowsOf('figure', 'height', 'build'), titles.skin, ...rowsOf('skin_tone', 'colour_cast'), $('#skin-note'), titles.hair, ...rowsOf('hair_style', 'hair_color', 'facial_hair'),
+    titles.face, photoBtn, photoHint, matchRow, faceEnd, fineBox, titles.clothes, dressBtn, ...rowsOf('shirt_color', 'trouser_color'));
+  segments(figure);
+  const jump = createJump(root, () => Object.values(titles).filter((t) => !t.hidden).map((t) => [t.textContent, t]), 'Go to');
+  root.prepend(jump.bar);
+  new MutationObserver(() => { if (!root.hidden) jump.refresh(); }).observe(root, { attributes: true, attributeFilter: ['hidden'] });
+
   const read = () => {
     const next = { ...spec };
     for (const [k, el] of Object.entries(inputs)) next[k] = el.type === 'range' ? Number(el.value) : el.value;
@@ -129,7 +145,7 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
     if (kind === 'male' && !MALE_HAIR_STYLES.includes(select.value)) { select.value = 'short'; spec = read(); write(spec); onInput(spec); }
     for (const [i, k] of FINE_TUNE.entries()) {
       const label = fineLabels[i];
-      if (kind === 'male') fineRows.append(label); else controls.insertBefore(label, inputs.build.closest('label')); // the stylised body keeps the old order
+      if (kind === 'male') fineRows.append(label); else controls.insertBefore(label, faceEnd);
       label.hidden = kind === 'male' ? false : kind === 'female' || ['jaw_width', 'chin', 'chin_shorten', 'nose_width'].includes(k);
       if (kind !== 'male') inputs[k].disabled = ['jaw_width', 'chin', 'chin_shorten', 'nose_width'].includes(k) || !(EDITABLE[kind]?.includes(k) ?? true);
     }
@@ -140,17 +156,18 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
     $('#spec-fixed').hidden = kind !== 'male' && kind !== 'female';
     $('#spec-fixed').textContent = kind === 'female' ? 'Skin, hair colour, a few hair styles, height and the face from a photo can be changed. Clothes are under Dress up.'
       : 'Clothes are under Dress up. Shape (a man, or a woman shaped from him: photo face, hair from the photo and Dress up all work), skin, hair, face shape and height can be changed here.';
+    dressBtn.hidden = kind !== 'male' && kind !== 'female'; // Dress up fits these two
+    jump.refresh();
     renderPhotoBtn(photoOn);
   }
   for (const [k, b] of Object.entries(kindButtons)) b.addEventListener('click', () => onKind(k));
   resetBtn.addEventListener('click', () => onReset());
-  photoBtn.addEventListener('click', () => onPhotoFace(photoBtn.getAttribute('aria-pressed') !== 'true'));
+  photoBtn.addEventListener('click', () => (photoAvailable ? onPhotoFace(photoBtn.getAttribute('aria-pressed') !== 'true') : document.getElementById('nav-photo').click()));
   function renderPhotoBtn(on) {
     photoOn = on;
     matchRow.hidden = !on;
     photoBtn.setAttribute('aria-pressed', String(on));
-    photoBtn.textContent = `Photo face: ${on ? 'on' : 'off'}`;
-    photoBtn.disabled = !photoAvailable;
+    photoBtn.textContent = photoAvailable ? `My face from the photo: ${on ? 'on' : 'off'}` : '📷 Use my own face: add a photo'; // without a photo the button leads to where one is added
   }
 
   write(spec);
@@ -206,7 +223,7 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
       photoAvailable = available;
       renderPhotoBtn(available && on);
       photoHint.textContent = hint ?? (available ? 'Projects your photo onto the front of the head. Sides and back stay skin and hair colour.'
-        : 'Build an avatar from a photo to use your face on the character.');
+        : 'Add a photo and the character gets your face.');
     },
   };
 }

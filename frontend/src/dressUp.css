@@ -12,7 +12,7 @@
 .dress-page > * { flex: none; }
 .dress-page h3 { margin: 6px 0 0; font-size: 14px; }
 .dress-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 7px; }
-.dress-tile { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 2px; font-size: 11px; line-height: 1.15; border-radius: 14px; border: 2px solid transparent; background: var(--soft); }
+.dress-tile { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 2px; font-size: 11px; line-height: 1.15; border-radius: 14px; border: 2px solid transparent; background: var(--soft); }
 .dress-tile .dress-icon { font-size: 25px; line-height: 1.2; }
 .dress-tile[aria-pressed='true'], .dress-tile[aria-pressed='true']:hover:not(:disabled) { background: var(--accent-soft); border-color: var(--accent); color: #fff; font-weight: 700; }
 .dress-tile img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; }
@@ -30,3 +30,39 @@
 .dress-saved { position: relative; display: grid; }
 .dress-remove { position: absolute; right: -4px; top: -4px; width: 24px; height: 24px; padding: 0; line-height: 1; }
 .dress-say { margin: 0; min-height: 1.2em; color: var(--accent-ink); }
+
+/* The buttons that go to a heading (ui/jump.js): in the Character panel and in Dress up. */
+.jump { flex: none; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.jump[hidden] { display: none; }
+.jump button { flex: 1 0 auto; min-height: 34px; padding: 4px 9px; border: 1px solid var(--line); border-radius: 999px; background: none; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.jump button[aria-current] { background: var(--accent); border-color: var(--accent); color: #fff; }
+#spec-panel > .jump { position: sticky; top: -6px; z-index: 2; margin: 0 -18px; padding: 6px 18px 8px; background: var(--surface); }
+.spec-title { margin: 8px 0 0; font-size: 15px; font-weight: 700; }
+#spec-panel .spec-title:not(:first-of-type) { border-top: 1px solid var(--line); padding-top: 14px; }
+.segments { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+.segments[hidden] { display: none; }
+.segments button[aria-pressed='true'] { background: var(--accent-soft); border-color: var(--accent); color: #fff; }
+
+/* Ready-made looks as pictures; patterns as pieces of cloth. */
+.dress-looks { grid-template-columns: repeat(3, 1fr); }
+.dress-looks .dress-tile { padding: 0 0 7px; overflow: hidden; font-size: 12px; font-weight: 600; justify-content: flex-end; }
+.dress-looks .dress-tile img { aspect-ratio: 3 / 4; border-radius: 0; margin-bottom: 4px; }
+.dress-cloths { grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); }
+#spec-panel, .dress-page { overflow-x: hidden; }
+.dress-cloths .dress-tile { padding: 4px 2px 5px; }
+.dress-cloth { width: 100%; height: 34px; border-radius: 9px; background-color: var(--cloth); }
+.cloth-stripes { background-image: repeating-linear-gradient(0deg, var(--cloth2) 0 5px, transparent 5px 11px); }
+.cloth-pinstripe { background-image: repeating-linear-gradient(90deg, var(--cloth2) 0 1px, transparent 1px 7px); }
+.cloth-check { background-image: repeating-linear-gradient(0deg, color-mix(in srgb, var(--cloth2) 55%, transparent) 0 6px, transparent 6px 12px), repeating-linear-gradient(90deg, color-mix(in srgb, var(--cloth2) 55%, transparent) 0 6px, transparent 6px 12px); }
+.cloth-dots { background-image: radial-gradient(circle, var(--cloth2) 2.6px, transparent 3.2px); background-size: 11px 11px; }
+.cloth-zigzag { background-image: linear-gradient(135deg, var(--cloth2) 25%, transparent 25%), linear-gradient(225deg, var(--cloth2) 25%, transparent 25%); background-size: 11px 11px; }
+.cloth-hearts, .cloth-floral { display: grid; place-items: center; overflow: hidden; color: var(--cloth2); font-size: 15px; letter-spacing: 3px; }
+.cloth-hearts::before { content: '♥♥♥' / ''; }
+.cloth-floral::before { content: '✿❀✿' / ''; }
+.cloth-camo { background: radial-gradient(circle at 20% 30%, #4a5a34 0 9px, transparent 10px), radial-gradient(circle at 70% 70%, #2f3a24 0 11px, transparent 12px), radial-gradient(circle at 85% 15%, #8a7a52 0 8px, transparent 9px), #6b7a48; }
+.cloth-tiedye { background: repeating-radial-gradient(circle at 50% 50%, var(--cloth) 0 5px, var(--cloth2) 9px 12px, var(--cloth) 16px); }
+.cloth-rainbow { background: linear-gradient(90deg, #e0483e, #ff9a3d, #ffd23f, #4cc46a, #2f7de0, #8b3ff2); }
+.cloth-galaxy { background: radial-gradient(circle at 25% 40%, #fff 0 1px, transparent 1.6px), radial-gradient(circle at 70% 25%, #fff 0 1px, transparent 1.6px), radial-gradient(circle at 55% 75%, #fff 0 1.2px, transparent 1.8px), linear-gradient(120deg, #1a1446, #5a2bd6 55%, #c04fd8); }
+.cloth-sequins { background-image: radial-gradient(circle at 35% 35%, rgba(255, 255, 255, 0.85) 0 1px, color-mix(in srgb, var(--cloth2) 60%, transparent) 2px, transparent 4px); background-size: 7px 7px; }
+.dress-row .dress-swatches { flex-basis: 100%; }
+.dress-swatch { border-radius: 50%; }

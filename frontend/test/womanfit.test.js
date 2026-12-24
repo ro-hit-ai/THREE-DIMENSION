@@ -51,7 +51,7 @@ test('her own ponytail is found: 200 vertices behind her head, nothing of her fa
 });
 
 test('long hair, long wavy hair and a bob: her own tail goes under them and comes back', async () => {
-  assert.deepEqual(FEMALE_HAIR_STYLES, ['ponytail', 'long', 'longwavy', 'bob']);
+  assert.deepEqual(FEMALE_HAIR_STYLES, ['ponytail', 'long', 'longwavy', 'bob', 'curly', 'afro']);
   const r = buildFemaleRig({ model: await load() }), { head, hair } = r.parts, all = head.geometry.index.count, loose = hair.geometry.index.count;
   r.applySpec({ ...DEFAULT_SPEC, hair_style: 'long' });
   assert.equal(r.hairStyle, 'long');

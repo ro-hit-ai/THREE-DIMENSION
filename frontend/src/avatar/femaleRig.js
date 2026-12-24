@@ -24,6 +24,7 @@ import { DEFAULT_LOOK, WARDROBE, normalizeLook } from './wardrobe.js';
 import { buildGlasses, sideFinder } from './glasses.js';
 import { HEAD_TOP, buildHair, buildScalp, capGrow, fuzzOf, fuzzOnly, hairHigher, hairTint, scalpDarkness, skinAlong } from './hairStyles.js';
 import { buildFuzz } from './hairFuzz.js';
+import { CURLS, buildCurls } from './curls.js';
 import { HER_HAIR, buildHerHair } from './herHair.js';
 import { createWomanFit, manBone } from './womanFit.js';
 import { RELIEF_GLSL, darkHairShine, reliefFragment, skinScatter } from './surface.js';
@@ -145,16 +146,10 @@ export function buildFemaleRig({ model, textures, faceModel = null, faceMap = nu
   let style = 'ponytail', hairHex = spec.hair_color;
   function built(name) {
     if (made[name]) return made[name];
-    const h = name in HER_HAIR ? buildHerHair(name) : buildHair(name, { figure: 'her' }), cap = buildScalp(capGrow(name), hairHigher(name), name), g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(h.positions, 3));
-    const grey = new Float32Array(h.shade.length * 3);
-    h.shade.forEach((v, i) => grey.fill(v, i * 3, i * 3 + 3));
-    g.setAttribute('color', new THREE.BufferAttribute(grey, 3));
-    g.setIndex(new THREE.BufferAttribute(h.indices, 1));
-    for (const [n, a, k] of [['normal', h.normals, 3], ['along', h.along, 3], ['card', h.card, 3], ['silver', h.silver, 1], ['hairs', h.hairs, 1]]) g.setAttribute(n, new THREE.BufferAttribute(a, k));
+    const h = name in HER_HAIR ? buildHerHair(name) : name in CURLS ? buildCurls(name) : buildHair(name, { figure: 'her' }), cap = buildScalp(capGrow(name), hairHigher(name), name), g = strandGeometry(h);
     const cg = new THREE.BufferGeometry();
     cg.setAttribute('position', new THREE.BufferAttribute(cap.positions, 3)); cg.setIndex(new THREE.BufferAttribute(cap.indices, 1)); cg.computeVertexNormals();
-    const strands = strandMaterial(hairDye, { silky: name in HER_HAIR }), scalp = new THREE.MeshStandardMaterial({ roughness: 0.8, side: THREE.DoubleSide }), group = new THREE.Group();
+    const strands = strandMaterial(hairDye, { silky: name in HER_HAIR || name === 'curly' }), scalp = new THREE.MeshStandardMaterial({ roughness: 0.8, side: THREE.DoubleSide }), group = new THREE.Group();
     group.name = `hair-${name}`; group.matrixAutoUpdate = false; group.matrix.copy(onHead);
     const capMesh = new THREE.Mesh(cg, scalp);
     let strandMesh;
@@ -165,10 +160,10 @@ export function buildFemaleRig({ model, textures, faceModel = null, faceMap = nu
       strandMesh = new THREE.SkinnedMesh(g, strands); strandMesh.bind(manSkeleton, body.bindMatrix); strandMesh.name = `hair-${name}-long`;
       body.parent.add(strandMesh);
     } else { strandMesh = new THREE.Mesh(g, strands); group.add(strandMesh); }
-    for (const m of [capMesh, strandMesh]) { m.castShadow = true; m.frustumCulled = false; }
+    for (const m of [capMesh, strandMesh]) { m.castShadow = !(m === strandMesh && name in CURLS); m.frustumCulled = false; } // coils are finer than the shadow map: their shadow is specks on the forehead
     group.add(capMesh); headBone.add(group);
     let fuzz = null;
-    if (fuzzOf(name) && textures) { fuzz = buildFuzz(scalpHead, name); head.parent.add(fuzz); capMesh.visible = false; } // short hair on her scalp in place of the cap, as on the man
+    if (fuzzOf(name) && textures) { fuzz = buildFuzz(scalpHead, name); head.parent.add(fuzz); capMesh.visible = name in CURLS; } // short hair on her scalp in place of the cap, as on the man; between curls the gap her own tail leaves in her head would show, so there the cap stays
     return (made[name] = { group, strands, scalp, strandMesh, fuzz, only: fuzzOnly(name) });
   }
   function showHair(name) {
@@ -309,6 +304,14 @@ export function herTail(head) {
   const { uv, position } = head.geometry.attributes, out = new Uint8Array(position.count);
   if (uv) for (let i = 0; i < position.count; i++) out[i] = uv.getX(i) > 0.5 && uv.getY(i) < 0.4 && position.getZ(i) < -0.14 ? 1 : 0;
   return out;
+}
+/** Strands (hairStyles.js, curls.js) as three.js wants them. */
+function strandGeometry(h) {
+  const g = new THREE.BufferGeometry(), grey = new Float32Array(h.shade.length * 3);
+  h.shade.forEach((v, i) => grey.fill(v, i * 3, i * 3 + 3));
+  for (const [n, a, k] of [['position', h.positions, 3], ['color', grey, 3], ['normal', h.normals, 3], ['along', h.along, 3], ['card', h.card, 3], ['silver', h.silver, 1], ['hairs', h.hairs, 1]]) g.setAttribute(n, new THREE.BufferAttribute(a, k));
+  g.setIndex(new THREE.BufferAttribute(h.indices, 1));
+  return g;
 }
 const isLash = (uv, i) => uv.getX(i) > 0.74 && uv.getY(i) < 0.15; // the lashes' corner of the hair picture (hairMaterial)
 /** The triangles of an index, without those whose three corners all pass `gone`. */

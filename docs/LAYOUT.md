@@ -27,11 +27,16 @@ it. (On a phone the round corners of the sheet lie on the edge of the picture, a
 - `living/light.js`: the lamps follow the mood (warm, cool and dim, slow stage lamps while dancing). The lamp on the face changes little, so skin
   keeps its colour. A Dress up backdrop keeps its own floor and brightness.
 
+**Sections** (`ui/jump.js`): Character and Dress up are long pages, so a row of buttons at the top names every heading and scrolls to it. Nothing is folded away or a level
+deeper. A new heading (`h3` in Dress up, `titles` in `specEditor.js`) gets its button by itself.
+
+**On phones and tablets** (`ui/choices.css`): in Character, Dress up, Moves and Photo everything to press is at least 44 px. On a small screen lists of pictures and colours run
+sideways, and Dress up shows **Surprise me** only under Looks, so the choices get the height.
+
 **A new panel**: a button with the class `nav-btn` in `#rail` (or a tab in `#avatar-tabs` or `#talk-tabs`) and the panel in `#drawer` (index.html), and a line
 in the list in `ui/shell.js`.
 
 The four pictures of the home screen come from `tools/make-home-pictures.mjs`.
 
 **The pictures** in `frontend/public/ui` are taken from the app's own avatars, never from a photo. After changing a hair style, make them
-again with the app running: `node tools/make-pictures.mjs http://localhost:5173/ google-chrome --use-angle=gl-egl`. The stylised body draws
-only a few hair styles, so many of its pictures look the same.
+again with the app running: `node tools/make-pictures.mjs http://localhost:5173/ google-chrome --use-angle=gl-egl`.
