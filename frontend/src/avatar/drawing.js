@@ -2,6 +2,7 @@
 // textures and materials. Every lit material of an avatar gets a few extra lines that one number switches on, so changing the look is instant and
 // nothing is loaded or built again. The shape is never touched: only light, colour and an outline change. docs/CARTOON_LOOK.md.
 import * as THREE from 'three';
+import { createUnseen } from './unseen.js';
 
 export const DRAWINGS = ['realistic', 'stylized'];
 const KEY = 'avatarDrawing';
@@ -19,11 +20,16 @@ const INK = '#38211f'; // the outline: a warm dark brown, softer than black
  * The depth counts as seen through the stage's lens (40 degrees): through a longer one, as the share card's, things are larger and the line is not. */
 export const inkWidth = (depth) => 0.0002 + 0.0007 * depth;
 const LENS = 1 / Math.tan((20 * Math.PI) / 180);
+/** Metres from the camera (through the stage's lens) from which someone is drawn the cheaper way: no second mesh for the line but a dark edge, and no
+ * smoothing, which nobody sees at that size. Two numbers, so that someone who stands just there does not change all the time. */
+export const FAR = { from: 6.5, until: 6 };
+export const isFar = (depth, was) => depth > (was ? FAR.until : FAR.from);
 const SMALL = 0.02; // things smaller than this (metres, radius) have no outline: it would swallow them (rings, buttons, studs)
 
 const LUM = 'vec3(0.3, 0.6, 0.1)';
 const HEAD_GLSL = /* glsl */`
   uniform float cartoon;
+  uniform float cartoonFar; // 1: far away, drawn the cheaper way
   #ifdef USE_MAP
   // The picture without its small detail: the mean of what is around that is about the same colour. Pores, blotches and folds go; brows, lips, seams and prints keep their edge.
   // Returned as what the colour is to be multiplied by, so a tone or a dye put on the picture afterwards stays.
@@ -45,9 +51,9 @@ const HEAD_GLSL = /* glsl */`
  * calm: GLSL run after the normal is made plain again; iris: GLSL vec2, the place on the iris (1 = its edge);
  * cut: the material's own onBeforeCompile, when its shader cuts the shape out (the outline is then cut by it too)
  */
-function addCartoon(shader, uniform, { uv = 'vMapUv', reach = 0.007, eye = 'false', hair = false, shine = true, start = '', calm = '', iris = null } = {}) {
-  shader.uniforms.cartoon = uniform;
-  const smooth = `if (cartoon > 0.5 && !(${eye})) diffuseColor.rgb *= cartoonSmooth(map, ${uv}, ${reach.toFixed(4)});`;
+function addCartoon(shader, uniform, far, { uv = 'vMapUv', reach = 0.007, eye = 'false', hair = false, shine = true, start = '', calm = '', iris = null } = {}) {
+  shader.uniforms.cartoon = uniform; shader.uniforms.cartoonFar = far;
+  const smooth = `if (cartoon > 0.5 && cartoonFar < 0.5 && !(${eye})) diffuseColor.rgb *= cartoonSmooth(map, ${uv}, ${reach.toFixed(4)});`;
   const early = shader.fragmentShader.includes('#include <map_fragment>'); // before a tone or a pattern is put on the picture, where the material still looks it up in the ordinary way
   shader.fragmentShader = `${HEAD_GLSL}\n${shader.fragmentShader}`
     .replace('#include <logdepthbuf_fragment>', `#include <logdepthbuf_fragment>\n ${start && `if (cartoon > 0.5) { ${start} }`}`)
@@ -83,6 +89,7 @@ function addCartoon(shader, uniform, { uv = 'vMapUv', reach = 0.007, eye = 'fals
           ${iris ? `paint = mix(paint, vec3(0.95), 1.0 - smoothstep(0.12, 0.20, length(${iris} - vec2(-0.30, 0.34)))); // one round glint` : ''}
         } else {
           ${shine ? `paint += band * 0.10 * smoothstep(0.10, 0.16, dot(reflectedLight.directSpecular, ${LUM})); // leather, satin: one soft spot` : ''}
+          if (cartoonFar > 0.5) paint *= mix(vec3(0.30, 0.22, 0.22), vec3(1.0), smoothstep(0.12, 0.42, abs(dot(nonPerturbedNormal, V)))); // in place of the outline
         }`}
         #ifndef USE_EMISSIVEMAP
         paint += emissive;
@@ -108,14 +115,15 @@ export function hasOutline(mesh) {
 
 /** @param scene everything in it that is an avatar is drawn in the chosen look, whenever it came and whoever draws the scene (the stage, a recording, the share card) */
 export function createDrawing(scene, { name = 'realistic' } = {}) {
-  const uniform = { value: 0 }, ready = new WeakSet(), outlines = new WeakMap(), inks = new WeakMap();
+  const uniform = { value: 0 }, ready = new WeakSet(), outlines = new WeakMap(), inks = new WeakMap(), fars = new WeakMap(), at = new THREE.Vector3();
   let now = 'realistic', fresh = [];
-  const told = [];
+  const told = [], farOff = new WeakSet(), unseen = createUnseen();
 
   function teach(material) {
     ready.add(material);
+    const far = { value: 0 }; fars.set(material, far);
     const own = material.onBeforeCompile, ownKey = material.customProgramCacheKey, key = ownKey === THREE.Material.prototype.customProgramCacheKey ? own.toString() : null, about = material.userData.cartoon;
-    material.onBeforeCompile = function (shader, renderer) { own.call(this, shader, renderer); addCartoon(shader, uniform, about); };
+    material.onBeforeCompile = function (shader, renderer) { own.call(this, shader, renderer); addCartoon(shader, uniform, far, about); };
     material.customProgramCacheKey = function () { return `cartoon ${JSON.stringify(about ?? {})} ${key ?? ownKey.call(this)}`; };
     material.needsUpdate = true;
   }
@@ -149,21 +157,30 @@ export function createDrawing(scene, { name = 'realistic' } = {}) {
   }
 
   /** Before every picture: what is new on an avatar (another hair style, a jacket, someone in a live room) learns the look. */
-  function prepare() {
-    const on = uniform.value > 0.5, meshes = [];
-    scene.traverse((o) => { if (isRoot(o)) o.traverse((m) => { if (m.isMesh && m.name !== 'cartoon-outline') meshes.push(m); }); });
+  function prepare(camera = null) {
+    const on = uniform.value > 0.5, meshes = [], roots = [], lights = [], distant = new Set();
+    scene.traverse((o) => {
+      if (o.isDirectionalLight && o.castShadow) lights.push(o);
+      if (!isRoot(o)) return;
+      const its = [], away = !!camera && isFar(-at.set(0, 1, 0).applyMatrix4(o.matrixWorld).applyMatrix4(camera.matrixWorldInverse).z * LENS / camera.projectionMatrix.elements[5], farOff.has(o));
+      if (away) farOff.add(o); else farOff.delete(o);
+      o.traverse((m) => { if (m.isMesh && m.name !== 'cartoon-outline') its.push(m); });
+      meshes.push(...its); roots.push({ root: o, meshes: its, away }); for (const m of its) if (away) distant.add(m);
+    });
     for (const mesh of meshes) {
       const m = mesh.material;
       if (m?.isMeshStandardMaterial && !ready.has(m)) teach(m);
+      if (fars.has(m)) fars.get(m).value = distant.has(mesh) ? 1 : 0;
       let o = outlines.get(mesh);
       const wanted = hasOutline(mesh);
       if (!o) { if (!wanted) continue; o = outline(mesh); o.updateMatrixWorld(true); }
-      o.visible = on && wanted;
+      o.visible = on && wanted && !distant.has(mesh);
       if (!o.visible) continue;
       o.geometry = mesh.geometry; o.material = ink(m);
       if (mesh.isSkinnedMesh && o.skeleton !== mesh.skeleton) o.bind(mesh.skeleton, mesh.bindMatrix);
       o.morphTargetInfluences = mesh.morphTargetInfluences; o.morphTargetDictionary = mesh.morphTargetDictionary;
     }
+    return { roots, lights };
   }
   /** Gets the shaders of new outlines made ahead, so the first change of look does not wait for them. Between two pictures only. */
   function warm(renderer, camera) {
@@ -172,10 +189,13 @@ export function createDrawing(scene, { name = 'realistic' } = {}) {
   }
   let waiting = false;
   scene.onBeforeRender = (renderer, _scene, camera) => {
-    prepare();
+    const { roots, lights } = prepare(camera);
+    unseen.leaveOut(roots, lights, camera);
     if (!fresh.length || waiting) return;
     waiting = true; setTimeout(() => { waiting = false; warm(renderer, camera); }, 0);
   };
+
+  scene.onAfterRender = () => unseen.putBack();
 
   const drawing = {
     get name() { return now; },
@@ -186,7 +206,7 @@ export function createDrawing(scene, { name = 'realistic' } = {}) {
     },
     /** For pictures that are made once and kept (dating/portrait.js): fn(name) after each change. */
     onChange(fn) { told.push(fn); },
-    prepare,
+    prepare: () => { prepare(); },
   };
   drawing.set(name);
   return drawing;

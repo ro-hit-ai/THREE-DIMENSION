@@ -25,6 +25,23 @@ In a live room each person's own setting decides how **everyone** is drawn on **
 
 A new material on an avatar needs nothing. Hair, eyes, and shapes that are cut out in the shader say so in `material.userData.cartoon` (see `addCartoon`).
 
+## Several people at once (`avatar/unseen.js`)
+
+For both looks, and only for the one picture being drawn:
+
+- Who stands outside the shadow's picture (3.2 m round the middle) is not drawn into it, and who is behind the camera is not drawn at all. Not one pixel changes.
+- From 6.5 m on (as seen through the stage's lens; back below 6 m) hair has half its strands and a third of their steps: about a sixth of the triangles.
+- In Stylized, someone that far away has a dark edge in the shader in place of the outline mesh, and no smoothing.
+
+Measured on the owner's laptop, 1920x1080, six people, four of them far away, the variants taking turns picture by picture (median of 116, other programs running):
+
+| | before | now |
+| --- | --- | --- |
+| Realistic, different hair styles | 29.1 ms, 2.68 million triangles | 25.6 ms, 1.48 million |
+| Stylized, different hair styles | 31.6 ms, 2.73 million | 27.0 ms, 1.50 million |
+| Realistic, short hair and ponytails | 19.8 ms, 0.60 million | 19.1 ms, 0.31 million |
+| Stylized, short hair and ponytails | 22.1 ms, 0.64 million | 20.3 ms, 0.33 million |
+
 ## Limits
 
 - A photo-real 3D head from a video (docs/HEAD_3D.md) and the talking photo are pictures, not lit surfaces: they look the same in both.
