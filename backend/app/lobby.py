@@ -4,12 +4,12 @@ Only the rules, no networking: every call returns the (browser id, message) pair
 here and not in the pages, which anyone can change: who sees whom, who may be asked, and that nobody learns a pick before both have picked.
 Nothing is stored here. Where people stand and what they pick is forgotten when they leave.
 
-Two with a Dating profile go on a date: when they go, they become a match (lobby_dating.py). If one has none it is only a walk, and neither is told why.
+More than two can meet in a group hangout about an interest: groups.py. Two with a Dating profile go on a date: when they go, they become a match (lobby_dating.py). If one has none it is only a walk, and neither is told why.
 
   browser -> server  lobby-enter {key, name, avatar, open, blocked: [tag], profile: {id, key} | null} | lobby-leave | lobby-move {x, z, yaw} | lobby-sign {sign}
                      lobby-open {open} | lobby-mute {id, on} | lobby-block {id} | lobby-unblock {tag, id}
                      lobby-answer {yes} | lobby-pick {place} | lobby-agree {yes}
-                     lobby-report {key, id | room, reason, note, lines}: someone on the square, or whom one went for a walk with
+                     lobby-report {key, id | room | room and who, reason, note, lines}: someone on the square, whom one went for a walk with, or someone of a group
   server -> browser  lobby {you, people, dating, signs} | lobby-in {person} | lobby-out {id} | lobby-at {id, x, z, yaw} | lobby-sign {id, sign}
                      lobby-near {id, date} | lobby-waiting | lobby-pick {again, places} | lobby-differ {yours, theirs} | lobby-go {room, place, with, tag, date: their profile id | null}
                      lobby-over {why} | lobby-blocked {tag, name, id} | lobby-reported {ok}
@@ -23,6 +23,8 @@ import math
 import re
 import time
 from dataclasses import dataclass, field
+
+from .groups import apart
 
 PEOPLE = 6  # in the lobby at once: each is a whole body to draw, and with six an ordinary laptop still keeps up (measured, docs/WORLD.md)
 RADIUS = 9.0  # metres from the middle one can walk
@@ -93,11 +95,12 @@ class Lobby:
     asked: dict[frozenset, float] = field(default_factory=dict)  # tags of two -> when their last meeting ended
     trips: dict[str, tuple[float, dict]] = field(default_factory=dict)  # room of a walk -> when, and tag -> (profile or '', name): for a report
     reports: dict[str, list[float]] = field(default_factory=dict)  # tag -> when they reported
+    groups: object = None  # groups.Groups, set by rooms.py Hub
 
     # ---- who sees whom ----
     def _apart(self, a: Person, b: Person) -> bool:
         """Blocked, whoever did it: neither sees the other, and neither is told why."""
-        return b.tag in a.blocked or a.tag in b.blocked or bool(a.profile and b.profile and (b.profile in a.parted or a.profile in b.parted))
+        return apart(a, b)
 
     def _seers(self, p: Person) -> list[Person]:
         return [o for o in self.people.values() if o.id != p.id and not self._apart(p, o)]
@@ -308,6 +311,8 @@ class Lobby:
         if isinstance(room, str) and room in self.trips and t - self.trips[room][0] < TRIP_KEPT:
             two = self.trips[room][1]
             me, them = two.get(tag), next((v for k, v in two.items() if k != tag), None)
+        elif room is not None and self.groups:
+            me, them = self.groups.two(room, msg.get("who"), tag)
         elif isinstance(i, str) and i in self.people:
             o, mine = self.people[i], next((p for p in self.people.values() if p.tag == tag), None)
             if mine and o.tag != tag and not self._apart(mine, o):
@@ -324,10 +329,16 @@ class Lobby:
         if kind == "lobby-report":
             return self.report(cid, msg)
         if kind == "lobby-enter":
-            return self.enter(cid, msg)
+            return self.enter(cid, msg) + self._groups_for(cid)
         if kind == "lobby-leave":
             return self.leave(cid)
         me = self.people.get(cid)
         act = {"lobby-move": self.move, "lobby-sign": self.sign, "lobby-open": self.set_open, "lobby-mute": self.mute, "lobby-block": self.block,
-               "lobby-unblock": self.unblock, "lobby-answer": self.answer, "lobby-pick": self.pick, "lobby-agree": self.agree}.get(kind)
-        return act(me, msg) if me and act else []
+               "lobby-unblock": self.unblock, "lobby-answer": self.answer, "lobby-pick": self.pick, "lobby-agree": self.agree,
+               **({"lobby-start": self.groups.start, "lobby-join": self.groups.ask} if self.groups else {})}.get(kind)
+        if not me or not act:
+            return []
+        return act(me, msg) + (self._groups_for(cid) if kind in ("lobby-block", "lobby-unblock") else [])
+
+    def _groups_for(self, cid: str) -> Out:
+        return self.groups.list_for(self.people[cid]) if self.groups and self.groups.all and cid in self.people else []

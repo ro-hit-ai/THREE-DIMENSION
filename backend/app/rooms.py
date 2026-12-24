@@ -15,6 +15,7 @@ Protocol (JSON text messages):
                      {"type": "relay", "from", "data"} | {"type": "left"} | {"type": "pong"} | {"type": "error", "code", "message"}
   GET /rooms/info    {"rooms": true, "port", "capacity", "open_to_network", "addresses": [...]}: where others on the network can join
   lobby-...          the avatar world, where two people can agree on a room of their own: lobby.py
+  group-...          its group hangouts, rooms that open with a ticket ("join" with "ticket"): groups.py
 """
 
 from __future__ import annotations
@@ -34,6 +35,7 @@ import time
 from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
+from .groups import LARGEST, Groups
 from .lobby import Lobby
 
 log = logging.getLogger("avatar.rooms")
@@ -78,6 +80,7 @@ class Hub:
 
     def __post_init__(self):
         self.lobby = self.lobby or Lobby(self.reserve, now=self.now, dating=self.dating)
+        self.groups = self.lobby.groups = Groups(self)
 
     def reserve(self) -> str:
         """An empty room for two, for those who are given its code."""
@@ -109,10 +112,14 @@ class Hub:
         beside = [p for p in peers if p in self.here] if cid in self.here else []
         return {**msg, "here": beside} if beside else msg
 
-    def join(self, cid: str, room: object) -> list[tuple[str, dict]]:
+    def join(self, cid: str, room: object, ticket: object = None) -> list[tuple[str, dict]]:
         code = normalize_code(room)
         if not CODE_RE.match(code):
             return [(cid, error("bad_code", f"A room code is {CODE_LEN} letters and digits, like K7P2QX."))]
+        if code in self.groups.all:
+            return self.groups.join(cid, self.groups.all[code], ticket)
+        if ticket is not None:  # a group that is over
+            return [(cid, {"type": "group-out", "why": "over"})]
         if self.where.get(cid) == code:
             return [(cid, self._joined(cid, code, [p for p in self.rooms[code] if p != cid]))]
         members = self.rooms.get(code)
@@ -128,13 +135,15 @@ class Hub:
         beside = {p for p in peers if p in self.here} if cid in self.here else set()
         return out + [(cid, self._joined(cid, code, peers))] + [(p, {"type": "peer-joined", "id": cid, **({"here": True} if p in beside else {})}) for p in peers]
 
-    def leave(self, cid: str) -> list[tuple[str, dict]]:
+    def leave(self, cid: str, gone: bool = True) -> list[tuple[str, dict]]:
         code = self.where.pop(cid, None)
         if code is None:
             return []
         members = self.rooms.get(code, [])
         if cid in members:
             members.remove(cid)
+        if code in self.groups.all:
+            return self.groups.left(cid, self.groups.all[code], gone)
         if not members:
             self.rooms.pop(code, None)
             self.reserved.pop(code, None)
@@ -146,9 +155,10 @@ class Hub:
             return [(cid, error("not_in_room", "Join a room first."))]
         if isinstance(to, str):
             to = [to]
-        if to is not None and (not isinstance(to, list) or len(to) > MAX_CAPACITY or not all(isinstance(t, str) for t in to)):
+        if to is not None and (not isinstance(to, list) or len(to) > max(MAX_CAPACITY, LARGEST) or not all(isinstance(t, str) for t in to)):
             return [(cid, error("bad_message", "relay 'to' is one id or a list of ids."))]
-        others = [p for p in self.rooms[code] if p != cid and (to is None or p in to)]
+        known = self.groups.hears(cid, self.groups.all[code], data) if code in self.groups.all else self.rooms[code]
+        others = [p for p in known if p != cid and (to is None or p in to)]
         return [(p, {"type": "relay", "from": cid, "data": data}) for p in others]
 
     def handle(self, cid: str, msg: object) -> list[tuple[str, dict]]:
@@ -157,7 +167,7 @@ class Hub:
         if kind == "create":
             return self.create(cid)
         if kind == "join":
-            return self.join(cid, msg.get("room"))
+            return self.join(cid, msg.get("room"), msg.get("ticket"))
         if kind == "leave":
             return self.leave(cid) + [(cid, {"type": "left"})]
         if kind == "relay":
@@ -166,6 +176,8 @@ class Hub:
             return [(cid, {"type": "pong"})]
         if isinstance(kind, str) and kind.startswith("lobby-"):
             return self.lobby.handle(cid, msg)
+        if isinstance(kind, str) and kind.startswith("group-"):
+            return self.groups.handle(cid, msg)
         return [(cid, error("bad_message", "Unknown message."))]
 
 
@@ -377,7 +389,7 @@ class RoomServer:
         try:
             await self._session(reader, writer, client)
         finally:
-            self._deliver(self.hub.lobby.leave(cid) + self.hub.leave(cid))
+            self._deliver(self.hub.lobby.leave(cid) + self.hub.leave(cid, False))
             self.hub.here.discard(cid)
             self.clients.pop(cid, None)
             client.raw(None)

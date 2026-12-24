@@ -6,6 +6,9 @@ export const WALK = 1.7, FOUNTAIN = 1.9, EDGE = 8.9; // metres a second; how nea
 const SEND = 0.1, TURN = 9;
 export const SIGNS = { wave: '👋', smile: '😊', heart: '❤️', laugh: '😂', dance: '🕺' };
 export const WHERE = { beach: ['🏖️', 'the beach'], mountains: ['🏔️', 'the mountains'], candle: ['🕯️', 'a candlelit table'] };
+/** Where a group hangout can be (backend/app/groups.py), and how many it can be for. */
+export const GROUP_PLACES = { beach: WHERE.beach, mountains: WHERE.mountains, rooftop: ['🌆', 'the rooftop'] };
+export const GROUP_SIZES = [3, 4, 5, 6, 7, 8, 9, 10];
 const KEEP = { key: 'worldKey', blocked: 'worldBlocked', open: 'worldOpen' };
 
 const PROFILE = /^[0-9a-f]{32}$/;
@@ -29,10 +32,10 @@ function keptJson(storage, key) { try { return JSON.parse(storage.getItem(key));
  * @param connect (on) -> { send(msg), close(), open }: rooms/signal.js
  * @param describe () -> { name, avatar, profile: { id, key } of Dating, or null }; onGo ({ room, place, with, tag, date: their profile's id, or null for a walk }); onSign (id, sign)
  */
-export function createLobby({ connect, describe, storage, onChange = () => {}, onGo = () => {}, onSign = () => {}, random = () => crypto.randomUUID() }) {
+export function createLobby({ connect, describe, storage, onChange = () => {}, onGo = () => {}, onGroup = () => {}, onSign = () => {}, random = () => crypto.randomUUID() }) {
   let link = null, sendIn = 0, sent = '';
   const people = new Map();
-  const s = { on: false, ready: false, error: '', me: null, open: storage.getItem(KEEP.open) !== 'false', ask: null, note: '', dating: false }; // ask: { step: near | wait | pick | differ, id, ... }
+  const s = { on: false, ready: false, error: '', me: null, open: storage.getItem(KEEP.open) !== 'false', ask: null, note: '', dating: false, groups: [], refused: '' }; // ask: { step: near | wait | pick | differ, id, ... }
   let target = null, blocked = (keptJson(storage, KEEP.blocked) ?? []);
   blocked = (Array.isArray(blocked) ? blocked : []).filter((b) => b && /^[0-9a-f]{32}$/.test(b.tag)).map((b) => ({ tag: b.tag, name: cleanName(b.name) || 'Guest', ...(PROFILE.test(b.id) && { id: b.id }) }));
   const keepBlocked = () => storage.setItem(KEEP.blocked, JSON.stringify(blocked.slice(-500)));
@@ -61,6 +64,12 @@ export function createLobby({ connect, describe, storage, onChange = () => {}, o
       case 'lobby-differ': if (s.ask && WHERE[m.yours] && WHERE[m.theirs]) s.ask = { id: s.ask.id, name: s.ask.name, date: s.ask.date, step: 'differ', yours: m.yours, theirs: m.theirs }; break;
       case 'lobby-over': s.note = !s.ask ? '' : m.why === 'apart' ? 'You walked on.' : 'Not this time. There are others to meet.'; s.ask = null; break;
       case 'lobby-go': if (WHERE[m.place] && typeof m.room === 'string') { const go = { room: m.room, place: m.place, with: cleanName(m.with) || 'Guest', tag: String(m.tag ?? ''), date: PROFILE.test(m.date) ? m.date : null }; api.leave(); onGo(go); return; } break;
+      case 'lobby-groups':
+        s.groups = (Array.isArray(m.groups) ? m.groups : []).slice(0, 50).filter((g) => g && typeof g.room === 'string' && GROUP_PLACES[g.place] && Array.isArray(g.names))
+          .map((g) => ({ room: g.room, label: cleanName(g.label), place: g.place, size: num(g.size, 10), names: g.names.slice(0, 10).map((n) => cleanName(n) || 'Guest') }));
+        break;
+      case 'lobby-refused': s.refused = typeof m.message === 'string' ? m.message.slice(0, 200) : ''; break;
+      case 'lobby-group': if (GROUP_PLACES[m.place] && typeof m.room === 'string' && typeof m.ticket === 'string') { const go = { room: m.room, ticket: m.ticket, place: m.place, label: cleanName(m.label) }; api.leave(); onGroup(go); return; } break;
       case 'lobby-blocked': api.blockTag(String(m.tag), m.name, m.id); return;
       case 'error': s.error = typeof m.message === 'string' ? m.message.slice(0, 200) : 'Something went wrong.'; break;
       default: return;
@@ -80,7 +89,7 @@ export function createLobby({ connect, describe, storage, onChange = () => {}, o
     },
     leave() {
       if (!s.on) return;
-      post('leave'); s.on = s.ready = false; s.ask = null; s.me = null; target = null; sent = ''; people.clear();
+      post('leave'); s.on = s.ready = false; s.ask = null; s.me = null; target = null; sent = ''; s.groups = []; s.refused = ''; people.clear();
       const l = link; link = null; l?.close(); onChange();
     },
     /** Walk to this spot. */
@@ -117,6 +126,8 @@ export function createLobby({ connect, describe, storage, onChange = () => {}, o
       if (sendIn <= 0) { sendIn = SEND; const at = { x: +me.x.toFixed(2), z: +me.z.toFixed(2), yaw: +me.yaw.toFixed(2) }, key = JSON.stringify(at); if (key !== sent) { sent = key; post('move', at); } }
     },
     sign(sign) { if (SIGNS[sign] && s.ready) { post('sign', { sign }); onSign('me', sign); } },
+    startGroup(interest, place, size) { s.refused = ''; post('start', { interest, place, size }); },
+    joinGroup(room) { s.refused = ''; post('join', { room }); },
     answer(yes) { if (s.ask) post('answer', { yes: !!yes }); },
     pick(place) { if (s.ask?.step === 'pick' && !s.ask.wait) { s.ask = { ...s.ask, mine: place }; post('pick', { place }); } },
     agree(yes) { if (s.ask?.step === 'differ') post('agree', { yes: !!yes }); },

@@ -35,7 +35,7 @@ export function initLiving({ stage, container, getAvatar, editor, dressing, spea
   document.getElementById('view-tools').append(button);
 
   let hint = null;
-  if (!kept(SEEN)) { hint = Object.assign(document.createElement('p'), { id: 'living-hint', textContent: 'Touch the hair, the face or the clothes to change them' }); layer.append(hint); }
+  if (!kept(SEEN)) { hint = Object.assign(document.createElement('p'), { id: 'living-hint', textContent: 'Touch the hair, face or clothes to change them' }); layer.append(hint); }
 
   const touch = createTouch({
     canvas: stage.renderer.domElement, camera: stage.camera, getAvatar, label, reducedMotion, allowed: () => !busy() && !reveal.scene && getAvatar().object3d.parent !== null,

@@ -14,6 +14,12 @@ A garden square where people walk about as their avatars. Two who come near each
    There are also stickers, voice messages (up to 30 seconds, played when one presses them), and **Selfie**: a picture of you both, taken only when both
    say yes. Each keeps it or throws it away on their own page. **Block** ends it and hides you from each other; **Back** goes to the square.
 
+**Group hangouts.** Press **Group hangouts** on the square to see the ones that are open, or start one: pick what it is about (an interest), where (beach, mountains,
+rooftop) and for how many (3 to 10). Whoever joins leaves the square and stands with the others. **Send** writes to everyone, **Say it** lets your avatar say it, and there are
+stickers, voice messages and **Talk**. Whoever started it can mute someone for everyone, or remove them; a removed person cannot come back. When they leave, whoever has
+been there longest takes over. Anyone can mute someone for themselves, block and report. After a block the two no longer see, hear or read each other, and the others
+notice nothing; if one of the two runs the hangout, the other one leaves it. A hangout with someone you blocked, or who blocked you, is not in your list.
+
 The signs at the bottom (wave, smile, heart, laugh, dance) are seen by everyone on the square.
 
 **Keeping people away.** *Don't approach me*: you are never asked. *Mute*: their signs no longer reach you. *Block*: neither of you sees the other, also next time; they
@@ -28,6 +34,11 @@ began) and on a hangout; read with `scripts/dating_reports.py` (docs/DATING_SAFE
 - `backend/app/lobby_dating.py` is what the lobby asks Friends: whether the key opens the profile, who blocked whom, the connection, a report. A page is given the other's profile id only when
   the two are connected or it blocks them. The key goes to one's own backend only: with another room server set in Live rooms, there are walks and no hangouts.
 - `frontend/src/world/lobby.js` keeps what the server says and walks; `index.js` shows it. Our avatar stays in the middle of the stage and the square moves under it.
+- `backend/app/groups.py` has the rules of group hangouts. A group is a live room that opens only with a ticket, which the square gives to those who may join; a dropped connection
+  comes back with the same ticket within a minute. The server passes on nothing a muted person says or sends. Voices go from page to page, so there it tells every page whom not to play.
+  Names in a group are those the server knows. Nothing is stored; people of a group can be reported for an hour after it ended.
+- `frontend/src/world/groups.js` is the list and the panel. At most six avatars stand on the stage (four on a phone held upright), so an ordinary laptop keeps up: whoever talks comes up
+  for the one who has been quiet longest (`rooms/group.js` pickFront). Everyone is heard and read.
 - `frontend/src/world/together.js` has the stickers, voice messages and the selfie. They go over the line for two that hangouts use; nothing is stored anywhere.
 - `frontend/src/avatar/walk.js` is the walk: the pose follows from the distance gone, so the feet do not slide.
 - Blocks are kept in the browser that blocked, as a tag of the other browser. Someone who clears their browser's data, or uses another browser, comes back as someone new.
@@ -39,6 +50,9 @@ met, picked different places, agreed and went, one of them of phone size.
 
 Measured on a laptop with integrated graphics (window 1366 x 768), six people walking: 60 pictures a second in both looks, 15 ms for one picture; alone on the square 10 ms.
 Before far avatars were drawn more simply (docs/CARTOON_LOOK.md), the stylized look came to 26 with six.
+
+Group hangouts: the rules (`backend/tests/test_groups.py`), the page (`frontend/test/groups.test.js`), and three real Chrome windows on one computer, one of phone size: writing, stickers, a voice
+message, mute, remove, block, report and leaving. How ten look was checked with stand-in avatars. Not checked: ten real people, whose voices each go to nine others.
 
 Not checked: two real computers, a real phone, more than two real people at once.
 
