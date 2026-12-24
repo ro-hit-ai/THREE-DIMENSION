@@ -80,12 +80,12 @@ export async function buildBody(kind, spec, renderer) {
 export function createRemoteStage({ stage, reducedMotion = () => false, pets = () => null }) {
   const them = new Map(); // id -> { avatar, kind, texture, textureId, wanted, label, tag, pet, gesture }
   const visits = new Map(); // whose pet ('me' or an id) -> who strokes it: it goes to them and comes back
-  let laying = null, riding = null, framedFor = '', ours = null, front = [], turn = 0;
+  let laying = null, riding = null, ridePets = false, framedFor = '', ours = null, front = [], turn = 0;
   const spoke = new Map(); // id -> when they last talked, for who stands on the stage
   let covered = { right: 0, bottom: 0 }; // pixels of the picture under a panel: the group stands in the middle of the rest
   const tall = () => stage.camera.aspect < 0.8, most = () => (tall() ? 3 : 5); // others on the stage at once; everyone is heard
 
-  const ownPet = () => { const p = pets()?.own; return p?.object3d.parent ? p : null; }, petOf = (id) => (riding ? null : id === ME ? ownPet() : them.get(id)?.pet ?? null);
+  const ownPet = () => { const p = pets()?.own; return p?.object3d.parent ? p : null; }, petOf = (id) => (riding && !ridePets ? null : id === ME ? ownPet() : them.get(id)?.pet ?? null);
   /** Someone has a pet here, so the picture goes down to the ground. */
   const withPets = () => [ME, ...front].some(petOf);
 
@@ -94,7 +94,7 @@ export function createRemoteStage({ stage, reducedMotion = () => false, pets = (
   /** Ids in their places: ours first, then the others in the order they came into the room. Only the ones whose avatar is up. */
   const order = (speaker = null) => {
     front = pickFront([...them.keys()].filter((id) => them.get(id).avatar).sort(byArrival), front, { speaker, spoke, most: most() });
-    for (const [id, t] of them) if (t.avatar) { t.avatar.object3d.visible = front.includes(id); if (t.pet) t.pet.object3d.visible = t.avatar.object3d.visible && !riding; }
+    for (const [id, t] of them) if (t.avatar) { t.avatar.object3d.visible = front.includes(id); if (t.pet) t.pet.object3d.visible = t.avatar.object3d.visible && (!riding || ridePets); }
     return [ME, ...front];
   };
 
@@ -145,8 +145,9 @@ export function createRemoteStage({ stage, reducedMotion = () => false, pets = (
   }
 
   const api = {
-    /** While both sit in a car (world/rideView.js): fn (id) -> { x, z, yaw, ahead: eyes on the road }, id 'me' or theirs; null = everyone stands in their place again. Pets stay behind. */
-    ride(fn) { const own = pets()?.own; if (own) own.object3d.visible = !fn; riding = fn; framedFor = ''; if (!fn && ours) release(ours); },
+    /** While others say where everyone is, as in a car (world/rideView.js) or at a game (games/): fn (id, i, n) -> { x, z, yaw, ahead: eyes on the road, spot: where a pet waits }, id 'me' or theirs;
+     * null = everyone stands in their place again. Pets stay behind, unless `pets`. */
+    ride(fn, { pets: along = false } = {}) { const own = pets()?.own; if (own) own.object3d.visible = !fn || along; riding = fn; ridePets = along; framedFor = ''; if (!fn && ours) release(ours); },
     /** Someone does something with a pet: a trick of their own, or stroking one. who, of: 'me' or an id. */
     pet(who, act, of) {
       const pet = petOf(of), a = who === ME ? ours : them.get(who)?.avatar;
@@ -229,14 +230,14 @@ export function createRemoteStage({ stage, reducedMotion = () => false, pets = (
       ids.forEach((id, i) => {
         const a = id === ME ? mine : them.get(id).avatar;
         if (!a) return;
-        stand(a, riding?.(id) ?? places[i]); if (laying && !riding) { a.setWalk?.(places[i].speed ?? 0); a.setSit?.(places[i].sit ?? null); }
+        stand(a, riding?.(id, i, ids.length) ?? places[i]); if (laying && !riding) { a.setWalk?.(places[i].speed ?? 0); a.setSit?.(places[i].sit ?? null); }
         byId.set(id, a);
         if (id !== ME) tagFor(them.get(id), them.get(id).label, ids.length);
       });
       const head = (a) => [a.object3d.position.x, EYE_HEIGHT * a.viewScale, a.object3d.position.z];
       for (const [id, target] of looksFor([...byId.keys()], focus)) {
         const a = byId.get(id), to = target && byId.get(target);
-        a.setLookAt?.(to && !riding?.(id)?.ahead ? lookToward(head(a), a.object3d.rotation.y, head(to)) : null);
+        a.setLookAt?.(to && !riding?.(id, ids.indexOf(id), ids.length)?.ahead ? lookToward(head(a), a.object3d.rotation.y, head(to)) : null);
       }
       for (const id of ids.slice(1)) { const a = them.get(id).avatar; a.setReducedMotion(reducedMotion()); a.update(dt); }
       const at = (id) => { const o = byId.get(id)?.object3d; const p = places[ids.indexOf(id)], out = p?.sit ? 0.55 : 0; return o && { x: o.position.x + out * Math.sin(o.rotation.y), z: o.position.z + out * Math.cos(o.rotation.y), yaw: o.rotation.y, speed: p?.speed ?? 0 }; }; // a pet stands before the seat, not in it
@@ -245,7 +246,7 @@ export function createRemoteStage({ stage, reducedMotion = () => false, pets = (
         if (!pet.follow.called) visits.delete(id);
         pet.rig.setReducedMotion(reducedMotion()); pet.rig.listen(!!focus.speaker);
         if (t) { const g = t.avatar.gesture ?? null; if (g !== t.gesture) { t.gesture = g; if (g) pet.react(g); } } // our own sees to that itself (pets/index.js)
-        const host = at(visits.get(id)); pet.update(dt, host ? { ...host, hand: BEFORE } : { ...at(id), spot: petSpot(i, ids.length, tall()) });
+        const host = at(visits.get(id)); pet.update(dt, host ? { ...host, hand: BEFORE } : { ...at(id), spot: riding?.(id, i, ids.length)?.spot ?? petSpot(i, ids.length, tall()) });
       });
     },
   };

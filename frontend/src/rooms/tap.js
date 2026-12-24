@@ -16,7 +16,7 @@ export function tapAvatar(avatar, report) {
 
   if (own.play) avatar.play = (name, opts = {}) => {
     const p = own.play(name, opts);
-    if (name !== 'stroke') report('gesture', { name, strength: opts.strength ?? 1, quiet: !!opts.quiet }); // stroking a pet is told with the pet (meet.js pet())
+    if (!['stroke', 'reach', 'sketch'].includes(name)) report('gesture', { name, strength: opts.strength ?? 1, quiet: !!opts.quiet }); // stroking a pet is told with the pet (meet.js pet()), a move with the game (games/)
     return p;
   };
   if (own.setMouth) avatar.setMouth = (m) => { state.mouth = { open: m?.open ?? 0, widthFactor: m?.widthFactor ?? 1, shape: m?.shape ?? 0, exact: !!m?.exact }; return own.setMouth(m); };
