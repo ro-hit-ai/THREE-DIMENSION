@@ -22,8 +22,8 @@ If the avatar on the stage is not the body that goes with the gender in the prof
   one the person with the higher room id, so two presses at once end the same on both pages. The seed gives both the same order of cards. Picks travel on
   their own. They are sent when made and hidden by the page until both are there: hidden from a person, not from someone who reads the network traffic.
 - It goes over the room's event line as `{type: 'date', data}` (at most 4000 characters), checked in `rooms/protocol.js` and again in `date.js`.
-- `dateView.js` is the screen. `party.js` `DATE_PLACES` draws the two places made for dates. Nothing said or picked on a date is stored; only the answer
-  at the end is (`dating_again`, `PUT /api/dating/profiles/{id}/again/{other}` `{again}` -> `{again, both}`, API version 15). It is deleted with the match,
-  a block or the profile.
+- `dateView.js` is the screen. `party.js` `DATE_PLACES` draws the two places made for dates. Nothing said or picked on a date is stored; only its length, how
+  long each talked (docs/DATING_MATCHES.md, "Learning from dates") and the answer at the end are (`dating_again`, `PUT /api/dating/profiles/{id}/again/{other}` `{again}` -> `{again, both}`, API
+  version 15). With the match or a block all of it goes but one number, how good the date was; that goes with the profile.
 
 Tests: `frontend/test/dating_date.test.js`, `backend/tests/test_dating_matches.py`.

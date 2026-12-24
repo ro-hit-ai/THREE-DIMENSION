@@ -26,6 +26,12 @@ export function fitText(fit) {
   return `${fit}% fit`;
 }
 
+/** Whom People shows of what the backend sent: `person` (null: nobody now), how many `left` after them, whether they are the `wildcard`, and `hidden`: how many wait behind Show more. */
+export function turnOf({ suggestions, today = suggestions.length, wildcard = null }, all = false) {
+  const n = all ? suggestions.length : Math.min(today, suggestions.length), person = n ? suggestions[0] : null;
+  return { person, left: Math.max(0, n - 1), wildcard: !!person && person.id === wildcard, hidden: suggestions.length - n };
+}
+
 export const invitation = (code) => `Would you like to go on an avatar date with me? The code is ${showCode(normalizeCode(code))}.`;
 export const INVITED_FOR = 3 * 3600 * 1000; // ms an invitation keeps its button: the room is long gone after that
 /** The room code in an invitation, or null: only in the sentence the button writes, so no other six letters turn into a button. */

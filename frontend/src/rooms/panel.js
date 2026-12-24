@@ -265,6 +265,8 @@ export function initRooms({ stage, speech, getAvatar, describe, reducedMotion = 
     on(listener) { listeners.push(listener); },
     tick(dt) { meet?.tick(dt); },
     get view() { return view; },
+    /** Who is talking: 'me', someone's id, or null. */
+    get speaker() { return meet?.speaker ?? null; },
     /** For the test page: the parts inside. */
     debug: { voice, remote, get meet() { return meet; } },
   };

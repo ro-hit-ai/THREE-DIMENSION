@@ -1,7 +1,7 @@
 // A date (src/dating/date.js, docs/DATING_DATE.md): two pages played against each other.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { GAMES, PAIRS, PLACES, QUESTIONS, cleanShared, createDate, shuffled } from '../src/dating/date.js';
+import { GAMES, PAIRS, PLACES, QUESTIONS, cleanShared, createDate, shuffled, createMeter } from '../src/dating/date.js';
 import { BACKDROPS, DATE_PLACES } from '../src/party.js';
 import { checkEvent } from '../src/rooms/protocol.js';
 
@@ -72,4 +72,13 @@ test('the lists: every place can be drawn, no card twice, the same order for the
   assert.equal(new Set(QUESTIONS).size, QUESTIONS.length); assert.ok(QUESTIONS.length >= 30); assert.equal(new Set(PAIRS.map(String)).size, PAIRS.length); assert.equal(GAMES.length, 3);
   assert.deepEqual(shuffled(36, 7), shuffled(36, 7)); assert.notDeepEqual(shuffled(36, 7), shuffled(36, 8));
   assert.deepEqual([...shuffled(36, 7)].sort((x, y) => x - y), Array.from({ length: 36 }, (_, i) => i));
+});
+
+test('the meter: time together and who talked, nothing while alone, and a page that slept hardly counts', () => {
+  const m = createMeter();
+  m.tick(5, false, 'me');
+  for (let i = 0; i < 40; i++) m.tick(0.25, true, i < 20 ? 'me' : i < 32 ? 'abc' : null);
+  assert.deepEqual(m.total, { seconds: 10, mine: 5, theirs: 3 });
+  m.tick(3600, true, null); m.tick(-1, true, 'me'); m.tick(NaN, true, 'me');
+  assert.deepEqual(m.total, { seconds: 12, mine: 5, theirs: 3 });
 });

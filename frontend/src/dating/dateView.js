@@ -1,6 +1,8 @@
 // The date on the screen (docs/DATING_DATE.md): both avatars stand on the stage (rooms/), this part of the Dating panel has the place, the games, a way
 // to talk, and at the end the question whether they would meet again. date.js knows the rules.
-import { GAMES, PLACES, createDate } from './date.js';
+import { GAMES, PLACES, createDate, createMeter } from './date.js';
+
+const REASONS = [['rude', 'Rude or hurtful'], ['fake', 'Not who they say they are'], ['unsafe', 'I felt unsafe'], ['other', 'Something else']];
 
 function el(tag, props = {}, ...kids) {
   const e = Object.assign(document.createElement(tag), props);
@@ -14,13 +16,15 @@ const button = (text, act, className = '') => { const b = el('button', { type: '
  * @param stage { place(name | null), confetti(), glad() }: the picture behind, confetti, our avatar's happy face
  * @param body { wanted() -> 'male' | 'female' | null, from the profile; now() -> what stands on the stage; use(kind) }
  * @param invite (matchId, code) -> sends the invitation, resolves to whether it went; again (matchId, yes) -> { both } | null
+ * @param dated (matchId, { seconds, mine, theirs }): the date is over, how long it was and how long each talked; report (matchId, reason) -> whether it was saved
  * @param photo (matchId) -> whether our avatar may wear its photo face with this match
  * @param onEnd () the date is over and the panel is free again
  */
-export function createDateView({ box, rooms, name, say, stage, body, invite, again, photo = () => false, onEnd }) {
+export function createDateView({ box, rooms, name, say, stage, body, invite, again, dated = () => {}, report = null, photo = () => false, onEnd }) {
   let date = null; // { who: { id, display_name }, game: createDate, met, peer, over, code, trouble }
   const id = () => rooms.view?.me ?? null, peer = () => rooms.view?.peer ?? null;
   const parts = {};
+  let clock = 0;
 
   function build(who) {
     const line = el('p', { className: 'dating-date-line' }); line.setAttribute('role', 'status');
@@ -87,17 +91,22 @@ export function createDateView({ box, rooms, name, say, stage, body, invite, aga
 
   function begin(who, host) {
     const game = createDate({ me: id, them: peer, send: (d) => rooms.date(d), onChange: draw, onAgree: () => stage.glad() });
-    date = { who, game, host, met: false, peer: null, code: host ? null : '', over: false, trouble: '', shown: '', set: '' };
+    date = { who, game, host, met: false, peer: null, code: host ? null : '', over: false, trouble: '', shown: '', set: '', meter: createMeter() };
+    const d = date;
+    let last = performance.now();
+    clearInterval(clock);
+    clock = setInterval(() => { const t = performance.now(); d.meter.tick((t - last) / 1000, !!d.peer && peer() === d.peer, rooms.speaker); last = t; }, 250);
     build(who); draw();
     return date;
   }
   /** Over: the room is left, and the question at the end is asked if they did meet. */
   function end() {
     if (!date || date.over) return;
-    const { who, met } = date;
-    date.over = true;
+    const { who, met, meter } = date;
+    date.over = true; clearInterval(clock);
     rooms.leave(); stage.place(null);
     if (!met) { close(); return; }
+    dated(who.id, meter.total);
     const answer = async (yes) => {
       const r = await again(who.id, yes);
       if (!r) { ask.textContent = 'That could not be saved. Please try again.'; return; }
@@ -106,9 +115,15 @@ export function createDateView({ box, rooms, name, say, stage, body, invite, aga
         el('p', { className: 'hint', textContent: r.both ? `Write to ${who.display_name} and pick a time.` : yes ? `If ${who.display_name} says yes too, you will both see it in your chat.` : `${who.display_name} is not told. You can end the match in the chat, under About ${who.display_name}.` }),
         button('Back to the chat', close, 'primary'));
     };
-    const ask = el('p', { className: 'hint', textContent: `Only you see your answer. ${who.display_name} finds out only if you both say yes.` });
+    const ask = el('p', { className: 'hint', textContent: `Only you see your answer. ${who.display_name} finds out only if you both say yes. It also helps to choose who you see next.` });
+    const wrong = report && el('details', { className: 'dating-blocked' }, el('summary', { textContent: 'Something was wrong' }),
+      el('p', { className: 'hint', textContent: `Report and block ${who.display_name}: you no longer see each other, and they are not told. The report stays on the computer that runs this app.` }),
+      el('div', { className: 'row' }, ...REASONS.map(([reason, text]) => button(text, async () => {
+        if (!await report(who.id, reason)) { ask.textContent = 'That could not be saved. Please try again.'; return; }
+        box.replaceChildren(el('h3', { textContent: 'Thank you for telling' }), el('p', { className: 'hint', textContent: `${who.display_name} is reported and blocked.` }), button('Back', close, 'primary'));
+      }, 'dating-delete'))));
     box.replaceChildren(el('h3', { textContent: `Would you like to meet ${who.display_name} again?` }), ask,
-      el('div', { className: 'row dating-choose' }, button('No, thank you', () => answer(false)), button('Yes', () => answer(true), 'primary')), button('Not now', close));
+      el('div', { className: 'row dating-choose' }, button('No, thank you', () => answer(false)), button('Yes', () => answer(true), 'primary')), button('Not now', close), ...(wrong ? [wrong] : []));
   }
   function close() { date = null; box.hidden = true; box.replaceChildren(); box.closest('#dating-panel')?.classList.remove('on-date'); onEnd(); }
 
