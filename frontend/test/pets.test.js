@@ -1,0 +1,97 @@
+// Pets (docs/PETS.md): what is kept and sent, the body made in code, the movements, going with the owner, and the square's messages about them.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import * as THREE from 'three';
+import { ANIMALS, ANIMAL_NAMES, NAME_LENGTH, PATTERN_NAMES, REACTIONS, TRICKS, keepPets, keptPets, normalizePet, standardPet } from '../src/pets/pet.js';
+import { BONES, LEGS, animalShape } from '../src/pets/shape.js';
+import { posesFor, walk } from '../src/pets/moves.js';
+import { besides, createFollower } from '../src/pets/follow.js';
+import { createPet } from '../src/pets/rig.js';
+import { stroke } from '../src/avatar/stroke.js';
+import { createLobby, onGround } from '../src/world/lobby.js';
+import { createDrawing } from '../src/avatar/drawing.js';
+
+const store = (o = {}) => ({ o, getItem: (k) => o[k] ?? null, setItem(k, v) { o[k] = String(v); } });
+const run = (p, s, fn = () => {}) => { for (let t = 0; t < s; t += 1 / 60) { p.update(1 / 60); fn(t); } };
+
+test('what another page sends about a pet is made safe, and nothing else gets through', () => {
+  for (const bad of [null, undefined, 5, 'dog', {}, { animal: 'dragon' }, { animal: 'constructor' }, { animal: '__proto__' }]) assert.equal(normalizePet(bad), null);
+  const p = normalizePet({ animal: 'cat', coat: 'url(x)', second: '#ABCDEF', pattern: 'toString', collar: 7, name: `  Mi\u202e\nlo ${'x'.repeat(60)}`, more: 'x' });
+  assert.deepEqual(Object.keys(p).sort(), ['animal', 'coat', 'collar', 'name', 'pattern', 'second']);
+  assert.deepEqual([p.coat, p.second, p.pattern, p.collar], [ANIMALS.cat.coat, '#abcdef', ANIMALS.cat.pattern, ANIMALS.cat.collar]); assert.ok(p.name.length <= NAME_LENGTH && p.name.startsWith('Milo x'), p.name);
+  assert.equal(normalizePet({ animal: 'dog', name: ' \u200b ' }).name, 'Bruno');
+});
+test('no pet at first; each animal keeps its own name and coat between visits; what cannot be read is left out', () => {
+  const s = store(), k = keptPets(s); assert.equal(k.on, false); k.on = true; k.now = 'cat'; k.pets.cat.name = 'Tiger'; keepPets(s, k);
+  const again = keptPets(s); assert.deepEqual([again.on, again.now, again.pets.cat.name, again.pets.dog.name], [true, 'cat', 'Tiger', 'Bruno']);
+  assert.equal(keptPets(store({ 'avatar-studio-pet': '{oops' })).on, false); assert.equal(keptPets(store({ 'avatar-studio-pet': '{"on":true,"now":"toString"}' })).now, 'dog');
+  keepPets({ setItem() { throw new Error('full'); } }, k);
+});
+test('the page and the server know the same tricks, and every reaction is something a pet can do', () => {
+  const py = fs.readFileSync(new URL('../../backend/app/lobby.py', import.meta.url), 'utf8'), can = posesFor({ hips: 0.36, back: 0.3, drop: 0.05, leg: 0.29, paw: 0.03, thick: 0.1 }).tricks;
+  assert.deepEqual([...py.match(/^TRICKS = \(([^)]*)\)/m)[1].matchAll(/"(\w+)"/g)].map((m) => m[1]), Object.keys(TRICKS));
+  for (const t of [...Object.keys(TRICKS), 'love', ...Object.values(REACTIONS)]) assert.ok(can[t], t);
+});
+test('every tile has its picture', () => { for (const a of ANIMAL_NAMES) for (const n of [a, ...PATTERN_NAMES.map((p) => `${a}-${p}`)]) assert.ok(fs.existsSync(new URL(`../public/ui/pet-${n}.webp`, import.meta.url)), n); });
+
+for (const animal of ANIMAL_NAMES) {
+  test(`${animal}: one closed skin that hangs on its bones`, () => {
+    const g = animalShape(animal).geometry, { array: ix } = g.index, edges = new Set(), { skinWeight, skinIndex, position } = g.attributes; let open = 0, volume = 0;
+    for (let i = 0; i < ix.length; i += 3) { for (let k = 0; k < 3; k++) edges.add(`${ix[i + k]}_${ix[i + (k + 1) % 3]}`); const [a, b, c] = [0, 1, 2].map((k) => new THREE.Vector3().fromBufferAttribute(position, ix[i + k])); volume += a.dot(b.cross(c)) / 6; }
+    for (const e of edges) if (!edges.has(e.split('_').reverse().join('_'))) open++;
+    assert.equal(open, 0); assert.ok(volume > 0.005, 'the outside is outside'); assert.ok(ix.length / 3 < 16000, `${ix.length / 3} triangles`);
+    for (let i = 0; i < position.count; i++) { const w = [0, 1, 2, 3].map((k) => skinWeight.getComponent(i, k)); assert.ok(Math.abs(w[0] + w[1] + w[2] + w[3] - 1) < 1e-4); assert.ok(skinIndex.getX(i) < BONES.length); }
+  });
+  test(`${animal}: every trick keeps it whole and above the ground, and ends where it began`, async () => {
+    const p = createPet(standardPet(animal)), low = new THREE.Vector3();
+    for (const name of [...Object.keys(TRICKS), 'love', 'happy']) {
+      let done = null; p.do(name).then((v) => { done = v; }); assert.equal(p.trick, name);
+      run(p, 9.5, () => { for (const n of BONES) { const b = p.bones[n].getWorldPosition(low); assert.ok(b.toArray().every(Number.isFinite), `${name} ${n}`); assert.ok(b.y > -0.03, `${name}: ${n} at ${b.y.toFixed(3)}`); assert.ok(b.length() < 1.6, `${name} ${n}`); } });
+      await null; assert.equal(done, true, name); assert.equal(p.trick, null);
+    }
+    p.dispose();
+  });
+  test(`${animal}: its feet do not slide while it walks`, () => {
+    const p = createPet(standardPet(animal)), v = 1.4, at = new THREE.Vector3(), was = {}; p.setWalk(v); run(p, 1.5); let slid = 0, n = 0, z = 0;
+    run(p, 2, () => { z += v / 60; for (const l of LEGS) { p.bones[`${l}_paw`].getWorldPosition(at); const on = at.y < animalShape(animal).joints[`${l}_paw`][1] + 0.003; if (on && was[l]?.on) { slid += Math.abs(at.z + z - was[l].z); n++; } was[l] = { on, z: at.z + z }; } });
+    assert.ok(n > 60, `${n}`); assert.ok(slid / n < 0.006, `${(slid / n * 1000).toFixed(1)} mm a picture`); p.dispose();
+  });
+}
+test('left alone it sits, later it lies down, and it gets up to walk; walking ends a trick', () => {
+  const p = createPet(standardPet('dog')); run(p, 5); assert.ok(p.sitting); p.setWalk(1); run(p, 1); assert.ok(!p.sitting); p.setWalk(0); p.do('sleep'); run(p, 1); p.setWalk(1); run(p, 0.1); assert.equal(p.trick, null); p.dispose();
+});
+test('a pet is drawn in both looks like the avatars', () => {
+  const scene = new THREE.Scene(), d = createDrawing(scene), p = createPet(standardPet('cat')); scene.add(p.object3d); d.set('stylized'); d.prepare(); let lines = 0; p.object3d.traverse((o) => { if (o.name === 'cartoon-outline' && o.visible) lines++; }); assert.ok(lines >= 1); d.set('realistic'); d.prepare(); p.object3d.traverse((o) => { if (o.name === 'cartoon-outline') assert.equal(o.visible, false); });
+});
+test('a walk goes round: the same after one stride', () => { for (const hop of [false, true]) { const a = walk(0.2, 0.6, 1, { hop }), b = walk(0.8, 0.6, 1, { hop }); for (const l of LEGS) a[l].forEach((v, i) => assert.ok(Math.abs(v - b[l][i]) < 1e-9)); } });
+
+const go = (f, owner, s, fn = () => {}) => { for (let t = 0; t < s; t += 1 / 60) { owner.x += Math.sin(owner.yaw) * owner.speed / 60; owner.z += Math.cos(owner.yaw) * owner.speed / 60; fn(f.update(1 / 60, owner)); } };
+test('it keeps up with its owner, stops beside them, and comes at once when they are far away', () => {
+  const f = createFollower(), o = { x: 0, z: 0, yaw: 0, speed: 0 }; go(f, o, 0.1); assert.ok(f.state.x < -0.5, 'on their right');
+  o.speed = 1.7; go(f, o, 4); assert.ok(Math.hypot(f.state.x - o.x, f.state.z - o.z) < 1.3); o.speed = 0; go(f, o, 3); const b = besides(o); assert.ok(Math.hypot(f.state.x - b.x, f.state.z - b.z) < 0.42); assert.equal(f.state.speed, 0);
+  o.x = 9; f.update(1 / 60, o); assert.ok(Math.abs(f.state.x - 9) < 1);
+});
+test('it never walks into the fountain or through its owner', () => {
+  const f = createFollower({ ground: onGround }), o = { x: 0, z: 2.6, yaw: 0, speed: 0 }; go(f, o, 0.1); let near = 9, fountain = 9;
+  for (const yaw of [Math.PI / 2, Math.PI, -Math.PI / 2, 0.4, 2.6]) { o.yaw = yaw; o.speed = 0; go(f, o, 1.5, (s) => { near = Math.min(near, Math.hypot(s.x - o.x, s.z - o.z)); fountain = Math.min(fountain, Math.hypot(s.x, s.z)); }); }
+  assert.ok(near > 0.24, `${near}`); assert.ok(fountain > 1.89, `${fountain}`);
+});
+test('called, it comes to the hand and goes back afterwards', () => {
+  const f = createFollower(), o = { x: 0, z: 0, yaw: 0, speed: 0 }; go(f, o, 0.1); f.call(2); go(f, o, 1.5); assert.ok(f.called && f.state.z > 0.25, `${f.state.z}`); go(f, o, 3); assert.ok(!f.called);
+});
+test('to stroke it one crouches with the feet on the ground', () => {
+  for (const low of [0, 0.5, 1]) { const p = stroke.pose(1.5, {}, { low }), [h, k, a] = [p.rot.hip_l[0], p.rot.knee_l[0], p.rot.ankle_l[0]]; assert.ok(Math.abs(h + k + a) < 1e-9, 'flat soles'); assert.ok(p.rootY < -0.3 && p.rootY > -0.75); assert.ok(Math.abs(0.9 + p.rootY - 0.45 * (Math.cos(h) + Math.cos(h + k))) < 1e-9); }
+});
+
+function square() {
+  const sent = [], pets = []; let on; const lobby = createLobby({ storage: store(), random: () => '0123456789abcdef-key', describe: () => ({ name: 'Asha', avatar: {} }), onPet: (...a) => pets.push(a), connect(o) { on = o; return { open: false, send: (m) => sent.push(m), close() {} }; } });
+  lobby.enter(); on.state('open'); on.message({ type: 'lobby', you: { id: 'p1', x: 0, z: 5, yaw: 0 }, people: [{ id: 'p2', name: 'Ravi', avatar: {}, open: true, x: 1, z: 5, yaw: 0 }] }); return { lobby, sent, pets, say: (m) => on.message({ type: 'lobby-pet', ...m }) };
+}
+test('on the square: tricks of one’s own pet, stroking anyone’s, and nothing else', () => {
+  const w = square(); w.lobby.pet('paw'); assert.deepEqual(w.sent.at(-1), { type: 'lobby-pet', act: 'paw' }); w.lobby.pet('love', 'p2'); assert.deepEqual(w.sent.at(-1), { type: 'lobby-pet', act: 'love', id: 'p2' });
+  const n = w.sent.length; w.lobby.pet('sit', 'p2'); w.lobby.pet('fly'); assert.equal(w.sent.length, n); assert.deepEqual(w.pets, [['me', 'paw', 'me'], ['me', 'love', 'p2']]); w.pets.length = 0;
+  w.say({ id: 'p2', of: 'p1', act: 'love' }); w.say({ id: 'p2', of: 'p2', act: 'spin' }); assert.deepEqual(w.pets, [['p2', 'love', 'me'], ['p2', 'spin', 'p2']]);
+  for (const bad of [{ id: 'p9', of: 'p1', act: 'love' }, { id: 'p2', of: 'p1', act: 'sit' }, { id: 'p2', of: 'p2', act: 'constructor' }, { id: 'p2', of: 'p7', act: 'love' }]) w.say(bad); assert.equal(w.pets.length, 2);
+});
+test('one turns to a pet to stroke it, until one walks on', () => { const w = square(), me = w.lobby.state.me; w.lobby.face(3, 5); for (let i = 0; i < 90; i++) w.lobby.tick(1 / 60); assert.ok(Math.abs(me.yaw - Math.PI / 2) < 0.02); for (let i = 0; i < 60; i++) w.lobby.tick(1 / 60, [0, 1]); assert.ok(Math.abs(me.yaw) < 0.05); });

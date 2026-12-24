@@ -27,11 +27,11 @@ if (control('Hair')) swatches(control('Hair'), [['#17120f', 'Black'], ['#3b2417'
 for (const [id, name] of [['face-view', 'Face view, or the full body'], ['autorotate', 'Turn slowly by itself'], ['reset-view', 'Reset the view'], ['drawing-toggle', 'Stylized look, or realistic']]) $(id).title = name;
 
 // ---- the drawer: one panel at a time ----
-const mine = new Set(['spec-panel', 'dress-panel', 'panel', 'upload-panel']);
+const mine = new Set(['spec-panel', 'dress-panel', 'panel', 'pet-panel', 'upload-panel']);
 const talk = new Set(['speech-panel', 'chat-panel', 'talk-panel', 'rooms-panel']);
 const TITLES = { 'present-panel': 'Present', 'dating-panel': 'Friends' };
 const list = [
-  ['spec-panel', 'nav-character'], ['panel', 'nav-moves'], ['dress-panel', 'dress-toggle', true], ['upload-panel', 'nav-photo'], ['present-panel', 'nav-present'], ['dating-panel', 'nav-dating'],
+  ['spec-panel', 'nav-character'], ['panel', 'nav-moves'], ['dress-panel', 'dress-toggle', true], ['pet-panel', 'nav-pet'], ['upload-panel', 'nav-photo'], ['present-panel', 'nav-present'], ['dating-panel', 'nav-dating'],
   ['speech-panel', 'tab-speak'], ['chat-panel', 'chat-toggle', true], ['talk-panel', 'talk-toggle', true], ['rooms-panel', 'rooms-toggle', true],
 ].map(([root, button, own = false]) => ({ root: $(root), button: $(button), own })).filter((p) => p.root && p.button);
 let lastTalk = 'speech-panel', lastMine = 'spec-panel', opened = null;

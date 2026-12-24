@@ -15,6 +15,7 @@
 //   avatar.setMouth({open, widthFactor, shape})  // 0..1 mouth opening from the audio; the face follows (styled rigs)
 //   avatar.play(name, {strength, quiet})   // talking beats: 'beat_r' | 'beat_l' | 'beat_both'; quiet = never interrupt
 //   avatar.play('point_l' | 'point_r')     // the arm out to something beside it (its own left or right); acting.js has the other gestures that go with words
+//   avatar.play('stroke', {low})          // crouches and strokes a pet in front of it (stroke.js); low: 0..1, how small the animal is
 //   avatar.feel('glad' | 'sorry', seconds) // the face of one sentence; a chosen mood stays as it is
 //   avatar.setMirror(state | null)         // mirror mode: copy a face from the webcam (state from mirror.js createMirror().update); null = own life
 //   avatar.setPhotoMatch(0..1)             // styled rigs: how far the photo's skin colour is moved to the body skin tone
@@ -33,12 +34,13 @@ import { walkPose } from './walk.js';
 import { mirrorJoints } from './mirror.js';
 import { GESTURES, GESTURE_NAMES, idle } from './gestures.js';
 import { ACT_GESTURES, FEELINGS } from './acting.js';
+import { stroke } from './stroke.js';
 import { easeInOutCubic, lerp } from './ease.js';
 import { buildStyledRig } from './styledRig.js';
 import { GAZE_LIMIT, createBlinker, createGaze, talkingHead } from './faceAnim.js';
 import { MOODS, MOOD_GESTURES, MOOD_NAMES, REACTION_NAMES, createMoodMixer, gestureFace } from './moods.js';
 
-const ALL_GESTURES = { ...GESTURES, ...MOOD_GESTURES, ...ACT_GESTURES };
+const ALL_GESTURES = { ...GESTURES, ...MOOD_GESTURES, ...ACT_GESTURES, stroke };
 const STRAIGHT = [0, 0, 0, 0, 0];
 const FEEL_FADE = 0.4; // seconds a feeling takes to come and to go
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));

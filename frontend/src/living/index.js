@@ -21,7 +21,7 @@ const keep = (key, v) => { try { localStorage.setItem(key, v); } catch { /* a pr
  * @param tools for what the person tells it (ask.js): { kind(): the body asked for, showKind(kind), stop(), speak(text), hush(), toChat(text), view('face' | 'body'), turn(on), draw('realistic' | 'stylized'), hairStyles } or null
  * @param light { setMood(name), update(dt) } or null (light.js); opener { openAt(part), canOpen(part) } (ui/open.js); reducedMotion()
  */
-export function initLiving({ stage, container, getAvatar, editor, dressing, speaking, writing, busy, turning, light = null, opener, reducedMotion = () => false, tools = null }) {
+export function initLiving({ stage, container, getAvatar, editor, dressing, speaking, writing, busy, turning, section = () => dressing.section, light = null, opener, reducedMotion = () => false, tools = null }) {
   const layer = Object.assign(document.createElement('div'), { id: 'living' });
   layer.innerHTML = '<div id="living-name" aria-hidden="true"><span></span> <i>· click to change</i></div><div id="living-fan" role="dialog"></div>';
   container.append(layer);
@@ -109,7 +109,7 @@ export function initLiving({ stage, container, getAvatar, editor, dressing, spea
     update(dt) {
       const avatar = getAvatar(), gesture = avatar.gesture ?? null, scale = avatar.viewScale ?? 1;
       if (busy() && fan.part) fan.close();
-      film.update(dt, sceneOf({ part: reveal.scene ?? fan.part ?? (showsFor > 0 ? shows : null), section: dressing.section, gesture, speaking: speaking(), writing: writing() }), { scale });
+      film.update(dt, sceneOf({ part: reveal.scene ?? fan.part ?? (showsFor > 0 ? shows : null), section: section(), gesture, speaking: speaking(), writing: writing() }), { scale });
       stage.camera.lookAt(stage.controls.target); stage.camera.updateMatrixWorld(); // the choices stand where the picture will show the part
       showsFor -= dt; history?.update(dt); ask?.update(dt); reveal.update(dt); touch.update(dt); fan.update(dt, scale);
       light?.setMood(DANCES.has(gesture) ? 'stage' : writing() ? 'thinking' : avatar.mood ?? null); light?.update(dt);

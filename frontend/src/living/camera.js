@@ -16,13 +16,14 @@ export const SHOTS = {
   bottom: { at: 0.62, far: 2.3, up: 0.08, round: 0, sway: 0.04, push: 0 },
   outfit: { at: 0.98, far: 2.85, up: 0.05, round: 0.1, sway: 0.08, push: 0 },
   jewels: { at: 1.5, far: 1.35, up: 0.05, round: 0.1, sway: 0.05, push: 0 },
+  pet: { at: 0.6, far: 2.9, up: 0.1, round: -0.12, sway: 0.05, push: 0, x: -0.26 }, // beside the avatar (pets/)
   // the photo reveal (reveal.js): straight from the front, so the photo lies on the head; afterwards a slow look round it
   reveal: { at: 1.63, far: 1.3, up: 0.02, round: 0, sway: 0, push: 0 },
   revealed: { at: 1.63, far: 1.2, up: 0.03, round: 0, sway: 0.45, push: 0 },
   shoes: { at: 0.2, far: 1.5, up: 0.32, round: 0.2, sway: 0.03, push: 0 },
 };
 /** What the open section of Dress up is about. */
-const SECTIONS = { looks: 'outfit', clothes: 'outfit', hair: 'hair', extras: 'face', jewels: 'jewels' };
+const SECTIONS = { looks: 'outfit', clothes: 'outfit', hair: 'hair', extras: 'face', jewels: 'jewels', pet: 'pet' };
 export const DANCES = new Set(['dance', 'disco', 'robot']);
 
 /** Shots the person asked for by touching a part: they are followed even right after turning the view. */
@@ -62,7 +63,7 @@ const SWING = { dance: 0.55, revealed: 0.9 }; // how fast it sways
 /** The pose of a shot after `time` seconds in it. scale: the body's height scale; aspect: a narrow picture needs a little more distance. */
 export function shotPose(name, { scale = 1, time = 0, aspect = 1.5 } = {}) {
   const s = SHOTS[name], ease = 1 - Math.exp(-time / 4), narrow = Math.max(1, Math.min(1.5, 0.8 / aspect));
-  return { x: 0, z: 0, at: s.at * scale, up: s.up, far: s.far * narrow * (1 - s.push * ease), round: s.round + s.sway * Math.sin(time * (SWING[name] ?? 0.22)) };
+  return { x: s.x ?? 0, z: 0, at: s.at * scale, up: s.up, far: s.far * narrow * (1 - s.push * ease), round: s.round + s.sway * Math.sin(time * (SWING[name] ?? 0.22)) };
 }
 
 /**
