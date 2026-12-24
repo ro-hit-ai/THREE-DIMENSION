@@ -131,7 +131,7 @@ for (const [body, [load, build]] of Object.entries(BODIES)) {
     a.setMood('thinking', { gesture: false }); run(a, FADE + 0.3);
     now = where();
     assert.ok(moved(now, 'Bip01_LInnerEyebrow').y > moved(now, 'Bip01_RInnerEyebrow').y + 0.003, 'thinking: one brow up');
-    assert.ok(moved(now, 'Bip01_LMouthCorner').x > 0.001 && moved(now, 'Bip01_RMouthCorner').x > 0.001, 'the mouth to one side');
+    assert.ok(moved(now, 'Bip01_LMouthCorner').x + moved(now, 'Bip01_RMouthCorner').x > 0.002, 'the mouth to one side'); // its middle: the trace of a smile at rest, which had it wider, is gone as well
 
     a.setMood(null); run(a, FADE + 0.3);
     now = where();

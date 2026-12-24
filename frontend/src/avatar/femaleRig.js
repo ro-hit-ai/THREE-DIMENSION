@@ -148,7 +148,7 @@ export function buildFemaleRig({ model, textures, faceModel = null, faceMap = nu
     for (const [n, a, k] of [['normal', h.normals, 3], ['along', h.along, 3], ['card', h.card, 3], ['silver', h.silver, 1], ['hairs', h.hairs, 1]]) g.setAttribute(n, new THREE.BufferAttribute(a, k));
     const cg = new THREE.BufferGeometry();
     cg.setAttribute('position', new THREE.BufferAttribute(cap.positions, 3)); cg.setIndex(new THREE.BufferAttribute(cap.indices, 1)); cg.computeVertexNormals();
-    const strands = strandMaterial(hairDye), scalp = new THREE.MeshStandardMaterial({ roughness: 0.8, side: THREE.DoubleSide }), group = new THREE.Group();
+    const strands = strandMaterial(hairDye, { silky: name in HER_HAIR }), scalp = new THREE.MeshStandardMaterial({ roughness: 0.8, side: THREE.DoubleSide }), group = new THREE.Group();
     group.name = `hair-${name}`; group.matrixAutoUpdate = false; group.matrix.copy(onHead);
     const capMesh = new THREE.Mesh(cg, scalp);
     let strandMesh;

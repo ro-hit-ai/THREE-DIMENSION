@@ -2,6 +2,7 @@
 
 The row under the gestures has the moods (Neutral, Happy, Surprised, Angry, Thinking) and two reactions (Wave, Laugh).
 
+- **At rest** (no mood) the face has a trace of a smile (`REST_FACE` in `gestures.js`) and the head leans about 2 degrees to one side. A mood takes its place, talking halves it, mirror mode switches it off; with reduced motion the head stays upright.
 - **A mood stays** until you pick another. It changes the face, adds a small change of posture to the idle and talking movement, and plays a short
   gesture once when you pick it (happy: a bounce with open hands; surprised: a jolt back with the hands up; angry: fists that shake, a shake of the head
   and a stamp; thinking: the hand to the chin). Going from one mood to the next takes about 0.6 s, eased in and out; the two faces blend on the way.

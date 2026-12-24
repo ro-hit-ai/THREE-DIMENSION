@@ -79,6 +79,8 @@ the nose within 3 to 8 mm), so hats, a hood and the hair's top fit without chang
 - **Long hair:** it lies on her front and back as measured on her body in his pose (`src/avatar/herBody.js`, `python3 tools/measure-her-body.py`; figure `her` in `hairHang.js`).
   In a count of about 14,000 points of long hair below the head, 16 (0.1 %) dipped into her, at the sides of the chest. The ponytail of her own head (two pieces of the head mesh,
   320 triangles) and her loose strands are taken out while built hair is on; her lashes stay.
+- **Locks** (`herHair.js`): loose hair is combed into 24 to 26 locks a side. Strands of a lock draw together towards the tips, and each lock has its own length, depth, wave and tone; the layers beside the face end higher,
+  the hairs at the hairline are finer, and 420 single hairs stand a little off the rest. No wave or loose hair may swing in front of an eye. The strands that hang underneath are not drawn together, so no gap opens at the back.
 - **Her clothes:** her picture is laid out otherwise than his, so shirt, jeans and shoes are told apart by their colour (pink, blue, nearly black) and by the bones a point moves with.
   Their brightness in the picture (0.27 and 0.06, linear) keeps the folds. Under a skirt her legs are not drawn in: her jeans are narrow already.
 - **Glasses:** her eyes sit 9 mm lower on the head than his, so the glasses are moved down by that.

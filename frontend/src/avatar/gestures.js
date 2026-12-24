@@ -15,18 +15,21 @@ export function breath(time, period = 4.2) {
 /** Slow wander that never repeats exactly: three sines at unrelated speeds, -1..1. */
 export const wander = (time, seed = 0) => (Math.sin(0.53 * time + seed) * 0.5 + Math.sin(0.31 * time + 1.7 * seed + 1.3) * 0.33 + Math.sin(0.87 * time + 2.9 * seed + 0.4) * 0.17);
 
-/** Always-on layer: breathing and a slight sway. */
+/** The face at rest: a trace of a smile that also reaches the cheeks and the lids, so nobody stares. A mood, a gesture's own face and speech go over it. */
+export const REST_FACE = { smile: 0.24, cheek: 0.2, squint: 0.08, browUp: 0.08 };
+/** Always-on layer: breathing and a slight sway, round a relaxed stance: the weight a little on one leg, the head a little to one side. */
 export function idle(time, ctx) {
   const m = ctx.reduced ? 0.25 : 1;
   const sway = ctx.reduced ? 0 : 1;
   const b = breath(time) * 2 - 1; // -1 out .. 1 in
   const slow = wander(time, 0), drift = wander(time, 2.1), tilt = wander(time, 4.7);
   return {
+    face: REST_FACE,
     rot: {
       hips: [0, 0, 0.012 * slow * sway],
       spine: [0.018 * b * m, 0, -0.01 * slow * sway],
-      neck: [-0.008 * b * m, 0.03 * drift * sway, 0.008 * tilt * sway],
-      head: [-0.01 * b * m + 0.012 * wander(time, 6.3) * sway, 0.04 * drift * sway, 0.018 * tilt * sway], // a slight nod and tilt now and then, as a head at rest is never still
+      neck: [-0.008 * b * m, 0.03 * drift * sway, (0.022 + 0.008 * tilt) * sway],
+      head: [-0.01 * b * m + 0.012 * wander(time, 6.3) * sway, 0.04 * drift * sway, (0.034 + 0.018 * tilt) * sway], // a slight nod and tilt now and then, as a head at rest is never still
       shoulder_l: [0, 0, 0.014 * b * m],
       shoulder_r: [0, 0, -0.014 * b * m],
       elbow_l: [-0.1, 0, 0],

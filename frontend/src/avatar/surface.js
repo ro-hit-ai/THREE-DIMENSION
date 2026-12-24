@@ -56,7 +56,7 @@ export const skinScatter = (amount) => /* glsl */`
   #endif`;
 
 /** Hair shines in a band across the strands (Kajiya-Kay): a sharp highlight in the light's colour and a wide one in the hair's. Needs vHairAlong (view space), hairRandom, hairOpen and hairGlint (how much this bit of a hair shines, about 0.3..1.7). */
-export const HAIR_LIGHT = /* glsl */`
+const hairLight = (sharp, wide, through) => /* glsl */`
   #if NUM_DIR_LIGHTS > 0
   {
     vec3 T = normalize(vHairAlong), V = normalize(vViewPosition);
@@ -66,10 +66,17 @@ export const HAIR_LIGHT = /* glsl */`
       vec3 t1 = normalize(T + nonPerturbedNormal * (-0.06 + 0.1 * hairRandom)), t2 = normalize(T + nonPerturbedNormal * (0.1 + 0.16 * hairRandom));
       float d1 = dot(t1, H), d2 = dot(t2, H);
       float s1 = pow(sqrt(max(0.0, 1.0 - d1 * d1)), 130.0), s2 = pow(sqrt(max(0.0, 1.0 - d2 * d2)), 26.0);
-      reflectedLight.directSpecular += directionalLights[i].color * lit * hairOpen * (0.025 * s1 * hairGlint + 0.6 * s2 * mix(1.0, hairGlint, 0.5) * (diffuseColor.rgb + 0.004));
+      reflectedLight.directSpecular += directionalLights[i].color * lit * hairOpen * (${sharp} * s1 * hairGlint + ${wide} * s2 * mix(1.0, hairGlint, 0.5) * (diffuseColor.rgb + 0.004));
+      // light from behind comes through the thin hair at the outline
+      float edge = 1.0 - abs(dot(nonPerturbedNormal, V));
+      reflectedLight.directSpecular += directionalLights[i].color * hairOpen * smoothstep(0.0, 0.7, -dot(V, L)) * edge * edge * edge * ${through} * (diffuseColor.rgb + 0.01);
     }
   }
   #endif`;
+/** Short and close-cut hair, beards. */
+export const HAIR_LIGHT = hairLight('0.025', '0.6', '0.0');
+/** Combed, hanging hair: silkier. hairSheen: how strong the wide band is (the stylized look wants a narrow one). */
+export const SILK_LIGHT = hairLight('0.045', '0.8 * hairSheen', '0.55');
 
 /**
  * Where skin is oily, in the head's own space (metres, rest pose; the shipped head): the middle of the forehead, the ridge and tip of
