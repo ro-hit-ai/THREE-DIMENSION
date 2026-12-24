@@ -12,7 +12,7 @@ export const STEPS = [
 const FIELD_STEP = {
   display_name: 'about', birth_date: 'about', gender: 'about', city: 'about', languages: 'about', consent: 'about',
   wants_genders: 'wants', age_range: 'wants', travel_km: 'wants', intent: 'wants',
-  answers: 'questions', interests: 'interests', sensitive: 'private', avatar_id: 'save',
+  answers: 'questions', interests: 'interests', sensitive: 'private', avatar_id: 'save', avatar_look: 'save',
 };
 /** The step a field of the backend's answer belongs to ('answers.3' -> 'questions'). */
 export const stepOf = (field) => FIELD_STEP[String(field).split('.')[0]] ?? 'save';
@@ -48,6 +48,7 @@ export function emptyDraft() {
     interests: [],
     sensitive: {}, // field id -> { on, answer, accepted, importance }; only those with on go to the backend
     avatar_id: null, link_avatar: true,
+    look: null, show_look: true, // the avatar on their card (look.js)
   };
 }
 
@@ -118,6 +119,7 @@ export function toBody(draft, options, { currentAvatar = null, signingUp = true 
     interests: [...draft.interests],
     sensitive: options.sensitive.filter((q) => draft.sensitive[q.id]?.on && draft.sensitive[q.id].answer).map((q) => shape(q, draft.sensitive[q.id])),
     avatar_id: draft.link_avatar ? currentAvatar ?? draft.avatar_id ?? null : null,
+    avatar_look: draft.show_look ? draft.look : null,
   };
   if (signingUp) body.consent = !!draft.consent;
   return body;
@@ -133,5 +135,6 @@ export function fromProfile(p) {
     answers: entries(p.answers), interests: [...p.interests],
     sensitive: Object.fromEntries(Object.entries(entries(p.sensitive)).map(([k, v]) => [k, { on: true, ...v }])),
     avatar_id: p.avatar_id ?? null, link_avatar: !!p.avatar_id,
+    look: p.avatar_look ?? null, show_look: !!p.avatar_look,
   };
 }
