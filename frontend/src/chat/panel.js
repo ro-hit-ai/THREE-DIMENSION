@@ -163,7 +163,9 @@ export function initChatPanel(toggle, { speech, getAvatar }) {
   toggle.addEventListener('click', () => open(root.hidden));
   $('#chat-close').addEventListener('click', () => open(false));
 
-  return { open, ask: (words) => ask(words), get session() { return chat; },
+  return { open, ask: (words) => ask(words),
+    /** Opens the chat with these words in the box; the person sends them. */
+    draft(words) { open(true); text.value = words; }, get session() { return chat; },
     /** A model on this computer is writing an answer (the page then draws less, main.js). */
     get writing() { return onThisComputer && chat.writing; } };
 }

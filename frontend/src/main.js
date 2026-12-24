@@ -464,7 +464,7 @@ living = initLiving({
   tools: {
     kind: () => wanted, showKind, view: (v) => setFaceView(v === 'face'), turn: setAutoRotate,
     mood(name) { avatar.setMood(name); showMood(); }, stop() { avatar.stop?.(); speech.stop(); setAutoRotate(false); }, hush: () => speech.stop(), speak: (words) => speech.speakText(words),
-    toChat(words) { chat.open(true); const box = document.getElementById('chat-text'); box.value = words; box.focus(); }, // the person presses Send: the chat may use a model elsewhere
+    toChat: (words) => chat.draft(words), // the person presses Send: the chat may use a model elsewhere
   },
   light: createMoodLight({ stage, reducedMotion: () => mq.matches }), opener: createOpener({ dressing }),
 });
