@@ -1,5 +1,6 @@
 // Backdrops behind the avatar and confetti. Drawn in code; nothing is loaded.
 import * as THREE from 'three';
+import { REAL_PLACES } from './places/index.js';
 
 const W = 1024, H = 640;
 const sky = (g, stops) => { const f = g.createLinearGradient(0, 0, 0, H); stops.forEach(([at, c]) => f.addColorStop(at, c)); g.fillStyle = f; g.fillRect(0, 0, W, H); };
@@ -7,11 +8,10 @@ const glow = (g, x, y, r, c) => { const f = g.createRadialGradient(x, y, 0, x, y
 const dot = (g, x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
 function seeded(a) { return () => { a = (a * 1664525 + 1013904223) >>> 0; return a / 4294967296; }; }
 
-/** ground: the floor's colour, fog: what it fades into, draw: the picture behind. */
+/** ground: the floor's colour, fog: what it fades into, draw: the picture behind. real: a place in 3D instead (places/). */
 export const BACKDROPS = {
   sunset: { ground: '#d98a63', fog: '#ffb27a', draw(g) { sky(g, [[0, '#4b2a7b'], [0.35, '#c4487a'], [0.6, '#ff8a5c'], [1, '#ffd18a']]); glow(g, 700, 370, 260, 'rgba(255,240,190,0.9)'); dot(g, 700, 370, 62, '#fff1c4'); for (const [y, c, n] of [[430, '#a4466f', 3], [480, '#7c3464', 5], [540, '#552653', 4]]) { g.fillStyle = c; g.beginPath(); g.moveTo(0, H); for (let x = 0; x <= W; x += 8) g.lineTo(x, y + 26 * Math.sin(x / 90 * n / 3 + n) + 12 * Math.sin(x / 31 + n)); g.lineTo(W, H); g.fill(); } } },
-  beach: { ground: '#f3dfb4', fog: '#d9f1f7', draw(g, r) { sky(g, [[0, '#3fa9e6'], [0.55, '#bfeaf8'], [0.56, '#1f9fc0'], [0.74, '#5fd0d4'], [0.76, '#fff4d6'], [1, '#f0d9a6']]); dot(g, 180, 110, 48, '#fff3b0'); glow(g, 180, 110, 170, 'rgba(255,245,180,0.6)'); for (let i = 0; i < 5; i++) { const x = r() * W, y = 60 + r() * 170; for (let k = 0; k < 6; k++) dot(g, x + k * 22, y - 12 * Math.sin(k * 0.62), 20, 'rgba(255,255,255,0.8)'); }
-    g.strokeStyle = '#7a5230'; g.lineWidth = 20; g.beginPath(); g.moveTo(905, 520); g.quadraticCurveTo(930, 360, 860, 210); g.stroke(); for (let k = 0; k < 8; k++) { const a = -2.9 + k * 0.42; g.strokeStyle = k % 2 ? '#2f8a4a' : '#3fa65a'; g.lineWidth = 17; g.beginPath(); g.moveTo(860, 210); g.quadraticCurveTo(860 + 90 * Math.cos(a), 170 + 70 * Math.sin(a), 860 + 165 * Math.cos(a), 230 + 90 * Math.sin(a)); g.stroke(); } } },
+  beach: { real: REAL_PLACES.beach }, cafe: { real: REAL_PLACES.cafe }, stage: { real: REAL_PLACES.stage },
   disco: { ground: '#6b3fc4', fog: '#2a1050', draw(g, r) { sky(g, [[0, '#12042e'], [0.7, '#4a1480'], [1, '#8a2bb8']]); g.globalCompositeOperation = 'lighter'; ['#ff3d9a', '#2ad4ff', '#ffe04a', '#7bff6a', '#ff7a3d'].forEach((c, i) => { const x = 110 + i * 200, to = x + (i - 2) * -150; const f = g.createLinearGradient(x, 0, to, H); f.addColorStop(0, `${c}aa`); f.addColorStop(1, `${c}00`); g.fillStyle = f; g.beginPath(); g.moveTo(x - 8, 0); g.lineTo(x + 8, 0); g.lineTo(to + 130, H); g.lineTo(to - 130, H); g.fill(); }); for (let i = 0; i < 130; i++) dot(g, r() * W, r() * H, 2 + r() * 5, `hsla(${r() * 360},90%,75%,0.6)`); g.globalCompositeOperation = 'source-over'; } },
   space: { ground: '#4a4f7a', fog: '#0c0b26', draw(g, r) { sky(g, [[0, '#05050f'], [1, '#1b1747']]); glow(g, 260, 200, 330, 'rgba(150,60,200,0.45)'); glow(g, 720, 420, 360, 'rgba(40,110,220,0.4)'); for (let i = 0; i < 420; i++) dot(g, r() * W, r() * H, r() ** 4 * 2.6 + 0.5, `rgba(255,255,${200 + 55 * r()},${0.4 + 0.6 * r()})`); const f = g.createRadialGradient(800, 130, 8, 830, 160, 90); f.addColorStop(0, '#ffdca8'); f.addColorStop(1, '#a34f6b'); dot(g, 825, 155, 66, f); g.strokeStyle = 'rgba(255,225,190,0.75)'; g.lineWidth = 9; g.beginPath(); g.ellipse(825, 155, 118, 24, -0.35, -0.35, 3.5); g.stroke(); } },
   forest: { ground: '#7fa86a', fog: '#cfe6cf', draw(g, r) { sky(g, [[0, '#a9dbe8'], [0.6, '#e8f6dc'], [1, '#9ccf86']]); for (const [n, y, s, c] of [[22, 420, 0.75, '#9cc7a4'], [17, 480, 1, '#5f9d72'], [12, 560, 1.35, '#2f6f4c']]) for (let i = 0; i < n; i++) { const x = (i + r()) * (W / n), h = s * (150 + 80 * r()); g.fillStyle = c; for (let k = 0; k < 3; k++) { const top = y - h + k * h * 0.26, half = s * (26 + 17 * k); g.beginPath(); g.moveTo(x, top); g.lineTo(x + half, top + h * 0.45); g.lineTo(x - half, top + h * 0.45); g.fill(); } g.fillRect(x - 5 * s, y - h * 0.1, 10 * s, 300); } } },
@@ -37,17 +37,7 @@ function lamps(g, y0, sag, n, size) {
 }
 /** Only for dates (dating/date.js), not in Dress up. */
 export const DATE_PLACES = {
-  candle: { ground: '#6a3f2c', fog: '#2a1414', draw(g, r) {
-    sky(g, [[0, '#1c0d12'], [0.6, '#4a201c'], [1, '#2c1410']]);
-    for (const x of [70, 397, 724]) { // tall windows on the town
-      g.save(); g.beginPath(); g.rect(x, 60, 230, 235); g.clip();
-      const f = g.createLinearGradient(0, 60, 0, 295); f.addColorStop(0, '#0d1433'); f.addColorStop(1, '#3a2a55'); g.fillStyle = f; g.fillRect(x, 60, 230, 235);
-      town(g, r, 295, 130, '#0b0d1c', ['#ffd98a', '#ffb25e', '#9fc4ff']); g.restore();
-      g.strokeStyle = '#7a4a30'; g.lineWidth = 10; g.strokeRect(x, 60, 230, 235); g.lineWidth = 5; g.beginPath(); g.moveTo(x + 115, 60); g.lineTo(x + 115, 295); g.moveTo(x, 178); g.lineTo(x + 230, 178); g.stroke();
-    }
-    g.fillStyle = '#5b3423'; g.fillRect(0, 328, W, 312); g.fillStyle = '#8a5638'; g.fillRect(0, 322, W, 8); // a sideboard along the wall, with candles
-    for (let i = 0; i < 14; i++) { const x = 38 + i * 73, h = 16 + 12 * r(); glow(g, x, 316 - h, 62, 'rgba(255,170,80,0.55)'); g.fillStyle = '#f7e8cf'; g.fillRect(x - 5, 322 - h, 10, h); g.fillStyle = '#ffdf8f'; g.beginPath(); g.ellipse(x, 314 - h, 4, 9, 0, 0, 7); g.fill(); }
-  } },
+  candle: { real: REAL_PLACES.candle },
   rooftop: { ground: '#4a4660', fog: '#1b1a3a', draw(g, r) {
     sky(g, [[0, '#070a20'], [0.35, '#2a2358'], [0.55, '#7a3f6a'], [1, '#c8705a']]);
     for (let i = 0; i < 150; i++) dot(g, r() * W, r() * 300, 0.6 + 1.1 * r(), `rgba(255,255,255,${0.3 + 0.6 * r()})`);
@@ -57,17 +47,26 @@ export const DATE_PLACES = {
   } },
 };
 
-export function createParty({ scene, camera }) {
-  const ground = scene.children.find((o) => o.geometry?.type === 'CircleGeometry'), plain = { background: scene.background, fog: scene.fog?.color.clone(), ground: ground?.material.color.clone() };
-  let picture = null;
+/** calm() -> boolean: nothing in a place moves; onPlace(light | null): a 3D place has its own light. */
+export function createParty({ scene, camera }, { calm = () => false, onPlace = () => {} } = {}) {
+  const ground = scene.children.find((o) => o.geometry?.type === 'CircleGeometry'), plain = { background: scene.background, fog: scene.fog && { color: scene.fog.color.clone(), near: scene.fog.near, far: scene.fog.far }, ground: ground?.material.color.clone() };
+  let picture = null, real = null, shownName = null;
   function backdrop(name) {
     const b = BACKDROPS[name] ?? DATE_PLACES[name];
-    picture?.dispose(); picture = null;
-    if (ground) { ground.material.transparent = !b; ground.material.needsUpdate = true; } // the studio's floor fades out; a backdrop's is whole
-    if (!b) { scene.background = plain.background; if (scene.fog) scene.fog.color.copy(plain.fog); ground?.material.color.copy(plain.ground); return; }
+    if (b?.real && shownName === name) return; // it is standing already
+    shownName = b ? name : null;
+    picture?.dispose(); picture = null; real?.dispose(); real = null;
+    if (scene.fog) Object.assign(scene.fog, { near: plain.fog.near, far: plain.fog.far });
+    if (ground) { ground.visible = !b?.real; ground.material.transparent = !b; ground.material.needsUpdate = true; } // the studio's floor fades out; a backdrop's is whole; a place has its own
+    if (!b) { scene.background = plain.background; scene.fog?.color.copy(plain.fog.color); ground?.material.color.copy(plain.ground); onPlace(null); return; }
+    if (b.real) {
+      real = b.real({ calm }); scene.add(real.group); scene.background = new THREE.Color(real.background);
+      if (scene.fog) { scene.fog.color.set(real.fog[0]); [, scene.fog.near, scene.fog.far] = real.fog; }
+      onPlace(real.light); return;
+    }
     const c = document.createElement('canvas'); c.width = W; c.height = H; b.draw(c.getContext('2d'), seeded(name.length * 97));
     picture = new THREE.CanvasTexture(c); picture.colorSpace = THREE.SRGBColorSpace;
-    scene.background = picture; if (scene.fog) scene.fog.color.set(b.fog); ground?.material.color.set(b.ground);
+    scene.background = picture; scene.fog?.color.set(b.fog); ground?.material.color.set(b.ground); onPlace(null);
   }
 
   // ---- confetti: thrown up from both sides, tumbling down ----
@@ -87,7 +86,7 @@ export function createParty({ scene, camera }) {
     if (Math.abs(picture.repeat.x - x) + Math.abs(picture.repeat.y - y) > 1e-4) { picture.repeat.set(x, y); picture.offset.set((1 - x) / 2, (1 - y) / 2); }
   }
   function update(dt) {
-    fill();
+    fill(); real?.update(dt, camera);
     if (time > 4.5) { pieces.visible = false; return; }
     time += dt;
     bits.forEach((b, i) => {
@@ -98,5 +97,5 @@ export function createParty({ scene, camera }) {
     });
     pieces.instanceMatrix.needsUpdate = true;
   }
-  return { backdrop, confetti, update, /** Whether a picture is behind the avatar (not the studio). */ get shown() { return !!picture; } };
+  return { backdrop, confetti, update, /** The picture behind the avatar, or null. */ get picture() { return picture?.image ?? null; }, /** The 3D place it stands in, or null. */ get place() { return real?.group ?? null; } };
 }

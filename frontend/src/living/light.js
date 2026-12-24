@@ -28,16 +28,17 @@ export function createMoodLight({ stage, reducedMotion = () => false }) {
   const { key, rims, ground, backdrop } = stage.lights;
   const plain = { key: key.intensity, keyColor: key.color.clone(), rims: rims.map((l) => ({ power: l.intensity, color: l.color.clone() })), floor: ground.material.color.clone() };
   const now = { key: 1, keyColor: plain.keyColor.clone(), rim: 1, tints: rims.map(() => new THREE.Color(0xffffff)), rimMix: 0, room: 1, floor: plain.floor.clone() };
+  let place = null; // a 3D place has its own light while no mood is set
   let mood = 'neutral', enabled = true, moving = false, turn = 0, wasOwn = true;
   const colour = new THREE.Color(), floorNow = new THREE.Color();
 
   function target() {
-    const l = enabled ? lightFor(mood) : LIGHTS.neutral;
+    const own = place ?? LIGHTS.neutral, l = !enabled || lightFor(mood) === LIGHTS.neutral ? own : lightFor(mood);
     return {
       turning: !!l.turning, key: l.key, rim: l.rim, room: l.room, rimMix: l.rimTint === null ? 0 : l.turning ? 1 : 0.85,
       keyColor: l.keyTint === null ? plain.keyColor : plain.keyColor.clone().lerp(new THREE.Color(l.keyTint), KEY_TINT),
       rimTint: l.rimTint === null ? null : new THREE.Color(l.rimTint),
-      floor: l.floor === null ? plain.floor : plain.floor.clone().lerp(new THREE.Color(l.floor), l.floorMix ?? 0.45),
+      floor: (l.floor ?? null) === null ? plain.floor : plain.floor.clone().lerp(new THREE.Color(l.floor), l.floorMix ?? 0.45),
     };
   }
   let to = target();
@@ -65,6 +66,8 @@ export function createMoodLight({ stage, reducedMotion = () => false }) {
     /** Whether it is still changing (the stage may draw less often when nothing moves). */
     get moving() { return moving || (to.turning && !reducedMotion()); },
     setMood(name) { const next = name ?? 'neutral'; if (next === mood) return; mood = next; start(); },
+    /** The light of a 3D place (places/), as an entry of LIGHTS; null: the studio's. */
+    setPlace(l) { if (l === place) return; place = l ?? null; start(); },
     setEnabled(on) { if (enabled === !!on) return; enabled = !!on; start(); },
     /** Every frame, before the picture is drawn; does nothing while the light stands still. */
     update(dt) {
