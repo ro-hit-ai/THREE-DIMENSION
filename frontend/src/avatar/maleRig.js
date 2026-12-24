@@ -201,7 +201,11 @@ const MALE_SKIN_GLSL = /* glsl */`
     float scalp = max(smoothstep(bald ? 0.132 : 0.155, bald ? 0.15 : 0.17, at.x), 1.0 - smoothstep(0.15, 0.165, at.y)) * (1.0 - smoothstep(0.52, 0.55, at.y));
     scalp *= smoothstep(0.85, 1.15, length((at - vec2(0.262, 0.36)) / vec2(0.036, 0.066))); // not the ears
     float hair = scalp * (1.0 - smoothstep(bald ? 0.5 : 0.24, bald ? 0.93 : 0.62, dot(texture2D(skin, p, bald ? 4.5 : 3.0).rgb, vec3(0.33)) / dot(shipped, vec3(0.33))));
-    if (bald) return mix(c, tone * (0.93 + 0.07 * hash(floor(p * 1500.0))), smoothstep(0.0, 0.25, hair));
+    if (bald) { // the colour of his own forehead, going over into his skin without an edge
+      vec3 brow = toTone(texture2D(skin, vec2(0.5, 0.79), 5.0).rgb, tone, shipped, 1.0), beside = toTone(texture2D(skin, vec2(0.5 + sign(p.x - 0.5) * 0.1, 0.77), 5.0).rgb, tone, shipped, 1.0);
+      float edge = max(smoothstep(0.105, 0.15, at.x), 1.0 - smoothstep(0.15, 0.19, at.y)) * (1.0 - smoothstep(0.50, 0.57, at.y)) * smoothstep(0.85, 1.15, length((at - vec2(0.262, 0.36)) / vec2(0.036, 0.066)));
+      return mix(c, mix(brow, beside, smoothstep(0.03, 0.12, at.x)) * (0.97 + 0.05 * hash(floor(p * 1500.0))), edge);
+    }
     return mix(c, texture2D(skin, p).rgb * clamp(hairTone / vec3(0.024, 0.0137, 0.0103), 0.12, 5.0), hair); // from the picture itself: on light skin the toned colour made this hair pale
   }
   float ownHair(vec2 p) { return 0.0; } // where the photo must not go: his hair is an object of its own
@@ -1022,7 +1026,7 @@ export function buildMaleRig({ model, textures, faceModel = null }, { renderer =
     const skinC = photo?.skinMedian ? tintHex(photo.skinMedian, cast) : null;
     const residual = skinC ? colorGains(hexToRgb(skinC), hexToRgb(skinHex), photo.match ?? 1).map((g) => g ** 2.2) : [1, 1, 1];
     const gain = residual.map((g, i) => g * cast[i]);
-    painter.paint({ beardDensity: beardDensity(), tone: vec(skinHex), photo: photo?.texture ?? null, gain, photoSkin: skinC && vec(skinC), facial, facialPhoto: { none: 0, moustache: 1, beard: 2 }[photo?.baseline?.facial_hair] ?? 0, hairTone: vec(hairHex), bald: lastSpec.hair_style === 'bald', clean: (!!photo && lastSpec.hair_style === 'photo') || figure === 'female', female: figure === 'female', hardLight: photo?.hardLight ?? 0, sideLight: photo?.sideLight ?? 0 });
+    painter.paint({ beardDensity: beardDensity(), tone: vec(skinHex), photo: photo?.texture ?? null, gain, photoSkin: skinC && vec(skinC), facial, facialPhoto: { none: 0, moustache: 1, beard: 2 }[photo?.baseline?.facial_hair] ?? 0, hairTone: vec(hairHex), bald: lastSpec.hair_style === 'bald' || !!fuzzOf(lastSpec.hair_style), clean: (!!photo && lastSpec.hair_style === 'photo') || figure === 'female', female: figure === 'female', hardLight: photo?.hardLight ?? 0, sideLight: photo?.sideLight ?? 0 });
     eyes.eyePhoto.value = photo?.texture ?? null;
     eyes.eyesOn.value = photo ? 1 : 0;
     eyes.eyeSide.value = photo?.sideLight ?? 0;
