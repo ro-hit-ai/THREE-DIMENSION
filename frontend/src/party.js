@@ -1,6 +1,7 @@
 // Backdrops behind the avatar and confetti. Drawn in code; nothing is loaded.
 import * as THREE from 'three';
-import { REAL_PLACES, WALK_PLACES } from './places/index.js';
+import { REAL_PLACES, WALK_PLACES, IN_STEPS } from './places/index.js';
+import { createAhead, warm } from './places/ahead.js';
 
 const W = 1024, H = 640;
 const sky = (g, stops) => { const f = g.createLinearGradient(0, 0, 0, H); stops.forEach(([at, c]) => f.addColorStop(at, c)); g.fillStyle = f; g.fillRect(0, 0, W, H); };
@@ -24,9 +25,14 @@ export const DATE_PLACES = {
 };
 
 /** calm() -> boolean: nothing in a place moves; onPlace(light | null): a 3D place has its own light. */
-export function createParty({ scene, camera }, { calm = () => false, onPlace = () => {} } = {}) {
+export function createParty({ scene, camera, renderer }, { calm = () => false, onPlace = () => {} } = {}) {
   const ground = scene.children.find((o) => o.geometry?.type === 'CircleGeometry'), plain = { background: scene.background, fog: scene.fog && { color: scene.fog.color.clone(), near: scene.fog.near, far: scene.fog.far }, ground: ground?.material.color.clone() };
-  let picture = null, real = null, shownName = null;
+  let picture = null, real = null, shownName = null, coming = null; // coming: a place that is being built before it is shown
+  const ahead = createAhead();
+  /** Builds a big place while something else is shown; null: it is not needed after all. */
+  function prepare(name) {
+    if (!name) { coming?.job.drop(); coming = null; } else if (shownName !== name && coming?.name !== name && IN_STEPS[name]) { prepare(null); coming = { name, job: ahead.start(IN_STEPS[name](), (p) => warm({ renderer, scene, camera }, p.group)) }; }
+  }
   function backdrop(name) {
     const b = BACKDROPS[name] ?? DATE_PLACES[name];
     if (b?.real && shownName === name) return; // it is standing already
@@ -36,7 +42,8 @@ export function createParty({ scene, camera }, { calm = () => false, onPlace = (
     if (ground) { ground.visible = !b?.real; ground.material.transparent = !b; ground.material.needsUpdate = true; } // the studio's floor fades out; a backdrop's is whole; a place has its own
     if (!b) { scene.background = plain.background; scene.fog?.color.copy(plain.fog.color); ground?.material.color.copy(plain.ground); onPlace(null); return; }
     if (b.real) {
-      real = b.real({ calm }); scene.add(real.group); scene.background = new THREE.Color(real.background);
+      if (coming?.name === name) { real = coming.job.take(); coming = null; } else real = b.real({ calm });
+      scene.add(real.group); scene.background = new THREE.Color(real.background);
       if (scene.fog) { scene.fog.color.set(real.fog[0]); [, scene.fog.near, scene.fog.far] = real.fog; }
       onPlace(real.light); return;
     }
@@ -62,7 +69,7 @@ export function createParty({ scene, camera }, { calm = () => false, onPlace = (
     if (Math.abs(picture.repeat.x - x) + Math.abs(picture.repeat.y - y) > 1e-4) { picture.repeat.set(x, y); picture.offset.set((1 - x) / 2, (1 - y) / 2); }
   }
   function update(dt) {
-    fill(); real?.update(dt, camera);
+    ahead.tick(); fill(); real?.update(dt, camera);
     if (time > 4.5) { pieces.visible = false; return; }
     time += dt;
     bits.forEach((b, i) => {
@@ -73,5 +80,5 @@ export function createParty({ scene, camera }, { calm = () => false, onPlace = (
     });
     pieces.instanceMatrix.needsUpdate = true;
   }
-  return { backdrop, confetti, update, /** The picture behind the avatar, or null. */ get picture() { return picture?.image ?? null; }, /** The 3D place it stands in, or null. */ get place() { return real?.group ?? null; } };
+  return { backdrop, prepare, ahead, confetti, update, /** The picture behind the avatar, or null. */ get picture() { return picture?.image ?? null; }, /** The 3D place it stands in, or null. */ get place() { return real?.group ?? null; } };
 }

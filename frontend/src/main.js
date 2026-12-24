@@ -536,7 +536,7 @@ const pets = initPets({
 
 // ---- the avatar world: walk about and meet others (world/, docs/WORLD.md) ----
 world = initWorld({
-  stage, pets, opener: document.getElementById('nav-world'), getAvatar: () => avatar, rooms, reducedMotion: () => mq.matches, say: (words) => speech.speakText(words), ground: () => party.place,
+  stage, pets, opener: document.getElementById('nav-world'), getAvatar: () => avatar, rooms, reducedMotion: () => mq.matches, say: (words) => speech.speakText(words), ground: () => party.place, prepare: party.prepare, ahead: party.ahead,
   describe: () => ({ kind: avatar.kind, spec: shown(editor.getSpec()), look: dressing.getLook() }), dating,
   place(name) { datePlace = name; showPlace(); },
   allowed: () => (isRecording() || recording.drives ? 'Finish the video first.' : presenter?.playing ? 'Stop the talk first.' : conversation?.playing ? 'Stop the conversation first.' : rooms.view?.room ? 'Leave the room or end the hangout first.' : !['male', 'female', 'styled'].includes(avatar.kind) ? 'Choose a body for your avatar first.' : null),

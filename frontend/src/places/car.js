@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { createKit, pipe, smooth } from './kit.js';
+import { whole as finish } from './ahead.js';
 
 /** size: for keeping it off things; floor: where the feet are, so put the avatar into a group at y = CAR.floor and let it sit CAR.sit high. */
 export const CAR = { width: 1.86, length: 3.82, height: 1.27, floor: 0.16, sit: 0.34, wheel: 0.31, front: 1.18, rear: -1.14, track: 0.71, most: 0.55 };
@@ -68,7 +69,8 @@ function shiny(options) {
  * steer(angle): of the front wheels in radians, more than 0 = to the left (+x); roll(metres): how far it has gone since the last call, back is less than 0.
  * wheelAt: the steering wheel { x, y, z, radius, tilt }, for the driver's hands.
  */
-export function createCar({ colour = '#d6463c' } = {}) {
+/** In small pieces, for places/ahead.js. */
+export function* carInSteps({ colour = '#d6463c' } = {}) {
   const kit = createKit({ sky: '#eee9f6', soil: '#75656f', all: 0.82, sun: { from: [0, 1, 0.12], colour: '#ffe9d2', power: 0.26 } }), group = kit.group, shine = []; group.name = 'car';
   const cream = '#ead9bf', tan = '#b97a4c', dark = '#23222b', steel = '#aeb2bd', cushion = (w, h, d, r = 0.05) => new RoundedBoxGeometry(w, h, d, 3, r);
   /** Into a geometry list of its own, with its gloss. */
@@ -81,7 +83,8 @@ export function createCar({ colour = '#d6463c' } = {}) {
 
   // paint
   paint(skin(stations(OUT, NOSE), whole, true)); paint(skin(stations(TAIL, IN), whole, true));
-  const side = stations(IN, OUT); paint(skin(side, (z) => outline(z, false))); paint(skin(side, (z) => outline(z, false).reverse().map(([x, y]) => [-x, y])));
+  yield; const side = stations(IN, OUT); paint(skin(side, (z) => outline(z, false))); paint(skin(side, (z) => outline(z, false).reverse().map(([x, y]) => [-x, y])));
+  yield;
   // inside: floor, walls, seats
   const tub = [[0.74, 0.785], [0.735, 0.74], [0.725, 0.5], [0.71, 0.24], [0.66, FLOOR], [0, FLOOR]], room = [...tub, ...tub.slice(0, -1).reverse().map(([x, y]) => [-x, y])];
   kit.add(skin([IN, -0.3, 0.2, OUT], () => room), cream, { floor: false, tint: (c, p) => { if (p.y < 0.25) c.set('#4a3a3a'); } });
@@ -92,47 +95,54 @@ export function createCar({ colour = '#d6463c' } = {}) {
     const x = s * SEAT.x; kit.add(cushion(0.54, 0.2, 0.52, 0.06), tan, { at: [x, SEAT.y - 0.1, SEAT.z + 0.03], floor: false }).add(kit.box(0.46, 0.16, 0.42), dark, { at: [x, 0.24, SEAT.z + 0.02] });
     kit.add(cushion(0.54, 0.6, 0.13, 0.06), tan, { at: [x, 0.76, -0.51], turn: [-0.14, 0, 0], floor: false });
     for (const k of [-0.12, 0, 0.12]) kit.add(kit.box(0.007, 0.46, 0.01), '#8a5530', { at: [x + k, 0.76, -0.442], turn: [-0.14, 0, 0], floor: false });
+    yield;
     // along each side: chrome line, door and its handle, step, arches, mirror
     chrome(pipe(side.filter((z, i) => i % 2 === 0 || z === OUT).map((z) => [s * (wide(z) + 0.004), 0.655, z]), 0.008, 6, 20)); chrome(cushion(0.02, 0.022, 0.13, 0.009), { at: [s * 0.848, 0.7, -0.36] });
     for (const z of [-0.47, 0.5]) kit.add(pipe([[s * 0.812, 0.255, z], [s * 0.842, 0.5, z], [s * 0.838, 0.68, z], [s * 0.8, 0.782, z]], 0.0045, 5, 12), dark, { floor: false });
     kit.add(cushion(0.05, 0.05, 1.42, 0.02), dark, { at: [s * 0.795, 0.2, 0.02], floor: false });
     for (const w of [FRONT, REAR]) chrome(pipe(Array.from({ length: 13 }, (_, i) => { const a = (i / 12) * Math.PI, z = w + ARCH * Math.cos(a); return [s * (wide(z) - 0.012), R + ARCH * Math.sin(a), z]; }), 0.011, 6, 28));
     chrome(pipe([[s * 0.79, 0.78, 0.5], [s * 0.86, 0.87, 0.48]], 0.009, 6, 4)); chrome(kit.ball(0.07, 16), { at: [s * 0.885, 0.9, 0.475], size: [1, 0.72, 0.45] });
+    yield;
     // lamps
     chrome(kit.ring(0.092, 0.016, 28), { at: [s * 0.42, 0.55, 1.862] }); kit.add(kit.ball(0.088, 18), '#fff0cf', { at: [s * 0.42, 0.55, 1.86], size: [1, 1, 0.4], glow: 1.12 });
     chrome(kit.ring(0.056, 0.011, 22), { at: [s * 0.43, 0.55, -1.862] }); kit.add(kit.ball(0.053, 14), '#e0242c', { at: [s * 0.43, 0.55, -1.86], size: [1, 1, 0.5], glow: 1.1 });
   }
+  yield;
   // nose and tail
   for (const [z, d] of [[1.87, 1], [-1.87, -1]]) chrome(pipe([[-0.74, 0.4, z - d * 0.2], [-0.6, 0.4, z - d * 0.03], [0, 0.4, z + d * 0.005], [0.6, 0.4, z - d * 0.03], [0.74, 0.4, z - d * 0.2]], 0.036, 10, 32));
   kit.add(cushion(0.58, 0.13, 0.06, 0.028), dark, { at: [0, 0.55, 1.85], floor: false }); for (const y of [0.52, 0.55, 0.58]) chrome(kit.box(0.54, 0.008, 0.012), { at: [0, y, 1.882] }); chrome(cushion(0.64, 0.02, 0.03, 0.009), { at: [0, 0.622, 1.87] }); kit.add(cushion(0.42, 0.1, 0.014, 0.006), '#f3efe2', { at: [0, 0.55, -1.868], floor: false });
   chrome(pipe([[0, ridge(0.7) + 0.004, 0.7], [0, ridge(1.1) + 0.004, 1.1], [0, ridge(1.5) + 0.004, 1.5], [0, ridge(1.72) + 0.004, 1.72]], 0.007, 6, 16));
+  yield;
   // the dashboard with two dials, gear stick
   kit.add(cushion(1.4, 0.17, 0.2, 0.06), dark, { at: [0, 0.79, 0.54], floor: false }).add(cushion(0.5, 0.1, 0.02, 0.01), cream, { at: [SEAT.x, 0.79, 0.44], floor: false });
   for (const k of [-0.07, 0.07]) { kit.add(kit.tube(0.05, 0.05, 0.02, 20), '#fbf5e6', { at: [k - SEAT.x, 0.8, 0.438], turn: [Math.PI / 2, 0, 0], floor: false }).add(kit.box(0.006, 0.04, 0.004), '#c9302c', { at: [k - SEAT.x + 0.008, 0.815, 0.426], turn: [0, 0, -0.5], floor: false }); chrome(kit.ring(0.051, 0.006, 20), { at: [k - SEAT.x, 0.8, 0.428] }); }
   chrome(pipe([[0, 0.16, 0.2], [0, 0.35, 0.19], [0, 0.47, 0.15]], 0.009, 6, 8)); kit.add(kit.ball(0.026, 12), cream, { at: [0, 0.485, 0.145], floor: false });
+  yield;
   // windscreen
   const pane = (s, v) => [s * (0.69 - 0.09 * v), 0.885 - 0.085 * s * s * (1 - v) + (CAR.height - 0.015 - 0.885 - 0.03 * s * s) * v, 0.735 - 0.12 * s * s - 0.24 * v], glass = [], N = 12, at = [], index = [];
   for (let j = 0; j <= 3; j++) for (let i = 0; i <= N; i++) { at.push(...pane((2 * i) / N - 1, j / 3)); if (i < N && j < 3) { const a = j * (N + 1) + i, b = a + N + 1; index.push(a, a + 1, b, a + 1, b + 1, b); } }
   const front = new THREE.BufferGeometry(); front.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); front.setIndex(index); front.computeVertexNormals(); polish(glass, front, '#cfe2ee', 0.3);
   const row = (v) => Array.from({ length: 9 }, (_, i) => pane(i / 4 - 1, v)); const frame = [], rod = (g) => polish(frame, g, steel, 0.95); for (const v of [0, 1]) rod(pipe(row(v), 0.012, 6, 24)); for (const s of [-1, 1]) rod(pipe([pane(s, 0), pane(s, 0.5), pane(s, 1)], 0.014, 6, 8));
 
+  yield;
   // the wheels: they turn, so their light is the same from all sides
   const even = createKit({ sky: '#ffffff', soil: '#ffffff', all: 0.9 }), hubs = [], O = { floor: false }, side1 = { floor: false, turn: [0, 0, -Math.PI / 2] };
   polish(hubs, even.turned([[0.19, -0.085], [0.27, -0.1], [0.3, -0.082], [R, -0.045], [R, 0.045], [0.3, 0.082], [0.27, 0.1], [0.19, 0.085]], 36), '#25242c', 0, side1); polish(hubs, even.turned([[0.262, 0.1], [0.276, 0.1005], [0.276, 0.097]], 36), '#e8e2d6', 0, side1); polish(hubs, even.turned([[0.262, -0.1], [0.276, -0.1005], [0.276, -0.097]], 36), '#e8e2d6', 0, side1);
   polish(hubs, even.tube(0.196, 0.196, 0.13, 28), '#3a3a45', 0, side1);
   for (const s of [-1, 1]) { polish(hubs, even.ring(0.19, 0.012, 32), steel, 0.95, { ...O, at: [s * 0.075, 0, 0], turn: [0, Math.PI / 2, 0] }); polish(hubs, even.ball(0.055, 14), steel, 0.95, { ...O, at: [s * 0.07, 0, 0], size: [0.5, 1, 1] }); for (let i = 0; i < 8; i++) { const a = (i / 8) * 2 * Math.PI; polish(hubs, even.box(0.018, 0.15, 0.03), steel, 0.95, { ...O, at: [s * 0.072, 0.115 * Math.cos(a), 0.115 * Math.sin(a)], turn: [a, 0, 0] }); } }
-  const gloss = shiny(), one = join(hubs), two = mergeGeometries([one.clone().translate(-TRACK, 0, 0), one.clone().translate(TRACK, 0, 0)]);
+  yield; const gloss = shiny(), one = join(hubs), two = mergeGeometries([one.clone().translate(-TRACK, 0, 0), one.clone().translate(TRACK, 0, 0)]);
   kit.mesh(join(shine), gloss, 'paint'); const rim_ = kit.mesh(join(frame), gloss, 'windscreen');
   const back = kit.mesh(two, gloss, 'rear wheels'); back.position.set(0, R, REAR);
   const fronts = [-1, 1].map((s) => { const o = kit.mesh(one, gloss, 'front wheel'); o.position.set(s * TRACK, R, FRONT); o.rotation.order = 'YXZ'; return o; });
 
+  yield;
   // the steering wheel, in a holder that is tilted to the driver
   const wheelAt = { x: -SEAT.x, y: 0.9, z: 0.21, radius: 0.165, tilt: 0.42 }, holder = new THREE.Group(), rim = [];
   polish(rim, kit.ring(wheelAt.radius, 0.013, 36), cream, 0.2, O); polish(rim, kit.ball(0.034, 14), steel, 0.95, { ...O, size: [1, 1, 0.5] }); for (const a of [Math.PI / 2, -Math.PI / 2, Math.PI]) polish(rim, kit.box(0.016, 0.15, 0.007), steel, 0.95, { ...O, at: [-0.082 * Math.sin(a), 0.082 * Math.cos(a), 0], turn: [0, 0, a] });
   holder.position.set(wheelAt.x, wheelAt.y, wheelAt.z); holder.rotation.x = wheelAt.tilt; const hand = kit.mesh(join(rim), gloss, 'steering wheel'); group.add(holder); holder.add(hand);
   kit.add(pipe([[wheelAt.x, wheelAt.y, wheelAt.z], [wheelAt.x, wheelAt.y - 0.3 * Math.sin(wheelAt.tilt), wheelAt.z + 0.3 * Math.cos(wheelAt.tilt)]], 0.02, 8, 2), dark, { floor: false });
 
-  kit.under(0, 0, 2.5, 4.9, 0.85).under(0, 0, 1.9, 3.9, 0.6); kit.done();
+  yield; kit.under(0, 0, 2.5, 4.9, 0.85).under(0, 0, 1.9, 3.9, 0.6); kit.done();
   const shade = group.children.find((o) => o.name === 'shadow'); group.remove(shade); // the ground it drives on has its own
   const sheet = kit.mesh(join(glass), shiny({ transparent: true, opacity: 0.1, depthWrite: false }), 'glass'); sheet.renderOrder = 2;
 
@@ -146,3 +156,4 @@ export function createCar({ colour = '#d6463c' } = {}) {
     dispose() { even.dispose(); kit.dispose(); },
   };
 }
+export const createCar = (o) => finish(carInSteps(o));

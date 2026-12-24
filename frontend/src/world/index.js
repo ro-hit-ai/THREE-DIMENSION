@@ -37,7 +37,7 @@ const button = (text, act, className = '') => { const b = el('button', { type: '
  * @param pets pets/index.js: our own pet
  * @param allowed () -> why one cannot go now, or null; say (words) -> our avatar says them; onEnter () puts everything else away
  */
-export function initWorld({ stage, opener, getAvatar, describe, rooms, place, ground, say, pets = null, dating = null, allowed = () => null, onEnter = () => {}, reducedMotion = () => false, storage = window.localStorage }) {
+export function initWorld({ stage, opener, getAvatar, describe, rooms, place, prepare = () => {}, ahead = null, ground, say, pets = null, dating = null, allowed = () => null, onEnter = () => {}, reducedMotion = () => false, storage = window.localStorage }) {
   const bodies = new Map(), held = new Set(), canvas = stage.renderer.domElement;
   let away = null, down = null, floats = [], allow = null;
   const ownServer = () => !storage.getItem('roomServer'); // the key of our profile goes to our own backend only
@@ -233,11 +233,12 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, gr
     return null;
   }
   function still() { const a = getAvatar(); a.setWalk?.(0); a.setSit?.(null); a.setLookAt?.(null); a.object3d.rotation.y = 0; held.clear(); pets?.onSquare(null, null); showTricks(false); toStroke = null; floats.forEach((f) => dropTag(f.t)); floats = []; sync(); }
-  function close() { allow?.(); allow = null; root.querySelector('.world-report')?.remove(); root.hidden = true; document.body.classList.remove('in-world'); opener.setAttribute('aria-pressed', 'false'); place(null); stage.resetView(); }
+  let coming = false; // the streets and the car are on their way
+  function close() { coming = false; prepare(null); allow?.(); allow = null; root.querySelector('.world-report')?.remove(); root.hidden = true; document.body.classList.remove('in-world'); opener.setAttribute('aria-pressed', 'false'); place(null); stage.resetView(); }
   function leave() { lobby.leave(); still(); card.hidden = true; cardKey = ''; close(); }
   function goTogether(go) {
     still(); card.hidden = true; cardKey = ''; side.hidden = signs.hidden = hint.hidden = true;
-    endTogether(); away = { ...go, met: false }; root.querySelector('.world-report')?.remove(); stage.resetView(); place(go.place === 'drive' ? 'streets' : go.place); settle(go);
+    endTogether(); away = { ...go, met: false }; root.querySelector('.world-report')?.remove(); stage.resetView(); place(go.place === 'drive' ? 'streets' : go.place); if (go.place === 'drive') coming = false; settle(go);
     if (go.place === 'drive') drive.begin(go.driver);
     if (go.date) { onDate(); return; }
     drawTrip(); rooms.join(go.room, storage.getItem('roomName') ?? '', () => false); // no photo face with someone just met
@@ -319,7 +320,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, gr
   const seat = seatBtn(), tools = el('div', { className: 'world-row world-tools' }, stickerBtn, voiceBtn, selfieBtn, seat, face.button());
   rooms.on({ date(id, data) { if (away && !away.date) sitting.take(id, data); if (away && !away.group && id === rooms.view?.peer) { together.take(data); drive.ride?.take(data); if (!drive.on) duo.take(id, data); } } });
   // the car ride: who drives, and the round pad for thumbs
-  const drive = createRideView({ stage, ground, getAvatar, remote: rooms.debug.remote, send: (d) => rooms.date(d), onChange: () => drawTrip() });
+  const drive = createRideView({ stage, ground, getAvatar, remote: rooms.debug.remote, send: (d) => rooms.date(d), onChange: () => drawTrip(), ahead });
   const wheelSays = el('p'), wheelBtns = [0, 1].map(() => button('', () => {})), wheelRow = el('div', { className: 'world-row world-wheel', hidden: true }, wheelSays, ...wheelBtns); wheelSays.setAttribute('role', 'status');
   const moreRide = button('More', () => { const on = trip.classList.toggle('open'); moreRide.textContent = on ? 'Less' : 'More'; moreRide.setAttribute('aria-expanded', String(on)); }, 'world-ride-more'); moreRide.setAttribute('aria-expanded', 'false'); // on a phone the road needs the room
   function drawWheel(here) {
@@ -380,7 +381,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, gr
       if (floats.some((f) => f.at > 2.6)) { floats.filter((f) => f.at > 2.6).forEach((f) => dropTag(f.t)); floats = floats.filter((f) => f.at <= 2.6); }
       if (away?.group) groupRoom.tick(dt); else if (away) { together.tick(dt); duo.tick(dt); if (drive.on) drive.tick(dt, away.met ? steering() : null, rooms.debug.remote.avatarOf(rooms.view?.peer)); } if (away) seats(); lift();
       if (!lobby.state.on) return;
-      lobby.tick(dt, push());
+      lobby.tick(dt, push()); const asked = lobby.state.ask; if (asked && !asked.date && !coming) { coming = true; prepare('streets'); drive.prepare(); } // a ride may come of it
       const me = lobby.state.me, mine = getAvatar(), g = ground();
       if (!me || !g) return;
       strokeNear(dt); pets?.own?.update(dt, me, me);
