@@ -7,7 +7,6 @@ The **Dress up** button opens a panel for the realistic body: ready-made looks, 
 - Hair chosen for an avatar without a photo is kept too (`avatar-studio-hair`). An avatar made from a photo always brings its own hair, and changes to that hair are saved with that avatar, not here.
 - Under a skirt there are bare legs, leggings or the trousers. For the first two the trousers' surface is drawn in to the size of a leg.
 - Hats that cover the head press the hair flat at the brim (a ponytail stays as it is).
-- Choosing something to wear on the cartoon body switches to the realistic body.
 - With "reduce motion" switched on in the system there is no confetti.
 
 | File | What it does |

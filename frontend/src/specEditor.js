@@ -1,4 +1,4 @@
-// Character panel: male / female / cartoon switch and the spec editor (colour pickers, sliders, hair style).
+// Character panel: male / female switch and the spec editor (colour pickers, sliders, hair style).
 import { HAIR_STYLES, MALE_HAIR_STYLES, FEMALE_HAIR_STYLES, FACIAL_HAIR, FIGURES, SPEC_RANGES, DEFAULT_SPEC, normalizeSpec } from './avatar/spec.js';
 
 // Which controls do something on each body.
@@ -22,7 +22,7 @@ const COLORS = [
 export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPhotoFace, onPhotoMatch = () => {}, getPhotoSkin = () => null }) {
   const $ = (s) => root.querySelector(s);
   const controls = $('#spec-controls');
-  const kindButtons = { male: $('#kind-male'), female: $('#kind-female'), styled: $('#kind-styled') };
+  const kindButtons = { male: $('#kind-male'), female: $('#kind-female') };
   const status = $('#spec-status');
   const notes = $('#spec-notes');
   const resetBtn = $('#spec-reset');

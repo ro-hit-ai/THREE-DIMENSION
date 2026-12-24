@@ -17,8 +17,8 @@ Press **Friends** in the menu. Whoever has no profile first sees what Friends is
 4. **Interests:** up to 15 from a fixed list.
 5. **Private fields:** religion and political views, both off. Turned on, they work like a question and are used only for suggesting people, never shown.
    Turning one off deletes the answer.
-6. **Avatar and save:** build your avatar by hand; no photo is needed to join, connect or hang out. The body follows the gender you gave (Woman, Man or
-   Cartoon; change it there); pick skin, hair, beard and clothes, or press **Surprise me**. For hats, jewellery and more use Dress up, then **Copy the
+6. **Avatar and save:** build your avatar by hand; no photo is needed to join, connect or hang out. The body follows the gender you gave (Woman or
+   Man; change it there); pick skin, hair, beard and clothes, or press **Surprise me**. For hats, jewellery and more use Dress up, then **Copy the
    avatar on the stage**. **Show it on the stage** does the opposite. On a hangout the avatar on the stage is seen; when it is not the one on your card, the hangout
    offers **Wear the one from my card**. **Optional: an avatar from your photo** links the one built in the Photo panel; it is only needed for showing
    photos step by step (docs/DATING_PHOTOS.md) and can be added any time later. Untick **Show my avatar on my card** and others see only your first letter. Later changes on the stage do not change the card.

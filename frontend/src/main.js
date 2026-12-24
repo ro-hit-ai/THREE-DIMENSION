@@ -48,7 +48,7 @@ const stage = createStage(document.getElementById('stage'));
 const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 // ---- the current character ----
-// The realistic body is loaded from files. Until it is there the stage is empty; if it cannot load, the stylised one shows.
+// The realistic body is loaded from files. Until it is there the stage is empty; if it cannot load, the one before stays.
 let avatar = createStyledAvatar(DEFAULT_SPEC);
 let wanted = 'male'; // what the user asked for last, in case they change their mind while the body loads
 let linkedAvatarId = null; // id of the uploaded photo whose spec is being edited, if any
@@ -125,11 +125,11 @@ function swapStandardHair(kind) {
 
 /** Puts the asked-for body on the stage, with the current spec and photo. */
 async function showKind(kind) {
+  if (kind !== 'female') kind = 'male'; // an avatar saved as the cartoon figure or the mannequin, which are gone
   wanted = kind;
   editor.setKind(kind);
   swapStandardHair(kind);
   if (avatar.kind === kind && avatar.object3d.parent) { avatar.applySpec(shown(editor.getSpec())); return; }
-  if (kind === 'styled') { useAvatar(createStyledAvatar(editor.getSpec())); return; }
   editor.setStatus('Loading the body...');
   try {
     const next = await loadBody(kind);
@@ -140,8 +140,8 @@ async function showKind(kind) {
   } catch (e) {
     console.error(e);
     if (wanted !== kind) return;
-    showKind('styled');
-    editor.setStatus('The realistic body could not be loaded, so this is the cartoon one.', 'error');
+    if (avatar.object3d.parent && ['male', 'female'].includes(avatar.kind)) { wanted = avatar.kind; editor.setKind(wanted); }
+    editor.setStatus('The avatar could not be loaded. Check the connection and try again.', 'error');
   }
 }
 

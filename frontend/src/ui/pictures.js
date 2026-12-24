@@ -3,7 +3,7 @@
 
 /** The body shown now, from the Character buttons. */
 export const kindNow = () => document.querySelector('#spec-panel [id^="kind-"][aria-pressed="true"]')?.id.slice(5) ?? 'male';
-export const hairPicture = (style, kind = kindNow()) => (style === 'photo' ? null : `/ui/hair-${kind === 'female' || kind === 'styled' ? kind : 'male'}-${style}.webp`);
+export const hairPicture = (style, kind = kindNow()) => (style === 'photo' ? null : `/ui/hair-${kind === 'female' ? 'female' : 'male'}-${style}.webp`);
 /** The same face in one of the two looks (avatar/drawing.js). */
 export const lookPicture = (look, kind = kindNow()) => `/ui/look-${kind === 'female' ? 'female' : 'male'}-${look}.webp`;
 /** A garment on the body shown now. what: 'layer' (over the shirt) | 'bottom' */

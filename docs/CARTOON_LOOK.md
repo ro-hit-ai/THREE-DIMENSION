@@ -2,7 +2,7 @@
 
 The brush button at the side of the stage (and the two pictures under **Look** in the Character panel, made by `tools/make-pictures.mjs`) changes how the avatar is drawn. Typing or saying "stylized" or "realistic" to the avatar does the same (undo does not take it back; say the other word). The choice is kept in this browser (`avatarDrawing` in localStorage).
 
-This is not the **Cartoon** character in the Character panel (called Stylised before, `styled` in the code): that is another body, built in code. The look works on every body.
+It is not another body. (The old cartoon figure, `styled` in the code, cannot be picked any more; only older Friends cards still show it.) The look works on every body.
 
 ## How it works
 
