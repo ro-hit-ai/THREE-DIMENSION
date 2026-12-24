@@ -4,6 +4,8 @@
 import * as THREE from 'three';
 import './world.css';
 import { createLobby, SIGNS, WHERE } from './lobby.js';
+import { STICKERS, createTogether } from './together.js';
+import { playable, recordNote } from './voiceNote.js';
 import { createSignal } from '../rooms/signal.js';
 import { roomServerUrl } from '../rooms/protocol.js';
 import { buildBody, dropTag, lookToward, nameTag } from '../rooms/remote.js';
@@ -97,8 +99,10 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, gr
     const a = id === 'me' ? getAvatar() : bodies.get(id)?.avatar;
     if (!a) return;
     if (sign === 'smile' || sign === 'heart') a.feel?.('glad', 2.5); else a.play(sign).catch(() => {});
-    const t = nameTag(SIGNS[sign]); t.scale.multiplyScalar(1.7); a.object3d.add(t); floats.push({ t, at: 0 });
+    float(a, SIGNS[sign]);
   }
+  /** An emoji rising over a head. */
+  function float(a, emoji) { const t = nameTag(emoji); t.scale.multiplyScalar(away ? 1.25 : 1.7); a.object3d.add(t); floats.push({ t, at: 0 }); }
 
   // ---- walking ----
   const typing = (e) => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName ?? '');
@@ -135,21 +139,72 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, gr
   function leave() { lobby.leave(); still(); card.hidden = true; cardKey = ''; close(); }
   function goTogether(go) {
     still(); card.hidden = true; cardKey = ''; side.hidden = signs.hidden = hint.hidden = true;
-    away = { ...go, met: false }; stage.resetView(); place(go.place); drawTrip(); rooms.join(go.room, storage.getItem('roomName') ?? '', () => false); // no photo face with someone just met
+    endTogether(); away = { ...go, met: false }; stage.resetView(); place(go.place); drawTrip(); rooms.join(go.room, storage.getItem('roomName') ?? '', () => false); // no photo face with someone just met
   }
-  function backToSquare() { rooms.leave(); away = null; trip.hidden = true; enter(); }
+  function backToSquare() { endTogether(); rooms.leave(); away = null; trip.hidden = true; enter(); }
   function blockThem() { lobby.blockTag(away.tag, away.with); backToSquare(); } // gone at once, and unseen in the square from now on
   const heard = el('p', { className: 'world-heard' }); heard.setAttribute('aria-live', 'polite');
   const words = el('input', { type: 'text', maxLength: 300, placeholder: 'Type it, your avatar says it', autocomplete: 'off' }); words.setAttribute('aria-label', 'What your avatar says');
   const speak = el('form', { className: 'world-row' }, words, el('button', { type: 'submit', className: 'primary', textContent: 'Say' })); speak.addEventListener('submit', (e) => { e.preventDefault(); const t = words.value.trim(); if (t) { words.value = ''; say(t); } });
   const mic = button('', () => rooms.mic()), where = el('p', { className: 'world-where' }); where.setAttribute('role', 'status');
-  trip.append(where, heard, speak, el('div', { className: 'world-row' }, mic, button('Block', blockThem), button('Back to the square', backToSquare)));
+  // stickers, voice messages and the selfie
+  let smiled = false, note_ = null, starting = false, theirs = null, shot = null;
+  const together = createTogether({
+    send: (d) => rooms.date(d), onChange: drawTrip, onPhoto: takeSelfie,
+    onSticker(who, s) { const a = who === 'me' ? getAvatar() : rooms.debug.remote.avatarOf(rooms.view?.peer); if (a) float(a, s); },
+    onVoice(v) { theirs?.free(); theirs = playable(v); theirs.seconds = v.seconds; theirs.audio.onended = drawTrip; theirs.audio.onerror = () => { theirs?.free(); theirs = null; drawTrip(); }; },
+  });
+  const stickers = el('div', { className: 'world-stickers', hidden: true, role: 'group' }, ...STICKERS.map((s) => button(s, () => together.sticker(s)))); stickers.setAttribute('aria-label', 'Stickers');
+  const stickerBtn = button('😊 Stickers', () => { stickers.hidden = !stickers.hidden; stickerBtn.setAttribute('aria-expanded', String(!stickers.hidden)); }); stickerBtn.setAttribute('aria-expanded', 'false');
+  const voiceBtn = button('', async () => {
+    if (note_) { note_.stop(); return; }
+    if (starting) return;
+    starting = true;
+    try { const trip_ = away, n = await recordNote({ deviceId: storage.getItem('roomMicrophone') ?? '', onStop(v) { if (note_ === n) note_ = null; if (v && away && away === trip_) together.voice(v); drawTrip(); } }); if (away !== trip_ || !trip_) n.stop(false); else note_ = n; } catch { trouble.textContent = 'The microphone could not be used.'; }
+    starting = false; drawTrip();
+  });
+  const play = button('', () => { if (theirs.audio.paused) theirs.audio.play().catch(() => {}); else { theirs.audio.pause(); theirs.audio.currentTime = 0; } drawTrip(); });
+  const selfieBtn = button('📸 Selfie', () => together.wantSelfie()), selfieAsk = el('div', { className: 'world-row' }), trouble = el('p', { className: 'world-trouble' }); trouble.setAttribute('role', 'status');
+  const picture = el('div', { className: 'world-photo', hidden: true });
+  function takeSelfie() {
+    const size = 1080, cam = new THREE.PerspectiveCamera(30, 1, 0.1, 60), c = document.createElement('canvas'); c.width = c.height = size; // its own camera: both of them, whatever the window's shape
+    const both = [getAvatar(), rooms.debug.remote.avatarOf(rooms.view?.peer)].filter(Boolean), high = both.reduce((t, a) => t + EYES * a.viewScale, 0) / both.length;
+    cam.position.set(0, high + 0.02, 3.15); cam.lookAt(0, high - 0.3, 0); cam.updateMatrixWorld(); floats.forEach((f) => { f.t.visible = false; });
+    stage.picture(size, size, (renderer, scene) => { renderer.render(scene, cam); c.getContext('2d').drawImage(renderer.domElement, 0, 0, size, size); }); floats.forEach((f) => { f.t.visible = true; });
+    c.toBlob((blob) => {
+      if (!blob || !away) return;
+      dropPhoto(); shot = URL.createObjectURL(blob);
+      const save = el('a', { href: shot, download: 'our-selfie.png', textContent: 'Save', className: 'world-save' });
+      picture.replaceChildren(el('img', { src: shot, alt: `You and ${away.with}` }), el('div', { className: 'world-row' }, button('Throw away', dropPhoto), save)); picture.hidden = false;
+    }, 'image/png');
+  }
+  function dropPhoto() { if (shot) URL.revokeObjectURL(shot); shot = null; picture.hidden = true; picture.replaceChildren(); }
+  function endTogether() { note_?.stop(false); note_ = null; theirs?.free(); theirs = null; together.noSelfie(); dropPhoto(); stickers.hidden = true; stickerBtn.setAttribute('aria-expanded', 'false'); trouble.textContent = ''; }
+  function drawTogether(here) {
+    const them = away.with, k = together.selfie;
+    if (k === 'count' && !smiled) for (const a of [getAvatar(), rooms.debug.remote.avatarOf(rooms.view?.peer)]) a?.feel?.('glad', 4);
+    smiled = k === 'count';
+    tools.hidden = !here; if (!here) { stickers.hidden = true; if (k !== 'none') together.noSelfie(); }
+    voiceBtn.textContent = note_ ? '⏹ Send' : together.sending ? 'Sending…' : '🎙 Voice'; voiceBtn.title = 'Send a voice message'; voiceBtn.disabled = together.sending; voiceBtn.classList.toggle('recording', !!note_);
+    play.hidden = !theirs; if (theirs) play.textContent = theirs.audio.paused || theirs.audio.ended ? `▶ ${them}’s voice message, ${theirs.seconds} s` : '⏹ Stop';
+    selfieBtn.disabled = k !== 'none';
+    const key = `${k} ${k === 'count' ? together.count : ''}`;
+    if (selfieAsk.dataset.key !== key) {
+      selfieAsk.dataset.key = key; selfieAsk.hidden = k === 'none';
+      selfieAsk.replaceChildren(...(k === 'asks' ? [el('p', { textContent: `${them} would like a selfie of you both.` }), button('No', () => together.noSelfie()), button('Yes', () => together.wantSelfie(), 'primary')]
+        : k === 'asked' ? [el('p', { textContent: `Waiting for ${them}’s yes…` }), button('Never mind', () => together.noSelfie())] : k === 'count' ? [el('p', { className: 'world-counting', textContent: String(together.count) }), button('Stop', () => together.noSelfie())] : []));
+    }
+  }
+  const tools = el('div', { className: 'world-row' }, stickerBtn, voiceBtn, selfieBtn);
+  rooms.on({ date(id, data) { if (away && id === rooms.view?.peer) together.take(data); } });
+  root.append(picture);
+  trip.append(where, heard, play, selfieAsk, stickers, tools, trouble, speak, el('div', { className: 'world-row' }, mic, button('Block', blockThem), button('Back', backToSquare)));
   function drawTrip() {
     if (!away) return;
     trip.hidden = false;
     const v = rooms.view, here = !!v?.peers.length; away.met ||= here;
     where.textContent = v?.error && !here ? v.error : here ? `${WHERE[away.place][0]} At ${WHERE[away.place][1]} with ${away.with}` : away.met ? `${away.with} has left.` : `On the way to ${WHERE[away.place][1]} with ${away.with}…`;
-    speak.hidden = mic.hidden = !here; mic.textContent = rooms.micOn ? '🎤 Microphone on' : '🎤 Talk'; mic.setAttribute('aria-pressed', String(!!rooms.micOn));
+    drawTogether(here); speak.hidden = mic.hidden = !here; mic.textContent = rooms.micOn ? '🎤 Microphone on' : '🎤 Talk'; mic.setAttribute('aria-pressed', String(!!rooms.micOn));
     const last = here && v.log.filter((l) => l.who === 'them-said' || l.who === 'them').at(-1); heard.hidden = !last; if (last) heard.textContent = `${away.with}: “${last.text}”`;
   }
   rooms.on({ view: drawTrip, mic: drawTrip });
@@ -161,8 +216,9 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, gr
     get away() { return !!away; },
     /** Every frame, before the avatars are drawn. */
     tick(dt) {
-      for (const f of floats) { f.at += dt; f.t.position.set(0, EYES + 0.62 + 0.16 * f.at, 0); f.t.material.opacity = Math.min(1, (2.6 - f.at) * 2.5); }
+      for (const f of floats) { f.at += dt; f.t.position.set(0, EYES + (away ? 0.3 : 0.62) + 0.1 * f.at, 0); f.t.material.opacity = Math.min(1, (2.6 - f.at) * 2.5); }
       if (floats.some((f) => f.at > 2.6)) { floats.filter((f) => f.at > 2.6).forEach((f) => dropTag(f.t)); floats = floats.filter((f) => f.at <= 2.6); }
+      if (away) together.tick(dt);
       if (!lobby.state.on) return;
       lobby.tick(dt, push());
       const me = lobby.state.me, mine = getAvatar(), g = ground();
