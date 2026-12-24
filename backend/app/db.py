@@ -114,6 +114,14 @@ CREATE TABLE IF NOT EXISTS dating_again (   -- after a date: would they meet thi
     at      TEXT NOT NULL,
     PRIMARY KEY (from_id, to_id)
 );
+CREATE TABLE IF NOT EXISTS dating_invites ( -- app/friends.py: each code makes one profile through the friends' entrance; the code itself is not kept
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    code_hash TEXT NOT NULL UNIQUE,
+    made_at TEXT NOT NULL,
+    used_at TEXT,
+    user_id TEXT
+);
 CREATE TABLE IF NOT EXISTS dating_dates (   -- app/dating_learn.py: the last date as from_id's page measured it, for their own suggestions only
     from_id TEXT NOT NULL,
     to_id   TEXT NOT NULL,

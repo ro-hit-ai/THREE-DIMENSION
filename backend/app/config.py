@@ -30,6 +30,10 @@ class Settings(BaseSettings):
     rooms_port: int = 8001
     rooms_capacity: int = 6  # people in one room, 2 to 8 (every browser connects to every other one, so more costs each of them more)
 
+    # --- the entrance for invited friends (app/friends.py, docs/FRIENDS_ONLINE.md): a program of its own, off unless started; this computer only, a private network brings the friends to it ---
+    friends_port: int = 8002
+    friends_page: Path = REPO_ROOT / "frontend" / "dist-friends"  # made with `npm run build:friends`
+
     # --- upload limits ---
     max_upload_mb: float = 10.0
     max_pixels: int = 40_000_000  # decompression-bomb guard

@@ -338,6 +338,8 @@ class RoomServer:
                 k, v = line.split(":", 1)
                 headers[k.strip().lower()] = v.strip()
         path = urlsplit(target).path.rstrip("/") or "/"
+        if path in ("/", "/info"):  # through the friends' address (docs/FRIENDS_ONLINE.md) the proxy may have taken /rooms off
+            path = "/rooms" + path.rstrip("/")
 
         def respond(status: str, body: bytes, ctype="application/json") -> None:
             writer.write(f"HTTP/1.1 {status}\r\nContent-Type: {ctype}\r\nContent-Length: {len(body)}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n".encode() + body)

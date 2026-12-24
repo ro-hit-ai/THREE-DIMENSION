@@ -15,6 +15,7 @@ uploads/
 
 # build output and caches
 dist/
+dist-friends/
 build/
 __pycache__/
 *.pyc
