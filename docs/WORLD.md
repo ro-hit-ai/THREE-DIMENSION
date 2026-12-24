@@ -7,12 +7,15 @@ A garden square where people walk about as their avatars. Two who come near each
 1. Press **World** in the menu. On a phone **People** opens and closes the list with your name and who is there. A short guide in it says how to walk, meet someone and say hello. You stand on the square. Walk with the arrow keys or W A S D, or click or touch the ground. Drag to look round.
 2. Come near someone. Two with a profile are both asked whether they would like to **hang out**; if one has none, whether they would
    like to go **for a walk**. Walking on, or **Not now**, ends it; the same two are not asked again for a minute.
-3. If both say yes, each picks the beach, the mountains or, on a hangout, a candlelit table. Neither sees the other's pick before both have picked.
+3. If both say yes, each picks the beach, the mountains, a car ride or, on a hangout, a candlelit table. Neither sees the other's pick before both have picked.
 4. Different picks: each is told the other's, and can go there instead or keep their own. If both keep theirs, both pick again.
 5. To hang out makes you connected in Friends the moment you both go (not before: until then a yes can be taken back), and the Friends panel opens with the question
    cards and games (docs/DATING_DATE.md). On a walk nothing is kept: talk, or type and your avatar says it.
    There are also stickers, voice messages (up to 30 seconds, played when one presses them), and **Selfie**: a picture of you both, taken only when both
    say yes. Each keeps it or throws it away on their own page. **Block** ends it and hides you from each other; **Back** goes to the square.
+
+**The car ride.** One of the two drives through the streets, the other rides along and sees the same. Arrow keys (or W A S D) on a computer, the round pad on a phone. **May I drive?** asks for the
+wheel: after a yes the car stops and the other one has it. Talking, stickers, voice messages, the selfie, Block and Report are as on a walk (on a phone under **More**). If one leaves, the other can drive on.
 
 **Group hangouts.** Press **Group hangouts** on the square to see the ones that are open, or start one: pick what it is about (an interest), where (beach, mountains,
 rooftop) and for how many (3 to 10). Whoever joins leaves the square and stands with the others. **Send** writes to everyone, **Say it** lets your avatar say it, and there are
@@ -44,6 +47,9 @@ began) and on a hangout; read with `scripts/dating_reports.py` (docs/DATING_SAFE
   Names in a group are those the server knows. Nothing is stored; people of a group can be reported for an hour after it ended.
 - `frontend/src/world/groups.js` is the list and the panel. At most six avatars stand on the stage (four on a phone held upright), so an ordinary laptop keeps up: whoever talks comes up
   for the one who has been quiet longest (`rooms/group.js` pickFront). Everyone is heard and read.
+- `frontend/src/world/ride.js` is the driving: whoever has the wheel moves the car and says eight times a second where it is; the other page checks that and follows. `rideView.js` puts it on the
+  stage, `roads.js` says where a car may be, `places/car.js` and `places/streets.js` are the car and the streets. The server only says who drives first. Two with a profile are connected by a ride
+  as by any hangout, but it is shown here and not in Friends, so Block in the car blocks in Friends too.
 - `frontend/src/world/together.js` has the stickers, voice messages and the selfie. They go over the line for two that hangouts use; nothing is stored anywhere.
 - `frontend/src/world/seats.js` has the seats and `lobby.py` the same table: the server says who sits where, so nobody takes a taken seat. A seat of someone who blocked you is not said to be
   taken, for that would give them away. `frontend/src/avatar/sit.js` is the pose.

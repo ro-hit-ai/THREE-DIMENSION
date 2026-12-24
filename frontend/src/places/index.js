@@ -8,7 +8,8 @@ import { festival } from './festival.js';
 import { mountains } from './mountains.js';
 import { plaza } from './plaza.js';
 import { rooftop } from './rooftop.js';
+import { streets } from './streets.js';
 
 export const REAL_PLACES = { beach, cafe: (o) => cafe(o), candle: (o) => cafe({ ...o, evening: true }), stage: concert, rooftop, disco, festival, mountains };
 /** Where people walk about (world/): its middle is not free. */
-export const WALK_PLACES = { plaza };
+export const WALK_PLACES = { plaza, streets };
