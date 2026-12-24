@@ -15,7 +15,7 @@ test('the body follows the gender they gave, and can be changed', () => {
   const now = { kind: 'male', spec: DEFAULT_SPEC, look: {} };
   const her = lookFromStage(now, 'woman');
   assert.deepEqual([her.kind, her.hair_style, her.hair_color], ['female', 'ponytail', FEMALE_HAIR]);
-  assert.equal(lookFromStage(now, 'nonbinary').kind, 'male'); assert.equal(lookFromStage({ ...now, kind: 'styled' }, 'woman').kind, 'styled');
+  assert.equal(lookFromStage(now, 'nonbinary').kind, 'male'); assert.equal(lookFromStage({ ...now, kind: 'styled' }, 'woman').kind, 'female'); assert.equal(lookToAvatar({ ...lookFromStage(now, 'man'), kind: 'styled' }).kind, 'styled', 'an older card keeps its picture');
   assert.equal(lookFromStage({ ...now, kind: 'head3d' }, '').kind, 'male');
   assert.equal(withKind(her, 'male').hair_color, DEFAULT_SPEC.hair_color);
   assert.equal(withKind({ ...her, hair_color: '#112233' }, 'male').hair_color, '#112233', 'a colour of their own stays');

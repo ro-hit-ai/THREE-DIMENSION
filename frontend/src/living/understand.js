@@ -65,12 +65,12 @@ const COMMANDS = {
   undo: 'undo', 'make a card': 'card', 'share card': 'card', 'make a share card': 'card', 'make a sticker': 'card', 'share my avatar': 'card', 'go back': 'undo', 'undo that': 'undo', redo: 'redo', 'surprise me': 'surprise', surprise: 'surprise', random: 'surprise', confetti: 'confetti', 'take a photo': 'photo', 'take a picture': 'photo', 'take a snapshot': 'photo', 'take my picture': 'photo', 'take my photo': 'photo',
   'show my face': 'face', 'show the face': 'face', 'face view': 'face', closer: 'face', 'zoom in': 'face', 'close up': 'face', 'full body': 'body', 'whole body': 'body', 'zoom out': 'body', 'further away': 'body', 'turn around': 'turn', spin: 'turn', rotate: 'turn', 'stop turning': 'still', 'stop spinning': 'still', 'stop rotating': 'still',
   reset: 'reset', 'start over': 'reset', 'back to normal': 'reset', 'original clothes': 'reset', 'take everything off': 'reset', 'remove everything': 'reset', stop: 'stop', 'stop dancing': 'stop', 'be quiet': 'stop',
-  stylized: 'stylized', stylised: 'stylized', realistic: 'realistic', // how the avatar is drawn (avatar/drawing.js), not another body
+  stylized: 'stylized', stylised: 'stylized', cartoon: 'stylized', realistic: 'realistic', // how the avatar is drawn (avatar/drawing.js), not another body
 };
 const COMMAND_WORDS = { card: 'Your card', undo: 'Undone', redo: 'Done again', surprise: 'Surprise!', confetti: 'Confetti!', photo: 'Picture saved', face: 'Closer', body: 'Full body', turn: 'Turning around', still: 'Standing still', stylized: 'Stylized look', realistic: 'Realistic look', reset: 'Back to the start', stop: 'Stopped' };
-const KINDS = { man: 'male', male: 'male', boy: 'male', guy: 'male', woman: 'female', female: 'female', girl: 'female', lady: 'female', cartoon: 'styled', mannequin: 'mannequin' };
+const KINDS = { man: 'male', male: 'male', boy: 'male', guy: 'male', woman: 'female', female: 'female', girl: 'female', lady: 'female' };
 const OTHER_DRAWING = { stylized: 'realistic', realistic: 'stylized' };
-const KIND_WORDS = { male: 'The man', female: 'The woman', styled: 'The cartoon figure', mannequin: 'The mannequin' };
+const KIND_WORDS = { male: 'The man', female: 'The woman' };
 const SHADES = { dark: -0.32, deep: -0.32, light: 0.38, pastel: 0.5, pale: 0.5, bright: 0.12 };
 
 // one list of everything it knows: the longest words first, so "cowboy hat" is not the cowboy look

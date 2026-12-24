@@ -130,12 +130,12 @@ test('stylized and realistic change how the avatar is drawn, not the body', () =
   for (const s of ['stylized', 'Stylised', 'make it stylized', 'make me stylized', 'switch to the stylized look', 'stylized look please', 'not realistic', "don't make it realistic"]) { const r = tell(MAN, 'a red hat', s); assert.deepEqual([r.commands, r.kind, r.words, r.problems, r.look], [['stylized'], null, ['Stylized look'], [], {}], s); }
   for (const s of ['realistic', 'make it realistic', 'back to realistic', 'remove the stylized look', 'not stylized', 'no stylized look']) { const r = tell(MAN, s); assert.deepEqual([r.commands, r.kind, r.problems], [['realistic'], null, []], s); }
   assert.deepEqual(tell(STYLED, 'stylized').commands, ['stylized']);
-  all(MAN, [['stylized with red hair and wave', 'Stylized look · Waving · Red hair'], ['a stylized woman', 'Stylized look · The woman'], ['cartoon', 'The cartoon figure']]);
+  all(MAN, [['stylized with red hair and wave', 'Stylized look · Waving · Red hair'], ['a stylized woman', 'Stylized look · The woman'], ['cartoon', 'Stylized look']]);
   assert.deepEqual(tell(MAN, 'undo the stylized look').commands, []);
   nothing(MAN, ['is it stylized?', 'a stylish day']);
 });
 
-test('the woman and the cartoon figure', () => {
+test('the woman, and a body that cannot wear everything', () => {
   all(WOMAN, [['long red hair green shirt black skirt', 'Red, long hair · Green shirt · Black skirt'], ['a man with a beard', 'The man · Beard']]);
   for (const [s, why] of [['beard', /Only the man/], ['bald', /cannot be bald/], ['short hair', /cannot have short hair/], ['the woman with a mohawk', /cannot have a mohawk/]]) { const r = tell(WOMAN, s); assert.match(r.problems[0], why); assert.deepEqual(r.spec, {}); }
   all(STYLED, [['red hair green shirt black trousers', 'Red hair · Green shirt · Black trousers'], ['woman with a hat', 'The woman · Cap']]);

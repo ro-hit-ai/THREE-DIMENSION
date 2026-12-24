@@ -1,4 +1,4 @@
-// Character panel: male / female / stylised / mannequin switch and the spec editor (colour pickers, sliders, hair style).
+// Character panel: male / female switch and the spec editor (colour pickers, sliders, hair style).
 import { createJump } from './ui/jump.js';
 import { segments } from './ui/pictures.js';
 import { HAIR_STYLES, MALE_HAIR_STYLES, FEMALE_HAIR_STYLES, FACIAL_HAIR, FIGURES, SPEC_RANGES, DEFAULT_SPEC, normalizeSpec } from './avatar/spec.js';
@@ -8,7 +8,6 @@ export const EDITABLE = {
   male: ['figure', 'skin_tone', 'colour_cast', 'hair_color', 'hair_style', 'facial_hair', 'height'],
   styled: ['skin_tone', 'hair_color', 'hair_style', 'shirt_color', 'trouser_color', 'face_ratio', 'eye_spacing', 'mouth_width', 'build', 'height'],
   female: ['skin_tone', 'colour_cast', 'hair_color', 'hair_style', 'height'],
-  mannequin: [],
 };
 // Sliders that shape the head: on the realistic body they sit under "Face shape"; the stylised body keeps them where they were.
 export const FINE_TUNE = ['face_ratio', 'jaw_width', 'chin', 'chin_shorten', 'eye_spacing', 'nose_width', 'mouth_width'];
@@ -25,7 +24,7 @@ const COLORS = [
 export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPhotoFace, onPhotoMatch = () => {}, getPhotoSkin = () => null }) {
   const $ = (s) => root.querySelector(s);
   const controls = $('#spec-controls');
-  const kindButtons = { male: $('#kind-male'), female: $('#kind-female'), styled: $('#kind-styled'), mannequin: $('#kind-mannequin') };
+  const kindButtons = { male: $('#kind-male'), female: $('#kind-female') };
   const status = $('#spec-status');
   const notes = $('#spec-notes');
   const resetBtn = $('#spec-reset');
@@ -154,11 +153,9 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
     fineBox.hidden = kind !== 'male';
     inputs.facial_hair.closest('label').hidden = kind !== 'male';
     if (kind !== 'male') inputs.facial_hair.disabled = true;
-    controls.dataset.disabled = String(kind === 'mannequin');
     $('#spec-fixed').hidden = kind !== 'male' && kind !== 'female';
     $('#spec-fixed').textContent = kind === 'female' ? 'Skin, hair colour, a few hair styles, height and the face from a photo can be changed. Clothes are under Dress up.'
       : 'Clothes are under Dress up. Shape (a man, or a woman shaped from him: photo face, hair from the photo and Dress up all work), skin, hair, face shape and height can be changed here.';
-    titles.skin.hidden = titles.hair.hidden = titles.face.hidden = titles.clothes.hidden = kind === 'mannequin';
     dressBtn.hidden = kind !== 'male' && kind !== 'female'; // Dress up fits these two
     jump.refresh();
     renderPhotoBtn(photoOn);

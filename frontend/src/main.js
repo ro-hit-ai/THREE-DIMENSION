@@ -48,7 +48,7 @@ const stage = createStage(document.getElementById('stage'));
 const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 // ---- the current character ----
-// The realistic body is loaded from files. Until it is there the stage is empty; if it cannot load, the stylised one shows.
+// The realistic body is loaded from files. Until it is there the stage is empty; if it cannot load, the one before stays.
 let avatar = createStyledAvatar(DEFAULT_SPEC);
 let wanted = 'male'; // what the user asked for last, in case they change their mind while the body loads
 let linkedAvatarId = null; // id of the uploaded photo whose spec is being edited, if any
@@ -125,12 +125,11 @@ function swapStandardHair(kind) {
 
 /** Puts the asked-for body on the stage, with the current spec and photo. */
 async function showKind(kind) {
+  if (kind !== 'female') kind = 'male'; // an avatar saved as the cartoon figure or the mannequin, which are gone
   wanted = kind;
   editor.setKind(kind);
   swapStandardHair(kind);
   if (avatar.kind === kind && avatar.object3d.parent) { avatar.applySpec(shown(editor.getSpec())); return; }
-  if (kind === 'mannequin') { useAvatar(createAvatar()); return; }
-  if (kind === 'styled') { useAvatar(createStyledAvatar(editor.getSpec())); return; }
   editor.setStatus('Loading the body...');
   try {
     const next = await loadBody(kind);
@@ -141,8 +140,8 @@ async function showKind(kind) {
   } catch (e) {
     console.error(e);
     if (wanted !== kind) return;
-    showKind('styled');
-    editor.setStatus('The realistic body could not be loaded, so this is the cartoon one.', 'error');
+    if (avatar.object3d.parent && ['male', 'female'].includes(avatar.kind)) { wanted = avatar.kind; editor.setKind(wanted); }
+    editor.setStatus('The avatar could not be loaded. Check the connection and try again.', 'error');
   }
 }
 
@@ -282,7 +281,6 @@ const editor = initSpecEditor(document.getElementById('spec-panel'), {
   onPhotoFace(on) {
     photo.on = on && !!photo.texture;
     editor.setPhotoFace(!!photo.texture, photo.on);
-    if (photo.on && wanted === 'mannequin') showKind('male'); // the mannequin has no face to put it on
     applyPhotoFace();
   },
   async onReset() {
@@ -314,7 +312,7 @@ function showPhotoSpec({ id, spec, notes = [], measurements = {} }) {
   castShare = s.colour_cast;
   editor.setCastAvailable(!!cast, measurements.cast_reason);
   editor.setSpec(s);
-  const body = showKind(wanted === 'mannequin' ? 'male' : wanted);
+  const body = showKind(wanted);
   living?.reveal.measured(measurements.face_mesh);
   editor.setNotes(notes);
   editor.setMeasurements(measurements);
@@ -390,6 +388,8 @@ initHeadPanel(document.getElementById('head-panel'), {
 // ---- dress-up: hair, clothes, jewellery, backdrops (realistic body) ----
 let placeLight = null, moodLight = null; // the light of the 3D place, and what takes it (living/light.js), made further down
 const party = createParty(stage, { calm: () => mq.matches, onPlace(l) { placeLight = l; moodLight?.setPlace(l); } });
+let homePlace = null; // on the home screen (ui/home.js), for whoever has not picked a backdrop
+const showPlace = (look = dressing.getLook()) => party.backdrop(datePlace ?? (look.backdrop === 'studio' ? homePlace : null) ?? look.backdrop);
 let datePlace = null; // where a date is (dating/dateView.js); null: no date
 function takePhoto() {
   if (whyNoRecording()) { editor.setStatus(whyNoRecording()); return; }
@@ -398,7 +398,7 @@ function takePhoto() {
   stage.renderer.domElement.toBlob((blob) => { if (!blob) return; const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'my-avatar.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }, 'image/png');
 }
 dressing = initDressUp(document.getElementById('dress-panel'), document.getElementById('dress-toggle'), {
-  onWear(look) { if (!avatar.canWear && wanted !== 'male') showKind('male'); avatar.wear(look); if (!datePlace) party.backdrop(look.backdrop); },
+  onWear(look) { if (!avatar.canWear && wanted !== 'male') showKind('male'); avatar.wear(look); showPlace(look); },
   onHair(patch) { editor.change(patch); avatar.wear(dressing.getLook()); }, // a hat sits on the new hair
   onParty() { if (!mq.matches) party.confetti(); },
   onSnapshot: takePhoto,
@@ -406,7 +406,7 @@ dressing = initDressUp(document.getElementById('dress-panel'), document.getEleme
   onView(view) { if (view && !living?.film.working) setFaceView(view === 'face'); },
   hairStyles: () => editor.hairStyles(), getSpec: () => editor.getSpec(),
 });
-party.backdrop(dressing.getLook().backdrop);
+showPlace();
 
 // ---- my avatars: whole avatars kept in this browser (avatars/, docs/MY_AVATARS.md) ----
 /** A small picture of the avatar's head and shoulders. The view on the stage is not touched: both pictures are drawn before the browser shows one. */
@@ -519,7 +519,7 @@ const dating = initDating({
       dressing.change({ ...wear, print: dressing.getLook().print, backdrop: dressing.getLook().backdrop });
     } },
   stage: { // on a date the place is the one both picked; afterwards Dress up's own backdrop is back
-    place(name) { datePlace = name; party.backdrop(name ?? dressing.getLook().backdrop); },
+    place(name) { datePlace = name; showPlace(); },
     confetti() { if (!mq.matches) party.confetti(); }, glad() { avatar.feel?.('glad', 2.5); },
   },
 });
@@ -528,9 +528,14 @@ const dating = initDating({
 const world = initWorld({
   stage, opener: document.getElementById('nav-world'), getAvatar: () => avatar, rooms, reducedMotion: () => mq.matches, say: (words) => speech.speakText(words), ground: () => party.place,
   describe: () => ({ kind: avatar.kind, spec: shown(editor.getSpec()), look: dressing.getLook() }), dating,
-  place(name) { datePlace = name; party.backdrop(name ?? dressing.getLook().backdrop); },
+  place(name) { datePlace = name; showPlace(); },
   allowed: () => (isRecording() || recording.drives ? 'Finish the video first.' : presenter?.on ? 'Stop presenting first.' : conversation?.playing ? 'Stop the conversation first.' : rooms.view?.room ? 'Leave the room or end the hangout first.' : !['male', 'female', 'styled'].includes(avatar.kind) ? 'Choose a body for your avatar first.' : null),
   onEnter() { document.getElementById('drawer-close')?.click(); living?.reveal.end(); speech.stop(); setAutoRotate(false); setFaceView(false); mirror.stop?.(); },
+});
+
+document.addEventListener('home', (e) => { // the home screen comes or goes
+  homePlace = e.detail ? 'rooftop' : null; if (!datePlace) showPlace();
+  if (e.detail && !mq.matches) setTimeout(() => { if (document.body.classList.contains('at-home') && avatar.kind !== 'head3d') avatar.play('wave')?.catch?.(() => {}); }, 900);
 });
 
 // ---- render loop ----
