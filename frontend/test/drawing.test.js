@@ -9,7 +9,10 @@ import { clothMaterial } from '../src/avatar/cloth.js';
 import { DRAWINGS, createDrawing, hasOutline, inkWidth, keepDrawing, keptDrawing } from '../src/avatar/drawing.js';
 import { buildFemaleRig } from '../src/avatar/femaleRig.js';
 import { addEyes, buildMaleRig, eyeUniforms, strandMaterial } from '../src/avatar/maleRig.js';
+import { buildFuzz } from '../src/avatar/hairFuzz.js';
 import { DEFAULT_SPEC } from '../src/avatar/spec.js';
+import { createMoodLight } from '../src/living/light.js';
+import { LOOK_LAMPS, addStudioLights } from '../src/studio.js';
 
 const load = async (name) => { const f = fs.readFileSync(new URL(`../public/models/${name}/${name}.glb`, import.meta.url)); return (await new GLTFLoader().parseAsync(f.buffer.slice(f.byteOffset, f.byteOffset + f.length), '')).scene; };
 const draw = (scene) => scene.onBeforeRender({ compile() {} }, scene, new THREE.PerspectiveCamera()); // what three.js calls before each picture
@@ -124,4 +127,23 @@ test('kept pictures hear of a change, and only of a change', () => {
 test('the page has the button and both choices', () => {
   const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   for (const id of ['drawing-toggle', 'drawing-realistic', 'drawing-stylized']) assert.match(html, new RegExp(`id="${id}"`));
+});
+
+test('the lamps are warmer when stylized and come back exactly, also under a mood', () => {
+  assert.deepEqual(Object.keys(LOOK_LAMPS), DRAWINGS);
+  const scene = new THREE.Scene(), backdrop = scene.background = new THREE.Texture(), lamps = addStudioLights(scene), drawing = createDrawing(scene);
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(1, 8), new THREE.MeshStandardMaterial({ color: 0x8a92a8 }));
+  drawing.onChange((name) => lamps.setLook(name)); // as stage.js does, before the mood's light is made
+  const light = createMoodLight({ stage: { scene, drawing, lights: { ...lamps, ground, backdrop } } });
+  const warmth = () => lamps.key.color.r / lamps.key.color.b, state = () => [lamps.key.intensity, lamps.key.color.getHexString()], run = () => { for (let t = 0; t < 5; t += 1 / 60) light.update(1 / 60); };
+  const plain = state(), before = warmth();
+  drawing.set('stylized'); assert.ok(warmth() > before); const warm = state();
+  light.setMood('thinking'); run(); assert.notDeepEqual(state(), warm);
+  drawing.set('realistic'); run(); light.setMood(null); run(); assert.deepEqual(state(), plain);
+});
+
+test('a thin beard is only a soft shade when stylized; the hair of the head keeps its strands', async () => {
+  const avatar = createAvatar(buildMaleRig({ model: await load('male08') })), head = avatar.object3d.getObjectByName('head');
+  const start = (style) => buildFuzz(head, style).material.userData.cartoon.start;
+  assert.match(start('beard'), /fuzzFull < 0\.55\) discard/); assert.doesNotMatch(start('short'), /discard/);
 });

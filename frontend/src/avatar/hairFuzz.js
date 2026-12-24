@@ -89,7 +89,7 @@ export function buildFuzz(head, style) {
   geo.instanceCount = LAYERS;
   (src.userData.sharedWith ??= []).push(geo); // see setFit
   const f = beard ? BEARD : fuzzOf(style), material = new THREE.MeshStandardMaterial({ name: `fuzz-${style}`, roughness: 0.9, ...HAIR_BLEND });
-  material.userData.cartoon = { hair: true, start: 'hairVary = 0.25;' };
+  material.userData.cartoon = { hair: true, start: `hairVary = 0.25;${beard ? ' if (vLayer > 0.001 && fuzzFull < 0.55) discard;' : ''}` }; // a thin beard is a soft shade when stylized: its few single hairs show as specks
   const uniforms = {
     fuzzLine: { value: new THREE.Vector4((beard ? 0 : hairHigher(style)) + f.higher, f.sideRise, f.recede, f.soft) },
     fuzzLength: { value: new THREE.Vector4(f.sides, f.top, f.front, f.width) },

@@ -75,6 +75,8 @@ function addCartoon(shader, uniform, { uv = 'vMapUv', reach = 0.007, eye = 'fals
         ${hair ? `
         float gloss = dot(reflectedLight.directSpecular, ${LUM}) / max(grey, 0.02);
         paint *= 1.0 + 0.55 * smoothstep(0.05, 0.12, gloss); // the shine of hair as one clean band
+        float dark = 1.0 - smoothstep(0.02, 0.10, grey), lock = smoothstep(0.004, 0.022, dot(reflectedLight.directSpecular, vec3(0.3, 0.6, 0.1)));
+        paint += band * dark * vec3(0.026, 0.022, 0.023) * lock; // black hair times anything stays black: its locks get a soft light of their own
         paint *= mix(vec3(0.42, 0.34, 0.34), vec3(1.0), smoothstep(0.10, 0.34, abs(dot(nonPerturbedNormal, V)))); // its outline: strands have no closed surface to put one round` : `
         if (${eye}) {
           paint = clean * mix(vec3(1.0), band, 0.35) * 1.12;

@@ -45,10 +45,17 @@ export function studioEnvironment(renderer) {
   return env;
 }
 
-/** Returns { key, rims }: the lamp in front and the two behind, for the light that follows the mood (living/light.js). */
+// The lamps for each look (avatar/drawing.js): the stylized one is warmer and softer, with more light in the shade.
+export const LOOK_LAMPS = {
+  realistic: { key: 0xfff7f0, power: 2.0, sky: 0xffffff, floor: 0xc4bfb9, around: 0.2 },
+  stylized: { key: 0xffe9d0, power: 2.0, sky: 0xfff3e4, floor: 0xe0c3ab, around: 0.45 },
+};
+
+/** Returns { key, rims, setLook }: the lamp in front and the two behind, for the light that follows the mood (living/light.js); setLook(name) sets the lamps of a look. */
 export function addStudioLights(scene) {
-  scene.add(new THREE.HemisphereLight(0xffffff, 0xc4bfb9, 0.2));
-  const key = new THREE.DirectionalLight(0xfff7f0, 2.0);
+  const plain = LOOK_LAMPS.realistic, around = new THREE.HemisphereLight(plain.sky, plain.floor, plain.around);
+  scene.add(around);
+  const key = new THREE.DirectionalLight(plain.key, plain.power);
   key.position.set(3.4, 4.6, 2.4); // from the same side as the key softbox: about 55 degrees round and 50 up
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
@@ -63,5 +70,11 @@ export function addStudioLights(scene) {
     l.position.set(...at); scene.add(l);
     return l;
   });
-  return { key, rims };
+  return {
+    key, rims,
+    setLook(name) {
+      const l = LOOK_LAMPS[name] ?? plain;
+      key.color.set(l.key); key.intensity = l.power; around.color.set(l.sky); around.groundColor.set(l.floor); around.intensity = l.around;
+    },
+  };
 }
