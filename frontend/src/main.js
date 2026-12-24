@@ -1,5 +1,5 @@
 import './friends.css';
-import { FRIENDS, takeInvite } from './friends.js';
+import { FRIENDS, HEALTH_SECONDS } from './friends.js';
 import { initCard } from './card/panel.js';
 import { placePicture } from './card/shot.js';
 import { herStyleFromPhoto } from './avatar/herHair.js';
@@ -469,7 +469,7 @@ presenter = initPresenter(document.getElementById('present-panel'), {
   async ready() { conversation.stop(); setAutoRotate(false); if (avatar.kind === 'head3d' || !avatar.object3d.parent) await showKind(wanted); setFaceView(false); stage.resetView(); return avatar.object3d.parent ? avatar : null; },
 });
 
-if (FRIENDS) { document.body.classList.add('friends'); takeInvite(); } // before Dating is made (docs/FRIENDS_ONLINE.md)
+if (FRIENDS) { document.body.classList.add('friends'); } // docs/FRIENDS_ONLINE.md
 
 // ---- backend health badge ----
 const badge = document.getElementById('health');
@@ -494,7 +494,7 @@ async function checkHealth() {
   }
 }
 checkHealth();
-setInterval(checkHealth, 5000);
+setInterval(checkHealth, HEALTH_SECONDS * 1000);
 
 // ---- live rooms: the avatar of someone on another computer next to this one, live (rooms/, docs/ROOMS.md) ----
 const rooms = initRooms({

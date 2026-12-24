@@ -122,6 +122,11 @@ CREATE TABLE IF NOT EXISTS dating_invites ( -- app/friends.py: each code makes o
     used_at TEXT,
     user_id TEXT
 );
+CREATE TABLE IF NOT EXISTS dating_visits (  -- app/friends.py: the browsers an invite was opened in; only a hash of what the browser keeps
+    token_hash TEXT PRIMARY KEY,
+    invite_id INTEGER NOT NULL,
+    at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS dating_dates (   -- app/dating_learn.py: the last date as from_id's page measured it, for their own suggestions only
     from_id TEXT NOT NULL,
     to_id   TEXT NOT NULL,

@@ -3,7 +3,7 @@
 // that opens the profile stays in this browser (localStorage), so the profile can be changed only from here.
 import './dating.css';
 import { askVideo, blockPerson, deleteProfile, getDatingOptions, getProfile, meetAgain, reportPerson, saveProfile, signUpProfile, tellDate } from '../api.js';
-import { FRIENDS, consentText, dropInvite, keptInvite, storedOn } from '../friends.js';
+import { FRIENDS, consentText, storedOn } from '../friends.js';
 import { createDateView } from './dateView.js';
 import { createFigure } from './figure.js';
 import { createIntro } from './intro.js';
@@ -360,11 +360,11 @@ export function initDating({ currentAvatarId = () => null, rooms = null, say: sp
     if (Object.keys(problems).length) { goto(STEPS.findIndex((s) => s.id === stepOf(Object.keys(problems)[0]))); return; }
     saving = true; draw(); say('Saving…');
     const sent = toBody(draft, options, { currentAvatar: currentAvatarId(), signingUp: !me });
-    const r = me ? await saveProfile(me.id, me.key, sent) : await signUpProfile(sent, keptInvite());
+    const r = me ? await saveProfile(me.id, me.key, sent) : await signUpProfile(sent);
     saving = false;
     if (r.ok) {
       const made = !me, profile = made ? r.body.profile : r.body;
-      if (made) { me = { id: profile.id, key: r.body.key }; saveMe(storage, me); dropDraft(session); dropInvite(); }
+      if (made) { me = { id: profile.id, key: r.body.key }; saveMe(storage, me); dropDraft(session); }
       draft = fromProfile(profile); problems = {};
       if (made) { tab = 'people'; step = 0; }
       people.refresh();
