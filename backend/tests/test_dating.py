@@ -167,7 +167,7 @@ def test_every_level_of_importance_is_accepted():
 def test_others_see_only_the_public_part(sign_up, client):
     p = sign_up(sensitive=[{"question_id": "religion", "answer": "hindu", "accepted": ["hindu"], "importance": "very"}]).json()["profile"]
     public = client.get(f"/api/dating/profiles/{p['id']}").json()
-    assert set(public) == {"id", "display_name", "age", "gender", "city", "intent", "languages", "interests", "has_avatar"}
+    assert set(public) == {"id", "display_name", "age", "gender", "city", "intent", "languages", "interests", "has_avatar", "avatar_look"}
     assert public["age"] == 25 and public["has_avatar"] is False
 
 
@@ -239,3 +239,26 @@ def test_deleting_removes_everything_of_the_profile(sign_up, client, storage):
     for table in ("users", "dating_profiles", "profile_answers"):
         assert all(pid not in r for r in rows(storage, table)), table
     assert client.get(f"/api/dating/profiles/{keep['profile']['id']}").status_code == 200
+
+
+def test_avatar_on_the_card(client, sign_up, storage):
+    look = {"kind": "female", "skin_tone": "#C68F65", "hair_color": "#241a16", "hair_style": "long", "build": 1.05, "wear": {"topColor": "#E8A33D", "hat": "none", "earrings": "jhumka"}}
+    extra = {"face_ratio": 0.9, "eye_spacing": 0.5, "photo": "x", "wear": {**look["wear"], "print": "call me", "odd": "x", "layer": "<b>", "neckColor": 3}}  # measured on the photo, free text, unknown: not kept
+    made = sign_up(avatar_look={**look, **extra}).json()
+    p = made["profile"]
+    kept = {**look, "skin_tone": "#c68f65", "wear": {**look["wear"], "topColor": "#e8a33d"}}
+    assert p["avatar_look"] == kept
+    assert client.get(f"/api/dating/profiles/{p['id']}").json()["avatar_look"] == kept  # others see it
+    key = {"X-Profile-Key": made["key"]}
+    assert client.put(f"/api/dating/profiles/{p['id']}", json=body(), headers=key).json()["avatar_look"] is None  # off again
+    assert "hair_style" not in sign_up(avatar_look={**look, "hair_style": "photo"}).json()["profile"]["avatar_look"]
+    assert "avatar_look" in sign_up(avatar_look={"kind": "dragon"}).json()["fields"]
+
+
+def test_database_from_before_the_avatar_on_the_card(client, sign_up, storage):
+    sign_up()
+    con = sqlite3.connect(storage / "avatars.db")
+    con.execute("ALTER TABLE dating_profiles DROP COLUMN avatar_look")
+    con.commit()
+    con.close()
+    assert sign_up(avatar_look={"kind": "male"}).json()["profile"]["avatar_look"] == {"kind": "male", "wear": {}}

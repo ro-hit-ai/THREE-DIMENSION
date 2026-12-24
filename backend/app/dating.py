@@ -5,7 +5,8 @@ answers (each with the answers accepted from a partner and how much it matters),
 person turns them on. No field rates looks, and no photo is kept here: the profile only links the person's avatar by its id.
 
 There are no accounts yet. Sign-up returns a key that the person's browser keeps; changing, reading in full or deleting the profile needs it.
-Others (later: the matching and the date rooms) see only the public part: name, age, gender, city, intent, languages, interests and whether there is an avatar.
+Others (later: the matching and the date rooms) see only the public part: name, age, gender, city, intent, languages, interests, whether there is an
+avatar, and how it looks when they put it on their card.
 """
 
 from __future__ import annotations
@@ -25,6 +26,7 @@ from pydantic import BaseModel
 from . import db
 from . import dating_options as opt
 from .config import Settings, get_settings
+from .dating_look import clean_look
 
 router = APIRouter(prefix="/api/dating", tags=["dating"])
 
@@ -55,6 +57,7 @@ class ProfileIn(BaseModel):
     interests: list[str] = []
     sensitive: list[Answer] = []  # only the fields the person turned on
     avatar_id: str | None = None
+    avatar_look: dict | None = None  # how their avatar looks on the card (dating_look.py); None: no avatar there
 
 
 class SignUp(ProfileIn):
@@ -146,18 +149,21 @@ def validate(p: ProfileIn, today: date) -> tuple[dict, dict]:
     _check_answers(p.sensitive, opt.SENSITIVE_IDS, "sensitive", problems)
     if p.avatar_id is not None and not ID_RE.match(p.avatar_id):
         problems["avatar_id"] = "That is not an avatar id."
+    look = clean_look(p.avatar_look) if p.avatar_look is not None else None
+    if p.avatar_look is not None and look is None:
+        problems["avatar_look"] = "That is not an avatar for the card."
     lat, lon = opt.CITIES[known] if known else (None, None)
-    return problems, {"display_name": name, "city": known or city, "lat": lat, "lon": lon, "age": age}
+    return problems, {"display_name": name, "city": known or city, "lat": lat, "lon": lon, "age": age, "look": look}
 
 
 def _write(con, user_id: str, p: ProfileIn, clean: dict) -> None:
     con.execute("DELETE FROM dating_profiles WHERE user_id = ?", (user_id,))
     con.execute("DELETE FROM profile_answers WHERE user_id = ?", (user_id,))
     con.execute(
-        "INSERT INTO dating_profiles (user_id, gender, wants_genders, age_min, age_max, city, lat, lon, travel_km, languages, intent, interests)"
-        " VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO dating_profiles (user_id, gender, wants_genders, age_min, age_max, city, lat, lon, travel_km, languages, intent, interests, avatar_look)"
+        " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
         (user_id, p.gender, json.dumps(p.wants_genders), p.age_min, p.age_max, clean["city"], clean["lat"], clean["lon"], p.travel_km,
-         json.dumps(p.languages), p.intent, json.dumps(p.interests)),
+         json.dumps(p.languages), p.intent, json.dumps(p.interests), json.dumps(clean["look"]) if clean["look"] else None),
     )
     rows = [(user_id, a.question_id, 0, a.answer, json.dumps(a.accepted), a.importance) for a in p.answers]
     rows += [(user_id, a.question_id, 1, a.answer, json.dumps(a.accepted), a.importance) for a in p.sensitive]
@@ -174,6 +180,7 @@ def _read(con, user_id: str, owner: bool, today: date) -> dict | None:
     public = {
         "id": u["id"], "display_name": u["display_name"], "age": age_on(birth, today), "gender": p["gender"], "city": p["city"],
         "intent": p["intent"], "languages": json.loads(p["languages"]), "interests": json.loads(p["interests"]), "has_avatar": avatar is not None,  # not its id: that opens the photo (dating_photos.py)
+        "avatar_look": json.loads(p["avatar_look"]) if p["avatar_look"] else None,
     }
     if not owner:
         return public

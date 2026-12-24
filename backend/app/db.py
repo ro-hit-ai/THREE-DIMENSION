@@ -44,7 +44,8 @@ CREATE TABLE IF NOT EXISTS dating_profiles (
     travel_km     INTEGER NOT NULL,
     languages     TEXT NOT NULL,  -- JSON list of language ids
     intent        TEXT NOT NULL,
-    interests     TEXT NOT NULL   -- JSON list of interest ids
+    interests     TEXT NOT NULL,  -- JSON list of interest ids
+    avatar_look   TEXT            -- JSON: how their avatar looks on the card (app/dating_look.py), if they put it there
 );
 CREATE TABLE IF NOT EXISTS profile_answers (
     user_id     TEXT NOT NULL,
@@ -107,6 +108,8 @@ def connect(storage_dir: Path):
         for col in ("spec", "texture"):  # databases created by earlier milestones
             if col not in have:
                 con.execute(f"ALTER TABLE avatars ADD COLUMN {col} TEXT")
+        if "avatar_look" not in {r[1] for r in con.execute("PRAGMA table_info(dating_profiles)")}:
+            con.execute("ALTER TABLE dating_profiles ADD COLUMN avatar_look TEXT")
         yield con
         con.commit()
     finally:
