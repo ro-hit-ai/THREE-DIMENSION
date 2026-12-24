@@ -8,7 +8,7 @@ export function initHome({ show, closePanels, friends = false, doc = document, s
   if (friends) { // no AI chat there: the avatar says what one types
     const t = $('home-go')?.querySelector('[data-go=talk]'); if (t) { t.querySelector('strong').textContent = 'Let it talk'; t.querySelector('span').textContent = 'Type a sentence, it says it'; }
   }
-  let known = null;
+  let known = null; // seen on an earlier visit: the words stay the same during one visit
   try { known = storage.getItem(VISITED); } catch { /* not kept */ }
   function set(on) {
     if (box.hidden === !on) return;
@@ -21,7 +21,7 @@ export function initHome({ show, closePanels, friends = false, doc = document, s
     closePanels();
     if (known) { $('home-title').textContent = 'Welcome back'; $('home-text').textContent = 'What would you like to do?'; }
     set(true);
-    known = 'yes'; try { storage.setItem(VISITED, known); } catch { /* the same words next time */ }
+    try { storage.setItem(VISITED, 'yes'); } catch { /* the same words next time */ }
   }
   const go = {
     avatar: () => show('spec-panel'),
