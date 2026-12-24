@@ -28,7 +28,7 @@ test('home closes what is open, marks its button and tells the stage; once', () 
   p.home.close(); assert.deepEqual(p.told, [true, false]); assert.equal(p.parts['nav-home'].attrs['aria-current'], undefined);
 });
 test('someone who was here before is greeted so', () => {
-  const kept = {}; page({ kept }).home.open(); const p = page({ kept }); assert.equal(p.parts['home-title'].textContent, ''); p.home.open(); assert.equal(p.parts['home-title'].textContent, 'Welcome back');
+  const kept = {}, first = page({ kept }); first.home.open(); first.home.close(); first.home.open(); assert.equal(first.parts['home-title'].textContent, '', 'the tour opens home again: still the first visit'); const p = page({ kept }); assert.equal(p.parts['home-title'].textContent, ''); p.home.open(); assert.equal(p.parts['home-title'].textContent, 'Welcome back');
 });
 test('each picture goes where it says, and home is gone', () => {
   for (const [go, id] of [['avatar', 'spec-panel'], ['friends', 'dating-panel'], ['talk', 'chat-panel']]) { const p = page(); p.home.open(); p.press(go); assert.deepEqual(p.shown, [id]); assert.equal(p.on, false); }
