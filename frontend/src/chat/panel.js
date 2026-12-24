@@ -1,5 +1,6 @@
 // The AI chat panel: type or say something, the avatar answers out loud with lip sync and a mood (docs/AI_CHAT.md).
 // The panel is made here, so index.html only has the button that opens it. The model is set in .env (backend/app/chat.py).
+import { openForWords } from '../sound/microphone.js';
 import './chat.css';
 import { getChatStatus, streamChat, warmChat } from '../api.js';
 import { createChatSession, describeStatus } from './session.js';
@@ -43,7 +44,7 @@ export function initChatPanel(toggle, { speech, getAvatar, wishes = null }) {
   const say = (msg, kind = '') => { status.textContent = msg; status.dataset.kind = kind; };
 
   const Recognition = globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
-  const ear = createListener(Recognition, { lang: navigator.language || 'en-US' });
+  const ear = createListener(Recognition, { lang: navigator.language || 'en-US', openMic: openForWords });
   let ready = false, onThisComputer = false, doing = false;
 
   const figure = () => { const k = getAvatar().kind; return k === 'female' || k === 'male' ? k : undefined; };
