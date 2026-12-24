@@ -63,7 +63,7 @@ export function createDrawView({ stage, rooms, getAvatar, name, cover, line, onC
     const bars = w < 560 ? 92 : 56, wide = Math.max(180, Math.min(w - 20, ((h - bars - 24) * 1000) / HIGH, 1100)); Object.assign(easel.style, { left: `${left + w / 2}px`, top: `${Math.max(8, (h - bars - (wide * HIGH) / 1000) / 2)}px`, width: `${Math.round(wide)}px` });
   }
   return {
-    box, easel, dg,
+    box, easel, dg, label: '🎨 Draw and guess',
     get on() { return !!dg.state; },
     /** Whether there are enough people to play. */
     get can() { return !dg.state && (view()?.peers.length ?? 0) > 0 && !muted(view()?.me); },

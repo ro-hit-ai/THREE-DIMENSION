@@ -27,11 +27,11 @@ export function createPainter(canvas) {
 
 /** @param drawer () -> 'me' or an id: who draws now; cover () see fit.js */
 export function createBoard({ stage, remote, cover, drawer }) {
-  let kit = null, painter = null, map = null, on = false, shown = '', hold = null;
+  let kit = null, painter = null, canvas = null, map = null, on = false, shown = '', hold = null;
   const tall = () => stage.camera.aspect < 0.8;
   const place = (id) => { if (tall()) return null; const ids = ['me', ...remote.ids], first = drawer(), row = ids.includes(first) ? [first, ...ids.filter((x) => x !== first)] : ids; return besideBoard(Math.max(0, row.indexOf(id))); };
   function make() {
-    kit = createKit({ sky: '#fff8ee', soil: '#c9a27c', all: 0.9, shadow: 0 }); const wood = '#9a6539', c = Object.assign(document.createElement('canvas'), { width: 1000, height: HIGH }); painter = createPainter(c);
+    kit = createKit({ sky: '#fff8ee', soil: '#c9a27c', all: 0.9, shadow: 0 }); const wood = '#9a6539', c = Object.assign(document.createElement('canvas'), { width: 1000, height: HIGH }); painter = createPainter(canvas = c);
     for (const [w, h, x, y] of [[W + 0.12, 0.06, 0, H / 2 + 0.03], [W + 0.12, 0.06, 0, -H / 2 - 0.03], [0.06, H, W / 2 + 0.03, 0], [0.06, H, -W / 2 - 0.03, 0]]) kit.add(kit.box(w, h, 0.05), wood, { at: [x, y, 0], floor: false });
     kit.add(kit.box(W + 0.04, H + 0.04, 0.02), '#6d4425', { at: [0, 0, -0.02], floor: false }).add(kit.box(W * 0.7, 0.025, 0.09), wood, { at: [0, -H / 2 - 0.06, 0.05], floor: false });
     ['#e23b2e', '#2f7de1', '#3aa655'].forEach((colour, i) => kit.add(kit.tube(0.011, 0.011, 0.13, 8), colour, { at: [-0.25 + i * 0.2, -H / 2 - 0.035, 0.06], turn: [0, 0, Math.PI / 2], floor: false }));
@@ -48,6 +48,8 @@ export function createBoard({ stage, remote, cover, drawer }) {
     end() { if (!on) return; on = false; kit.group.removeFromParent(); stage.standAt(null); remote.ride(null); },
     ink(list) { if (painter) { painter.ink(list); map.needsUpdate = true; } },
     wipe() { if (painter) { painter.clear(); map.needsUpdate = true; } },
+    /** Something else on it than strokes: draw (g, width, height). */
+    paint(draw) { if (!canvas) return; const g = canvas.getContext('2d'); g.save(); draw(g, canvas.width, canvas.height); g.restore(); map.needsUpdate = true; },
     /** Who draws has changed, or someone came. */
     tick(people) {
       if (!on) return;
