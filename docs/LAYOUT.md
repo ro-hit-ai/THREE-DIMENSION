@@ -17,7 +17,7 @@ it. (On a phone the round corners of the sheet lie on the edge of the picture, a
   permission stays in sight.
 - `ui/home.js`, `home.css`: the home screen. The avatar on the rooftop (or on the backdrop its owner picked), waving, and four pictures: make it, walk in the world, find
   friends, chat with it. It is what one sees first and behind **Home**; opening anything, or touching the avatar, ends it. Friends with an invite begin in Friends.
-- **My avatar** has the tabs Character, Dress up, Moves and Photo (`#avatar-tabs`), as Talk has its own.
+- **My avatar** has the tabs Character, Dress up, Moves, Pet and Photo (`#avatar-tabs`), as Talk has its own.
 - `ui/pictures.js`: picture tiles and colour swatches. The list or colour box stays the real control, so the code behind it did not change.
 - `ui/welcome.js`: the tour of four steps, each beside the menu button it is about: on the first visit (kept in this browser as `studioWelcomed`), and behind `?` in the top bar.
 - `stage.js`: the stage's backdrop and the pool of light on the floor. The avatars and their lights are not changed by the page's look.
@@ -30,7 +30,7 @@ it. (On a phone the round corners of the sheet lie on the edge of the picture, a
 **Sections** (`ui/jump.js`): Character and Dress up are long pages, so a row of buttons at the top names every heading and scrolls to it. Nothing is folded away or a level
 deeper. A new heading (`h3` in Dress up, `titles` in `specEditor.js`) gets its button by itself.
 
-**On phones and tablets** (`ui/choices.css`): in Character, Dress up, Moves and Photo everything to press is at least 44 px. On a small screen lists of pictures and colours run
+**On phones and tablets** (`ui/choices.css`): in Character, Dress up, Moves, Pet and Photo everything to press is at least 44 px. On a small screen lists of pictures and colours run
 sideways, and Dress up shows **Surprise me** only under Looks, so the choices get the height.
 
 **A new panel**: a button with the class `nav-btn` in `#rail` (or a tab in `#avatar-tabs` or `#talk-tabs`) and the panel in `#drawer` (index.html), and a line

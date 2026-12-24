@@ -2,13 +2,13 @@
 
 /* A finger needs 44 px. */
 @media (pointer: coarse), (max-width: 760px), (max-height: 520px) {
-  :is(#spec-panel, #dress-panel, #panel, #upload-panel) :is(button, select, summary, .file-row label, input[type='text']) { min-height: 44px; }
+  :is(#spec-panel, #dress-panel, #pet-panel, #panel, #upload-panel) :is(button, select, summary, .file-row label, input[type='text']) { min-height: 44px; }
   :is(#spec-panel, #dress-panel) .jump button { min-width: 44px; }
   #spec-panel summary { display: flex; align-items: center; gap: 6px; }
   #spec-panel summary::before { content: '▾' / ''; }
   #spec-panel details:not([open]) > summary::before { content: '▸' / ''; }
   #spec-panel input[type='range'] { height: 44px; }
-  :is(#spec-panel, #dress-panel) input[type='color'] { width: 48px; height: 44px; }
+  :is(#spec-panel, #dress-panel, #pet-panel) input[type='color'] { width: 48px; height: 44px; }
   .spec-row { grid-template-columns: 84px 1fr 48px; min-height: 44px; }
   :is(.swatches button, .dress-swatch) { flex: none; width: 44px; height: 44px; min-width: 44px; }
   .dress-small, .dress-emoji { min-width: 44px; }
@@ -18,7 +18,7 @@
 
 /* Little height: the choices get it. One row of tabs, one of headings, and long lists run sideways instead of down. */
 @media (max-width: 760px), (max-height: 520px) {
-  :is(#spec-panel, #dress-panel) { gap: 8px; padding: 0 12px 10px; }
+  :is(#spec-panel, #dress-panel, #pet-panel) { gap: 8px; padding: 0 12px 10px; }
   #spec-panel > .jump { top: 0; margin: 0 -12px; padding: 2px 12px 6px; }
   .jump { gap: 4px; }
   .jump button { padding: 4px 10px; }

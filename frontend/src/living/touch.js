@@ -175,7 +175,7 @@ export function createTouch({ canvas, camera, getAvatar, allowed = () => true, r
   window.addEventListener('pointercancel', () => { down = null; });
   window.addEventListener('pointerup', (e) => {
     const d = down; down = null;
-    if (!d || d.dragged || d.id !== e.pointerId || performance.now() - d.at > TAP || e.target !== canvas || !allowed()) return;
+    if (!d || d.dragged || d.id !== e.pointerId || performance.now() - d.at > TAP || e.defaultPrevented || e.target !== canvas || !allowed()) return;
     const at = place(e), part = partAt(at.x, at.y);
     if (part) { setOver(part); onPick(part, at); } else onAway();
   });
