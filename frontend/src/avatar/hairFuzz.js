@@ -89,6 +89,7 @@ export function buildFuzz(head, style) {
   geo.instanceCount = LAYERS;
   (src.userData.sharedWith ??= []).push(geo); // see setFit
   const f = beard ? BEARD : fuzzOf(style), material = new THREE.MeshStandardMaterial({ name: `fuzz-${style}`, roughness: 0.9, ...HAIR_BLEND });
+  material.userData.cartoon = { hair: true, start: 'hairVary = 0.25;' };
   const uniforms = {
     fuzzLine: { value: new THREE.Vector4((beard ? 0 : hairHigher(style)) + f.higher, f.sideRise, f.recede, f.soft) },
     fuzzLength: { value: new THREE.Vector4(f.sides, f.top, f.front, f.width) },
@@ -113,7 +114,7 @@ export function buildFuzz(head, style) {
           along = (skinMatrix * vec4(along, 0.0)).xyz;
         #endif
         vHairAlong = normalMatrix * along;`);
-    s.fragmentShader = `varying vec3 vRoot, vHairAlong; varying float vLayer; float hairRandom = 0.5, hairOpen = 1.0, hairGlint = 1.0;
+    s.fragmentShader = `varying vec3 vRoot, vHairAlong; varying float vLayer; float hairRandom = 0.5, hairOpen = 1.0, hairGlint = 1.0, hairVary = 1.0;
       vec3 hash3(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
       uniform float fuzzGrey, fuzzFull;\n${PLACE}\n${s.fragmentShader}`
       .replace('#include <map_fragment>', /* glsl */`
@@ -135,7 +136,7 @@ export function buildFuzz(head, style) {
         if (diffuseColor.a < 0.04) discard;
         hairOpen = smoothstep(0.1, 0.9, vLayer);
         diffuseColor.rgb *= mix(mix(1.1, 0.55, smoothstep(0.3, 0.95, edge)), 1.25, hairOpen) * // where the hair is thin nothing shades its roots
-           (0.7 + 0.6 * rnd.y);
+           mix(1.0, 0.7 + 0.6 * rnd.y, hairVary);
         if (fract(rnd.z * 7.31) < fuzzGrey * (1.0 + 1.5 * smoothstep(0.08, 0.115, vRoot.z))) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.3, 0.28, 0.26) * mix(0.5, 1.0, hairOpen), 0.8); // a grey hair: more of them at the chin
         ${beard ? '' : `if (fract(rnd.z * 5.17) < 0.7 * fuzzEdges.w * smoothstep(0.05, 0.075, abs(vRoot.x)) * smoothstep(-0.03, 0.02, vRoot.z) * (1.0 - smoothstep(1.73, 1.77, vRoot.y))) diffuseColor.rgb = vec3(0.13, 0.12, 0.11) * mix(0.4, 1.0, hairOpen); // and at the temples`}`)
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularColor *= 0.15; material.specularF90 = 0.1;')

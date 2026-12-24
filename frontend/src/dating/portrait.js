@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { createAvatar, createStyledAvatar } from '../avatar/index.js';
 import { buildFemaleRig, loadFemaleBody } from '../avatar/femaleRig.js';
 import { buildMaleRig, loadMaleBody } from '../avatar/maleRig.js';
+import { createDrawing } from '../avatar/drawing.js';
 import { addStudioLights } from '../studio.js';
 import { lookToAvatar } from './look.js';
 
@@ -27,7 +28,7 @@ function backdrop(hue) {
 /** @param stage createStage's; reducedMotion () -> boolean */
 export function createPortraits({ stage, reducedMotion = () => false }) {
   const { renderer } = stage, bodies = {}, kept = new Map(), camera = new THREE.PerspectiveCamera(FOV, 1.6, 0.05, 20), size = new THREE.Vector2();
-  let scene = null, on = null, room = 1, line = Promise.resolve();
+  let scene = null, drawing = null, on = null, room = 1, line = Promise.resolve();
 
   const build = {
     male: async (spec) => createAvatar(buildMaleRig(await loadMaleBody(), { renderer, spec })),
@@ -40,13 +41,15 @@ export function createPortraits({ stage, reducedMotion = () => false }) {
   async function dress(look, hue) {
     const a = lookToAvatar(look);
     if (!a) return null;
-    if (!scene) { scene = new THREE.Scene(); scene.environment = stage.scene.environment; scene.environmentIntensity = stage.scene.environmentIntensity; addStudioLights(scene); }
+    if (!scene) { scene = new THREE.Scene(); scene.environment = stage.scene.environment; scene.environmentIntensity = stage.scene.environmentIntensity; addStudioLights(scene); drawing = createDrawing(scene); }
+    drawing.set(stage.drawing.name); // realistic or stylized, as the stage
     const avatar = await (bodies[a.kind] ??= build[a.kind](a.spec).catch((e) => { delete bodies[a.kind]; throw e; }));
     if (on !== avatar) { if (on) scene.remove(on.object3d); scene.add(avatar.object3d); on = avatar; }
     avatar.applySpec(a.spec); avatar.wear(a.wear); avatar.object3d.rotation.y = 0.16;
     if (scene.userData.hue !== hue) { scene.background?.dispose(); scene.background = backdrop(hue); scene.userData.hue = hue; }
     room = a.kind === 'styled' || a.wear.hat !== 'none' ? 1.2 : 1; // his large head, or a hat, needs more above
     for (let i = 0; i < 12; i++) avatar.update(1 / 30); // hair and clothes come to rest
+    drawing.prepare(); // before the shaders are made, or they would be made twice
     await renderer.compileAsync(scene, camera).catch(() => {}); // the graphics chip gets ready while the page goes on
     return avatar;
   }
@@ -72,7 +75,7 @@ export function createPortraits({ stage, reducedMotion = () => false }) {
   return {
     /** A picture (data URL) of someone's avatar: view 'card' or 'face'. null when there is no avatar to show. */
     async picture(look, hue, view = 'card') {
-      const key = JSON.stringify([look, hue]);
+      const key = JSON.stringify([look, hue, stage.drawing.name]);
       if (!kept.has(key)) {
         if (kept.size >= KEPT) kept.delete(kept.keys().next().value);
         kept.set(key, queue(async () => {

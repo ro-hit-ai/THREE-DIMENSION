@@ -15,6 +15,7 @@ speech with lip sync) and M4 (recording to video) are built. M5 (trying open-sou
   face (from a photo) can be changed; she has long hair, long wavy hair and a bob besides her own, and Dress up. See [docs/FEMALE_BODY.md](docs/FEMALE_BODY.md).
 - **A woman on the Male body:** Shape: Woman on the Male body gives her shape (narrower shoulders, bust, waist, slimmer neck, softer jaw and brow) and long hair, made
   from the man in code, so photo face, hair from the photo, long hair styles and Dress up all work. See [docs/WOMAN_SHAPE.md](docs/WOMAN_SHAPE.md).
+- **Realistic or Stylized:** one button draws the same avatar as a warm cartoon (soft bands of colour, smooth skin, a gentle outline) and back, at once. The face keeps its shape. See [docs/CARTOON_LOOK.md](docs/CARTOON_LOOK.md).
 - **Photo upload:** the photo goes to the local backend, a face detector (OpenCV YuNet) finds the face, and checks tell you if there is not exactly one face, or the face is too small,
   too soft, badly lit or badly exposed, not facing the camera, or has an open mouth. See [docs/PHOTO_CHECKS.md](docs/PHOTO_CHECKS.md).
 - **Photo-driven character:** skin tone (corrected for exposure), hair colour, face proportions, facial hair and mouth width are measured from the photo and

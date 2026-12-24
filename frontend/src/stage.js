@@ -1,6 +1,7 @@
 // The 3D stage: renderer, soft lighting, ground with shadow, camera and OrbitControls.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { createDrawing } from './avatar/drawing.js';
 import { addStudioLights, studioEnvironment, useSoftHighlights } from './studio.js';
 
 const FOG = 0x363b49; // what the floor fades into
@@ -82,6 +83,8 @@ export function createStage(container) {
   ground.renderOrder = -1; // before hair and other see-through parts
   scene.add(ground);
 
+  const drawing = createDrawing(scene); // realistic or stylized: hooked to the scene, so every picture made of it follows
+
   const camera = new THREE.PerspectiveCamera(40, 1, 0.05, 60);
   camera.position.copy(HOME);
 
@@ -141,7 +144,7 @@ export function createStage(container) {
   }
 
   return {
-    scene, camera, controls, renderer,
+    scene, camera, controls, renderer, drawing,
     lights: { ...lamps, ground, backdrop }, // for living/light.js
     /** Gives the picture a fixed size, shown whole inside the stage (for recording); null: as large as the stage again. */
     setOutput(size) {

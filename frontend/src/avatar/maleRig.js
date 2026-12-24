@@ -569,6 +569,7 @@ export const eyeUniforms = (underY) => ({ eyePhoto: { value: null }, eyeGain: { 
     irisR: { value: new THREE.Vector2() }, irisL: { value: new THREE.Vector2() }, irisUnit: { value: 0 }, irisSize: { value: IRIS_RADIUS }, eyeCentreR: { value: new THREE.Vector3() }, eyeCentreL: { value: new THREE.Vector3() }, eyeRadius: { value: 0 } });
 /** `own` is for another head than the man's: { headAt: GLSL taking a point of it to the man's measures, hair: GLSL giving 0..1 where hair is painted on it, uniforms: their declarations } */
 export function addEyes(material, painter, eyes, { headAt = 'position', hair = '0.0', uniforms = '' } = {}) {
+  material.userData.cartoon = { uv: 'uvM', reach: 0.009, eye: 'isEye', iris: 'irisFrom', shine: false, calm: 'skinFlatN = normal; oil = 0.0;' }; // drawing.js
   material.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, eyes, { closedMap: { value: painter.closed } });
     s.vertexShader = `attribute vec2 photoUv; varying vec2 vPhotoUv; varying float vUnder, vLocalY; uniform vec3 eyeCentreR, eyeCentreL; uniform float eyeRadius; varying vec3 vEyeP, vEyeX, vEyeY, vEyeZ, vHeadP;\n${s.vertexShader}`.replace('#include <skinnormal_vertex>', '#include <skinnormal_vertex>\n mat3 eyeTurn = normalMatrix;\n #ifdef USE_SKINNING\n eyeTurn = normalMatrix * mat3(skinMatrix);\n #endif\n vEyeX = eyeTurn[0]; vEyeY = eyeTurn[1]; vEyeZ = eyeTurn[2]; // the axes of the rest pose, as they lie now').replace('#include <uv_vertex>', '#include <uv_vertex>\n vPhotoUv = photoUv;').replace('#include <begin_vertex>', `#include <begin_vertex>\n vUnder = -objectNormal.y; vLocalY = transformed.y; vHeadP = ${headAt};\n vEyeP = (position - (position.x > 0.0 ? eyeCentreL : eyeCentreR)) / max(eyeRadius, 1e-4); // on the eyeball, in its radii (rest pose: it turns with the eye)`);
@@ -648,6 +649,7 @@ ${skinScatter('isEye ? 0.0 : bare')}`);
  */
 export function strandMaterial(fx) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide, ...HAIR_BLEND });
+  m.userData.cartoon = { hair: true, start: 'hairVary = 0.2;' }; // drawing.js
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, fx);
     s.vertexShader = `varying vec3 vHairAt; uniform vec4 hatPlane; uniform float hatPress; attribute vec3 along, card; attribute float silver, hairs; varying vec3 vHairAlong, vCard; varying float vSilver, vHairs;\n${s.vertexShader}`.replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -657,7 +659,7 @@ export function strandMaterial(fx) {
         if (far > lies) transformed.xz = mid + at * (lies + (far - lies) * keep) / far;
       }
       vHairAt = transformed; vHairAlong = normalMatrix * along; vCard = card; vSilver = silver; vHairs = hairs;`);
-    s.fragmentShader = `varying vec3 vHairAt; uniform vec4 hatPlane; uniform int hairFx; uniform vec3 hairFxColor; varying vec3 vHairAlong, vCard; varying float vSilver, vHairs; float hairRandom = 0.5, hairOpen = 1.0, hairGlint = 1.0;\n${RELIEF_GLSL}\n${s.fragmentShader}`
+    s.fragmentShader = `varying vec3 vHairAt; uniform vec4 hatPlane; uniform int hairFx; uniform vec3 hairFxColor; varying vec3 vHairAlong, vCard; varying float vSilver, vHairs; float hairRandom = 0.5, hairOpen = 1.0, hairGlint = 1.0, hairVary = 1.0;\n${RELIEF_GLSL}\n${s.fragmentShader}`
       .replace('#include <map_fragment>', `
         float across = vCard.x * vHairs, perPx = fwidth(across); // hairs across the ribbon, and how many of them one pixel holds
         float group = min(exp2(ceil(max(0.0, log2(perPx * 1.8)))), max(1.0, exp2(floor(log2(max(vHairs, 1.0)))))); // hairs drawn as one line, so a line is about two pixels wide
@@ -671,7 +673,7 @@ export function strandMaterial(fx) {
         diffuseColor.a = clamp((hairShape - 0.5) / max(fwidth(hairShape), 0.05) + 0.5, 0.0, 1.0) * tip; // sharp edges: ribbons on top of each other cover the same samples, so half-covered ones would let the background through
         if (diffuseColor.a < 0.05) discard;
         hairOpen = smoothstep(0.0, 0.35, vCard.y);
-        diffuseColor.rgb *= (1.0 + (r1 - 0.5) * 0.7 * alone) * mix(0.7, 1.06, hairOpen); // the root is in the shade of the hair above it, but a strong step from root to tip shows every ribbon as a scale
+        diffuseColor.rgb *= (1.0 + (r1 - 0.5) * 0.7 * alone * hairVary) * mix(0.7, 1.06, hairOpen); // the root is in the shade of the hair above it, but a strong step from root to tip shows every ribbon as a scale
         // the shine of a hair is broken along it: kinks and twists turn it away from the light here and there
         hairGlint = mix(1.0, 0.3 + 1.4 * smoothstep(0.25, 0.85, reliefNoise(vec2(hairNo * 1.7 + vCard.z * 313.0, vCard.y * (6.0 + 6.0 * r2)))), alone);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.15, 0.14) * (0.6 + 0.7 * r1) * mix(0.6, 1.0, hairOpen), mix(vSilver, step(r2, vSilver), alone)); // that share of the hairs is grey: single ones between the dark
@@ -777,6 +779,7 @@ export function buildMaleRig({ model, textures, faceModel = null }, { renderer =
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${skinScatter('skinPart')}`);
     };
     hair.material = new THREE.MeshStandardMaterial({ name: 'hair', map: textures.hair, roughness: 0.8, side: THREE.DoubleSide, transparent: true, alphaTest: 0.02 });
+    hair.material.userData.cartoon = { hair: true };
     if (painter) addEyes(head.material, painter, eyes);
     head.userData.painter = painter;
   }

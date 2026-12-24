@@ -24,6 +24,7 @@ import { createPacer, framesPerSecond } from './framePace.js';
 import { isRecording } from './record/hooks.js';
 import { buildFaceTexture, buildSpec, deleteAvatarPhoto, getAvatarInfo, saveSpec } from './api.js';
 import { initMyAvatars } from './avatars/panel.js';
+import { keepDrawing, keptDrawing } from './avatar/drawing.js';
 import { DEFAULT_LOOK } from './avatar/wardrobe.js';
 import { initHeadPanel } from './heads/panel.js';
 import { initDressUp, keepFigure, keepHair, keptFigure, keptHair } from './dressUp.js';
@@ -137,7 +138,7 @@ async function showKind(kind) {
     console.error(e);
     if (wanted !== kind) return;
     showKind('styled');
-    editor.setStatus('The realistic body could not be loaded, so this is the stylised one.', 'error');
+    editor.setStatus('The realistic body could not be loaded, so this is the cartoon one.', 'error');
   }
 }
 
@@ -182,6 +183,18 @@ function setFaceView(on) {
 }
 faceBtn.addEventListener('click', () => { living?.viewChosen(); setFaceView(stage.view !== 'face'); });
 document.getElementById('reset-view').addEventListener('click', () => { living?.viewChosen(); setFaceView(false); stage.resetView(); });
+// ---- realistic or stylized (avatar/drawing.js, docs/CARTOON_LOOK.md): the same avatar, drawn in another way; kept between visits ----
+const drawingBtn = document.getElementById('drawing-toggle');
+function setDrawing(name) {
+  stage.drawing.set(name);
+  const stylized = stage.drawing.name === 'stylized';
+  drawingBtn.setAttribute('aria-pressed', String(stylized));
+  for (const n of ['realistic', 'stylized']) document.getElementById(`drawing-${n}`).setAttribute('aria-pressed', String((n === 'stylized') === stylized));
+}
+const chooseDrawing = (name) => { setDrawing(name); keepDrawing(localStorage, stage.drawing.name); };
+drawingBtn.addEventListener('click', () => chooseDrawing(stage.drawing.name === 'stylized' ? 'realistic' : 'stylized'));
+for (const n of ['realistic', 'stylized']) document.getElementById(`drawing-${n}`).addEventListener('click', () => chooseDrawing(n));
+setDrawing(keptDrawing(localStorage));
 mq.addEventListener('change', applyMotion);
 applyMotion();
 
