@@ -14,7 +14,7 @@ The avatar itself is the menu, the camera follows what happens, and the light fo
 - The pictures of clothes are made from the avatars: `PICTURES=wear node tools/make-pictures.mjs http://localhost:5173/`.
 
 ## Film camera (`camera.js`)
-- What it shows, most important first: the touched part, a dance (further back, swinging slowly), talking (the face), the AI chat's model writing (a little wider), the open section of Dress up. It holds 1.4 seconds over a pause and then goes back to where it was.
+- What it shows, most important first: the touched part, a dance (further back, swinging slowly), talking (head to waist, so the hands are seen), the AI chat's model writing (a little wider), the open section of Dress up. It holds 1.4 seconds over a pause and then goes back to where it was.
 - The person wins: turning, zooming or a view button stops it. A new scene moves it again only when the view was left alone for 6 seconds; a part they click is shown at once.
 - It never moves during a recording, a conversation of two avatars, a live room, mirror mode, auto-rotate or with "reduce motion" on. The button in the view tools switches it off; the browser remembers that.
 
