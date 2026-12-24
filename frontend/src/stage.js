@@ -1,5 +1,6 @@
 // The 3D stage: renderer, soft lighting, ground with shadow, camera and OrbitControls.
 import * as THREE from 'three';
+import { createQuality } from './quality.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createDrawing } from './avatar/drawing.js';
 import { addStudioLights, studioEnvironment, useSoftHighlights } from './studio.js';
@@ -120,11 +121,13 @@ export function createStage(container) {
   }
   controls.update();
 
+  const quality = createQuality(Math.min(window.devicePixelRatio, 2)); // fewer pixels when the device cannot keep up (quality.js)
   let output = null; // while recording: the fixed size of the picture
   function resize() {
     const w = output?.width ?? (container.clientWidth || window.innerWidth);
     const h = output?.height ?? (container.clientHeight || window.innerHeight);
-    const ratio = output ? 1 : Math.min(window.devicePixelRatio, 2);
+    quality.screen(Math.min(window.devicePixelRatio, 2));
+    const ratio = output ? 1 : quality.value;
     if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
     if (output && renderer.domElement.width === w && renderer.domElement.height === h) return; // setting the size clears the picture: not in the middle of a recording
     renderer.setSize(w, h, !output);
@@ -171,6 +174,11 @@ export function createStage(container) {
         scene.background = before.background; renderer.setPixelRatio(before.ratio);
         renderer.setSize(output?.width ?? container.clientWidth, output?.height ?? container.clientHeight, !output); renderer.render(scene, camera);
       }
+    },
+    /** Before each picture: draws as sharp as the device can keep up with. free: false when pictures are left out on purpose, or the size is fixed. */
+    keepUp(now, free = true) {
+      if (!free || output) { quality.pause(); return; }
+      if (quality.picture(now) !== renderer.getPixelRatio()) resize();
     },
     setAutoRotate(on) { controls.autoRotate = on; },
     get view() { return view; },
