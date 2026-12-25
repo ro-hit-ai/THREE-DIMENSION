@@ -1,0 +1,15 @@
+/* The small alert when the page opens (ui/hello.js): beside the menu; on a phone over the line to write in, away from the face. */
+#hello { position: fixed; z-index: 7; left: calc(var(--rail) + 16px); top: calc(var(--top) + 16px); display: flex; align-items: center; max-width: calc(100vw - 24px); border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 18px; background: rgba(24, 22, 38, 0.94); box-shadow: 0 8px 26px rgba(0, 0, 0, 0.4); animation: hello-in 0.6s var(--ease) backwards; }
+#hello[hidden], body:is([data-panel], .at-home, .in-world, .presenting, .dating-full) #hello, body:has(#welcome:not([hidden])) #hello { display: none; }
+#hello button { min-height: 44px; border: 0; background: none; cursor: pointer; }
+.hello-go { display: flex; align-items: center; gap: 11px; padding: 9px 4px 9px 13px; border-radius: 18px 0 0 18px; text-align: left; }
+.hello-words { display: grid; line-height: 1.3; } .hello-words strong { font-size: 14.5px; } .hello-words span { font-size: 12.5px; font-weight: 450; color: var(--muted); }
+.hello-go:hover .hello-words span { color: var(--ink); }
+.hello-hand { font-size: 25px; line-height: 1; transform-origin: 70% 75%; animation: hello-wave 1.5s ease-in-out 0.7s 2; }
+#hello .hello-shut { width: 44px; padding: 0; border-radius: 0 18px 18px 0; color: var(--muted); font-size: 13px; } #hello .hello-shut:hover { color: var(--ink); }
+@keyframes hello-in { from { opacity: 0; translate: -18px 0; } }
+@keyframes hello-wave { 0%, 60%, 100% { rotate: 0deg; } 10%, 30%, 50% { rotate: 16deg; } 20%, 40% { rotate: -10deg; } }
+@media (max-width: 560px), (max-width: 1100px) and (orientation: portrait) {
+  #hello { left: 12px; top: auto; bottom: calc(var(--nav-h) + 84px); }
+  @keyframes hello-in { from { opacity: 0; translate: 0 16px; } }
+}

@@ -1,6 +1,8 @@
 // The page around the avatar: the main menu, the drawer with its panels, and what the first visit shows (docs/LAYOUT.md). It only shows,
 // hides and places what the features made; what each button does stays in its own file. Loaded after main.js, which makes some of the parts.
 import { FRIENDS } from '../friends.js';
+import { loadMe } from '../dating/profile.js';
+import { initHello } from './hello.js';
 import { initHome } from './home.js';
 import './home.css';
 import { createPanels } from './panels.js';
@@ -75,6 +77,6 @@ document.addEventListener('keydown', (e) => {
 });
 for (const b of document.querySelectorAll('.nav-btn')) b.title ||= b.textContent.trim(); // on a low screen the menu is only pictures
 
-initWelcome({ opener: $('welcome-open'), begin: home.open, first: !FRIENDS, friends: FRIENDS });
-if (FRIENDS) show('dating-panel'); // what friends came for
-else home.open();
+const tour = initWelcome({ opener: $('welcome-open'), begin: home.open, friends: FRIENDS });
+// The page opens with the avatar and nothing over it; a small alert leads on.
+initHello({ go: { friends: () => show('dating-panel'), tour: tour.open }, me: () => !!loadMe(window.localStorage), friends: FRIENDS });
