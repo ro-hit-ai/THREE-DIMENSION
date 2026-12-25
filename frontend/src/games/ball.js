@@ -2,15 +2,16 @@
 // The leader's page keeps the state; whether it was caught is said by the page of whoever it flew to, for only there the moment is right. No DOM.
 import { ID, createLead, numbers, whole } from './lead.js';
 
+export const ENOUGH = 5; // throws and catches of one's own, after which it counts as played
 export const HOLD = 9, FALL = 2.2, EARLY = 0.42, AFTER = 0.3; // seconds: to throw it; it lies on the ground; how long before it arrives and after one may press
 /** How long the ball is in the air: quicker the longer the rally. */
 export const flight = (rally) => Math.max(1.05, 1.9 - 0.06 * rally);
 
 /** onStep (state): for the stage */
-export function createBall({ send, me, others, able, random = Math.random, onStep = () => {}, onChange = () => {} }) {
+export function createBall({ send, me, others, able, random = Math.random, onStep = () => {}, onChange = () => {}, onTell }) {
   let note = '', gone = 0, tried = null, said = ''; // gone: how long the ball has been in the air on this page; tried: what we did about it: early | caught | missed
   const lead = createLead({
-    key: 'ball', send, me, others, able,
+    key: 'ball', send, me, others, able, onTell,
     check: (v) => (['hold', 'fly', 'fall'].includes(v.step) && [v.by, v.to].every((x) => typeof x === 'string' && ID.test(x)) && whole(v.rally, 0, 9999) && whole(v.best, 0, 9999) ? { step: v.step, by: v.by, to: v.to, rally: v.rally, best: v.best, catches: numbers(v.catches) } : null),
     onState(fresh) { if (fresh) { note = ''; gone = 0; tried = null; onStep(lead.state); } onChange(); }, onOver(why) { note = why; onChange(); }, onAsk: (id, m) => ask(id, m),
   });
@@ -34,9 +35,9 @@ export function createBall({ send, me, others, able, random = Math.random, onSte
     get way() { return s()?.step === 'fly' ? gone / flight(s().rally) : 0; },
     /** Whether pressing now would catch it. */
     get now() { return api.comes && gone >= flight(s().rally) - EARLY; },
-    start() { if (!lead.begin({ step: 'new', by: me(), to: me(), rally: 0, best: 0, catches: {} })) return; hold(anyone(null) ?? me()); },
-    throwTo(id) { if (api.holds) act({ to: id }); },
-    catchIt() { if (!api.comes) return; if (api.now) { tried = 'caught'; act({ caught: 1, n: s().turn }); } else { tried = 'early'; onChange(); } }, // too early: the hands close on nothing, and it falls when it arrives
+    start(own) { if (!lead.begin({ step: 'new', by: me(), to: me(), rally: 0, best: 0, catches: {} }, own)) return; hold(anyone(null) ?? me()); },
+    throwTo(id) { if (api.holds) { lead.did(ENOUGH); act({ to: id }); } },
+    catchIt() { if (!api.comes) return; if (api.now) { tried = 'caught'; lead.did(ENOUGH); act({ caught: 1, n: s().turn }); } else { tried = 'early'; lead.did(); onChange(); } }, // too early: the hands close on nothing, and it falls when it arrives
     stop() { lead.stop(); }, take(id, data) { lead.take(id, data); }, hello() { lead.hello(); }, end() { lead.end(); note = ''; },
     tick(dt) {
       const up = lead.tick(dt), v = s(); if (!v) return; if (v.step === 'fly') gone += dt;

@@ -156,3 +156,5 @@ body.on-square[data-panel='dating-panel'] #world { left: var(--stage-left); }
   .world-group { --pad: 10px; width: 300px; top: 8px; bottom: 8px; right: 8px; padding: 10px; gap: 8px; } .world-group > * { flex-shrink: 0; } .world-group .world-log { min-height: 60px; flex: 1 0 60px; }
   .host-card { top: 8px; left: calc((100% - 308px) / 2); width: calc(100% - 330px); padding: 8px 10px; gap: 6px 10px; } .host-card p { font-size: 14px; } .host-sign { width: 32px; height: 32px; font-size: 16px; }
 }
+/* what ABIA suggests, at the top of "Where to?" (world/noted.js) */
+.travel-ideas { display: flex; gap: 8px; align-items: stretch; } #world .travel-idea { flex: 1; min-width: 0; display: flex; gap: 11px; align-items: center; text-align: left; border-color: var(--accent-hover); } .travel-idea > span:last-child { display: grid; min-width: 0; } .travel-idea small { color: var(--muted); font-weight: 400; } #world .travel-no { flex: none; width: 44px; padding: 0; }

@@ -26,8 +26,9 @@ export function askedFor(text, people = []) {
 function el(tag, props = {}, ...kids) { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(Boolean)); return e; }
 const button = (text, act, className = '') => { const b = el('button', { type: 'button', textContent: text, className }); b.addEventListener('click', act); return b; };
 
-/** sit () -> whether there is a free seat to walk to; groups (place | null) opens the hangouts; onOpen () folds the rest away. */
-export function createTravel({ lobby, sit, groups, onOpen = () => {} }) {
+/** ideas () -> what ABIA suggests now, see noted.js; onIdea (idea, taken): it was pressed, or put away.
+ * sit () -> whether there is a free seat to walk to; groups (place | null) opens the hangouts; onOpen () folds the rest away. */
+export function createTravel({ lobby, sit, groups, onOpen = () => {}, ideas = () => [], onIdea = () => {} }) {
   let picked = null, drawn = ''; // picked: null | { who } | { place }
   const line = el('input', { type: 'text', maxLength: 120, placeholder: 'The beach, a ride with a friend, sit down…', autocomplete: 'off' }); line.setAttribute('aria-label', 'Where do you want to go?');
   const form = el('form', { className: 'world-row' }, line, el('button', { type: 'submit', className: 'primary', textContent: 'Go' })), said = el('p', { className: 'world-trouble' }), body = el('div', { className: 'travel-body' }), title = el('h3', { tabIndex: -1 });
@@ -50,6 +51,10 @@ export function createTravel({ lobby, sit, groups, onOpen = () => {} }) {
   form.addEventListener('submit', (e) => { e.preventDefault(); go(askedFor(line.value, lobby.people)); });
   const tile = (sign, name, act) => { const b = button('', act); b.append(el('span', { textContent: sign, ariaHidden: 'true' }), name); return b; };
   const tiles = (...b) => el('div', { className: 'world-places' }, ...b), head = (t) => el('h4', { textContent: t }), upper = (t) => t[0].toUpperCase() + t.slice(1), hint = (t) => el('p', { textContent: t });
+  function idea(i) {
+    const b = button('', () => { onIdea(i, true); if (i.go.pet) close(); else go(i.go); }, 'travel-idea'), no = button('✕', () => { onIdea(i, false); drawn = ''; draw(); body.querySelector('button')?.focus({ preventScroll: true }); }, 'travel-no');
+    b.append(el('span', { textContent: '💡', ariaHidden: 'true' }), el('span', {}, el('strong', { textContent: i.title }), el('small', { textContent: i.why }))); no.setAttribute('aria-label', `Do not suggest this: ${i.title}`); return el('div', { className: 'travel-ideas' }, b, no);
+  }
   function draw() {
     opener.hidden = !lobby.state.ready;
     if (box.hidden) return;
@@ -71,6 +76,7 @@ export function createTravel({ lobby, sit, groups, onOpen = () => {} }) {
     } else {
       title.textContent = 'Where to?';
       body.replaceChildren(...[
+        ...ideas().map(idea),
         tiles(...['drive', 'beach', 'mountains', 'rooftop'].map((k) => tile(placeName(k)[0], upper(placeName(k)[1]), () => go({ place: k }))), tile('🛋️', 'Sit down', () => go({ sit: true })), tile('👥', 'Group hangouts', () => go({ groups: true }))),
         people.length ? head('Or go to someone') : null, people.length ? el('div', { className: 'travel-people' }, ...people.map((p) => button(p.met ? `${p.name} · met before` : p.name, () => go({ who: p.id })))) : null].filter(Boolean));
     }

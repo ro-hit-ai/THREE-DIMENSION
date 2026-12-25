@@ -10,15 +10,16 @@ function el(tag, props = {}, ...kids) { const e = Object.assign(document.createE
 const button = (text, act, className = '') => { const b = el('button', { type: 'button', textContent: text, className }); b.addEventListener('click', act); return b; };
 
 /**
- * @param theirs () -> their avatar or null; them () -> their name; first () -> true on one of the two pages; cover () see table.js; onChange (): draw the panel again
+ * @param theirs () -> their avatar or null; them () -> their name; tell (activity, what, info): teller.js; first () -> true on one of the two pages; cover () see table.js; onChange (): draw the panel again
  */
-export function createDuo({ stage, rooms, remote, getAvatar, theirs, them, send, first, cover, calm, onChange }) {
+export function createDuo({ stage, rooms, remote, getAvatar, theirs, them, send, first, cover, calm, onChange, tell = () => {} }) {
   const mine = () => getAvatar(), who = (w) => (w === 'me' ? mine() : theirs()), act = (a, name, opts) => a?.play(name, opts)?.catch?.(() => {});
   let after = []; // what happens a little later: { at, run }
   let time = 0;
   const later = (s, run) => after.push({ at: time + s, run });
   const table = createTable({ stage, remote, getAvatar, cover, onField: (cell) => ttt.put(cell) });
   const ttt = createTicTacToe({
+    onTell: (...t) => tell('tictactoe', ...t),
     send, first, onChange: () => { draw(); onChange(); },
     onMove(w, cell) { table.point(null); table.put(cell, ttt.cross === (w === 'me'), TOUCH); act(who(w), 'reach', reachTo(cell, w === 'me' ? 0 : 1)); },
     onEnd(w) {
@@ -28,10 +29,11 @@ export function createDuo({ stage, rooms, remote, getAvatar, theirs, them, send,
   });
   const says = el('p', { className: 'game-says' }), score = el('p', { className: 'game-score' }), ask = el('div', { className: 'world-row' }), acts = el('div', { className: 'world-row' }); says.setAttribute('role', 'status');
   const fields = Array.from({ length: 9 }, (_, i) => button('', () => ttt.put(i))), grid = el('div', { className: 'game-grid', role: 'group' }, ...fields); grid.setAttribute('aria-label', 'Tic-tac-toe');
-  const own = el('div', { className: 'game-box', hidden: true }, says, grid, score, ask, acts), more = { stage, rooms, getAvatar, name: () => them(), cover, calm, onChange: () => { draw(); onChange(); } }, truth = createTruthView(more), ball = createBallView(more), quiz = createQuizView(more), games = [quiz, truth, ball];
+  const own = el('div', { className: 'game-box', hidden: true }, says, grid, score, ask, acts), more = { stage, rooms, getAvatar, name: () => them(), cover, calm, tell, onChange: () => { draw(); onChange(); } }, truth = createTruthView(more), ball = createBallView(more), quiz = createQuizView(more), games = [quiz, truth, ball];
   const box = el('div', { className: 'game-boxes' }, own, ...games.map((g) => g.box)), menu = el('div', { className: 'game-menu', hidden: true }, button('⭕ Tic-tac-toe', () => ttt.ask()), ...games.map((g) => button(g.label, () => g.start())));
   const opener = button('🎮 Play', () => { menu.hidden = !menu.hidden; opener.setAttribute('aria-expanded', String(!menu.hidden)); }); opener.setAttribute('aria-expanded', 'false');
   let round = -1, drawn = '';
+  const quit = () => { if (ttt.stage === 'on' && !ttt.result) tell('tictactoe', 'stopped', {}); };
   function shut() { menu.hidden = true; opener.setAttribute('aria-expanded', 'false'); }
   function draw() {
     const on = ttt.stage === 'on', name = them();
@@ -47,7 +49,7 @@ export function createDuo({ stage, rooms, remote, getAvatar, theirs, them, send,
     score.textContent = `You ${s.me} · ${name} ${s.them}${s.draw ? ` · draws ${s.draw}` : ''}`;
     fields.forEach((f, i) => { const v = b[i], sign = v ? (ttt.cross === (v === 'me') ? '✕' : '◯') : ''; f.textContent = sign; f.className = `${sign === '✕' ? 'cross' : sign ? 'ring' : ''}${r?.line?.includes(i) ? ' won' : ''}`; f.disabled = ttt.turn !== 'me' || !!v; f.setAttribute('aria-label', `Row ${Math.floor(i / 3) + 1}, column ${(i % 3) + 1}: ${v === 'me' ? 'yours' : v ? `${name}’s` : 'free'}`); });
     ask.hidden = ttt.stage !== 'asks'; if (!ask.childElementCount) ask.append(button('Not now', () => ttt.answer(false)), button('Yes, play', () => ttt.answer(true), 'primary'));
-    acts.replaceChildren(...(ttt.stage === 'asked' ? [button('Never mind', () => ttt.stop())] : on ? [button('Stop playing', () => ttt.stop()), r && button('Play again', () => ttt.again(), 'primary')].filter(Boolean) : [])); acts.hidden = !acts.childElementCount;
+    acts.replaceChildren(...(ttt.stage === 'asked' ? [button('Never mind', () => ttt.stop())] : on ? [button('Stop playing', () => { quit(); ttt.stop(); }), r && button('Play again', () => ttt.again(), 'primary')].filter(Boolean) : [])); acts.hidden = !acts.childElementCount;
   }
   return {
     box, menu, opener, ttt, truth, ball, quiz,
@@ -56,6 +58,8 @@ export function createDuo({ stage, rooms, remote, getAvatar, theirs, them, send,
     /** here: whether the other one is with us */
     draw(here) { opener.hidden = !here; if (!here) { shut(); ttt.alone(); for (const g of games) if (g.on) g.end(); } draw(); },
     take(id, data) { ttt.take(data); for (const g of games) g.take(id, data); },
+    /** We press Back or Get out while a game goes on. */
+    left() { quit(); for (const g of games) g.left(); },
     end() { ttt.stop(); for (const g of games) g.end(); shut(); },
     /** Puts a camera on the two at the table, for a selfie. */
     aim(cam) { const g = games.find((x) => x.on); if (g) { g.aim(cam); return; } cam.position.set(0, 1.55, 3.0); cam.lookAt(0, 0.98, 0); },

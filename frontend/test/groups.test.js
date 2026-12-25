@@ -29,7 +29,7 @@ test('starting, joining, a no with its reason, and going', () => {
   w.say('lobby-refused', { message: 'That hangout is full.' }); assert.equal(w.lobby.state.refused, 'That hangout is full.');
   w.say('lobby-group', { room: 'AAAAAA', place: 'beach', label: 'Music' }); assert.equal(w.went.length, 0, 'no ticket');
   w.say('lobby-group', { room: 'AAAAAA', ticket: 't1', place: 'beach', label: 'Music' });
-  assert.deepEqual(w.went, [{ room: 'AAAAAA', ticket: 't1', place: 'beach', label: 'Music' }]); assert.equal(w.lobby.state.on, false); assert.equal(w.closed, 1);
+  assert.deepEqual(w.went, [{ started: false, room: 'AAAAAA', ticket: 't1', place: 'beach', label: 'Music' }]); assert.equal(w.lobby.state.on, false); assert.equal(w.closed, 1);
 });
 
 test('its places have a name and a sign', () => { for (const [sign, name] of Object.values(GROUP_PLACES)) assert.ok(sign && name.startsWith('the ')); });
