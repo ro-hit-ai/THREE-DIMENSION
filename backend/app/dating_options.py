@@ -112,6 +112,8 @@ SENSITIVE = [
 ]
 
 QUESTION_IDS = {q["id"]: q for q in QUESTIONS}
+# Close to home for many: the page offers "Prefer not to say", and leaving one out costs nobody any fit (dating_matches.py score)
+PERSONAL = ("children", "marriage", "living_family")
 SENSITIVE_IDS = {q["id"]: q for q in SENSITIVE}
 
 
@@ -120,7 +122,7 @@ def options() -> dict:
     pairs = lambda d: [{"id": k, "label": v} for k, v in d.items()]  # noqa: E731
     return {
         "genders": pairs(GENDERS), "intents": pairs(INTENTS), "importance": pairs(IMPORTANCE), "languages": pairs(LANGUAGES),
-        "interests": pairs(INTERESTS), "cities": sorted(CITIES), "questions": QUESTIONS, "sensitive": SENSITIVE,
+        "interests": pairs(INTERESTS), "cities": sorted(CITIES), "questions": [{**q, "personal": q["id"] in PERSONAL} for q in QUESTIONS], "sensitive": SENSITIVE,
         "report_reasons": pairs(REPORT_REASONS),
         "limits": {"min_age": MIN_AGE, "max_age": MAX_AGE, "min_answers": MIN_ANSWERS, "max_answers": len(QUESTIONS),
                    "max_interests": MAX_INTERESTS, "max_languages": MAX_LANGUAGES, "max_travel_km": MAX_TRAVEL_KM, "max_intro": MAX_INTRO},

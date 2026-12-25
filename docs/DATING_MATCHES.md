@@ -26,7 +26,8 @@ until midnight; the fit that is shown does not change, or it would tell how many
 
 For every question both answered: how much of what matters to you do their answers meet, and the other way round. A question weighs 0, 1, 10, 50 or 50 points
 (not at all, a little, somewhat, very, dealbreaker). An answer you said you accept meets it, one you did not accept does not. As long as you accept every answer,
-as after a single tap, you said nothing about it: then the same answer as yours counts whole and another one half (not for religion and politics). Q is the geometric mean of the two shares, times n / (n + 5) for n questions in common. The fit is
+as after a single tap, you said nothing about it: then the same answer as yours counts whole and another one half (not for religion and politics). Q is the geometric mean of the two shares, times n / (n + 5) for n questions in common.
+The three personal questions (children, marriage, where one would live) are not part of n: leaving one out costs nobody any fit. The fit is
 
     0.6 Q + 0.2 interests + 0.1 distance + 0.1 intent
 
@@ -34,7 +35,7 @@ as after a single tap, you said nothing about it: then the same answer as yours 
 - intent: 1 for the same, 0.5 for close ones, 0 for serious with casual
 
 It is the same number for both and shown in steps of 5 %, so that nobody can work out another's answers from it. It never
-gets above about 90 %, because even 30 questions in common count for 30 / 35. Looks play no part, and nobody sees another's answers.
+gets above about 90 %, because even all 27 others in common count for 27 / 32. Looks play no part, and nobody sees another's answers.
 
 ## Learning from hangouts
 

@@ -54,6 +54,7 @@ body.dating-full [id^='living'] { display: none !important; }
 .guide-sliders { display: grid; gap: 14px; max-width: 560px; }
 .guide-slider { display: grid; grid-template-columns: 1fr auto; align-items: center; font-weight: 600; }
 .guide-slider output { font-size: 25px; font-weight: 750; } .guide-slider input { grid-column: 1 / -1; width: 100%; height: 44px; margin: 0; cursor: pointer; }
+.guide-rather { justify-self: start; min-height: 45px; padding: 7px 18px; border-radius: 99px; background: none; box-shadow: inset 0 0 0 1px var(--edge); font-weight: 600; }
 .guide-more summary { display: flex; align-items: center; min-height: 44px; color: var(--accent-ink); font-weight: 600; cursor: pointer; }
 .guide-more > div { display: grid; gap: 12px; }
 .guide-todo { display: grid; gap: 8px; justify-items: start; } .guide-todo button { min-height: 45px; padding: 8px 18px; text-align: left; }
