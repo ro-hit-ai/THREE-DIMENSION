@@ -61,7 +61,16 @@
       </div>
     </section>
 
-    <div id="stage" aria-label="3D avatar stage. Drag to rotate, scroll to zoom."></div>
+    <div id="stage" aria-label="3D avatar stage. Drag to rotate, scroll to zoom.">
+      <!-- the avatar as a picture, exactly where it will stand, until the real one is drawn (src/early.js, docs/LOADING.md). Whoever chose other hair or clothes sees only its shade -->
+      <div id="still"><img src="/ui/first-avatar.webp" alt="" width="600" height="1000" fetchpriority="high" /><span>Getting ready…</span></div>
+      <script>
+        try {
+          const s = localStorage, own = ['avatar-studio-look', 'avatar-studio-hair', 'avatar-studio-figure'].some((k) => s.getItem(k)) || s.getItem('avatarDrawing') === 'stylized';
+          document.getElementById('still').classList.toggle('shade', own);
+        } catch { /* nothing is kept */ }
+      </script>
+    </div>
 
     <div id="stale-banner" role="alert" hidden></div>
 

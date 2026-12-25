@@ -15,7 +15,7 @@ test('the files asked for first are there, and are just those the first body is 
   const load = read('../src/avatar/maleRig.js').match(/export async function loadMaleBody[\s\S]*?\n}/)[0], names = [...load.matchAll(/([\w-]+\.(?:glb|jpg|png|webp))/g)].map((m) => MODEL_URL + m[1]);
   const face = ['json', 'bin'].map((e) => `${FACE_MODEL_URL}face-model.${e}`);
   assert.deepEqual(FIRST.map(([href]) => href).sort(), [...names, ...face].sort());
-  assert.match(read('../src/main.js'), /^import '\.\/early\.js';/, 'before everything else');
+  assert.match(read('../src/main.js'), /^import \{ dropStill \} from '\.\/early\.js';/, 'before everything else');
 });
 
 test('only the topmost hidden parts count as not shown', () => {
@@ -33,4 +33,35 @@ test('outlines of an avatar that is not on the stage yet are made ready only whe
   scene.add(root);
   await picture(); assert.deepEqual(made, ['cartoon-outline']);
   await picture(); assert.equal(made.length, 1, 'once');
+});
+
+test('the hair the page starts with comes from a thread: the same arrays, given out once', async () => {
+  const { buildFor, hairFor, hairReady, startHair } = await import('../src/avatar/hairAhead.js'), { buildHair } = await import('../src/avatar/hairStyles.js');
+  let ended = 0;
+  const thread = () => ({ postMessage({ style, figure }) { queueMicrotask(() => this.onmessage({ data: { from: 'thread', ...buildFor(style, figure) } })); }, terminate() { ended++; } });
+  startHair('cropped', 'male', thread); await hairReady();
+  const first = hairFor('cropped', 'male'), second = hairFor('cropped', 'male');
+  assert.equal(first.from, 'thread'); assert.equal(second.from, undefined, 'a second body gets its own'); assert.equal(ended, 1);
+  assert.deepEqual(first.positions, second.positions); assert.deepEqual(second.positions, buildHair('cropped').positions);
+  startHair('cropped', 'male', thread); await hairReady();
+  assert.equal(hairFor('cropped', 'female').from, undefined, 'not for another figure');
+});
+
+test('no thread, a broken one or a silent one: the avatar does not wait for ever', async () => {
+  const { hairFor, hairReady, startHair } = await import('../src/avatar/hairAhead.js');
+  startHair('cropped', 'male', () => { throw new Error('no threads here'); }); await hairReady();
+  startHair('cropped', 'male', () => ({ postMessage() { queueMicrotask(() => this.onerror()); }, terminate() {} })); await hairReady();
+  startHair('cropped', 'male', () => ({ postMessage() {}, terminate() {} }), 20); await hairReady();
+  startHair('bald', 'male', () => assert.fail('nothing to build')); await hairReady();
+  assert.ok(hairFor('cropped', 'male').positions.length > 0);
+});
+
+test('the first picture: there from the start, a shade for whoever chose their own look, gone once', async () => {
+  const html = read('../index.html'), { dropStill } = await import('../src/early.js');
+  assert.match(html, /id="still"><img src="\/ui\/first-avatar\.webp"/); assert.ok(fs.statSync(new URL('../public/ui/first-avatar.webp', import.meta.url)).size < 40000);
+  const keys = [...html.match(/const s = localStorage[^\n]*/)[0].matchAll(/'(avatar[\w-]+)'/g)].map((m) => m[1]), code = read('../src/dressUp.js') + read('../src/avatar/drawing.js');
+  assert.equal(keys.length, 4); for (const k of keys) assert.ok(code.includes(`'${k}'`), k);
+  const classes = new Set(), still = { classList: { contains: (c) => classes.has(c), add: (c) => classes.add(c) }, removed: 0, remove() { this.removed++; } }, doc = { getElementById: () => still };
+  dropStill(doc); dropStill(doc); await new Promise((r) => { setTimeout(r, 600); });
+  assert.equal(still.removed, 1); dropStill({ getElementById: () => null });
 });

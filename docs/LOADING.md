@@ -13,3 +13,5 @@ What a first visit waits for, and what keeps that short. Measured in headless Ch
 - **`hair.webp`** in place of a PNG: 0.4 MB, not 1.4 MB, for each body.
 - **Hair** is built with the same numbers in less time: the innermost steps in `hairStyles.js` are written out, without `map` and spread.
 - **three.js is a file of its own** (`vite.config.js`). Its name stays when only the app changes, so friends do not download it again after an update.
+- **A picture of the avatar** (`public/ui/first-avatar.webp`, 14 KB, `#still` in `index.html`) stands on the stage from the first moment, exactly where the avatar will be, and fades when that is drawn (`dropStill`). Whoever chose their own hair, clothes or the Stylized look sees its shade, not somebody else. It is the standard avatar cut out: make it again with `still-test.html` when the standard look, the lamps or the camera change.
+- **The first hair is built in a thread** (`hairAhead.js`, `hair.worker.js`) while the files come, so the page does not stand still for it. Without a thread it is built in the page, with the same numbers.
