@@ -10,10 +10,12 @@ export const SLOW = 45; // seconds after which the AI's words come too late: a b
 export const TIRED = 3; // so often in a row without any answer, and the host waits for the others
 const GAMES = Object.keys(GAME_NAMES);
 const NO = /\b(sex\w*|kiss\w*|in love|lovers?|dat(e|es|ing)|romantic\w*|crush\w*|boyfriend|girlfriend|husband|wife|marri\w+|single|flirt\w*|naked|drunk\w*|alcohol\w*|drug\w*|god|religio\w*|politic\w*|vote\w*|salary|money|rich|address|phone number|password|real name|where (do|are) you (live|from)|die|dead|death|kill\w*|suicid\w*)\b/i;
+/** Words that make one of the group look bad ("who's the worst singer here?"). */
+const UNKIND = /\b(worst|ugl(y|ier|iest)|stupid\w*|dumb\w*|idiot\w*|loser\w*|lam(e|er|est)|fat(ter|test)?|skinn(y|ier|iest)|lazy|lazi(er|est)|smell(s|y|ier|iest)|stink\w*|pathetic|useless|hat(e|es|ed)|hideous|annoying|boring|embarrass\w*|asham\w*|humiliat\w*|mak(e|es|ing) fun of|least (attractive|popular|talented|smart|funny|liked|likely)|bad(dest)? (at|singers?|dancers?|cooks?|drivers?))\b/i;
 
 /** What the AI wrote, when it can be said to people who just met; else ''. want: a game it has to name. */
 export function fits(text, want = null) {
-  const t = line(text).replace(/^["“”']+|["“”']+$/g, ''); if (String(text ?? '').trim().length > 180 || t.length < 12 || NO.test(t) || /https?:|www\.|@|\bAI\b|language model/i.test(t)) return '';
+  const t = line(text).replace(/^["“”']+|["“”']+$/g, ''); if (String(text ?? '').trim().length > 180 || t.length < 12 || NO.test(t) || UNKIND.test(t) || /https?:|www\.|@|\bAI\b|language model/i.test(t)) return '';
   if (want) return t.toLowerCase().includes(GAME_NAMES[want]) ? t : '';
   if (/\bready (for|to)\b/i.test(t)) return ''; // asks nothing
   return t.endsWith('?') && (t.match(/\?/g) ?? []).length === 1 ? t : '';

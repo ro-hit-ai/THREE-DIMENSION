@@ -41,7 +41,7 @@ A group hangout has a host, so it never goes quiet (`games/host.js`, `games/host
 - It greets whoever comes. After 35 seconds without a word, a voice, a sticker or a game it asks everyone a light question; if it stays quiet it offers a game, quiz night first. One yes starts it. When a game ends it offers the next one.
 - After three times without any answer it waits until someone says something. Anyone may ask it for a question (**🎮 Games**); whoever runs the hangout can turn it off, for everyone.
 - The page of whoever runs the hangout decides, and pages take the host's words from that page only. When that person leaves, the next one's page goes on.
-- The words come from the AI on that person's computer, written ahead, one at a time. They are used only when they fit: short, one question, nothing about love, money, faith, politics or private things. Otherwise, and on the friends' page, where there is no AI, the host uses our own sentences.
+- The words come from the AI on that person's computer, written ahead, one at a time. They are used only when they fit: short, one question, nothing about love, money, faith, politics or private things, and nothing that makes one of the group look bad. Otherwise, and on the friends' page, where there is no AI, the host uses our own sentences.
 - The AI is told the place and what the hangout is about. It is never told who is there or what anyone said.
 
 ## Shared
