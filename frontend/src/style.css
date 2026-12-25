@@ -202,6 +202,10 @@ input[type='color'] { width: 38px; height: 30px; padding: 3px; border: 1px solid
 .consent { display: flex; gap: 8px; align-items: flex-start; line-height: 1.35; }
 .consent input { margin-top: 2px; }
 #upload-status { margin: 0; min-height: 1.2em; }
+#dropzone.busy { opacity: 0.55; cursor: default; }
+#upload-status[data-kind='busy'] { font-weight: 600; color: var(--accent-ink); animation: upload-busy 1.2s ease-in-out infinite alternate; } @keyframes upload-busy { to { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { #upload-status { animation: none !important; } }
+#checks-box { flex: 1; min-width: 0; } #checks-box summary { cursor: pointer; font-weight: 600; }
 #upload-status[data-kind='error'] { color: var(--bad); }
 #upload-status[data-kind='ok'] { color: var(--good); }
 #preview { position: relative; line-height: 0; border-radius: 8px; overflow: hidden; background: var(--softer); height: 300px; }
