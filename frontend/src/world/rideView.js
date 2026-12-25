@@ -5,13 +5,14 @@ import { warm } from '../places/ahead.js';
 import { CAR, carInSteps, createCar } from '../places/car.js';
 import { createRide } from './ride.js';
 import { turnTo } from './lobby.js';
+import { sitPose } from '../avatar/sit.js';
 import { START, onRoad } from './roads.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 
 /** @param remote rooms/remote.js: the other one's avatar; ground () -> the streets' group, or null while they are not up */
 export function createRideView({ stage, remote, ground, getAvatar, send, onChange, ahead = null }) {
-  let car = null, making = null, ride = null, looked = 0, seen = false; // the car is made once and kept
+  let car = null, making = null, ride = null, looked = 0, seen = false, sat = null; // the car is made once and kept
   const at = (seat, c) => { const s = Math.sin(c.yaw), k = Math.cos(c.yaw); return [c.x + seat.x * k + seat.z * s, c.z - seat.x * s + seat.z * k]; };
   const place = (id) => { const c = ride.car, mine = at(car.seats[ride.driving ? 0 : 1], c), them = at(car.seats[ride.driving ? 1 : 0], c); return id === 'me' ? { x: 0, z: 0, yaw: c.yaw, ahead: ride.driving } : { x: them[0] - mine[0], z: them[1] - mine[1], yaw: c.yaw, ahead: !ride.driving }; };
   /** The middle of the car between the two, as it stands on the stage. */
@@ -36,13 +37,15 @@ export function createRideView({ stage, remote, ground, getAvatar, send, onChang
       const c = ride.car, mine = at(car.seats[ride.driving ? 0 : 1], c), me = getAvatar();
       g.position.set(-mine[0], -CAR.floor, -mine[1]); car.group.position.set(c.x - mine[0], -CAR.floor, c.z - mine[1]); car.group.rotation.y = c.yaw; car.group.visible = true;
       car.steer(c.steer); car.roll(c.rolled); me.object3d.rotation.y = c.yaw;
-      me.setSit?.(CAR.sit, ride.driving ? c.steer : null); theirs?.setSit?.(CAR.sit, ride.driving ? null : c.steer);
+      me.setSit?.(CAR.sit, ride.driving ? c.steer : null); theirs?.setSit?.(CAR.sit, ride.driving ? null : c.steer, theirs !== sat); sat = theirs; // whoever gets in is sitting at once, not sinking into the seat
       if (!seen && !stage.gliding) { seen = true; behind(); const shade = g.getObjectByName('shadow'); if (shade) shade.visible = false; return; } // the car has its own shadow: two people sitting on nothing would lie on the road
       const { camera, controls } = stage, turn = turnTo(looked, c.yaw) * (1 - Math.exp(-2.6 * dt)); looked += turn; // the camera swings round behind the car, and one can still look about
       camera.position.sub(controls.target).applyAxisAngle(UP, turn); controls.target.add(middle().sub(old)); camera.position.add(controls.target);
     },
     /** Puts a camera in front of the two, for the selfie, and takes the windscreen out of the way; plain(false) puts it back. */
     aim(cam) { const m = middle(-0.28), y = 0.94; cam.position.set(0.2, y + 0.45, 2.55).applyAxisAngle(UP, ride.car.yaw).add(new THREE.Vector3(m.x, 0, m.z)); cam.lookAt(m.x, y, m.z); car.windscreen(false); },
+    /** How high the eyes of someone are who sits in the car. */
+    eyes: (a) => 1.686 * a.viewScale + sitPose(CAR.sit, a.viewScale).rootY,
     plain(on) { car?.windscreen(!on); },
   };
 }
