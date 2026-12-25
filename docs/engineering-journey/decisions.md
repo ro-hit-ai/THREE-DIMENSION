@@ -90,3 +90,15 @@ One entry per decision that later work depended on. "Reason" says whether it was
 - **Reason:** recorded: the installed server had no WebSocket support, and a new package needs permission.
 - **What followed:** its own port (8001), which later made it possible to open *only* the rooms to others.
 - **Price:** we maintain a piece of internet standard ourselves, with its tests.
+
+### D-016: Whatever protects people is decided on the server
+- **When:** 24 December, `5ae5c00` (`docs/WORLD.md`).
+- **Reason:** recorded in that sentence.
+- **What followed:** blocks, mutes, distances and secret picks hold even against a changed page. Games were left out on purpose: there the pages trust each other's score.
+- **Price:** some tables exist twice, in Python and in JavaScript, and the tests on both sides must guard them.
+
+### D-017: Six on the square at once
+- **When:** 24 December, `5ae5c00`; measured later (`docs/WORLD.md`).
+- **Reason:** recorded: each person is a whole body to draw.
+- **What followed:** drawing far people more simply (B-011) kept six at 60 pictures a second on the laptop.
+- **Price:** a seventh visitor has to wait.

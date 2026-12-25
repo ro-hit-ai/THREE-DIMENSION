@@ -168,3 +168,13 @@ Each entry goes from symptom to cause to fix. If a step has no record, the entry
 - **Cause:** one filter had two listeners with opposite needs. People want silence between words. Speech recognition is made for untouched sound: with a quiet background it got 3 of 35 words wrong untouched and 20 with our filter.
 - **Fix:** recognition gets the untouched sound again; in rooms the filter cuts less.
 - **Lesson:** "better sound" for whom?
+
+<a id="b-017"></a>
+### B-017: After one trip, Report, Group hangouts and Where to? do nothing
+
+- **Status:** fixed in `c171c6f`, 25 December.
+- **Symptom:** the first time everything works. Come back from a trip, and three buttons on the square open nothing.
+- **Cause:** the report form was put away with "remove the element of the class `world-report`". Group hangouts and "Where to?" had borrowed that class for its looks. So the clean-up after a trip removed whichever came
+  first, for good. And Report did not open, because it looked for that class to see whether it was open already.
+- **Fix:** the form has a class of its own, `world-report-form`, and only that is removed.
+- **Lesson:** a class name for *looks* must not also be the name code searches for. And test the second time, not only the first.

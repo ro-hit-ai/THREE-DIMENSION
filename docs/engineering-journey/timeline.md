@@ -38,7 +38,7 @@ Source: the Git history of `main` up to `9cc4344`, 610 commits, 221 of them merg
 | `148290b` | 23 Dec | Live rooms: two avatars meet over the network. [Chapter 6](features/06-live-rooms.md) |
 | `68837da` | 24 Dec | Dating profiles: from a tool for one person to a place for several |
 | `6fe81a9` | 24 Dec | One avatar, two ways of drawing it: Realistic and Stylized. [Chapter 4](features/04-bodies-hair-clothes.md) |
-| `17c9986` | 24 Dec | The World: a square to walk in and meet others |
+| `17c9986` | 24 Dec | The World: a square to walk in and meet others. [Chapter 7](features/07-the-world.md) |
 | `3edddc8` | 24 Dec | Dating becomes Friends |
 | `9a081c5` | 24 Dec | Invited friends can join from their own computers |
 | `cee9697` | 25 Dec | The first games in the World |

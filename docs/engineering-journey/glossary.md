@@ -5,6 +5,7 @@ Words are added with the chapter that first needs them. The number is that chapt
 | Word | Meaning here | Ch. |
 | --- | --- | ---: |
 | **API schema number** | A number the page compares with the backend's, so an old backend is noticed instead of causing odd errors. | 2 |
+| **Authoritative server** | The server's version of the truth counts; pages only ask. | 7 |
 | **Backend** | The Python program that answers the page's requests and keeps data. Started as one address, `/api/health`. | 1 |
 | **Blendshape score** | A number from 0 to 1 for one expression, such as `jawOpen`. MediaPipe gives 52. | 5 |
 | **Calibration** | Finding out what a tool shows for a known or resting state, and correcting for it. | 5 |
@@ -19,6 +20,7 @@ Words are added with the chapter that first needs them. The number is that chapt
 | **Frontend** | What runs in the browser: the page, the 3D stage and the avatar. | 1 |
 | **Full mesh** | Everyone is connected to everyone else directly. | 6 |
 | **Glare** | Both sides make an offer at the same moment. | 6 |
+| **Hysteresis** | Different limits for switching on and off, so that nothing flickers at the border. | 7 |
 | **Idle layer** | The movement that is always there: breathing and a slight sway. | 1 |
 | **Interface** | The small set of names one part promises to the others. Behind it anything may change. | 1 |
 | **Jitter** | Small trembling in measured values. (In networks: arrival times that vary.) | 5 |
@@ -26,9 +28,11 @@ Words are added with the chapter that first needs them. The number is that chapt
 | **Joint** | A named turning point such as `elbow_l`. Turning it moves everything below it. | 1 |
 | **Landmarks** | Named points on a face, such as the eye corners or the tip of the chin. | 2 |
 | **`lerp`** | "Linear interpolation": the value a given share of the way from one number to another. | 1 |
+| **Lobby** | The square's rules on the server: who is there, near whom, asked by whom. | 7 |
 | **Material** | How a surface answers to light: its colour, how rough, how metallic. | 1 |
 | **Median** | The middle value of a sorted list. One extreme value does not move it. | 2 |
 | **MediaPipe** | Google's free toolkit for reading faces, hands and bodies from pictures. | 5 |
+| **Merged mesh** | Many shapes joined into one, so they are drawn with one order. | 7 |
 | **Mesh** | A shape made of triangles, together with its material. | 1 |
 | **Milestone** | A step that is finished, committed and judged before the next begins. | 1 |
 | **Morph target** | A second position for every point of a shape; the graphics card blends towards it. | 2 |
