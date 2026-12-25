@@ -34,17 +34,6 @@ test('curls: an afro is as deep as it is wide, and curly hair hangs lower than i
   assert.ok(span(buildCurls('curly').positions, 1) > 0.2);
 });
 
-test('his loose waves: clear of the eyes, off the shoulders, close to the head, and the bob longer than medium wavy', () => {
-  const ends = (style) => { const h = buildCurls(style), p = h.positions, n = ALL[style].segments + 1, out = []; for (let s = 0; s < h.strands; s++) out.push(p[6 * (s * n + n - 1) + 1]); return out.sort((a, b) => a - b); };
-  for (const style of ['wavy', 'bob']) {
-    const p = buildCurls(style).positions, tips = ends(style);
-    assert.ok(tips[0] > 1.535 && tips.at(-1) < 1.8, `${style}: ${tips[0]}..${tips.at(-1)}`);
-    assert.equal(wrong(p, (x, y, z) => z > 0.07 && Math.abs(x) < 0.05 && y > 1.6 && y < 1.725), null, `${style}: over an eye`);
-    assert.equal(wrong(p, (x) => Math.abs(x) > 0.13), null, `${style}: stands out at the side`);
-  }
-  assert.ok(ends('wavy')[100] > ends('bob')[100] + 0.02);
-});
-
 test('tied hair: pulled along the head to the tie, close to it, with a tail or a knot behind', () => {
   for (const style of ['ponytail', 'topknot']) {
     const h = buildCurls(style), n = LOCKS[style].segments + 1, heads = LOCKS[style].curls * LOCKS[style].each, to = LOCKS[style].to;

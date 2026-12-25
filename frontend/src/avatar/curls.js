@@ -35,10 +35,7 @@ const besideEar = (d) => {
 };
 /** A man's hair in locks that lie along his head (a woman has her own, herHair.js). `flow`: which way a lock starts; `to`: hair pulled to a tie at that point, without falling; `bends`: between these heights the tail goes from moving mostly with the back (the third number: how much still with the head) to moving with the head. */
 export const LOCKS = {
-  // his longer hair: loose waves combed off the forehead to both sides, over the ears (wavy) or down to the jaw (bob)
   // `tip`: the height where a lock ends (r: random, f: 1 at the face, 0 at the back)
-  wavy: { curls: 430, each: 20, segments: 20, width: 0.0031, coil: 0.0032, pitch: 0.085, sink: 32, off: 1.045, spread: 0.0105, tip: (r, f) => 1.582 + 0.075 * f + 0.035 * r, longest: 0.27 },
-  bob: { curls: 430, each: 19, segments: 21, width: 0.0033, coil: 0.0042, pitch: 0.105, sink: 32, off: 1.045, spread: 0.0115, tip: (r, f) => 1.55 + 0.03 * f + 0.045 * r, longest: 0.36 },
   // combed back from the forehead, the strands to be seen
   swept: { curls: 430, each: 20, segments: 17, width: 0.0028, coil: 0.0012, pitch: 0.11, sink: 11, off: 1.05, spread: 0.0095, tip: (r) => 1.69 + 0.03 * r, longest: 0.13, start: 1.012, even: 0.007, low: 1.71, flow: (side, front, d) => { const back = smooth(0.1, 0.7, -d[2]); return [0.25 * d[0], 0.25 * front - 1.2 * back - 0.25 * (1 - front), -1 + back]; } },
   // short sides, the top combed over from a parting (`part`, metres to his left)
