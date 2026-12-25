@@ -1025,6 +1025,8 @@ export function buildMaleRig({ model, textures, faceModel = null }, { renderer =
       geo.attributes.position.needsUpdate = true;
     }
   }
+  /** 0: dark hair, 1: fair. The roots of dark hair lie in shade; fair hair lets the light through, and cut short it is nearly as light as the long hair above it. */
+  const fairness = (c) => Math.max(0, Math.min(1, (0.3 * c.r + 0.6 * c.g + 0.1 * c.b - 0.03) / 0.27));
   function applyHair(style) {
     const target = new THREE.Color(hairHex);
     const proc = PROCEDURAL_STYLES.includes(style);
@@ -1037,7 +1039,7 @@ export function buildMaleRig({ model, textures, faceModel = null }, { renderer =
       m.style = style;
       showMade(m, true);
       layHair(m);
-      if (m.fuzz) { m.fuzz.visible = true; m.fuzz.material.color.copy(target).multiplyScalar(style === 'photo' ? 2 * hairTint(style) : LOCKS[style] ? 0.7 : 1.4); }
+      if (m.fuzz) { m.fuzz.visible = true; m.fuzz.material.color.copy(target).multiplyScalar(style === 'photo' ? 2 * hairTint(style) : LOCKS[style] ? 0.7 + 1.1 * fairness(target) : 1.4 + 0.4 * fairness(target)); }
       m.strands.color.copy(target).multiplyScalar(hairTint(style));
       m.scalp.color.copy(target).multiplyScalar(scalpDarkness(style) * hairTint(style));
       m.group.matrix.copy(toBone).multiply(new THREE.Matrix4().makeScale(widthScale, 1, 1));

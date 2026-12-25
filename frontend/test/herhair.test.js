@@ -1,7 +1,7 @@
 // Loose hair of Character > Female (src/avatar/herHair.js). Numbers only, no photo.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { HER_HAIR, buildHerHair, herStyleFromPhoto } from '../src/avatar/herHair.js';
+import { HER_HAIR, HIS_HAIR, buildHerHair, herStyleFromPhoto } from '../src/avatar/herHair.js';
 import { HEAD_TOP, skinAlong } from '../src/avatar/hairStyles.js';
 import { surfaceAt } from '../src/avatar/hairHang.js';
 import { FEMALE_HAIR_STYLES } from '../src/avatar/spec.js';
@@ -88,17 +88,22 @@ test('her loose hair falls in locks: at the tips it stands in bundles with gaps 
   }
 });
 
-test('his long hair is a cut of its own: shorter than hers, clear of the face, behind the shoulders', () => {
-  for (const s of ['long', 'longwavy']) {
-    const h = buildHerHair(s, { figure: 'male' }), p = h.positions, hers = buildHerHair(s).positions, low = (q) => { let m = 9; for (let i = 1; i < q.length; i += 3) m = Math.min(m, q[i]); return m; };
-    assert.ok(p.every(Number.isFinite) && low(p) > low(hers) + 0.05, `${s}: ${low(p)}`);
-    let face = 0; for (let i = 0; i < p.length; i += 3) if (p[i + 2] > 0.07 && Math.abs(p[i]) < 0.05 && p[i + 1] > 1.6 && p[i + 1] < 1.725) face++;
-    assert.equal(face, 0, `${s}: over the face`);
+const his = Object.fromEntries(Object.keys(HIS_HAIR).map((s) => [s, buildHerHair(s, { figure: 'male' })]));
+const count = (p, inside) => { let n = 0; for (let i = 0; i < p.length; i += 3) if (inside(p[i], p[i + 1], p[i + 2])) n++; return n; };
+
+test('his longer cuts are his own: clear of the face, close to the head, each longer than the one before', () => {
+  const low = (p) => { let m = 9; for (let i = 1; i < p.length; i += 3) m = Math.min(m, p[i]); return m; };
+  for (const [s, h] of Object.entries(his)) {
+    const p = h.positions;
+    assert.ok(p.every(Number.isFinite), s);
+    assert.equal(count(p, (x, y, z) => z > 0.07 && Math.abs(x) < 0.05 && y > 1.6 && y < 1.725), 0, `${s}: over the face`);
+    assert.equal(count(p, (x, y) => y > 1.6 && Math.abs(x) > 0.135), 0, `${s}: stands out at the side`);
   }
+  for (const s of ['long', 'longwavy']) assert.ok(low(his[s].positions) > low(made[s].positions) + 0.05, `${s}: shorter than hers`);
+  const [wavy, bob, long] = ['wavy', 'bob', 'long'].map((s) => low(his[s].positions));
+  assert.ok(wavy > bob && bob > 1.53 && long < bob - 0.08, `${wavy}, ${bob}, ${long}`);
 });
 
-test('his long straight hair goes behind the ear; hair combed back starts along the whole hairline', () => {
-  const p = buildHerHair('long', { figure: 'male' }).positions;
-  let cheek = 0; for (let i = 0; i < p.length; i += 3) if (p[i + 1] > 1.6 && p[i + 1] < 1.67 && p[i + 2] > 0.02) cheek++;
-  assert.ok(cheek < 0.002 * p.length / 3, `${cheek} points in front of the ear`);
+test('his longer hair falls beside the face and covers the temples: not combed back like a mane with bare sides', () => {
+  for (const [s, h] of Object.entries(his)) for (const side of [-1, 1]) assert.ok(count(h.positions, (x, y, z) => side * x > 0.06 && y > 1.71 && y < 1.74 && z > 0.02 && z < 0.06) > 200, `${s}: bare at the temple`);
 });

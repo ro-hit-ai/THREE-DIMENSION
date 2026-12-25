@@ -2,12 +2,12 @@
 // while the body's files are still coming. The numbers are the same either way: whatever is not ready is built here and now.
 import { PROCEDURAL_STYLES, buildHair } from './hairStyles.js';
 import { CURLS, LOCKS, buildCurls } from './curls.js';
-import { HER_HAIR, buildHerHair } from './herHair.js';
+import { HER_HAIR, HIS_HAIR, buildHerHair } from './herHair.js';
 
 /** Which builder makes a style on the man's body (maleRig.js), for a man or a woman. */
 export function kindOf(style, figure = 'male') {
   const locks = style in LOCKS && figure === 'male', coiled = locks || style in CURLS;
-  return { coiled, combed: !coiled && style in HER_HAIR };
+  return { coiled, combed: !coiled && style in (figure === 'male' ? HIS_HAIR : HER_HAIR) };
 }
 export function buildFor(style, figure = 'male') {
   const { coiled, combed } = kindOf(style, figure);

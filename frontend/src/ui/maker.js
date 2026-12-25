@@ -11,7 +11,7 @@ export const LOOKS = ['hair-female-curly', 'hair-male-afro', 'hair-female-longwa
 export function initMaker({ go, friends = false, doc = document, storage = window.localStorage, later = setTimeout, never = clearTimeout }) {
   const make = (tag, props, ...kids) => { const n = Object.assign(doc.createElement(tag), props); n.append(...kids); return n; };
   const seen = () => { try { return storage.getItem(SEEN); } catch { return null; } };
-  const faces = make('span', { className: 'maker-faces', ariaHidden: 'true' }, ...LOOKS.map((l, i) => { const img = make('img', { src: `/ui/${l}.webp?v=2`, alt: '' }); img.style.setProperty('--n', i); return img; }));
+  const faces = make('span', { className: 'maker-faces', ariaHidden: 'true' }, ...LOOKS.map((l, i) => { const img = make('img', { src: `/ui/${l}.webp?v=3`, alt: '' }); img.style.setProperty('--n', i); return img; }));
   const pill = make('button', { type: 'button', className: 'maker-pill' }, make('span', { className: 'maker-shot' }, faces),
     make('strong', { textContent: friends ? 'Make my avatar' : 'Photo to avatar' }));
   const way = (name, text) => { const b = make('button', { type: 'button', className: `maker-${name}` }, make('span', { textContent: text })); b.addEventListener('click', () => { set(false, true); go[name](); }); return b; };
