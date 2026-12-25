@@ -86,7 +86,7 @@ export function createMeet({ url, iceServers = [], getAvatar, describe, name = (
         besideUs.clear(); for (const id of msg.here ?? []) besideUs.add(id);
         for (const id of [...members.keys()]) if (!msg.peers.includes(id)) partWays(id, true); // back after a dropped connection: whoever left meanwhile
         for (const id of msg.peers) if (!members.has(id)) meet(id, false);
-        if (msg.peers.length) note('note', msg.peers.length === 1 ? 'You came in. One other person was already here.' : `You came in. ${msg.peers.length} others were already here.`);
+        if (msg.peers.length) note('note', msg.peers.length === 1 ? 'One person was already here.' : `${msg.peers.length} people were already here.`);
         else if (!view.group) note('note', `Room ${msg.room} is open. Give the code to the others.`);
         else changed();
         break;

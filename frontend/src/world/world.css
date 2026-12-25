@@ -81,6 +81,7 @@ body.in-world #stage-record { display: none; } /* nobody is filmed by someone th
 #world select { min-height: 40px; min-width: 0; padding: 8px 12px; border: 1px solid var(--edge); border-radius: 12px; background: var(--soft); color: var(--ink); font: inherit; }
 .world-group { position: absolute; right: 16px; top: 16px; bottom: 16px; width: 330px; padding: 14px; display: flex; flex-direction: column; gap: 10px; background: rgba(20, 22, 29, 0.93); border: 1px solid var(--line); border-radius: 18px; }
 .world-group { overflow: hidden auto; } .world-group > :is(.pet-play, .game-menu, .world-row, .world-stickers) { flex: none; } /* a low window: the panel scrolls, no button is squeezed or runs out of it */
+@media (max-width: 560px), (max-height: 700px) { .world-group:has(> :is(.game-menu, .pet-play, .world-stickers):not([hidden])) > .world-log { display: none; } } /* choosing something: the line to write in stays in sight */
 .world-group h2 { margin: 0; font-size: 17px; overflow-wrap: anywhere; } .world-group .world-trouble { margin: 0; color: var(--ink); }
 .world-who { flex: 0 1 auto; max-height: 45%; overflow: auto; } .world-who summary { cursor: pointer; min-height: 28px; color: var(--muted); } .world-who li { flex-wrap: wrap; padding: 2px 4px; border-radius: 12px; border: 1px solid transparent; }
 .world-who li.talks { border-color: var(--good, #5fd08a); } .world-who li.open { background: var(--soft); }
