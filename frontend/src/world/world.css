@@ -55,7 +55,7 @@ body.in-world:not(.on-square) #rail .nav-btn:not(#nav-world) { opacity: 0.35; po
 @media (max-width: 560px), (max-width: 1100px) and (orientation: portrait) {
   #world { inset: var(--top) 0 var(--nav-h) 0; }
   .world-side { left: 10px; right: 10px; top: 10px; width: auto; padding: 8px 12px; gap: 6px; max-height: 60%; }
-  .world-side:not(.open) > :not(.world-head, .world-count, .world-ways, .world-hop-in) { display: none; } #world .world-more { display: block; }
+  .world-side:not(.open) > :not(.world-head, .world-present, .world-ways, .world-hop-in) { display: none; } #world .world-more { display: block; }
   .world-note { top: 146px; } .world-card { bottom: 82px; } .world-hint { bottom: 86px; } .world-signs, .world-trip { bottom: 10px; }
   #rail .nav-btn span { font-size: 10px; letter-spacing: -0.03em; white-space: nowrap; } #rail .nav-btn { padding-inline: 0; min-width: 0; flex: 1 1 0; }
 }
@@ -165,3 +165,6 @@ body.on-square[data-panel='dating-panel'] #world { left: var(--stage-left); }
 }
 /* what ABIA suggests, at the top of "Where to?" (world/noted.js) */
 .travel-ideas { display: flex; gap: 8px; align-items: stretch; } #world .travel-idea { flex: 1; min-width: 0; display: flex; gap: 11px; align-items: center; text-align: left; border-color: var(--accent-hover); } .travel-idea > span:last-child { display: grid; min-width: 0; } .travel-idea small { color: var(--muted); font-weight: 400; } #world .travel-no { flex: none; width: 44px; padding: 0; }
+/* who is here, with the way to them */
+.world-present { align-items: center; justify-content: space-between; } .world-present > .world-count { flex: 1; min-width: 0; overflow-wrap: anywhere; } #world .world-present > .world-find { flex: none; white-space: nowrap; } .world-find[hidden] { display: none; }
+.world-side > .world-people:empty { display: none; }

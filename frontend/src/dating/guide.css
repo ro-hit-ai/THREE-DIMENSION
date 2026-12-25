@@ -52,7 +52,8 @@ body.dating-full [id^='living'] { display: none !important; }
 .guide-pills button:hover:not(:disabled) { border-color: var(--accent-hover); }
 :is(.guide-tiles, .guide-pills) button[aria-pressed='true'] { background: var(--accent); border-color: var(--accent-ink); }
 .guide-birth { display: flex; flex-wrap: wrap; gap: 10px; }
-.guide-birth select { flex: 1 1 110px; max-width: 210px; min-height: 58px; padding: 0 16px; border: 2px solid var(--edge); border-radius: 18px; font-size: 19px; font-weight: 600; }
+.guide-birth .guide-birth { display: grid; grid-template-columns: repeat(3, minmax(0, 210px)); } /* the row of three, in the screen of the same name */
+.guide-birth select { min-width: 0; min-height: 58px; padding: 0 10px 0 12px; border: 2px solid var(--edge); border-radius: 18px; font-size: 19px; font-weight: 600; }
 .guide-tells { min-height: 24px; color: var(--accent-ink); font-weight: 600; }
 .guide-sliders { display: grid; gap: 14px; max-width: 560px; }
 .guide-slider { display: grid; grid-template-columns: 1fr auto; align-items: center; font-weight: 600; }

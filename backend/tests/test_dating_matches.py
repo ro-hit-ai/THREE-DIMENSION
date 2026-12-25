@@ -316,3 +316,14 @@ def test_the_sample_people_can_be_added_and_removed(asha, storage):
     assert True in got and False in got, "some like her already"
     assert remove(storage) == n and asha.people()["suggestions"] == [] and asha.people()["matches"] == []
     assert count(storage, "users") == 1, "only the samples go"
+
+
+def test_invited_friends_are_suggested_from_any_distance_the_nearest_first():
+    chennai, delhi = {"city": "Chennai", "lat": 13.08, "lon": 80.27}, {"city": "Delhi", "lat": 28.61, "lon": 77.21}
+    assert not suits(person(), man(**delhi))
+    assert suits(person(), man(**delhi, invited=True)) and suits(person(invited=True), man(**delhi)), "one of the two is enough, both ways the same"
+    assert not suits(person(invited=True), man(**delhi, age=36)), "ages still count"
+    never = {"smoking": said("never", ["never"], "dealbreaker")}
+    assert not suits(person(invited=True, answers=never), man(**delhi, answers={"smoking": said("regularly", ["regularly"])}))
+    here, far, farther = man(id="z"), man(id="y", **chennai, invited=True), man(id="x", **delhi, invited=True, intent="friends_first")
+    assert [p["id"] for p in in_order(person(), [farther, far, here], {}, 0, "2026-01-01")[0]] == ["z", "y", "x"]

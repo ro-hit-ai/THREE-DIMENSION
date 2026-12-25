@@ -80,6 +80,10 @@ def test_an_invite_opens_in_a_few_browsers_for_a_week(door, settings):
     assert come(door, code).status_code == 403
 
 
+def test_a_link_opened_in_a_tab_that_shows_the_gate_is_read(door):
+    assert "addEventListener('hashchange'" in door.get("/").text
+
+
 def test_an_invite_makes_one_profile(door, settings):
     code = invite(settings)
     assert join(door, code, birth_date="2020-01-01").status_code == 422
