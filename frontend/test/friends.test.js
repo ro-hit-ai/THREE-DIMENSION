@@ -2,13 +2,14 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
-import { FRIENDS, HEALTH_SECONDS, consentText, storedOn } from '../src/friends.js';
+import { FRIENDS, HEALTH_SECONDS, consentText, keptWhere, storedOn } from '../src/friends.js';
 
 test('friends agree to where it is really stored; the ordinary page says what it said', () => {
   assert.equal(FRIENDS, false); assert.equal(HEALTH_SECONDS, 5);
   assert.match(consentText(true), /friend who invited me.*can read them.*report.*last messages/); assert.match(consentText(true), /passes through ngrok/); assert.match(consentText(true), /see when I was last on this page/); assert.doesNotMatch(consentText(false), /last on this page/); assert.doesNotMatch(consentText(true), /this computer/);
   assert.equal(consentText(), 'I agree that my profile and answers are stored on this computer for the friends test. I can delete them here at any time.');
   assert.equal(storedOn(), 'this computer');
+  assert.match(keptWhere(true), /over the internet/); assert.doesNotMatch(keptWhere(true), /nothing goes online|this computer/); assert.match(keptWhere(), /nothing goes online/);
 });
 
 test('what the friends\' page leaves out is still called that in the page', () => {

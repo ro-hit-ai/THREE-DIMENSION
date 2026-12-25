@@ -133,3 +133,12 @@ body:has(#dating-panel.on-date) #living-hint { display: none; }
 /* while we stand on the square of the World */
 .dating-here { color: var(--good) !important; font-weight: 600; } .dating-here::before { content: '● '; font-size: 0.8em; }
 .dating-square { align-items: center; justify-content: space-between; padding: 8px 8px 8px 13px; border-radius: 14px; background: var(--soft); }
+/* Block and Report stay in sight during a hangout (docs/DATING_SAFETY.md), small beside the line that says you are together */
+.dating-date-state { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; } .dating-date-state > .dating-date-line { flex: 1 1 130px; } .dating-date-state .dating-safety button { background: none; padding-inline: 8px; }
+/* what one presses next stays in sight: Pass and Connect under a card, the line to write in under a chat */
+#dating-people > :is(.dating-choose, .dating-write) { position: sticky; z-index: 1; bottom: -20px; margin-bottom: -10px; padding: 10px 0; background: var(--surface); }
+#dating-people .dating-asked { padding: 10px 14px; border-radius: 12px; background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
+@media (max-width: 560px), (max-width: 1100px) and (orientation: portrait) {
+  #dating-people .dating-card { gap: 10px; padding: 12px; } #dating-people .dating-card .dating-figure { aspect-ratio: 2 / 1; } .dating-chat { max-height: 24vh; }
+  #dating-date, .dating-during { gap: 8px; } #dating-date .world-rig { gap: 8px; }
+}

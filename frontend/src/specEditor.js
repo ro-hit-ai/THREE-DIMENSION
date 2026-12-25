@@ -1,4 +1,5 @@
 // Character panel: male / female switch and the spec editor (colour pickers, sliders, hair style).
+import { FRIENDS } from './friends.js';
 import { createJump } from './ui/jump.js';
 import { segments } from './ui/pictures.js';
 import { HAIR_STYLES, MALE_HAIR_STYLES, FEMALE_HAIR_STYLES, FACIAL_HAIR, FIGURES, SPEC_RANGES, DEFAULT_SPEC, normalizeSpec } from './avatar/spec.js';
@@ -161,6 +162,7 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
     $('#spec-fixed').textContent = kind === 'female' ? 'Skin, hair colour, a few hair styles, height and the face from a photo can be changed. Clothes are under Dress up.'
       : 'Clothes are under Dress up. Shape (a man, or a woman shaped from him: photo face, hair from the photo and Dress up all work), skin, hair, face shape and height can be changed here.';
     dressBtn.hidden = kind !== 'male' && kind !== 'female'; // Dress up fits these two
+    titles.face.hidden = FRIENDS && kind === 'female'; // hers is changed with a photo only, which invited friends do not have
     jump.refresh();
     renderPhotoBtn(photoOn);
   }

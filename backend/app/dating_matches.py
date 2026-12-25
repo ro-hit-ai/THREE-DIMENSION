@@ -1,7 +1,7 @@
 """/api/dating, step 2: who fits whom, likes and passes, matches with their messages, and blocking (docs/DATING_MATCHES.md).
 
 Two people are suggested to each other only when they share a language and each is what the other asked for: gender, age, distance and every
-dealbreaker, both ways. The fit is mostly how well each one's answers suit the other (weighted by how much each question matters to them), and a little
+dealbreaker, both ways. Distance leaves nobody out when one of the two came with an invite (app/friends.py): friends meet online. The fit is mostly how well each one's answers suit the other (weighted by how much each question matters to them), and a little
 the interests, the distance and what they look for, so it is the same number on both sides. A few people are today's, one of them a wildcard. Nobody
 sees another person's answers, is told that they were liked (unless they like back) or passed, or learns why someone is not suggested.
 
@@ -51,11 +51,16 @@ def distance_km(a: dict, b: dict) -> float | None:
     return 2 * 6371 * math.asin(math.sqrt(h))
 
 
+def _far(a: dict, b: dict, km: float | None) -> bool:
+    """Whether b lives farther away than a would travel."""
+    return km is not None and km > a["travel_km"]
+
+
 def _wants(a: dict, b: dict, km: float | None) -> bool:
     """Whether b is someone a asked to meet."""
     if b["gender"] not in a["wants_genders"] or not a["age_min"] <= b["age"] <= a["age_max"]:
         return False
-    if km is not None and km > a["travel_km"]:
+    if _far(a, b, km) and not (a.get("invited") or b.get("invited")):
         return False
     return all(b["answers"][q]["answer"] in mine["accepted"] for q, mine in a["answers"].items() if mine["importance"] == "dealbreaker" and q in b["answers"])
 
@@ -116,7 +121,8 @@ def in_order(me: dict, people: list[dict], likes: dict[str, int], seen: int, day
     it would tell how many likes someone got. dates: `me`'s own, with how good each was (dating_learn.py). seen: how many `me` chose about today. The wildcard is picked by the day, so it stays the same all day.
     """
     rank = {p["id"]: (score(me, p) + dating_learn.nudge(p, dates)) / (1 + CROWD_STEP * max(0, likes.get(p["id"], 0) - CROWD_FREE)) for p in people}
-    people = sorted(people, key=lambda p: (_apart(me, p), -rank[p["id"]], p["id"]))
+    away = {p["id"]: km if _far(me, p, km := distance_km(me, p)) else 0 for p in people}  # invited friends who live farther than asked for: after the others, the nearest first
+    people = sorted(people, key=lambda p: (_apart(me, p), away[p["id"]], -rank[p["id"]], p["id"]))
     left = min(max(0, A_DAY - seen), len(people))
     if not left or left == len(people):
         return people, left, None
@@ -137,6 +143,7 @@ def _person(con, user_id: str, today: date) -> dict | None:
         "id": user_id, "age": age_on(date.fromisoformat(r["birth_date"]), today), "gender": r["gender"], "wants_genders": json.loads(r["wants_genders"]),
         "age_min": r["age_min"], "age_max": r["age_max"], "city": r["city"], "lat": r["lat"], "lon": r["lon"], "travel_km": r["travel_km"],
         "intent": r["intent"], "interests": json.loads(r["interests"]), "languages": json.loads(r["languages"]),
+        "invited": con.execute("SELECT 1 FROM dating_invites WHERE user_id = ?", (user_id,)).fetchone() is not None,
         "answers": {a["question_id"]: {"answer": a["answer"], "accepted": json.loads(a["accepted"]), "importance": a["importance"]} for a in rows},
     }
 

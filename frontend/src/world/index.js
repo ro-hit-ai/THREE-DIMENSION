@@ -3,7 +3,7 @@
 // and the shadow need nothing new. The rules are in lobby.js and on the server.
 import * as THREE from 'three';
 import './world.css';
-import { createLobby, EDGE, leavesSquare, onGround, SIGNS, turnTo, WHERE } from './lobby.js';
+import { createLobby, EDGE, leavesSquare, onGround, SIGNS, turnTo, WHERE, whoIsHere } from './lobby.js';
 import { createGroupList, createGroupRoom } from './groups.js';
 import { STICKERS, createTogether } from './together.js';
 import { createSitting } from './sitting.js';
@@ -72,6 +72,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
     sit() { const me = lobby.state.me, n = me && lobby.seatBy(me.x, me.z, 99); if (n === null || !me) return false; lobby.sit(n); return true; },
   });
   const friendsBtn = button('👋 Friends', () => document.getElementById('nav-dating')?.click(), 'world-friends-open'); friendsBtn.hidden = true;
+  const findBtn = button('Go to them', () => { const p = nearest(); if (p) travel.open({ who: p.id }); }, 'world-find'); findBtn.hidden = true;
   const hopIn = button('', () => lobby.rejoin(), 'world-hop-in primary'); hopIn.hidden = true;
   const can = (sign, title, words) => el('li', {}, el('span', { textContent: sign, ariaHidden: 'true' }), el('div', {}, el('strong', { textContent: title }), ` ${words}`));
   const guide = el('ul', { className: 'world-guide' },
@@ -84,8 +85,8 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
     can('🐾', 'Pets:', 'touch a pet near you to stroke it. Your own you pick in My avatar, Pet.'),
     can('👥', 'Talk in a group:', 'press Group hangouts and join one, or start your own.'));
   const nameRow = el('label', { className: 'world-name' }, el('span', { textContent: 'Your name, for the others here' }), nameIn);
-  const side = el('aside', { className: 'world-side' }, el('div', { className: 'world-head' }, el('h2', { textContent: 'Avatar world' }), more, button('Leave', leave)), count, hopIn, el('div', { className: 'world-row world-ways' }, travel.opener, friendsBtn, groupList.opener), guide, nameRow,
-    el('label', { className: 'world-check' }, openIn, el('span', { textContent: 'Don’t approach me' })), list, keptBox, join);
+  const side = el('aside', { className: 'world-side' }, el('div', { className: 'world-head' }, el('h2', { textContent: 'Avatar world' }), more, button('Leave', leave)), el('div', { className: 'world-row world-present' }, count, findBtn), hopIn, el('div', { className: 'world-row world-ways' }, travel.opener, friendsBtn, groupList.opener), list, nameRow,
+    el('label', { className: 'world-check' }, openIn, el('span', { textContent: 'Don’t approach me' })), keptBox, join, guide);
   side.setAttribute('aria-label', 'Avatar world');
   const signs = el('div', { className: 'world-signs', role: 'group' }, ...Object.entries(SIGNS).map(([k, sign]) => { const b = button('', () => lobby.sign(k)); b.append(el('span', { textContent: sign, ariaHidden: 'true' }), k[0].toUpperCase() + k.slice(1)); return b; })); signs.setAttribute('aria-label', 'Signs');
   const sitBtn = button('', () => { const me = lobby.state.me; if (!me) return; if (me.seat !== null) lobby.stand(); else { const n = lobby.seatBy(me.x, me.z, 3); if (n !== null) lobby.sit(n); } }, 'world-sit'), sitWord = document.createTextNode('Sit'); sitBtn.append(el('span', { textContent: '🛋️', ariaHidden: 'true' }), sitWord); sitBtn.hidden = true; signs.append(sitBtn);
@@ -149,8 +150,8 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
     const s = lobby.state, people = lobby.people;
     if (!s.on) return;
     sync();
-    count.textContent = s.error ? s.error : !s.ready ? 'Coming in…' : people.length ? `${people.length} ${people.length === 1 ? 'other person is' : 'others are'} here` : 'Nobody else is here yet. Whoever comes in appears by the fountain.';
-    count.dataset.kind = s.error ? 'error' : '';
+    count.textContent = s.error ? s.error : !s.ready ? 'Coming in…' : people.length ? whoIsHere(people.map((p) => p.name)) : 'Nobody else is here yet. Whoever comes in appears by the fountain.';
+    count.dataset.kind = s.error ? 'error' : ''; findBtn.hidden = !s.ready || !!s.error || !people.length;
     drawFriends(); hopIn.hidden = !s.ride; if (s.ride) hopIn.textContent = `🚗 Hop back in with ${s.ride.with}`;
     note.textContent = s.note; nameRow.hidden = s.dating; join.hidden = !s.ready || s.dating || !dating || !ownServer();
     const key = JSON.stringify([people.map((p) => [p.id, p.name, p.open, p.muted, p.met, p.friend]), lobby.blocked]);
@@ -251,7 +252,8 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
   }
 
   // ---- coming, going, being away together ----
-  function look() { stage.controls.target.set(0, 1.15, 0); const m = lobby.state.me, a = (m?.yaw ?? 0) + Math.PI; stage.camera.position.set(4.6 * Math.sin(a), 2.15, 4.6 * Math.cos(a)); stage.controls.update(); }
+  const nearest = () => { const m = lobby.state.me; return m ? [...lobby.people].sort((a, b) => Math.hypot(a.x - m.x, a.z - m.z) - Math.hypot(b.x - m.x, b.z - m.z))[0] ?? null : null; };
+  function look() { stage.controls.target.set(0, 1.15, 0); const m = lobby.state.me, p = nearest(), far = p ? Math.max(1.5, Math.hypot(p.x - m.x, p.z - m.z)) : 0, a = (p ? Math.atan2(p.x - m.x, p.z - m.z) + Math.asin(Math.min(0.5, 0.105 * (4.6 + far) / far)) : m?.yaw ?? 0) + Math.PI; if (p && !lobby.state.ask) lobby.face(p.x, p.z); /* toward whoever is there, and a little to the side: our own back does not hide them */ stage.camera.position.set(4.6 * Math.sin(a), 2.15, 4.6 * Math.cos(a)); stage.controls.update(); }
   let looked = false;
   let noAway = 0;
   function tellNo(text) { // why not, for a moment, where it is seen
@@ -339,7 +341,10 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
   }
   function dropPhoto() { if (shot) URL.revokeObjectURL(shot); shot = null; picture.hidden = true; picture.replaceChildren(); }
   function endTogether() { bubbles.clear(); face.stop(); duo.end(); settle(null); note_?.stop(false); note_ = null; theirs?.free(); theirs = null; together.noSelfie(); dropPhoto(); stickers.hidden = true; stickerBtn.setAttribute('aria-expanded', 'false'); trouble.textContent = ''; }
+  /** They ask something: the panel of a hangout goes back to its top, where the question is. */
+  function showAsk() { if (away?.date) requestAnimationFrame(() => { const p = rig.closest('#dating-panel'); if (p) p.scrollTop = 0; }); }
   function drawTogether(here) {
+    const game = here && (duo.on || duo.ttt.stage === 'asks'); if (game && !gameSeen) showAsk(); gameSeen = game;
     const them = away.with, k = together.selfie;
     if (k === 'count' && !smiled) for (const a of [getAvatar(), rooms.debug.remote.avatarOf(rooms.view?.peer)]) a?.feel?.('glad', 4);
     smiled = k === 'count';
@@ -349,6 +354,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
     selfieBtn.disabled = k !== 'none';
     const key = `${k} ${k === 'count' ? together.count : ''}`;
     if (selfieAsk.dataset.key !== key) {
+      if (k === 'asks') showAsk();
       selfieAsk.dataset.key = key; selfieAsk.hidden = k === 'none';
       selfieAsk.replaceChildren(...(k === 'asks' ? [el('p', { textContent: `${them} would like a selfie of you both.` }), button('No', () => together.noSelfie()), button('Yes', () => together.wantSelfie(), 'primary')]
         : k === 'asked' ? [el('p', { textContent: `Waiting for ${them}’s yes…` }), button('Never mind', () => together.noSelfie())] : k === 'count' ? [el('p', { className: 'world-counting', textContent: String(together.count) }), button('Stop', () => together.noSelfie())] : []));
@@ -399,7 +405,8 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
     },
   });
   tools.append(duo.opener);
-  const rig = el('div', { className: 'world-rig' }, duo.box, play, selfieAsk, stickers, duo.menu, tools, trouble);
+  let gameSeen = false; // a game, or the question for one, has been brought into sight
+  const rig = el('div', { className: 'world-rig' }, duo.box, selfieAsk, play, stickers, duo.menu, tools, trouble);
   root.append(picture, groupRoom.easel, groupRoom.hostCard);
   const petPlay = createPetPlay(() => pets); let lifted = '0 0', signAt = ''; // on a walk; a hangout from Friends has its own (dating/dateView.js)
   const over = (panel) => taken(panel.getBoundingClientRect(), root.getBoundingClientRect());
@@ -419,7 +426,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
     button('Report', () => { const a = away; if (rooms.micOn) rooms.mic(); askReport(a.with, { room: a.room }, linesOf(rooms.view?.log), () => { if (away === a) blockThem(); else { lobby.blockTag(a.tag, a.with, a.profile ?? null); blockInFriends(a); } }); })));
   function drawTrip() {
     if (!away || away.group) return;
-    if (away.date) { drawTogether(!!rooms.view?.peers.length); return; }
+    if (away.date) { const here = !!rooms.view?.peers.length; if (away.met && !here) face.stop(); away.met ||= here; drawTogether(here); return; }
     trip.hidden = false; petPlay.draw(); if (!rooms.view?.peers.length || drive.on) { petPlay.button.hidden = petPlay.row.hidden = true; petPlay.button.setAttribute('aria-expanded', 'false'); }
     const v = rooms.view, here = !!v?.peers.length, car = away.place === 'drive'; away.met ||= here; if (car && away.met && !here) drive.ride?.alone(); if (away.met && !here) face.stop();
     trip.classList.toggle('driving', car || duo.on); drawWheel(here); pad.hidden = !(car && coarse && drive.ride?.driving && away.met); if (pad.hidden) stick.end();

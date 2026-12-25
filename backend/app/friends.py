@@ -52,6 +52,7 @@ b{display:block;font-size:44px;line-height:1.1}.w b{animation:w 1.2s ease-in-out
 <main id="m"><b aria-hidden="true">\U0001F44B</b><h1 id="h">A place for invited friends</h1><p id="t" role="status">Here friends meet as 3D avatars. To come in, open the whole link you were sent, in Chrome or Safari. No link? Ask the friend who told you about it.</p></main>
 <script>
 const code = location.hash.match(/^#invite=([\\w-]{16,64})$/)?.[1], at = (id) => document.getElementById(id), show = (h, t) => { at('h').textContent = h; at('t').textContent = t; at('m').className = ''; };
+addEventListener('hashchange', () => location.reload()); // the whole link opened in a tab that shows this page already
 if (code) {
   history.replaceState(null, '', location.pathname); show('Welcome!', 'Opening your invitation. The first time can take a minute\\u2026'); at('m').className = 'w';
   fetch('/enter', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) })

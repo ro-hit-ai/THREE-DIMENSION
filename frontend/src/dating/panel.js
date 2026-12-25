@@ -4,7 +4,7 @@
 // that opens the profile stays in this browser (localStorage), so the profile can be changed only from here.
 import './dating.css';
 import { askVideo, blockPerson, deleteProfile, getDatingOptions, getProfile, meetAgain, reportPerson, saveProfile, signUpProfile, tellDate } from '../api.js';
-import { FRIENDS, consentText, storedOn } from '../friends.js';
+import { FRIENDS, consentText, keptWhere, storedOn } from '../friends.js';
 import { createDateView } from './dateView.js';
 import { createFigure } from './figure.js';
 import { createGuide } from './guide.js';
@@ -97,7 +97,7 @@ export function initDating({ currentAvatarId = () => null, rooms = null, pets = 
   const panel = el('aside', { id: 'dating-panel', hidden: true },
     el('h2', { textContent: 'Friends' }),
     el('p', { className: 'hint help', textContent: 'Make friends as avatars. Others will first meet your avatar, and no photo is needed. '
-      + 'It is kept on this computer only, for testing with friends; nothing goes online. No question asks how you look.' }),
+      + `${keptWhere()} No question asks how you look.` }),
     dateBox, tabs, peopleBox, greet, form, status);
   document.body.appendChild(panel);
 
@@ -131,7 +131,7 @@ export function initDating({ currentAvatarId = () => null, rooms = null, pets = 
     async block(id) { const r = await blockPerson(me, id); return r.ok || r.status === 404; }, // 404: they blocked first, or are gone
     async report(id, report) { const r = await reportPerson(me, id, report); return r.ok ? null : r.body?.error?.message ?? 'The report could not be saved. Is the backend running?'; },
     reasons: () => options?.report_reasons ?? [],
-    onEnd: () => { people.gone(); people.show(); panel.scrollTop = 0; },
+    onEnd: (id) => { people.gone(); if (id) people.open(id); else people.show(); panel.scrollTop = 0; },
   });
   const people = createPeople({ box: peopleBox, dates, portraits, intro, say, me: () => me, options: () => options, shown: () => !panel.hidden && tab !== 'profile' && !dates?.on, view: () => tab, go: (t) => showTab(t), change: () => guide.open(1), onCount() { drawTabs(); onNews(); }, square: () => (square?.on ? square : null) });
   function drawTabs() {

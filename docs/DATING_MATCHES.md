@@ -15,7 +15,7 @@ this computer, for the friends test.
 
 ## Who is suggested
 
-The two must share a language, and both must be what the other asked for: gender, age, distance (each one's limit; a city that is not in the list leaves nobody out) and every dealbreaker,
+The two must share a language, and both must be what the other asked for: gender, age, distance (each one's limit; a city that is not in the list leaves nobody out, and neither does distance when one of the two came with an invite: those who live farther than asked for come after the others, the nearest first) and every dealbreaker,
 private fields included. A dealbreaker question the other did not answer leaves nobody out. Someone serious and someone casual still see each other, but last.
 
 Each day has five people: the best four and one **wildcard** from further down the list, the same all day. Every like or pass uses up one of the five. `GET

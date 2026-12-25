@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { EDGE, FOUNTAIN, WALK, createLobby, onGround } from '../src/world/lobby.js';
+import { EDGE, FOUNTAIN, WALK, createLobby, onGround, whoIsHere } from '../src/world/lobby.js';
 
 const store = (o = {}) => ({ o, getItem: (k) => o[k] ?? null, setItem(k, v) { o[k] = String(v); } });
 function start({ storage = store() } = {}) {
@@ -77,4 +77,7 @@ test('the menu on the square: it leaves for everything but Friends; away with so
 test('putting the report form away takes only the form: the other windows of the square look like it and stay', () => {
   const at = (f) => readFileSync(new URL(`../src/world/${f}.js`, import.meta.url), 'utf8'), page = at('index'); assert.doesNotMatch(page, /querySelector\('\.world-report'\)/); assert.match(page, /className: 'world-report world-report-form'/);
   for (const f of ['groups', 'travel']) assert.doesNotMatch(at(f), /world-report-form/);
+});
+test('the square says who is here by name', () => {
+  assert.equal(whoIsHere(['Leo']), 'Leo is here'); assert.equal(whoIsHere(['Leo', 'Asha']), 'Leo and Asha are here'); assert.equal(whoIsHere(['Leo', 'Asha', 'Ravi', 'Mia']), 'Leo, Asha and 2 more are here');
 });

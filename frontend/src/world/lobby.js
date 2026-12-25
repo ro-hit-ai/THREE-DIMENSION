@@ -33,6 +33,8 @@ function person(p) {
 }
 function keptJson(storage, key) { try { return JSON.parse(storage.getItem(key)); } catch { return null; } }
 
+/** The line on the square: up to two names, then how many more. */
+export const whoIsHere = (names) => (names.length === 1 ? `${names[0]} is here` : names.length === 2 ? `${names[0]} and ${names[1]} are here` : `${names[0]}, ${names[1]} and ${names.length - 2} more are here`);
 /** Whether a press on this button of the menu leaves the square: all but Friends, which stands beside it, and World, which leaves by itself. */
 export const leavesSquare = (id, on) => on && id !== 'nav-dating' && id !== 'nav-world';
 

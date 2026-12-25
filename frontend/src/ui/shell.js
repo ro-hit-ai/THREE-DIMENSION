@@ -81,5 +81,6 @@ for (const b of document.querySelectorAll('.nav-btn')) b.title ||= b.textContent
 const tour = initWelcome({ opener: $('welcome-open'), begin: home.open, friends: FRIENDS });
 // The page opens with the avatar and nothing over it; a small alert leads on.
 initHello({ go: { friends: () => show('dating-panel'), tour: tour.open }, me: () => !!loadMe(window.localStorage), friends: FRIENDS });
+if (FRIENDS) home.open(); // whoever comes with an invitation sees first what one can do here
 // Making an avatar of oneself is what one comes for: always in sight.
 initMaker({ go: { photo: () => show('upload-panel'), self: () => show('spec-panel') }, friends: FRIENDS });
