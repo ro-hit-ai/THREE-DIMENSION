@@ -72,7 +72,7 @@ export function preview(draft, options, today = new Date()) {
 }
 
 const SIGNS = {
-  woman: '👩', man: '👨', nonbinary: '🧑', serious: '🤝', casual: '☕', friends_first: '👋',
+  woman: '👩', man: '👨', nonbinary: '🧑', everyone: '🌍', serious: '🤝', casual: '☕', friends_first: '👋',
   'weekend.out': '🎉', 'weekend.home': '🛋️', 'weekend.outdoors': '🏞️', 'weekend.mix': '🎲', 'social.introvert': '🌙', 'social.ambivert': '🌤️', 'social.extrovert': '☀️',
   'humour.silly': '🤪', 'humour.dry': '😐', 'humour.dark': '🦇', 'humour.wordplay': '🔤', 'humour.all': '😂', 'sleep.morning': '🌅', 'sleep.night': '🌃', 'sleep.either': '🤷',
   'planning.plans': '🗓️', 'planning.surprises': '🎁', 'planning.both': '⚖️', 'travel_style.often': '✈️', 'travel_style.sometimes': '🧳', 'travel_style.rarely': '🏡',

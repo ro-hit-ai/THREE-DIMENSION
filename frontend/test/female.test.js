@@ -121,3 +121,15 @@ test('long hair leaves the eyes, nose and cheeks free', async () => {
   for (const low of [1.05, 1.58]) { setPhotoStyle({ ...hair, low }, { figure: 'female' }); assert.equal(over(buildHair('photo', { figure: 'female' })), 0, `photo hair to ${low}`); }
   setPhotoStyle(null);
 });
+
+test('the body somebody chose is kept, checked when it is read; a photo\'s hair never is', async () => {
+  const { keepBody, keptBody } = await import('../src/dressUp.js'), { DEFAULT_SPEC } = await import('../src/avatar/spec.js');
+  const m = new Map(), storage = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) }, spec = { ...DEFAULT_SPEC, hair_style: 'ponytail', skin_tone: '#aa7755', head_width: 1.1 };
+  assert.equal(keptBody(storage), null);
+  keepBody(storage, { kind: 'female', spec }); const b = keptBody(storage);
+  assert.equal(JSON.parse(m.get('avatar-studio-body')).plain, false); keepBody(storage, { kind: 'male', spec: DEFAULT_SPEC }); assert.equal(JSON.parse(m.get('avatar-studio-body')).plain, true); keepBody(storage, { kind: 'female', spec });
+  assert.equal(b.kind, 'female'); assert.equal(b.spec.hair_style, 'ponytail'); assert.equal(b.spec.skin_tone, '#aa7755'); assert.ok(!('head_width' in b.spec), 'nothing measured');
+  keepBody(storage, { kind: 'head3d', spec }); keepBody(storage, { kind: 'male', spec: { ...spec, hair_style: 'photo' } }); assert.equal(keptBody(storage).kind, 'female', 'left as it was');
+  m.set('avatar-studio-body', '{"kind":"male","spec":{"skin_tone":"red","hair_style":"photo"}}'); const odd = keptBody(storage); assert.equal(odd.kind, 'male'); assert.match(odd.spec.skin_tone, /^#/); assert.equal(odd.spec.hair_style, undefined);
+  m.set('avatar-studio-body', 'null'); assert.equal(keptBody(storage), null);
+});

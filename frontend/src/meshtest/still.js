@@ -1,13 +1,14 @@
-// Makes public/ui/first-avatar.webp, the picture the page starts with (docs/LOADING.md): the standard avatar as the stage shows it, cut out.
+// Makes public/ui/first-avatar.webp and, with ?woman, first-avatar-woman.webp: the picture the page starts with (docs/LOADING.md): the standard avatar as the stage shows it, cut out.
 // Make it again when the standard look, the stage's lamps or its camera change: open /still-test.html (npx vite --config vite.meshtest.config.js) and save the picture.
 import * as THREE from 'three';
 import { createStage } from '../stage.js';
 import { createAvatar } from '../avatar/index.js';
 import { buildMaleRig, loadMaleBody } from '../avatar/maleRig.js';
-import { DEFAULT_SPEC } from '../avatar/spec.js';
+import { buildFemaleRig, loadFemaleBody } from '../avatar/femaleRig.js';
+import { DEFAULT_SPEC, FEMALE_HAIR } from '../avatar/spec.js';
 
 const stage = createStage(document.getElementById('stage')), { renderer, scene, camera } = stage, W = 600, H = 1000;
-const avatar = createAvatar(buildMaleRig(await loadMaleBody(), { renderer, spec: DEFAULT_SPEC }));
+const avatar = createAvatar(location.search === '?woman' ? buildFemaleRig(await loadFemaleBody(), { renderer, spec: { ...DEFAULT_SPEC, hair_color: FEMALE_HAIR } }) : buildMaleRig(await loadMaleBody(), { renderer, spec: DEFAULT_SPEC }));
 scene.add(avatar.object3d); avatar.setReducedMotion(true); avatar.update(1 / 30);
 stage.lights.ground.visible = false; stage.setOutput({ width: W, height: H }); stage.controls.update();
 const pixels = (colour) => {
