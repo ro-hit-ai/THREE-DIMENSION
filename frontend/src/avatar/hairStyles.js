@@ -137,7 +137,7 @@ const STYLES = {
   // ---- long hair, past the shoulders: straight, and with soft waves ----
   long: longStyle({ tip: (t) => 1.3 - 0.05 * (1 - t.front) - 0.035 * t.rand }),
   longwavy: longStyle({ tip: (t) => 1.33 - 0.05 * (1 - t.front) - 0.04 * t.rand, wave: 0.011, waveLength: 0.075, clump: 0.12 }),
-  ponytail: { ...tied([0, 1.728, -0.082]), extra: (rand) => (rand() < 0.1 ? band(rand, [0, 1.725, -0.092]) : tail(rand, [[0, 1.726, -0.076], [0, 1.732, -0.107], [0, 1.698, -0.119], [0, 1.64, -0.117], [0, 1.58, -0.119], [0, 1.51, -0.136]])) },
+  ponytail: { ...tied([0, 1.728, -0.082]), extra: (rand) => (rand() < 0.1 ? band(rand, [0, 1.725, -0.092]) : tail(rand, [[0, 1.726, -0.08], [0, 1.732, -0.107], [0, 1.698, -0.119], [0, 1.64, -0.117], [0, 1.58, -0.119], [0, 1.51, -0.136]])) },
   topknot: { ...tied([0, 1.808, -0.02]), extra: knot },
 };
 const d1 = (t) => t.d[1];
