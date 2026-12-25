@@ -46,5 +46,6 @@ A group hangout has a host, so it never goes quiet (`games/host.js`, `games/host
 
 ## Shared
 `games/lead.js` is what the quiz, truth or dare and the ball share: one page leads, the others follow, and the game ends when the leader goes. With two either may stop it. Only one game goes on at a time.
+`games/teller.js` tells what the person at this page did in a game: joined it, came to its end, stopped it. It is silent unless somebody listens, and tells nothing when a game is over because of someone else (docs/ABIA.md).
 `games/fit.js` puts the camera so that the game stands where no panel is. `remote.ride(fn, { pets })` says where everyone stands meanwhile (`rooms/remote.js`).
 Tests: `frontend/test/games.test.js`.

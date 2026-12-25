@@ -43,7 +43,7 @@ export const leavesSquare = (id, on) => on && id !== 'nav-dating' && id !== 'nav
 export function createLobby({ connect, describe, storage, onChange = () => {}, onGo = () => {}, onGroup = () => {}, onSign = () => {}, onPet = () => {}, random = () => crypto.randomUUID() }) {
   let link = null, sendIn = 0, sent = '';
   const people = new Map();
-  const s = { on: false, ready: false, error: '', me: null, open: storage.getItem(KEEP.open) !== 'false', ask: null, note: '', dating: false, groups: [], refused: '', ride: null }; // ask: { step: near | wait | pick | differ | invite, id, ... }; ride: { room, with }: the car we got out of, while they still drive it
+  const s = { on: false, ready: false, error: '', me: null, open: storage.getItem(KEEP.open) !== 'false', ask: null, starting: false, note: '', dating: false, groups: [], refused: '', ride: null }; // ask: { step: near | wait | pick | differ | invite, id, ... }; ride: { room, with }: the car we got out of, while they still drive it
   let goal = null, toward = null; // the seat we walk to; or the person
   let met = keptJson(storage, KEEP.met); met = (Array.isArray(met) ? met : []).filter((t) => /^[0-9a-f]{32}$/.test(t)).slice(-MET_MOST); // whom we were away with, as the server's tags of them: it says who of those here it is
   const keepMet = () => storage.setItem(KEEP.met, JSON.stringify(met));
@@ -86,13 +86,13 @@ export function createLobby({ connect, describe, storage, onChange = () => {}, o
       case 'lobby-no': s.note = 'That does not work just now. Try again in a minute, or ask someone else.'; break;
       case 'lobby-ride': { const was = s.ride; s.ride = typeof m.room === 'string' ? { room: m.room, with: cleanName(m.with) || 'Guest' } : null; if (was && !s.ride) s.note = `${was.with} has finished the ride.`; break; }
       case 'lobby-over': s.note = !s.ask ? '' : m.why === 'apart' ? 'You walked on.' : 'Not this time. There are others to meet.'; s.ask = null; break;
-      case 'lobby-go': if (WHERE[m.place] && typeof m.room === 'string') { const go = { room: m.room, place: m.place, with: cleanName(m.with) || 'Guest', tag: String(m.tag ?? ''), date: PROFILE.test(m.date) ? m.date : null, ...(m.place === 'drive' && { driver: m.driver === true, profile: PROFILE.test(m.profile) ? m.profile : null }) }; if (/^[0-9a-f]{32}$/.test(go.tag)) { met = [...met.filter((t) => t !== go.tag), go.tag].slice(-MET_MOST); keepMet(); } api.leave(); onGo(go); return; } break;
+      case 'lobby-go': if (WHERE[m.place] && typeof m.room === 'string') { const go = { chosen: s.ask?.step !== 'invite' || s.ask.mine, room: m.room, place: m.place, with: cleanName(m.with) || 'Guest', tag: String(m.tag ?? ''), date: PROFILE.test(m.date) ? m.date : null, ...(m.place === 'drive' && { driver: m.driver === true, profile: PROFILE.test(m.profile) ? m.profile : null }) }; if (/^[0-9a-f]{32}$/.test(go.tag)) { met = [...met.filter((t) => t !== go.tag), go.tag].slice(-MET_MOST); keepMet(); } api.leave(); onGo(go); return; } break;
       case 'lobby-groups':
         s.groups = (Array.isArray(m.groups) ? m.groups : []).slice(0, 50).filter((g) => g && typeof g.room === 'string' && GROUP_PLACES[g.place] && Array.isArray(g.names))
           .map((g) => ({ room: g.room, label: cleanName(g.label), place: g.place, size: num(g.size, 10), names: g.names.slice(0, 10).map((n) => cleanName(n) || 'Guest') }));
         break;
       case 'lobby-refused': s.refused = typeof m.message === 'string' ? m.message.slice(0, 200) : ''; break;
-      case 'lobby-group': if (GROUP_PLACES[m.place] && typeof m.room === 'string' && typeof m.ticket === 'string') { const go = { room: m.room, ticket: m.ticket, place: m.place, label: cleanName(m.label) }; api.leave(); onGroup(go); return; } break;
+      case 'lobby-group': if (GROUP_PLACES[m.place] && typeof m.room === 'string' && typeof m.ticket === 'string') { const go = { started: s.starting, room: m.room, ticket: m.ticket, place: m.place, label: cleanName(m.label) }; api.leave(); onGroup(go); return; } break;
       case 'lobby-blocked': api.blockTag(String(m.tag), m.name, m.id); return;
       case 'error': s.error = typeof m.message === 'string' ? m.message.slice(0, 200) : 'Something went wrong.'; break;
       default: return;
@@ -175,8 +175,8 @@ export function createLobby({ connect, describe, storage, onChange = () => {}, o
     sign(sign) { if (SIGNS[sign] && s.ready) { post('sign', { sign }); onSign('me', sign); } },
     /** A trick of our own pet, or stroking a pet: ours, or that of the person with this id. */
     pet(act, id = 'me') { if (s.ready && (act === LOVE || (id === 'me' && TRICKS[act]))) { post('pet', { act, ...(id !== 'me' && { id }) }); onPet('me', act, id); } },
-    startGroup(interest, place, size) { s.refused = ''; post('start', { interest, place, size }); },
-    joinGroup(room) { s.refused = ''; post('join', { room }); },
+    startGroup(interest, place, size) { s.refused = ''; s.starting = true; post('start', { interest, place, size }); },
+    joinGroup(room) { s.refused = ''; s.starting = false; post('join', { room }); },
     answer(yes) { if (s.ask) post('answer', { yes: !!yes }); },
     pick(place) { if (s.ask?.step === 'pick' && !s.ask.wait) { s.ask = { ...s.ask, mine: place }; post('pick', { place }); } },
     agree(yes) { if (s.ask?.step === 'differ') post('agree', { yes: !!yes }); },

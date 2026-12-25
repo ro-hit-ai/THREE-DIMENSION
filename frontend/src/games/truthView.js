@@ -6,11 +6,12 @@ function el(tag, props = {}, ...kids) { const e = Object.assign(document.createE
 const button = (text, act, className = '') => { const b = el('button', { type: 'button', textContent: text, className }); b.addEventListener('click', act); return b; };
 
 /** @param rooms the live room; name (id) -> how someone is called; cover () see fit.js; onChange (): draw the panel again */
-export function createTruthView({ stage, rooms, getAvatar, name, cover, calm = () => false, onChange }) {
+export function createTruthView({ stage, rooms, getAvatar, name, cover, calm = () => false, onChange, tell = () => {} }) {
   const remote = rooms.debug.remote, view = () => rooms.view, ids = () => (view()?.peers ?? []).map((p) => p.id), muted = (id) => !!view()?.group?.muted.includes(id);
   const body = (id) => (id === view()?.me ? getAvatar() : remote.avatarOf(id));
   const bottle = createBottle({ stage, cover, calm }); let drawn = '';
   const game = createTruthDare({
+    onTell: (...t) => tell('truth', ...t),
     send: (d) => rooms.date(d), me: () => view()?.me ?? '', others: ids, able: (id) => !muted(id), onChange: () => { draw(); onChange(); },
     onStep(s) {
       open();
@@ -36,7 +37,7 @@ export function createTruthView({ stage, rooms, getAvatar, name, cover, calm = (
   return {
     box, game, label: '🍾 Truth or dare',
     get on() { return !!game.state; }, get can() { return !game.state && ids().length > 0 && !muted(view()?.me); },
-    start() { game.start(); }, take(id, data) { game.take(id, data); }, hello() { game.hello(); },
+    start(own) { game.start(own); }, left() { game.lead.left(); }, take(id, data) { game.take(id, data); }, hello() { game.hello(); },
     end() { game.end(); shut(); box.hidden = true; drawn = ''; },
     /** For a selfie: both, and the bottle. */
     aim(cam) { cam.position.set(0, 1.5, 4.4); cam.lookAt(0, 1.0, 0); },
