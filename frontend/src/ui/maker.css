@@ -1,5 +1,5 @@
 /* "Photo to avatar" on the stage (ui/maker.js): a button, or a small card with the ways to begin. Only opacity and place move: nothing the graphics card feels. */
-#maker { position: fixed; z-index: 6; left: calc(var(--rail) + 16px); top: calc(var(--top) + 14px); display: grid; border-radius: 26px; background: rgba(24, 22, 38, 0.94); box-shadow: 0 8px 26px rgba(0, 0, 0, 0.4), 0 0 0 1.5px var(--accent-hover); animation: maker-in 0.6s var(--ease) backwards; }
+#maker { position: fixed; z-index: 6; left: calc(var(--rail) + 16px); top: calc(var(--top) + 14px); display: grid; border-radius: 26px; background: rgb(var(--glass) / 0.94); box-shadow: 0 8px 26px rgba(0, 0, 0, 0.4), 0 0 0 1.5px var(--accent-hover); animation: maker-in 0.6s var(--ease) backwards; }
 #maker.open { width: min(312px, calc(100vw - 24px)); border-radius: 20px; }
 body:is([data-panel], .at-home, .in-world, .presenting, .dating-full) #maker, body:has(#welcome:not([hidden])) #maker { display: none; }
 #maker button { min-height: 44px; border: 0; cursor: pointer; }
@@ -15,7 +15,7 @@ body:is([data-panel], .at-home, .in-world, .presenting, .dating-full) #maker, bo
 .maker-card p { display: grid; align-content: center; min-height: 66px; margin: 0; padding: 0 26px 0 84px; line-height: 1.3; }
 .maker-card p strong { font-size: 16.5px; } .maker-card p span { margin-top: 3px; font-size: 13px; color: var(--muted); }
 .maker-ways { display: flex; gap: 8px; } .maker-ways button { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 7px; padding: 0 12px; border-radius: 13px; font-size: 13.5px; font-weight: 650; white-space: nowrap; }
-.maker-ways button:first-child { background: var(--accent); color: #fff; } .maker-ways button:first-child:hover { background: var(--accent-hover); }
+.maker-ways button:first-child { background: var(--accent); color: var(--on-accent); } .maker-ways button:first-child:hover { background: var(--accent-hover); }
 #maker .maker-shut { position: absolute; right: 0; top: 0; width: 44px; padding: 0; background: none; color: var(--muted); font-size: 13px; } #maker .maker-shut:hover { color: var(--ink); }
 #hello { top: calc(var(--top) + 82px); } /* under the button; one card at a time */
 body:has(#maker.open) #hello { display: none; }

@@ -10,6 +10,7 @@ it. (On a phone the round corners of the sheet lie on the edge of the picture, a
 | Phone, and a tablet held upright (to 560 px, or to 1100 px held upright) | tabs along the bottom | a sheet over the tabs |
 | Low screen, a phone on its side (to 520 px high) | bar of pictures only | beside the menu |
 
+- `frontend/src/ui/theme.css`: the finish of buttons and the home screen, loaded last. Colours: `--accent` only for the one thing to press next, `--chosen` for what is selected.
 - `frontend/src/style.css`: the colours and sizes (`:root`) and the layouts. The other style files say what is inside a panel.
 - `ui/panels.js`: one panel open at a time, whoever opens it. `ui/shell.js`: the menu, the drawer's title, help and close buttons, Escape, and
   the tabs of **Talk** (Speak, AI chat, Conversation, Live room). Closing only hides a panel: a live room or a conversation goes on.

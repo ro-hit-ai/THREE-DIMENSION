@@ -3,16 +3,16 @@
 body.at-home :is(#view-tools, #living, #stage-record, #fps, #health[data-state='ok']) { display: none; }
 body.at-home #stage { right: -34vw; } /* the picture goes on past the edge, so the avatar stands beside the words */
 #home { position: fixed; z-index: 6; left: var(--rail); top: var(--top); bottom: 0; width: min(620px, 56vw); display: flex; flex-direction: column; justify-content: center; gap: 12px; padding: 24px 12px 24px clamp(20px, 4vw, 56px); pointer-events: none; overflow-y: auto; }
-#home::before { content: ''; position: fixed; z-index: -1; left: var(--rail); top: var(--top); bottom: 0; width: 62vw; background: linear-gradient(90deg, rgba(12, 10, 24, 0.86), rgba(12, 10, 24, 0.6) 55%, transparent); }
+#home::before { content: ''; position: fixed; z-index: -1; left: var(--rail); top: var(--top); bottom: 0; width: 62vw; background: linear-gradient(90deg, rgb(var(--glass) / 0.86), rgb(var(--glass) / 0.6) 55%, transparent); }
 #home > * { pointer-events: auto; animation: panel-in 0.5s var(--ease) backwards; }
 #home h2 { margin: 0; max-width: 13em; font-size: clamp(28px, 3.4vw, 46px); line-height: 1.08; font-weight: 800; letter-spacing: -0.03em; text-wrap: balance; outline: none; }
-#home > p { margin: 0 0 10px; font-size: 17px; color: #d5d3e6; animation-delay: 0.06s; }
+#home > p { margin: 0 0 10px; font-size: 17px; color: var(--muted); animation-delay: 0.06s; }
 #home-go { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; animation-delay: 0.12s; }
-#home-go button { display: grid; justify-items: start; align-content: start; min-width: 0; min-height: 0; padding: 0 0 13px; overflow: hidden; text-align: left; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 18px; background: rgba(24, 22, 38, 0.92); transition: transform 0.2s var(--ease), border-color 0.2s; }
-#home-go button:hover { transform: translateY(-3px); border-color: var(--accent-ink); background: rgba(38, 33, 62, 0.95); }
+#home-go button { display: grid; justify-items: start; align-content: start; min-width: 0; min-height: 0; padding: 0 0 13px; overflow: hidden; text-align: left; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 18px; background: rgb(var(--glass) / 0.92); transition: transform 0.2s var(--ease), border-color 0.2s; }
+#home-go button:hover { transform: translateY(-3px); border-color: var(--accent-ink); background: var(--soft); }
 #home-go img { display: block; width: 100%; height: auto; aspect-ratio: 2.3; object-fit: cover; margin-bottom: 11px; }
 #home-go strong { padding: 0 14px; font-size: 16px; font-weight: 700; } #home-go span { padding: 1px 14px 0; font-size: 13px; font-weight: 450; color: var(--muted); }
-#home-go [data-go='avatar'] { background: var(--accent); border-color: transparent; } #home-go [data-go='avatar']:hover { background: var(--accent-hover); } #home-go [data-go='avatar'] span { color: #ece8ff; }
+
 @media (max-height: 640px) and (min-width: 561px) { #home { justify-content: flex-start; padding-block: 14px; gap: 6px; } #home-go img { aspect-ratio: 3.6; margin-bottom: 7px; } #home-go button { padding-bottom: 9px; } #home > p { margin-bottom: 4px; font-size: 14px; } #home h2 { font-size: 25px; } }
 @media (max-width: 560px), (max-width: 1100px) and (orientation: portrait) {
   body.at-home { --stage-bottom: calc(var(--nav-h) + 330px); } body.at-home #stage { right: 0; }

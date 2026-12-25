@@ -30,7 +30,7 @@ button.dating-delete { color: var(--bad); }
 /* people, matches, my profile */
 #dating-tabs { display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: var(--soft); }
 #dating-tabs button { flex: 1; min-width: 0; padding: 8px 6px; border-radius: 11px; background: none; font-weight: 600; white-space: nowrap; }
-#dating-tabs button[aria-pressed='true'] { background: var(--accent); color: #fff; }
+#dating-tabs button[aria-pressed='true'] { background: var(--chosen); color: var(--on-chosen); }
 [data-news]:not([data-news=''])::after { content: attr(data-news); display: inline-block; min-width: 18px; margin-left: 6px; padding: 0 5px; border-radius: 9px; background: var(--warn); color: #1a1206; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
 #nav-dating { position: relative; }
 #nav-dating[data-news]:not([data-news=''])::after { position: absolute; top: 4px; right: 8px; margin: 0; }
@@ -97,7 +97,7 @@ button.dating-delete { color: var(--bad); }
 .dating-places button { flex: none; border-radius: 999px; font-weight: 550; }
 .dating-games { display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: var(--soft); }
 .dating-games button { flex: 1; min-width: 0; padding: 7px 4px; border-radius: 11px; background: none; font-weight: 600; }
-:is(.dating-places, .dating-games) button[aria-pressed='true'] { background: var(--accent); color: #fff; }
+:is(.dating-places, .dating-games) button[aria-pressed='true'] { background: var(--chosen); color: var(--on-chosen); }
 .dating-table { padding: 18px 16px; border-radius: 18px; background: var(--bg); text-align: center; }
 #dating-panel .dating-card-text { font-size: 19px; font-weight: 650; line-height: 1.35; text-wrap: balance; }
 .dating-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }

@@ -46,8 +46,8 @@ COOKIE, BROWSERS, OPEN_DAYS, KEEP_DAYS = "friend", 3, 7, 60  # an invite opens i
 TRUST = 30.0  # seconds a cookie is not looked up again: so long someone shut out can still go on
 
 GATE = """<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
-<title>You are invited</title><style>body{font:17px/1.5 system-ui,sans-serif;background:radial-gradient(circle at 50% 0,#352a63,#12141c 65%) #12141c;color:#eceef6;display:grid;place-items:center;min-height:100vh;margin:0;padding:20px;box-sizing:border-box}
-main{max-width:400px;padding:28px;border-radius:22px;background:#1a1d27;border:1px solid #2d3140;text-align:center}h1{font-size:24px;line-height:1.25;margin:10px 0}p{margin:0;color:#b4b9cb}
+<title>You are invited</title><style>body{font:17px/1.5 system-ui,sans-serif;background:radial-gradient(circle at 50% 0,#3a3024,#0f0e0d 65%) #0f0e0d;color:#f5f1ea;display:grid;place-items:center;min-height:100vh;margin:0;padding:20px;box-sizing:border-box}
+main{max-width:400px;padding:28px;border-radius:22px;background:#171513;border:1px solid #2e2a26;text-align:center}h1{font-size:24px;line-height:1.25;margin:10px 0}p{margin:0;color:#b0a89c}
 b{display:block;font-size:44px;line-height:1.1}.w b{animation:w 1.2s ease-in-out infinite alternate}@keyframes w{to{transform:translateY(-8px)}}@media(prefers-reduced-motion:reduce){.w b{animation:none}}</style>
 <main id="m"><b aria-hidden="true">\U0001F44B</b><h1 id="h">A place for invited friends</h1><p id="t" role="status">Here friends meet as 3D avatars. To come in, open the whole link you were sent, in Chrome or Safari. No link? Ask the friend who told you about it.</p></main>
 <script>

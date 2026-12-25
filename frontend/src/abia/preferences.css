@@ -3,7 +3,7 @@
 .abia p, .abia ul { margin: 0; } .abia ul { padding: 0; list-style: none; }
 .abia-status:not(:empty) { margin-bottom: 14px; padding: 10px 12px; border-radius: 12px; background: var(--accent-soft); } .abia-status:focus { outline: none; }
 .abia-modes { display: flex; gap: 2px; padding: 3px; border-radius: 13px; background: var(--soft); } .abia-modes button { flex: 1; background: none; }
-.abia .abia-modes button[aria-pressed='true'] { background: var(--accent); }
+.abia .abia-modes button[aria-pressed='true'] { background: var(--chosen); }
 .abia details > :not(summary) { margin-top: 10px; }
 .abia-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 10px; padding: 10px 0; border-top: 1px solid var(--line); }
 .abia-list label { font-weight: 600; } .abia-list select { width: 128px; }

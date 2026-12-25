@@ -1,9 +1,9 @@
 /* The living stage: the name beside the pointer, the quick choices around the avatar, the film camera's button (living/, docs/LIVING_STAGE.md) */
 #living { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-#living-name { position: absolute; left: 0; top: 0; padding: 6px 12px; border-radius: 99px; background: rgba(20, 22, 29, 0.9); border: 1px solid rgba(255, 255, 255, 0.14); color: var(--ink); font-size: 13px; font-weight: 600; white-space: nowrap; opacity: 0; transition: opacity 0.16s; }
+#living-name { position: absolute; left: 0; top: 0; padding: 6px 12px; border-radius: 99px; background: rgb(var(--glass) / 0.9); border: 1px solid rgba(255, 255, 255, 0.14); color: var(--ink); font-size: 13px; font-weight: 600; white-space: nowrap; opacity: 0; transition: opacity 0.16s; }
 #living-name.on { opacity: 1; }
 #living-name i { font-style: normal; font-weight: 400; color: var(--muted); }
-#living-hint { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); margin: 0; padding: 9px 16px; border-radius: 99px; background: rgba(20, 22, 29, 0.88); border: 1px solid rgba(255, 255, 255, 0.12); color: var(--ink); text-align: center; animation: living-in 0.5s var(--ease); }
+#living-hint { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); margin: 0; padding: 9px 16px; border-radius: 99px; background: rgb(var(--glass) / 0.88); border: 1px solid rgba(255, 255, 255, 0.12); color: var(--ink); text-align: center; animation: living-in 0.5s var(--ease); }
 body:has(#welcome:not([hidden])) #living-hint { display: none; }
 @keyframes living-in { from { opacity: 0; translate: 0 14px; } }
 
@@ -11,7 +11,7 @@ body:has(#welcome:not([hidden])) #living-hint { display: none; }
 #living-fan button { pointer-events: auto; }
 .fan-wheel > button { position: absolute; left: 0; top: 0; min-height: 0; margin: 0; cursor: pointer; will-change: transform, opacity; touch-action: none; }
 .fan-tile { display: flex; align-items: center; gap: 10px; width: 66px; height: 66px; padding: 0; border: 0; background: none; color: var(--ink); overflow: visible; }
-.fan-face { flex: none; display: grid; place-items: center; width: 66px; height: 66px; border-radius: 20px; overflow: hidden; font-size: 28px; background: linear-gradient(160deg, #343947, #1d2029); border: 1px solid rgba(255, 255, 255, 0.16); box-shadow: 0 8px 20px rgba(0, 0, 0, 0.32); transition: border-color 0.16s, scale 0.22s var(--ease); }
+.fan-face { flex: none; display: grid; place-items: center; width: 66px; height: 66px; border-radius: 20px; overflow: hidden; font-size: 28px; background: linear-gradient(160deg, var(--softer), var(--surface)); border: 1px solid rgba(255, 255, 255, 0.16); box-shadow: 0 8px 20px rgba(0, 0, 0, 0.32); transition: border-color 0.16s, scale 0.22s var(--ease); }
 .fan-face img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .fan-word { flex: none; width: max-content; max-width: var(--word, 140px); font-size: 13px; line-height: 1.15; font-weight: 600; text-align: left; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.75); opacity: 0.78; transition: opacity 0.16s; }
 .fan-tile:hover, .fan-colour:hover { background: none; }
@@ -24,13 +24,13 @@ body:has(#welcome:not([hidden])) #living-hint { display: none; }
 #living-fan .fan-colour[aria-pressed='true'] { border-color: #fff; box-shadow: 0 0 0 3px var(--accent-hover); }
 #living-fan button:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 3px; border-radius: 20px; }
 #living-fan .fan-colour:focus-visible { border-radius: 50%; }
-.fan-bar { position: absolute; left: 0; bottom: 20px; display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 18px; border-radius: 99px; background: rgba(20, 22, 29, 0.92); border: 1px solid rgba(255, 255, 255, 0.14); pointer-events: auto; animation: living-in 0.35s var(--ease); }
+.fan-bar { position: absolute; left: 0; bottom: 20px; display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 18px; border-radius: 99px; background: rgb(var(--glass) / 0.92); border: 1px solid rgba(255, 255, 255, 0.14); pointer-events: auto; animation: living-in 0.35s var(--ease); }
 .fan-bar button { min-height: 36px; padding: 0 15px; border-radius: 99px; }
 .fan-bar .fan-close { width: 36px; padding: 0; font-size: 18px; }
 
 /* a narrow stage: two rows that scroll sideways */
 #living-fan.rows { display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; padding-bottom: 10px; }
-#living-fan.rows::before { content: ''; position: absolute; inset: auto 0 0; height: 270px; background: linear-gradient(transparent, rgba(14, 16, 22, 0.82) 45%); } /* so the names can be read over any clothes */
+#living-fan.rows::before { content: ''; position: absolute; inset: auto 0 0; height: 270px; background: linear-gradient(transparent, rgb(var(--glass) / 0.82) 45%); } /* so the names can be read over any clothes */
 #living-fan.rows > * { position: relative; }
 #living-fan.rows .fan-wheel { display: flex; gap: 10px; padding: 4px 16px; overflow-x: auto; scrollbar-width: none; pointer-events: auto; }
 #living-fan.rows .fan-wheel > button { position: static; flex: none; touch-action: pan-x; will-change: auto; }
@@ -49,14 +49,14 @@ body:has(#living-fan.rows.low:not([hidden])) #view-tools { visibility: hidden; }
 #film-camera { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linejoin='round'%3E%3Crect x='3' y='7' width='12' height='11' rx='2'/%3E%3Cpath d='m15 11 6-3v9l-6-3'/%3E%3C/svg%3E"); }
 
 /* the photo reveal: what is happening, and a way out */
-#living-reveal { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100% - 24px); padding: 6px 6px 6px 18px; border-radius: 99px; background: rgba(20, 22, 29, 0.92); border: 1px solid rgba(255, 255, 255, 0.14); font-weight: 600; pointer-events: auto; animation: living-in 0.35s var(--ease); }
+#living-reveal { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100% - 24px); padding: 6px 6px 6px 18px; border-radius: 99px; background: rgb(var(--glass) / 0.92); border: 1px solid rgba(255, 255, 255, 0.14); font-weight: 600; pointer-events: auto; animation: living-in 0.35s var(--ease); }
 #living-reveal button { min-height: 34px; padding: 0 14px; border-radius: 99px; }
 #living:has(#living-reveal:not([hidden])) #living-hint { display: none; }
 
 /* tell it what to change: one line, what was done above it (ask.js) */
 #living-ask { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); width: min(520px, calc(100% - 24px)); margin: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
 #living-ask > * { pointer-events: auto; }
-.ask-line { width: 100%; display: flex; align-items: center; gap: 2px; padding: 5px; border-radius: 99px; background: rgba(20, 22, 29, 0.92); border: 1px solid rgba(255, 255, 255, 0.16); transition: border-color 0.16s; }
+.ask-line { width: 100%; display: flex; align-items: center; gap: 2px; padding: 5px; border-radius: 99px; background: rgb(var(--glass) / 0.92); border: 1px solid rgba(255, 255, 255, 0.16); transition: border-color 0.16s; }
 .ask-line:focus-within { border-color: var(--accent-hover); }
 .ask-line input { flex: 1; min-width: 0; height: 40px; padding: 0 10px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 15px; outline: none; }
 .ask-line input::placeholder { color: var(--muted); opacity: 1; }
@@ -66,12 +66,12 @@ body:has(#living-fan.rows.low:not([hidden])) #view-tools { visibility: hidden; }
 .ask-line button:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: -2px; }
 .ask-line svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .ask-line .ask-mic[aria-pressed='true'] { background: var(--rec); color: #fff; }
-.ask-out { display: flex; align-items: center; gap: 10px; max-width: 100%; padding: 8px 16px; border-radius: 18px; background: rgba(20, 22, 29, 0.92); border: 1px solid rgba(255, 255, 255, 0.14); font-weight: 600; text-align: center; animation: living-in 0.3s var(--ease); }
+.ask-out { display: flex; align-items: center; gap: 10px; max-width: 100%; padding: 8px 16px; border-radius: 18px; background: rgb(var(--glass) / 0.92); border: 1px solid rgba(255, 255, 255, 0.14); font-weight: 600; text-align: center; animation: living-in 0.3s var(--ease); }
 .ask-out p { margin: 0; }
 .ask-out[data-kind='no'], .ask-out[data-kind='some'], .ask-out[data-kind='note'], .ask-out[data-kind='wait'] { font-weight: 500; }
 .ask-out button { flex: none; min-height: 32px; padding: 0 12px; border-radius: 99px; }
 .ask-try { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; animation: living-in 0.3s var(--ease); }
-.ask-try button { min-height: 34px; padding: 0 13px; border-radius: 99px; font-size: 13px; background: rgba(20, 22, 29, 0.92); border: 1px solid rgba(255, 255, 255, 0.16); }
+.ask-try button { min-height: 34px; padding: 0 13px; border-radius: 99px; font-size: 13px; background: rgb(var(--glass) / 0.92); border: 1px solid rgba(255, 255, 255, 0.16); }
 .ask-try button:hover { border-color: var(--accent-ink); }
 #living:has(#living-ask:not([hidden])) #living-hint { bottom: 84px; }
 @media (max-width: 560px), (max-width: 1100px) and (orientation: portrait) { /* over the head, beside the view tools: below it would lie on the avatar */
