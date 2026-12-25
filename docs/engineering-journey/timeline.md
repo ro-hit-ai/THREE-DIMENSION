@@ -1,0 +1,52 @@
+# Timeline
+
+Source: the Git history of `main` up to `9cc4344`, 610 commits, 221 of them merges. Dates are the ones in the commits. Two time zones are mixed
+(the laptop at +05:30, cloud sessions at UTC), so the order within a day can be off by some hours.
+
+## The days in numbers
+
+| Day (December 2026) | Commits | What the day was about |
+| --- | ---: | --- |
+| 16 | 18 | From nothing to a talking avatar with a photo face, then a realistic body |
+| 17 | 37 | Making the photo face believable: edges, mouth, eyes, light |
+| 18 | 3 | Beard, hard light, a receding hair style |
+| 19 | 11 | Realism: studio light, hair measured from the photo, glasses, recording to video |
+| 20 | 0 | No commits |
+| 21 | 45 | Eyes and lips, talking photo, 3D head from a video, 3D face model; the first pull requests |
+| 22 | 11 | Hair volume and natural edges |
+| 23 | 111 | A woman's body, moods, conversation, mirror mode, AI chat, live rooms |
+| 24 | 211 | Dating becomes Friends; places, the World, phones and tablets |
+| 25 | 139 | Pets, rides, games, live face, ABIA, faster loading, the grown-up style |
+| 26 | 24 | Natural stance, hands, hairline, legs |
+
+## Turning points
+
+| Commit | Date | What changed |
+| --- | --- | --- |
+| `9886a2d` | 16 Dec, 11:42 | The first commit: stage, stand-in avatar, four gestures, a backend that says it is alive. [Chapter 1](features/01-stage-and-avatar.md) |
+| `f853afa` | 16 Dec, 11:58 | Photo upload with face checks; the first database |
+| `2bff8f3` | 16 Dec, 12:45 | The second body: a styled character built from what the photo measures |
+| `827131a` | 16 Dec, 13:38 | It speaks, with lip sync |
+| `02d086d` | 16 Dec, 15:58 | Rented and local GPUs are ruled out; the search for a ready-made body begins |
+| `a1429d0` | 16 Dec, 16:30 | The third body: a realistic man |
+| `ea634d2` | 17 Dec | MediaPipe arrives, as an optional part of the backend |
+| `b43e707` | 19 Dec | Recording to video, made in the browser |
+| `0a51f5e` | 21 Dec | The head is shaped by a 3D face model fitted to the photo |
+| `f895024` | 23 Dec | A woman's body |
+| `bd23794` | 23 Dec | Mirror mode: MediaPipe now runs in the browser, on the webcam |
+| `0b88524` | 23 Dec | AI chat with Ollama |
+| `148290b` | 23 Dec | Live rooms: two avatars meet over the network |
+| `68837da` | 24 Dec | Dating profiles: from a tool for one person to a place for several |
+| `6fe81a9` | 24 Dec | One avatar, two ways of drawing it: Realistic and Stylized |
+| `17c9986` | 24 Dec | The World: a square to walk in and meet others |
+| `3edddc8` | 24 Dec | Dating becomes Friends |
+| `9a081c5` | 24 Dec | Invited friends can join from their own computers |
+| `cee9697` | 25 Dec | The first games in the World |
+| `65269b8` | 25 Dec | The World can talk to ABIA |
+| `e7c504b` | 25 Dec | The grown-up style on every screen |
+
+## What the shape of it says
+
+*Inferred.* The work has three phases. First one avatar that looks right (16 to 22 December). Then an avatar that does things with others
+(23 and 24 December). Then the places, games and polish around it (24 to 26 December). The commit counts jump on the 23rd, when several pieces of
+work begin to run on branches of their own. More commits do not mean more progress: from the 23rd on, many of them are merges.

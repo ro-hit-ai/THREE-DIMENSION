@@ -1,0 +1,54 @@
+# The engineering journey of THREE-DIMENSION
+
+A textbook made from the project's own history: how requests became architecture, how architecture became code, and what went wrong on the way.
+It lives on the branch `learning/three-dimension-engineering-journey` and changes nothing in the app.
+
+## How to read it
+
+1. Start with the [timeline](timeline.md) to see the whole journey on two pages.
+2. Read the feature chapters in order. Each one answers the same 14 questions.
+3. Keep the [glossary](glossary.md) open beside you.
+4. Use the [decision journal](decisions.md) and the [debugging journal](debugging.md) to follow one kind of thinking across all features.
+
+## How far you can trust a sentence
+
+Every answer in a chapter carries one of these marks:
+
+| Mark | Meaning |
+| --- | --- |
+| **Recorded** | A commit, a document, a pull request or a session record says so. The source is named. |
+| **Measured** | The old version was run again while this book was written, and this is what it did. |
+| **Inferred** | An explanation that fits the code. Nobody wrote it down at the time. |
+| **No record** | We looked and found nothing. The gap stays a gap. |
+
+Codes such as `9886a2d` are commits. `git show 9886a2d` shows one; `git show 9886a2d:frontend/src/stage.js` shows a file as it was then.
+
+## Chapters
+
+| No. | Chapter | State |
+| --- | --- | --- |
+| 1 | [The stage and the stand-in avatar](features/01-stage-and-avatar.md) | written |
+| 2 | Photo to avatar: face checks, measurements, the photo on the head | planned |
+| 3 | Voice and lip sync | planned |
+| 4 | Bodies, hair and clothes | planned |
+| 5 | Facial tracking (MediaPipe) and mirror mode | planned |
+| 6 | Live rooms and multiplayer | planned |
+| 7 | The World | planned |
+| 8 | Friends and social systems | planned |
+| 9 | Local AI and Ollama | planned |
+| 10 | Games and interactions | planned |
+| 11 | ABIA: the design journey | planned |
+| 12 | Testing and debugging as a system | planned |
+| 13 | How the AI agents worked together | planned |
+
+Architecture evolution, and frontend and backend engineering, grow inside these chapters and get overview pages once enough chapters exist.
+
+## Keeping it growing
+
+For a new feature, copy [the template](features/TEMPLATE.md), fill it in while the work is fresh, and add its decisions, bugs and new words to the
+three journals. What is not written down on the day is mostly lost: chapter 1 shows how much.
+
+## What is left out on purpose
+
+This repository is public. Requests are summarised, not quoted from chats. Names, addresses, invitation links and anything about friends stay out.
+The assistants' private reasoning is not part of the evidence either: only what they did, wrote and measured.
