@@ -42,3 +42,15 @@ One entry per decision that later work depended on. "Reason" says whether it was
 - **Reason:** recorded as the owner's rule: photos are private.
 - **What followed:** a fake detector and drawn faces. Real photos are tried only by the owner, by hand.
 - **Price:** wrong limits stayed hidden until ten real photos were tried (`ab76cf5`).
+
+### D-008: The sound's own clock drives the mouth
+- **When:** 16 December, `827131a` (`frontend/src/speech/sync.js`).
+- **Reason:** recorded in the file: nothing is counted by us, "so the mouth cannot drift away from the sound".
+- **What followed:** late starts, stalls and jumps need no special code. Later features reuse it.
+- **Price:** the clock tells when sound is handed to the sound card, not when it is heard; that needed a correction (B-007).
+
+### D-009: Record frame by frame, not live
+- **When:** 19 December, `b43e707`.
+- **Reason:** recorded: the browser's live recorder froze for 2 to 5 seconds.
+- **What followed:** each picture is drawn, then encoded with WebCodecs, however long that takes. The video is smooth on a slow laptop.
+- **Price:** much more code of our own, and browser differences to handle, such as a missing AAC encoder (`7f48a38`).

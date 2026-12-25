@@ -6,7 +6,9 @@ Words are added with the chapter that first needs them. The number is that chapt
 | --- | --- | ---: |
 | **API schema number** | A number the page compares with the backend's, so an old backend is noticed instead of causing odd errors. | 2 |
 | **Backend** | The Python program that answers the page's requests and keeps data. Started as one address, `/api/health`. | 1 |
+| **Codec, WebCodecs** | A way to pack pictures or sound; WebCodecs is the browser's direct access to it. | 3 |
 | **Easing** | Bending a steady 0-to-1 ramp so a movement starts and ends slowly. | 1 |
+| **Envelope** | How strong a sound is over time, as a list of numbers. | 3 |
 | **EXIF** | Hidden data inside a photo: camera, time, often the place. Removed on upload. | 2 |
 | **Frame, `dt`** | One drawn picture, and the seconds since the one before. At 60 pictures a second `dt` is about 0.017. | 1 |
 | **Frontend** | What runs in the browser: the page, the 3D stage and the avatar. | 1 |
@@ -30,8 +32,12 @@ Words are added with the chapter that first needs them. The number is that chapt
 | **Rest pose** | The position of the joints before any gesture is added. | 1 |
 | **Retargeting** | Making one skeleton follow the movements made for another. | 1 |
 | **Rig** | The skeleton of joints with the shapes that hang on it. | 1 |
+| **Sample rate** | How many numbers describe one second of sound, for example 22,050. | 3 |
+| **SAPI** | The speech voices built into Windows. | 3 |
 | **Scene** | The tree of everything Three.js draws: body, lights, ground. | 1 |
 | **Shadow map** | A picture of the scene taken from the light, used to tell what lies in shadow. | 1 |
 | **Spec** | The short list of measurements that describes an avatar: colours, proportions, hair. | 2 |
 | **Texture** | A picture laid over a shape. | 2 |
+| **TTS** | "Text to speech": a voice made by the computer. | 3 |
+| **Viseme** | The mouth shape that belongs to a speech sound. P, b and m share one: lips closed. | 3 |
 | **WebGL** | The browser's way to the graphics card. Three.js speaks it for us. | 1 |

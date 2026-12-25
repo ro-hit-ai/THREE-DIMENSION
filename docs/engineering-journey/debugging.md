@@ -75,3 +75,31 @@ Each entry goes from symptom to cause to fix. If a step has no record, the entry
 - **Cause:** the search for the dark, round iris found the shadow under the brow, which is dark too, and moved the eye by 0.18 of an eye distance.
 - **Fix:** start from the irises MediaPipe reports and move at most 0.07, unless a clear edge confirms more.
 - **Lesson:** give a search a good starting point and a short leash.
+
+<a id="b-007"></a>
+### B-007: The mouth runs ahead of the voice
+
+- **Status:** fixed in two steps, `5f4585d` and `f678ead`.
+- **Symptom:** lips slightly before the sound.
+- **Cause:** `currentTime` says what has been handed to the sound card. The card and the speakers need a moment more.
+- **First fix:** a delay of 120 ms, with a slider. Now the lips came too late: over-corrected.
+- **Second fix:** the owner moved the slider until it looked right and stopped at 20 ms. That became the default.
+- **Lesson:** ship the knob together with the guess, and let the eyes that will use it turn it.
+
+<a id="b-008"></a>
+### B-008: Windows' mouth times do not match the sound
+
+- **Status:** fixed in `e47294e`, 21 December.
+- **Symptom:** the shapes were right and their times were stretched.
+- **Cause:** Windows gives the times as if the sound had 16,000 samples a second, also when the voice uses another rate.
+- **Fix:** convert from 16,000 to the real rate. A second of sound at 22,050 would otherwise be reported as 1.38 s.
+- **Lesson:** a number without its unit is a bug waiting for you.
+
+<a id="b-009"></a>
+### B-009: Recorded videos stand still for seconds
+
+- **Status:** solved by choosing another way, `b43e707`, 19 December.
+- **Symptom:** videos from the browser's `MediaRecorder` froze for 2 to 5 seconds.
+- **Cause:** it records live, and drawing and encoding at once were too much for the laptop. (The cause is recorded only in outline.)
+- **Fix:** do not record live. Draw a picture, encode it, draw the next (D-009).
+- **Lesson:** when the result does not have to be ready in real time, do not make it in real time.
