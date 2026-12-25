@@ -67,6 +67,20 @@ def test_options_lists_questions_and_limits(client):
     assert not {q["id"] for q in o["questions"]} & {q["id"] for q in o["sensitive"]}
 
 
+def test_the_personal_questions_may_be_left_out_and_taken_back(client):
+    o = client.get("/api/dating/options").json()
+    assert {q["id"] for q in o["questions"] if q["personal"]} == {"children", "marriage", "living_family"} == set(opt.PERSONAL)
+    every = answers(len(opt.QUESTIONS))
+    without = [a for a in every if a["question_id"] not in opt.PERSONAL]
+    assert client.post("/api/dating/profiles", json=body(answers=without[:opt.MIN_ANSWERS])).status_code == 201
+    r = client.post("/api/dating/profiles", json=body(answers=every)).json()
+    url, key = f"/api/dating/profiles/{r['profile']['id']}", {"X-Profile-Key": r["key"]}
+    assert client.put(url, json=body(answers=without), headers=key).status_code == 200
+    kept = client.get(url, headers=key).json()
+    kept = kept.get("profile", kept)["answers"]
+    assert [a["question_id"] for a in kept] and not {a["question_id"] for a in kept} & set(opt.PERSONAL) and len(kept) == len(without)
+
+
 def test_nothing_rates_or_describes_looks():
     words = ("look", "attractive", "beauty", "pretty", "handsome", "height", "weight", "body", "skin", "caste")
     text = repr(opt.options()).lower()
