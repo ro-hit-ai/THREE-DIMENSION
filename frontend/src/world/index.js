@@ -393,7 +393,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
   });
   tools.append(duo.opener);
   const rig = el('div', { className: 'world-rig' }, duo.box, play, selfieAsk, stickers, duo.menu, tools, trouble);
-  root.append(picture, groupRoom.easel);
+  root.append(picture, groupRoom.easel, groupRoom.hostCard);
   const petPlay = createPetPlay(() => pets); let lifted = 0; // on a walk; a hangout from Friends has its own (dating/dateView.js)
   /** With pets one sees the ground, so the two stand above the panel. */
   function lift() { const on = away && !away.group && !away.date && !duo.on && rooms.debug.remote.withPets, b = on ? Math.round((trip.offsetHeight + 24) / 10) * 10 : 0; if (b !== lifted) { lifted = b; rooms.debug.remote.cover(0, b); } }
