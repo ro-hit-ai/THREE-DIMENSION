@@ -341,9 +341,30 @@ export const CURVE_GLSL = /* glsl */`
     float y = mix(mix(k.x, k.y, smoothstep(0.0, 1.0, a)), mix(k.z, k.w, clamp(a - 2.0, 0.0, 1.4)), smoothstep(1.0, 2.0, a));
     return mix(line, y, smoothstep(${CURVE.from}, ${CURVE.to}, p.z));
   }`;
+/**
+ * The shape of a cut's own front line, which would otherwise run straight across (the skull falls away to the sides by as much as the corners are raised):
+ * lower in the middle, small corners set back above the temples, and not the same on both sides. Broad and low, or it looks like a zigzag. Metres.
+ * Only cuts with corners have it (their fuzz has a `recede`); the line of a photo was measured, and hers is round. BROW_GLSL is the same for the shader.
+ */
+const BROW = { corner: 0.014, dip: 0.003, uneven: [[0.0016, 7, 0.9], [0.001, 17, 2]] };
+/** How much of it a style has, 0 to 1: a cut whose corners are cut back deep already (combed back, cropped) gets only a little more, or it looks like hair loss. */
+export function browOf(style) {
+  const own = style === 'photo' ? 0 : STYLES[style]?.fuzz?.recede ?? 0;
+  return Math.min(1, own / 0.013) * (1 - 0.75 * smooth(0.014, 0.018, own));
+}
+export function browRise(style, d) {
+  const x = Math.abs(d[0]), k = browOf(style); if (!k) return 0;
+  return k * smooth(0.1, 0.5, d[2]) * (BROW.corner * smooth(0.2, 0.55, x) * (1 - smooth(0.68, 0.9, x)) - BROW.dip * (1 - smooth(0, 0.25, x)) + BROW.uneven.reduce((sum, [high, often, from]) => sum + high * Math.sin(often * d[0] + from), 0));
+}
+export const BROW_GLSL = /* glsl */`
+  uniform float fuzzBrow;
+  float browRise(vec3 d) {
+    float x = abs(d.x);
+    return fuzzBrow * smoothstep(0.1, 0.5, d.z) * (${BROW.corner.toFixed(5)} * smoothstep(0.2, 0.55, x) * (1.0 - smoothstep(0.68, 0.9, x)) - ${BROW.dip.toFixed(5)} * (1.0 - smoothstep(0.0, 0.25, x))${BROW.uneven.map(([high, often, from]) => ` + ${high.toFixed(5)} * sin(${often.toFixed(2)} * d.x + ${from.toFixed(2)})`).join('')});
+  }`;
 /** The hairline of a style for a direction, with everything that raises it: the same as the shader's. */
 export function lineOf(style, d) {
-  const own = hairlineY(d) + hairHigher(style) + hairRise(style, d), curve = curveOf(style)?.[d[0] < 0 ? 0 : 1];
+  const own = hairlineY(d) + hairHigher(style) + hairRise(style, d) + browRise(style, d), curve = curveOf(style)?.[d[0] < 0 ? 0 : 1];
   if (!curve) return own;
   const { c, r } = skullOf(style), x = Math.abs(c[0] + d[0] * r[0]), z = c[2] + d[2] * r[2], a = x / (EYE / 4);
   const mix = (p, q, t) => p + (q - p) * t;
@@ -602,7 +623,7 @@ export function buildScalp(grow = 1.012, higher = 0, style = '') {
   const d = (a, e) => { const y = Math.sin(e), rad = Math.cos(e); return [Math.sin(a) * rad, y, Math.cos(a) * rad]; };
   for (let j = 0; j <= E; j++) for (let i = 0; i <= A; i++) {
     const v = d((i / A) * Math.PI * 2, e0 + (j / E) * (Math.PI / 2 - e0)), top = c[1] + v[1] * r[1];
-    const hl = hairlineY(v) + 0.004 + higher + hairRise(style, v), lowered = Math.max(top, hl) === top ? 1 : 0; // vertices below the hairline are lifted to it, so the cap ends at the hairline
+    const hl = hairlineY(v) + 0.004 + higher + hairRise(style, v) + browRise(style, v), lowered = Math.max(top, hl) === top ? 1 : 0; // vertices below the hairline are lifted to it, so the cap ends at the hairline
     const y = lowered ? v[1] : Math.min((hl - c[1]) / r[1], 0.97); // never past the top, or the cap pinches into a spike
     const k = Math.sqrt(Math.max(1e-6, 1 - y * y)) / Math.max(1e-6, Math.hypot(v[0], v[2]));
     const x = v[0] * k, z = v[2] * k;
