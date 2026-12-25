@@ -45,6 +45,10 @@ Python 3.11+ (tested on 3.14), Node 20.19+ (tested on 24), git. Windows, or Linu
 On the machine this was built on, everything the project creates (virtual environments, caches, temporary and test output) is kept on `D:`; set `TEMP` and `TMP` to a folder
 of your choice if your system drive is small.
 
+## Start everything at once (Linux)
+
+`./start.sh` starts the app, the friends' page and its public link; `./start.sh local` only the app. See [docs/START.md](docs/START.md). By hand, or on Windows:
+
 ## Run the backend (terminal 1)
 
 ```powershell
