@@ -217,7 +217,7 @@ export function createAvatar(rig = buildRig()) {
     }
     rig.setFingers?.(fingers);
     root.position.y = rootY;
-    const turned = (i) => ['spine', 'neck', 'head'].reduce((sum, n) => sum + rot[n][i], 0);
+    const turned = (i) => ['spine', 'neck', 'head'].reduce((sum, n) => sum + rot[n][i], stands * stand.rot.hips[i]); // with the hips of the stance, which the spine evens out
     const look = gaze.update(dt, [turned(1), turned(0)], ctx.reduced).map((v, i) => clamp(v + mood.gaze[i], -GAZE_LIMIT[i], GAZE_LIMIT[i]));
     if (gaze.jumped && Math.random() < GLANCE_BLINK) blinker.trigger(); // a glance away often comes with a blink
     // the face's own mouth opening (surprise, a laugh) gives way to speech, so the lips still shape the words
