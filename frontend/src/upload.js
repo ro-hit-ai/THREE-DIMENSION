@@ -1,4 +1,5 @@
-// Photo upload panel: drop zone / picker, consent, preview with face box, checks list, delete.
+// Photo panel: choose a photo and tick the consent box, in any order; then it is checked, stored and built by itself. Preview with face box, checks list, delete.
+// Nothing is sent before the tick, and a tick is for one photo: once a photo was stored, the next one needs its own.
 import { buildSpec, measureSide } from './api.js';
 import { boxToPercent, containRect, cropSquare, pointToPercent, checkView, precheckFile, errorMessage } from './photoview.js';
 
@@ -23,6 +24,8 @@ export function initUploadPanel(root, { onSpec = () => {}, onDeleted = () => {},
   let file = null;
   let localUrl = null;
   let avatarId = null;
+  let working = false; // from sending the photo until the avatar is there: nothing else may be picked or deleted
+  const checksBox = $('#checks-box'), checksSum = $('#checks-sum');
 
   function setStatus(text, kind = '') {
     status.textContent = text;
@@ -32,8 +35,17 @@ export function initUploadPanel(root, { onSpec = () => {}, onDeleted = () => {},
     sideStatus.textContent = text;
     sideStatus.dataset.kind = kind;
   }
+  /** The button is only there to try again, when the photo could not be sent. */
   function refresh() {
-    submit.disabled = !(file && consent.checked) || !!avatarId;
+    submit.disabled = working || !(file && consent.checked) || !!avatarId;
+    for (const x of [input, consent, del, build, side]) x.disabled = working;
+    dropzone.classList.toggle('busy', working);
+  }
+  /** Both are there: off it goes. */
+  function start() {
+    if (file && consent.checked && !avatarId && !working) return upload();
+    if (file && !avatarId && !consent.checked) setStatus('Tick the box above and your avatar builds itself.');
+    refresh();
   }
   function revoke() {
     if (localUrl) URL.revokeObjectURL(localUrl);
@@ -48,7 +60,8 @@ export function initUploadPanel(root, { onSpec = () => {}, onDeleted = () => {},
     overlay.replaceChildren();
     lastFaces = lastImage = null;
     thumbFig.hidden = true;
-    checksEl.replaceChildren();
+    checksEl.replaceChildren(); checksBox.hidden = true;
+    submit.hidden = true;
     result.hidden = true;
     del.hidden = true;
     build.hidden = true;
@@ -60,16 +73,16 @@ export function initUploadPanel(root, { onSpec = () => {}, onDeleted = () => {},
   }
 
   function pick(f) {
-    if (!f) return;
+    if (!f || working) return;
     const problem = precheckFile(f);
-    if (problem) { setStatus(problem, 'error'); return; }
+    if (problem) { input.value = ''; setStatus(problem, 'error'); return; }
+    if (avatarId) consent.checked = false;
     reset();
     file = f;
     localUrl = URL.createObjectURL(f);
     img.src = localUrl;
     result.hidden = false;
-    setStatus('Photo selected. Tick the consent box, then check and upload.');
-    refresh();
+    return start();
   }
 
   // The photo is shown whole (object-fit: contain), so the overlay is sized to the rectangle the photo really occupies.
@@ -124,6 +137,9 @@ export function initUploadPanel(root, { onSpec = () => {}, onDeleted = () => {},
   }
 
   function showChecks(checks) {
+    const bad = checks.some((c) => c.status === 'fail'), tips = checks.filter((c) => c.status === 'warn').length;
+    checksBox.hidden = !checks.length; checksBox.open = bad; // what went wrong is in sight; tips wait until somebody wants them
+    checksSum.textContent = bad ? 'What to change' : tips ? `${tips} ${tips === 1 ? 'tip' : 'tips'} for a better photo` : 'About this photo';
     checksEl.replaceChildren(...checks.map((c) => {
       const v = checkView(c);
       const li = document.createElement('li');
@@ -141,8 +157,8 @@ export function initUploadPanel(root, { onSpec = () => {}, onDeleted = () => {},
   }
 
   async function upload() {
-    submit.disabled = true;
-    setStatus('Checking the photo...');
+    working = true; submit.hidden = true; refresh();
+    setStatus('Checking your photo...', 'busy');
     const form = new FormData();
     form.append('consent', consent.checked ? 'true' : 'false');
     form.append('file', file);
@@ -151,8 +167,8 @@ export function initUploadPanel(root, { onSpec = () => {}, onDeleted = () => {},
       res = await fetch('/api/avatars', { method: 'POST', body: form });
       body = await res.json().catch(() => null);
     } catch {
+      working = false; submit.hidden = false; refresh();
       setStatus('Could not reach the backend. Is it running?', 'error');
-      refresh();
       return;
     }
     if (body?.faces && body?.image) { drawFaces(body.faces, body.image); }
@@ -164,15 +180,15 @@ export function initUploadPanel(root, { onSpec = () => {}, onDeleted = () => {},
       img.src = body.photo_url;
       del.hidden = false;
       build.hidden = false;
-      setStatus('Photo accepted and saved on this computer.', 'ok');
-    } else {
-      setStatus(errorMessage(body, res.status), 'error');
+      await buildAvatar();
+      return;
     }
-    refresh();
+    working = false; submit.hidden = res.status < 500; refresh(); // the photo itself was refused: the same one again does not help
+    setStatus(errorMessage(body, res.status), 'error');
   }
 
   async function remove() {
-    if (!avatarId) return;
+    if (!avatarId || working) return;
     del.disabled = true;
     try {
       const res = await fetch(`/api/avatars/${avatarId}`, { method: 'DELETE' });
@@ -190,22 +206,22 @@ export function initUploadPanel(root, { onSpec = () => {}, onDeleted = () => {},
 
   async function buildAvatar() {
     if (!avatarId) return;
-    build.disabled = true;
-    setStatus('Measuring the photo...');
+    working = true; refresh();
+    setStatus('Building your avatar...', 'busy');
     // the photo reveal (living/reveal.js). Straight after the upload the stored photo is still loading: wait for it, but not with the measuring
     let measuring = true;
     const photo = { image: img, landmarks: lastFaces?.[0]?.landmarks, size: lastImage };
     if (img.complete && img.naturalWidth) onBuild(photo); else img.decode().then(() => { if (measuring) onBuild(photo); }, () => {});
     const r = await buildSpec(avatarId);
     measuring = false;
-    build.disabled = false;
+    working = false; refresh();
     if (r.ok) {
-      setStatus('Avatar built from your photo. You can fine-tune it in the Character panel.', 'ok');
+      setStatus('Your avatar is ready. Change the hair, clothes and more in Character and Dress up.', 'ok');
       onSpec({ id: avatarId, ...r.body });
       sideRow.hidden = false;
     } else {
       onBuildFailed();
-      setStatus(errorMessage(r.body, r.status), 'error');
+      setStatus(`Your photo is stored, but the avatar could not be built. ${errorMessage(r.body, r.status)}`, 'error');
     }
   }
 
@@ -238,7 +254,7 @@ export function initUploadPanel(root, { onSpec = () => {}, onDeleted = () => {},
   side.addEventListener('change', addSide);
   sideClear.addEventListener('click', () => { onSide(avatarId, null); sideClear.hidden = true; setSide('Side photo removed.'); });
   input.addEventListener('change', () => pick(input.files[0]));
-  consent.addEventListener('change', refresh);
+  consent.addEventListener('change', start);
   submit.addEventListener('click', upload);
   del.addEventListener('click', remove);
   build.addEventListener('click', buildAvatar);

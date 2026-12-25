@@ -22,7 +22,7 @@ The avatar itself is the menu, the camera follows what happens, and the light fo
 See the table `LIGHTS`: the lamps behind the avatar and the floor carry the colour, the lamp on the face changes little. Dances get the stage light, and so does nothing else; while the chat's model writes, the light is the one for thinking.
 
 ## Photo reveal (`reveal.js`)
-Starts with "Build avatar from photo" and ends by itself.
+Starts when a photo was accepted (or with "Build again") and ends by itself.
 1. The stored photo stands in front of the head, its eyes on the avatar's eyes and levelled. A line of light goes over it as long as the photo is really being measured.
 2. The 468 measured points (`measurements.face_mesh`) light up from the nose outwards, then turn, so their depth shows, until the avatar wears the photo's face. Without points (the optional landmark model is not set up) this step is left out.
 3. The line goes down once: below it is the photo, above it the avatar. Then the camera looks round the head, the avatar smiles, and mood and view go back to what they were.

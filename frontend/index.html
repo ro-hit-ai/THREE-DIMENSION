@@ -141,7 +141,7 @@
 
     <aside id="upload-panel" aria-label="Photo upload" hidden>
       <label id="dropzone" for="photo-input">
-        <span>Drop a photo here or <u>choose a file</u></span>
+        <span>Drop a photo here or <u>choose one</u></span>
         <small>JPG, PNG or WebP, up to 10 MB, one face looking at the camera</small>
         <input id="photo-input" type="file" accept="image/jpeg,image/png,image/webp" />
       </label>
@@ -149,7 +149,7 @@
         <input id="consent" type="checkbox" />
         <span>This is a photo of me, or I have the person's permission. I agree it is stored on this computer to make an avatar.</span>
       </label>
-      <button id="upload-submit" class="primary" type="button" disabled>Check and upload</button>
+      <button id="upload-submit" class="primary" type="button" disabled hidden>Try again</button>
       <p id="upload-status" role="status" aria-live="polite"></p>
       <div id="upload-result" hidden>
         <div id="preview"><img id="preview-img" alt="Your uploaded photo with the detected face outlined" /><div id="preview-overlay"></div></div>
@@ -158,10 +158,10 @@
             <canvas id="face-thumb" width="112" height="112" aria-label="The face that was detected, cropped from your photo"></canvas>
             <figcaption id="face-thumb-cap"></figcaption>
           </figure>
-          <ul id="checks"></ul>
+          <details id="checks-box" hidden><summary id="checks-sum"></summary><ul id="checks"></ul></details>
         </div>
         <div class="row">
-          <button id="build-avatar" class="primary" type="button" hidden>Build avatar from photo</button>
+          <button id="build-avatar" type="button" hidden>Build again</button>
           <button id="delete-avatar" type="button" hidden>Delete photo</button>
         </div>
         <div id="side-row" hidden>
