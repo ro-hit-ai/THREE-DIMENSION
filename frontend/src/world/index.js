@@ -402,10 +402,10 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
     const on = away && !away.group && !away.date && !duo.on, right = on ? over(trip).right : 0, b = on && !right && rooms.debug.remote.withPets ? Math.round((trip.offsetHeight + 24) / 10) * 10 : 0, key = `${right} ${b}`;
     if (key !== lifted) { lifted = key; rooms.debug.remote.cover(right, b); }
   }
-  /** The sign of the live face keeps off the faces: above a panel that goes right across, beside one at the side. In the car the road is above, so it stays at the top. */
+  /** The sign of the live face keeps off the faces. Upright on a phone: a group, or two with pets, stands high, so it goes on top of the panel; two without stand low, and in the car the road is above, so it stays at the top. */
   function putSign() {
     if (face.state === 'off') return;
-    const at = away && !away.date ? over(away.group ? groupRoom.box : trip) : { left: 0, right: 0, bottom: 0 }; if (away?.place === 'drive') at.bottom = 0; else if (at.right && (away?.group || root.offsetHeight < 430)) at.bottom = 2; // below them, beside the panel: in a group the host's card is above, and a phone held sideways is low
+    const at = away && !away.date ? over(away.group ? groupRoom.box : trip) : { left: 0, right: 0, bottom: 0 }; if (at.bottom && !away.group && !rooms.debug.remote.withPets) at.bottom = 0; else if (away?.place !== 'drive' && at.right && (away?.group || root.offsetHeight < 430)) at.bottom = 2; // below them, beside the panel: in a group the host's card is above, and a phone held sideways is low
     const key = JSON.stringify(at); if (key !== signAt) { signAt = key; face.place(at); }
   }
   const backBtn = button('Back', () => backToSquare());
