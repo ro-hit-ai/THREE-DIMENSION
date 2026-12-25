@@ -33,7 +33,7 @@ const besideEar = (d) => {
   const k = skinAlong(d), x = Math.abs(d[0] * R[0] * k), y = C[1] + d[1] * R[1] * k, z = C[2] + d[2] * R[2] * k;
   return (x > 0.06 && z > -0.02 && z < 0.024 && y < 1.702) || (z >= 0.024 && y < 1.7 + 0.032 * smooth(0.03, 0.08, z) * smooth(0.5, 0.85, Math.abs(d[0])));
 };
-/** A man's hair in locks that lie along his head (a woman has her own, herHair.js). `flow`: which way a lock starts; `to`: hair pulled to a tie at that point, without falling. */
+/** A man's hair in locks that lie along his head (a woman has her own, herHair.js). `flow`: which way a lock starts; `to`: hair pulled to a tie at that point, without falling; `bends`: between these heights the tail goes from moving mostly with the back (the third number: how much still with the head) to moving with the head. */
 export const LOCKS = {
   // his longer hair: loose waves combed off the forehead to both sides, over the ears (wavy) or down to the jaw (bob)
   // `tip`: the height where a lock ends (r: random, f: 1 at the face, 0 at the back)
@@ -45,7 +45,7 @@ export const LOCKS = {
   sidepart: { curls: 330, each: 24, segments: 18, width: 0.0027, coil: 0.0011, pitch: 0.12, sink: 13, off: 1.05, spread: 0.0095, tip: (r) => 1.728 + 0.02 * r, longest: 0.15, start: 1.012, even: 0.006, low: 1.742, part: 0.04, flow: (side, front, d) => (side > 0 ? [0.8, -0.3, -0.7] : [-1, 0.45 * front, -0.45 + 0.1 * front]) },
   // short sides, loose curls on the top that fall a little forward
   curlytop: { curls: 300, each: 16, segments: 24, width: 0.0022, coil: 0.0066, pitch: 0.022, sink: 0.075, low: 1.748, reach: (d, p, r) => 0.034 + 0.024 * r + 0.012 * smooth(0.5, 0.95, d[1]) },
-  ponytail: { curls: 760, each: 13, segments: 14, width: 0.0022, coil: 0.0005, pitch: 0.12, sink: 0, off: 1.016, spread: 0.0085, tip: () => 0, longest: 0.34, start: 1.006, even: 0.012, to: [0, 1.728, -0.082], extras: 1500 },
+  ponytail: { curls: 760, each: 13, segments: 14, width: 0.0022, coil: 0.0005, pitch: 0.12, sink: 0, off: 1.016, spread: 0.0085, tip: () => 0, longest: 0.34, start: 1.006, even: 0.012, to: [0, 1.728, -0.082], extras: 1500, bends: [1.52, 1.7, 0.4] },
   topknot: { curls: 760, each: 13, segments: 14, width: 0.0022, coil: 0.0005, pitch: 0.12, sink: 0, off: 1.016, spread: 0.0085, tip: () => 0, longest: 0.34, start: 1.006, even: 0.012, to: [0, 1.81, -0.02], extras: 1500, drop: 0.008 },
 };
 
@@ -172,6 +172,7 @@ export function buildCurls(style, { seed = 5 } = {}) {
     made++;
   }
   // the tail or the knot behind the tie
+  const tailFrom = at;
   const axis = cfg.extras ? Array.from({ length: 60 }, () => evenly(extraOf(style)(rand), n)).reduce((sum, l) => sum.map((p, i) => p.map((q, j) => q + l[i][j] / 60)), Array.from({ length: n }, () => [0, 0, 0])) : null, drop = cfg.drop ?? 0;
   for (let s = 0; s < (cfg.extras ?? 0); s++, strands++) {
     const drawn = extraOf(style)(rand), tail = Object.assign(eased(evenly(drawn, n)), { round: drawn.round }), id = rand(), own = 0.8 + 0.3 * rand();
@@ -180,5 +181,5 @@ export function buildCurls(style, { seed = 5 } = {}) {
       put(i, p[0], p[1] - drop, p[2], ...T, ...N, 0.8 * cfg.width * (1 - 0.7 * smooth(0.6, 1, ts[i])), id, own);
     }
   }
-  return { positions: pos.slice(0, 3 * at), shade: shade.slice(0, at), indices: idx.slice(0, tri), strands, normals: normals.slice(0, 3 * at), along: along.slice(0, 3 * at), card: card.slice(0, 3 * at), silver: new Float32Array(at), hairs: hairs.slice(0, at), head: null };
+  return { positions: pos.slice(0, 3 * at), shade: shade.slice(0, at), indices: idx.slice(0, tri), strands, normals: normals.slice(0, 3 * at), along: along.slice(0, 3 * at), card: card.slice(0, 3 * at), silver: new Float32Array(at), hairs: hairs.slice(0, at), head: cfg.bends ? new Float32Array(at).map((_, i) => (i < tailFrom ? 1 : cfg.bends[2] + (1 - cfg.bends[2]) * smooth(cfg.bends[0], cfg.bends[1], pos[3 * i + 1]))) : null };
 }
