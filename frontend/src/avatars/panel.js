@@ -61,7 +61,7 @@ export function initMyAvatars(root, { capture, portrait, show, dropPhoto, store 
     const last = s.photo && saved.filter((x) => x.photo?.id === s.photo.id).length === 1 && capture().photo?.id !== s.photo.id; // on the stage: the Photo panel still has it, with its own Delete
     if (asked !== `remove ${s.id}`) { asked = `remove ${s.id}`; say(last ? `Remove ${s.name}? Its photo is deleted from this computer too.` : `Remove ${s.name}?`); draw(); return; }
     busy = true; asked = null;
-    try { await store.remove(s.id); saved = saved.filter((x) => x !== s); if (active === s.id) active = null; const ok = !last || await dropPhoto(s.photo.id); say(ok ? 'Removed.' : 'Removed, but its photo could not be deleted: is the backend running?'); draw(); } finally { busy = false; }
+    try { await store.remove(s.id); saved = saved.filter((x) => x !== s); if (active === s.id) active = null; const ok = !last || await dropPhoto(s.photo.id); say(ok ? 'Removed.' : 'Removed, but its photo could not be deleted. Please try again in a moment.'); draw(); } finally { busy = false; }
   }
   save.addEventListener('click', () => keep(null)); update.addEventListener('click', () => keep(saved.find((s) => s.id === active)));
   const ready = store.all().then((all) => { saved = all.filter((s) => s?.id && s.spec && s.look).sort((a, b) => a.made - b.made); draw(); });

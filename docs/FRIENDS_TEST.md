@@ -5,7 +5,7 @@ the other. Friends on their own computers: docs/FRIENDS_ONLINE.md.
 
 ## Before
 
-- [ ] Backend and page are running and were restarted after the last update (README.md). The top of the page says *Backend: ok*.
+- [ ] Backend and page are running and were restarted after the last update (README.md). With `?debug` in the address the top of the page says *Backend: ok*.
 - [ ] Use `http://localhost:5173`. Microphone and camera do not work at another address.
 - [ ] Headphones, and the microphone on in one window only: two windows of one computer hear each other.
 - [ ] Tell everyone: profiles, messages and photos are stored on this computer, and whoever can open its files can read them.

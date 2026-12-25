@@ -1,6 +1,6 @@
 /* The stage's Record button (record/panel.js): in the top bar (ui/shell.js puts it there). */
 #stage-record { display: inline-flex; align-items: center; gap: 8px;
-  min-height: 36px; padding: 6px 14px 6px 11px; border-radius: 999px; font-variant-numeric: tabular-nums; flex: none; font-weight: 650; }
+  min-height: 36px; padding: 6px 14px 6px 11px; font-variant-numeric: tabular-nums; flex: none; font-weight: 600; }
 #stage-record .dot { width: 14px; height: 14px; border-radius: 50%; background: var(--rec); }
 #stage-record[aria-pressed='true'], #stage-record[aria-pressed='true']:hover:not(:disabled) { background: var(--rec); border-color: var(--rec); color: #fff; }
 #stage-record[aria-pressed='true'] .dot { border-radius: 3px; background: var(--soft); animation: stage-record-blink 1s steps(2) infinite; }

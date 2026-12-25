@@ -1,5 +1,6 @@
 // Photo panel: choose a photo and tick the consent box, in any order; then it is checked, stored and built by itself. Preview with face box, checks list, delete.
 // Nothing is sent before the tick, and a tick is for one photo: once a photo was stored, the next one needs its own.
+import { OFFLINE } from './ui/trouble.js';
 import { buildSpec, measureSide } from './api.js';
 import { boxToPercent, containRect, cropSquare, pointToPercent, checkView, precheckFile, errorMessage } from './photoview.js';
 
@@ -168,7 +169,7 @@ export function initUploadPanel(root, { onSpec = () => {}, onDeleted = () => {},
       body = await res.json().catch(() => null);
     } catch {
       working = false; submit.hidden = false; refresh();
-      setStatus('Could not reach the backend. Is it running?', 'error');
+      setStatus(OFFLINE, 'error');
       return;
     }
     if (body?.faces && body?.image) { drawFaces(body.faces, body.image); }

@@ -97,8 +97,8 @@ export function createChatSession({ send, speak, prepare, setMood, play, onChang
 
 /** What the status line says about the model, from /api/chat/status. */
 export function describeStatus(st) {
-  if (!st) return { ready: false, text: 'The backend does not know AI chat yet. Restart the backend.' };
+  if (!st) return { ready: false, text: 'AI chat is not set up. Restart the backend.' };
   if (!st.available) return { ready: false, text: st.reason || 'AI chat is not set up.' };
-  const where = st.leaves_computer ? 'your messages go to the API you set in .env' : 'on this computer';
+  const where = st.leaves_computer ? 'your messages go to the API of an outside service' : 'on this computer';
   return { ready: true, text: `Model: ${st.model} (${where})` };
 }

@@ -1,11 +1,11 @@
-// The tour: four short steps, each beside the menu button it is about. It comes with "?" in the top bar, and the small alert offers
+// The tour: four short steps, each beside the menu button it is about. It comes with the compass in the top bar, and the small alert offers
 // it to somebody new (hello.js). The page behind stays as it is, so nothing opens that one did not ask for.
 const KEY = 'studioWelcomed';
 export const STEPS = [
   ['nav-avatar', 'Make your avatar', 'Pick a person, then the face, hair and clothes. A photo of you works too.', 'Pick a person, then the face, hair and clothes.'],
   ['nav-talk', 'Let it talk', 'Type a sentence and your avatar says it. In AI chat it answers you.', 'Type a sentence and your avatar says it.'],
   ['nav-dating', 'Find friends', 'Answer a few questions and see who shares your interests.'],
-  ['nav-world', 'Walk in the world', 'Meet people on the square, or join a group hangout.'],
+  ['nav-world', 'Walk in the World', 'Meet people there, or join a group hangout.'],
 ];
 
 /** Where the card goes, beside its button: right of a menu at the side, over one at the bottom. All in pixels; point: where the arrow is on the card's edge. */
@@ -17,7 +17,7 @@ export function placeCard(button, card, screen, gap = 16, edge = 12) {
 }
 
 /**
- * @param opener the "?" button; begin () brings the page the tour starts from
+ * @param opener the compass button; begin () brings the page the tour starts from
  * @param friends the page for invited friends, which has no photo and no AI chat
  */
 export function initWelcome({ opener, begin = () => {}, storage = window.localStorage, friends = false }) {

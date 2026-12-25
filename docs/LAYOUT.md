@@ -1,6 +1,6 @@
 # The page around the avatar
 
-One dark application: a top bar (name, state, `?`, Record), a menu of six (Home, My avatar, Talk, Present, Friends, World), a drawer with the open
+One dark application: a top bar (name, Share card, the compass for the tour, Record), a menu of six (Home, My avatar, Talk, Present, Friends, World), a drawer with the open
 panel, and the avatar on a softly lit stage. The avatar has its own area (`#stage`): the menu and the drawer stand beside it, not on top of
 it. (On a phone the round corners of the sheet lie on the edge of the picture, and the card of the tour covers part of it.)
 
@@ -26,7 +26,7 @@ it. (On a phone the round corners of the sheet lie on the edge of the picture, a
   out, it is "Make my avatar" and opens Character. While the card is open, the alert of `ui/hello.js` waits behind it. The changing faces are hair pictures of `public/ui`.
 - **My avatar** has the tabs Character, Dress up, Moves, Pet and Photo (`#avatar-tabs`), as Talk has its own.
 - `ui/pictures.js`: picture tiles and colour swatches. The list or colour box stays the real control, so the code behind it did not change.
-- `ui/welcome.js`: the tour of four steps, each beside the menu button it is about: behind `?` in the top bar, and offered by the small alert until it was seen (kept in this browser as `studioWelcomed`).
+- `ui/welcome.js`: the tour of four steps, each beside the menu button it is about: behind the compass in the top bar, and offered by the small alert until it was seen (kept in this browser as `studioWelcomed`).
 - `stage.js`: the stage's backdrop and the pool of light on the floor. The avatars and their lights are not changed by the page's look.
 
 - `ui/open.js`: `openAt('hair' | 'face' | 'top' | 'bottom' | 'shoes')` opens the drawer at the choices for a part of the avatar: Dress up where
@@ -62,6 +62,16 @@ again with the app running: `node tools/make-pictures.mjs http://localhost:5173/
 - What a finger presses is at least 44 px high.
 - `src/quality.js`: when the stage falls below 42 pictures a second it is drawn with fewer pixels, in steps, never fewer than 0.75 for one of the page; with time to spare it gets
   them back. A step that does not help is taken back. Recordings, share cards and the words on the page keep their sharpness.
+
+## One way for everything
+
+- **Shapes**: the one thing to do next is a pill (`button.primary`), every other action has small corners (`--r-small`), a choice in a row is a chip, a button with only a picture is round.
+- **Headings** inside My avatar all come from one rule in `style.css` (`.spec-title, .dress-page h3, #panel h3, .mine-head h3`).
+- **`?` means one thing**: it explains the open panel. The tour is behind the compass.
+- **Something does not work**: `ui/trouble.js` says it in plain words; the command or address is folded behind "How to fix it", and left out for invited friends. When the server does not answer,
+  one banner says so. The server's version and the pictures a second are shown only with `?debug` in the address.
+- **On the stage**: "Tell me what to change" stands there with no panel open, in Character and in Style. On a phone the buttons for the view come when no panel is open.
+- **Male and Female** choose the avatar. "My photo on: a man's body, a woman's body" (`figure` in the spec) is shown with a photo, and to whoever had chosen the woman's body before.
 
 ## Icons and emoji
 

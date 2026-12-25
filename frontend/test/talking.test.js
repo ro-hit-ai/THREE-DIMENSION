@@ -64,7 +64,7 @@ test('a refused start says why and leaves nothing to delete', async () => {
   assert.equal(api.calls.length, 1);
 });
 
-test('a backend that forgot the job (restarted) is reported plainly', async () => {
+test('a backend that forgot the job (restarted) is said in plain words', async () => {
   const api = fakeApi([{ ok: false, status: 404, body: null }]);
-  await assert.rejects(runTalkingJob({ api, avatarId: 'a', speechId: 's', ...fast }), /restarted/);
+  await assert.rejects(runTalkingJob({ api, avatarId: 'a', speechId: 's', ...fast }), /interrupted. Please start it again/);
 });

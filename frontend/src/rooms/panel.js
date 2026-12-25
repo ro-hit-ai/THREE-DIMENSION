@@ -100,8 +100,8 @@ export function initRooms({ stage, speech, getAvatar, describe, reducedMotion = 
       if (!info?.rooms) throw new Error();
       reach.textContent = info.open_to_network && info.addresses.length
         ? `Others on your network can join rooms on this computer with the address ${info.addresses.map((a) => `${a}:${info.port}`).join(' or ')}.`
-        : 'Rooms on this computer are for this computer only. To let others on your network join, set ROOMS_HOST=0.0.0.0 in the .env file and start the backend again (see docs/ROOMS.md).';
-    } catch { reach.textContent = 'The room server of this computer does not answer. Start the backend again (it runs the room server since this version).'; }
+        : 'Rooms here are for this computer only. How to open them to others on your network is in the guide (docs/ROOMS.md).';
+    } catch { reach.textContent = 'Live rooms are not answering right now. Please try again in a moment.'; }
   }
 
   // ---- the parts ----

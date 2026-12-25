@@ -3,7 +3,7 @@
 The app is for men and women. There are two ways to show a woman:
 
 - **Character > Female**: a woman's own model (Rocketbox Female_Adult_01, see [FEMALE_BODY.md](FEMALE_BODY.md)). The best body; it takes the face from the photo and has long hair, a bob and Dress up, but not hair from the photo.
-- **Character > Male, Shape: Woman** (this page): the man's model given a woman's shape in code. Everything made for the man works on her: photo face, face model, hair from the photo, long hair styles, Dress up.
+- **Character > Male, My photo on: A woman's body** (shown with a photo) (this page): the man's model given a woman's shape in code. Everything made for the man works on her: photo face, face model, hair from the photo, long hair styles, Dress up.
 
 **Shape: Man / Woman** at the top of the character panel picks it. The choice is kept in this browser
 (and saved with the avatar), so a new photo or "Reset to photo" keeps it. A man's body is exactly as before.
