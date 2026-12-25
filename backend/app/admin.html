@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Who is here</title>
+<style nonce="NONCE">
+:root{color-scheme:dark}*{box-sizing:border-box}[hidden]{display:none!important}
+body{font:16px/1.5 system-ui,sans-serif;background:#12141c;color:#eceef6;margin:0 auto;max-width:980px;padding:24px 16px}
+h1{font-size:24px;margin:0}h2{font-size:18px;margin:32px 0 8px}p{margin:4px 0;color:#b4b9cb}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+button,input{font:inherit;color:inherit;border-radius:10px;border:1px solid #6b7290;padding:9px 14px;background:#1a1d27}
+button{cursor:pointer}form button{background:#5b46c9;border-color:#5b46c9;color:#fff}:focus-visible{outline:3px solid #a99bff;outline-offset:2px}
+form{max-width:360px;margin:15vh auto 0;display:grid;gap:12px}
+.numbers{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:20px 0 0;padding:0}
+.numbers div{background:#1a1d27;border:1px solid #2d3140;border-radius:14px;padding:12px 16px}.numbers dt{color:#b4b9cb}.numbers dd{margin:0;font-size:28px;font-weight:600}
+.wide{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:9px 12px 9px 0;border-bottom:1px solid #2d3140}
+th{color:#b4b9cb;font-weight:500;white-space:nowrap}td:first-child{overflow-wrap:anywhere;min-width:110px}.on{color:#6ee7a0;font-weight:600}.bad{color:#ffb4a8}code{color:#eceef6;overflow-wrap:anywhere}
+</style>
+<form id="login" hidden>
+  <h1>Owner's page</h1>
+  <label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required maxlength="200">
+  <button>Sign in</button><p id="wrong" class="bad" role="alert"></p>
+</form>
+<main id="main" hidden>
+  <header><h1>Who is here</h1><button id="out" type="button">Sign out</button></header>
+  <p id="fresh" role="status"></p>
+  <dl class="numbers">
+    <div><dt>Online now</dt><dd id="n-online"></dd></div><div><dt>Joined</dt><dd id="n-joined"></dd></div>
+    <div><dt>Invited</dt><dd id="n-invited"></dd></div><div><dt>Reports waiting</dt><dd id="n-reports"></dd></div>
+  </dl>
+  <p id="reports" class="bad" hidden>Read the reports with: <code>python -m scripts.dating_reports</code></p>
+  <h2>Friends with an invite</h2>
+  <p id="nobody">Nobody is invited yet.</p>
+  <div class="wide"><table id="friends"><thead><tr><th scope="col">Invited as</th><th scope="col">Profile</th><th scope="col">Now</th><th scope="col">Last active</th><th scope="col">First opened</th><th scope="col">Browsers</th></tr></thead><tbody></tbody></table></div>
+  <section id="home"><h2>Profiles made on this computer</h2><p>They have no invite, so this page cannot tell when they are here.</p>
+  <div class="wide"><table><thead><tr><th scope="col">Profile</th><th scope="col">Made</th></tr></thead><tbody></tbody></table></div></section>
+</main>
+<script nonce="NONCE">
+const $ = (id) => document.getElementById(id), NOW = { joined: 'Joined, not here now', opened: 'Opened the link, no profile yet', waiting: 'Link not opened yet', expired: 'Link expired, never opened', deleted: 'Deleted their profile' };
+const when = (t) => (t ? new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : '\u2013');
+function ago(t, now) {
+  if (!t) return '\u2013';
+  const m = Math.floor((new Date(now) - new Date(t)) / 60000);
+  return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.floor(m / 60)} h ago` : when(t);
+}
+// names come from other people: only ever put in as text
+const row = (cells) => { const tr = document.createElement('tr'); for (const [text, cls] of cells) { const td = tr.insertCell(); td.textContent = text; if (cls) td.className = cls; } return tr; };
+function show(d) {
+  $('n-online').textContent = d.friends.filter((f) => f.online).length; $('n-joined').textContent = d.friends.filter((f) => f.state === 'joined').length;
+  $('n-invited').textContent = d.friends.length; $('n-reports').textContent = d.reports; $('reports').hidden = !d.reports;
+  $('nobody').hidden = !!d.friends.length; $('friends').hidden = !d.friends.length; $('home').hidden = !d.home.length;
+  $('friends').tBodies[0].replaceChildren(...d.friends.map((f) => row([[f.name], [f.profile ?? '\u2013'], f.online ? ['\u25CF Online'  + (f.state === 'joined' ? '' : ', no profile'), 'on'] : [NOW[f.state]], [ago(f.last_at, d.now)], [when(f.opened_at)], [f.browsers]])));
+  $('home').querySelector('tbody').replaceChildren(...d.home.map((p) => row([[p.profile], [when(p.joined_at)]])));
+}
+const door = (open) => { const was = $('main').hidden; $('login').hidden = open; $('main').hidden = !open; if (!open && !was) show({ friends: [], home: [], reports: 0 }); if (!open) $('password').focus(); };
+async function look() {
+  try {
+    const r = await fetch('/people');
+    if (r.status === 401) { if ($('login').hidden) door(false); return; }
+    if (!r.ok) throw new Error();
+    show(await r.json()); door(true); $('fresh').className = ''; $('fresh').textContent = 'Looks again every 15 seconds.';
+  } catch { $('fresh').className = 'bad'; $('fresh').textContent = 'No answer from the program, so this list may be old. Is it still running?'; if ($('login').hidden) $('main').hidden = false; }
+}
+$('login').addEventListener('submit', async (e) => {
+  e.preventDefault(); $('wrong').textContent = '';
+  try {
+    const r = await fetch('/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: $('password').value }) });
+    $('password').value = '';
+    if (r.ok) await look(); else { $('wrong').textContent = (await r.json()).error.message; $('password').focus(); }
+  } catch { $('wrong').textContent = 'No answer from the program. Is it still running?'; }
+});
+$('out').addEventListener('click', async () => { try { await fetch('/logout', { method: 'POST' }); } catch { /* the program is closed: nobody is signed in */ } door(false); });
+look(); setInterval(() => { if ($('login').hidden) look(); }, 15000);
+</script>
+</html>

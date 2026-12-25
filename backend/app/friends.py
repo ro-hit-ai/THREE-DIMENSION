@@ -15,6 +15,7 @@ import asyncio
 import hashlib
 import json
 import secrets
+import sqlite3
 import sys
 import time
 import urllib.request
@@ -118,7 +119,16 @@ class Guests:
         if r is None:
             return None  # not kept: made-up cookies must not fill the memory
         self.known[h] = (t, r["id"])
+        self._here(h)
         return r["id"]
+
+    def _here(self, h: str) -> None:
+        """For the owner's page (app/admin.py): this browser is here now. At most once in TRUST seconds, and never a reason to keep a friend waiting or out."""
+        try:
+            with db.connect(self.settings().storage_dir, timeout=0.2) as con:
+                con.execute("UPDATE dating_visits SET last_at = ? WHERE token_hash = ?", (_now(), h))
+        except sqlite3.OperationalError:  # someone else is writing: next time
+            pass
 
 
 class RoomLine(asyncio.Protocol):

@@ -125,7 +125,8 @@ CREATE TABLE IF NOT EXISTS dating_invites ( -- app/friends.py: each code makes o
 CREATE TABLE IF NOT EXISTS dating_visits (  -- app/friends.py: the browsers an invite was opened in; only a hash of what the browser keeps
     token_hash TEXT PRIMARY KEY,
     invite_id INTEGER NOT NULL,
-    at TEXT NOT NULL
+    at TEXT NOT NULL,
+    last_at TEXT                  -- when it was last here, for the owner's page (app/admin.py)
 );
 CREATE TABLE IF NOT EXISTS dating_dates (   -- app/dating_learn.py: the last date as from_id's page measured it, for their own suggestions only
     from_id TEXT NOT NULL,
@@ -155,6 +156,8 @@ def connect(storage_dir: Path, timeout: float = 5.0):  # seconds to wait while a
         for col in ("avatar_look", "intro", "intro_voice"):  # the same
             if col not in have:
                 con.execute(f"ALTER TABLE dating_profiles ADD COLUMN {col} TEXT")
+        if "last_at" not in {r[1] for r in con.execute("PRAGMA table_info(dating_visits)")}:
+            con.execute("ALTER TABLE dating_visits ADD COLUMN last_at TEXT")
         have = {r[1] for r in con.execute("PRAGMA table_info(dating_reports)")}
         for col, kind in (("from_name", "TEXT NOT NULL DEFAULT ''"), ("to_name", "TEXT NOT NULL DEFAULT ''"), ("note", "TEXT NOT NULL DEFAULT ''"),
                           ("chat", "TEXT NOT NULL DEFAULT '[]'"), ("said", "TEXT NOT NULL DEFAULT '[]'"), ("done", "INTEGER NOT NULL DEFAULT 0")):
