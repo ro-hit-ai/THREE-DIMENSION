@@ -74,7 +74,7 @@ function bodyMaterial({ map, mask, tone, dress }) {
         diffuseColor.rgb = dress(diffuseColor.rgb, vMapUv, skinPart); skinPart = max(skinPart, legSkin);`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(mix(roughnessFactor, 0.3, clothShine), 0.55, skinPart);')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = 0.6 * clothShine;')
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${reliefFragment({ map: 'map', uv: 'vMapUv', pores: 900, poreDepth: 0.00004, detailDepth: 0.0016 })}`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${reliefFragment({ map: 'map', uv: 'vMapUv', pores: 900, poreDepth: 0.00004, detailDepth: 0.0016, amount: '(1.0 - legSkin)' })}`)
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularColor *= mix(0.5, 0.7, skinPart);')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${skinScatter('skinPart')}`);
   };

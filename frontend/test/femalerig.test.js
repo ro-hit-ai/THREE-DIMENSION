@@ -78,3 +78,20 @@ test('skin, hair and height can be changed; her standard hair is the shipped pic
   for (const f of [() => a.setPhotoFace({}), () => a.setPhotoFace(null), () => a.setPhotoHair({}) /* not for her yet */, () => a.wear({}), () => a.setPhotoMatch(1), () => a.setPhotoCast(null)]) f(); // harmless
   assert.ok(a.canWear && a.faceShape() === null); // Dress up: womanfit.test.js
 });
+
+test('under a skirt she has legs and feet, not her jeans: slim, joined to the shoes; and her own body comes back exactly', async () => {
+  const r = await rig(), g = r.parts.body.geometry, p = g.attributes.position, uv = g.attributes.uv, before = Float32Array.from(p.array), normals = Float32Array.from(g.attributes.normal.array);
+  const jeans = (i) => Math.min(uv.getX(i), 1 - uv.getX(i)) < 0.33 && uv.getY(i) < 0.44;
+  const across = (from, to) => { let a = 9, b = -9; for (let i = 0; i < p.count; i++) if (jeans(i) && before[3 * i] > 0 && before[3 * i + 1] > from && before[3 * i + 1] < to) { a = Math.min(a, p.getX(i)); b = Math.max(b, p.getX(i)); } return b - a; };
+  const hem = across(0.1, 0.17), knee = across(0.4, 0.5);
+  for (const legs of ['bare', 'leggings']) {
+    r.wear({ bottom: 'skirt', legs });
+    assert.ok(across(0.1, 0.17) < 0.085 && hem > 0.1, `${legs}: the ankle is ${across(0.1, 0.17)} wide, the hem was ${hem}`); assert.ok(across(0.4, 0.5) < knee - 0.008, legs);
+    assert.ok(p.array.every(Number.isFinite));
+    let moved = 0; // the hem is sewn to the shoe: where it is, nothing moves, or there is a hole at the instep; nor do the shoes and what is above the thighs
+    for (let i = 0; i < p.count; i++) { const y = before[3 * i + 1], z = before[3 * i + 2]; if (!jeans(i) || y > 0.84 || y < 0.021 || (z > 0.04 && y < 0.052)) moved = Math.max(moved, Math.abs(p.getX(i) - before[3 * i]), Math.abs(p.getY(i) - y), Math.abs(p.getZ(i) - z)); }
+    assert.ok(moved < 0.002, `${legs}: ${moved}`);
+  }
+  r.wear({ bottom: 'skirt', legs: 'trousers' }); assert.deepEqual(p.array, before);
+  r.wear({ bottom: 'skirt' }); r.wear({}); assert.deepEqual(p.array, before); assert.deepEqual(g.attributes.normal.array, normals);
+});
