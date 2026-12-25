@@ -19,9 +19,9 @@ const { c: C, r: R } = HEAD_TOP;
  */
 const PART = 0.022; // a parting a little to one side
 export const CURLS = {
-  curly: { curls: 430, each: 14, segments: 27, width: 0.0021, coil: 0.0075, pitch: 0.024, sink: 0.13, reach: (d, p, r) => 0.055 + 0.03 * r + 0.02 * smooth(0.2, 0.9, d[1]) },
+  curly: { curls: 430, each: 14, segments: 27, width: 0.0021, coil: 0.0075, pitch: 0.024, sink: 0.13, round: true, droop: 0.2, reach: (d, p, r) => 0.022 + 0.035 * smooth(1.67, 1.76, p[1]) + 0.026 * r },
   // the ends of an afro lie on a ball round the head, a little uneven
-  afro: { curls: 1150, each: 8, segments: 15, width: 0.0021, coil: 0.0048, pitch: 0.019, sink: 0, reach: (d, p, r) => Math.max(0.02, 0.158 + 0.01 * r - Math.hypot(p[0], p[1] - 1.735, p[2] + 0.005)) },
+  afro: { curls: 1300, each: 8, segments: 15, width: 0.0021, coil: 0.0046, pitch: 0.019, sink: 0, round: true, droop: 0.5, reach: (d, p, r) => Math.max(0.018, 0.143 + 0.008 * r - Math.hypot(p[0], p[1] - 1.733, p[2] + 0.008)) },
   // hers grow all the way down (hairStyles.js has their hairline): curls that fall over the ears to the jaw, and an afro as round below as above
   'curly-her': { curls: 560, each: 12, segments: 26, width: 0.0023, coil: 0.0078, pitch: 0.025, sink: 0.13, round: true, droop: 0.2, reach: (d, p, r) => 0.035 + 0.065 * smooth(1.61, 1.72, p[1]) + 0.035 * r + 0.015 * smooth(0.2, 0.9, d[1]) },
   'afro-her': { curls: 1450, each: 8, segments: 15, width: 0.0022, coil: 0.0048, pitch: 0.019, sink: 0, round: true, droop: 0.75, reach: (d, p, r) => Math.max(0.028, 0.166 + 0.01 * r - Math.hypot(p[0], p[1] - 1.722, p[2] + 0.008)) },
@@ -44,7 +44,7 @@ export const LOCKS = {
   // short sides, the top combed over from a parting (`part`, metres to his left)
   sidepart: { curls: 330, each: 24, segments: 18, width: 0.0027, coil: 0.0011, pitch: 0.12, sink: 13, off: 1.05, spread: 0.0095, tip: (r) => 1.728 + 0.02 * r, longest: 0.15, start: 1.012, even: 0.006, low: 1.742, part: 0.04, flow: (side, front, d) => (side > 0 ? [0.8, -0.3, -0.7] : [-1, 0.45 * front, -0.45 + 0.1 * front]) },
   // short sides, loose curls on the top that fall a little forward
-  curlytop: { curls: 300, each: 16, segments: 24, width: 0.0022, coil: 0.0066, pitch: 0.022, sink: 0.075, low: 1.748, reach: (d, p, r) => 0.034 + 0.024 * r + 0.012 * smooth(0.5, 0.95, d[1]) },
+  curlytop: { curls: 300, each: 16, segments: 24, width: 0.0022, coil: 0.0066, pitch: 0.022, sink: 0.11, low: 1.748, round: true, droop: 0, reach: (d, p, r) => 0.012 + (0.01 + 0.012 * r) * smooth(1.748, 1.785, p[1]) + 0.008 * r + 0.012 * smooth(0.45, 0.85, d[1]) },
   ponytail: { curls: 760, each: 13, segments: 14, width: 0.0022, coil: 0.0005, pitch: 0.12, sink: 0, off: 1.016, spread: 0.0085, tip: () => 0, longest: 0.34, start: 1.006, even: 0.012, to: [0, 1.728, -0.082], extras: 1500, bends: [1.52, 1.7, 0.4] },
   topknot: { curls: 760, each: 13, segments: 14, width: 0.0022, coil: 0.0005, pitch: 0.12, sink: 0, off: 1.016, spread: 0.0085, tip: () => 0, longest: 0.34, start: 1.006, even: 0.012, to: [0, 1.81, -0.02], extras: 1500, drop: 0.008 },
 };

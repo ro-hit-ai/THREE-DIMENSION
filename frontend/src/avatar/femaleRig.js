@@ -146,10 +146,11 @@ export function buildFemaleRig({ model, textures, faceModel = null, faceMap = nu
   let style = 'ponytail', hairHex = spec.hair_color;
   function built(name) {
     if (made[name]) return made[name];
-    const cut = HER_CURLS[name] ?? name, h = name in HER_HAIR ? buildHerHair(name) : cut in CURLS ? buildCurls(cut) : buildHair(name, { figure: 'her' }), cap = buildScalp(capGrow(cut), hairHigher(cut), cut), g = strandGeometry(h);
+    const cut = HER_CURLS[name] ?? name, h = name in HER_HAIR ? buildHerHair(name) : cut in CURLS ? buildCurls(cut) : buildHair(name, { figure: 'her' }), cap = buildScalp(capGrow(cut), hairHigher(cut) + (cut in CURLS ? 0.028 : 0), cut), // under curls it ends well behind the hairline: it only closes the gap of the tail
+      g = strandGeometry(h);
     const cg = new THREE.BufferGeometry();
     cg.setAttribute('position', new THREE.BufferAttribute(cap.positions, 3)); cg.setIndex(new THREE.BufferAttribute(cap.indices, 1)); cg.computeVertexNormals();
-    const strands = strandMaterial(hairDye, { silky: name in HER_HAIR || name === 'curly' }), scalp = new THREE.MeshStandardMaterial({ roughness: 0.8, side: THREE.DoubleSide }), group = new THREE.Group();
+    const strands = strandMaterial(hairDye, { silky: name in HER_HAIR || name === 'curly' }), scalp = new THREE.MeshStandardMaterial({ roughness: 1, envMapIntensity: 0.3, side: THREE.DoubleSide }), group = new THREE.Group();
     group.name = `hair-${name}`; group.matrixAutoUpdate = false; group.matrix.copy(onHead);
     const capMesh = new THREE.Mesh(cg, scalp);
     let strandMesh;

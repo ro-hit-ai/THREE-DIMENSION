@@ -78,7 +78,7 @@ const STYLES = {
   // medium wavy: hangs to about ear height, parted so the front falls to the side, a wave across each strand
   wavy: {
     skull: HEAD_TOP, start: 1.01, capGrow: 1.015, width: 0.006,
-    fuzz: { top: 0.007, sides: 0.003, front: 0, recede: 0, sideRise: 0.03, soft: 0.006, comb: [0, -0.8, -0.3] },
+    fuzz: { top: 0.007, sides: 0.005, front: 0, recede: 0, sideRise: 0, soft: 0.0085, comb: [0, -0.6, -0.5] },
     strands: 4500, segments: 9, length: (t) => (0.05 + 0.035 * t.rand) * (1 - 0.2 * t.front), lift: 0.12, gravity: 0.32, wave: 0.014, waveLength: 0.05, offset: 1.035,
     comb: (t, d, side) => (t.front > 0.3 ? [side * 0.25, 0.1, -0.9] : [d[0] * 0.1, -0.7, -0.5]),
   },
@@ -130,7 +130,7 @@ const STYLES = {
     comb: (t, d) => [-3 * d[0], d[1] + 0.2, d[2] - 0.35],
   },
   bob: {
-    skull: HEAD_TOP, start: 1.01, capGrow: 1.02, width: 0.006, aside: true, fuzz: { top: 0.005, sides: 0.006, front: 0, recede: 0, sideRise: 0, soft: 0.006, comb: [0, -0.8, -0.2] },
+    skull: HEAD_TOP, start: 1.01, capGrow: 1.02, width: 0.006, aside: true, fuzz: { top: 0.005, sides: 0.006, front: 0, recede: 0, sideRise: 0, soft: 0.0085, comb: [0, -0.6, -0.5] },
     strands: 7000, segments: 13, length: (t) => 0.12 + 0.1 * t.d[1] + 0.045 * t.top + 0.012 * t.rand, clump: 0.16, lift: 0.06, gravity: 0.9, wave: 0.006, waveLength: 0.09, offset: 1.055,
     comb: (t, d, side) => [side * (0.3 + 0.3 * t.front), 0, -0.7 * t.front - 0.1],
   },
@@ -147,7 +147,7 @@ const d1 = (t) => t.d[1];
  */
 function longStyle({ tip, front = 0.4, wave = 0.002, waveLength = 0.08, clump = 0.14, ...more }) {
   return {
-    skull: HEAD_TOP, start: 1.01, capGrow: 1.02, width: 0.0055, aside: true, clump, fuzz: { top: 0.005, sides: 0.006, front: 0, recede: 0, sideRise: 0, soft: 0.006, comb: [0, -0.8, -0.2] },
+    skull: HEAD_TOP, start: 1.01, capGrow: 1.02, width: 0.0055, aside: true, clump, fuzz: { top: 0.005, sides: 0.006, front: 0, recede: 0, sideRise: 0, soft: 0.0085, comb: [0, -0.6, -0.5] },
     strands: 9000, segments: 24, nape: 0.03, lift: 0.06, gravity: 0.9, wave, waveLength, offset: 1.05, length: () => 0.3,
     comb: (t, d, side) => [side * (0.3 + 0.3 * t.front) * smooth(-0.45, 0.15, d[2]), 0, -0.7 * t.front - 0.1], // parted on top; at the back it falls straight, without a parting
     hang: { tip, front }, ...more,
@@ -326,7 +326,7 @@ function lyingCut(style, m, more = {}) {
 const NATURAL = { line: [1.08, 1.06, 1.0, 0.86], low: -0.35, light: 9, soft: 0.13 };
 lyingCut('short', { ...NATURAL, volume: 1.07, side: 1.13, contrast: 6 }, { strands: 13000, width: 0.0018 });
 lyingCut('swept', { ...NATURAL, line: [1.14, 1.13, 1.1, 1.0], volume: 1.15, side: 1.17, contrast: 6 }, { strands: 13000, width: 0.0018 });
-lyingCut('quiff', { ...NATURAL, line: [1.12, 1.11, 1.08, 0.98], volume: 1.42, side: 1.15, contrast: 7, comb: [-20, -8, 0, 8, 20] }, { strands: 14000, width: 0.0018 });
+lyingCut('quiff', { ...NATURAL, line: [1.12, 1.11, 1.08, 0.98], volume: 1.27, side: 1.13, contrast: 7, comb: [-20, -8, 0, 8, 20] }, { strands: 14000, width: 0.0018 });
 // Two cuts of today with faded sides; their tops are locks (curls.js), the numbers here are for the sides and the hairline
 STYLES.sidepart = { ...STYLES.short, higher: 0.012, recede: 0.007, fuzz: { ...STYLES.short.fuzz, top: 0.005, recede: 0.007, sideRise: 0.02 } };
 STYLES.curlytop = { ...STYLES.short, higher: 0.012, recede: 0.007, sideRise: 0.06, fuzz: { ...STYLES.short.fuzz, top: 0.006, recede: 0.007, sideRise: 0.022, soft: 0.012 } };

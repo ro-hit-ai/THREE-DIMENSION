@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { buildMaleRig } from '../src/avatar/maleRig.js';
 import { SHAPE_NAMES, shapeDeltas } from '../src/avatar/headShape.js';
-import { DEFAULT_SPEC, FACIAL_HAIR, MALE_HAIR_STYLES, HAIR_STYLES, normalizeSpec, shapeWeights, skinNearPhoto } from '../src/avatar/spec.js';
+import { UNLISTED_HAIR, DEFAULT_SPEC, FACIAL_HAIR, MALE_HAIR_STYLES, HAIR_STYLES, normalizeSpec, shapeWeights, skinNearPhoto } from '../src/avatar/spec.js';
 
 const DIR = new URL('../public/models/male08/', import.meta.url);
 const file = fs.readFileSync(new URL('male08.glb', DIR));
@@ -127,4 +127,17 @@ test('stubble and swept-back hair are choices of the male body', () => {
 test('cropped hair is a choice of the male body', () => {
   assert.ok(MALE_HAIR_STYLES.includes('cropped'));
   assert.equal(normalizeSpec({ hair_style: 'cropped' }).hair_style, 'cropped');
+});
+
+test('styles that are not offered any more still work for whoever wears one', () => {
+  for (const s of UNLISTED_HAIR) { assert.ok(MALE_HAIR_STYLES.includes(s)); assert.equal(normalizeSpec({ ...DEFAULT_SPEC, hair_style: s }).hair_style, s); }
+});
+
+test('his curls and afro are round: no tuft on the crown, and as far to one side as to the other', async () => {
+  const { buildCurls } = await import('../src/avatar/curls.js');
+  for (const [style, top] of [['curly', 1.885], ['afro', 1.905], ['curlytop', 1.885]]) {
+    const p = buildCurls(style).positions; let high = 0, left = 0, right = 0;
+    for (let i = 0; i < p.length; i += 3) { high = Math.max(high, p[i + 1]); left = Math.min(left, p[i]); right = Math.max(right, p[i]); }
+    assert.ok(high < top, `${style}: ${high}`); assert.ok(Math.abs(left + right) < 0.02, `${style}: ${left} ${right}`);
+  }
 });

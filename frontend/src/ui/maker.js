@@ -5,13 +5,13 @@ import './maker.css';
 const SEEN = 'makerSeen';
 export const FIRST = 900; // ms after the page: the avatar is seen first
 /** The faces the portrait goes through: one avatar maker, many people. */
-export const LOOKS = ['hair-female-curly', 'hair-male-afro', 'hair-female-longwavy', 'hair-male-topknot', 'hair-female-afro', 'hair-male-quiff'];
+export const LOOKS = ['hair-female-curly', 'hair-male-afro', 'hair-female-longwavy', 'hair-male-sidepart', 'hair-female-afro', 'hair-male-quiff'];
 
 /** go: { photo (), self () }; friends: the page for invited friends, where photos are left out. */
 export function initMaker({ go, friends = false, doc = document, storage = window.localStorage, later = setTimeout, never = clearTimeout }) {
   const make = (tag, props, ...kids) => { const n = Object.assign(doc.createElement(tag), props); n.append(...kids); return n; };
   const seen = () => { try { return storage.getItem(SEEN); } catch { return null; } };
-  const faces = make('span', { className: 'maker-faces', ariaHidden: 'true' }, ...LOOKS.map((l, i) => { const img = make('img', { src: `/ui/${l}.webp`, alt: '' }); img.style.setProperty('--n', i); return img; }));
+  const faces = make('span', { className: 'maker-faces', ariaHidden: 'true' }, ...LOOKS.map((l, i) => { const img = make('img', { src: `/ui/${l}.webp?v=2`, alt: '' }); img.style.setProperty('--n', i); return img; }));
   const pill = make('button', { type: 'button', className: 'maker-pill' }, make('span', { className: 'maker-shot' }, faces),
     make('strong', { textContent: friends ? 'Make my avatar' : 'Photo to avatar' }));
   const way = (name, text) => { const b = make('button', { type: 'button', className: `maker-${name}` }, make('span', { textContent: text })); b.addEventListener('click', () => { set(false, true); go[name](); }); return b; };
