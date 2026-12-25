@@ -36,7 +36,7 @@ it. (On a phone the round corners of the sheet lie on the edge of the picture, a
 deeper. A new heading (`h3` in Dress up, `titles` in `specEditor.js`) gets its button by itself.
 
 **On phones and tablets** (`ui/choices.css`): in Character, Dress up, Moves, Pet and Photo everything to press is at least 44 px. On a small screen lists of pictures and colours run
-sideways, and Dress up shows **Surprise me** only under Looks, so the choices get the height.
+sideways, and Style shows **Suggest an outfit** only under Looks, so the choices get the height.
 
 **A new panel**: a button with the class `nav-btn` in `#rail` (or a tab in `#avatar-tabs` or `#talk-tabs`) and the panel in `#drawer` (index.html), and a line
 in the list in `ui/shell.js`.

@@ -158,8 +158,8 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
     inputs.facial_hair.closest('label').hidden = kind !== 'male';
     if (kind !== 'male') inputs.facial_hair.disabled = true;
     $('#spec-fixed').hidden = kind !== 'male' && kind !== 'female';
-    $('#spec-fixed').textContent = kind === 'female' ? 'Skin, hair colour, a few hair styles, height and the face from a photo can be changed. Clothes are under Dress up.'
-      : 'Clothes are under Dress up. Shape (a man, or a woman shaped from him: photo face, hair from the photo and Dress up all work), skin, hair, face shape and height can be changed here.';
+    $('#spec-fixed').textContent = kind === 'female' ? 'Skin, hair colour, a few hair styles, height and the face from a photo can be changed. Clothes are under Style.'
+      : 'Clothes are under Style. Shape (a man, or a woman shaped from him: photo face, hair from the photo and Style all work), skin, hair, face shape and height can be changed here.';
     dressBtn.hidden = kind !== 'male' && kind !== 'female'; // Dress up fits these two
     jump.refresh();
     renderPhotoBtn(photoOn);

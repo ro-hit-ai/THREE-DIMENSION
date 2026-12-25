@@ -1,5 +1,6 @@
 // Group hangouts of the avatar world (docs/WORLD.md): the list on the square with the form to start one, and the panel while one is in it. The rules are
 // the server's (backend/app/groups.py): it says who runs the hangout and who is muted, and the pages do as it says.
+import { label } from '../ui/icons.js';
 import { GROUP_PLACES, GROUP_SIZES } from './lobby.js';
 import { createPetPlay } from '../pets/play.js';
 import { createDrawView } from '../games/drawView.js';
@@ -41,7 +42,7 @@ export function createGroupList({ lobby, options, onOpen }) {
   function close() { box.hidden = true; }
   function draw() {
     const s = lobby.state, n = s.groups.length;
-    opener.hidden = !s.ready; opener.textContent = n ? `👥 Group hangouts (${n})` : '👥 Group hangouts';
+    opener.hidden = !s.ready; label(opener, 'people', n ? `Group hangouts (${n})` : 'Group hangouts');
     if (box.hidden) return;
     start.disabled = !interests || !s.ready; if (interests) refused.textContent = s.refused;
     const key = JSON.stringify(s.groups);

@@ -252,7 +252,7 @@ export function initDating({ currentAvatarId = () => null, rooms = null, pets = 
     const wear = avatarBody?.wear && !currentAvatarId() ? el('button', { type: 'button', textContent: 'Show it on the stage' }) : null;
     wear?.addEventListener('click', () => avatarBody.wear(lookToAvatar(draft.look)));
     redraw();
-    return [...out, mine.box, build.box, el('div', { className: 'row' }, copy, wear), el('p', { className: 'hint', textContent: 'For hats, jewellery and more, use Dress up first, then copy it here. On a hangout the avatar on the stage is seen; the hangout offers you this one.' })];
+    return [...out, mine.box, build.box, el('div', { className: 'row' }, copy, wear), el('p', { className: 'hint', textContent: 'For hats, jewellery and more, use Style first, then copy it here. On a hangout the avatar on the stage is seen; the hangout offers you this one.' })];
   }
 
   /** The avatar from a photo: an extra, never needed to join. */

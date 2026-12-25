@@ -1,6 +1,6 @@
 # The avatar world
 
-A garden square where people walk about as their avatars. Two who come near each other can agree to go somewhere together.
+A city square in the evening, with lit cafés all round, where people walk about as their avatars. Two who come near each other can agree to go somewhere together.
 
 ## Using it
 

@@ -1,5 +1,6 @@
 // "Where to?" on the square (docs/WORLD.md): one asks for a place or a person, by typing or with a press, and the avatar gets there or the other one is asked.
 // What was typed is read by askedFor below, in this page; nothing of it is sent anywhere.
+import { label } from '../ui/icons.js';
 import { GROUP_PLACES, WHERE } from './lobby.js';
 
 const PLACES = [['drive', /\b(car|drive|driving|ride|road trip)\b/], ['beach', /\b(beach|sea|seaside|ocean|sand)\b/], ['mountains', /\b(mountains?|hills?|camp ?fire)\b/], ['rooftop', /\b(roof ?top|roof)\b/]];
@@ -34,7 +35,7 @@ export function createTravel({ lobby, sit, groups, onOpen = () => {}, ideas = ()
   const form = el('form', { className: 'world-row' }, line, el('button', { type: 'submit', className: 'primary', textContent: 'Go' })), said = el('p', { className: 'world-trouble' }), body = el('div', { className: 'travel-body' }), title = el('h3', { tabIndex: -1 });
   said.setAttribute('role', 'status');
   const box = el('div', { className: 'world-report world-travel', role: 'dialog', hidden: true }, el('div', { className: 'world-head' }, title, button('✕ Close', () => close())), form, said, body); box.setAttribute('aria-label', 'Where to?');
-  const opener = button('🧭 Where to?', () => (box.hidden ? open() : close()), 'world-travel-open primary');
+  const opener = label(button('', () => (box.hidden ? open() : close()), 'world-travel-open primary'), 'compass', 'Where to?');
   function open(what = null) { onOpen(); picked = what; said.textContent = ''; line.value = ''; box.hidden = false; drawn = ''; draw(); (matchMedia('(pointer: coarse)').matches ? title : line).focus({ preventScroll: true }); } // on a phone the keyboard would cover the choices
   function close() { box.hidden = true; picked = null; }
   const done = (act) => { close(); act(); };

@@ -1,6 +1,7 @@
 // The avatar world on the stage (docs/WORLD.md): the square, everyone's avatars, walking with keys or by touching the ground, the questions when two meet,
 // and the small bar while the two are away together. Our avatar stays in the middle of the stage and the square moves under it, so the camera, the light
 // and the shadow need nothing new. The rules are in lobby.js and on the server.
+import { icon, label as withIcon } from '../ui/icons.js';
 import * as THREE from 'three';
 import './world.css';
 import { createLobby, EDGE, leavesSquare, onGround, SIGNS, turnTo, WHERE } from './lobby.js';
@@ -71,24 +72,25 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
     lobby, groups: (at) => groupList.open(at), onOpen: () => { unfold(false); groupList.close(); showTricks(false); },
     sit() { const me = lobby.state.me, n = me && lobby.seatBy(me.x, me.z, 99); if (n === null || !me) return false; lobby.sit(n); return true; },
   });
-  const friendsBtn = button('👋 Friends', () => document.getElementById('nav-dating')?.click(), 'world-friends-open'); friendsBtn.hidden = true;
+  const friendsBtn = withIcon(button('', () => document.getElementById('nav-dating')?.click(), 'world-friends-open'), 'people', 'Friends'); friendsBtn.hidden = true;
   const hopIn = button('', () => lobby.rejoin(), 'world-hop-in primary'); hopIn.hidden = true;
-  const can = (sign, title, words) => el('li', {}, el('span', { textContent: sign, ariaHidden: 'true' }), el('div', {}, el('strong', { textContent: title }), ` ${words}`));
+  const can = (sign, title, words) => el('li', {}, icon(sign), el('div', {}, el('strong', { textContent: title }), ` ${words}`));
   const guide = el('ul', { className: 'world-guide' },
-    can('🚶', 'Walk:', matchMedia('(pointer: coarse)').matches ? 'touch the ground.' : 'click the ground, or use the arrow keys.'),
-    can('🧭', 'Travel:', 'press Where to? and say it: “the beach”, “a ride with Asha”, “sit down”.'),
-    can('🤝', 'Meet:', 'walk up to someone. You are both asked if you want to go somewhere together.'),
-    can('🛋️', 'Sit down:', 'click a couch or a bench, alone or next to someone.'),
-    ...(dating ? [can('💬', 'Friends:', 'see who of yours is here, and write to them, without leaving the square.')] : []),
-    can('👋', 'Say hello:', 'press a sign below and your avatar does it.'),
-    can('🐾', 'Pets:', 'touch a pet near you to stroke it. Your own you pick in My avatar, Pet.'),
-    can('👥', 'Talk in a group:', 'press Group hangouts and join one, or start your own.'));
+    can('walk', 'Walk', matchMedia('(pointer: coarse)').matches ? 'by touching the ground.' : 'by clicking the ground, or with the arrow keys.'),
+    can('compass', 'Go somewhere', 'with Where to? Type it: “the beach”, “a ride with Asha”.'),
+    can('meet', 'Meet', 'by walking up to someone. You are both asked first.'),
+    can('sofa', 'Sit', 'by clicking a couch or a bench.'),
+    ...(dating ? [can('message', 'Friends', 'shows who of yours is here. You can write to them from here.')] : []),
+    can('wave', 'Say hello', 'with a sign below.'),
+    can('paw', 'Pets', 'can be stroked. Choose your own in My avatar.'),
+    can('people', 'Group hangouts', 'are open to join, or start your own.'));
+  const how = el('details', { className: 'world-how' }, el('summary', { textContent: 'How it works' }), guide);
   const nameRow = el('label', { className: 'world-name' }, el('span', { textContent: 'Your name, for the others here' }), nameIn);
-  const side = el('aside', { className: 'world-side' }, el('div', { className: 'world-head' }, el('h2', { textContent: 'Avatar world' }), more, button('Leave', leave)), count, hopIn, el('div', { className: 'world-row world-ways' }, travel.opener, friendsBtn, groupList.opener), guide, nameRow,
+  const side = el('aside', { className: 'world-side' }, el('div', { className: 'world-head' }, el('h2', { textContent: 'Avatar world' }), more, button('Leave', leave)), count, hopIn, el('div', { className: 'world-row world-ways' }, travel.opener, friendsBtn, groupList.opener), how, nameRow,
     el('label', { className: 'world-check' }, openIn, el('span', { textContent: 'Don’t approach me' })), list, keptBox, join);
   side.setAttribute('aria-label', 'Avatar world');
   const signs = el('div', { className: 'world-signs', role: 'group' }, ...Object.entries(SIGNS).map(([k, sign]) => { const b = button('', () => lobby.sign(k)); b.append(el('span', { textContent: sign, ariaHidden: 'true' }), k[0].toUpperCase() + k.slice(1)); return b; })); signs.setAttribute('aria-label', 'Signs');
-  const sitBtn = button('', () => { const me = lobby.state.me; if (!me) return; if (me.seat !== null) lobby.stand(); else { const n = lobby.seatBy(me.x, me.z, 3); if (n !== null) lobby.sit(n); } }, 'world-sit'), sitWord = document.createTextNode('Sit'); sitBtn.append(el('span', { textContent: '🛋️', ariaHidden: 'true' }), sitWord); sitBtn.hidden = true; signs.append(sitBtn);
+  const sitBtn = button('', () => { const me = lobby.state.me; if (!me) return; if (me.seat !== null) lobby.stand(); else { const n = lobby.seatBy(me.x, me.z, 3); if (n !== null) lobby.sit(n); } }, 'world-sit'), sitWord = document.createTextNode('Sit'); sitBtn.append(icon('sofa'), sitWord); sitBtn.hidden = true; signs.append(sitBtn);
   const petRow = el('div', { className: 'world-pet', role: 'group', hidden: true }, ...[[LOVE, ['❤️', 'Stroke']], ...Object.entries(TRICKS)].map(([k, [sign, label]]) => { const b = button('', () => pets.act(k)); b.append(el('span', { textContent: sign, ariaHidden: 'true' }), label); return b; })); petRow.setAttribute('aria-label', 'Your pet');
   const petBtn = button('', () => showTricks(petRow.hidden), 'world-pet-open'); petBtn.append(el('span', { ariaHidden: 'true' }), el('b')); petBtn.setAttribute('aria-expanded', 'false'); signs.append(petBtn);
   function showTricks(on) { petRow.hidden = !on; petBtn.setAttribute('aria-expanded', String(on)); }
@@ -136,7 +138,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
   const theirFriend = (id) => lobby.people.find((p) => p.friend === id);
   function drawFriends() {
     const n = lobby.people.filter((p) => p.friend).length, news = dating?.news ?? 0;
-    friendsBtn.hidden = !dating?.me || !ownServer(); friendsBtn.textContent = `👋 Friends${n ? ` · ${n} here` : ''}`; friendsBtn.dataset.news = news || ''; friendsBtn.setAttribute('aria-label', `Friends${n ? `, ${n} here` : ''}${news ? `, ${news} new` : ''}`);
+    friendsBtn.hidden = !dating?.me || !ownServer(); withIcon(friendsBtn, 'people', `Friends${n ? ` · ${n} here` : ''}`); friendsBtn.dataset.news = news || ''; friendsBtn.setAttribute('aria-label', `Friends${n ? `, ${n} here` : ''}${news ? `, ${news} new` : ''}`);
     const key = lobby.people.map((p) => p.friend).filter(Boolean).sort().join(); if (key !== friendsKey) { friendsKey = key; dating?.here(); }
   }
   const closeFriends = () => { if (document.body.dataset.panel === 'dating-panel') document.getElementById('drawer-close')?.click(); };
