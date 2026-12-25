@@ -120,3 +120,15 @@ One entry per decision that later work depended on. "Reason" says whether it was
 - **Reason:** recorded: "code, routes and tables keep their names".
 - **What followed:** no data had to be moved.
 - **Price:** newcomers to the code read `dating` and must know that it means Friends.
+
+### D-021: The language model runs on the user's own computer
+- **When:** 23 December, `0b88524`.
+- **Reason:** recorded: free, and nothing leaves the computer.
+- **What followed:** all the work on waiting (stream, warm up, fewer pictures).
+- **Price:** a small, sometimes wrong model, and 2.6 GB of memory while it is loaded.
+
+### D-022: The AI is a guest, never a foundation
+- **When:** 25 December, `c71b804` and `191f780`.
+- **Reason:** recorded with measurements: wrong or slow quiz questions.
+- **What followed:** each AI sentence has a written replacement, and the friends' page works without any AI.
+- **Price:** all replacements have to be written by hand.

@@ -196,3 +196,22 @@ Each entry goes from symptom to cause to fix. If a step has no record, the entry
 - **Cause:** the choice of the body was not kept in the browser; each visit began with the standard one.
 - **Fix:** the chosen body is kept and is there from the first moment. Older profiles take it once from their card.
 - **Lesson:** "it works" includes tomorrow. Close the page and open it again, every time.
+
+<a id="b-020"></a>
+### B-020: Stop does not stop
+
+- **Status:** fixed in `64e87cc`, 23 December. It had been named as a known problem in pull request 37 before.
+- **Symptom:** press Stop during "thinking", and a moment later the avatar speaks.
+- **Cause:** an answer passes three workers: the model writes, the voice is made, the sound plays. Stop reached the first and the last. A voice being made in between finished and was played.
+- **Fix:** Stop also cancels the voice in the making.
+- **Lesson:** draw the line of workers, and ask for each: does it hear "stop"?
+
+<a id="b-021"></a>
+### B-021: The AI host embarrasses somebody
+
+- **Status:** fixed in `02f9cf9`, 25 December.
+- **Symptom:** the host could ask a group something like "who is the worst singer here?" (the example in the code's comment).
+- **Cause:** the model was told to be funny. Funny is often at somebody's cost.
+- **Fix:** a list of unkind words and patterns. If one appears, the sentence is thrown away and a written one is used.
+- **Limit:** a list of words does not understand meaning. It catches the known ways of being unkind.
+- **Lesson:** an instruction is a wish; a check is a rule. You need both.

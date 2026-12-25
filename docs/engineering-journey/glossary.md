@@ -30,6 +30,7 @@ Words are added with the chapter that first needs them. The number is that chapt
 | **Jitter buffer** | A short waiting room for sound, so that late pieces do not make gaps. | 6 |
 | **Joint** | A named turning point such as `elbow_l`. Turning it moves everything below it. | 1 |
 | **Landmarks** | Named points on a face, such as the eye corners or the tip of the chin. | 2 |
+| **Language model** | A program that continues text, one piece at a time, from what it learned in training. | 9 |
 | **`lerp`** | "Linear interpolation": the value a given share of the way from one number to another. | 1 |
 | **Lobby** | The square's rules on the server: who is there, near whom, asked by whom. | 7 |
 | **Material** | How a surface answers to light: its colour, how rough, how metallic. | 1 |
@@ -41,11 +42,13 @@ Words are added with the chapter that first needs them. The number is that chapt
 | **Morph target** | A second position for every point of a shape; the graphics card blends towards it. | 2 |
 | **Neutral (retargeting)** | How a foreign bone is turned when the model stands in our zero pose. | 4 |
 | **Offer, answer** | The two messages with which two browsers agree on a direct line. | 6 |
+| **Ollama** | A program that runs open language models on one's own computer. | 9 |
 | **One Euro filter** | Smoothing that is strong for slow movement and weak for fast movement. | 5 |
 | **Orbit controls** | The Three.js helper that turns the camera around a point when you drag. | 1 |
 | **Origin check** | The server looks at which web site a page came from and refuses strangers. | 6 |
 | **Pinning** | Asking for exactly one version of a package. | 5 |
 | **Promise** | JavaScript's "I will tell you when it is done". `play('wave')` gives one. | 1 |
+| **Prompt** | The text given to a language model, with the instructions. | 9 |
 | **Proxy (Vite)** | The page's server passes `/api` on to the backend, so the browser sees one address. | 1 |
 | **Pure function** | Same input, same output, no memory and no side effects. | 1 |
 | **Radian** | A unit for angles: 3.14 is half a turn, 1.57 a right angle. | 1 |
@@ -63,8 +66,10 @@ Words are added with the chapter that first needs them. The number is that chapt
 | **Signalling** | Passing on the first messages until two browsers can talk directly. | 6 |
 | **Skinning** | Points of the skin follow several bones, each with a share, so elbows bend softly. | 4 |
 | **Spec** | The short list of measurements that describes an avatar: colours, proportions, hair. | 2 |
+| **Streaming** | Passing an answer on piece by piece instead of at the end. | 9 |
 | **STUN, TURN** | Helpers across the internet: one tells you your public address, the other passes everything on. | 6 |
 | **Texture** | A picture laid over a shape. | 2 |
+| **Token** | A piece of a word; the unit in which language models read and write. | 9 |
 | **Transform (4 × 4)** | Sixteen numbers that say how something is turned, moved and scaled. | 5 |
 | **Triangle count** | Shapes are made of triangles; fewer are quicker to draw. | 4 |
 | **TTS** | "Text to speech": a voice made by the computer. | 3 |

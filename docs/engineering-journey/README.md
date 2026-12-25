@@ -35,7 +35,7 @@ Codes such as `9886a2d` are commits. `git show 9886a2d` shows one; `git show 988
 | 6 | [Live rooms and multiplayer](features/06-live-rooms.md) | written |
 | 7 | [The World](features/07-the-world.md) | written |
 | 8 | [Friends and social systems](features/08-friends-and-social.md) | written |
-| 9 | Local AI and Ollama | planned |
+| 9 | [Local AI and Ollama](features/09-local-ai.md) | written |
 | 10 | Games and interactions | planned |
 | 11 | ABIA: the design journey | planned |
 | 12 | Testing and debugging as a system | planned |
