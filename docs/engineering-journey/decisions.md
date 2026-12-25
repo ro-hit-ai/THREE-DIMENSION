@@ -30,3 +30,15 @@ One entry per decision that later work depended on. "Reason" says whether it was
 - **Reason:** recorded as a rule: "Stop after each milestone and wait for the owner."
 - **What followed:** the owner could judge each step before the next one was built on it.
 - **Price:** the history of M0 to M3 shows results, not the way there.
+
+### D-006: The spec is the only thing between photo and body
+- **When:** 16 December, `2bff8f3` (`docs/AVATAR_SPEC.md`).
+- **Reason:** inferred from the layout: Python measures, the browser builds, and a short list of numbers passes between them.
+- **What followed:** the same spec dresses the styled body, the realistic man and the woman. It can also be edited by hand, without any photo.
+- **Price:** whatever is not in the spec does not exist for the body, so the spec and `API_SCHEMA` had to grow with every new measurement.
+
+### D-007: Real photos never enter tests or Git
+- **When:** 16 December, `f853afa`; a rule in `CLAUDE.md`.
+- **Reason:** recorded as the owner's rule: photos are private.
+- **What followed:** a fake detector and drawn faces. Real photos are tried only by the owner, by hand.
+- **Price:** wrong limits stayed hidden until ten real photos were tried (`ab76cf5`).

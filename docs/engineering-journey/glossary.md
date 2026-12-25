@@ -4,26 +4,34 @@ Words are added with the chapter that first needs them. The number is that chapt
 
 | Word | Meaning here | Ch. |
 | --- | --- | ---: |
+| **API schema number** | A number the page compares with the backend's, so an old backend is noticed instead of causing odd errors. | 2 |
 | **Backend** | The Python program that answers the page's requests and keeps data. Started as one address, `/api/health`. | 1 |
 | **Easing** | Bending a steady 0-to-1 ramp so a movement starts and ends slowly. | 1 |
+| **EXIF** | Hidden data inside a photo: camera, time, often the place. Removed on upload. | 2 |
 | **Frame, `dt`** | One drawn picture, and the seconds since the one before. At 60 pictures a second `dt` is about 0.017. | 1 |
 | **Frontend** | What runs in the browser: the page, the 3D stage and the avatar. | 1 |
 | **Idle layer** | The movement that is always there: breathing and a slight sway. | 1 |
 | **Interface** | The small set of names one part promises to the others. Behind it anything may change. | 1 |
 | **Joint** | A named turning point such as `elbow_l`. Turning it moves everything below it. | 1 |
+| **Landmarks** | Named points on a face, such as the eye corners or the tip of the chin. | 2 |
 | **`lerp`** | "Linear interpolation": the value a given share of the way from one number to another. | 1 |
 | **Material** | How a surface answers to light: its colour, how rough, how metallic. | 1 |
+| **Median** | The middle value of a sorted list. One extreme value does not move it. | 2 |
 | **Mesh** | A shape made of triangles, together with its material. | 1 |
 | **Milestone** | A step that is finished, committed and judged before the next begins. | 1 |
+| **Morph target** | A second position for every point of a shape; the graphics card blends towards it. | 2 |
 | **Orbit controls** | The Three.js helper that turns the camera around a point when you drag. | 1 |
 | **Promise** | JavaScript's "I will tell you when it is done". `play('wave')` gives one. | 1 |
 | **Proxy (Vite)** | The page's server passes `/api` on to the backend, so the browser sees one address. | 1 |
 | **Pure function** | Same input, same output, no memory and no side effects. | 1 |
 | **Radian** | A unit for angles: 3.14 is half a turn, 1.57 a right angle. | 1 |
 | **Reduced motion** | A setting in the user's system asking for less movement. The avatar obeys it. | 1 |
+| **Regularised fit** | A search for the best values in which extreme values cost something. | 2 |
 | **Rest pose** | The position of the joints before any gesture is added. | 1 |
 | **Retargeting** | Making one skeleton follow the movements made for another. | 1 |
 | **Rig** | The skeleton of joints with the shapes that hang on it. | 1 |
 | **Scene** | The tree of everything Three.js draws: body, lights, ground. | 1 |
 | **Shadow map** | A picture of the scene taken from the light, used to tell what lies in shadow. | 1 |
+| **Spec** | The short list of measurements that describes an avatar: colours, proportions, hair. | 2 |
+| **Texture** | A picture laid over a shape. | 2 |
 | **WebGL** | The browser's way to the graphics card. Three.js speaks it for us. | 1 |

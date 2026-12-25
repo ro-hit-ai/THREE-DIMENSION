@@ -28,7 +28,7 @@ Codes such as `9886a2d` are commits. `git show 9886a2d` shows one; `git show 988
 | No. | Chapter | State |
 | --- | --- | --- |
 | 1 | [The stage and the stand-in avatar](features/01-stage-and-avatar.md) | written |
-| 2 | Photo to avatar: face checks, measurements, the photo on the head | planned |
+| 2 | [Photo to avatar: face checks, measurements, the photo on the head](features/02-photo-to-avatar.md) | written |
 | 3 | Voice and lip sync | planned |
 | 4 | Bodies, hair and clothes | planned |
 | 5 | Facial tracking (MediaPipe) and mirror mode | planned |

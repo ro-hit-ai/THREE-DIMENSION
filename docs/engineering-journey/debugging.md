@@ -34,3 +34,44 @@ Each entry goes from symptom to cause to fix. If a step has no record, the entry
   cannot give both.
 - **Why the tests missed it:** they check joints and numbers, never the picture.
 - **Lesson:** look at it. Later work made pictures part of checking (`beb4486`, 21 December, renders screenshots on GitHub).
+
+<a id="b-003"></a>
+### B-003: A large, clear face is not found
+
+- **Status:** fixed in `f41d6ed`, 16 December.
+- **Symptom:** a good close-up photo was refused with "no face".
+- **First suspicion, and it was wrong:** the points were being scaled back to the photo incorrectly. That was tested and was right.
+- **Cause:** YuNet is reliable only for faces roughly 20 to 320 pixels wide. Every photo was first made 1024 pixels long. A face 2400 pixels wide in
+  a 3000 × 4000 photo is still 614 pixels wide then: too *large*.
+- **Fix:** look at several sizes (1600, 1024, 640, 416, 280), translate each find back, and check whether it is plausible (score, geometry, at least 12%
+  skin). At 416 the same face is 250 pixels wide and is found. Searching stops early when a find is very sure.
+- **Price:** 0.3 to 0.6 s instead of 0.1 s.
+- **Lesson:** a detector has a range, like a pair of glasses. And test the first suspicion before you rebuild around it.
+
+<a id="b-004"></a>
+### B-004: The face is fitted, and nothing changes on screen
+
+- **Status:** fixed in `a54eb50`, 19 December.
+- **Symptom:** the numbers of the head shape were right, but the picture stayed the same.
+- **Cause:** Three.js sends a mesh's morph shapes to the graphics card once. Changing them later in memory changes nothing on the card.
+- **Fix:** the shapes are put in place so that the card gets the changed ones.
+- **Lesson:** there are two copies of every shape, yours and the graphics card's. "Calculated" does not mean "shown".
+
+<a id="b-005"></a>
+### B-005: The measuring tool measures itself
+
+- **Status:** fixed in `2f2a96d`, 23 December.
+- **Symptom:** heads made from photos had the hairline a little low and the chin a little high, whoever was in the picture.
+- **How it was found:** a picture of the app's *own* head was measured like a photo. The answer should have been "no change". Instead the hairline came
+  back 16 mm lower and the underside of the chin 12 mm higher.
+- **Fix:** that reading (`SHIPPED_READING`) is subtracted from every measurement, as one sets a kitchen scale to zero with the bowl on it.
+- **Lesson:** an error that is the same for everybody belongs to the tool, not to the person.
+
+<a id="b-006"></a>
+### B-006: The eye moves onto the brow
+
+- **Status:** fixed in `1d762f6`.
+- **Symptom:** one eye sat clearly too high.
+- **Cause:** the search for the dark, round iris found the shadow under the brow, which is dark too, and moved the eye by 0.18 of an eye distance.
+- **Fix:** start from the irises MediaPipe reports and move at most 0.07, unless a clear edge confirms more.
+- **Lesson:** give a search a good starting point and a short leash.

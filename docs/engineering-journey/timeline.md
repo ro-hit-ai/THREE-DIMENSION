@@ -24,14 +24,14 @@ Source: the Git history of `main` up to `9cc4344`, 610 commits, 221 of them merg
 | Commit | Date | What changed |
 | --- | --- | --- |
 | `9886a2d` | 16 Dec, 11:42 | The first commit: stage, stand-in avatar, four gestures, a backend that says it is alive. [Chapter 1](features/01-stage-and-avatar.md) |
-| `f853afa` | 16 Dec, 11:58 | Photo upload with face checks; the first database |
-| `2bff8f3` | 16 Dec, 12:45 | The second body: a styled character built from what the photo measures |
+| `f853afa` | 16 Dec, 11:58 | Photo upload with face checks; the first database. [Chapter 2](features/02-photo-to-avatar.md) |
+| `2bff8f3` | 16 Dec, 12:45 | The second body: a styled character built from what the photo measures. [Chapter 2](features/02-photo-to-avatar.md) |
 | `827131a` | 16 Dec, 13:38 | It speaks, with lip sync |
 | `02d086d` | 16 Dec, 15:58 | Rented and local GPUs are ruled out; the search for a ready-made body begins |
 | `a1429d0` | 16 Dec, 16:30 | The third body: a realistic man |
-| `ea634d2` | 17 Dec | MediaPipe arrives, as an optional part of the backend |
+| `ea634d2` | 17 Dec | MediaPipe arrives, as an optional part of the backend. [Chapter 2](features/02-photo-to-avatar.md) |
 | `b43e707` | 19 Dec | Recording to video, made in the browser |
-| `0a51f5e` | 21 Dec | The head is shaped by a 3D face model fitted to the photo |
+| `0a51f5e` | 21 Dec | The head is shaped by a 3D face model fitted to the photo. [Chapter 2](features/02-photo-to-avatar.md) |
 | `f895024` | 23 Dec | A woman's body |
 | `bd23794` | 23 Dec | Mirror mode: MediaPipe now runs in the browser, on the webcam |
 | `0b88524` | 23 Dec | AI chat with Ollama |
