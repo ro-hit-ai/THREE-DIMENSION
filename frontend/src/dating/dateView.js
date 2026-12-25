@@ -26,7 +26,7 @@ const button = (text, act, className = '') => { const b = iconWords(el('button',
  * @param video (matchId, word?) -> { ready, mine, both } | null: the two yeses for video (video.js)
  * @param block (matchId) -> whether it went; report (matchId, { reason, note, lines, block }) -> null or why not; reasons () -> [{ id, label }]
  * @param pets () -> pets/index.js, our own pet: its tricks
- * @param onEnd () the date is over and the panel is free again
+ * @param onEnd (id | null) the date is over and the panel is free again; id: show the chat with them
  */
 export function createDateView({ box, rooms, name, say, stage, body, invite, again, dated = () => {}, photo = () => false, video = async () => null, block, report, reasons = () => [], pets = () => null, onEnd, before = () => {} }) {
   let allow = null, allowGuest = null; // allows recording again: after a date, and after a room where someone else is on a date
@@ -53,9 +53,9 @@ export function createDateView({ box, rooms, name, say, stage, body, invite, aga
     const film = videoPart({ name: who.display_name, button, ask: (word) => video(who.id, word), theirs: () => rooms.videoOf(peer()),
       alone: () => { const v = rooms.view; return !!date?.peer && v?.peers.length === 1 && v.link === 'direct'; },
       send(track) { if (track) to = peer(); const went = !!to && rooms.video(to, track); if (!track) to = null; return went; } });
-    const during = el('div', { className: 'dating-during' }, film.box, places, games, table, play.button, play.row, mic, speak);
+    const during = el('div', { className: 'dating-during' }, film.box, mic, speak, games, table, places, play.button, play.row);
     Object.assign(parts, { film, line, heard, places, games, table, mic, during, change, swap });
-    box.replaceChildren(el('div', { className: 'dating-date-head' }, el('h3', { textContent: `Hangout with ${who.display_name}` }), button('Leave the hangout', end)), safety(who), line, change, during, heard);
+    box.replaceChildren(el('div', { className: 'dating-date-head' }, el('h3', { textContent: `Hangout with ${who.display_name}` }), button('Leave the hangout', end)), el('div', { className: 'dating-date-state' }, line, safety(who)), change, heard, during);
     box.hidden = false; box.closest('#dating-panel')?.classList.add('on-date');
   }
 
@@ -148,7 +148,7 @@ export function createDateView({ box, rooms, name, say, stage, body, invite, aga
     let last = performance.now();
     clearInterval(clock);
     clock = setInterval(() => { const t = performance.now(); d.meter.tick((t - last) / 1000, !!d.peer && peer() === d.peer, rooms.speaker); last = t; }, 250);
-    build(who); if (extra) parts.during.insertBefore(extra, play.button); draw();
+    build(who); if (extra) parts.during.prepend(extra); draw();
     return date;
   }
   /** Out of the room, at once. */
@@ -173,13 +173,14 @@ export function createDateView({ box, rooms, name, say, stage, body, invite, aga
       if (r.both) stage.confetti();
       box.replaceChildren(el('h3', { textContent: r.both ? `You both want to meet again` : 'Thank you' }),
         el('p', { className: 'hint', textContent: r.both ? `Write to ${who.display_name} and pick a time.` : yes ? `If ${who.display_name} says yes too, you will both see it in your chat.` : `${who.display_name} is not told. You can end the connection in the chat, under About ${who.display_name}.` }),
-        button('Back to the chat', close, 'primary'));
+        button('Back to the chat', () => close(who.id), 'primary'));
     };
     const ask = el('p', { className: 'hint', textContent: `Only you see your answer. ${who.display_name} finds out only if you both say yes. It also helps to choose who you see next.` });
     box.replaceChildren(el('h3', { textContent: `Would you like to meet ${who.display_name} again?` }), ask,
       el('div', { className: 'row dating-choose' }, button('No, thank you', () => answer(false)), button('Yes', () => answer(true), 'primary')), button('Not now', close), safety(who));
   }
-  function close() { const done = date?.done; date = null; box.hidden = true; box.replaceChildren(); box.closest('#dating-panel')?.classList.remove('on-date'); done?.(); onEnd(); }
+  /** chat: whose chat to open; a press passes its event instead. */
+  function close(chat) { const done = date?.done; date = null; box.hidden = true; box.replaceChildren(); box.closest('#dating-panel')?.classList.remove('on-date'); done?.(); onEnd(typeof chat === 'string' ? chat : null); }
 
   rooms.on({
     mic: () => draw(),

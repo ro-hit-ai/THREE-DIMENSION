@@ -1,5 +1,6 @@
 // The screens of a Friends profile, one question each (docs/DATING_PROFILES.md): which there are, what the avatar says at each, what is still missing and where to go on.
 // No DOM here, so the tests run it. guide.js shows them; the lists and questions come from the backend (GET /api/dating/options).
+import { FRIENDS } from '../friends.js';
 import { ageOn, countAnswered } from './profile.js';
 
 export const PARTS = ['You', 'People', 'Your life', 'Likes', 'Finish'];
@@ -19,7 +20,7 @@ export function screens(options) {
     s(0, 'city', 'city', 'Where do you live?', 'Pick your city, or type another one. Only the listed ones can be used to find people by distance.', 'Who might be near us?', 'city'),
     s(0, 'languages', 'languages', 'Which languages do you speak?', `Pick up to ${L.max_languages}.`, 'So nobody is lost for words.', 'languages'),
     s(1, 'wants', 'wants', 'Who would you like to meet?', 'Pick as many as you like.', 'Now, your people.', 'wants_genders'),
-    s(1, 'range', 'range', 'How old, and how far away?', 'People outside this are not suggested to you.', 'Nearby, or a train ride away?', 'age_range', 'travel_km'),
+    s(1, 'range', 'range', 'How old, and how far away?', FRIENDS ? 'People outside these ages are not suggested to you. Those near you come first.' : 'People outside this are not suggested to you. Friends who came with an invitation can live anywhere.', 'Nearby, or a train ride away?', 'age_range', 'travel_km'),
     s(1, 'intent', 'intent', 'What are you hoping for?', '', 'All of these are fine.', 'intent'),
     ...[...options.questions].sort((a, b) => rank(a.id) - rank(b.id)).map((q) => ({ ...s(2, `q:${q.id}`, 'question', q.text, '', SAYS[q.id] ?? ''), fields: ['answers'], question: q })),
     s(3, 'interests', 'interests', 'What do you love?', `Pick up to ${L.max_interests}. These are on your card.`, 'The more you pick, the easier the first hello.', 'interests'),

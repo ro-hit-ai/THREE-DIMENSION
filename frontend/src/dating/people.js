@@ -2,6 +2,7 @@
 // an invitation to a date (dateView.js). The backend decides who fits; this file shows it. What is new is looked up now and then while the page is open.
 import { iconWords } from '../ui/icons.js';
 import { blockPerson, choosePerson, forgetPasses, getMessages, getPeople, reportPerson, sendMessage, unblockPerson, undoPass } from '../api.js';
+import { FRIENDS } from '../friends.js';
 import { createFigure } from './figure.js';
 import { createPhotos } from './photos.js';
 import { reportForm } from './report.js';
@@ -76,9 +77,9 @@ export function createPeople({ box, me, options, dates, portraits = null, intro 
     });
     return [figure?.box, el('div', { className: 'dating-hello' }, el('q', { textContent: c.intro }), hear)];
   }
-  function about(c) {
+  function about(c, face = true) { // face: false on a card, where the avatar stands below it
     const where = c.distance_km ? `${c.city}, about ${c.distance_km} km away` : c.city;
-    return el('div', { className: 'dating-who' }, badge(c), el('div', {}, el('h3', { textContent: `${c.display_name}, ${c.age}` }), p(where)));
+    return el('div', { className: 'dating-who' }, face || !c.avatar_look || !portraits ? badge(c) : null, el('div', {}, el('h3', { textContent: `${c.display_name}, ${c.age}` }), p(where)));
   }
   function facts(c) {
     const meter = el('div', { className: 'dating-meter' }, el('span'));
@@ -119,7 +120,11 @@ export function createPeople({ box, me, options, dates, portraits = null, intro 
   }
 
   // ---- People ----
+  let asking = ''; // whom one just asked to connect: said above the next card, where one looks
   function drawPeople() {
+    return [asking && el('p', { className: 'dating-asked', role: 'status', textContent: `You asked to connect with ${asking}. They only find out if they want to connect too.` }), ...drawPerson()];
+  }
+  function drawPerson() {
     const day = new Date().toDateString(), { person: c, left, wildcard, hidden } = turnOf(data, allOn === day), next = left ? data.suggestions[1] : null;
     const undo = lastPass && button(`Undo: ${lastPass.name}`, () => once(async () => {
       const r = await undoPass(me(), lastPass.id); if (!r.ok) { problem(r); return; }
@@ -133,8 +138,8 @@ export function createPeople({ box, me, options, dates, portraits = null, intro 
     if (!c) {
       return [el('h3', { textContent: 'Nobody new right now' }),
         p(data.liked ? `You asked to connect with ${data.liked === 1 ? '1 person' : `${data.liked} people`} who ${data.liked === 1 ? 'has' : 'have'} not answered yet. If they want to connect too, they show up in Connected.` : 'People show up here when each of you is what the other is looking for.'),
-        p('To see more people, ask a friend to make a profile, or widen the ages or the distance under People in My profile.'),
-        el('div', { className: 'row' }, undo, data.passed ? button(`Show the ${data.passed === 1 ? 'person' : `${data.passed} people`} I passed again`, () => once(async () => {
+        p(FRIENDS ? 'To see more people, widen the ages under People in My profile. Or walk in the world: whoever is there now can be met at once.' : 'To see more people, ask a friend to make a profile, or widen the ages or the distance under People in My profile.'),
+        el('div', { className: 'row' }, button('Walk in the world', () => document.getElementById('nav-world')?.click(), 'primary'), undo, data.passed ? button(`Show the ${data.passed === 1 ? 'person' : `${data.passed} people`} I passed again`, () => once(async () => {
           const r = await forgetPasses(me()); if (!r.ok) { problem(r); return; } lastPass = null; await load(); draw();
         })) : null, button('Change what I look for', () => change())), ...blockedList()];
     }
@@ -142,13 +147,13 @@ export function createPeople({ box, me, options, dates, portraits = null, intro 
     const choose = (choice) => once(async () => {
       const r = await choosePerson(me(), c.id, choice);
       if (!r.ok) { problem(r); await load(); draw(); return; }
-      lastPass = choice === 'pass' ? { id: c.id, name: c.display_name } : null;
+      lastPass = choice === 'pass' ? { id: c.id, name: c.display_name } : null; asking = choice === 'like' && !r.body.matched ? c.display_name : '';
       await load(); draw(); top();
       if (r.body.matched) openChat(c.id, true);
-      else say(choice === 'like' ? `You would like to connect with ${c.display_name}. They only find out if they want to connect too.` : '');
+      else say('');
     });
     return [
-      el('article', { className: 'dating-card' }, ...hello(c), about(c), wildcard ? p('Today\u2019s wildcard: not one of your best fits, but who knows?') : null, ...facts(c)),
+      el('article', { className: 'dating-card' }, about(c, false), ...hello(c), wildcard ? p('Today\u2019s wildcard: not one of your best fits, but who knows?') : null, ...facts(c)),
       el('div', { className: 'row dating-choose' }, button('Pass', () => choose('pass')), button('Connect', () => choose('like'), 'primary')),
       el('div', { className: 'row' }, undo, blockButton(c), reportButton(c)),
       left ? p(`${left} more ${hidden ? 'today' : ''} after ${c.display_name}`.replace('  ', ' ')) : null, ...blockedList(),
@@ -276,6 +281,8 @@ export function createPeople({ box, me, options, dates, portraits = null, intro 
       const other = await load();
       if (chat?.list) { news(); await catchUp(); } else if (other || !had) draw(); // an open chat is not drawn twice: someone may be typing in it already
     },
+    /** Shows the chat with them; a friend made in the World a moment ago is looked up first. */
+    async open(id) { if (!data?.matches.some((m) => m.id === id)) await load(); if (data?.matches.some((m) => m.id === id)) openChat(id); else go('people'); },
     /** Whether the open chat is still there is looked up again: a date may have ended with a block. */
     gone() { if (chat) { const id = chat.id; load().then(() => { if (chat?.id === id && !data?.matches.some((m) => m.id === id)) { chat = null; draw(); } }); } },
     /** Someone came to the square or left it, or we did. */
