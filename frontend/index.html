@@ -63,12 +63,12 @@
 
     <div id="stage" aria-label="3D avatar stage. Drag to rotate, scroll to zoom.">
       <!-- the avatar as a picture, exactly where it will stand, until the real one is drawn (src/early.js, docs/LOADING.md). Whoever chose other hair or clothes sees only its shade -->
-      <div id="still"><img src="/ui/first-avatar.webp?v=3" alt="" width="600" height="1000" fetchpriority="high" /><span>Getting ready…</span></div>
+      <div id="still"><img src="/ui/first-avatar.webp?v=4" alt="" width="600" height="1000" fetchpriority="high" /><span>Getting ready…</span></div>
       <script>
         try {
           const s = localStorage, body = JSON.parse(s.getItem('avatar-studio-body')), own = ['avatar-studio-look', 'avatar-studio-hair', 'avatar-studio-figure'].some((k) => s.getItem(k)) || (body && !body.plain) || s.getItem('avatarDrawing') === 'stylized';
           document.getElementById('still').classList.toggle('shade', !!own);
-          if (body?.kind === 'female') document.querySelector('#still img').src = '/ui/first-avatar-woman.webp?v=2';
+          if (body?.kind === 'female') document.querySelector('#still img').src = '/ui/first-avatar-woman.webp?v=4';
         } catch { /* nothing is kept */ }
       </script>
     </div>
