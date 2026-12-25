@@ -280,6 +280,7 @@ export function createPeople({ box, me, options, dates, portraits = null, intro 
     gone() { if (chat) { const id = chat.id; load().then(() => { if (chat?.id === id && !data?.matches.some((m) => m.id === id)) { chat = null; draw(); } }); } },
     /** Someone came to the square or left it, or we did. */
     here() { if (!data || !shown() || view() !== 'matches') return; if (chat) onSquare(); else if (!box.contains(document.activeElement)) draw(); },
+    load,
     async refresh() { await load(); if (shown() && !chat) draw(); },
     clear() { data = chat = lastPass = null; box.replaceChildren(); onCount(); },
     /** Writes to a match, from outside the chat. */
@@ -288,6 +289,8 @@ export function createPeople({ box, me, options, dates, portraits = null, intro 
     photoStep: (id) => data?.matches.find((m) => m.id === id)?.photos.step ?? 0,
     /** How many are connected with us, or null while that is not known. */
     get friends() { return data ? data.matches.length : null; },
+    /** How many people are suggested now. */
+    get waiting() { return data?.suggestions.length ?? 0; },
     get news() { return data ? countNews(data.matches, seen()) : 0; },
   };
 }

@@ -117,7 +117,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
   const placeButtons = (places) => el('div', { className: 'world-places' }, ...places.map((k) => { const [sign, name] = WHERE[k]; const b = button('', () => lobby.pick(k)); b.append(icon(sign), name[0].toUpperCase() + name.slice(1)); return b; }));
   let cardKey = '';
   function drawCard() {
-    const a = lobby.state.ask, key = a && JSON.stringify({ ...a, left: 0 });
+    const a = lobby.state.ask, people = lobby.people, key = a && JSON.stringify({ ...a, left: 0 });
     if (key === cardKey) return;
     cardKey = key; card.hidden = !a; if (a) { showTricks(false); unfold(false); groupList.close(); travel.close(); }
     if (!a) { card.replaceChildren(); return; }
@@ -127,7 +127,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
     if (a.step === 'invite') {
       const [sign, name] = WHERE[a.place], ride = a.place === 'drive', what = ride ? 'a car ride' : name;
       card.replaceChildren(...(a.mine ? [title(`${sign} You asked ${a.name}`), p(`${ride ? 'For a car ride' : `To come along to ${name}`}. Waiting for an answer…`), row(button('Never mind', () => lobby.answer(false)))]
-        : [title(`${sign} ${a.name} asks you: ${what}?`), p(a.date ? 'If you go, you are connected and find each other again in Friends.' : ride ? 'Hop in for a while. You can get out whenever you like.' : 'You go there together, and can come back whenever you like.'), row(later(), button(ride ? 'Yes, hop in' : 'Yes, let’s go', () => lobby.answer(true), 'primary'))]));
+        : [title(`${sign} ${a.name} asks you: ${what}?`), p(a.date && !people.find((x) => x.id === a.id)?.friend ? 'If you go, you are connected and find each other again in Friends.' : ride ? 'Hop in for a while. You can get out whenever you like.' : 'You go there together, and can come back whenever you like.'), row(later(), button(ride ? 'Yes, hop in' : 'Yes, let’s go', () => lobby.answer(true), 'primary'))]));
     }
     if (a.step === 'differ') card.replaceChildren(title(`${a.name} would like ${WHERE[a.theirs][1]}`), p(a.wait ? `Waiting for ${a.name}…` : `You picked ${WHERE[a.yours][1]}. Go to ${WHERE[a.theirs][1]} instead?`), row(later(), ...(a.wait ? [] : [button('I’d rather mine', () => lobby.agree(false))]), button('Yes, let’s', () => lobby.agree(true), 'primary')));
     card.setAttribute('aria-label', card.querySelector('h3').textContent);

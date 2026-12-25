@@ -2,7 +2,7 @@
 import { createJump } from './ui/jump.js';
 import { hairPicture, outfitPicture, picture, wearPicture } from './ui/pictures.js';
 import { icon, label as withIcon } from './ui/icons.js';
-import { FIGURES, MALE_HAIR_STYLES } from './avatar/spec.js';
+import { DEFAULT_SPEC, FEMALE_HAIR, FIGURES, MALE_HAIR_STYLES, normalizeSpec } from './avatar/spec.js';
 import { DEFAULT_LOOK, LOOKS, LOOK_GROUPS, PRINT_LENGTH, WARDROBE, normalizeLook, surpriseLook } from './avatar/wardrobe.js';
 
 const KEY = 'avatar-studio-look', SAVED = 'avatar-studio-looks', MOST_SAVED = 12;
@@ -11,7 +11,7 @@ export const HAIR_COLOURS = ['#17110e', '#2b1f1a', '#5a3825', '#a0522d', '#c99a5
 /** Colours for clothes, one press each; any other from the colour box beside them. */
 export const CLOTH_COLOURS = ['#f4f1ea', '#17181c', '#6f7378', '#20283a', '#3b5675', '#2f4a40', '#6b7a52', '#b08d4f', '#a65a3a', '#6a1f2c', '#8a5a63', '#4b3a5a', '#6b4a2f', '#d8c9ae'];
 
-const HAIR = 'avatar-studio-hair';
+const KINDS = ['male', 'female'], HAIR = 'avatar-studio-hair';
 /** The hair chosen for an avatar without a photo is kept like the clothes. The photo's own hair is not: it belongs to that photo. */
 export function keepHair(storage, { hair_style, hair_color }) { if (hair_style !== 'photo') keep(storage, HAIR, { hair_style, hair_color }); }
 export function keptHair(storage) {
@@ -25,6 +25,19 @@ const FIGURE = 'avatar-studio-figure';
 /** The body's shape (a man or a woman) is the person's choice, not the photo's: the browser keeps it, and a new photo or "Reset to photo" keeps it too. */
 export function keepFigure(storage, { figure }) { if (FIGURES.includes(figure)) keep(storage, FIGURE, figure); }
 export function keptFigure(storage) { const f = kept(storage, FIGURE, null); return FIGURES.includes(f) ? { figure: f } : {}; }
+
+const BODY = 'avatar-studio-body', TONES = ['skin_tone', 'hair_color', 'shirt_color', 'trouser_color'], PARTS = ['hair_style', 'facial_hair', 'build', 'height'];
+/** The body somebody chose, a man or a woman with its colours, hair and build, so that the page starts with it again. Never for an avatar from a photo: that belongs to the photo. */
+export function keepBody(storage, { kind, spec }) {
+  if (!KINDS.includes(kind) || spec.hair_style === 'photo') return;
+  const own = Object.fromEntries([...TONES, ...PARTS].map((k) => [k, spec[k]])), hers = kind === 'female', usual = { ...DEFAULT_SPEC, ...(hers && { hair_color: FEMALE_HAIR }) };
+  keep(storage, BODY, { kind, spec: own, plain: Object.keys(own).every((k) => own[k] === usual[k] || (hers && k === 'hair_style' && own[k] === 'ponytail')) }); // plain: the first picture shows just this one (index.html)
+}
+/** { kind, spec }, every part checked, or null when nobody chose one. */
+export function keptBody(storage) {
+  const b = kept(storage, BODY, null); if (!KINDS.includes(b?.kind)) return null;
+  const s = normalizeSpec(b.spec ?? {}); return { kind: b.kind, spec: Object.fromEntries([...TONES, ...PARTS].filter((k) => b.spec?.[k] !== undefined && !(k === 'hair_style' && s[k] === 'photo')).map((k) => [k, s[k]])) };
+}
 
 /** What the browser kept, or `otherwise` when there is none or it cannot be read. */
 export function kept(storage, key, otherwise) { try { return JSON.parse(storage.getItem(key)) ?? otherwise; } catch { return otherwise; } }
