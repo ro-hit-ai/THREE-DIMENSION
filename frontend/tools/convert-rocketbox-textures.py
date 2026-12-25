@@ -1,4 +1,4 @@
-"""One-time conversion of a Rocketbox character's TGA textures to small JPG/PNG files plus a skin mask.
+"""One-time conversion of a Rocketbox character's TGA textures to small JPG/WebP/PNG files plus a skin mask.
 
     backend/.venv/Scripts/python frontend/tools/convert-rocketbox-textures.py <folder with *_color.tga> <out folder>
 
@@ -34,4 +34,4 @@ for name, img, m in (("head", head, mh), ("body", body, mb)):
 
 cv2.imwrite(f"{out}/head.jpg", head, [cv2.IMWRITE_JPEG_QUALITY, 88])
 cv2.imwrite(f"{out}/body.jpg", body, [cv2.IMWRITE_JPEG_QUALITY, 85])
-cv2.imwrite(f"{out}/hair.png", cv2.resize(hair, (1024, 1024), interpolation=cv2.INTER_AREA), [cv2.IMWRITE_PNG_COMPRESSION, 9])
+cv2.imwrite(f"{out}/hair.webp", cv2.resize(hair, (1024, 1024), interpolation=cv2.INTER_AREA), [cv2.IMWRITE_WEBP_QUALITY, 95])  # a third of the PNG; the shipped files were made from it with Pillow (quality 95, alpha kept exactly)

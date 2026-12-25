@@ -24,7 +24,7 @@ test('the female body is light, has its licence and pictures beside it, and has 
   assert.ok(tris < 9000, `${tris} triangles`);
   const files = fs.readdirSync(DIR);
   assert.ok(files.reduce((s, f) => s + fs.statSync(new URL(f, DIR)).size, 0) < 5e6);
-  for (const f of ['head.jpg', 'body.jpg', 'hair.png', 'skin-mask.png']) assert.ok(files.includes(f), f);
+  for (const f of ['head.jpg', 'body.jpg', 'hair.webp', 'skin-mask.png']) assert.ok(files.includes(f), f);
   assert.match(fs.readFileSync(new URL('LICENSE.md', DIR), 'utf8'), /MIT License[\s\S]*Microsoft/);
   for (const n of JOINT_NAMES) assert.ok(r.bones[n] && r.joints[n], n);
   assert.equal(createAvatar(r).kind, 'female');

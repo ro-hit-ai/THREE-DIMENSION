@@ -54,7 +54,7 @@ function rng(seed) {
   return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-const norm = (v) => { const l = Math.hypot(...v) || 1; return v.map((c) => c / l); };
+const norm = (v) => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; }; // written out: hair calls it some hundred thousand times
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
 /** Height of the hairline for a direction (unit vector) from the middle of the skull: high on the forehead, low at the nape. */
@@ -400,7 +400,7 @@ function growLocks(style, rand) {
   }
   return out;
 }
-const along = (path, s) => { const x = Math.min(path.length - 1.0001, Math.max(0, s) * (path.length - 1)), i = Math.floor(x), f = x - i; return [0, 1, 2].map((k) => path[i][k] * (1 - f) + path[i + 1][k] * f); };
+const along = (path, s) => { const x = Math.min(path.length - 1.0001, Math.max(0, s) * (path.length - 1)), i = Math.floor(x), f = x - i; const a = path[i], b = path[i + 1], g = 1 - f; return [a[0] * g + b[0] * f, a[1] * g + b[1] * f, a[2] * g + b[2] * f]; };
 
 /**
  * One strand of hair with a given thickness (stand): it rises from the scalp to its own height in the hair and then lies along the head with the lock it
@@ -418,12 +418,12 @@ function lyingStrand(style, d, rand, locks) {
   const pts = [], bright = [];
   for (let i = 0; i <= n; i++) {
     const s = i / n, g = along(lock.path, s * reach), together = 1 - 0.7 * smooth(0.1, 1, s) * (1 - stray);
-    const u = norm([0, 1, 2].map((k) => g[k] + shift[k] * (k === 1 && shift[1] < 0 ? together * (1 - s) : together) + (k === 1 ? Math.abs(loose[1]) : loose[k]) * s)); // the lock ends above the collar: no strand further down than it
+    const u = norm([g[0] + shift[0] * together + loose[0] * s, g[1] + shift[1] * (shift[1] < 0 ? together * (1 - s) : together) + Math.abs(loose[1]) * s, g[2] + shift[2] * together + loose[2] * s]); // the lock ends above the collar: no strand further down than it
     const up = norm([u[0] / r[0], u[1] / r[1], u[2] / r[2]]), rise = cfg.rise?.(u) ?? 0, away = rise ? norm([up[0] * (1 - 0.5 * rise), up[1] * (1 - rise) + rise, up[2] * (1 - rise)]) : up;
     const crest = Math.sin(7 * s + lock.phase) * cfg.wave, skin = skinAlong(u); // the wave: a lock rises and falls along its length
     const stand = 0.0022 + cfg.stand(u) * height * (0.85 + 0.32 * lock.high) * smooth(-0.15, 0.4, s) * (1 + 0.16 * crest) * (1 + 0.3 * wave * smooth(0, 0.3, s)) * (1 - 0.35 * smooth(0.6, 1, s));
     bright.push((1 + (0.3 + 0.5 * root) * crest * s) * tone * bold);
-    pts.push([0, 1, 2].map((k) => c[k] + u[k] * r[k] * skin + away[k] * stand)); // combed-up hair stands up from the hairline, not out over the forehead
+    pts.push([c[0] + u[0] * r[0] * skin + away[0] * stand, c[1] + u[1] * r[1] * skin + away[1] * stand, c[2] + u[2] * r[2] * skin + away[2] * stand]); // combed-up hair stands up from the hairline, not out over the forehead
   }
   return { pts, height, bright, root, silver };
 }
@@ -571,13 +571,14 @@ export function buildHair(style, { seed = 7, figure = 'male' } = {}) {
     for (let i = 0; i < n; i++) {
       const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)];
       const tangent = norm([b[0] - a[0], b[1] - a[1], b[2] - a[2]]);
-      const side = norm(cross(tangent, normalAt(pts[i])));
+      const nn = normalAt(pts[i]); // the head's own curve: light rolls over the hair as a whole, not over each ribbon
+      const side = norm(cross(tangent, nn));
       const w = (cfg.width ?? 0.0055) * fine * (lying ? (0.7 + 0.3 * smooth(0, 0.25, i / (n - 1))) * (1 - 0.85 * (i / (n - 1)) ** 1.6) : 1 - 0.8 * (i / (n - 1))); // half width, tapering to the tip
       pos.push(pts[i][0] - side[0] * w, pts[i][1] - side[1] * w, pts[i][2] - side[2] * w, pts[i][0] + side[0] * w, pts[i][1] + side[1] * w, pts[i][2] + side[2] * w);
       const g = base * clump * (0.78 + 0.22 * (i / (n - 1))) * (lying?.bright[i] ?? 1) * (1 + 0.5 * (1 - fine)); // thin hair at the edge lets the light through
       shade.push(g, g);
-      const nn = normalAt(pts[i]); // the head's own curve: light rolls over the hair as a whole, not over each ribbon
-      normals.push(...nn, ...nn); along.push(...tangent, ...tangent); const open = Math.max(0.3 * (lying?.root ?? 0), 0.5 * (1 - fine)), at = open + (1 - open) * (i / (n - 1)); // a lifted front and the thin hair at the edge show their roots: not as dark there as in the middle of the hair
+      normals.push(nn[0], nn[1], nn[2], nn[0], nn[1], nn[2]); along.push(tangent[0], tangent[1], tangent[2], tangent[0], tangent[1], tangent[2]);
+      const open = Math.max(0.3 * (lying?.root ?? 0), 0.5 * (1 - fine)), at = open + (1 - open) * (i / (n - 1)); // a lifted front and the thin hair at the edge show their roots: not as dark there as in the middle of the hair
       card.push(0, at, id, 1, at, id); silver.push(lying?.silver ?? 0, lying?.silver ?? 0); hairs.push((2 * w) / HAIR_GAP, (2 * w) / HAIR_GAP);
     }
     for (let i = 0; i < n - 1; i++) { const a = first + 2 * i; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }

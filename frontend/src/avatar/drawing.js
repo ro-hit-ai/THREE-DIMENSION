@@ -184,16 +184,17 @@ export function createDrawing(scene, { name = 'realistic' } = {}) {
     }
     return { roots, lights };
   }
-  /** Gets the shaders of new outlines made ahead, so the first change of look does not wait for them. Between two pictures only. */
+  const here = (o) => { while (o.parent) o = o.parent; return o === scene; };
+  /** Gets the shaders of new outlines made ahead, so the first change of look does not wait for them. Between two pictures only, and not before the avatar itself is there: it would wait for them (stage.js, getReady). */
   function warm(renderer, camera) {
-    const some = fresh; fresh = [];
-    for (const o of some) if (o.parent) renderer.compile(o, camera, scene);
+    const some = fresh.filter(here); fresh = fresh.filter((o) => o.parent && !some.includes(o));
+    for (const o of some) renderer.compile(o, camera, scene);
   }
   let waiting = false;
   scene.onBeforeRender = (renderer, _scene, camera) => {
     const { roots, lights } = prepare(camera);
     unseen.leaveOut(roots, lights, camera);
-    if (!fresh.length || waiting) return;
+    if (waiting || !fresh.some(here)) return;
     waiting = true; setTimeout(() => { waiting = false; warm(renderer, camera); }, 0);
   };
 

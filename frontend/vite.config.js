@@ -2,6 +2,7 @@ import { defineConfig } from 'vite';
 
 export default defineConfig(({ mode }) => ({
   define: { __FRIENDS__: JSON.stringify(mode === 'friends') }, // npm run build:friends (src/friends.js)
+  build: { rolldownOptions: { output: { codeSplitting: { groups: [{ name: 'three', test: /node_modules[\\/]three[\\/]build/ }] } } } }, // a file of its own: it stays in the browser when only the app changed
   worker: { format: 'es' }, // the face tracker (src/mirror/tracker.worker.js)
   server: {
     port: 5173,
