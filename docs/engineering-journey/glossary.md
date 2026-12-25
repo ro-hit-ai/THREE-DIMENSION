@@ -6,6 +6,8 @@ Words are added with the chapter that first needs them. The number is that chapt
 | --- | --- | ---: |
 | **API schema number** | A number the page compares with the backend's, so an old backend is noticed instead of causing odd errors. | 2 |
 | **Backend** | The Python program that answers the page's requests and keeps data. Started as one address, `/api/health`. | 1 |
+| **Blendshape score** | A number from 0 to 1 for one expression, such as `jawOpen`. MediaPipe gives 52. | 5 |
+| **Calibration** | Finding out what a tool shows for a known or resting state, and correcting for it. | 5 |
 | **CC0, MIT** | Licences. CC0 gives up all rights; MIT allows nearly everything as long as the licence text stays with the work. | 4 |
 | **Codec, WebCodecs** | A way to pack pictures or sound; WebCodecs is the browser's direct access to it. | 3 |
 | **Draw call** | One order to the graphics card to draw something. Many small orders cost more than one big one. | 4 |
@@ -16,16 +18,20 @@ Words are added with the chapter that first needs them. The number is that chapt
 | **Frontend** | What runs in the browser: the page, the 3D stage and the avatar. | 1 |
 | **Idle layer** | The movement that is always there: breathing and a slight sway. | 1 |
 | **Interface** | The small set of names one part promises to the others. Behind it anything may change. | 1 |
+| **Jitter** | Small trembling in measured values. (In networks: arrival times that vary.) | 5 |
 | **Joint** | A named turning point such as `elbow_l`. Turning it moves everything below it. | 1 |
 | **Landmarks** | Named points on a face, such as the eye corners or the tip of the chin. | 2 |
 | **`lerp`** | "Linear interpolation": the value a given share of the way from one number to another. | 1 |
 | **Material** | How a surface answers to light: its colour, how rough, how metallic. | 1 |
 | **Median** | The middle value of a sorted list. One extreme value does not move it. | 2 |
+| **MediaPipe** | Google's free toolkit for reading faces, hands and bodies from pictures. | 5 |
 | **Mesh** | A shape made of triangles, together with its material. | 1 |
 | **Milestone** | A step that is finished, committed and judged before the next begins. | 1 |
 | **Morph target** | A second position for every point of a shape; the graphics card blends towards it. | 2 |
 | **Neutral (retargeting)** | How a foreign bone is turned when the model stands in our zero pose. | 4 |
+| **One Euro filter** | Smoothing that is strong for slow movement and weak for fast movement. | 5 |
 | **Orbit controls** | The Three.js helper that turns the camera around a point when you drag. | 1 |
+| **Pinning** | Asking for exactly one version of a package. | 5 |
 | **Promise** | JavaScript's "I will tell you when it is done". `play('wave')` gives one. | 1 |
 | **Proxy (Vite)** | The page's server passes `/api` on to the backend, so the browser sees one address. | 1 |
 | **Pure function** | Same input, same output, no memory and no side effects. | 1 |
@@ -43,7 +49,9 @@ Words are added with the chapter that first needs them. The number is that chapt
 | **Skinning** | Points of the skin follow several bones, each with a share, so elbows bend softly. | 4 |
 | **Spec** | The short list of measurements that describes an avatar: colours, proportions, hair. | 2 |
 | **Texture** | A picture laid over a shape. | 2 |
+| **Transform (4 × 4)** | Sixteen numbers that say how something is turned, moved and scaled. | 5 |
 | **Triangle count** | Shapes are made of triangles; fewer are quicker to draw. | 4 |
 | **TTS** | "Text to speech": a voice made by the computer. | 3 |
 | **Viseme** | The mouth shape that belongs to a speech sound. P, b and m share one: lips closed. | 3 |
 | **WebGL** | The browser's way to the graphics card. Three.js speaks it for us. | 1 |
+| **Worker** | A second thread in the browser. It cannot touch the page, only exchange messages with it. | 5 |

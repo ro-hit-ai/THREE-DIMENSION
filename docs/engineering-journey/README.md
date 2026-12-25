@@ -31,7 +31,7 @@ Codes such as `9886a2d` are commits. `git show 9886a2d` shows one; `git show 988
 | 2 | [Photo to avatar: face checks, measurements, the photo on the head](features/02-photo-to-avatar.md) | written |
 | 3 | [Voice and lip sync](features/03-voice-and-lip-sync.md) | written |
 | 4 | [Bodies, hair and clothes](features/04-bodies-hair-clothes.md) | written |
-| 5 | Facial tracking (MediaPipe) and mirror mode | planned |
+| 5 | [Facial tracking (MediaPipe) and mirror mode](features/05-facial-tracking.md) | written |
 | 6 | Live rooms and multiplayer | planned |
 | 7 | The World | planned |
 | 8 | Friends and social systems | planned |

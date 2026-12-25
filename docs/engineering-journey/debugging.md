@@ -123,3 +123,21 @@ Each entry goes from symptom to cause to fix. If a step has no record, the entry
 - **Fix:** leave out what cannot be seen and draw far people more simply: 1.48 million triangles, 25.6 ms instead of 29.1 ms for one picture in that
   measurement. Later measurements for the World are in `docs/WORLD.md`.
 - **Lesson:** halving the triangles did not halve the time. Triangles were only a part of the cost, and measuring both shows it.
+
+<a id="b-012"></a>
+### B-012: The avatar does not close its eyes
+
+- **Status:** fixed in `3cb5c09`, 23 December, before the feature was merged.
+- **Symptom:** in the first check a shut eye on the tracked face left the avatar's eye half open.
+- **Cause:** the tracker's score for a shut eye was only 0.35 to 0.4. It is a score, not a percentage of closing.
+- **Fix:** a ramp: a little above the person's own open value is "open", about 0.4 is "shut".
+- **Lesson:** look at the real range of a number before you use it.
+
+<a id="b-013"></a>
+### B-013: The picture stutters while the camera is on
+
+- **Status:** fixed in `37328ad`, 25 December.
+- **Symptom:** in hangouts drawing was held up again and again.
+- **Cause:** reading one face took about 45 ms on the page's own thread. At 60 pictures a second there are 17 ms for everything.
+- **Fix:** the tracker moved into a *worker*, a second thread, and reads at most 20 times a second. Browsers that cannot do that read on the page, as before.
+- **Lesson:** what takes longer than one picture must not run where pictures are drawn.

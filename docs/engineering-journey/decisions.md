@@ -66,3 +66,15 @@ One entry per decision that later work depended on. "Reason" says whether it was
 - **Reason:** recorded: one shared number in the shader and no second model.
 - **What followed:** every new piece of clothing has both looks at once.
 - **Price:** each lit material has to carry the extra lines.
+
+### D-012: Pin MediaPipe to 0.10.35
+- **When:** 23 December, `bd23794`.
+- **Reason:** recorded: from 1.0.0 on the package reports usage to a Google server every minute.
+- **What followed:** the check also fails if the page loads anything from elsewhere.
+- **Price:** no improvements from newer versions until somebody reads them as carefully.
+
+### D-013: Only face values leave the computer, never a picture
+- **When:** 23 December for live rooms (`148290b`), 25 December for hangouts (`37328ad`).
+- **Reason:** recorded: privacy.
+- **What followed:** little data, and the receiver checks a short list of numbers. A camera is off until pressed, each time, with a sign while it is on.
+- **Price:** what the 52 scores do not contain, nobody sees.
