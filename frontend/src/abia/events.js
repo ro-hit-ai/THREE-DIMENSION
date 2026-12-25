@@ -11,7 +11,7 @@ export const ACTIVITIES = {
   walk: { label: 'A walk for two', people: [2, 2], learns: ['pair', 'world'] },
   ride: { label: 'A car ride', people: [2, 2], learns: ['pair', 'world'] },
   hangout: { label: 'A group hangout', people: [2, 6], learns: ['group', 'world'] },
-  explore: { label: 'Seeing a new place', people: [1, 6], learns: ['explore', 'world'] },
+  newplace: { label: 'Seeing a new place', people: [1, 6], learns: ['explore', 'world'] },
   dressup: { label: 'Dressing up your avatar', people: [1, 1], learns: ['creative'] },
   pet: { label: 'Playing with your pet', people: [1, 6], learns: ['world'] },
 };
@@ -38,7 +38,7 @@ const people = (v) => Number.isInteger(v) && v >= 1 && v <= 8, place = (v) => PL
  * Every event is something the person chose to do. Leaving once says little, so it weighs little. "chosen: false" (taken along by others) weighs less too.
  */
 export const EVENTS = {
-  place_visited: { needs: { place }, may: { chosen: yes }, once: 'place', says: (e, { fresh }) => [['explore', fresh ? 1 : 0.4, 0.5], ['world', 1, 0.5]] },
+  place_visited: { needs: { place }, may: { chosen: yes }, once: 'place', says: (e, { fresh }) => [['newplace', fresh ? 1 : 0.4, 0.5], ['explore', fresh ? 1 : 0.4, 0.5], ['world', 1, 0.5]] },
   walk_completed: { needs: {}, may: { chosen: yes }, says: () => [['walk', 1, 1], ['world', 1, 0.5], ...size(2)] },
   ride_completed: { needs: {}, may: { chosen: yes }, says: () => [['ride', 1, 1], ['world', 1, 0.5], ...size(2)] },
   hangout_joined: { needs: { people }, may: { chosen: yes, started: yes }, says: (e) => [['hangout', 1, 0.5], ...size(e.people), ...start(e)] },

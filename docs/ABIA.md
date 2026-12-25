@@ -1,6 +1,6 @@
 # ABIA: suggestions that learn from what you choose
 
-**State:** the engine only (`frontend/src/abia/`, tests in `frontend/test/abia.test.js`). Nothing in the app uses it yet: there is no setting, no screen, and nothing is recorded.
+**State:** the engine and the "My preferences" panel (`frontend/src/abia/`, tests in `frontend/test/abia.test.js` and `abia_panel.test.js`). Nothing in the app uses them yet: the panel is not placed anywhere, and nothing is recorded.
 
 It learns which activities somebody tends to choose in the app and suggests some. It makes no claim about personality, mood or wellbeing, and it does not count time spent.
 
@@ -28,5 +28,11 @@ Score = 0.40 preference + 0.20 fits here + 0.15 not done lately + 0.15 someone i
 `mode`, `setMode`, `record(event)`, `suggestions(offers, { people })`, `learned()`, `history()`, `correct(key, value)`, `changes()`, `answerChange(key, yes)`, `reset(key?)`, `forget()`.
 None of them throws. The page has to do three things itself: call `forget()` when a profile is deleted, hide a dismissed suggestion for the visit while learning is paused or off (it is not recorded then), and never show or send one person's suggestions to others.
 
+## My preferences (`panel.js`, `preferences.css`)
+`createPreferences({ root, abia })` fills an empty box and returns `{ refresh }`; call `refresh()` when the panel is opened. It has:
+- What it does, where that stays and what is never kept, before anyone turns it on; then On, Paused and Off.
+- Everything that can be learned, in words. Each can be set to "I like this", "It's okay" or "Not for me", given back to learning, or forgotten.
+- Every note it made, the question when a choice seems to have changed, starting from zero, and deleting everything. Both deletions ask once more.
+
 ## Not built
-The setting and its text, the calls from Friends, the World and My avatar, the place where suggestions show, and figures about the community (they need at least 20 people who agreed).
+The place of the panel in the app, the calls from Friends, the World and My avatar, the place where suggestions show, and figures about the community (they need at least 20 people who agreed).

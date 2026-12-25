@@ -9,7 +9,7 @@ const AGAIN = 14; // days until something done before is as good as new
 const HIDE = [7, 14, 28, 56]; // days an activity stays away after it was dismissed once, twice, ... in a row
 
 const unit = (v, otherwise = NEUTRAL) => (typeof v === 'number' && v >= 0 && v <= 1 ? v : otherwise);
-const DONE = { walk_completed: 'walk', ride_completed: 'ride', hangout_joined: 'hangout', avatar_customised: 'dressup', pet_interaction: 'pet', place_visited: 'explore' };
+const DONE = { walk_completed: 'walk', ride_completed: 'ride', hangout_joined: 'hangout', avatar_customised: 'dressup', pet_interaction: 'pet', place_visited: 'newplace' };
 const does = (e) => DONE[e.name] ?? (e.name === 'game_joined' || e.name === 'game_completed' ? e.activity : null);
 
 /** For each activity when it was last done, and until when it stays away. Doing it of one's own will brings it back. */

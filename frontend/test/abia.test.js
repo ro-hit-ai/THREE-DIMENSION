@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
-import { ACTIVITIES, EVENTS, PLACES, clean, isKey } from '../src/abia/events.js';
+import { ACTIVITIES, DIMENSIONS, EVENTS, PLACES, clean, isKey } from '../src/abia/events.js';
 import { DAY, NEUTRAL, RATE, changes, confidence, evidence, fade, learn, step } from '../src/abia/learn.js';
 import { CURIOUS, WEIGHTS, suggest } from '../src/abia/suggest.js';
 import { KEEP_DAYS, MOST, createAbia } from '../src/abia/index.js';
@@ -31,15 +31,18 @@ test('only what is on the list is taken: one field too many, a wrong value or a 
 
 test('the list itself: places are those of the app, and events speak only of things that can be learned', () => {
   const src = fs.readFileSync(new URL('../src/places/index.js', import.meta.url), 'utf8');
+  for (const id of Object.keys(ACTIVITIES)) { assert.ok(!Object.hasOwn(DIMENSIONS, id), id); assert.ok(ACTIVITIES[id].learns.every((d) => Object.hasOwn(DIMENSIONS, d)), id); }
   for (const p of PLACES) assert.match(src, new RegExp(`\\b${p}\\b`));
   for (const [name, d] of Object.entries(EVENTS)) for (const [k, v, q] of d.says({ name, activity: 'draw', place: 'beach', people: 3, liked: 1, started: true }, { fresh: true })) assert.ok(isKey(k) && v >= 0 && v <= 1 && q > 0 && q <= 1, `${name} ${k}`);
 });
 
-test('nothing in it can send anything, or reach the page, the camera or the AI', () => {
+test('nothing in it can send anything, or reach the camera or the AI; only the panel has to do with the page', () => {
   const dir = new URL('../src/abia/', import.meta.url);
   for (const f of fs.readdirSync(dir)) {
     const src = fs.readFileSync(new URL(f, dir), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
-    assert.doesNotMatch(src, /\b(fetch|XMLHttpRequest|WebSocket|sendBeacon|EventSource|document|window|globalThis|navigator|indexedDB)\b|import\(|https?:|\/api/, f);
+    if (f.endsWith('.css')) { assert.doesNotMatch(src, /url\(|@import/, f); continue; }
+    assert.doesNotMatch(f === 'panel.js' ? src.replace('doc = document', '') : src, /\b(fetch|XMLHttpRequest|WebSocket|sendBeacon|EventSource|document|window|globalThis|navigator|indexedDB)\b|import\(|https?:|\/api/, f);
+    assert.doesNotMatch(src, /innerHTML|insertAdjacent|outerHTML/, f);
     for (const [, from] of src.matchAll(/from '([^']+)'/g)) assert.match(from, /^\.\/\w+\.js$/, f);
   }
 });
@@ -95,7 +98,7 @@ test('the score is the plain weighted sum; the weights make one', () => {
 
 test('only what can be done with those who are here, each once, and never something unknown', () => {
   const ids = (people) => suggest([...all, ...all, { id: 'constructor' }, { id: 'casino' }], { people, now: T0, most: 99 }).map((s) => s.id).sort();
-  assert.deepEqual(ids(1), ['dressup', 'explore', 'pet']); assert.ok(!ids(4).includes('tictactoe') && ids(4).includes('quiz')); assert.equal(new Set(ids(2)).size, ids(2).length);
+  assert.deepEqual(ids(1), ['dressup', 'newplace', 'pet']); assert.ok(!ids(4).includes('tictactoe') && ids(4).includes('quiz')); assert.equal(new Set(ids(2)).size, ids(2).length);
 });
 
 test('dismissed: away for a week, then two; doing it again brings it back, being taken along does not', () => {
