@@ -243,7 +243,7 @@ export function createAvatar(rig = buildRig()) {
     /** Walks on the spot at so many metres a second; whoever moves the avatar over the ground says how fast (world/). 0: stands. */
     setWalk(speed) { walk.speed = Math.max(0, speed); },
     /** Sits down on a seat so many metres high, or stands up again (null). Whoever moves the avatar puts it on the seat. wheel: a steering wheel in its hands, turned so far (sit.js). */
-    setSit(height, wheel = null) { sit.on = Number.isFinite(height); sit.wheel = wheel; if (sit.on) sit.height = height; },
+    setSit(height, wheel = null, at_once = false) { sit.on = Number.isFinite(height); if (at_once && sit.on) sit.k = 1; sit.wheel = wheel; if (sit.on) sit.height = height; },
     /** For a picture: no blink while on. */
     setStill(on) { still = !!on; },
     setReducedMotion(v) { ctx.reduced = !!v; },
