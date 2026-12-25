@@ -115,7 +115,10 @@ export function initDating({ currentAvatarId = () => null, rooms = null, pets = 
 
   // ---- people, matches, my profile: once there is a profile ----
   const TABS = [['people', 'People'], ['matches', 'Connected'], ['profile', 'My profile']];
+  let square = null, onNews = () => {}; // the World: { on, here (id), go (id), blocked (id), leave () }
+  const offSquare = () => { if (square?.on) square.leave(); }; // a hangout and the profile's screens need the stage
   const dates = rooms && stage && createDateView({
+    before: offSquare,
     box: dateBox, rooms, pets, name: () => draft.display_name, say: speak, stage,
     body: { wanted: () => ({ woman: 'female', man: 'male' })[draft.gender] ?? null, now: () => avatarBody?.now() ?? null, use: (kind) => avatarBody?.use(kind),
       /** The avatar on our card, when the one on the stage is another and not made from a photo: how to put it on. */
@@ -130,7 +133,7 @@ export function initDating({ currentAvatarId = () => null, rooms = null, pets = 
     reasons: () => options?.report_reasons ?? [],
     onEnd: () => { people.gone(); people.show(); panel.scrollTop = 0; },
   });
-  const people = createPeople({ box: peopleBox, dates, portraits, intro, say, me: () => me, options: () => options, shown: () => !panel.hidden && tab !== 'profile' && !dates?.on, view: () => tab, go: (t) => showTab(t), change: () => guide.open(1), onCount: drawTabs });
+  const people = createPeople({ box: peopleBox, dates, portraits, intro, say, me: () => me, options: () => options, shown: () => !panel.hidden && tab !== 'profile' && !dates?.on, view: () => tab, go: (t) => showTab(t), change: () => guide.open(1), onCount() { drawTabs(); onNews(); }, square: () => (square?.on ? square : null) });
   function drawTabs() {
     tabs.hidden = !me || !options;
     const news = people.news;
@@ -168,7 +171,7 @@ export function initDating({ currentAvatarId = () => null, rooms = null, pets = 
   }
 
   begin.addEventListener('click', () => { say(''); guide.open(begun); });
-  around.addEventListener('click', () => document.getElementById('nav-world')?.click());
+  around.addEventListener('click', () => document.getElementById(square?.on ? 'drawer-close' : 'nav-world')?.click());
 
   /** Nothing can be shown yet: says why, and the way on. */
   function away(why) { form.hidden = false; say(why, 'error'); const again = el('button', { type: 'button', className: 'primary', textContent: 'Try again' }); again.addEventListener('click', start); form.replaceChildren(again); }
@@ -187,7 +190,7 @@ export function initDating({ currentAvatarId = () => null, rooms = null, pets = 
     onKeep(id) { if (!me) { begun = id; keepDraft(session, draft, id); } },
     onClose() { intro?.stop(); draw(); if (me) people.show(); },
     scene: {
-      on() { stage?.body?.(); stage?.place('rooftop'); standAside(); wide.addEventListener('change', standAside); },
+      on() { offSquare(); stage?.body?.(); stage?.place('rooftop'); standAside(); wide.addEventListener('change', standAside); },
       off() { stage?.place(null); wide.removeEventListener('change', standAside); view?.stage.standAt(null); },
       act: (name) => stage?.act?.(name), place: (name) => stage?.place(name), confetti: () => stage?.confetti?.(), calm: () => !!view?.reducedMotion?.(),
     },
@@ -332,6 +335,11 @@ export function initDating({ currentAvatarId = () => null, rooms = null, pets = 
     panel,
     /** Our profile, { id, key }, or null. */
     get me() { return me; },
+    /** The World says who stands on its square (world/index.js); news () is called when there is something new here. */
+    connect(world, news) { square = world; onNews = news; },
+    here: () => people.here(),
+    get news() { return me ? people.news : 0; },
+    get friends() { return me ? people.friends : null; },
     /** A date with someone who became a match in the avatar world: opens the panel. from: see dateView.js join. */
     async meet(who, code, from) {
       if (!dates || !me) return false;

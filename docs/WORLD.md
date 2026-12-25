@@ -19,6 +19,10 @@ fountain by itself, also when the person walks on. For the beach, the mountains 
 hangouts there are shown too. Touching someone's avatar, or **Go** beside their name, opens it with that person. They can always say no, and are then not asked again by you for a minute. An invitation nobody
 answers ends after 45 seconds. *Don't approach me* and *Mute* keep invitations away as well; whoever asked hears only that it does not work just now. People you were away with before are marked **met before**.
 
+**Your friends are here too.** With a Friends profile there is **Friends** on the square: the same panel as from the menu, beside the square, so one goes on seeing it and is still seen. It says which of those one
+is connected with stand on the square now; in a chat there is **Go to them** for those and **Call them over** (a message) for the others. Chats, new people and one's profile are all there. Accepting a hangout
+in a chat, inviting to one, or changing the profile needs the stage, so then one leaves the square first. Walking about with somebody, the panel is closed. Whether a friend is in the World is only seen from the square itself.
+
 **Getting out and back in.** **Get out** ends the ride for you only: the other one drives on, and on the square you see **Hop back in** for as long as they do (at most an hour). After a block there is no way back in.
 What you type in the car shows in a cloud beside your head, and your avatar says it.
 
@@ -68,6 +72,8 @@ began) and on a hangout; read with `scripts/dating_reports.py` (docs/DATING_SAFE
   as by any hangout, but it is shown here and not in Friends, so Block in the car blocks in Friends too.
 - `frontend/src/world/travel.js` is "Where to?": what was typed is read in the page itself, by simple rules in English. An invitation (`lobby-invite`) is a meeting like any other on the server, only that the first
   pick is no secret. `lobby-rejoin` lets someone back into a car: the server checks that they were in it, that exactly one person still is, and that neither blocked the other.
+- **Friends on the square**: `lobby_dating.py` friends () says who is connected. Only between two who are does the server tell a profile's id (`friend`), so the page can find them in the Friends panel
+  (`dating/people.js` square). It is looked up when somebody comes in. Blocking someone in the panel blocks them on the square as well.
 - **Met before**: a browser keeps the server's tags of the people it was away with (`worldMet`, as `worldBlocked` for blocks) and says them on coming in; only that browser is told who it is. Blocking someone forgets them.
 - `frontend/src/world/bubbles.js` are the clouds in the car: page elements over the picture, not part of the 3D scene. Whoever sits left has theirs on the left.
 - `frontend/src/world/together.js` has the stickers, voice messages and the selfie. They go over the line for two that hangouts use; nothing is stored anywhere.

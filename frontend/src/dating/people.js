@@ -22,9 +22,10 @@ const p = (text, className = 'hint') => el('p', { textContent: text, className }
  * @param dates dateView.js: invite(match), join(match, code); null: none
  * @param portraits portrait.js: draws the avatars; null: only first letters
  * @param intro intro.js: says the hello on a card
+ * @param square () -> while we stand on the square of the World, { here (id), go (id), blocked (id) }: which of our friends stand there too; else null
  * @param go (tab) opens a tab; say (text, kind) the line under the panel; onCount () when `news` changed
  */
-export function createPeople({ box, me, options, dates, portraits = null, intro = null, say, view, shown, go, change = () => go('profile'), onCount = () => {}, storage = window.localStorage }) {
+export function createPeople({ box, me, options, dates, portraits = null, intro = null, say, view, shown, go, change = () => go('profile'), onCount = () => {}, square = () => null, storage = window.localStorage }) {
   let data = null, chat = null, lastPass = null, busy = false, asked = 0, sure = null, reporting = false, allOn = ''; // allOn: the day on which Show more was pressed; chat: { id, last, list }; sure: the button that waits for a second press
   const seen = () => { try { return JSON.parse(storage.getItem(SEEN) ?? '[]'); } catch { return []; } };
   const label = (list, id) => options()?.[list]?.find((x) => x.id === id)?.label ?? id;
@@ -95,7 +96,7 @@ export function createPeople({ box, me, options, dates, portraits = null, intro 
   const blockButton = (c) => twice('Block', `Press again to block ${c.display_name}`, async () => {
     const r = await blockPerson(me(), c.id);
     if (!r.ok) { problem(r); return; }
-    chat = null; await load(); draw(); say(`${c.display_name} is blocked. You no longer see each other, and they are not told.`, 'good');
+    square()?.blocked(c.id); chat = null; await load(); draw(); say(`${c.display_name} is blocked. You no longer see each other, and they are not told.`, 'good');
   });
 
   /** The form in place of the card or the chat. */
@@ -107,7 +108,7 @@ export function createPeople({ box, me, options, dates, portraits = null, intro 
         async send(report) {
           const r = await reportPerson(me(), c.id, report);
           if (!r.ok) return r.body?.error?.message ?? 'The report could not be saved. Is the backend running?';
-          reporting = false; if (report.block) chat = null;
+          reporting = false; if (report.block) { square()?.blocked(c.id); chat = null; }
           await load(); draw(); if (chat) catchUp();
           say(report.block ? `Thank you. Your report is saved, and ${c.display_name} is blocked.` : 'Thank you. Your report is saved.', 'good');
           return null;
@@ -163,15 +164,27 @@ export function createPeople({ box, me, options, dates, portraits = null, intro 
   // ---- Matches ----
   function drawMatches() {
     if (!data.matches.length) return [el('h3', { textContent: 'No connections yet' }), p('When you and someone else both choose Connect, you can write to each other here and meet as avatars in a live room.'), button('See people', () => go('people'), 'primary')];
-    return [el('ul', { className: 'dating-matches' }, ...data.matches.map((m) => {
+    return [el('ul', { className: 'dating-matches' }, ...[...data.matches].sort((a, b) => isHere(b.id) - isHere(a.id)).map((m) => {
       const isNew = m.unread || (!m.last && !seen().includes(m.id));
       const line = m.last ? `${m.last.mine ? 'You: ' : ''}${m.last.text}` : 'You are connected. Say hello!';
       const b = el('button', { type: 'button', className: 'dating-match' }, badge(m),
-        el('span', { className: 'dating-match-text' }, el('strong', { textContent: `${m.display_name}, ${m.age}` }), el('span', { textContent: line })),
+        el('span', { className: 'dating-match-text' }, el('strong', { textContent: `${m.display_name}, ${m.age}` }), isHere(m.id) ? el('span', { className: 'dating-here', textContent: 'On the square now' }) : null, el('span', { textContent: line })),
         isNew ? el('span', { className: 'dating-new', textContent: m.unread ? String(m.unread) : 'New' }) : el('span', { className: 'hint', textContent: m.last ? timeText(m.last.at) : '' }));
       b.addEventListener('click', () => openChat(m.id));
       return el('li', {}, b);
     }))];
+  }
+
+  // ---- on the square of the World ----
+  const isHere = (id) => !!square()?.here(id);
+  /** In a chat, while we are on the square: go to them there, or ask them to come. */
+  function onSquare() {
+    const s = square(), box_ = chat?.here; if (!box_) return;
+    const at = s ? isHere(chat.id) ? 'here' : 'away' : ''; if (box_.dataset.at === at) return;
+    box_.dataset.at = at; box_.hidden = !s; if (!s) return;
+    const c = chat.who;
+    box_.replaceChildren(...(at === 'here' ? [el('span', { className: 'dating-here', textContent: 'On the square now' }), button('🧭 Go to them', () => square()?.go(c.id), 'primary')]
+      : [el('span', { className: 'hint', textContent: 'Not on the square' }), button('👋 Call them over', () => once(async () => { if (await chat.post('I\u2019m on the square in the World. Come and join me!')) say(`${c.display_name} finds your message in Friends.`, 'good'); }))]));
   }
 
   function openChat(id, fresh = false) {
@@ -209,13 +222,14 @@ export function createPeople({ box, me, options, dates, portraits = null, intro 
     write.addEventListener('submit', (e) => { e.preventDefault(); const text = input.value.trim(); if (text) once(async () => { if (await post(text)) input.value = ''; }); });
     const ideas = el('div', { className: 'dating-ideas' }, p('To start:'), ...openers(c, (i) => label('interests', i)).map((t) => button(t, () => { input.value = t; input.focus(); })));
     const again = p('You both would like to meet again.', 'dating-news'); again.hidden = !c.again;
-    Object.assign(chat, { list, ideas, last: 0, who: c, again });
-    chat.photos?.close();
+    const here = el('div', { className: 'row dating-square', hidden: true });
+    Object.assign(chat, { here, post, list, ideas, last: 0, who: c, again });
+    onSquare(); chat.photos?.close();
     chat.photos = createPhotos({ c, photos: c.photos, me, button, twice, once, say, go, suggest(t) { input.value = t; input.focus(); }, onStep(now) { const m = data?.matches.find((x) => x.id === c.id); if (m) m.photos = now; } });
     const meet = dates && button('Invite to hang out', () => { say(''); dates.invite(c); });
     return [
       chat.fresh ? el('p', { className: 'dating-news', role: 'status', textContent: `You\u2019re connected! ${c.display_name} wants to be friends too.` }) : null,
-      button('\u2039 All connections', () => { chat.photos.close(); chat = null; say(''); draw(); }), about(c),
+      button('\u2039 All connections', () => { chat.photos.close(); chat = null; say(''); draw(); }), about(c), here,
       chat.again, list, ideas, write, meet, chat.photos.box,
       el('details', {}, el('summary', { textContent: `About ${c.display_name}` }), el('div', { className: 'dating-card' }, ...hello(c), ...facts(c)),
         el('div', { className: 'row' }, twice('End this connection', 'Press again: your messages are deleted', async () => {
@@ -263,12 +277,16 @@ export function createPeople({ box, me, options, dates, portraits = null, intro 
     },
     /** Whether the open chat is still there is looked up again: a date may have ended with a block. */
     gone() { if (chat) { const id = chat.id; load().then(() => { if (chat?.id === id && !data?.matches.some((m) => m.id === id)) { chat = null; draw(); } }); } },
+    /** Someone came to the square or left it, or we did. */
+    here() { if (!data || !shown() || view() !== 'matches') return; if (chat) onSquare(); else if (!box.contains(document.activeElement)) draw(); },
     async refresh() { await load(); if (shown() && !chat) draw(); },
     clear() { data = chat = lastPass = null; box.replaceChildren(); onCount(); },
     /** Writes to a match, from outside the chat. */
     async write(id, text) { const r = await sendMessage(me(), id, text); if (r.ok && chat?.id === id) await catchUp(); return r.ok; },
     /** How far the photos of a match are shown (0 to 3), as far as known here. */
     photoStep: (id) => data?.matches.find((m) => m.id === id)?.photos.step ?? 0,
+    /** How many are connected with us, or null while that is not known. */
+    get friends() { return data ? data.matches.length : null; },
     get news() { return data ? countNews(data.matches, seen()) : 0; },
   };
 }

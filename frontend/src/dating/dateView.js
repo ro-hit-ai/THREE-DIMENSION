@@ -27,7 +27,7 @@ const button = (text, act, className = '') => { const b = el('button', { type: '
  * @param pets () -> pets/index.js, our own pet: its tricks
  * @param onEnd () the date is over and the panel is free again
  */
-export function createDateView({ box, rooms, name, say, stage, body, invite, again, dated = () => {}, photo = () => false, video = async () => null, block, report, reasons = () => [], pets = () => null, onEnd }) {
+export function createDateView({ box, rooms, name, say, stage, body, invite, again, dated = () => {}, photo = () => false, video = async () => null, block, report, reasons = () => [], pets = () => null, onEnd, before = () => {} }) {
   let allow = null, allowGuest = null; // allows recording again: after a date, and after a room where someone else is on a date
   let date = null; // { who: { id, display_name }, game: createDate, met, peer, over, code, trouble, reporting }
   const id = () => rooms.view?.me ?? null, peer = () => rooms.view?.peer ?? null;
@@ -139,6 +139,7 @@ export function createDateView({ box, rooms, name, say, stage, body, invite, aga
   }
 
   function begin(who, host, { place, extra = null, done = null, blocked = null } = {}) {
+    before();
     const game = createDate({ place, me: id, them: peer, send: (d) => rooms.date(d), onChange: draw, onAgree: () => stage.glad() });
     allow?.(); allow = forbidRecording(NO_RECORDING);
     date = { who, game, host, met: false, peer: null, code: host ? null : '', over: false, trouble: '', shown: '', set: '', extra, done, blocked, reporting: false, lines: null, own: [], meter: createMeter() };
