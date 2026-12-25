@@ -26,6 +26,8 @@ in a chat, inviting to one, or changing the profile needs the stage, so then one
 **Getting out and back in.** **Get out** ends the ride for you only: the other one drives on, and on the square you see **Hop back in** for as long as they do (at most an hour). After a block there is no way back in.
 What you type in the car shows in a cloud beside your head, and your avatar says it.
 
+**A phone held sideways.** The walk's panel stands beside the two (in the car on the left, with the pad on the right), so nobody is hidden (`src/world/beside.js`).
+
 **The car ride.** One of the two drives through the streets, the other rides along and sees the same. Arrow keys (or W A S D) on a computer, the round pad on a phone. **May I drive?** asks for the
 wheel: after a yes the car stops and the other one has it. Talking, stickers, voice messages, the selfie, Block and Report are as on a walk (on a phone under **More**). If one leaves, the other can drive on.
 
