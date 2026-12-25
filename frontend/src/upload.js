@@ -216,7 +216,7 @@ export function initUploadPanel(root, { onSpec = () => {}, onDeleted = () => {},
     measuring = false;
     working = false; refresh();
     if (r.ok) {
-      setStatus('Your avatar is ready. Change the hair, clothes and more in Character and Dress up.', 'ok');
+      setStatus('Your avatar is ready. Change the hair, clothes and more in Character and Style.', 'ok');
       onSpec({ id: avatarId, ...r.body });
       sideRow.hidden = false;
     } else {

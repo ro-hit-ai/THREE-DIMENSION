@@ -1,4 +1,5 @@
 // The games two people can play when they are away together (docs/GAMES.md): the buttons for the panel, joined to the stage and to the other page.
+import { iconWords } from '../ui/icons.js';
 import { TOUCH } from '../avatar/reach.js';
 import { createTicTacToe } from './tictactoe.js';
 import { createTable, reachTo } from './table.js';
@@ -7,7 +8,7 @@ import { createBallView } from './ballView.js';
 import { createQuizView } from './quizView.js';
 
 function el(tag, props = {}, ...kids) { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(Boolean)); return e; }
-const button = (text, act, className = '') => { const b = el('button', { type: 'button', textContent: text, className }); b.addEventListener('click', act); return b; };
+const button = (text, act, className = '') => { const b = iconWords(el('button', { type: 'button', className }), text); b.addEventListener('click', act); return b; };
 
 /**
  * @param theirs () -> their avatar or null; them () -> their name; tell (activity, what, info): teller.js; first () -> true on one of the two pages; cover () see table.js; onChange (): draw the panel again
@@ -30,8 +31,8 @@ export function createDuo({ stage, rooms, remote, getAvatar, theirs, them, send,
   const says = el('p', { className: 'game-says' }), score = el('p', { className: 'game-score' }), ask = el('div', { className: 'world-row' }), acts = el('div', { className: 'world-row' }); says.setAttribute('role', 'status');
   const fields = Array.from({ length: 9 }, (_, i) => button('', () => ttt.put(i))), grid = el('div', { className: 'game-grid', role: 'group' }, ...fields); grid.setAttribute('aria-label', 'Tic-tac-toe');
   const own = el('div', { className: 'game-box', hidden: true }, says, grid, score, ask, acts), more = { stage, rooms, getAvatar, name: () => them(), cover, calm, tell, onChange: () => { draw(); onChange(); } }, truth = createTruthView(more), ball = createBallView(more), quiz = createQuizView(more), games = [quiz, truth, ball];
-  const box = el('div', { className: 'game-boxes' }, own, ...games.map((g) => g.box)), menu = el('div', { className: 'game-menu', hidden: true }, button('⭕ Tic-tac-toe', () => ttt.ask()), ...games.map((g) => button(g.label, () => g.start())));
-  const opener = button('🎮 Play', () => { menu.hidden = !menu.hidden; opener.setAttribute('aria-expanded', String(!menu.hidden)); }); opener.setAttribute('aria-expanded', 'false');
+  const box = el('div', { className: 'game-boxes' }, own, ...games.map((g) => g.box)), menu = el('div', { className: 'game-menu', hidden: true }, button('Tic-tac-toe', () => ttt.ask()), ...games.map((g) => button(g.label, () => g.start())));
+  const opener = button('[games] Play', () => { menu.hidden = !menu.hidden; opener.setAttribute('aria-expanded', String(!menu.hidden)); }); opener.setAttribute('aria-expanded', 'false');
   let round = -1, drawn = '';
   /** Only before the first round is over: after that it was played to its end. */
   const quit = () => { if (ttt.stage === 'on' && !ttt.result && ttt.round === 0) tell('tictactoe', 'stopped', {}); };
@@ -46,7 +47,7 @@ export function createDuo({ stage, rooms, remote, getAvatar, theirs, them, send,
     own.hidden = ttt.stage === 'none'; opener.disabled = busy; grid.hidden = score.hidden = !on;
     const b = ttt.board, r = ttt.result, s = ttt.score, key = JSON.stringify([ttt.stage, b, r, name, ttt.turn, ttt.cross]);
     if (key === drawn) return; drawn = key;
-    says.textContent = ttt.stage === 'asked' ? `Waiting for ${name}’s yes to tic-tac-toe…` : ttt.stage === 'asks' ? `${name} would like to play tic-tac-toe.` : !on ? '' : r ? (r.who === 'draw' ? 'Nobody won this one.' : r.who === 'me' ? 'You won! 🎉' : `${name} won this one.`) : ttt.turn === 'me' ? `Your turn: you are ${ttt.cross ? '✕' : '◯'}` : `${name} is thinking…`;
+    says.textContent = ttt.stage === 'asked' ? `Waiting for ${name}’s yes to tic-tac-toe…` : ttt.stage === 'asks' ? `${name} would like to play tic-tac-toe.` : !on ? '' : r ? (r.who === 'draw' ? 'Nobody won this one.' : r.who === 'me' ? 'You won.' : `${name} won this one.`) : ttt.turn === 'me' ? `Your turn: you are ${ttt.cross ? '✕' : '◯'}` : `${name} is thinking…`;
     score.textContent = `You ${s.me} · ${name} ${s.them}${s.draw ? ` · draws ${s.draw}` : ''}`;
     fields.forEach((f, i) => { const v = b[i], sign = v ? (ttt.cross === (v === 'me') ? '✕' : '◯') : ''; f.textContent = sign; f.className = `${sign === '✕' ? 'cross' : sign ? 'ring' : ''}${r?.line?.includes(i) ? ' won' : ''}`; f.disabled = ttt.turn !== 'me' || !!v; f.setAttribute('aria-label', `Row ${Math.floor(i / 3) + 1}, column ${(i % 3) + 1}: ${v === 'me' ? 'yours' : v ? `${name}’s` : 'free'}`); });
     ask.hidden = ttt.stage !== 'asks'; if (!ask.childElementCount) ask.append(button('Not now', () => ttt.answer(false)), button('Yes, play', () => ttt.answer(true), 'primary'));

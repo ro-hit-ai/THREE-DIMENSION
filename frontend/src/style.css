@@ -1,13 +1,11 @@
-/* The page: colours and sizes, the layout for each kind of screen (docs/LAYOUT.md), then the controls. A dark studio: the avatar is the
-   brightest thing on the page, and one colour (--accent) shows what is chosen and what to press. */
+/* The page: colours and sizes, the layout for each kind of screen (docs/LAYOUT.md), then the controls. A dark, warm studio: the avatar and
+   the places bring the colour. Two roles are kept apart: --accent is only for the one thing to press next, --chosen shows quietly what is selected. */
 :root {
   color-scheme: dark;
   font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --bg: #0c0d12; --surface: #14161d; --soft: #1f222c; --softer: #2a2e3a; --line: #2a2e3a; --edge: #717a90; /* edge: outlines of things to fill in */
-  --ink: #eef0f6; --muted: #a5acbf;
-  --accent: #7452f5; --accent-hover: #8566ff; --accent-ink: #bbaaff; --accent-soft: #2a2448;
-  --good: #62d391; --bad: #ff9088; --warn: #ffbd66; --rec: #e5484d;
-  --on-accent: #fff; --chosen: #7452f5; --on-chosen: #fff; --glass: 20 22 29;
+  --bg: #0f0e0d; --glass: 23 21 19; --surface: #171513; --soft: #24211e; --softer: #312d29; --line: #2e2a26; --edge: #857c70; /* edge: outlines of things to fill in */ --ink: #f5f1ea; --muted: #b0a89c;
+  --accent: #f0e6d3; --accent-hover: #fff7e8; --on-accent: #1c1813; --accent-ink: #e3c593; --accent-soft: #332b20; --chosen: #453e35; --on-chosen: #fffaf0;
+  --good: #8fc9a0; --bad: #f09a8c; --warn: #e3b768; --rec: #d9534a;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --top: 56px; --rail: 84px; --drawer: 376px; --stage-left: var(--rail); --stage-bottom: 0px;
 }
@@ -148,7 +146,7 @@ a { color: var(--accent-ink); }
 /* ---- pictures to choose from: the character, hair, moves, moods ---- */
 #gestures, #moods, .picture-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); gap: 8px; }
 :is(#gestures, #moods, .picture-choices) button { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; min-width: 0; padding: 9px 2px 8px; border: 2px solid transparent; border-radius: 14px; font-size: 11.5px; line-height: 1.2; }
-#gestures button::before, #moods button::before { content: attr(data-icon) / ''; font-size: 25px; line-height: 1.2; }
+#gestures button, #moods button { justify-content: center; min-height: 44px; font-size: 13px; background: none; border: 1px solid var(--line); }
 :is(#gestures, #moods, .picture-choices, [aria-label='Character type']) button:is([aria-pressed='true'], [aria-pressed='true']:hover, .playing) { border-color: var(--accent-hover); background: var(--accent-soft); color: var(--accent-ink); }
 #drawing { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 #drawing button { display: grid; gap: 6px; padding: 0 0 8px; border: 2px solid transparent; overflow: hidden; }

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 
 const W = 1600, H = 900, FONT = 'Inter, system-ui, -apple-system, "Segoe UI", sans-serif';
-const INK = '#f4f5fa', SOFT = '#c3c8d8', ACCENT = '#8566ff';
+const INK = '#f4f5fa', SOFT = '#c3c8d8', ACCENT = '#e3c593';
 
 /** Breaks words into lines that fit. measure(text) -> width. */
 export function wrap(text, width, measure) {

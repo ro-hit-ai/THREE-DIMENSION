@@ -14,14 +14,14 @@ const BEARDS = [['none', 'None'], ['stubble', 'Stubble'], ['moustache', 'Moustac
 export function choicesOf(part, from, to) {
   const same = (a, b) => (a ?? '').toLowerCase() === b;
   const colours = (label, list, now, pick) => ({ label, colours: true, items: list.map(([colour, name]) => ({ label: name, colour, on: () => same(now(), colour), pick: () => pick(colour) })) });
-  const tiles = (label, list, now, pick, image = () => null) => ({ label, items: list.map(([value, name, icon]) => ({ label: name, icon, image: image(value), on: () => now() === value, pick: () => pick(value) })) });
+  const tiles = (label, list, now, pick, image = () => null) => ({ label, items: list.map(([value, name]) => ({ label: name, image: image(value), on: () => now() === value, pick: () => pick(value) })) });
   const ofSpec = (key) => [() => from.spec()[key], (v) => to.spec({ [key]: v })], ofLook = (key) => [() => from.look()[key], (v) => to.look({ [key]: v })];
   const skin = () => colours('Skin colour', SKIN, ...ofSpec('skin_tone'));
-  if (part === 'hair') return [tiles('Hairstyle', from.hairStyles.map(([v, l]) => [v, v === 'photo' ? 'My own' : l, '📷']), ...ofSpec('hair_style'), from.hairImage), colours('Hair colour', HAIR, ...ofSpec('hair_color'))];
+  if (part === 'hair') return [tiles('Hairstyle', from.hairStyles.map(([v, l]) => [v, v === 'photo' ? 'My own' : l]), ...ofSpec('hair_style'), from.hairImage), colours('Hair colour', HAIR, ...ofSpec('hair_color'))];
   if (part === 'skin') return [skin()];
   if (part === 'face') return [...(from.kind === 'male' ? [tiles('Facial hair', BEARDS, ...ofSpec('facial_hair'), (v) => `/ui/beard-${v}.webp`)] : []), skin()];
   if (!from.canWear) return [];
-  if (part === 'top') return [tiles('Over the shirt', WARDROBE.layer.map(([v, l, i]) => (v === 'none' ? [v, 'Just the shirt', '👕'] : [v, l, i])), ...ofLook('layer'), (v) => from.wearImage('layer', v)), colours(from.look().layer === 'none' ? 'Shirt colour' : 'Colour', CLOTH, () => from.look()[from.look().layer === 'none' ? 'topColor' : 'layerColor'], (v) => to.look({ [from.look().layer === 'none' ? 'topColor' : 'layerColor']: v }))];
+  if (part === 'top') return [tiles('Over the shirt', WARDROBE.layer.map(([v, l]) => [v, v === 'none' ? 'Just the shirt' : l]), ...ofLook('layer'), (v) => from.wearImage('layer', v)), colours(from.look().layer === 'none' ? 'Shirt colour' : 'Colour', CLOTH, () => from.look()[from.look().layer === 'none' ? 'topColor' : 'layerColor'], (v) => to.look({ [from.look().layer === 'none' ? 'topColor' : 'layerColor']: v }))];
   if (part === 'bottom') return [tiles('Trousers or a skirt', WARDROBE.bottom, ...ofLook('bottom'), (v) => from.wearImage('bottom', v)), colours('Colour', CLOTH, ...ofLook('bottomColor'))];
   if (part === 'shoes') return [colours('Shoe colour', CLOTH, ...ofLook('shoeColor'))];
   return [];

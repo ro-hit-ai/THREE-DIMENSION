@@ -1,5 +1,6 @@
 // The date on the screen (docs/DATING_DATE.md): both avatars stand on the stage (rooms/), this part of the Dating panel has the place, the games, a way
 // to talk, and at the end the question whether they would meet again. date.js knows the rules.
+import { iconWords } from '../ui/icons.js';
 import { createPetPlay } from '../pets/play.js';
 import { forbidRecording } from '../record/hooks.js';
 import { GAMES, PLACES, createDate, createMeter } from './date.js';
@@ -13,7 +14,7 @@ function el(tag, props = {}, ...kids) {
   e.append(...kids.filter(Boolean));
   return e;
 }
-const button = (text, act, className = '') => { const b = el('button', { type: 'button', textContent: text, className }); b.addEventListener('click', act); return b; };
+const button = (text, act, className = '') => { const b = iconWords(el('button', { type: 'button', className }), text); b.addEventListener('click', act); return b; };
 
 /**
  * @param rooms rooms/panel.js; name () -> our name in the room; say (words) -> our avatar says them
@@ -38,7 +39,7 @@ export function createDateView({ box, rooms, name, say, stage, body, invite, aga
     const line = el('p', { className: 'dating-date-line' }); line.setAttribute('role', 'status');
     const heard = el('p', { className: 'dating-heard', hidden: true }); heard.setAttribute('aria-live', 'polite');
     const places = el('div', { className: 'dating-places', role: 'group' }); places.setAttribute('aria-label', 'Where you are');
-    for (const [p, label, sign] of PLACES) { const b = button(`${sign} ${label}`, () => date.game.go(p)); b.dataset.place = p; places.append(b); }
+    for (const [p, label, sign] of PLACES) { const b = button(`[${sign}] ${label}`, () => date.game.go(p)); b.dataset.place = p; places.append(b); }
     const games = el('div', { className: 'dating-games', role: 'group' }); games.setAttribute('aria-label', 'What to do');
     for (const [g, label] of GAMES) { const b = button(label, () => date.game.play(g)); b.dataset.game = g; games.append(b); }
     const table = el('div', { className: 'dating-table' }); table.setAttribute('aria-live', 'polite');
@@ -127,7 +128,7 @@ export function createDateView({ box, rooms, name, say, stage, body, invite, aga
     const card = !!body.card?.();
     parts.change.hidden = !card && (!want || !['male', 'female'].includes(now) || now === want);
     parts.change.firstChild.textContent = card ? 'This is not the avatar on your card.' : `Your avatar is the ${man ? 'woman' : 'man'} now.`; parts.swap.textContent = card ? 'Wear the one from my card' : `Use the ${man ? 'man' : 'woman'}`;
-    parts.mic.textContent = rooms.micOn ? '🎤 Microphone on' : '🎤 Talk with my microphone'; parts.mic.setAttribute('aria-pressed', String(rooms.micOn));
+    iconWords(parts.mic, rooms.micOn ? '[mic] Microphone on' : '[mic] Talk with my microphone'); parts.mic.setAttribute('aria-pressed', String(rooms.micOn));
     const last = v?.log.filter((l) => l.who === 'them-said' || l.who === 'them').at(-1);
     parts.heard.hidden = !last; if (last) parts.heard.textContent = `${them}: \u201c${last.text}\u201d`;
     for (const b of parts.places.children) b.setAttribute('aria-pressed', String(b.dataset.place === date.game.place));
@@ -170,7 +171,7 @@ export function createDateView({ box, rooms, name, say, stage, body, invite, aga
       const r = await again(who.id, yes);
       if (!r) { ask.textContent = 'That could not be saved. Please try again.'; return; }
       if (r.both) stage.confetti();
-      box.replaceChildren(el('h3', { textContent: r.both ? `You both want to meet again!` : 'Thank you' }),
+      box.replaceChildren(el('h3', { textContent: r.both ? `You both want to meet again` : 'Thank you' }),
         el('p', { className: 'hint', textContent: r.both ? `Write to ${who.display_name} and pick a time.` : yes ? `If ${who.display_name} says yes too, you will both see it in your chat.` : `${who.display_name} is not told. You can end the connection in the chat, under About ${who.display_name}.` }),
         button('Back to the chat', () => close(who.id), 'primary'));
     };

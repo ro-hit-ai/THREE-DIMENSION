@@ -7,9 +7,9 @@ import { LOVE, TRICKS } from '../pets/pet.js';
 export const WALK = 1.7, FOUNTAIN = 1.9, EDGE = 8.02; // metres a second; how near the middle and how far out one can go
 const SEND = 0.1, TURN = 9;
 export const SIGNS = { wave: '👋', smile: '😊', heart: '❤️', laugh: '😂', dance: '🕺' };
-export const WHERE = { beach: ['🏖️', 'the beach'], mountains: ['🏔️', 'the mountains'], candle: ['🕯️', 'a candlelit table'], drive: ['🚗', 'a car ride'] };
+export const WHERE = { beach: ['beach', 'the beach'], mountains: ['mountains', 'the mountains'], candle: ['candle', 'a candlelit table'], drive: ['car', 'a car ride'] };
 /** Where a group hangout can be (backend/app/groups.py), and how many it can be for. */
-export const GROUP_PLACES = { beach: WHERE.beach, mountains: WHERE.mountains, rooftop: ['🌆', 'the rooftop'] };
+export const GROUP_PLACES = { beach: WHERE.beach, mountains: WHERE.mountains, rooftop: ['city', 'the rooftop'] };
 export const GROUP_SIZES = [3, 4, 5, 6, 7, 8, 9, 10];
 const KEEP = { key: 'worldKey', blocked: 'worldBlocked', open: 'worldOpen', met: 'worldMet' };
 export const PATIENCE = 45; // seconds an invitation waits for its answer

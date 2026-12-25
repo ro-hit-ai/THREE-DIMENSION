@@ -28,7 +28,7 @@ export function createFan({ root, camera, reducedMotion = () => false, onClose =
       b.setAttribute('aria-label', item.label);
       if (group.colours) b.style.setProperty('--c', item.colour);
       else {
-        const face = el('span', { className: 'fan-face', textContent: item.icon ?? '' }); face.setAttribute('aria-hidden', 'true');
+        const face = el('span', { className: 'fan-face' }); face.setAttribute('aria-hidden', 'true');
         if (item.image) { const img = el('img', { src: item.image, alt: '', decoding: 'async' }); img.addEventListener('error', () => img.remove()); face.replaceChildren(img); }
         b.append(face, el('span', { className: 'fan-word', textContent: item.label }));
       }

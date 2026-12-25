@@ -2,6 +2,7 @@
 // later changing or deleting it. The panel is
 // made here and put in the drawer by src/ui/shell.js; its menu button is in index.html. Everything is saved on this computer's backend; the key
 // that opens the profile stays in this browser (localStorage), so the profile can be changed only from here.
+import { icon } from '../ui/icons.js';
 import './dating.css';
 import { askVideo, blockPerson, deleteProfile, getDatingOptions, getProfile, meetAgain, reportPerson, saveProfile, signUpProfile, tellDate } from '../api.js';
 import { FRIENDS, consentText, keptWhere, storedOn } from '../friends.js';
@@ -84,13 +85,13 @@ export function initDating({ currentAvatarId = () => null, rooms = null, pets = 
   const dateBox = el('div', { id: 'dating-date', hidden: true });
   // what somebody new reads first: what this is and what one gets, before anything is asked
   const begin = el('button', { type: 'button', className: 'primary', textContent: 'Create my profile' }), around = el('button', { type: 'button', textContent: 'Look around the square first' });
-  const point = (sign, title, words) => el('li', {}, el('span', { textContent: sign, ariaHidden: 'true' }), el('div', {}, el('strong', { textContent: title }), el('p', { textContent: words })));
+  const point = (sign, title, words) => el('li', {}, icon(sign), el('div', {}, el('strong', { textContent: title }), el('p', { textContent: words })));
   const greet = el('div', { id: 'dating-greet', hidden: true },
     el('h3', { textContent: 'Make friends as your avatar' }),
     el('ul', {},
-      point('🧩', 'Find people who fit you', 'Answer a few questions and see who shares your interests, and why.'),
-      point('👋', 'Say hello your way', 'Your avatar speaks for you. No photo is needed.'),
-      point('🏖️', 'Hang out together', 'Connect, write, then meet as avatars at the beach, in the mountains or by candlelight.')),
+      point('match', 'Find people who fit you', 'Answer a few questions and see who shares your interests, and why.'),
+      point('message', 'Say hello your way', 'Your avatar speaks for you. No photo is needed.'),
+      point('beach', 'Hang out together', 'Connect, write, then meet as avatars at the beach, in the mountains or by candlelight.')),
     begin, around,
     el('p', { className: 'hint', textContent: 'One question at a time, mostly one tap each; close it when you like and go on later. In the square you can walk about without a profile.' }));
   const form = el('div', { id: 'dating-form', hidden: true });
@@ -252,7 +253,7 @@ export function initDating({ currentAvatarId = () => null, rooms = null, pets = 
     const wear = avatarBody?.wear && !currentAvatarId() ? el('button', { type: 'button', textContent: 'Show it on the stage' }) : null;
     wear?.addEventListener('click', () => avatarBody.wear(lookToAvatar(draft.look)));
     redraw();
-    return [...out, mine.box, build.box, el('div', { className: 'row' }, copy, wear), el('p', { className: 'hint', textContent: 'For hats, jewellery and more, use Dress up first, then copy it here. On a hangout the avatar on the stage is seen; the hangout offers you this one.' })];
+    return [...out, mine.box, build.box, el('div', { className: 'row' }, copy, wear), el('p', { className: 'hint', textContent: 'For hats, jewellery and more, use Style first, then copy it here. On a hangout the avatar on the stage is seen; the hangout offers you this one.' })];
   }
 
   /** The avatar from a photo: an extra, never needed to join. */

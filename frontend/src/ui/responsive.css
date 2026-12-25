@@ -53,6 +53,6 @@
   body[data-panel] #living-ask { display: none; }
   #living-ask { right: 60px; left: 12px; bottom: 8px; width: auto; transform: none; }
   #drawer > :is(aside, section) { padding-inline: 14px; gap: 10px; }
-  .world-side { max-height: calc(100% - 16px); top: 8px; left: 8px; width: 250px; } .world-guide { display: none; } .world-signs { bottom: 6px; left: auto; right: 8px; transform: none; } .world-hint { display: none; }
+  .world-side { max-height: calc(100% - 16px); top: 8px; left: 8px; width: 250px; } .world-how { display: none; } .world-signs { bottom: 6px; left: auto; right: 8px; transform: none; } .world-hint { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { #drawer { transition: none !important; } }

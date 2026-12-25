@@ -5,12 +5,12 @@ import { createPet } from '../pets/rig.js';
 
 /** The poses on offer: a gesture and the moment of it that makes a good picture (s); pet: what a pet beside it does, and the moment of that. */
 export const POSES = [
-  { id: 'relaxed', label: 'Relaxed', icon: '🙂', pet: ['sit', 1.4] },
-  { id: 'wave', label: 'Wave', icon: '👋', play: 'wave', at: 1.15, pet: ['paw', 1.5] },
-  { id: 'cheer', label: 'Cheer', icon: '🙌', play: 'success', at: 1.3, pet: ['beg', 1.5] },
-  { id: 'think', label: 'Think', icon: '🤔', play: 'think', at: 1.7, calm: true, pet: ['sit', 1.4] },
-  { id: 'dance', label: 'Dance', icon: '🕺', play: 'dance', at: 2.2, pet: ['beg', 1.5] },
-  { id: 'point', label: 'Point', icon: '👉', play: 'point_l', at: 0.9, pet: ['paw', 1.5] },
+  { id: 'relaxed', label: 'Relaxed', pet: ['sit', 1.4] },
+  { id: 'wave', label: 'Wave', play: 'wave', at: 1.15, pet: ['paw', 1.5] },
+  { id: 'cheer', label: 'Cheer', play: 'success', at: 1.3, pet: ['beg', 1.5] },
+  { id: 'think', label: 'Think', play: 'think', at: 1.7, calm: true, pet: ['sit', 1.4] },
+  { id: 'dance', label: 'Dance', play: 'dance', at: 2.2, pet: ['beg', 1.5] },
+  { id: 'point', label: 'Point', play: 'point_l', at: 0.9, pet: ['paw', 1.5] },
 ];
 const STEP = 1 / 30;
 

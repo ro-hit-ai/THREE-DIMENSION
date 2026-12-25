@@ -11,15 +11,14 @@
 .pet-colours input[type='color'] { width: 44px; height: 30px; padding: 2px; border: 1px solid var(--edge); border-radius: 10px; background: var(--soft); cursor: pointer; }
 .world-pet { position: absolute; right: 16px; bottom: 20px; width: 210px; padding: 8px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; border-radius: 18px; background: rgb(var(--glass) / 0.93); border: 1px solid var(--line); }
 .world-pet[hidden] { display: none !important; }
-#world .world-pet button { display: grid; justify-items: center; gap: 1px; min-height: 52px; padding: 4px 0; font-size: 11px; color: var(--muted); background: none; border-color: transparent; }
+#world .world-pet button { display: grid; justify-items: center; align-content: center; gap: 1px; min-height: 40px; padding: 4px 0; font-size: 11px; color: var(--muted); background: none; border-color: transparent; }
 #world .world-pet button:hover { background: var(--softer); }
-.world-pet span { font-size: 21px; line-height: 1.25; }
 #world .world-signs .world-pet-open { color: var(--ink); overflow: hidden; } #world .world-signs .world-pet-open[aria-expanded='true'] { background: var(--accent-soft); }
 .world-pet-open b { font-weight: 600; max-width: 52px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 560px), (max-width: 1100px) and (orientation: portrait) { .world-pet { left: 10px; right: 10px; bottom: 82px; width: auto; display: flex; overflow-x: auto; scrollbar-width: none; } #world .world-pet button { flex: 0 0 62px; } } /* one row: the pet stays in view */
 /* Tricks where two or more are together (pets/play.js) */
 .pet-play { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(58px, 1fr); gap: 4px; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--softer) transparent; } .pet-play[hidden], .pet-play-open[hidden] { display: none !important; }
-#world .pet-play button, .pet-play button { display: grid; justify-items: center; align-content: center; gap: 1px; min-height: 52px; padding: 4px 2px; font-size: 11px; white-space: nowrap; color: var(--muted); background: none; border-color: transparent; }
-#world .pet-play button:hover, .pet-play button:hover { background: var(--softer); } .pet-play span { font-size: 21px; line-height: 1.25; }
+#world .pet-play button, .pet-play button { display: grid; justify-items: center; align-content: center; gap: 1px; min-height: 40px; padding: 4px 2px; font-size: 13px; white-space: nowrap; color: var(--muted); background: none; border-color: transparent; }
+#world .pet-play button:hover, .pet-play button:hover { background: var(--softer); }
 .pet-play-open { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; } .pet-play-open b { font-weight: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pet-play-open[aria-expanded='true'] { background: var(--accent-soft); }
 #world .world-group .pet-play-open { flex: none; width: 44px; padding: 0; } .world-group .pet-play-open b { display: none; } /* four in one row: its name is in the label */
