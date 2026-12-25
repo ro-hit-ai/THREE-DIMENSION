@@ -150,3 +150,9 @@ One entry per decision that later work depended on. "Reason" says whether it was
 - **Reason:** recorded: avatars, clothes and a grown-up look came first.
 - **What followed:** the code is in the app without an engine and records nothing.
 - **Price:** the longer it rests, the more the World changes around it.
+
+### D-026: Pictures are part of checking
+- **When:** 21 December, `beb4486`.
+- **Reason:** inferred: tests with numbers had passed while things looked wrong (B-002).
+- **What followed:** eight workflows that draw or play in a real browser; the pictures land on branches of their own.
+- **Price:** they are slow, sometimes fail for their own reasons, and somebody has to *look*.

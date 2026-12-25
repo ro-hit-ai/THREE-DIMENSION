@@ -11,6 +11,7 @@ Words are added with the chapter that first needs them. The number is that chapt
 | **Blendshape score** | A number from 0 to 1 for one expression, such as `jawOpen`. MediaPipe gives 52. | 5 |
 | **Calibration** | Finding out what a tool shows for a known or resting state, and correcting for it. | 5 |
 | **CC0, MIT** | Licences. CC0 gives up all rights; MIT allows nearly everything as long as the licence text stays with the work. | 4 |
+| **CI, workflow** | A computer at GitHub that runs checks when code arrives. | 12 |
 | **Codec, WebCodecs** | A way to pack pictures or sound; WebCodecs is the browser's direct access to it. | 3 |
 | **Confidence** | How much evidence stands behind an estimate, from 0 to 1. | 11 |
 | **Cookie** | A small text the browser keeps for a site and sends along with each request. | 8 |
@@ -19,6 +20,8 @@ Words are added with the chapter that first needs them. The number is that chapt
 | **Easing** | Bending a steady 0-to-1 ramp so a movement starts and ends slowly. | 1 |
 | **Envelope** | How strong a sound is over time, as a list of numbers. | 3 |
 | **EXIF** | Hidden data inside a photo: camera, time, often the place. Removed on upload. | 2 |
+| **Fake, stand-in** | A simple replacement for a real part, used in tests. | 12 |
+| **Flaky** | A check that sometimes fails although nothing is wrong. | 12 |
 | **Frame, `dt`** | One drawn picture, and the seconds since the one before. At 60 pictures a second `dt` is about 0.017. | 1 |
 | **Frontend** | What runs in the browser: the page, the 3D stage and the avatar. | 1 |
 | **Full mesh** | Everyone is connected to everyone else directly. | 6 |
@@ -26,6 +29,7 @@ Words are added with the chapter that first needs them. The number is that chapt
 | **Glare** | Both sides make an offer at the same moment. | 6 |
 | **Half-life** | The time after which something counts half. | 11 |
 | **Hash (sha256)** | A fingerprint of a text. Easy to make, practically impossible to turn back. | 8 |
+| **Headless browser** | A real browser without a window. | 12 |
 | **Hysteresis** | Different limits for switching on and off, so that nothing flickers at the border. | 7 |
 | **Idle layer** | The movement that is always there: breathing and a slight sway. | 1 |
 | **Interface** | The small set of names one part promises to the others. Behind it anything may change. | 1 |
@@ -60,6 +64,7 @@ Words are added with the chapter that first needs them. The number is that chapt
 | **Pure function** | Same input, same output, no memory and no side effects. | 1 |
 | **Radian** | A unit for angles: 3.14 is half a turn, 1.57 a right angle. | 1 |
 | **Reduced motion** | A setting in the user's system asking for less movement. The avatar obeys it. | 1 |
+| **Regression** | Something that worked before and is broken by a change. | 12 |
 | **Regularised fit** | A search for the best values in which extreme values cost something. | 2 |
 | **Rest pose** | The position of the joints before any gesture is added. | 1 |
 | **Retargeting** | Making one skeleton follow the movements made for another. | 1 |
