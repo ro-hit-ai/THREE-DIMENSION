@@ -55,3 +55,8 @@ test('what fits people who just met', () => {
 test('an AI that takes far too long is not asked again', async () => {
   let n = 0, done; const g = group(['a', 'b'], { write: () => { n++; return new Promise((r) => { done = r; }); } }); g.go(100); assert.equal(n, 1); done(''); await wait(); g.go(100); assert.equal(n, 1);
 });
+test('the host never makes anyone look bad', () => {
+  for (const t of ["Who's the worst singer in our group?", 'Who here is the ugliest dancer?', 'What is the most stupid thing a friend did?', 'Who is bad at cooking here?', 'Who is the laziest of you all?', 'Which song do you hate the most?', 'Who is the least popular here?']) assert.equal(fits(t), '', t);
+  for (const t of ['Which song always makes you dance?', 'Who is the best cook among your friends?', 'What is the last film that made you laugh?', 'Which father and son film do you like?', 'What flowers smell best to you?']) assert.equal(fits(t), t, t);
+  for (const list of [HELLOS, JOINS, ...Object.values(INVITES)]) for (const t of list) assert.doesNotMatch(t, /worst|ugly|stupid|hate/i);
+});
