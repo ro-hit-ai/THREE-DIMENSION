@@ -1,4 +1,4 @@
-// The tour: four short steps, each beside the menu button it is about. It comes with "?" in the top bar, and the small alert offers
+// The tour: four short steps, each beside the menu button it is about. It comes with the compass in the top bar, and the small alert offers
 // it to somebody new (hello.js). The page behind stays as it is, so nothing opens that one did not ask for.
 const KEY = 'studioWelcomed';
 export const STEPS = [
@@ -17,7 +17,7 @@ export function placeCard(button, card, screen, gap = 16, edge = 12) {
 }
 
 /**
- * @param opener the "?" button; begin () brings the page the tour starts from
+ * @param opener the compass button; begin () brings the page the tour starts from
  * @param friends the page for invited friends, which has no photo and no AI chat
  */
 export function initWelcome({ opener, begin = () => {}, storage = window.localStorage, friends = false }) {

@@ -14,7 +14,7 @@ export const EDITABLE = {
 export const FINE_TUNE = ['face_ratio', 'jaw_width', 'chin', 'chin_shorten', 'eye_spacing', 'nose_width', 'mouth_width'];
 EDITABLE.male.push(...FINE_TUNE);
 const FACIAL_LABELS = { none: 'None', stubble: 'Stubble', moustache: 'Moustache', beard: 'Full beard' };
-const FIGURE_LABELS = { male: 'Man', female: 'Woman' };
+const FIGURE_LABELS = { male: "A man's body", female: "A woman's body" };
 /** Men's short cuts: choosing a woman's body while one of these is on puts long hair on instead (the photo's own hair stays). */
 const SHORT_CUTS = ['short', 'buzz', 'quiff', 'swept', 'cropped', 'spiky', 'mohawk'];
 
@@ -54,7 +54,7 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
   const figure = document.createElement('select');
   for (const f of FIGURES) figure.add(new Option(FIGURE_LABELS[f], f));
   inputs.figure = figure;
-  row('Shape', figure); // on the Male body: a woman made from him keeps everything the photo gives (female.js); the Female button is a woman's own model
+  row('My photo on', figure); // shown with a photo face (showFigure). On the Male body: a woman made from him keeps everything the photo gives (female.js); the Female button is a woman's own model
   figure.addEventListener('input', () => { // runs before the shared listener below, which then reads these too
     if (figure.value !== 'female') return;
     if (SHORT_CUTS.includes(inputs.hair_style.value)) inputs.hair_style.value = 'long';
@@ -117,6 +117,7 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
     spec = normalizeSpec(s);
     for (const [k, el] of Object.entries(inputs)) el.value = spec[k];
     listed();
+    showFigure();
     for (const [k, out] of Object.entries(readouts)) out.textContent = spec[k].toFixed(2);
   }
   for (const el of Object.values(inputs)) {
@@ -131,6 +132,9 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
   });
 
   let kindNow = 'male', photoOn = false, castOn = false, hairMeasured = false, herSwap = null, herStyle = 'ponytail'; // herStyle: what Character > Female starts with
+  let figureUsed = false; // once shown it stays, so it does not go away under the finger
+  /** Male and Female choose the avatar; this one only says which body carries the face of one's photo. Whoever chose it before keeps it in sight. */
+  function showFigure() { figureUsed ||= photoAvailable || figure.value === 'female'; figure.closest('label').hidden = kindNow !== 'male' || !figureUsed; }
   function setKind(kind) {
     kindNow = kind;
     for (const [k, b] of Object.entries(kindButtons)) b.setAttribute('aria-pressed', String(k === kind));
@@ -164,11 +168,12 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
     if (kind !== 'male') inputs.facial_hair.disabled = true;
     $('#spec-fixed').hidden = kind !== 'male' && kind !== 'female';
     $('#spec-fixed').textContent = kind === 'female' ? 'Skin, hair colour, a few hair styles, height and the face from a photo can be changed. Clothes are under Style.'
-      : 'Clothes are under Style. Shape (a man, or a woman shaped from him: photo face, hair from the photo and Style all work), skin, hair, face shape and height can be changed here.';
+      : 'Skin, hair, face shape and height can be changed here. With a photo you also choose whether your face goes on a man\'s or a woman\'s body. Clothes are under Style.';
     dressBtn.hidden = kind !== 'male' && kind !== 'female'; // Dress up fits these two
     titles.face.hidden = FRIENDS && kind === 'female'; // hers is changed with a photo only, which invited friends do not have
     jump.refresh();
     renderPhotoBtn(photoOn);
+    showFigure();
   }
   for (const [k, b] of Object.entries(kindButtons)) b.addEventListener('click', () => onKind(k));
   resetBtn.addEventListener('click', () => onReset());
@@ -232,7 +237,7 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
     showReset(on) { resetBtn.hidden = !on; },
     /** `available`: a face texture exists for the linked photo. `on`: the toggle state. `hint`: optional text. */
     setPhotoFace(available, on, hint) {
-      photoAvailable = available;
+      photoAvailable = available; showFigure();
       renderPhotoBtn(available && on);
       photoHint.textContent = hint ?? (available ? 'Projects your photo onto the front of the head. Sides and back stay skin and hair colour.'
         : 'Add a photo and the character gets your face.');

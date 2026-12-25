@@ -74,7 +74,7 @@ export function initHeadPanel(root, { onShow, onHide, showing }) {
   async function refresh() {
     const r = await listHeads();
     if (!r.ok) {
-      say(r.status === 404 ? 'The backend is older than this page: restart it to use 3D heads.' : (r.body?.error?.message ?? 'Could not list the heads.'), 'error');
+      say(r.status === 404 ? '3D heads are not available right now.' : (r.body?.error?.message ?? 'Could not list the heads.'), 'error');
       return;
     }
     heads = r.body.heads;

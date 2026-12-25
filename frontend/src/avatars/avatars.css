@@ -1,7 +1,7 @@
 /* My avatars (avatars/panel.js, docs/MY_AVATARS.md) */
 #my-avatars { display: flex; flex-direction: column; gap: 8px; }
 .mine-head { display: flex; align-items: center; gap: 6px; }
-.mine-head h3 { flex: 1; margin: 0; font-size: 12.5px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.mine-head h3 { flex: 1; margin: 0; white-space: nowrap; }
 .mine-head button { min-height: 32px; padding: 4px 12px; font-size: 12px; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #my-avatars ul { list-style: none; display: flex; gap: 8px; margin: 0 -18px; padding: 4px 18px; overflow-x: auto; scrollbar-width: none; }
 #my-avatars ul:empty, .mine-say:empty { display: none; }

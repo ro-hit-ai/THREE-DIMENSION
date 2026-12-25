@@ -22,3 +22,4 @@
 #world .pet-play button:hover, .pet-play button:hover { background: var(--softer); }
 .pet-play-open { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; } .pet-play-open b { font-weight: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pet-play-open[aria-expanded='true'] { background: var(--accent-soft); }
 #world .world-group .pet-play-open { flex: none; width: 44px; padding: 0; } .world-group .pet-play-open b { display: none; } /* four in one row: its name is in the label */
+.pet-animals .dress-icon .line-icon { width: 30px; height: 30px; color: var(--muted); }

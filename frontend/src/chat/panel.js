@@ -3,6 +3,7 @@
 import './chat.css';
 import { getChatStatus, streamChat, warmChat } from '../api.js';
 import { createChatSession, describeStatus } from './session.js';
+import { OFFLINE, showTrouble } from '../ui/trouble.js';
 import { createListener } from './listen.js';
 import { replyTo, splitWishes } from './wishes.js';
 
@@ -11,7 +12,7 @@ const IDEAS = ['Tell me a joke', 'Put on a red hat', 'How are you today?', 'Danc
 
 const PANEL = `
   <div class="chat-head"><h2>Talk to the avatar</h2><button id="chat-close" type="button" aria-label="Close the chat">Close</button></div>
-  <p id="chat-model" role="status" data-ready="false">Checking the model...</p>
+  <p id="chat-model" role="status" data-ready="false">Getting the chat ready...</p>
   <p id="chat-privacy" class="hint" hidden></p>
   <ul id="chat-log" aria-live="polite" aria-label="The conversation"></ul>
   <div class="chat-input">
@@ -43,7 +44,7 @@ export function initChatPanel(toggle, { speech, getAvatar, wishes = null }) {
   const $ = (sel) => root.querySelector(sel);
   const log = $('#chat-log'), text = $('#chat-text'), send = $('#chat-send'), mic = $('#chat-mic'), handsFree = $('#chat-hands-free');
   const stop = $('#chat-stop'), status = $('#chat-status'), model = $('#chat-model'), privacy = $('#chat-privacy'), micNote = $('#chat-mic-note');
-  const say = (msg, kind = '') => { status.textContent = msg; status.dataset.kind = kind; };
+  const say = (msg, kind = '') => { showTrouble(status, msg); status.dataset.kind = kind; };
 
   const Recognition = globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
   const ear = createListener(Recognition, { lang: navigator.language || 'en-US' });
@@ -161,10 +162,10 @@ export function initChatPanel(toggle, { speech, getAvatar, wishes = null }) {
   // ---- which model, and where the words go ----
   async function check() {
     const r = await getChatStatus();
-    const d = describeStatus(r.ok ? r.body : r.status === 0 ? { available: false, reason: 'Could not reach the backend. Is it running?' } : null);
+    const d = describeStatus(r.ok ? r.body : r.status === 0 ? { available: false, reason: OFFLINE } : null);
     ready = d.ready;
     onThisComputer = !!r.ok && !r.body.leaves_computer;
-    model.textContent = d.text;
+    if (d.ready) model.textContent = d.text; else showTrouble(model, d.text);
     model.dataset.ready = String(d.ready);
     privacy.hidden = !(r.ok && r.body.leaves_computer);
     if (!privacy.hidden) privacy.textContent = 'This model is not on your computer: what you say is sent to that company, and it may charge for it.';

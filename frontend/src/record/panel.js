@@ -37,7 +37,7 @@ export function initRecordPanel({ stage, speech, advance, getAvatarId = () => nu
   }
   async function refreshTalking() {
     const r = await getTalkingStatus();
-    talkingStatus = r.ok ? r.body : { available: false, reason: r.status === 404 ? 'the backend is older than this page (restart it)' : (r.body?.error?.message ?? 'the backend did not answer') };
+    talkingStatus = r.ok ? r.body : { available: false, reason: r.status === 404 ? 'the backend is older than this page' : (r.body?.error?.message ?? 'the backend did not answer') };
     if (state === 'idle') explainMode();
   }
   function explainMode() {

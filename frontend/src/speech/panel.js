@@ -2,6 +2,7 @@
 // opening and the talking beats read from the audio clock (see sync.js).
 import { createActor } from './act.js';
 import { createSpeech, deleteSpeech, getVoices } from '../api.js';
+import { showTrouble } from '../ui/trouble.js';
 import { audioElementClock, estimateOutputDelay, createLipSync, pickBeatGesture } from './sync.js';
 
 export function initSpeechPanel(root, { getAvatar, getAvatarId }) {
@@ -31,7 +32,7 @@ export function initSpeechPanel(root, { getAvatar, getAvatarId }) {
   let beatCount = 0;
   let making = null; // the speech being made now, before it can be heard; another object or null: that one was stopped
 
-  const say = (msg, kind = '') => { status.textContent = msg; status.dataset.kind = kind; };
+  const say = (msg, kind = '') => { showTrouble(status, msg); status.dataset.kind = kind; };
 
   // a male body speaks with a male voice and a female body with a female one; the last voice picked for each comes back with it
   let gender = null;

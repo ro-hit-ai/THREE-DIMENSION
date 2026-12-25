@@ -5,6 +5,7 @@
 #topbar > button { flex: none; min-height: 44px; } #topbar > button.round { width: 44px; height: 44px; }
 @media (max-width: 480px) {
   #topbar { gap: 6px; padding: 0 8px 0 12px; }
+  #card-open, #stage-record[data-state='idle'], #stage-record:not([data-state]) { border-radius: 50%; } /* only a picture: an icon button, so round */
   #card-open { display: grid; place-items: center; width: 44px; padding: 0; } #card-open span { display: none; }
   #stage-record[data-state='idle'], #stage-record:not([data-state]) { justify-content: center; width: 44px; padding: 0; }
   :is(#stage-record[data-state='idle'], #stage-record:not([data-state])) .text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -31,6 +32,10 @@
   body.sheet-full :is(#view-tools, #living) { visibility: hidden; }
 }
 
+/* ---- on a phone the buttons for the view come when no panel is open: beside one there is only room for the avatar ---- */
+@media (max-width: 560px), (max-height: 520px) and (min-width: 561px) { body[data-panel] #view-tools { display: none; } }
+@media (max-width: 560px) { #rail .nav-btn span { font-size: 11px; } }
+
 /* ---- a tablet held upright: the sheet in the middle, room for the avatar over it ---- */
 @media (min-width: 700px) and (max-width: 1100px) and (orientation: portrait) {
   :root { --nav-h: calc(72px + env(safe-area-inset-bottom)); --sheet: 42dvh; }
@@ -47,8 +52,8 @@
 /* ---- a phone on its side: the avatar keeps its half, free of things lying on it ---- */
 @media (max-height: 520px) and (min-width: 561px) {
   :root { --drawer: min(46vw, 380px); }
-  #topbar > button, #topbar > button.round { min-height: 40px; height: 40px; } #topbar > button.round { width: 40px; }
-  #view-tools { top: calc(var(--top) + 6px); right: 6px; padding: 3px; gap: 0; } #view-tools button { width: 40px; height: 40px; }
+  #topbar > button, #topbar > button.round { min-height: 44px; height: 44px; }
+  #view-tools { top: calc(var(--top) + 6px); right: 6px; padding: 3px; gap: 0; } #view-tools button { width: 44px; height: 44px; }
   #living #living-hint { display: none; }
   body[data-panel] #living-ask { display: none; }
   #living-ask { right: 60px; left: 12px; bottom: 8px; width: auto; transform: none; }
