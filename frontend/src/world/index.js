@@ -3,7 +3,7 @@
 // and the shadow need nothing new. The rules are in lobby.js and on the server.
 import * as THREE from 'three';
 import './world.css';
-import { createLobby, EDGE, onGround, SIGNS, turnTo, WHERE } from './lobby.js';
+import { createLobby, EDGE, leavesSquare, onGround, SIGNS, turnTo, WHERE } from './lobby.js';
 import { createGroupList, createGroupRoom } from './groups.js';
 import { STICKERS, createTogether } from './together.js';
 import { createSitting } from './sitting.js';
@@ -394,7 +394,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
   });
   tools.append(duo.opener);
   const rig = el('div', { className: 'world-rig' }, duo.box, play, selfieAsk, stickers, duo.menu, tools, trouble);
-  root.append(picture, groupRoom.easel);
+  root.append(picture, groupRoom.easel, groupRoom.hostCard);
   const petPlay = createPetPlay(() => pets); let lifted = '0 0', signAt = ''; // on a walk; a hangout from Friends has its own (dating/dateView.js)
   const over = (panel) => taken(panel.getBoundingClientRect(), root.getBoundingClientRect());
   /** The two stand beside a panel at the side; with pets one sees the ground, so they stand above a panel below. */
@@ -405,7 +405,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
   /** The sign of the live face keeps off the faces: above a panel that goes right across, beside one at the side. In the car the road is above, so it stays at the top. */
   function putSign() {
     if (face.state === 'off') return;
-    const at = away && !away.date ? over(away.group ? groupRoom.box : trip) : { left: 0, right: 0, bottom: 0 }; if (away?.place === 'drive') at.bottom = 0; else if (at.right && root.offsetHeight < 430) at.bottom = 2; // a phone held sideways: below the two, beside the panel
+    const at = away && !away.date ? over(away.group ? groupRoom.box : trip) : { left: 0, right: 0, bottom: 0 }; if (away?.place === 'drive') at.bottom = 0; else if (at.right && (away?.group || root.offsetHeight < 430)) at.bottom = 2; // below them, beside the panel: in a group the host's card is above, and a phone held sideways is low
     const key = JSON.stringify(at); if (key !== signAt) { signAt = key; face.place(at); }
   }
   const backBtn = button('Back', () => backToSquare());
@@ -423,6 +423,8 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
   }
   rooms.on({ view: drawTrip, mic: drawTrip });
   opener.addEventListener('click', () => { if (lobby.state.on) leave(); else enter(); });
+  // on the square the rest of the menu works too: one leaves, and what was pressed opens (Friends stands beside the square)
+  document.getElementById('rail')?.addEventListener('click', (e) => { const b = e.target.closest?.('.nav-btn'); if (b && leavesSquare(b.id, lobby.state.on)) leave(); }, true);
 
   return {
     enter, leave, lobby,

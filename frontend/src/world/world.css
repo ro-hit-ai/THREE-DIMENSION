@@ -49,7 +49,7 @@
 }
 #world .world-trip .world-where { color: var(--ink); font-weight: 600; } .world-heard { color: var(--ink) !important; }
 body.in-world #view-tools, body.in-world #drawer, body.in-world [id^='living'] { display: none !important; }
-body.in-world #rail .nav-btn:not(#nav-world) { opacity: 0.35; pointer-events: none; }
+body.in-world:not(.on-square) #rail .nav-btn:not(#nav-world) { opacity: 0.35; pointer-events: none; } /* away with somebody one goes back first; on the square the menu leaves it (index.js) */
 .world-more { display: none; } .world-head h2 { margin-right: auto; } .world-head { gap: 8px; }
 @media (max-width: 560px), (max-width: 1100px) and (orientation: portrait) {
   #world { inset: var(--top) 0 var(--nav-h) 0; }
@@ -86,6 +86,10 @@ body.in-world #stage-record { display: none; } /* nobody is filmed by someone th
 .world-pick { display: grid; grid-template-columns: 90px 1fr; align-items: center; }
 #world select { min-height: 40px; min-width: 0; padding: 8px 12px; border: 1px solid var(--edge); border-radius: 12px; background: var(--soft); color: var(--ink); font: inherit; }
 .world-group { position: absolute; right: 16px; top: 16px; bottom: 16px; width: 330px; padding: 14px; display: flex; flex-direction: column; gap: 10px; background: rgba(20, 22, 29, 0.93); border: 1px solid var(--line); border-radius: 18px; }
+.world-group { overflow: hidden auto; } .world-group > :is(.pet-play, .game-menu, .world-row, .world-stickers) { flex: none; } /* a low window: the panel scrolls, no button is squeezed or runs out of it */
+@media (max-width: 560px), (max-height: 700px) { .world-group:has(> :is(.game-menu, .pet-play, .world-stickers):not([hidden])) > .world-log { display: none; } } /* choosing something: room for it */
+.world-group { --pad: 14px; } @media (max-width: 560px), (max-width: 1100px) and (orientation: portrait) { .world-group { --pad: 10px; } }
+.world-group > form.world-row { position: sticky; z-index: 1; bottom: calc(-1 * var(--pad)); margin: -6px 0 calc(-1 * var(--pad)); padding: 6px 0 var(--pad); background: rgb(20, 22, 29); } /* the line to write in is always in sight */
 .world-group h2 { margin: 0; font-size: 17px; overflow-wrap: anywhere; } .world-group .world-trouble { margin: 0; color: var(--ink); }
 .world-who { flex: 0 1 auto; max-height: 45%; overflow: auto; } .world-who summary { cursor: pointer; min-height: 28px; color: var(--muted); } .world-who li { flex-wrap: wrap; padding: 2px 4px; border-radius: 12px; border: 1px solid transparent; }
 .world-who li.talks { border-color: var(--good, #5fd08a); } .world-who li.open { background: var(--soft); }
@@ -124,7 +128,7 @@ body.in-world #stage-record { display: none; } /* nobody is filmed by someone th
 .game-boxes { display: grid; gap: 8px; } .game-boxes > [hidden] { display: none; } .game-menu { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; flex: none; } .game-menu[hidden] { display: none !important; }
 #world .game-card, .game-card { margin: 0; padding: 10px 12px; border-radius: 12px; background: rgba(255, 255, 255, 0.08); font-size: 17px; line-height: 1.35; font-weight: 600; text-align: center; color: var(--ink); overflow-wrap: anywhere; } .game-acts { flex-wrap: wrap; } #world .game-acts > button { flex: 1 1 40%; }
 #world .game-catch, .game-catch { min-height: 64px; font-size: 20px; touch-action: none; } #world .game-catch.ready { background: #2fa35c; } .game-catch[hidden] { display: none !important; }
-#world .quiz-choices button, .quiz-choices button { min-height: 46px; padding: 6px 8px; color: #fff; font-weight: 700; border: 2px solid transparent; white-space: normal; overflow-wrap: anywhere; } #world .quiz-choices button:disabled { opacity: 1; } #world .quiz-choices button.mine { border-color: #fff; } #world .quiz-choices button.dim { opacity: 0.4; }
+#world .quiz-choices button, .quiz-choices button { min-height: 46px; padding: 6px 8px; color: #fff; font-weight: 700; border: 2px solid transparent; white-space: normal; overflow-wrap: anywhere; } #world .world-rig .quiz-choices button { color: #fff; } #world .quiz-choices button:disabled { opacity: 1; } #world .quiz-choices button.mine { border-color: #fff; } #world .quiz-choices button.dim { opacity: 0.4; }
 /* Where to? (world/travel.js) */
 .world-side { grid-template-columns: minmax(0, 1fr); } .world-ways { flex-wrap: wrap; }
 .world-ways > button { white-space: nowrap; padding-inline: 8px !important; font-size: 14px !important; } .world-ways > button[hidden], .world-hop-in[hidden] { display: none; }
@@ -139,9 +143,22 @@ body.in-world #stage-record { display: none; } /* nobody is filmed by someone th
 @keyframes cloud-in { from { opacity: 0; scale: 0.7; } } @media (prefers-reduced-motion: reduce) { .ride-clouds p { animation: none; } }
 .world-trip.driving .world-heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } /* the clouds show it */
 /* Friends beside the square: the same drawer as from the menu */
-body.on-square #rail #nav-dating.nav-btn { opacity: 1; pointer-events: auto; }
 body.on-square[data-panel='dating-panel'] #drawer { display: flex !important; }
 body.on-square[data-panel='dating-panel'] :is(.world-side, .world-hint) { display: none; }
 body.on-square[data-panel='dating-panel'] #world { left: var(--stage-left); }
 #world button.world-friends-open[data-news]:not([data-news='']) { border-color: var(--accent-hover); } .world-friends-open[data-news]:not([data-news=''])::after { content: attr(data-news); margin-left: 7px; padding: 1px 7px; border-radius: 99px; background: var(--accent); color: #fff; font-size: 12px; font-weight: 700; }
 @media (max-width: 560px), (max-width: 1100px) and (orientation: portrait) { body.on-square[data-panel='dating-panel'] #world { left: 0; bottom: var(--stage-bottom); } body.on-square[data-panel='dating-panel'] .world-signs { bottom: 28px; } }
+/* The host of a group hangout (games/hostView.js) */
+.host-card { position: absolute; z-index: 2; top: 16px; left: calc((100% - 346px) / 2); transform: translateX(-50%); width: min(470px, calc(100% - 378px)); box-sizing: border-box; padding: 14px 16px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px 12px; align-items: start; background: rgba(20, 22, 29, 0.94); border: 1px solid var(--accent-hover); border-radius: 18px; }
+.host-card[hidden], .host-card > [hidden] { display: none; } .host-card.comes { animation: host-in 0.35s var(--ease); } @keyframes host-in { from { opacity: 0; translate: 0 -14px; } }
+.host-sign { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 50%; background: var(--accent); font-size: 21px; } .host-card strong { font-size: 13px; color: var(--muted); } .host-card p { margin: 2px 0 0; font-size: 16px; line-height: 1.4; color: var(--ink); overflow-wrap: anywhere; }
+#world .host-card .host-close { padding: 0; width: 34px; height: 34px; min-height: 0; } .host-card > .world-row, .host-card > .game-clock { grid-column: 1 / -1; } .host-card > .world-row > button { flex: 1; white-space: nowrap; } .host-card.offers > .host-close { display: none; }
+@media (min-width: 900px) and (min-height: 481px) { .host-card.offers { width: min(600px, calc(100% - 378px)); } .host-card.offers > .world-row { grid-column: 3; align-self: center; flex-wrap: nowrap; } #world .host-card.offers button { padding-inline: 12px; font-size: 14px; } }
+@media (max-width: 560px), (max-width: 1100px) and (orientation: portrait) { .world-group > .host-card { position: static; width: auto; transform: none; padding: 10px 12px; background: var(--soft); } .host-card p { font-size: 15px; } .world-group:has(> .host-card:not([hidden])) > :is(.game-start, .world-who, .world-count, .world-log) { display: none; } .world-group:has(> .host-card:not([hidden])) > * { flex-shrink: 0; } }
+.world-log li.host { border-left: 3px solid var(--accent-hover); }
+@media (prefers-reduced-motion: reduce) { .host-card.comes { animation: none; } }
+/* a phone held sideways: the panel is scrolled instead of cut off, and what one writes stays in reach */
+@media (max-height: 480px) and (orientation: landscape) {
+  .world-group { --pad: 10px; width: 300px; top: 8px; bottom: 8px; right: 8px; padding: 10px; gap: 8px; } .world-group > * { flex-shrink: 0; } .world-group .world-log { min-height: 60px; flex: 1 0 60px; }
+  .host-card { top: 8px; left: calc((100% - 308px) / 2); width: calc(100% - 330px); padding: 8px 10px; gap: 6px 10px; } .host-card p { font-size: 14px; } .host-sign { width: 32px; height: 32px; font-size: 16px; }
+}
