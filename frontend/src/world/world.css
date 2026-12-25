@@ -58,7 +58,7 @@ body.in-world:not(.on-square) #rail .nav-btn:not(#nav-world) { opacity: 0.35; po
   .world-side { left: 10px; right: 10px; top: 10px; width: auto; padding: 8px 12px; gap: 6px; max-height: 60%; }
   .world-side:not(.open) > :not(.world-head, .world-present, .world-ways, .world-hop-in) { display: none; } #world .world-more { display: block; }
   .world-note { top: 146px; } .world-card { bottom: 82px; } .world-hint { bottom: 86px; } .world-signs, .world-trip { bottom: 10px; }
-  #rail .nav-btn span { font-size: var(--t-small); letter-spacing: -0.03em; white-space: nowrap; } #rail .nav-btn { padding-inline: 0; min-width: 0; flex: 1 1 0; }
+  #rail .nav-btn span { letter-spacing: -0.03em; white-space: nowrap; } #rail .nav-btn { padding-inline: 0; min-width: 0; flex: 1 1 0; }
 }
 @media (prefers-reduced-motion: reduce) { .world-card { animation: none; } }
 body.in-world #stage-record { display: none; } /* nobody is filmed by someone they just met */

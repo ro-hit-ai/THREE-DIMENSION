@@ -1,5 +1,6 @@
 // The photos of a match, step by step (docs/DATING_PHOTOS.md): the part of the chat where both pictures get clearer, only when both ask for it. The
 // backend makes the pictures; nothing clearer than the step both reached ever comes here.
+import { OFFLINE } from '../ui/trouble.js';
 import { askPhotoStep, getPhotoPreview, getTheirPhoto } from '../api.js';
 
 export const STEP_NAMES = ['Avatars only', 'A first hint', 'Clearer', 'The photo'];
@@ -32,7 +33,7 @@ export function createPhotos({ c, photos, me, button, twice, once, say, suggest,
   box.open = open;
   const blobUrl = (b) => { const u = URL.createObjectURL(b); urls.push(u); return u; };
   const frame = (label, blob) => el('figure', {}, blob ? el('img', { src: blobUrl(blob), alt: label }) : el('span', { className: 'dating-nophoto', textContent: '?' }), el('figcaption', { textContent: label }));
-  const problem = (r) => say(r.body?.error?.message ?? 'The app is not answering. Please try again in a moment.', 'error');
+  const problem = (r) => say(r.body?.error?.message ?? OFFLINE, 'error');
 
   async function set(step) {
     const r = await askPhotoStep(me(), c.id, step);

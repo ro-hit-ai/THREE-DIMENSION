@@ -1,5 +1,6 @@
 // People and matches in the Dating panel (docs/DATING_MATCHES.md): one suggestion at a time to like or pass, then the matches and their chat, with
 // an invitation to a date (dateView.js). The backend decides who fits; this file shows it. What is new is looked up now and then while the page is open.
+import { OFFLINE } from '../ui/trouble.js';
 import { iconWords } from '../ui/icons.js';
 import { blockPerson, choosePerson, forgetPasses, getMessages, getPeople, reportPerson, sendMessage, unblockPerson, undoPass } from '../api.js';
 import { FRIENDS } from '../friends.js';
@@ -31,7 +32,7 @@ export function createPeople({ box, me, options, dates, portraits = null, intro 
   let data = null, chat = null, lastPass = null, busy = false, asked = 0, sure = null, reporting = false, allOn = ''; // allOn: the day on which Show more was pressed; chat: { id, last, list }; sure: the button that waits for a second press
   const seen = () => { try { return JSON.parse(storage.getItem(SEEN) ?? '[]'); } catch { return []; } };
   const label = (list, id) => options()?.[list]?.find((x) => x.id === id)?.label ?? id;
-  const problem = (r) => say(r.body?.error?.message ?? 'The app is not answering. Please try again in a moment.', 'error');
+  const problem = (r) => say(r.body?.error?.message ?? OFFLINE, 'error');
 
   async function load() {
     const who = me();

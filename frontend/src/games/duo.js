@@ -51,7 +51,7 @@ export function createDuo({ stage, rooms, remote, getAvatar, theirs, them, send,
     score.textContent = `You ${s.me} · ${name} ${s.them}${s.draw ? ` · draws ${s.draw}` : ''}`;
     fields.forEach((f, i) => { const v = b[i], sign = v ? (ttt.cross === (v === 'me') ? '✕' : '◯') : ''; f.textContent = sign; f.className = `${sign === '✕' ? 'cross' : sign ? 'ring' : ''}${r?.line?.includes(i) ? ' won' : ''}`; f.disabled = ttt.turn !== 'me' || !!v; f.setAttribute('aria-label', `Row ${Math.floor(i / 3) + 1}, column ${(i % 3) + 1}: ${v === 'me' ? 'yours' : v ? `${name}’s` : 'free'}`); });
     ask.hidden = ttt.stage !== 'asks'; if (!ask.childElementCount) ask.append(button('Not now', () => ttt.answer(false)), button('Yes, play', () => ttt.answer(true), 'primary'));
-    acts.replaceChildren(...(ttt.stage === 'asked' ? [button('Never mind', () => ttt.stop())] : on ? [button('Stop playing', () => { quit(); ttt.stop(); }), r && button('Play again', () => ttt.again(), 'primary')].filter(Boolean) : [])); acts.hidden = !acts.childElementCount;
+    acts.replaceChildren(...(ttt.stage === 'asked' ? [button('Never mind', () => ttt.stop())] : on ? [button('Stop the game', () => { quit(); ttt.stop(); }), r && button('Play again', () => ttt.again(), 'primary')].filter(Boolean) : [])); acts.hidden = !acts.childElementCount;
   }
   return {
     box, menu, opener, ttt, truth, ball, quiz,
