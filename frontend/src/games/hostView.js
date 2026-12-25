@@ -25,6 +25,7 @@ export function createHostView({ rooms, panel, games, name, about, line, onChang
     if (phone.matches && card.parentElement !== panel()) panel().querySelector('.world-head').after(card); else if (!phone.matches && card.parentElement === panel()) panel().parentElement.append(card);
     card.hidden = !s || (phone.matches && !s.game); acts.hidden = clock.hidden = !s?.game; card.classList.toggle('offers', !!s?.game); yes.disabled = muted(view()?.me); onChange();
   }
+  phone.addEventListener('change', () => { if (host.shown) draw(); }); // the phone was turned: the card belongs elsewhere
   const askBtn = button(ASK, () => host.ask()), onBtn = button('', () => host.set(!host.on));
   return {
     card, host, buttons: [askBtn, onBtn],
