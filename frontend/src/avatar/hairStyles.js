@@ -181,6 +181,8 @@ function tail(rand, path) {
     const s = (i / 9) * end, x = s * (path.length - 1.0001), j = Math.floor(x), f = x - j, w = 0.007 + 0.021 * Math.sin(Math.PI * Math.min(1, 0.12 + s * 0.95));
     pts.push([0, 1, 2].map((k) => path[j][k] * (1 - f) + path[j + 1][k] * f + q * w * [Math.cos(a), 0, Math.sin(a)][k]));
   }
+  const { c, r } = HEAD_TOP; // it starts on the head, not in it
+  for (const p of pts) { const k = 1 - ((p[0] - c[0]) / r[0]) ** 2 - ((p[1] - c[1]) / r[1]) ** 2; if (k > 0) p[2] = Math.min(p[2], c[2] - r[2] * Math.sqrt(k)); }
   return pts;
 }
 /** One strand of a knot on top of the head: part of a turn round a ball. */
