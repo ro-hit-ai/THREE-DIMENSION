@@ -10,6 +10,6 @@ const RED={topColor:'#5a1f2b'},DAY={topColor:'#e8e4da',bottomColor:'#2b2f36',sho
 await add('x2','female',{},RED); await add('x3','male',{skin_tone:'#85532f'},DAY); await add('x4','female',{skin_tone:'#a66e45',hair_color:'#17110e'},LEATHER); await p.waitForTimeout(4500);
 await shot('avatar','studio',[[0,0.15,0],[-0.46,0,0.2],[0.46,0,-0.2],null],{t:[0,1.36,0],p:[0,1.44,1.9]});
 await shot('world','plaza',[[-0.95,1.9,0.8],[-0.4,2.3,-0.2],[0.42,1.9,0.1],[0.9,2.2,-0.9]],{t:[0,1.15,1],p:[0,1.7,6.6]});
-await shot('friends','beach',[null,[-0.42,0,0.6],[0.42,0,-0.6],null],{t:[0,1.4,0],p:[0,1.46,1.75]});
+await shot('friends','rooftop',[null,[-0.36,0,0.8],[0.36,0,-0.8],null],{t:[0,1.4,0],p:[0.4,1.46,1.7]});
 await p.evaluate(()=>A().setMouth({open:0.4})); await shot('talk','candle',[[0,0,0.12],null,null,null],{t:[0,1.5,0],p:[0.1,1.56,1.35]});
 await b.close();
