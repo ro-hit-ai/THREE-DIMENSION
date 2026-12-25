@@ -138,3 +138,15 @@ One entry per decision that later work depended on. "Reason" says whether it was
 - **Reason:** recorded: games need no server of their own.
 - **What followed:** new games are quick to add.
 - **Price:** cheating is possible, and the game ends when the leader goes. Both are written in `docs/GAMES.md`.
+
+### D-024: What ABIA learns stays in each person's browser
+- **When:** 25 December, before the first line; the owner's decision.
+- **Reason:** recorded: friends only open a link, so any server would be the owner's laptop, and the plan's own rule forbids collecting there.
+- **What followed:** no new service, plain JavaScript, deleting is real.
+- **Price:** another device starts anew, and clearing the browser forgets everything.
+
+### D-025: ABIA is paused
+- **When:** 25 December; the owner's decision.
+- **Reason:** recorded: avatars, clothes and a grown-up look came first.
+- **What followed:** the code is in the app without an engine and records nothing.
+- **Price:** the longer it rests, the more the World changes around it.

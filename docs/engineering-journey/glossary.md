@@ -4,6 +4,7 @@ Words are added with the chapter that first needs them. The number is that chapt
 
 | Word | Meaning here | Ch. |
 | --- | --- | ---: |
+| **Allow-list** | A list of what is permitted; everything else is refused. | 11 |
 | **API schema number** | A number the page compares with the backend's, so an old backend is noticed instead of causing odd errors. | 2 |
 | **Authoritative server** | The server's version of the truth counts; pages only ask. | 7 |
 | **Backend** | The Python program that answers the page's requests and keeps data. Started as one address, `/api/health`. | 1 |
@@ -11,6 +12,7 @@ Words are added with the chapter that first needs them. The number is that chapt
 | **Calibration** | Finding out what a tool shows for a known or resting state, and correcting for it. | 5 |
 | **CC0, MIT** | Licences. CC0 gives up all rights; MIT allows nearly everything as long as the licence text stays with the work. | 4 |
 | **Codec, WebCodecs** | A way to pack pictures or sound; WebCodecs is the browser's direct access to it. | 3 |
+| **Confidence** | How much evidence stands behind an estimate, from 0 to 1. | 11 |
 | **Cookie** | A small text the browser keeps for a site and sends along with each request. | 8 |
 | **Data channel** | A WebRTC line for messages instead of sound or video. | 6 |
 | **Draw call** | One order to the graphics card to draw something. Many small orders cost more than one big one. | 4 |
@@ -22,6 +24,7 @@ Words are added with the chapter that first needs them. The number is that chapt
 | **Full mesh** | Everyone is connected to everyone else directly. | 6 |
 | **Geometric mean** | The root of the product of two numbers. It is low as soon as one of them is low. | 8 |
 | **Glare** | Both sides make an offer at the same moment. | 6 |
+| **Half-life** | The time after which something counts half. | 11 |
 | **Hash (sha256)** | A fingerprint of a text. Easy to make, practically impossible to turn back. | 8 |
 | **Hysteresis** | Different limits for switching on and off, so that nothing flickers at the border. | 7 |
 | **Idle layer** | The movement that is always there: breathing and a slight sway. | 1 |
@@ -42,6 +45,8 @@ Words are added with the chapter that first needs them. The number is that chapt
 | **Mesh** | A shape made of triangles, together with its material. | 1 |
 | **Milestone** | A step that is finished, committed and judged before the next begins. | 1 |
 | **Morph target** | A second position for every point of a shape; the graphics card blends towards it. | 2 |
+| **Moving average** | An average in which new values count more than old ones. | 11 |
+| **Mutation testing** | Breaking the code on purpose to see whether a test notices. | 11 |
 | **Neutral (retargeting)** | How a foreign bone is turned when the model stands in our zero pose. | 4 |
 | **Offer, answer** | The two messages with which two browsers agree on a direct line. | 6 |
 | **Ollama** | A program that runs open language models on one's own computer. | 9 |
