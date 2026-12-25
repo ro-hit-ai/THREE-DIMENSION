@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EDGE, FOUNTAIN, WALK, createLobby, onGround } from '../src/world/lobby.js';
@@ -72,4 +73,8 @@ test('the menu on the square: it leaves for everything but Friends; away with so
   for (const id of ['nav-dating', 'nav-world']) assert.equal(leavesSquare(id, true), false);
   const css = (await import('node:fs')).readFileSync(new URL('../src/world/world.css', import.meta.url), 'utf8');
   assert.match(css, /body\.in-world:not\(\.on-square\) #rail/);
+});
+test('putting the report form away takes only the form: the other windows of the square look like it and stay', () => {
+  const at = (f) => readFileSync(new URL(`../src/world/${f}.js`, import.meta.url), 'utf8'), page = at('index'); assert.doesNotMatch(page, /querySelector\('\.world-report'\)/); assert.match(page, /className: 'world-report world-report-form'/);
+  for (const f of ['groups', 'travel']) assert.doesNotMatch(at(f), /world-report-form/);
 });

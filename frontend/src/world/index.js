@@ -167,8 +167,8 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
 
   /** The form of Dating (dating/report.js), over the stage. whom: { id } on the square, { room } on a walk. */
   async function askReport(name, whom, lines, block) {
-    const o = await getDatingOptions(); if (root.hidden || root.querySelector('.world-report')) return;
-    const close_ = () => box.remove(), box = el('div', { className: 'world-report', role: 'dialog' }); box.setAttribute('aria-label', `Report ${name}`);
+    const o = await getDatingOptions(); if (root.hidden || root.querySelector('.world-report-form')) return;
+    const close_ = () => box.remove(), box = el('div', { className: 'world-report world-report-form', role: 'dialog' }); box.setAttribute('aria-label', `Report ${name}`);
     box.append(o.ok ? reportForm({ name, lines, chat: false, reasons: o.body.report_reasons, back: close_, async send(r) {
       if (!await lobby.report(whom, r)) return 'The report could not be saved. Please try again.';
       box.replaceChildren(el('h3', { textContent: 'Thank you for telling us' }), el('p', { textContent: r.block ? `Your report is saved, and you and ${name} no longer see each other.` : 'Your report is saved.' }), button('Close', close_, 'primary'));
@@ -270,18 +270,18 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
   }
   function still() { const a = getAvatar(); a.setWalk?.(0); a.setSit?.(null); a.setLookAt?.(null); a.object3d.rotation.y = 0; held.clear(); pets?.onSquare(null, null); showTricks(false); toStroke = null; floats.forEach((f) => dropTag(f.t)); floats = []; sync(); }
   let coming = false; // the streets and the car are on their way
-  function close() { coming = false; prepare(null); allow?.(); allow = null; root.querySelector('.world-report')?.remove(); root.hidden = true; document.body.classList.remove('in-world', 'on-square'); dating?.here(); opener.setAttribute('aria-pressed', 'false'); place(null); stage.resetView(); }
+  function close() { coming = false; prepare(null); allow?.(); allow = null; root.querySelector('.world-report-form')?.remove(); root.hidden = true; document.body.classList.remove('in-world', 'on-square'); dating?.here(); opener.setAttribute('aria-pressed', 'false'); place(null); stage.resetView(); }
   function leave() { lobby.leave(); still(); travel.close(); groupList.close(); card.hidden = true; cardKey = ''; close(); }
   function goTogether(go) {
     still(); closeFriends(); document.body.classList.remove('on-square'); card.hidden = true; cardKey = ''; travel.close(); heardAt = performance.now() / 1000; side.hidden = signs.hidden = hint.hidden = true;
-    endTogether(); away = { ...go, met: false }; noted.begin({ kind: go.place === 'drive' ? 'ride' : 'walk', room: go.room, place: go.place === 'drive' ? 'streets' : go.place, chosen: go.chosen }); root.querySelector('.world-report')?.remove(); stage.resetView(); place(go.place === 'drive' ? 'streets' : go.place); if (go.place === 'drive') coming = false; settle(go);
+    endTogether(); away = { ...go, met: false }; noted.begin({ kind: go.place === 'drive' ? 'ride' : 'walk', room: go.room, place: go.place === 'drive' ? 'streets' : go.place, chosen: go.chosen }); root.querySelector('.world-report-form')?.remove(); stage.resetView(); place(go.place === 'drive' ? 'streets' : go.place); if (go.place === 'drive') coming = false; settle(go);
     if (go.place === 'drive') drive.begin(go.driver);
     if (go.date) { onDate(); return; }
     drawTrip(); rooms.join(go.room, storage.getItem('roomName') ?? '', () => false); // no photo face with someone just met
   }
   function goToGroup(go) {
     still(); closeFriends(); document.body.classList.remove('on-square'); card.hidden = true; cardKey = ''; travel.close(); side.hidden = signs.hidden = hint.hidden = true; groupList.close();
-    endTogether(); away = { ...go, group: true }; noted.begin({ kind: 'hangout', room: go.room, place: go.place, started: go.started }); root.querySelector('.world-report')?.remove(); stage.resetView(); place(go.place); settle(go);
+    endTogether(); away = { ...go, group: true }; noted.begin({ kind: 'hangout', room: go.room, place: go.place, started: go.started }); root.querySelector('.world-report-form')?.remove(); stage.resetView(); place(go.place); settle(go);
     groupRoom.begin(go); rooms.join(go.room, storage.getItem('roomName') ?? '', () => false, go.ticket);
   }
   /** The date itself is Dating's (dating/dateView.js), in its panel; stickers, voice messages and the selfie go with it. */
@@ -291,7 +291,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
     const done = a.done = () => { if (away !== a) return; endTogether(); noted.end(); away = null; root.classList.remove('on-date'); trip.insertBefore(rig, petPlay.row); close(); };
     dating.meet({ id: a.date, display_name: a.with }, a.room, { place: a.place, extra: rig, done, blocked: () => lobby.blockTag(a.tag, a.with, a.date) }).then((ok) => { if (!ok) done(); });
   }
-  function backToSquare(why = '') { drive.end(); stick.end(); held.clear(); endTogether(); groupRoom.end(); noted.end(); root.querySelector('.world-report')?.remove(); rooms.leave(); away = null; trip.hidden = true; enter(); if (why) { lobby.state.note = why; draw(); } }
+  function backToSquare(why = '') { drive.end(); stick.end(); held.clear(); endTogether(); groupRoom.end(); noted.end(); root.querySelector('.world-report-form')?.remove(); rooms.leave(); away = null; trip.hidden = true; enter(); if (why) { lobby.state.note = why; draw(); } }
   /** A drive with someone from Friends: blocked there as well, as at any other hangout. */
   function blockInFriends({ profile, with: name }) { if (profile && dating?.me) blockPerson(dating.me, profile).then((r) => r.ok || r.status === 404, () => false).then((ok) => { if (!ok) { lobby.state.note = `${name} could not be blocked in Friends. Please block them there too.`; draw(); } }); }
   function blockThem() { const a = away; lobby.blockTag(a.tag, a.with, a.profile ?? null); blockInFriends(a); backToSquare(); } // gone at once, and unseen in the square from now on
