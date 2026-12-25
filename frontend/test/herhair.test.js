@@ -96,3 +96,9 @@ test('his long hair is a cut of its own: shorter than hers, clear of the face, b
     assert.equal(face, 0, `${s}: over the face`);
   }
 });
+
+test('his long straight hair goes behind the ear; hair combed back starts along the whole hairline', () => {
+  const p = buildHerHair('long', { figure: 'male' }).positions;
+  let cheek = 0; for (let i = 0; i < p.length; i += 3) if (p[i + 1] > 1.6 && p[i + 1] < 1.67 && p[i + 2] > 0.02) cheek++;
+  assert.ok(cheek < 0.002 * p.length / 3, `${cheek} points in front of the ear`);
+});

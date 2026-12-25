@@ -137,7 +137,7 @@ const STYLES = {
   // ---- long hair, past the shoulders: straight, and with soft waves ----
   long: longStyle({ tip: (t) => 1.3 - 0.05 * (1 - t.front) - 0.035 * t.rand }),
   longwavy: longStyle({ tip: (t) => 1.33 - 0.05 * (1 - t.front) - 0.04 * t.rand, wave: 0.011, waveLength: 0.075, clump: 0.12 }),
-  ponytail: { ...tied([0, 1.775, -0.072]), extra: (rand) => tail(rand, [[0, 1.775, -0.07], [0, 1.795, -0.1], [0, 1.775, -0.135], [0, 1.7, -0.15], [0, 1.62, -0.145], [0, 1.545, -0.15]]) },
+  ponytail: { ...tied([0, 1.728, -0.082]), extra: (rand) => (rand() < 0.1 ? band(rand, [0, 1.725, -0.092]) : tail(rand, [[0, 1.726, -0.076], [0, 1.732, -0.107], [0, 1.698, -0.119], [0, 1.64, -0.117], [0, 1.58, -0.119], [0, 1.51, -0.136]])) },
   topknot: { ...tied([0, 1.808, -0.02]), extra: knot },
 };
 const d1 = (t) => t.d[1];
@@ -162,14 +162,21 @@ function clumpOf(size, d) {
 function tied(to) {
   const { c, r } = HEAD_TOP, k = norm(to.map((v, i) => (v - c[i]) / r[i]));
   return {
-    skull: HEAD_TOP, start: 1.012, capGrow: 1.015, width: 0.0032, free: true, clump: 0.11, fuzz: { top: 0.002, sides: 0.002, front: 0, recede: 0.003, sideRise: 0.006, soft: 0.018, comb: [0, 0.3, -0.8] },
-    strands: 9000, segments: 9, higher: 0.014, recede: 0.003, fade: 0.014, lift: 0.04, gravity: 0, wave: 0.001, waveLength: 0.05, offset: 1.035, extras: 1500,
+    skull: HEAD_TOP, start: 1.012, capGrow: 1.015, width: 0.0032, free: true, clump: 0.11, nape: 0.03, sideSoft: 1.3, fuzz: { top: 0.002, sides: 0.002, front: 0, recede: 0.016, sideRise: 0, soft: 0.009, comb: [0, 0.3, -0.8] },
+    strands: 9000, segments: 9, higher: 0.009, recede: 0.016, fade: 0.014, lift: 0.04, gravity: 0, wave: 0.001, waveLength: 0.05, offset: 1.035, extras: 1500,
     length: (t) => 0.9 * 0.1 * Math.acos(Math.max(-1, Math.min(1, t.d[0] * k[0] + t.d[1] * k[1] + t.d[2] * k[2]))) + 0.004, toward: k, comb: (t, d) => k.map((v, i) => v - d[i]),
   };
 }
-/** One strand of a tail along a path: the tail is thin where it is tied, full in the middle, and its ends are uneven. */
+/** One hair of the strand wound round the tie. */
+function band(rand, at) {
+  const a = rand() * 6.283, along = 0.011 * (rand() - 0.5), size = 0.0098 + 0.0012 * rand(), pts = [];
+  for (let i = 0; i <= 9; i++) { const t = a + i * 0.3; pts.push([size * Math.cos(t), at[1] + size * Math.sin(t), at[2] + along]); }
+  return Object.assign(pts, { round: at });
+}
+/** One strand of a tail along a path: the tail is thin where it is tied, full in the middle, and falls in a few locks that end at their own heights. */
 function tail(rand, path) {
-  const a = rand() * 6.283, q = Math.sqrt(rand()), end = 0.8 + 0.2 * rand(), pts = [];
+  const lock = Math.floor(rand() * 13), own = (k) => { const s = Math.sin(lock * 127.1 + k) * 43758.5453; return s - Math.floor(s); };
+  const a = lock * 2.4 + 0.7 * (rand() - 0.5), q = Math.min(1, Math.sqrt((lock + 0.5) / 13) + 0.3 * (rand() - 0.5)), end = 0.82 + 0.13 * own(1) + 0.05 * rand(), pts = [];
   for (let i = 0; i <= 9; i++) {
     const s = (i / 9) * end, x = s * (path.length - 1.0001), j = Math.floor(x), f = x - j, w = 0.007 + 0.021 * Math.sin(Math.PI * Math.min(1, 0.12 + s * 0.95));
     pts.push([0, 1, 2].map((k) => path[j][k] * (1 - f) + path[j + 1][k] * f + q * w * [Math.cos(a), 0, Math.sin(a)][k]));

@@ -45,8 +45,8 @@ export const LOCKS = {
   sidepart: { curls: 330, each: 24, segments: 18, width: 0.0027, coil: 0.0011, pitch: 0.12, sink: 13, off: 1.05, spread: 0.0095, tip: (r) => 1.728 + 0.02 * r, longest: 0.15, start: 1.012, even: 0.006, low: 1.742, part: 0.04, flow: (side, front, d) => (side > 0 ? [0.8, -0.3, -0.7] : [-1, 0.45 * front, -0.45 + 0.1 * front]) },
   // short sides, loose curls on the top that fall a little forward
   curlytop: { curls: 300, each: 16, segments: 24, width: 0.0022, coil: 0.0066, pitch: 0.022, sink: 0.075, low: 1.748, reach: (d, p, r) => 0.034 + 0.024 * r + 0.012 * smooth(0.5, 0.95, d[1]) },
-  ponytail: { curls: 420, each: 20, segments: 14, width: 0.0026, coil: 0.0006, pitch: 0.12, sink: 0, off: 1.022, spread: 0.013, tip: () => 0, longest: 0.34, start: 1.014, even: 0.009, to: [0, 1.775, -0.078], extras: 1300 },
-  topknot: { curls: 420, each: 20, segments: 14, width: 0.0026, coil: 0.0006, pitch: 0.12, sink: 0, off: 1.022, spread: 0.013, tip: () => 0, longest: 0.34, start: 1.014, even: 0.009, to: [0, 1.81, -0.02], extras: 1300, drop: 0.008 },
+  ponytail: { curls: 760, each: 13, segments: 14, width: 0.0022, coil: 0.0005, pitch: 0.12, sink: 0, off: 1.016, spread: 0.0085, tip: () => 0, longest: 0.34, start: 1.006, even: 0.012, to: [0, 1.728, -0.082], extras: 1500 },
+  topknot: { curls: 760, each: 13, segments: 14, width: 0.0022, coil: 0.0005, pitch: 0.12, sink: 0, off: 1.016, spread: 0.0085, tip: () => 0, longest: 0.34, start: 1.006, even: 0.012, to: [0, 1.81, -0.02], extras: 1500, drop: 0.008 },
 };
 
 /** A line again with n points. */
@@ -129,7 +129,7 @@ export function buildCurls(style, { seed = 5 } = {}) {
   const pos = new Float32Array(3 * v), normals = new Float32Array(3 * v), along = new Float32Array(3 * v), card = new Float32Array(3 * v), shade = new Float32Array(v), hairs = new Float32Array(v), idx = new Uint32Array(6 * cfg.segments * most);
   const line = new Float64Array(3 * n), away = new Float64Array(3 * n), turnUp = new Float64Array(3 * n), across = new Float64Array(3 * n), ts = Float64Array.from({ length: n }, (_, i) => i / (n - 1));
   const root = cfg.to ? 0.28 : 0.2, waves = !!cfg.spread, pull = waves ? 0.35 : 0.7, width = ts.map((t) => cfg.width * (root + (1 - root) * smooth(0, 0.22, t)) * (1 - 0.6 * smooth(0.6, 1, t))); // fine at the root: a hairline, not a row of teeth
-  const swell = ts.map((t) => smooth(0, 0.3, t) * (1 - 0.35 * t)), gather = ts.map((t) => (waves ? cfg.spread * smooth(-0.1, 0.25, t) * (1 - 0.85 * smooth(0.35, 1, t)) : 0)); // a wave is a bundle that ends in a point
+  const swell = ts.map((t) => smooth(0, 0.3, t) * (1 - 0.35 * t)), gather = ts.map((t) => (cfg.to ? cfg.spread * (0.75 + 0.25 * smooth(0, 0.3, t)) * (1 - 0.5 * smooth(0.6, 1, t)) : waves ? cfg.spread * smooth(-0.1, 0.25, t) * (1 - 0.85 * smooth(0.35, 1, t)) : 0)); // a wave is a bundle that ends in a point
   const light = ts.map((t) => (cfg.tip ? 0.84 + 0.2 * smooth(0, 0.5, t) : 0.6 + 0.45 * smooth(0, 0.6, t))), inside = ts.map((t) => 0.28 * smooth(0.1, 0.4, t));
   let at = 0, tri = 0, made = 0, strands = 0;
   /** Two corners of a ribbon at a point (x, y, z) that runs along T and faces N. */
@@ -144,7 +144,7 @@ export function buildCurls(style, { seed = 5 } = {}) {
   for (let tries = 0; made < cfg.curls && tries < 40 * cfg.curls; tries++) {
     // spread evenly over the head (a spiral), not by lot: no bald spot, no knot
     const y = 1 - ((tries * 0.754877666) % 1) * 1.45, a = tries * 2.399963, w = Math.sqrt(1 - y * y), d = [Math.sin(a) * w, y, Math.cos(a) * w];
-    if (C[1] + d[1] * R[1] * skinAlong(d) < lineOf(style, d) + 0.004 + (cfg.tip ? (cfg.even ?? 0.012) * ((tries * 0.618034) % 1) : 0) || pastLow(cfg, d) || (cfg.round && besideEar(d))) continue; // locks do not start in a row
+    if (C[1] + d[1] * R[1] * skinAlong(d) < lineOf(style, d) + 0.004 + (cfg.tip ? (cfg.even ?? 0.012) * ((tries * 0.618034) % 1) : 0) || pastLow(cfg, d) || ((cfg.round || cfg.to) && besideEar(d))) continue; // locks do not start in a row
     const r = rand(), pts = (cfg.tip ? wave : middle)(cfg, d, r, rand), phase = 6.283 * rand(), hand = rand() < 0.5 ? -1 : 1, tone = 0.78 + 0.4 * rand(), coil = cfg.coil * (0.75 + 0.5 * rand());
     const long = cfg.tip ? pts.reduce((sum, p, i) => sum + (i ? Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1], p[2] - pts[i - 1][2]) : 0), 0) : cfg.reach(d, pts[0], r), frame = waves ? carried(pts) : null;
     for (let i = 0; i < n; i++) { // two directions across the lock, for all its strands
@@ -153,11 +153,11 @@ export function buildCurls(style, { seed = 5 } = {}) {
       for (let j = 0; j < 3; j++) { turnUp[3 * i + j] = U[j]; across[3 * i + j] = W[j]; }
     }
     for (let s = 0; s < cfg.each; s++) {
-      const id = rand(), late = (waves ? 0.7 : 1.5) * (rand() - 0.5), lane = 6.283 * rand(), far = Math.sqrt(rand()), out = 0.7 + 0.6 * rand(), own = (0.88 + 0.24 * rand()) * tone, late0 = cfg.tip ? 0.14 * rand() : 0; // the hairs of a lock do not all start at one point
+      const id = rand(), late = (waves ? 0.7 : 1.5) * (rand() - 0.5), lane = 6.283 * rand(), far = Math.sqrt(rand()), out = 0.7 + 0.6 * rand(), own = (0.88 + 0.24 * rand()) * tone, late0 = cfg.tip ? (cfg.to ? 0.09 : 0.14) * rand() : 0; // the hairs of a lock do not all start at one point
       const laneU = Math.cos(lane), laneW = Math.sin(lane);
       for (let i = 0; i < n; i++) {
         const turn = phase + hand * ((6.283 * ts[i] * long) / cfg.pitch) + late, size = coil * out * swell[i], wide = far * gather[i], ringU = Math.cos(turn), ringW = Math.sin(turn);
-        const x = (late0 + (1 - late0) * ts[i]) * (n - 1), k = Math.min(n - 2, Math.floor(x)), f = x - k, p = pts[k], q = pts[k + 1], u = size * ringU + wide * laneU, m = size * ringW + 0.6 * wide * laneW;
+        const x = (late0 + (1 - late0) * ts[i]) * (n - 1), k = Math.min(n - 2, Math.floor(x)), f = x - k, p = pts[k], q = pts[k + 1], u = size * ringU + wide * laneU, m = size * ringW + (cfg.to ? 0.6 * smooth(0, 0.4, ts[i]) : 0.6) * wide * laneW;
         for (let j = 0; j < 3; j++) { const o = 3 * i + j; line[o] = p[j] + f * (q[j] - p[j]) + u * turnUp[o] + m * across[o]; away[o] = waves ? laneU * turnUp[o] + laneW * across[o] : ringU * turnUp[o] + ringW * across[o]; }
       }
       for (let i = 0; i < n; i++) {
@@ -174,9 +174,9 @@ export function buildCurls(style, { seed = 5 } = {}) {
   // the tail or the knot behind the tie
   const axis = cfg.extras ? Array.from({ length: 60 }, () => evenly(extraOf(style)(rand), n)).reduce((sum, l) => sum.map((p, i) => p.map((q, j) => q + l[i][j] / 60)), Array.from({ length: n }, () => [0, 0, 0])) : null, drop = cfg.drop ?? 0;
   for (let s = 0; s < (cfg.extras ?? 0); s++, strands++) {
-    const tail = eased(evenly(extraOf(style)(rand), n)), id = rand(), own = 0.8 + 0.3 * rand();
+    const drawn = extraOf(style)(rand), tail = Object.assign(eased(evenly(drawn, n)), { round: drawn.round }), id = rand(), own = 0.8 + 0.3 * rand();
     for (let i = 0; i < n; i++) {
-      const p = tail[i], T = norm(tail[Math.min(n - 1, i + 1)].map((q, j) => q - tail[Math.max(0, i - 1)][j])), N = norm(p.map((q, j) => q - axis[i][j]));
+      const p = tail[i], T = norm(tail[Math.min(n - 1, i + 1)].map((q, j) => q - tail[Math.max(0, i - 1)][j])), N = norm(p.map((q, j) => q - (tail.round ?? axis[i])[j]));
       put(i, p[0], p[1] - drop, p[2], ...T, ...N, 0.8 * cfg.width * (1 - 0.7 * smooth(0.6, 1, ts[i])), id, own);
     }
   }
