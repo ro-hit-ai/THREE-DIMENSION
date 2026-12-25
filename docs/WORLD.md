@@ -1,4 +1,4 @@
-# The avatar world
+# The World
 
 A city square in the evening, with lit cafés all round, where people walk about as their avatars. Two who come near each other can agree to go somewhere together.
 
@@ -51,7 +51,7 @@ On a walk for two and in a group hangout there is a **Sit** button too: on the b
 the picture goes along. When all seats are taken the button is gone. In a hangout started from Friends one cannot sit yet.
 
 **Keeping people away.** *Don't approach me*: you are never asked. *Mute*: their signs no longer reach you. *Block*: neither of you sees the other, also next time; they
-are not told. Between two with a profile a block counts in both, whichever place it was made in. *Report*: from the list on the square, on a walk (for an hour after it
+are not told. Between two with a profile a block counts in both, whichever place it was made in. Mute, Block and Report are behind **⋯** beside a name. *Report*: from the list on the square, on a walk (for an hour after it
 began) and on a hangout; read with `scripts/dating_reports.py` (docs/DATING_SAFETY.md). Your photo face is not shown on a walk, and nobody can record in the world.
 
 **Pets.** Your pet walks beside you, and anyone near may stroke it (docs/PETS.md).

@@ -7,7 +7,7 @@ Connecting, messages and meeting in a live room are step 2: docs/DATING_MATCHES.
 
 ## Using it
 
-Press **Friends** in the menu. Whoever has no profile first sees what Friends is for, with **Create my profile** and **Look around the square first**.
+Press **Friends** in the menu. Whoever has no profile first sees what Friends is for, with **Create my profile** and **Look around the World first**.
 
 **Create my profile** fills the whole screen (`dating/guide.js`, `guide.css`): the avatar stands beside one question at a time, says a few words and moves, and a small card shows what
 others will see. Where one picks one thing, a tap goes on by itself. On a phone and an upright tablet the avatar is above the question. **✕** or Escape closes it and keeps what is filled

@@ -67,7 +67,7 @@ export function createDateView({ box, rooms, name, say, stage, body, invite, aga
       stop.disabled = true;
       leave(); // first out of the room, whatever the backend says
       if (await block(who.id)) { date.blocked?.(); finished('Blocked', `You and ${who.display_name} no longer see each other. They are not told.`); return; }
-      box.replaceChildren(el('h3', { textContent: 'You have left the hangout' }), el('p', { className: 'dating-wrong', textContent: `${who.display_name} could not be blocked. Is the backend running? Please try again.` }), safety(who), button('Back to Friends', close));
+      box.replaceChildren(el('h3', { textContent: 'You have left the hangout' }), el('p', { className: 'dating-wrong', textContent: `${who.display_name} could not be blocked. Please try again in a moment.` }), safety(who), button('Back to Friends', close));
     }, 'dating-delete');
     stop.addEventListener('blur', () => { if (!stop.disabled) { sure = false; stop.textContent = 'Block'; } });
     return el('div', { className: 'row dating-safety' }, stop, button('Report', () => askReport(who), 'dating-delete'));
@@ -172,7 +172,7 @@ export function createDateView({ box, rooms, name, say, stage, body, invite, aga
       if (!r) { ask.textContent = 'That could not be saved. Please try again.'; return; }
       if (r.both) stage.confetti();
       box.replaceChildren(el('h3', { textContent: r.both ? `You both want to meet again` : 'Thank you' }),
-        el('p', { className: 'hint', textContent: r.both ? `Write to ${who.display_name} and pick a time.` : yes ? `If ${who.display_name} says yes too, you will both see it in your chat.` : `${who.display_name} is not told. You can end the connection in the chat, under About ${who.display_name}.` }),
+        el('p', { className: 'hint', textContent: r.both ? `Write to ${who.display_name} and pick a time.` : yes ? `If ${who.display_name} says yes too, you will both see it in your chat.` : `${who.display_name} is not told. You can end the friendship in the chat, under About ${who.display_name}.` }),
         button('Back to the chat', () => close(who.id), 'primary'));
     };
     const ask = el('p', { className: 'hint', textContent: `Only you see your answer. ${who.display_name} finds out only if you both say yes. It also helps to choose who you see next.` });
@@ -208,7 +208,7 @@ export function createDateView({ box, rooms, name, say, stage, body, invite, aga
       if (date) return;
       const d = begin(who, true), code = await rooms.start(name(), () => photo(who.id));
       if (date !== d || d.over) return;
-      if (!code) { d.trouble = 'The place could not be opened. Is the backend running?'; draw(); return; }
+      if (!code) { d.trouble = 'The place could not be opened. Please try again in a moment.'; draw(); return; }
       if (await invite(who.id, code)) d.code = code; else d.trouble = 'The invitation could not be sent.';
       draw();
     },

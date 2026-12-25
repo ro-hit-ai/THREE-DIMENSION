@@ -32,7 +32,7 @@ export function createPhotos({ c, photos, me, button, twice, once, say, suggest,
   box.open = open;
   const blobUrl = (b) => { const u = URL.createObjectURL(b); urls.push(u); return u; };
   const frame = (label, blob) => el('figure', {}, blob ? el('img', { src: blobUrl(blob), alt: label }) : el('span', { className: 'dating-nophoto', textContent: '?' }), el('figcaption', { textContent: label }));
-  const problem = (r) => say(r.body?.error?.message ?? 'The backend does not answer. Is it running?', 'error');
+  const problem = (r) => say(r.body?.error?.message ?? 'The app is not answering. Please try again in a moment.', 'error');
 
   async function set(step) {
     const r = await askPhotoStep(me(), c.id, step);

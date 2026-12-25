@@ -13,6 +13,7 @@ import { playable, recordNote } from './voiceNote.js';
 
 function el(tag, props = {}, ...kids) { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(Boolean)); return e; }
 const button = (text, act, className = '') => { const b = iconWords(el('button', { type: 'button', className }), text); b.addEventListener('click', act); return b; };
+const closeBtn = (act) => { const b = button('✕', act, 'world-x'); b.setAttribute('aria-label', 'Close'); return b; };
 const upper = (t) => t[0].toUpperCase() + t.slice(1);
 export const OUT = { removed: 'You were removed from the hangout.', block: 'You blocked the person who runs the hangout, so you left it.', over: 'That hangout is over.' };
 
@@ -25,7 +26,7 @@ export function createGroupList({ lobby, options, onOpen }) {
   size.value = '6';
   const start = button('Start it', () => lobby.startGroup(about.value, where.value, Number(size.value)), 'primary');
   const form = el('div', { className: 'world-start' }, el('h4', { textContent: 'Start one' }), aboutRow, whereRow, sizeRow, start);
-  const box = el('div', { className: 'world-report world-hangouts', role: 'dialog', hidden: true }, el('div', { className: 'world-head' }, el('h3', { textContent: 'Group hangouts', tabIndex: -1 }), button('Close', () => close())), list, none, refused, form);
+  const box = el('div', { className: 'world-report world-hangouts', role: 'dialog', hidden: true }, el('div', { className: 'world-head' }, el('h3', { textContent: 'Group hangouts', tabIndex: -1 }), closeBtn(() => close())), list, none, refused, form);
   box.setAttribute('aria-label', 'Group hangouts');
   const opener = button('', async () => {
     if (!box.hidden) { close(); return; }
@@ -36,7 +37,7 @@ export function createGroupList({ lobby, options, onOpen }) {
     onOpen(); box.hidden = false; if (at) where.value = at; drawn = ''; draw(); box.querySelector('h3').focus({ preventScroll: true });
     if (interests) return;
     const o = await options().catch(() => null);
-    if (!o?.ok) { refused.textContent = 'Starting one needs the backend. Is it running?'; return; }
+    if (!o?.ok) { refused.textContent = 'You cannot start one just now. Please try again in a moment.'; return; }
     interests = o.body.interests; about.replaceChildren(...interests.map((i) => el('option', { value: i.id, textContent: i.label }))); draw();
   }
   function close() { box.hidden = true; }
@@ -126,7 +127,7 @@ export function createGroupRoom({ tell = () => {}, rooms, say, getAvatar, float,
     if (!on) return;
     const v = rooms.view, g = v?.group, here = !!(v?.room && g);
     title.textContent = on.label; box.setAttribute('aria-label', `Group hangout: ${on.label}`);
-    many.textContent = here ? `${v.peers.length + 1} of ${g.size} people${v.peers.length ? '' : '. Others on the square can join you now.'}` : v?.error || 'On the way…';
+    many.textContent = here ? `${v.peers.length + 1} of ${g.size} people${v.peers.length ? '' : '. Others in the World can join you now.'}` : v?.error || 'On the way…';
     const me = v?.me, hushed = here && g.muted.includes(me), runs = here && g.host === me;
     if (hushed) { if (rooms.micOn) rooms.mic(); note?.stop(false); note = null; stickers.hidden = true; }
     muted.textContent = hushed ? 'You are muted here by the person who runs this hangout. You can still listen and read.' : '';

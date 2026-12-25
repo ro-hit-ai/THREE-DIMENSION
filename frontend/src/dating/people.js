@@ -31,7 +31,7 @@ export function createPeople({ box, me, options, dates, portraits = null, intro 
   let data = null, chat = null, lastPass = null, busy = false, asked = 0, sure = null, reporting = false, allOn = ''; // allOn: the day on which Show more was pressed; chat: { id, last, list }; sure: the button that waits for a second press
   const seen = () => { try { return JSON.parse(storage.getItem(SEEN) ?? '[]'); } catch { return []; } };
   const label = (list, id) => options()?.[list]?.find((x) => x.id === id)?.label ?? id;
-  const problem = (r) => say(r.body?.error?.message ?? 'The backend does not answer. Is it running?', 'error');
+  const problem = (r) => say(r.body?.error?.message ?? 'The app is not answering. Please try again in a moment.', 'error');
 
   async function load() {
     const who = me();
@@ -57,7 +57,7 @@ export function createPeople({ box, me, options, dates, portraits = null, intro 
   // ---- what a person looks like here: their avatar when they put it on their card, else a letter; never the photo ----
   const hueOf = (c) => parseInt(c.id.slice(0, 4), 16) % 360;
   function badge(c) {
-    const b = el('span', { className: 'dating-face', textContent: [...c.display_name][0]?.toUpperCase() ?? '?' });
+    const b = el('span', { className: 'dating-face', textContent: letterOf(c) });
     b.style.setProperty('--hue', String(hueOf(c))); b.setAttribute('aria-hidden', 'true');
     if (portraits && c.avatar_look) {
       portraits.picture(c.avatar_look, hueOf(c), 'face').then((src) => { if (src) b.replaceChildren(el('img', { src, alt: '' })); }).catch((e) => console.warn('dating: avatar picture', e)); // the letter stays
@@ -66,7 +66,7 @@ export function createPeople({ box, me, options, dates, portraits = null, intro 
   }
   /** Their avatar, large (a press and it waves), and their hello, written and spoken. */
   function hello(c) {
-    const figure = portraits && c.avatar_look ? createFigure({ portraits, look: c.avatar_look, hue: hueOf(c), name: `${c.display_name}\u2019s avatar` }) : null;
+    const figure = portraits && c.avatar_look ? createFigure({ portraits, look: c.avatar_look, hue: hueOf(c), name: `${c.display_name}\u2019s avatar`, letter: letterOf(c) }) : null;
     if (!c.intro || !intro) return [figure?.box];
     const name = c.display_name.replace(' (sample)', ''), hear = button(`\u25B6 Hear ${name}`, async () => {
       if (hear.dataset.on) { intro.stop(); return; }
@@ -77,9 +77,15 @@ export function createPeople({ box, me, options, dates, portraits = null, intro 
     });
     return [figure?.box, el('div', { className: 'dating-hello' }, el('q', { textContent: c.intro }), hear)];
   }
-  function about(c, face = true) { // face: false on a card, where the avatar stands below it
-    const where = c.distance_km ? `${c.city}, about ${c.distance_km} km away` : c.city;
-    return el('div', { className: 'dating-who' }, face || !c.avatar_look || !portraits ? badge(c) : null, el('div', {}, el('h3', { textContent: `${c.display_name}, ${c.age}` }), p(where)));
+  /** The card of someone new: the picture first, with the name on it. */
+  function front(c) {
+    const [picture, words] = hello(c), box_ = picture ?? el('div', { className: 'dating-figure' }, el('b', { textContent: letterOf(c), ariaHidden: 'true' }));
+    if (!picture) box_.style.setProperty('--hue', String(hueOf(c)));
+    return [el('div', { className: 'dating-front' }, box_, el('div', { className: 'dating-on' }, el('h3', { textContent: `${c.display_name}, ${c.age}` }), p(whereOf(c)))), words];
+  }
+  const letterOf = (c) => [...c.display_name][0]?.toUpperCase() ?? '?', whereOf = (c) => (c.distance_km ? `${c.city}, about ${c.distance_km} km away` : c.city);
+  function about(c) {
+    return el('div', { className: 'dating-who' }, badge(c), el('div', {}, el('h3', { textContent: `${c.display_name}, ${c.age}` }), p(whereOf(c))));
   }
   function facts(c) {
     const meter = el('div', { className: 'dating-meter' }, el('span'));
@@ -109,7 +115,7 @@ export function createPeople({ box, me, options, dates, portraits = null, intro 
         back() { reporting = false; draw(); top(); if (chat) catchUp(); },
         async send(report) {
           const r = await reportPerson(me(), c.id, report);
-          if (!r.ok) return r.body?.error?.message ?? 'The report could not be saved. Is the backend running?';
+          if (!r.ok) return r.body?.error?.message ?? 'The report could not be saved. Please try again in a moment.';
           reporting = false; if (report.block) { square()?.blocked(c.id); chat = null; }
           await load(); draw(); if (chat) catchUp();
           say(report.block ? `Thank you. Your report is saved, and ${c.display_name} is blocked.` : 'Thank you. Your report is saved.', 'good');
@@ -137,9 +143,9 @@ export function createPeople({ box, me, options, dates, portraits = null, intro 
     }
     if (!c) {
       return [el('h3', { textContent: 'Nobody new right now' }),
-        p(data.liked ? `You asked to connect with ${data.liked === 1 ? '1 person' : `${data.liked} people`} who ${data.liked === 1 ? 'has' : 'have'} not answered yet. If they want to connect too, they show up in Connected.` : 'People show up here when each of you is what the other is looking for.'),
-        p(FRIENDS ? 'To see more people, widen the ages under People in My profile. Or walk in the world: whoever is there now can be met at once.' : 'To see more people, ask a friend to make a profile, or widen the ages or the distance under People in My profile.'),
-        el('div', { className: 'row' }, button('Walk in the world', () => document.getElementById('nav-world')?.click(), 'primary'), undo, data.passed ? button(`Show the ${data.passed === 1 ? 'person' : `${data.passed} people`} I passed again`, () => once(async () => {
+        p(data.liked ? `You asked to connect with ${data.liked === 1 ? '1 person' : `${data.liked} people`} who ${data.liked === 1 ? 'has' : 'have'} not answered yet. If they want to connect too, they show up in My friends.` : 'People show up here when each of you is what the other is looking for.'),
+        p(FRIENDS ? 'To see more people, widen the ages under People in My profile. Or walk in the World: whoever is there now can be met at once.' : 'To see more people, ask a friend to make a profile, or widen the ages or the distance under People in My profile.'),
+        el('div', { className: 'row' }, button('Walk in the World', () => document.getElementById('nav-world')?.click(), 'primary'), undo, data.passed ? button(`Show the ${data.passed === 1 ? 'person' : `${data.passed} people`} I passed again`, () => once(async () => {
           const r = await forgetPasses(me()); if (!r.ok) { problem(r); return; } lastPass = null; await load(); draw();
         })) : null, button('Change what I look for', () => change())), ...blockedList()];
     }
@@ -153,7 +159,7 @@ export function createPeople({ box, me, options, dates, portraits = null, intro 
       else say('');
     });
     return [
-      el('article', { className: 'dating-card' }, about(c, false), ...hello(c), wildcard ? p('Today\u2019s wildcard: not one of your best fits, but who knows?') : null, ...facts(c)),
+      el('article', { className: 'dating-card' }, ...front(c), el('div', { className: 'dating-facts' }, wildcard ? p('Today\u2019s wildcard: not one of your best fits, but who knows?') : null, ...facts(c))),
       el('div', { className: 'row dating-choose' }, button('Pass', () => choose('pass')), button('Connect', () => choose('like'), 'primary')),
       el('div', { className: 'row' }, undo, blockButton(c), reportButton(c)),
       left ? p(`${left} more ${hidden ? 'today' : ''} after ${c.display_name}`.replace('  ', ' ')) : null, ...blockedList(),
@@ -169,12 +175,12 @@ export function createPeople({ box, me, options, dates, portraits = null, intro 
 
   // ---- Matches ----
   function drawMatches() {
-    if (!data.matches.length) return [el('h3', { textContent: 'No connections yet' }), p('When you and someone else both choose Connect, you can write to each other here and meet as avatars in a live room.'), button('See people', () => go('people'), 'primary')];
+    if (!data.matches.length) return [el('h3', { textContent: 'No friends here yet' }), p('When you and someone else both choose Connect, you can write to each other here and meet as avatars in a live room.'), button('See people', () => go('people'), 'primary')];
     return [el('ul', { className: 'dating-matches' }, ...[...data.matches].sort((a, b) => isHere(b.id) - isHere(a.id)).map((m) => {
       const isNew = m.unread || (!m.last && !seen().includes(m.id));
-      const line = m.last ? `${m.last.mine ? 'You: ' : ''}${m.last.text}` : 'You are connected. Say hello.';
+      const line = m.last ? `${m.last.mine ? 'You: ' : ''}${m.last.text}` : 'You are friends now. Say hello.';
       const b = el('button', { type: 'button', className: 'dating-match' }, badge(m),
-        el('span', { className: 'dating-match-text' }, el('strong', { textContent: `${m.display_name}, ${m.age}` }), isHere(m.id) ? el('span', { className: 'dating-here', textContent: 'On the square now' }) : null, el('span', { textContent: line })),
+        el('span', { className: 'dating-match-text' }, el('strong', { textContent: `${m.display_name}, ${m.age}` }), isHere(m.id) ? el('span', { className: 'dating-here', textContent: 'In the World now' }) : null, el('span', { textContent: line })),
         isNew ? el('span', { className: 'dating-new', textContent: m.unread ? String(m.unread) : 'New' }) : el('span', { className: 'hint', textContent: m.last ? timeText(m.last.at) : '' }));
       b.addEventListener('click', () => openChat(m.id));
       return el('li', {}, b);
@@ -189,8 +195,8 @@ export function createPeople({ box, me, options, dates, portraits = null, intro 
     const at = s ? isHere(chat.id) ? 'here' : 'away' : ''; if (box_.dataset.at === at) return;
     box_.dataset.at = at; box_.hidden = !s; if (!s) return;
     const c = chat.who;
-    box_.replaceChildren(...(at === 'here' ? [el('span', { className: 'dating-here', textContent: 'On the square now' }), button('[compass] Go to them', () => square()?.go(c.id), 'primary')]
-      : [el('span', { className: 'hint', textContent: 'Not on the square' }), button('[wave] Call them over', () => once(async () => { if (await chat.post('I\u2019m on the square in the World. Come and join me!')) say(`${c.display_name} finds your message in Friends.`, 'good'); }))]));
+    box_.replaceChildren(...(at === 'here' ? [el('span', { className: 'dating-here', textContent: 'In the World now' }), button('[compass] Go to them', () => square()?.go(c.id), 'primary')]
+      : [el('span', { className: 'hint', textContent: 'Not in the World now' }), button('[wave] Call them over', () => once(async () => { if (await chat.post('I\u2019m in the World. Come and join me!')) say(`${c.display_name} finds your message in Friends.`, 'good'); }))]));
   }
 
   function openChat(id, fresh = false) {
@@ -215,7 +221,7 @@ export function createPeople({ box, me, options, dates, portraits = null, intro 
   }
   function drawChat() {
     const c = data.matches.find((m) => m.id === chat.id);
-    if (!c) { chat = null; say('This connection has ended.'); return drawMatches(); }
+    if (!c) { chat = null; say('This friendship has ended.'); return drawMatches(); }
     const input = el('input', { type: 'text', maxLength: 1000, placeholder: `Write to ${c.display_name}`, autocomplete: 'off' });
     input.setAttribute('aria-label', `Message to ${c.display_name}`);
     const list = el('ul', { className: 'dating-chat' }); list.setAttribute('aria-live', 'polite'); list.setAttribute('aria-label', 'Messages');
@@ -233,14 +239,15 @@ export function createPeople({ box, me, options, dates, portraits = null, intro 
     onSquare(); chat.photos?.close();
     chat.photos = createPhotos({ c, photos: c.photos, me, button, twice, once, say, go, suggest(t) { input.value = t; input.focus(); }, onStep(now) { const m = data?.matches.find((x) => x.id === c.id); if (m) m.photos = now; } });
     const meet = dates && button('Invite to hang out', () => { say(''); dates.invite(c); });
+    const backBtn = button('\u2039', () => { chat.photos.close(); chat = null; say(''); draw(); }, 'round dating-back'); backBtn.setAttribute('aria-label', 'All my friends'); backBtn.title = 'All my friends';
     return [
-      chat.fresh ? el('p', { className: 'dating-news', role: 'status', textContent: `You\u2019re connected! ${c.display_name} wants to be friends too.` }) : null,
-      button('\u2039 All connections', () => { chat.photos.close(); chat = null; say(''); draw(); }), about(c), here,
+      chat.fresh ? el('p', { className: 'dating-news', role: 'status', textContent: `You are friends now! ${c.display_name} wants to connect too.` }) : null,
+      el('div', { className: 'dating-top' }, backBtn, about(c)), here,
       chat.again, list, ideas, write, meet, chat.photos.box,
       el('details', {}, el('summary', { textContent: `About ${c.display_name}` }), el('div', { className: 'dating-card' }, ...hello(c), ...facts(c)),
-        el('div', { className: 'row' }, twice('End this connection', 'Press again: your messages are deleted', async () => {
+        el('div', { className: 'row' }, twice('End this friendship', 'Press again: your messages are deleted', async () => {
           const r = await choosePerson(me(), c.id, 'pass'); if (!r.ok) { problem(r); return; }
-          chat = null; await load(); draw(); say(`Your connection with ${c.display_name} has ended.`, 'good');
+          chat = null; await load(); draw(); say(`Your friendship with ${c.display_name} has ended.`, 'good');
         }))),
       el('div', { className: 'row dating-safety' }, blockButton(c), reportButton(c)), // never folded away
     ];

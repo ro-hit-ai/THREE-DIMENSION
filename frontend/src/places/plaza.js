@@ -10,6 +10,18 @@ const STONE = '#b3aa9c', METAL = '#1f2223', TEAK = '#8a6544';
 export const FOUNTAIN = 1.9, EDGE = 9;
 const LAMPS = Array.from({ length: 8 }, (_, i) => { const a = ((i + 0.5) / 8) * 2 * Math.PI; return [7.4 * Math.sin(a), 7.4 * Math.cos(a)]; });
 
+/** A lamp between the camera and the one who walks (who is always at the world's middle) is not drawn: it would stand large before everything. It fades within a step. */
+function stepAside(material) {
+  const before = material.onBeforeCompile;
+  material.onBeforeCompile = (s, r) => {
+    before?.call(material, s, r);
+    s.vertexShader = s.vertexShader.replace('void main() {', `varying float vAside; void main() {
+      float lampAt = (floor(atan(position.x, position.z) / 0.7853982) + 0.5) * 0.7853982; vec2 lamp = 7.4 * vec2(sin(lampAt), cos(lampAt)), eye = cameraPosition.xz, way = -normalize(eye + 1e-5);
+      vAside = distance(position.xz, lamp) < 0.3 ? smoothstep(-0.45, -0.35, dot((modelMatrix * vec4(lamp.x, 0.0, lamp.y, 1.0)).xz, way)) : 1.0;`);
+    s.fragmentShader = s.fragmentShader.replace('void main() {', 'varying float vAside; void main() { if (vAside < 0.99 && vAside <= fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453)) discard;');
+  };
+}
+
 function sky(g, w, h, r) {
   g.fillStyle = fade(g, 0, 0, 0, h, [[0, '#070d16'], [0.22, '#0f1d2c'], [0.36, '#24384a'], [0.44, '#5d6468'], [0.485, '#a58462'], [0.51, '#c39a68'], [1, '#1d2529']]); g.fillRect(0, 0, w, h);
   for (let i = 0; i < 150; i++) { const y = h * 0.3 * r(); g.fillStyle = `rgba(235,240,255,${(0.12 + 0.5 * r() ** 3) * (1 - y / (h * 0.31))})`; g.beginPath(); g.arc(r() * w, y, 0.4 + 0.7 * r() ** 4, 0, 7); g.fill(); }
@@ -151,7 +163,8 @@ export function plaza({ calm = () => false } = {}) {
   green(kit, r, LAMPS); houses(kit, r);
   // small lights from lamp to lamp
   LAMPS.forEach(([x, z], i) => { const [x1, z1] = LAMPS[(i + 1) % 8], pts = Array.from({ length: 15 }, (_, k) => { const t = k / 14; return [x + (x1 - x) * t, 2.9 - 0.36 * 4 * t * (1 - t), z + (z1 - z) * t]; }); kit.add(pipe(pts, 0.004, 4, 24), METAL); for (const p of pts.slice(1, -1)) kit.add(kit.ball(0.018, 6), '#ffdca0', { at: [p[0], p[1] - 0.03, p[2]], glow: 1.5 }).halo([p[0], p[1] - 0.03, p[2]], 0.17, '#ffbe74', 0.42); });
-  kit.done(); let t = 0; const shade = kit.group.children.find((o) => o.name === 'shadow');
+  kit.done(); for (const o of kit.group.children) if (o.name === 'things' || o.name === 'glow') stepAside(o.material);
+  let t = 0; const shade = kit.group.children.find((o) => o.name === 'shadow');
   return {
     group: kit.group, background: '#24384a', fog: ['#3a4146', 22, 70], light: { key: 0.9, keyTint: 0xffe6c8, rim: 1.5, rimTint: 0xffc48a, room: 0.8 }, dispose: kit.dispose,
     update(dt) { shade.position.x = -kit.group.position.x; shade.position.z = -kit.group.position.z; if (calm()) return; t += dt; time.value = t; }, // the shadow stays under the one who walks

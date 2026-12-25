@@ -1,91 +1,92 @@
 /* What is in the Dating profile panel (dating/panel.js; where it stands: style.css). */
 :is(#dating-panel, #dating-guide) :is(p, h3) { margin: 0; }
-#dating-panel h3 { font-size: 14px; font-weight: 650; }
+#dating-panel h3 { font-size: var(--t-body); font-weight: 650; }
 #dating-greet { display: grid; gap: 14px; }
-#dating-panel #dating-greet h3 { font-size: 20px; line-height: 1.25; }
+#dating-panel #dating-greet h3 { font-size: var(--t-title); line-height: 1.25; }
 #dating-greet ul { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
 #dating-greet li { display: flex; gap: 12px; align-items: flex-start; }
-#dating-greet li > span { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: var(--accent-soft); font-size: 22px; }
+#dating-greet li > span { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--r-card); background: var(--accent-soft); font-size: 22px; }
 #dating-greet li p { color: var(--muted); }
 #dating-greet button { min-height: 46px; }
 #dating-greet[hidden] { display: none; }
 .dating-field { display: flex; flex-direction: column; gap: 5px; font-weight: 550; }
 .dating-field small { font-weight: 400; }
 .dating-field input[type='date'], .dating-field input[type='number'], .dating-field input[type='number'] {
-  font: inherit; color: inherit; min-width: 0; padding: 8px 11px; border: 1px solid var(--edge); border-radius: 11px; background: var(--soft);
+  font: inherit; color: inherit; min-width: 0; padding: 8px 11px; border: 1px solid var(--edge); border-radius: var(--r-small); background: var(--soft);
 }
 .dating-sub { font-weight: 550; margin-bottom: -6px !important; }
 .dating-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.dating-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; background: var(--soft); cursor: pointer; }
+.dating-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: var(--r-pill); background: var(--soft); cursor: pointer; }
 .dating-chip:has(input:checked) { background: var(--accent-soft); color: var(--accent-ink); }
 .dating-chip:has(input:disabled:not(:checked)) { opacity: 0.5; cursor: not-allowed; }
 .dating-chip input { width: 15px; height: 15px; }
-.dating-question { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 12px; background: var(--bg); }
-.dating-q-text { font-size: 14px; font-weight: 650; }
+.dating-question { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: var(--r-card); background: var(--bg); }
+.dating-q-text { font-size: var(--t-body); font-weight: 650; }
 .dating-errors { margin: 0; padding-left: 18px; color: var(--bad); }
 button.dating-delete { color: var(--bad); }
 #dating-status[data-kind='error'] { color: var(--bad); }
 #dating-status[data-kind='good'] { color: var(--good); }
 #dating-form, #dating-people { display: flex; flex-direction: column; gap: 14px; }
 /* people, matches, my profile */
-#dating-tabs { display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: var(--soft); }
-#dating-tabs button { flex: 1; min-width: 0; padding: 8px 6px; border-radius: 11px; background: none; font-weight: 600; white-space: nowrap; }
+#dating-tabs { display: flex; gap: 4px; padding: 4px; border-radius: var(--r-card); background: var(--soft); }
+#dating-tabs button { flex: 1; min-width: 0; padding: 8px 6px; border-radius: var(--r-small); background: none; font-weight: 600; white-space: nowrap; }
 #dating-tabs button[aria-pressed='true'] { background: var(--chosen); color: var(--on-chosen); }
-[data-news]:not([data-news=''])::after { content: attr(data-news); display: inline-block; min-width: 18px; margin-left: 6px; padding: 0 5px; border-radius: 9px; background: var(--warn); color: #1a1206; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
+[data-news]:not([data-news=''])::after { content: attr(data-news); display: inline-block; min-width: 18px; margin-left: 6px; padding: 0 5px; border-radius: 9px; background: var(--warn); color: #1a1206; font-size: var(--t-small); font-weight: 700; line-height: 18px; text-align: center; }
 #nav-dating { position: relative; }
 #nav-dating[data-news]:not([data-news=''])::after { position: absolute; top: 4px; right: 8px; margin: 0; }
-.dating-card { display: flex; flex-direction: column; gap: 14px; padding: 16px; border-radius: 16px; background: var(--bg); }
+.dating-card { display: flex; flex-direction: column; gap: 14px; padding: 14px; border-radius: var(--r-card); background: var(--bg); }
 .dating-who { display: flex; align-items: center; gap: 12px; }
 .dating-who > div { min-width: 0; overflow-wrap: anywhere; }
-#dating-panel .dating-who h3 { font-size: 17px; }
-.dating-face { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: hsl(var(--hue) 45% 38%); color: #fff; font-size: 20px; font-weight: 650; }
-:is(#dating-panel, #dating-guide) .dating-figure { position: relative; display: block; width: 100%; aspect-ratio: 8 / 5; padding: 0; border: 0; border-radius: 14px; overflow: hidden; background: hsl(var(--hue) 34% 32%); }
-.dating-figure > img, .dating-figure > canvas { display: block; width: 100%; height: 100%; object-fit: cover; }
+#dating-panel .dating-who h3 { font-size: var(--t-title); }
+.dating-face { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: hsl(var(--hue) 45% 38%); color: #fff; font-size: var(--t-title); font-weight: 650; }
+:is(#dating-panel, #dating-guide) .dating-figure { position: relative; display: block; width: 100%; aspect-ratio: 8 / 5; padding: 0; border: 0; border-radius: var(--r-card); overflow: hidden; background: hsl(var(--hue) 34% 32%); }
+.dating-figure > b { position: absolute; inset: 0; display: grid; place-items: center; font-size: 64px; font-weight: 700; color: rgb(255 255 255 / 0.5); background: radial-gradient(circle at 50% 35%, rgb(255 255 255 / 0.16), transparent 65%); }
+.dating-figure > img, .dating-figure > canvas { position: relative; display: block; width: 100%; height: 100%; object-fit: cover; }
 .dating-figure > img:not([src]) { visibility: hidden; }
-.dating-figure > span { position: absolute; right: 10px; bottom: 10px; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: rgb(0 0 0 / 0.45); font-size: 18px; }
+.dating-figure > span { position: absolute; right: 10px; top: 10px; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: rgb(0 0 0 / 0.45); font-size: var(--t-title); }
 .dating-hello { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
-.dating-hello q { font-size: 15px; line-height: 1.45; overflow-wrap: anywhere; }
+.dating-hello q { font-size: var(--t-strong); line-height: 1.45; overflow-wrap: anywhere; }
 :is(#dating-panel, #dating-guide) textarea { width: 100%; resize: vertical; }
 .dating-build { display: flex; flex-direction: column; gap: 12px; }
 .dating-build .swatches { margin: 0; }
 .dating-video { display: flex; flex-direction: column; gap: 8px; }
-.dating-video video { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px; background: #000; }
+.dating-video video { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--r-card); background: #000; }
 .dating-video video.own { transform: scaleX(-1); }
 .dating-video-both { position: relative; }
 .dating-video-both video.own { position: absolute; right: 8px; bottom: 8px; width: 28%; border: 2px solid var(--surface); }
-.dating-safety button { padding: 6px 12px; font-size: 13px; }
+.dating-safety button { padding: 6px 14px; }
 .dating-report { display: flex; flex-direction: column; gap: 14px; }
 .dating-report h3:focus { outline: none; }
 .dating-reasons { display: flex; flex-wrap: wrap; gap: 8px; }
 .dating-wrong { color: var(--bad); }
 .dating-face { overflow: hidden; }
 .dating-face > img { width: 100%; height: 100%; object-fit: cover; }
-.dating-fit { display: flex; align-items: center; gap: 12px; font-size: 16px; }
+.dating-fit { display: flex; align-items: center; gap: 12px; font-size: var(--t-strong); }
 .dating-fit strong { white-space: nowrap; }
 .dating-meter { flex: 1; height: 8px; border-radius: 4px; background: var(--soft); overflow: hidden; }
 .dating-meter span { display: block; height: 100%; border-radius: 4px; background: var(--accent); }
 .dating-intent { font-weight: 600; }
 .dating-card .dating-sub { margin-bottom: 6px !important; }
-.dating-tag { padding: 5px 11px; border-radius: 999px; background: var(--soft); }
+.dating-tag { padding: 5px 11px; border-radius: var(--r-pill); background: var(--soft); }
 .dating-tag.both { background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
 .dating-choose button { flex: 1; min-height: 46px; font-weight: 650; }
 .dating-blocked .row { align-items: center; justify-content: space-between; margin-top: 8px; }
 .dating-matches { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.dating-match { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px; border-radius: 14px; text-align: left; font-weight: 400; }
-.dating-match .dating-face { width: 40px; height: 40px; font-size: 17px; }
+.dating-match { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px; border-radius: var(--r-card); text-align: left; font-weight: 400; }
+.dating-match .dating-face { width: 40px; height: 40px; font-size: var(--t-title); }
 .dating-match-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .dating-match-text > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dating-new { flex: none; padding: 2px 8px; border-radius: 9px; background: var(--warn); color: #1a1206; font-size: 12px; font-weight: 700; }
-.dating-chat { display: flex; flex-direction: column; gap: 8px; max-height: 38vh; min-height: 40px; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
-.dating-chat li { display: flex; flex-direction: column; gap: 6px; max-width: 85%; padding: 8px 12px; border-radius: 14px; background: var(--soft); overflow-wrap: anywhere; }
+.dating-new { flex: none; padding: 2px 8px; border-radius: 9px; background: var(--warn); color: #1a1206; font-size: var(--t-small); font-weight: 700; }
+.dating-chat { display: flex; flex-direction: column; gap: 8px; max-height: 38vh; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.dating-chat li { display: flex; flex-direction: column; gap: 6px; max-width: 85%; padding: 8px 12px; border-radius: var(--r-card); background: var(--soft); overflow-wrap: anywhere; }
 .dating-chat li.mine { align-self: flex-end; background: var(--accent-soft); color: var(--accent-ink); }
 .dating-chat li.theirs { align-self: flex-start; }
-.dating-chat small { opacity: 0.7; font-size: 11px; }
+.dating-chat small { opacity: 0.7; font-size: var(--t-small); }
 .dating-ideas { display: flex; flex-direction: column; gap: 6px; }
 .dating-ideas button { text-align: left; font-weight: 500; white-space: normal; height: auto; }
 .dating-write { display: flex; gap: 8px; }
 .dating-write input { flex: 1; min-width: 0; }
-#dating-panel .dating-news { padding: 12px; border-radius: 14px; background: var(--accent-soft); color: var(--accent-ink); font-size: 15px; font-weight: 650; text-align: center; }
+#dating-panel .dating-news { padding: 12px; border-radius: var(--r-card); background: var(--accent-soft); color: var(--accent-ink); font-size: var(--t-strong); font-weight: 650; text-align: center; }
 #dating-people > button:first-child, .dating-news + button { align-self: flex-start; }
 /* a date (dateView.js) */
 #dating-panel.on-date > :is(#dating-tabs, #dating-people, #dating-form, #dating-status) { display: none; }
@@ -94,23 +95,23 @@ button.dating-delete { color: var(--bad); }
 .dating-date-line { font-weight: 550; }
 .dating-date-line[data-kind='error'] { color: var(--bad); }
 .dating-places { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: thin; }
-.dating-places button { flex: none; border-radius: 999px; font-weight: 550; }
-.dating-games { display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: var(--soft); }
-.dating-games button { flex: 1; min-width: 0; padding: 7px 4px; border-radius: 11px; background: none; font-weight: 600; }
+.dating-places button { flex: none; border-radius: var(--r-pill); font-weight: 550; }
+.dating-games { display: flex; gap: 4px; padding: 4px; border-radius: var(--r-card); background: var(--soft); }
+.dating-games button { flex: 1; min-width: 0; padding: 7px 4px; border-radius: var(--r-small); background: none; font-weight: 600; }
 :is(.dating-places, .dating-games) button[aria-pressed='true'] { background: var(--chosen); color: var(--on-chosen); }
-.dating-table { padding: 18px 16px; border-radius: 18px; background: var(--bg); text-align: center; }
-#dating-panel .dating-card-text { font-size: 19px; font-weight: 650; line-height: 1.35; text-wrap: balance; }
+.dating-table { padding: 18px 16px; border-radius: var(--r-sheet); background: var(--bg); text-align: center; }
+#dating-panel .dating-card-text { font-size: var(--t-title); font-weight: 650; line-height: 1.35; text-wrap: balance; }
 .dating-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.dating-pair button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; height: auto; min-height: 76px; border-radius: 14px; font-size: 15px; font-weight: 650; white-space: normal; }
+.dating-pair button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; height: auto; min-height: 76px; border-radius: var(--r-card); font-size: var(--t-strong); font-weight: 650; white-space: normal; }
 .dating-pair button:disabled { opacity: 1; }
 .dating-pair button.mine { background: var(--accent-soft); color: var(--accent-ink); outline: 2px solid var(--accent); }
 .dating-pair small { font-weight: 500; }
 .dating-result { min-height: 1.4em; font-weight: 650; }
-.dating-heard { padding: 10px 14px; border-radius: 14px; background: var(--soft); overflow-wrap: anywhere; }
+.dating-heard { padding: 10px 14px; border-radius: var(--r-card); background: var(--soft); overflow-wrap: anywhere; }
 body:has(#dating-panel.on-date) #living-hint { display: none; }
-.dating-body-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; border-radius: 14px; background: var(--soft); }
+.dating-body-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; border-radius: var(--r-card); background: var(--soft); }
 /* the photos of a match (photos.js) */
-.dating-photos { padding: 12px 14px; border-radius: 14px; background: var(--bg); }
+.dating-photos { padding: 12px 14px; border-radius: var(--r-card); background: var(--bg); }
 .dating-photos summary { font-weight: 600; cursor: pointer; }
 .dating-photos[open] summary { margin-bottom: 12px; }
 .dating-dots { display: inline-flex; gap: 4px; margin-left: 6px; vertical-align: middle; }
@@ -118,27 +119,39 @@ body:has(#dating-panel.on-date) #living-hint { display: none; }
 .dating-dots i.on { background: var(--accent); }
 .dating-photo-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
 .dating-photos figure { margin: 0; text-align: center; }
-.dating-photos img, .dating-nophoto { display: block; width: 100%; aspect-ratio: 1; border-radius: 14px; object-fit: cover; background: var(--soft); animation: dating-appear 0.9s ease-out; }
+.dating-photos img, .dating-nophoto { display: block; width: 100%; aspect-ratio: 1; border-radius: var(--r-card); object-fit: cover; background: var(--soft); animation: dating-appear 0.9s ease-out; }
 .dating-photo-ask img { max-width: 180px; margin: 0 auto; }
 .dating-nophoto { display: grid; place-items: center; font-size: 28px; color: var(--muted); }
-.dating-photos figcaption { margin-top: 6px; font-size: 12px; color: var(--muted); }
+.dating-photos figcaption { margin-top: 6px; font-size: var(--t-small); color: var(--muted); }
 .dating-photo-ask { display: flex; flex-direction: column; gap: 10px; }
 @keyframes dating-appear { from { opacity: 0; filter: blur(16px); } }
 @media (prefers-reduced-motion: reduce) { .dating-photos img { animation: none; } }
 /* my profile: the parts of it */
-#dating-panel .dating-mine { font-size: 19px; }
+#dating-panel .dating-mine { font-size: var(--t-title); }
 .dating-parts { display: grid; gap: 8px; }
-.dating-parts button { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; min-height: 60px; padding: 10px 14px; border-radius: 14px; text-align: left; }
+.dating-parts button { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; min-height: 60px; padding: 10px 14px; border-radius: var(--r-card); text-align: left; }
 .dating-parts span { grid-row: 2; color: var(--muted); font-weight: 400; } .dating-parts i { grid-row: 1 / 3; grid-column: 2; align-self: center; color: var(--accent-ink); font-style: normal; font-weight: 600; }
 /* while we stand on the square of the World */
 .dating-here { color: var(--good) !important; font-weight: 600; } .dating-here::before { content: '● '; font-size: 0.8em; }
-.dating-square { align-items: center; justify-content: space-between; padding: 8px 8px 8px 13px; border-radius: 14px; background: var(--soft); }
+.dating-square { align-items: center; justify-content: space-between; padding: 8px 8px 8px 13px; border-radius: var(--r-card); background: var(--soft); }
 /* Block and Report stay in sight during a hangout (docs/DATING_SAFETY.md), small beside the line that says you are together */
 .dating-date-state { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; } .dating-date-state > .dating-date-line { flex: 1 1 130px; } .dating-date-state .dating-safety button { background: none; padding-inline: 8px; }
 /* what one presses next stays in sight: Pass and Connect under a card, the line to write in under a chat */
 #dating-people > :is(.dating-choose, .dating-write) { position: sticky; z-index: 1; bottom: -20px; margin-bottom: -10px; padding: 10px 0; background: var(--surface); }
-#dating-people .dating-asked { padding: 10px 14px; border-radius: 12px; background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
+#dating-people .dating-asked { padding: 10px 14px; border-radius: var(--r-card); background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
 @media (max-width: 560px), (max-width: 1100px) and (orientation: portrait) {
-  #dating-people .dating-card { gap: 10px; padding: 12px; } #dating-people .dating-card .dating-figure { aspect-ratio: 2 / 1; } .dating-chat { max-height: 24vh; }
+  #dating-people .dating-card { gap: 10px; padding: 12px; } .dating-chat { max-height: 30vh; }
+  body[data-panel='dating-panel']:has(#dating-panel:not(.on-date) > #dating-people > :is(.dating-choose, .dating-write)) { --sheet: 64vh; --sheet: 64dvh; } /* the person, or what was written, is what one looks at here */
+  body[data-panel='dating-panel']:has(#dating-panel:not(.on-date) > #dating-people > :is(.dating-choose, .dating-write)) #view-tools { display: none; } /* half of them would be under it */
+  #dating-people .dating-front > .dating-figure { aspect-ratio: auto; height: max(210px, calc(var(--sheet) - 218px)); max-height: none !important; }
+  #dating-panel button { min-height: 44px; }
   #dating-date, .dating-during { gap: 8px; } #dating-date .world-rig { gap: 8px; }
 }
+/* the card of someone new: the picture first, their name on it */
+.dating-front { position: relative; margin: -14px -14px 0; } #dating-panel .dating-front > .dating-figure { aspect-ratio: 1; max-height: max(150px, calc(100dvh - 250px)); border-radius: var(--r-card) var(--r-card) 0 0; } .dating-front img, .dating-front canvas { object-position: 50% 20%; }
+.dating-on { position: absolute; left: 0; right: 0; bottom: 0; padding: 44px 16px 12px; background: linear-gradient(transparent, rgb(0 0 0 / 0.72)); color: #fff; pointer-events: none; overflow-wrap: anywhere; } #dating-panel .dating-on h3 { font-size: var(--t-big); line-height: 1.2; }
+.dating-facts { display: flex; flex-direction: column; gap: 14px; }
+@media (max-width: 560px), (max-width: 1100px) and (orientation: portrait) { .dating-front { margin: -12px -12px 0; } }
+/* one line on top of a chat */
+.dating-top { display: flex; align-items: center; gap: 10px; } .dating-top > .dating-who { flex: 1; min-width: 0; } #dating-panel .dating-back { width: 40px; height: 40px; font-size: 22px; }
+.dating-chat:empty { margin-top: -14px; }

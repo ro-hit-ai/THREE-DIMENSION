@@ -32,7 +32,7 @@ export function createDuo({ stage, rooms, remote, getAvatar, theirs, them, send,
   const fields = Array.from({ length: 9 }, (_, i) => button('', () => ttt.put(i))), grid = el('div', { className: 'game-grid', role: 'group' }, ...fields); grid.setAttribute('aria-label', 'Tic-tac-toe');
   const own = el('div', { className: 'game-box', hidden: true }, says, grid, score, ask, acts), more = { stage, rooms, getAvatar, name: () => them(), cover, calm, tell, onChange: () => { draw(); onChange(); } }, truth = createTruthView(more), ball = createBallView(more), quiz = createQuizView(more), games = [quiz, truth, ball];
   const box = el('div', { className: 'game-boxes' }, own, ...games.map((g) => g.box)), menu = el('div', { className: 'game-menu', hidden: true }, button('Tic-tac-toe', () => ttt.ask()), ...games.map((g) => button(g.label, () => g.start())));
-  const opener = button('[games] Play', () => { menu.hidden = !menu.hidden; opener.setAttribute('aria-expanded', String(!menu.hidden)); }); opener.setAttribute('aria-expanded', 'false');
+  const opener = button('[games] Games', () => { menu.hidden = !menu.hidden; opener.setAttribute('aria-expanded', String(!menu.hidden)); }); opener.setAttribute('aria-expanded', 'false');
   let round = -1, drawn = '';
   /** Only before the first round is over: after that it was played to its end. */
   const quit = () => { if (ttt.stage === 'on' && !ttt.result && ttt.round === 0) tell('tictactoe', 'stopped', {}); };

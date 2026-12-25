@@ -3,12 +3,13 @@ function el(tag, props = {}, ...kids) { const e = Object.assign(document.createE
 
 /**
  * @param portraits portrait.js; name: whose avatar, for screen readers; look, hue: how it looks
+ * @param letter shown until the picture is there, and when there is none
  * @param press whether pressing it makes it wave
  */
-export function createFigure({ portraits, look, hue, name, press = true }) {
+export function createFigure({ portraits, look, hue, name, letter = '', press = true }) {
   const img = el('img', { alt: press ? '' : name }), box = press ? el('button', { type: 'button', className: 'dating-figure', title: 'Press to see them wave' }, img, el('span', { textContent: '\u{1F44B}' })) : el('div', { className: 'dating-figure' }, img);
   if (press) box.setAttribute('aria-label', `${name}. Press to see it wave.`);
-  box.style.setProperty('--hue', String(hue));
+  box.style.setProperty('--hue', String(hue)); if (letter) box.prepend(el('b', { textContent: letter, ariaHidden: 'true' })); // there at once, until the avatar is drawn over it
   let canvas = null, turn = 0, now = null;
 
   const api = {
@@ -21,15 +22,15 @@ export function createFigure({ portraits, look, hue, name, press = true }) {
         if (now !== next) return true;
         if (src) { img.src = src; return true; }
       } catch (e) { console.warn('dating: avatar picture', e); }
-      if (now === next) box.hidden = true;
+      if (now === next) { if (letter) img.hidden = true; else box.hidden = true; }
       return false;
     },
     /** Comes alive for one job (portrait.js live). A newer job ends the one before. Resolves when it is over. */
     async live(job) {
       const mine = ++turn;
       if (!canvas) {
-        canvas = el('canvas', { width: 640, height: 400 });
-        if (img.complete && img.naturalWidth) canvas.getContext('2d').drawImage(img, 0, 0, 640, 400);
+        canvas = el('canvas', { width: 960, height: 600 });
+        if (img.complete && img.naturalWidth) canvas.getContext('2d').drawImage(img, 0, 0, 960, 600);
         img.replaceWith(canvas);
       }
       try {

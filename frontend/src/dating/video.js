@@ -21,7 +21,7 @@ export function createVideo({ ask, camera, send, alone, onChange = () => {}, eve
     if (state !== 'off' || text !== why) go('off', text);
   }
   function take(r) {
-    if (!r) { if (++misses >= MISSES) { stop('The backend does not answer, so the video is off.'); return; } } else {
+    if (!r) { if (++misses >= MISSES) { stop('The app is not answering, so the video is off.'); return; } } else {
       misses = 0;
       if (!alone()) { stop('Video needs a direct line between just the two of you.'); return; }
       if (!r.ready) { stop('Your photos are hidden again, so the video is off too.'); return; }
@@ -43,7 +43,7 @@ export function createVideo({ ask, camera, send, alone, onChange = () => {}, eve
       busy = true; why = ''; onChange();
       const now = ++turn, r = await ask();
       if (now !== turn) return;
-      const no = !r ? 'The backend does not answer. Is it running?' : !r.ready ? 'Video is the step after your photos. First both of you say yes to \u201cThe photo\u201d, under Photos, step by step, in your chat.'
+      const no = !r ? 'The app is not answering. Please try again in a moment.' : !r.ready ? 'Video is the step after your photos. First both of you say yes to \u201cThe photo\u201d, under Photos, step by step, in your chat.'
         : !alone() ? 'Video needs a direct line between just the two of you.' : '';
       if (no) { busy = false; go('off', no); return; }
       let got = null, wrong = null;
@@ -60,7 +60,7 @@ export function createVideo({ ask, camera, send, alone, onChange = () => {}, eve
       go('waiting');
       const r = await ask('yes');
       if (now !== turn) return;
-      if (!r) { stop('The backend does not answer, so your yes was not saved.'); return; }
+      if (!r) { stop('The app is not answering, so your yes was not saved.'); return; }
       take(r);
     },
     stop,
