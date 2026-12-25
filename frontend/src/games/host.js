@@ -30,7 +30,7 @@ export function promptFor({ kind, theme, game, about, place }) {
  * playing () -> a game is going on; can (game) -> it can begin now; start (game) begins it, on the leader's page; about () -> { about, place }; write (prompt) -> Promise of the AI's words, or null
  */
 export function createHost({ send, me, leads, boss, others, name, able = () => true, playing, can = () => true, start, about = () => ({ about: 'good company', place: 'the beach' }), write = null, random = Math.random, onChange = () => {} }) {
-  let time = 0, on = true, shown = null, n = 0, quietFrom = 0, saidAt = -99, alone = 0, turn = 0, greeted = null, joined = new Map(), was = false, last = null, asking = false, failed = 0, seen = '', off = 0, after = false, brought = false; // alone: how often in a row nobody answered; off: seconds until the next look at what to write; after: a game has just ended
+  let time = 0, on = true, shown = null, n = 0, quietFrom = 0, saidAt = -99, alone = 0, turn = 0, greeted = null, joined = new Map(), was = false, last = null, asking = false, failed = 0, seen = '', off = 0, after = false; // alone: how often in a row nobody answered; off: seconds until the next look at what to write; after: a game has just ended
   const used = new Set(), stock = { ice: null, invite: null }; // written ahead, because the AI takes its time
   const say = (m) => send({ host: m }), any = (list) => list[Math.floor(random() * list.length)];
   const fresh = (list) => { const left = list.filter((t) => !used.has(t)), t = any(left.length ? left : list); used.add(t); return t; };
@@ -46,12 +46,10 @@ export function createHost({ send, me, leads, boss, others, name, able = () => t
     asking = true; const from = time, text = fits(await Promise.resolve(write(promptFor({ kind, game: g, theme: any(THEMES), ...about() }))).catch(() => ''), kind === 'invite' ? g : null); asking = false;
     if (!text || used.has(text)) { failed = time - from > SLOW ? 3 : failed + 1; return; } failed = 0; if (kind === 'ice') stock.ice = text; else stock.invite = { game: g, text };
   }
-  function yes(id, k) { if (!leads() || shown?.n !== k || !shown.game || !able(id) || playing() || !can(shown.game)) return; const g = shown.game; last = g; turn++; alone = 0; say({ done: 1 }); show(null); brought = true; start(g); }
+  function yes(id, k) { if (!leads() || shown?.n !== k || !shown.game || !able(id) || playing() || !can(shown.game)) return; const g = shown.game; last = g; turn++; alone = 0; say({ done: 1 }); show(null); start(g); }
   function asked(id) { if (!leads() || !on || !able(id) || playing() || time - saidAt < REST) return; alone = 0; tell(ice()); }
   function turnTo(v) { on = v; if (!on) show(null); else { quietFrom = time; alone = 0; } onChange(); }
   return {
-    /** The game that goes on was the host's idea. */
-    get brought() { return brought; },
     get on() { return on; }, get leads() { return leads(); }, get shown() { return shown; }, get left() { return shown?.game ? Math.max(0, OFFER - (time - shown.from)) : 0; },
     /** Someone wrote, talked, or sent something. */
     heard() { quietFrom = time; alone = 0; after = false; },
@@ -65,14 +63,14 @@ export function createHost({ send, me, leads, boss, others, name, able = () => t
       const m = data?.host; if (!m || typeof m !== 'object' || Array.isArray(m)) return;
       if (m.yes !== undefined) { yes(id, m.yes); return; } if (m.ask) { asked(id); return; }
       if (id !== boss()) return; // the rest only from whoever runs the hangout
-      if (typeof m.on === 'boolean') { if (m.on !== on) turnTo(m.on); return; } if (m.done) { brought = true; show(null); return; }
+      if (typeof m.on === 'boolean') { if (m.on !== on) turnTo(m.on); return; } if (m.done) { show(null); return; }
       const s = m.say, text = line(s?.text); if (!on || !text || !Number.isInteger(s.n)) return; n = s.n; show({ n: s.n, text, game: GAMES.includes(s.game) ? s.game : null });
     },
-    end() { show(null); on = true; greeted = null; joined = new Map(); used.clear(); stock.ice = stock.invite = null; alone = turn = failed = off = 0; was = after = brought = false; last = null; seen = ''; saidAt = -99; },
+    end() { show(null); on = true; greeted = null; joined = new Map(); used.clear(); stock.ice = stock.invite = null; alone = turn = failed = off = 0; was = after = false; last = null; seen = ''; saidAt = -99; },
     tick(dt) {
       time += dt; const here = others(), busy = playing(); if (busy) { quietFrom = time; if (shown) show(null); }
       if (shown && time - shown.from > (shown.game ? OFFER : 14)) show(null);
-      const ended = was && !busy; was = busy; if (ended) brought = false;
+      const ended = was && !busy; was = busy;
       const key = here.join(); if (key !== seen) { if (leads() && !on) say({ on: false }); seen = key; } // whoever comes later has to know
       greeted ??= new Set(); if (!leads()) { here.forEach((id) => greeted.add(id)); joined.clear(); return; } // when we begin to run it, nobody is greeted twice
       if (!here.length) { quietFrom = time; return; } if (!on) { here.forEach((id) => greeted.add(id)); return; }

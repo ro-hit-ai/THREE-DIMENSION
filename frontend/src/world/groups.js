@@ -57,7 +57,7 @@ export function createGroupList({ lobby, options, onOpen }) {
 
 /**
  * In a group hangout. float (avatar, emoji); leave (why) -> back to the square; blocked (msg) keeps whom we blocked;
- * report (name, whom, lines, block) opens the form; tell (activity, what, info, brought): games/teller.js, for this person only
+ * report (name, whom, lines, block) opens the form; tell (activity, what, info): games/teller.js, for this person only
  */
 export function createGroupRoom({ tell = () => {}, rooms, say, getAvatar, float, leave, blocked, report, sit, stage, calm = () => false, pets = null, face = null }) {
   let on = null, own = [], open = null, note = null, starting = false, sure = null, playing = null, was = '';
@@ -88,9 +88,8 @@ export function createGroupRoom({ tell = () => {}, rooms, say, getAvatar, float,
   const form = el('form', { className: 'world-row' }, words, send, aloud); form.addEventListener('submit', (e) => { e.preventDefault(); const t = take(); if (t && !draws.guess(t)) rooms.chat(t); });
   // the games (games/): each has its part of the panel; only one goes on at a time
   const covered = () => { const [r, b] = lies(); return { right: r, bottom: b }; };
-  const told = (activity, what, info) => tell(activity, what, info, host.host.brought);
-  const draws = createDrawView({ tell: told, stage, rooms, getAvatar, name: (id) => name(id), line: (l) => add(l), onChange: () => draw(), cover: covered });
-  const forGames = { stage, rooms, getAvatar, name: (id) => name(id), cover: covered, calm, tell: told, onChange: () => draw() }, truth = createTruthView(forGames), ball = createBallView(forGames), quiz = createQuizView(forGames);
+  const draws = createDrawView({ tell, stage, rooms, getAvatar, name: (id) => name(id), line: (l) => add(l), onChange: () => draw(), cover: covered });
+  const forGames = { stage, rooms, getAvatar, name: (id) => name(id), cover: covered, calm, tell, onChange: () => draw() }, truth = createTruthView(forGames), ball = createBallView(forGames), quiz = createQuizView(forGames);
   const games = [draws, quiz, truth, ball], playing_ = () => games.find((g) => g.on) ?? null;
   const host = createHostView({ rooms, panel: () => box, games, name: (id) => name(id), line: (text) => add({ who: 'them', id: 'host', name: '🎙 Host', text }), onChange: () => draw(), about: () => ({ about: on.label.toLowerCase(), place: GROUP_PLACES[on.place][1] }) });
   const menu = el('div', { className: 'game-menu', hidden: true }, ...games.map((g) => button(g.label, () => { menu.hidden = true; g.start(); draw(); })), ...host.buttons), playBtn = button('🎮 Games', () => { menu.hidden = !menu.hidden; playBtn.setAttribute('aria-expanded', String(!menu.hidden)); }, 'game-start'); playBtn.setAttribute('aria-expanded', 'false');

@@ -33,7 +33,8 @@ export function createDuo({ stage, rooms, remote, getAvatar, theirs, them, send,
   const box = el('div', { className: 'game-boxes' }, own, ...games.map((g) => g.box)), menu = el('div', { className: 'game-menu', hidden: true }, button('⭕ Tic-tac-toe', () => ttt.ask()), ...games.map((g) => button(g.label, () => g.start())));
   const opener = button('🎮 Play', () => { menu.hidden = !menu.hidden; opener.setAttribute('aria-expanded', String(!menu.hidden)); }); opener.setAttribute('aria-expanded', 'false');
   let round = -1, drawn = '';
-  const quit = () => { if (ttt.stage === 'on' && !ttt.result) tell('tictactoe', 'stopped', {}); };
+  /** Only before the first round is over: after that it was played to its end. */
+  const quit = () => { if (ttt.stage === 'on' && !ttt.result && ttt.round === 0) tell('tictactoe', 'stopped', {}); };
   function shut() { menu.hidden = true; opener.setAttribute('aria-expanded', 'false'); }
   function draw() {
     const on = ttt.stage === 'on', name = them();

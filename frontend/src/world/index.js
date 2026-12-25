@@ -106,7 +106,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
     const [x, z] = sitting.middle; ground()?.position.set(-x, 0, -z);
   }
   const face = createLiveFace({ getAvatar }); // only while away with others: it ends with that
-  const tellGame = (activity, what, info, brought = false) => noted.game(activity, what, info, { people: 1 + (rooms.view?.peers.length ?? 0), brought });
+  const tellGame = (activity, what, info) => noted.game(activity, what, info, { people: 1 + (rooms.view?.peers.length ?? 0) });
   const groupRoom = createGroupRoom({ tell: tellGame, rooms, stage, calm: reducedMotion, sit: seatBtn(), pets, face, say, getAvatar, float, leave: (why) => { if (away?.group) backToSquare(why); }, blocked: (m) => lobby.blockTag(String(m.tag), m.name, m.profile), report: (name, whom, lines, block) => askReport(name, whom, lines, block) });
   const root = el('div', { id: 'world', hidden: true }, side, signs, petRow, hint, note, card, groupList.box, travel.box, trip, groupRoom.box);
   document.body.append(root);
@@ -274,7 +274,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
   function leave() { lobby.leave(); still(); travel.close(); groupList.close(); card.hidden = true; cardKey = ''; close(); }
   function goTogether(go) {
     still(); closeFriends(); document.body.classList.remove('on-square'); card.hidden = true; cardKey = ''; travel.close(); heardAt = performance.now() / 1000; side.hidden = signs.hidden = hint.hidden = true;
-    endTogether(); away = { ...go, met: false }; noted.begin({ kind: go.place === 'drive' ? 'ride' : 'walk', room: go.room, place: go.place === 'drive' ? 'streets' : go.place, chosen: go.chosen }); root.querySelector('.world-report-form')?.remove(); stage.resetView(); place(go.place === 'drive' ? 'streets' : go.place); if (go.place === 'drive') coming = false; settle(go);
+    endTogether(); away = { ...go, met: false }; noted.begin({ kind: go.place === 'drive' ? 'ride' : 'walk', room: go.room, place: go.date ? null : go.place === 'drive' ? 'streets' : go.place, chosen: go.chosen }); root.querySelector('.world-report-form')?.remove(); stage.resetView(); place(go.place === 'drive' ? 'streets' : go.place); if (go.place === 'drive') coming = false; settle(go);
     if (go.place === 'drive') drive.begin(go.driver);
     if (go.date) { onDate(); return; }
     drawTrip(); rooms.join(go.room, storage.getItem('roomName') ?? '', () => false); // no photo face with someone just met
@@ -289,12 +289,12 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
     const a = away;
     trip.hidden = true; root.classList.add('on-date'); document.body.classList.remove('in-world'); opener.setAttribute('aria-pressed', 'false');
     const done = a.done = () => { if (away !== a) return; endTogether(); noted.end(); away = null; root.classList.remove('on-date'); trip.insertBefore(rig, petPlay.row); close(); };
-    dating.meet({ id: a.date, display_name: a.with }, a.room, { place: a.place, extra: rig, done, blocked: () => lobby.blockTag(a.tag, a.with, a.date) }).then((ok) => { if (!ok) done(); });
+    dating.meet({ id: a.date, display_name: a.with }, a.room, { place: a.place, extra: rig, done, blocked: () => { noted.end({ blocked: true }); lobby.blockTag(a.tag, a.with, a.date); } }).then((ok) => { if (!ok) done(); });
   }
   function backToSquare(why = '') { drive.end(); stick.end(); held.clear(); endTogether(); groupRoom.end(); noted.end(); root.querySelector('.world-report-form')?.remove(); rooms.leave(); away = null; trip.hidden = true; enter(); if (why) { lobby.state.note = why; draw(); } }
   /** A drive with someone from Friends: blocked there as well, as at any other hangout. */
   function blockInFriends({ profile, with: name }) { if (profile && dating?.me) blockPerson(dating.me, profile).then((r) => r.ok || r.status === 404, () => false).then((ok) => { if (!ok) { lobby.state.note = `${name} could not be blocked in Friends. Please block them there too.`; draw(); } }); }
-  function blockThem() { const a = away; lobby.blockTag(a.tag, a.with, a.profile ?? null); blockInFriends(a); backToSquare(); } // gone at once, and unseen in the square from now on
+  function blockThem() { const a = away; noted.end({ blocked: true }); lobby.blockTag(a.tag, a.with, a.profile ?? null); blockInFriends(a); backToSquare(); } // gone at once, and unseen in the square from now on
   const heard = el('p', { className: 'world-heard' }); heard.setAttribute('aria-live', 'polite');
   const words = el('input', { type: 'text', maxLength: 300, placeholder: 'Type it, your avatar says it', autocomplete: 'off' }); words.setAttribute('aria-label', 'What your avatar says');
   const speak = el('form', { className: 'world-row' }, words, el('button', { type: 'submit', className: 'primary', textContent: 'Say' })); speak.addEventListener('submit', (e) => { e.preventDefault(); const t = words.value.trim(); if (!t) return; words.value = ''; say(t); if (drive.on) { bubbles.say('me', t); words.blur(); } }); // blur: the arrow keys drive again

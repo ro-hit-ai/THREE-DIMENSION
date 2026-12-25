@@ -8,20 +8,24 @@ export function createNoted(abia = () => null) {
   const record = (e) => { try { return abia()?.record(e) ?? false; } catch { return false; } }; // it may never get in the way of the World
   const count = (n) => Math.max(1, Math.min(MOST, n));
   return {
-    /** kind: walk | ride | hangout; chosen: our own idea, or one of both; started: a hangout we began. The same room again (back into the car) is the same trip. */
+    /** place: null where it would tell who one was with; kind: walk | ride | hangout; chosen: our own idea, or one of both; started: a hangout we began. The same room again (back into the car) is the same trip. */
     begin({ kind, room, place, chosen = true, started = false }) { games = new Map(); if (trip?.room === room) { trip.on = true; return; } trip = { kind, room, place, chosen, started, on: true, met: false, done: false, time: 0 }; },
     /** people: how many are here, us too. Alone nothing counts, so it makes no difference who left. */
     tick(dt, people) {
       if (!trip?.on || people < 2) return; const { kind, place, chosen, started } = trip;
-      if (!trip.met) { trip.met = true; record({ name: 'place_visited', place, chosen }); }
-      if (trip.done || (trip.time += dt) < (kind === 'walk' ? WALK : kind === 'ride' ? RIDE : STAY)) return; trip.done = true;
-      record(kind === 'hangout' ? { name: 'hangout_joined', people: count(people), chosen, started } : { name: `${kind}_completed`, chosen });
+      if (!trip.met) { trip.met = true; if (place) record({ name: 'place_visited', place, chosen }); }
+      trip.time += dt; if (kind !== 'hangout' || trip.done || trip.time < STAY) return; trip.done = true;
+      record({ name: 'hangout_joined', people: count(people), chosen, ...(started && { started }) });
     },
-    end() { if (trip) trip.on = false; games = new Map(); },
-    /** From games/teller.js. brought: the host brought it up, so nobody here began it. */
-    game(activity, what, { started = false } = {}, { people, brought = false }) {
+    /** We are back. A walk or a ride counts now, if it was long enough; one that ended with our Block says nothing. */
+    end({ blocked = false } = {}) {
+      games = new Map(); if (!trip?.on) return; trip.on = false; const { kind, chosen, done, time } = trip; if (done || kind === 'hangout') return;
+      if (blocked) trip.done = true; else if (time >= (kind === 'walk' ? WALK : RIDE)) { trip.done = true; record({ name: `${kind}_completed`, chosen }); }
+    },
+    /** From games/teller.js. Joining what others began is no sign against beginning things, so "started" is only said when it is true. */
+    game(activity, what, { started = false } = {}, { people }) {
       const n = count(people);
-      if (what === 'joined') { games.set(activity, started); record({ name: 'game_joined', activity, people: n, chosen: started, ...(!brought && { started }) }); }
+      if (what === 'joined') { games.set(activity, started); record({ name: 'game_joined', activity, people: n, chosen: started, ...(started && { started }) }); }
       if (what === 'ended') record({ name: 'game_completed', activity, people: n, chosen: games.get(activity) ?? false });
       if (what === 'stopped') record({ name: 'game_abandoned', activity, people: n });
     },

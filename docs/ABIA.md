@@ -39,18 +39,19 @@ None of them throws. The page has to do three things itself: call `forget()` whe
 
 | Event | When |
 | --- | --- |
-| `place_visited` | once together with someone at the place; a ride counts as the streets |
-| `walk_completed` | after 3 minutes together |
-| `ride_completed` | after 2 minutes together; getting out and hopping back in is the same ride |
+| `place_visited` | once together with someone at the place; a ride counts as the streets. Not for a hangout between two with a Friends profile: its places would tell that there was one |
+| `walk_completed` | when they are back, after 3 minutes together or more |
+| `ride_completed` | when they are back, after 2 minutes together or more; getting out and hopping back in is the same ride |
 | `hangout_joined` | after 30 seconds together in a group, with the number of people at that moment (8 at most) |
 | `game_joined` | whoever starts it, at once; the others at the first thing they do in it. Someone who only stands there has not joined |
 | `game_completed` | quiz night, draw and guess: at the end. Tic-tac-toe: each round. Truth or dare: 2 answers or dares of one's own. Beach ball: 5 throws and catches of one's own |
-| `game_abandoned` | only when they press Stop, Leave, Back or Get out themselves, in a game they joined that had not counted as completed |
+| `game_abandoned` | only when they press Stop, Leave, Back or Get out themselves, in a game they joined that had not counted as completed (tic-tac-toe: in the first round) |
 | `pet_interaction` | stroking one's own pet on the square, or a trick |
 
 - The minutes and turns only decide whether something counts. They are not kept. The numbers are first guesses and were not tried with real people.
 - When something ends because others left, blocked, stopped it or lost the line, nothing is recorded about the end. What had counted before stays.
-- `chosen: false`: someone else asked for the walk or the ride, or began the game. A game the host of a hangout brought up is nobody's idea: `chosen: false`, and no `started`.
+- `chosen: false`: someone else asked for the walk or the ride, or began the game, or the host of a hangout brought it up. `started` is only sent when it is true: joining others is no sign against starting things.
+- A walk or a ride that ends with the person's own Block says nothing about liking it.
 - The host knows nothing of all this, and nothing of it goes to the server, the room or the AI.
 - **Suggestions** stand at the top of "Where to?", two at most, on that person's own page. Only what can be done at that moment is offered: a walk or a ride when the square shows someone who can be asked, a hangout when there is one with room or there are people for one, a place not seen yet, one's own pet. Who can be asked is read from the same list that "Where to?" shows. A suggestion never names anyone.
 - One put away is recorded as `suggestion_dismissed`, and is gone for the visit in any case.
