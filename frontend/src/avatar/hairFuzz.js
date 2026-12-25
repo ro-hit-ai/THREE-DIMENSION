@@ -2,7 +2,7 @@
 // where a hair passes through. It grows on the head's own surface (it shares the head's vertices, bones and shape changes), so it can neither
 // float nor overhang, and its edge is single hairs instead of a cut-out. Built in code, one draw call.
 import * as THREE from 'three';
-import { CURVE_GLSL, HEAD_TOP, curveOf, edgesOf, fuzzOf, hairHigher, skinAlong } from './hairStyles.js';
+import { BROW_GLSL, CURVE_GLSL, HEAD_TOP, browOf, curveOf, edgesOf, fuzzOf, hairHigher, skinAlong } from './hairStyles.js';
 import { HAIR_LIGHT, darkHairShine } from './surface.js';
 
 export const LAYERS = 18;
@@ -32,7 +32,7 @@ export function scalpIndex(position, index) {
   return out;
 }
 
-// the same hairline as hairStyles.js (hairlineY, hairRise)
+// the same hairline as hairStyles.js (hairlineY, hairRise, browRise)
 /**
  * Where a beard grows on the side of the face, which no front photo shows: a narrow sideburn in front of the ear, then along the jaw to the chin.
  * Metres inside the edge (negative: outside). Used for the fuzz and for the darker skin painted under it.
@@ -70,7 +70,7 @@ const HAIRLINE_GLSL = /* glsl */`
     float line = 1.69 + 0.067 * pow(front, 1.3) - 0.06 * back * smoothstep(0.3, 1.0, back) + fuzzLine.x + fuzzLine.y * smoothstep(0.45, 0.95, x)
       - fuzzEdges.x * smoothstep(0.3, 0.7, back)
       + 0.032 * smoothstep(0.03, 0.08, p.z) * smoothstep(0.5, 0.85, x) // in front of the ear the hairline climbs steeply to the corner of the forehead
-      + fuzzLine.z * smoothstep(0.25, 0.5, x) * (1.0 - smoothstep(0.7, 0.95, x)) * smoothstep(0.1, 0.5, d.z);
+      + fuzzLine.z * smoothstep(0.25, 0.5, x) * (1.0 - smoothstep(0.7, 0.95, x)) * smoothstep(0.1, 0.5, d.z) + browRise(d);
     line = curved(line, p); // the hairline of the person in the photo
     // a hairline is never a ruled line
     line += (1.0 - 0.6 * fuzzSoft) * 0.0012 * sin(p.x * 140.0 + 2.5 * sin(p.x * 61.0 + p.z * 90.0)) + 0.0007 * sin(p.x * 530.0 + p.z * 390.0);
@@ -84,7 +84,7 @@ const HAIRLINE_GLSL = /* glsl */`
   }`;
 
 export function buildFuzz(head, style, { higher = 0 } = {}) {
-  const beard = style === 'beard', PLACE = beard ? BEARD_GLSL + BEARD_PLACE : CURVE_GLSL + HAIRLINE_GLSL;
+  const beard = style === 'beard', PLACE = beard ? BEARD_GLSL + BEARD_PLACE : CURVE_GLSL + BROW_GLSL + HAIRLINE_GLSL;
   const src = head.geometry, geo = new THREE.InstancedBufferGeometry();
   for (const n of ['position', 'normal', 'skinIndex', 'skinWeight']) geo.setAttribute(n, src.attributes[n]);
   geo.morphAttributes = src.morphAttributes; geo.morphTargetsRelative = src.morphTargetsRelative;
@@ -100,7 +100,7 @@ export function buildFuzz(head, style, { higher = 0 } = {}) {
     fuzzCurve: { value: new THREE.Vector4(...(curveOf(style)?.[0].map((v) => v + (f.behind ?? 0)) ?? [0, 0, 0, 0])) }, fuzzCurveR: { value: new THREE.Vector4(...(curveOf(style)?.[1].map((v) => v + (f.behind ?? 0)) ?? [0, 0, 0, 0])) },
     fuzzEdges: { value: new THREE.Vector4(...(beard ? [0, 0, 3, 0] : edgesOf(style))) },
     fuzzComb: { value: new THREE.Vector3(...f.comb) },
-    fuzzSoft: { value: beard || style === 'photo' ? 0 : 1 }, fuzzGrey: { value: f.grey ?? 0 }, fuzzFull: { value: f.full ?? 1 },
+    fuzzBrow: { value: beard ? 0 : browOf(style) }, fuzzSoft: { value: beard || style === 'photo' ? 0 : 1 }, fuzzGrey: { value: f.grey ?? 0 }, fuzzFull: { value: f.full ?? 1 },
   };
   material.customProgramCacheKey = () => (beard ? 'fuzz-beard' : 'fuzz-hair'); // the same function makes two different shaders: three.js would reuse the first for both
   material.onBeforeCompile = (s) => {

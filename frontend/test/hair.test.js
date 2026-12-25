@@ -225,3 +225,17 @@ test('hair from the photo: grey only where dark hair has much lighter strands, m
   assert.deepEqual(grey({ ...BACK, light: 10 }), { temple: 0, rest: 0 });
   assert.deepEqual(grey({ ...BACK, color: [60, 5, 25] }), { temple: 0, rest: 0 }, 'light hair has light strands without being grey');
 });
+
+test('his front line is not straight: lower in the middle, corners set back, not the same on both sides; a photo and her hair keep their own line', async () => {
+  const { BROW_GLSL, browOf, browRise, lineOf } = await import('../src/avatar/hairStyles.js');
+  const at = (x) => { const y = 0.45; return [x, y, Math.sqrt(1 - y * y - x * x)]; }, line = (x, style = 'short') => lineOf(style, at(x));
+  for (const side of [-1, 1]) assert.ok(line(side * 0.5) > line(0) + 0.006, `corner ${side}: ${line(side * 0.5) - line(0)}`);
+  assert.ok(Math.abs(line(0.35) - line(-0.35)) > 0.0008, 'the two sides differ');
+  const xs = Array.from({ length: 141 }, (_, i) => -0.7 + i / 100), rise = xs.map((x) => browRise('short', at(x)));
+  const turns = rise.filter((v, i) => i > 0 && i < rise.length - 1 && (v - rise[i - 1]) * (rise[i + 1] - v) < 0).length;
+  assert.ok(turns <= 5, `broad and soft, no zigzag (${turns} turns)`);
+  assert.ok(browOf('swept') < 0.3 && browOf('cropped') < 0.3, 'deep corners do not get deeper');
+  for (const style of ['photo', 'curly-her', 'afro-her', 'bob', 'ponytail', 'topknot', 'long', 'longwavy']) assert.equal(browRise(style, at(0.5)), 0, style);
+  assert.ok(Math.abs(browRise('short', [0, 0, -1])) < 1e-9, 'nothing at the back');
+  for (const v of ['0.01400', '0.00300', '0.00160', '0.00100']) assert.ok(BROW_GLSL.includes(v), 'the shader has the same numbers');
+});
