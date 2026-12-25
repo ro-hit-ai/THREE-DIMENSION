@@ -64,6 +64,8 @@ export function normalizeSpec(spec = {}) {
 /** Hair styles the realistic body can show (the others need the stylised body), and the facial hair choices. */
 export const MALE_HAIR_STYLES = ['photo', 'short', 'sidepart', 'swept', 'quiff', 'curlytop', 'wavy', 'cropped', 'afro', 'curly', 'spiky', 'mohawk', 'bob', 'long', 'longwavy', 'ponytail', 'topknot', 'bald'];
 /** Character > Female: 'ponytail' is her own tied-back hair; the others are built in code (femaleRig.js). */
+/** Not offered in the lists any more; whoever wears one keeps it, and it can still be asked for in words. */
+export const UNLISTED_HAIR = ['spiky', 'mohawk', 'topknot'];
 export const FEMALE_HAIR_STYLES = ['ponytail', 'long', 'longwavy', 'bob', 'curly', 'afro'];
 
 const factor = (v, base, lo, hi) => clamp(v / base, lo, hi);
