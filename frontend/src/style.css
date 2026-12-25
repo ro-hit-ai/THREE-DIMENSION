@@ -54,7 +54,8 @@ body:not([data-panel]) #drawer { display: none; }
 }
 :is(#panel, #spec-panel, #upload-panel, #present-panel, #speech-panel, #rooms-panel, #talk-panel, #chat-panel, #dating-panel) > * { flex-shrink: 0; } /* never squash children when the panel scrolls */
 #drawer section > h2, #drawer aside > h2 { display: none; } /* the drawer has the title */
-#panel h3 { margin: 4px 0 -6px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+#panel h3 { margin: 6px 0 -4px; }
+:is(.spec-title, .dress-page h3, #panel h3, .mine-head h3) { font-size: var(--t-strong); font-weight: 700; color: var(--ink); } /* one kind of heading in every tab */
 .help { display: none; }
 #drawer.helping .help { display: block; padding: 10px 12px; border-radius: 12px; background: var(--accent-soft); color: var(--ink); animation: panel-in 0.2s var(--ease); }
 @keyframes drawer-in { from { opacity: 0; transform: translateX(-24px); } }
@@ -90,6 +91,7 @@ body:not([data-panel]) #drawer { display: none; }
   body[data-panel] { --stage-left: 0px; --stage-bottom: calc(var(--nav-h) + var(--sheet) - 18px); } /* the sheet's round corners lie on the picture */
   body[data-panel='chat-panel'] { --sheet: max(54dvh, min(390px, 62dvh)); } /* room for the answers */
   body[data-panel='speech-panel']:not(:has(#speech-options[open])) { --sheet: 272px; }
+  body[data-panel='speech-panel']:has(#speech-status[data-kind='error']:not(:empty)):not(:has(#speech-options[open])) { --sheet: 350px; } /* what is wrong stays in sight */
   #topbar { padding: 0 12px; gap: 8px; }
   #topbar h1 { font-size: 15px; }
   #rail { top: auto; right: 0; width: auto; height: var(--nav-h); flex-direction: row; gap: 2px; padding: 4px 6px calc(4px + env(safe-area-inset-bottom)); border: 0; border-top: 1px solid var(--line); }
@@ -104,6 +106,9 @@ body:not([data-panel]) #drawer { display: none; }
 .no-graphics { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); width: min(22rem, 80%); margin: 0; padding: 1rem; border-radius: 12px; background: var(--surface); color: var(--bad); text-align: center; }
 #badges { display: flex; gap: 6px; }
 .badge { display: flex; align-items: center; gap: 7px; min-height: 26px; padding: 4px 10px; border-radius: 999px; font-size: 12px; background: var(--soft); color: var(--muted); white-space: nowrap; }
+#badges { display: none; } body.debug #badges { display: flex; } /* only with ?debug in the address; when something is wrong #stale-banner says it */
+.trouble-how { margin-top: 6px; font-weight: 400; } .trouble-how summary { width: fit-content; font-size: var(--t-small); } .trouble-how p { margin: 4px 0 0; font-size: var(--t-small); color: var(--muted); overflow-wrap: anywhere; user-select: text; }
+#stale-banner .trouble-how p { color: inherit; }
 #fps { font-variant-numeric: tabular-nums; }
 .badge .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--edge); }
 .badge[data-state='ok'] .dot { background: var(--good); }
@@ -111,10 +116,11 @@ body:not([data-panel]) #drawer { display: none; }
 .badge[data-state='stale'] .dot { background: var(--warn); }
 /* one clear message when the backend and the page do not match (shown once, not repeated on every health check) */
 #stale-banner { position: fixed; top: calc(var(--top) + 10px); left: 50%; transform: translateX(-50%); max-width: min(640px, 90vw); z-index: 20; padding: 10px 14px; border-radius: 12px; background: #3a2a10; color: #ffe2b5; border: 1px solid var(--warn); font-size: 14px; }
+@media (min-width: 1000px) { #stale-banner { left: calc(50% + 170px); max-width: 520px; } } /* beside the panel and the photo card, not over them */
 
 /* ---- controls, the same everywhere ---- */
 button {
-  font: inherit; font-size: 13px; font-weight: 550; min-height: 36px; padding: 6px 14px; border-radius: 11px; cursor: pointer;
+  font: inherit; font-size: 13px; font-weight: 550; min-height: 36px; padding: 6px 14px; border-radius: var(--r-small); cursor: pointer;
   border: 1px solid transparent; background: var(--soft); color: var(--ink); transition: background-color 0.15s, border-color 0.15s, color 0.15s, transform 0.15s var(--ease);
 }
 button:hover:not(:disabled) { background: var(--softer); }
@@ -123,6 +129,8 @@ button[aria-pressed='true'], button[aria-pressed='true']:hover:not(:disabled) { 
 button.primary, #chat-send { background: var(--accent); color: var(--on-accent); font-weight: 650; }
 button.primary:hover:not(:disabled), #chat-send:hover:not(:disabled) { background: var(--accent-hover); }
 button:disabled { opacity: 0.45; cursor: not-allowed; }
+#welcome-open svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#welcome-open { display: grid; place-items: center; }
 button.round { flex: none; width: 34px; height: 34px; min-height: 0; padding: 0; border-radius: 50%; font-size: 15px; line-height: 1; }
 #drawer-close { font-size: 20px; }
 :is(button, input, select, textarea, summary):focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
@@ -205,7 +213,7 @@ input[type='color'] { width: 38px; height: 30px; padding: 3px; border: 1px solid
   padding: 16px 10px; border: 2px dashed var(--edge); border-radius: 14px; background: var(--soft);
 }
 #dropzone:hover, #dropzone.drag, #dropzone:focus-within { border-color: var(--accent); background: var(--accent-soft); }
-#dropzone small { opacity: 0.7; }
+#dropzone small { font-size: var(--t-small); color: var(--muted); }
 #dropzone .with-finger { display: none; } @media (pointer: coarse) { #dropzone .with-mouse { display: none; } #dropzone .with-finger { display: inline; } } /* nothing can be dropped on a phone */
 #photo-input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .consent { display: flex; gap: 8px; align-items: flex-start; line-height: 1.35; }

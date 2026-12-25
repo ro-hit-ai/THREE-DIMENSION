@@ -1,5 +1,5 @@
 /* The share card's window (card/panel.js, docs/SHARE_CARD.md) */
-#card-open { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 6px 14px; border-radius: 12px; background: var(--soft); font-weight: 600; font-size: 13px; }
+#card-open { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 6px 14px; background: var(--soft); font-weight: 600; font-size: 13px; }
 #card-open:hover { background: var(--softer); }
 #card-open svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 #share-card { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 20px; background: rgba(6, 7, 11, 0.8); animation: card-in 0.2s var(--ease); }

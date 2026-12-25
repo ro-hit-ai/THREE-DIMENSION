@@ -79,7 +79,7 @@ export function createAsk({ root, now, act, history, toChat, allowed = () => tru
     if (box.hidden || e.defaultPrevented || e.isComposing) return;
     const t = e.target, typing = t?.isContentEditable || /^(TEXTAREA|SELECT)$/.test(t?.tagName ?? '') || (t?.tagName === 'INPUT' && !/^(range|color|checkbox|radio|button)$/.test(t.type));
     if (typing && !(t === input && !input.value && e.key !== '/')) return; // in the empty line Ctrl+Z is for the avatar
-    if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); input.focus(); return; }
+    if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey) { if (box.offsetParent === null) return; e.preventDefault(); input.focus(); return; }
     if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
     const k = e.key.toLowerCase();
     if (k === 'z') { e.preventDefault(); step(e.shiftKey ? 'redo' : 'undo'); } else if (k === 'y') { e.preventDefault(); step('redo'); }

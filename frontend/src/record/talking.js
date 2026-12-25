@@ -42,7 +42,7 @@ export async function runTalkingJob({ api, avatarId, speechId, sharpen = false, 
       await sleep(every);
       if (isCancelled()) throw new Cancelled();
       const r = await api.getTalkingJob(id);
-      if (!r.ok) throw new Error(r.status === 404 ? 'the backend forgot the job (was it restarted?)' : message(r, 'the backend did not answer'));
+      if (!r.ok) throw new Error(r.status === 404 ? 'it was interrupted. Please start it again' : message(r, 'the studio did not answer'));
       job = r.body;
       onProgress(job);
       if (job.state === 'done') return { blob: await api.fetchBlob(job.video_url), job };

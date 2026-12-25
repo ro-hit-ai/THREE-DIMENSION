@@ -442,7 +442,7 @@ const mine = initMyAvatars(document.getElementById('my-avatars'), {
     let missing = null, info = null;
     if (saved.photo) {
       const r = await getAvatarInfo(saved.photo.id);
-      if (r.ok) info = r.body; else if (r.status === 404) missing = 'The photo of this avatar was deleted, so it is shown without the face.'; else throw new Error('The photo could not be read. Is the backend running?');
+      if (r.ok) info = r.body; else if (r.status === 404) missing = 'The photo of this avatar was deleted, so it is shown without the face.'; else throw new Error('The photo could not be read. Please try again in a moment.');
     }
     living?.reveal.end(); wanted = saved.kind;
     if (info) {
@@ -494,6 +494,7 @@ if (FRIENDS) { document.body.classList.add('friends'); } // docs/FRIENDS_ONLINE.
 const badge = document.getElementById('health');
 const badgeText = document.getElementById('health-text');
 const staleBanner = document.getElementById('stale-banner');
+if (/[?&]debug\b/.test(location.search)) document.body.classList.add('debug'); // ?debug: the server's version and the pictures a second, for whoever works on the studio
 function showHealth(state, text) {
   badge.dataset.state = state;
   badgeText.textContent = text;
@@ -505,12 +506,21 @@ async function checkHealth() {
     const data = await res.json();
     const schema = checkSchema(data);
     showHealth(data.status !== 'ok' ? 'down' : schema.ok ? 'ok' : 'stale', schema.ok || data.status !== 'ok' ? `Backend: ${data.status} (v${data.version})` : `Backend: out of date (v${data.version})`);
-    staleBanner.hidden = schema.ok || data.status !== 'ok';
-    if (!schema.ok && staleBanner.textContent !== schema.message) staleBanner.textContent = schema.message;
+    if (data.status !== 'ok') throw new Error(data.status);
+    missed = 0;
+    banner(schema.ok ? '' : 'Avatar Studio was updated. Start it again and reload this page.', schema.message);
   } catch {
-    showHealth('down', 'Backend: offline');
-    staleBanner.hidden = true; // offline is its own, already visible state
+    if (badge.dataset.state !== 'down') showHealth('down', 'Backend: offline');
+    if (++missed > 1) banner('The studio is not answering, so saving, voices and chat do not work right now. This goes away by itself when it is back.'); // not for one missed answer
   }
+}
+let missed = 0, bannerText = '';
+/** What is wrong, in plain words; detail: for whoever can repair it. Written only when it changes, so it is read out once. */
+function banner(text, detail = '') {
+  staleBanner.hidden = !text;
+  if (text === bannerText) return;
+  bannerText = text; staleBanner.textContent = text;
+  if (detail && !FRIENDS) { const more = document.createElement('details'); more.className = 'trouble-how'; more.append(Object.assign(document.createElement('summary'), { textContent: 'How to fix it' }), Object.assign(document.createElement('p'), { textContent: detail })); staleBanner.append(more); }
 }
 checkHealth();
 setInterval(checkHealth, HEALTH_SECONDS * 1000);

@@ -68,7 +68,7 @@ A friend who clears the browser's data loses the key of their profile, and needs
 ## First try, before inviting anyone
 
 - [ ] Open the bare address on a second device of your own, on another network (a phone's mobile data): only the page for invited friends shows.
-- [ ] Open an invite there: the page opens and says *Backend: ok*.
+- [ ] Open an invite there: the page opens and no banner says that the studio is not answering.
 - [ ] `/api/heads` after the address says that it is not part of the friends' page.
 - [ ] Make a profile; the same link in another browser does not make a second one.
 - [ ] A connection and a hangout between both devices: both avatars, the typed words, then the microphone.

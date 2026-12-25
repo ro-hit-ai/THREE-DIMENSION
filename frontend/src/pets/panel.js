@@ -1,5 +1,5 @@
 // The Pet panel in My avatar: which animal, its name, coat and collar, and playing with it. docs/PETS.md.
-import { iconWords } from '../ui/icons.js';
+import { icon, iconWords } from '../ui/icons.js';
 import { picture } from '../ui/pictures.js';
 import { ANIMALS, COATS, COLLARS, LOVE, NAME_LENGTH, PATTERNS, TRICKS, normalizePet } from './pet.js';
 
@@ -11,10 +11,11 @@ const group = (className, label, ...kids) => { const g = el('div', { className }
 export function initPetPanel(root, { state, change, act, toWorld }) {
   const page = el('div', { className: 'dress-page pet-page' }); root.append(page);
   function button(text, fn, className = '') { const b = iconWords(el('button', { type: 'button', className }), text); b.addEventListener('click', fn); return b; }
-  function tile(label, on, fn, src = null) {
+  function tile(label, on, fn, src = null, drawn = null) {
     const b = el('button', { type: 'button', className: 'dress-tile', title: label }, el('span', { textContent: label }));
     if (on !== null) b.setAttribute('aria-pressed', String(on)); b.addEventListener('click', fn);
     if (src) { const img = picture(src); img.addEventListener('error', () => { img.hidden = true; }); b.prepend(img); }
+    if (drawn) b.prepend(Object.assign(document.createElement('span'), { className: 'dress-icon' })), b.firstChild.append(icon(drawn));
     return b;
   }
   const set = (patch) => { change(patch); render(); };
@@ -25,7 +26,7 @@ export function initPetPanel(root, { state, change, act, toWorld }) {
   }
   function render() {
     const { on, now, pets } = state(), pet = pets[now], from = page.scrollTop, focus = document.activeElement?.closest?.('.pet-page') && document.activeElement.getAttribute('aria-label') || document.activeElement?.title;
-    const animals = group('dress-grid pet-animals', 'Your pet', ...Object.entries(ANIMALS).map(([k, a]) => tile(a.label, on && k === now, () => set({ animal: k }), `/ui/pet-${k}.webp`)), tile('No pet', !on, () => set({ animal: null })));
+    const animals = group('dress-grid pet-animals', 'Your pet', ...Object.entries(ANIMALS).map(([k, a]) => tile(a.label, on && k === now, () => set({ animal: k }), `/ui/pet-${k}.webp`)), tile('No pet', !on, () => set({ animal: null }), null, 'none'));
     if (!on) { page.replaceChildren(animals, el('p', { className: 'hint', textContent: 'Pick an animal. It stays at your side, and walks with you in the World.' })); return; }
     const name = el('input', { type: 'text', maxLength: NAME_LENGTH, value: pet.name, autocomplete: 'off' });
     const keep = () => { const n = normalizePet({ ...pet, name: name.value }).name; change({ name: n }); name.value = n; for (const t of page.querySelectorAll('[data-name]')) t.textContent = t.dataset.name.replace('*', n); };

@@ -1,10 +1,11 @@
 // Small fetch helpers. Every call resolves to { ok, status, body } and never throws on HTTP errors.
+import { OFFLINE } from './ui/trouble.js';
 async function call(url, opts) {
   let res;
   try {
     res = await fetch(url, opts);
   } catch {
-    return { ok: false, status: 0, body: { error: { message: 'Could not reach the backend. Is it running?' } } };
+    return { ok: false, status: 0, body: { error: { message: OFFLINE } } };
   }
   let body = null;
   try { body = await res.json(); } catch { /* 204 or non-JSON */ }
@@ -82,7 +83,7 @@ export async function streamChat(body, { onPart = () => {}, signal } = {}) {
       if (end) { line(rest); break; }
     }
   } catch {
-    return failed(signal?.aborted ? 'Stopped.' : parts.length ? 'The answer was cut off.' : 'Could not reach the backend. Is it running?');
+    return failed(signal?.aborted ? 'Stopped.' : parts.length ? 'The answer was cut off.' : OFFLINE);
   }
   return done ? { ok: true, status: 200, body: whole() } : failed(error?.message ?? 'The answer was cut off.', 200);
 }

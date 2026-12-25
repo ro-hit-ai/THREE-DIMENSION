@@ -1,5 +1,6 @@
 // The Conversation panel: a short script, a voice for each of the two, Play and Stop. While it plays, the man (Character > Male) and the
 // woman (Character > Female) stand together and say the lines in turn (player.js), each in their own voice, looking at each other (scene.js).
+import { showTrouble } from '../ui/trouble.js';
 import { createSpeech, deleteSpeech, getVoices } from '../api.js';
 import { audioElementClock } from '../speech/sync.js';
 import { recordAudio } from '../record/hooks.js';
@@ -38,7 +39,7 @@ export function initConversation(root, toggle, { stage, cast, speech, onEnd = ()
   const pick = { male: $('#talk-voice-male'), female: $('#talk-voice-female') }, note = $('#talk-voice-note');
   const scene = createPairScene();
   let player = null, partner = null, busy = false, voicesOk = false;
-  const say = (msg, kind = '') => { status.textContent = msg; status.dataset.kind = kind; };
+  const say = (msg, kind = '') => { showTrouble(status, msg); status.dataset.kind = kind; };
 
   text.value = localStorage.getItem('talkScript') ?? SAMPLE_SCRIPT;
   text.addEventListener('input', () => localStorage.setItem('talkScript', text.value));
@@ -46,7 +47,7 @@ export function initConversation(root, toggle, { stage, cast, speech, onEnd = ()
 
   const kept = () => { try { return JSON.parse(localStorage.getItem('talkVoices')) ?? {}; } catch { return {}; } };
   getVoices().then((r) => {
-    if (!r.ok) { say(r.body?.error?.message ?? 'Speech is not available.', 'error'); play.disabled = true; return; }
+    if (!r.ok) { say(r.body?.error?.message ?? 'Speech is not available.', 'error'); play.disabled = true; root.querySelector('.talk-voices').hidden = true; return; }
     const voices = r.body.voices ?? [];
     for (const who of ['male', 'female']) for (const v of voices) {
       const o = document.createElement('option');
@@ -56,9 +57,9 @@ export function initConversation(root, toggle, { stage, cast, speech, onEnd = ()
     const d = defaultVoices(voices, kept());
     pick.male.value = d.male ?? ''; pick.female.value = d.female ?? '';
     note.hidden = !d.noFemale;
-    if (d.noFemale) note.textContent = 'No female voice is installed, so she speaks with another voice. docs/SPEECH.md says how to add one.';
+    if (d.noFemale) note.textContent = 'No female voice is installed, so she speaks with another voice.';
     voicesOk = voices.length > 0;
-    if (!voicesOk) { say('No voices are installed.', 'error'); play.disabled = true; }
+    if (!voicesOk) { say('No voices are installed.', 'error'); play.disabled = true; root.querySelector('.talk-voices').hidden = true; }
   });
   for (const who of ['male', 'female']) pick[who].addEventListener('change', () => localStorage.setItem('talkVoices', JSON.stringify({ ...kept(), [who]: pick[who].value })));
 
