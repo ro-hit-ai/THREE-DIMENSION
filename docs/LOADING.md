@@ -1,11 +1,12 @@
 # How the page starts
 
-What a first visit waits for, and what keeps that short. Measured in headless Chrome on the laptop as a phone: 390x844, 8 Mbit/s, 80 ms, processor slowed 3 times.
+What a first visit waits for, and what keeps that short. Measured in headless Chrome on the laptop as a phone: 390x844, 8 Mbit/s, 80 ms, processor slowed 3 times (the page only: Chrome does not slow threads such as the hair's, so a real phone gains less there).
 
 | | before | after |
 |---|---|---|
 | buttons are there | 3.0 s | 3.0 s |
-| the avatar is there | 16.3 s | 12.7 s |
+| the avatar's picture is there | - | 0.6 s |
+| the avatar is there | 16.3 s | 9.7 s |
 | downloaded | 3.8 MB | 2.9 MB |
 
 - **Shaders are made in the background** (`stage.getReady`, used by `loadBody` in `main.js`). Drawn at once, a new body froze the page while the graphics chip made them. The body is dressed first, and what is hidden is left out: the chip makes them one after the other. The outlines of the Stylized look follow once the avatar is there (`drawing.js`, `warm`).
