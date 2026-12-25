@@ -349,7 +349,7 @@ export const CURVE_GLSL = /* glsl */`
 const BROW = { corner: 0.014, dip: 0.003, uneven: [[0.0016, 7, 0.9], [0.001, 17, 2]] };
 /** How much of it a style has, 0 to 1: a cut whose corners are cut back deep already (combed back, cropped) gets only a little more, or it looks like hair loss. */
 export function browOf(style) {
-  const own = style === 'photo' ? 0 : STYLES[style]?.fuzz?.recede ?? 0;
+  const c = STYLES[style], own = style === 'photo' || c?.toward ? 0 : c?.fuzz?.recede ?? 0; // toward: tied back, on her head too; that pull makes its own line
   return Math.min(1, own / 0.013) * (1 - 0.75 * smooth(0.014, 0.018, own));
 }
 export function browRise(style, d) {
