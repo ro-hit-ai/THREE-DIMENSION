@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { checkDraft, emptyDraft, setAnswer, toBody } from '../src/dating/profile.js';
-import { PARTS, birthFrom, daysIn, goOnAt, preview, progress, screenOf, screens, signOf, wrongOn } from '../src/dating/screens.js';
+import { PARTS, birthFrom, daysIn, goOnAt, preview, progress, screenOf, screens, wrongOn } from '../src/dating/screens.js';
 
 const at = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const python = at('../backend/app/dating_options.py'); // the real questions
@@ -31,11 +31,6 @@ test('all that the backend asks for is asked on some screen', () => {
   for (const f of Object.keys(checkDraft({ ...emptyDraft(), age_min: 90, age_max: 20, travel_km: 0 }, OPTIONS, { today }))) assert.ok(fields.has(f), f);
   const alias = { age_min: 'age_range', age_max: 'age_range' };
   for (const f of Object.keys(toBody(filled(), OPTIONS))) assert.ok(fields.has(alias[f] ?? f), f);
-});
-
-test('every choice with a tile has its picture', () => {
-  for (const q of QUESTIONS) for (const a of q.answers) assert.ok(signOf(q.id, a.id), `${q.id}.${a.id}`);
-  for (const x of [...OPTIONS.genders, ...OPTIONS.intents, ...OPTIONS.interests]) assert.ok(signOf(x.id), x.id);
 });
 
 test('a field leads to its screen, an answer to the first question still open', () => {

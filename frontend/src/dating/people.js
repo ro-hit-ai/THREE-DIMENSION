@@ -1,5 +1,6 @@
 // People and matches in the Dating panel (docs/DATING_MATCHES.md): one suggestion at a time to like or pass, then the matches and their chat, with
 // an invitation to a date (dateView.js). The backend decides who fits; this file shows it. What is new is looked up now and then while the page is open.
+import { iconWords } from '../ui/icons.js';
 import { blockPerson, choosePerson, forgetPasses, getMessages, getPeople, reportPerson, sendMessage, unblockPerson, undoPass } from '../api.js';
 import { createFigure } from './figure.js';
 import { createPhotos } from './photos.js';
@@ -14,7 +15,7 @@ function el(tag, props = {}, ...kids) {
   e.append(...kids.filter((k) => k !== null && k !== undefined && k !== false));
   return e;
 }
-const button = (text, act, className = '') => { const b = el('button', { type: 'button', textContent: text, className }); b.addEventListener('click', act); return b; };
+const button = (text, act, className = '') => { const b = iconWords(el('button', { type: 'button', className }), text); b.addEventListener('click', act); return b; };
 const p = (text, className = 'hint') => el('p', { textContent: text, className });
 
 /**
@@ -166,7 +167,7 @@ export function createPeople({ box, me, options, dates, portraits = null, intro 
     if (!data.matches.length) return [el('h3', { textContent: 'No connections yet' }), p('When you and someone else both choose Connect, you can write to each other here and meet as avatars in a live room.'), button('See people', () => go('people'), 'primary')];
     return [el('ul', { className: 'dating-matches' }, ...[...data.matches].sort((a, b) => isHere(b.id) - isHere(a.id)).map((m) => {
       const isNew = m.unread || (!m.last && !seen().includes(m.id));
-      const line = m.last ? `${m.last.mine ? 'You: ' : ''}${m.last.text}` : 'You are connected. Say hello!';
+      const line = m.last ? `${m.last.mine ? 'You: ' : ''}${m.last.text}` : 'You are connected. Say hello.';
       const b = el('button', { type: 'button', className: 'dating-match' }, badge(m),
         el('span', { className: 'dating-match-text' }, el('strong', { textContent: `${m.display_name}, ${m.age}` }), isHere(m.id) ? el('span', { className: 'dating-here', textContent: 'On the square now' }) : null, el('span', { textContent: line })),
         isNew ? el('span', { className: 'dating-new', textContent: m.unread ? String(m.unread) : 'New' }) : el('span', { className: 'hint', textContent: m.last ? timeText(m.last.at) : '' }));
@@ -183,8 +184,8 @@ export function createPeople({ box, me, options, dates, portraits = null, intro 
     const at = s ? isHere(chat.id) ? 'here' : 'away' : ''; if (box_.dataset.at === at) return;
     box_.dataset.at = at; box_.hidden = !s; if (!s) return;
     const c = chat.who;
-    box_.replaceChildren(...(at === 'here' ? [el('span', { className: 'dating-here', textContent: 'On the square now' }), button('🧭 Go to them', () => square()?.go(c.id), 'primary')]
-      : [el('span', { className: 'hint', textContent: 'Not on the square' }), button('👋 Call them over', () => once(async () => { if (await chat.post('I\u2019m on the square in the World. Come and join me!')) say(`${c.display_name} finds your message in Friends.`, 'good'); }))]));
+    box_.replaceChildren(...(at === 'here' ? [el('span', { className: 'dating-here', textContent: 'On the square now' }), button('[compass] Go to them', () => square()?.go(c.id), 'primary')]
+      : [el('span', { className: 'hint', textContent: 'Not on the square' }), button('[wave] Call them over', () => once(async () => { if (await chat.post('I\u2019m on the square in the World. Come and join me!')) say(`${c.display_name} finds your message in Friends.`, 'good'); }))]));
   }
 
   function openChat(id, fresh = false) {

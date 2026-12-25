@@ -94,7 +94,7 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
   // One page in sections, with a button for each at the top (ui/jump.js)
   const heading = (text) => Object.assign(document.createElement('h3'), { className: 'spec-title', textContent: text });
   const titles = { body: heading('Body'), skin: heading('Skin'), hair: heading('Hair'), face: heading('Face'), clothes: heading('Clothes') }, faceEnd = document.createElement('span');
-  const rowsOf = (...keys) => keys.map((k) => inputs[k].closest('label')), dressBtn = Object.assign(document.createElement('button'), { type: 'button', id: 'spec-dress', textContent: '👕 Clothes, hats and jewellery' });
+  const rowsOf = (...keys) => keys.map((k) => inputs[k].closest('label')), dressBtn = Object.assign(document.createElement('button'), { type: 'button', id: 'spec-dress', textContent: 'Clothes and accessories' });
   faceEnd.hidden = true;
   dressBtn.addEventListener('click', () => document.getElementById('dress-toggle').click());
   root.querySelector('[aria-label="Character type"]').before(titles.body);
@@ -171,7 +171,7 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
     photoOn = on;
     matchRow.hidden = !on;
     photoBtn.setAttribute('aria-pressed', String(on));
-    photoBtn.textContent = photoAvailable ? `My face from the photo: ${on ? 'on' : 'off'}` : '📷 Use my own face: add a photo'; // without a photo the button leads to where one is added
+    photoBtn.textContent = photoAvailable ? `My face from the photo: ${on ? 'on' : 'off'}` : 'Use my own face: add a photo'; // without a photo the button leads to where one is added
   }
 
   write(spec);

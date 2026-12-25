@@ -60,3 +60,7 @@ again with the app running: `node tools/make-pictures.mjs http://localhost:5173/
 - What a finger presses is at least 44 px high.
 - `src/quality.js`: when the stage falls below 42 pictures a second it is drawn with fewer pixels, in steps, never fewer than 0.75 for one of the page; with time to spare it gets
   them back. A step that does not help is taken back. Recordings, share cards and the words on the page keep their sharpness.
+
+## Icons and emoji
+
+Buttons and lists use the line icons of `src/ui/icons.js`: `iconWords(button, '[mic] Talk')` puts the icon before the words. Emoji are for what people send: the signs over the heads in the World, stickers, chat. `test/icons.test.js` checks both.

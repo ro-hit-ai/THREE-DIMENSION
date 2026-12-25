@@ -1,6 +1,6 @@
 // Group hangouts of the avatar world (docs/WORLD.md): the list on the square with the form to start one, and the panel while one is in it. The rules are
 // the server's (backend/app/groups.py): it says who runs the hangout and who is muted, and the pages do as it says.
-import { label } from '../ui/icons.js';
+import { label, iconWords } from '../ui/icons.js';
 import { GROUP_PLACES, GROUP_SIZES } from './lobby.js';
 import { createPetPlay } from '../pets/play.js';
 import { createDrawView } from '../games/drawView.js';
@@ -12,20 +12,20 @@ import { STICKERS, createTogether } from './together.js';
 import { playable, recordNote } from './voiceNote.js';
 
 function el(tag, props = {}, ...kids) { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(Boolean)); return e; }
-const button = (text, act, className = '') => { const b = el('button', { type: 'button', textContent: text, className }); b.addEventListener('click', act); return b; };
+const button = (text, act, className = '') => { const b = iconWords(el('button', { type: 'button', className }), text); b.addEventListener('click', act); return b; };
 const upper = (t) => t[0].toUpperCase() + t.slice(1);
 export const OUT = { removed: 'You were removed from the hangout.', block: 'You blocked the person who runs the hangout, so you left it.', over: 'That hangout is over.' };
 
 /** On the square. options () -> /api/dating/options, for the interests. */
 export function createGroupList({ lobby, options, onOpen }) {
   let interests = null, drawn = '';
-  const list = el('ul', { className: 'world-people world-groups' }), none = el('p', { textContent: 'No group hangouts yet. Start the first one!' }), refused = el('p', { className: 'world-trouble' }); refused.setAttribute('role', 'status');
+  const list = el('ul', { className: 'world-people world-groups' }), none = el('p', { textContent: 'No group hangouts yet. Start the first one.' }), refused = el('p', { className: 'world-trouble' }); refused.setAttribute('role', 'status');
   const pick = (label, items) => { const s = el('select', {}, ...items.map(([v, t]) => el('option', { value: v, textContent: t }))); return [s, el('label', { className: 'world-pick' }, el('span', { textContent: label }), s)]; };
-  const [about, aboutRow] = pick('About', []), [where, whereRow] = pick('Where', Object.entries(GROUP_PLACES).map(([k, [sign, name]]) => [k, `${sign} ${upper(name)}`])), [size, sizeRow] = pick('How many', GROUP_SIZES.map((n) => [n, `Up to ${n} people`]));
+  const [about, aboutRow] = pick('About', []), [where, whereRow] = pick('Where', Object.entries(GROUP_PLACES).map(([k, [, name]]) => [k, upper(name)])), [size, sizeRow] = pick('How many', GROUP_SIZES.map((n) => [n, `Up to ${n} people`]));
   size.value = '6';
   const start = button('Start it', () => lobby.startGroup(about.value, where.value, Number(size.value)), 'primary');
   const form = el('div', { className: 'world-start' }, el('h4', { textContent: 'Start one' }), aboutRow, whereRow, sizeRow, start);
-  const box = el('div', { className: 'world-report world-hangouts', role: 'dialog', hidden: true }, el('div', { className: 'world-head' }, el('h3', { textContent: 'Group hangouts', tabIndex: -1 }), button('✕ Close', () => close())), list, none, refused, form);
+  const box = el('div', { className: 'world-report world-hangouts', role: 'dialog', hidden: true }, el('div', { className: 'world-head' }, el('h3', { textContent: 'Group hangouts', tabIndex: -1 }), button('Close', () => close())), list, none, refused, form);
   box.setAttribute('aria-label', 'Group hangouts');
   const opener = button('', async () => {
     if (!box.hidden) { close(); return; }
@@ -49,8 +49,8 @@ export function createGroupList({ lobby, options, onOpen }) {
     if (key === drawn) return;
     drawn = key; none.hidden = n > 0;
     list.replaceChildren(...s.groups.map((g) => {
-      const [sign, name] = GROUP_PLACES[g.place], full = g.names.length >= g.size, b = button(full ? 'Full' : 'Join', () => lobby.joinGroup(g.room), 'primary'); b.disabled = full; b.setAttribute('aria-label', full ? `${g.label} is full` : `Join ${g.label}`);
-      return el('li', {}, el('span', {}, el('strong', { textContent: g.label }), el('small', { textContent: `${sign} ${upper(name)} · ${g.names.length} of ${g.size}` }), el('small', { textContent: g.names.join(', ') })), b);
+      const [, name] = GROUP_PLACES[g.place], full = g.names.length >= g.size, b = button(full ? 'Full' : 'Join', () => lobby.joinGroup(g.room), 'primary'); b.disabled = full; b.setAttribute('aria-label', full ? `${g.label} is full` : `Join ${g.label}`);
+      return el('li', {}, el('span', {}, el('strong', { textContent: g.label }), el('small', { textContent: `${upper(name)} · ${g.names.length} of ${g.size}` }), el('small', { textContent: g.names.join(', ') })), b);
     }));
   }
   return { box, opener, draw, open, close };
@@ -71,13 +71,13 @@ export function createGroupRoom({ tell = () => {}, rooms, say, getAvatar, float,
   const who = el('details', { className: 'world-who' }, el('summary', { textContent: 'People' }), people);
   const mine = createTogether({ send: (d) => rooms.date(d), onChange: () => draw(), onSticker(_, s) { float(getAvatar(), s); add({ who: 'me', id: 'me', text: s }); } });
   const stickers = el('div', { className: 'world-stickers', hidden: true, role: 'group' }, ...STICKERS.map((s) => button(s, () => mine.sticker(s)))); stickers.setAttribute('aria-label', 'Stickers');
-  const stickerBtn = button('😊 Stickers', () => { stickers.hidden = !stickers.hidden; stickerBtn.setAttribute('aria-expanded', String(!stickers.hidden)); }); stickerBtn.setAttribute('aria-expanded', 'false');
+  const stickerBtn = button('[smile] Stickers', () => { stickers.hidden = !stickers.hidden; stickerBtn.setAttribute('aria-expanded', String(!stickers.hidden)); }); stickerBtn.setAttribute('aria-expanded', 'false');
   const voiceBtn = button('', async () => {
     if (note) { note.stop(); return; }
     if (starting) return;
     starting = true; trouble.textContent = '';
     try {
-      const here = on, n = await recordNote({ deviceId: localStorage.getItem('roomMicrophone') ?? '', onStop(v) { if (note === n) note = null; if (v && on && on === here && mine.voice(v)) add({ who: 'me', id: 'me', text: `🎙 Voice message, ${Math.max(1, Math.round(v.seconds))} s` }); draw(); } });
+      const here = on, n = await recordNote({ deviceId: localStorage.getItem('roomMicrophone') ?? '', onStop(v) { if (note === n) note = null; if (v && on && on === here && mine.voice(v)) add({ who: 'me', id: 'me', text: `Voice message, ${Math.max(1, Math.round(v.seconds))} s` }); draw(); } });
       if (on !== here || !on) n.stop(false); else note = n;
     } catch { trouble.textContent = 'The microphone could not be used.'; }
     starting = false; draw();
@@ -92,8 +92,8 @@ export function createGroupRoom({ tell = () => {}, rooms, say, getAvatar, float,
   const draws = createDrawView({ tell, stage, rooms, getAvatar, name: (id) => name(id), line: (l) => add(l), onChange: () => draw(), cover: covered });
   const forGames = { stage, rooms, getAvatar, name: (id) => name(id), cover: covered, calm, tell, onChange: () => draw() }, truth = createTruthView(forGames), ball = createBallView(forGames), quiz = createQuizView(forGames);
   const games = [draws, quiz, truth, ball], playing_ = () => games.find((g) => g.on) ?? null;
-  const host = createHostView({ rooms, panel: () => box, games, name: (id) => name(id), line: (text) => add({ who: 'them', id: 'host', name: '🎙 Host', text }), onChange: () => draw(), about: () => ({ about: on.label.toLowerCase(), place: GROUP_PLACES[on.place][1] }) });
-  const menu = el('div', { className: 'game-menu', hidden: true }, ...games.map((g) => button(g.label, () => { menu.hidden = true; g.start(); draw(); })), ...host.buttons), playBtn = button('🎮 Games', () => { menu.hidden = !menu.hidden; playBtn.setAttribute('aria-expanded', String(!menu.hidden)); }, 'game-start'); playBtn.setAttribute('aria-expanded', 'false');
+  const host = createHostView({ rooms, panel: () => box, games, name: (id) => name(id), line: (text) => add({ who: 'them', id: 'host', name: 'Host', text }), onChange: () => draw(), about: () => ({ about: on.label.toLowerCase(), place: GROUP_PLACES[on.place][1] }) });
+  const menu = el('div', { className: 'game-menu', hidden: true }, ...games.map((g) => button(g.label, () => { menu.hidden = true; g.start(); draw(); })), ...host.buttons), playBtn = button('[games] Games', () => { menu.hidden = !menu.hidden; playBtn.setAttribute('aria-expanded', String(!menu.hidden)); }, 'game-start'); playBtn.setAttribute('aria-expanded', 'false');
   const play = createPetPlay(() => pets), tools = el('div', { className: 'world-row world-tools' }, stickerBtn, voiceBtn, mic, sit, play.button, ...(face ? [face.button()] : []));
   const box = el('aside', { className: 'world-group world-rig', hidden: true }, el('div', { className: 'world-head' }, title, button('Leave', () => { for (const g of games) g.left(); leave(); })), many, ...games.map((g) => g.box), playBtn, menu, who, log, muted, trouble, stickers, play.row, tools, form);
   box.setAttribute('aria-label', 'Group hangout');
@@ -113,7 +113,7 @@ export function createGroupRoom({ tell = () => {}, rooms, say, getAvatar, float,
   function person(p, g, runs) {
     const id = p.id, off = g.muted.includes(id), hush = rooms.hushed(id), more = open === id;
     const head = button('', () => { open = more ? null : id; sure = null; draw(); }, 'world-person'); head.setAttribute('aria-expanded', String(more));
-    head.append(el('span', { textContent: p.label }), el('small', { textContent: [p.live && '🙂 live face', g.host === id && 'runs this', off && 'muted', hush && !off && 'muted for you', p.link === 'connecting' && 'connecting'].filter(Boolean).join(', ') }));
+    head.append(el('span', { textContent: p.label }), el('small', { textContent: [p.live && 'live face', g.host === id && 'runs this', off && 'muted', hush && !off && 'muted for you', p.link === 'connecting' && 'connecting'].filter(Boolean).join(', ') }));
     if (!more) return el('li', {}, head);
     const acts = el('div', { className: 'world-row world-safety' },
       runs ? button(off ? 'Unmute' : 'Mute for everyone', () => rooms.group('mute', { id, on: !off })) : button(hush ? 'Unmute' : 'Mute for me', () => rooms.hush(id, !hush)),
@@ -126,14 +126,14 @@ export function createGroupRoom({ tell = () => {}, rooms, say, getAvatar, float,
     if (!on) return;
     const v = rooms.view, g = v?.group, here = !!(v?.room && g);
     title.textContent = on.label; box.setAttribute('aria-label', `Group hangout: ${on.label}`);
-    many.textContent = here ? `${GROUP_PLACES[on.place][0]} ${v.peers.length + 1} of ${g.size} people${v.peers.length ? '' : '. Others on the square can join you now.'}` : v?.error || 'On the way…';
+    many.textContent = here ? `${v.peers.length + 1} of ${g.size} people${v.peers.length ? '' : '. Others on the square can join you now.'}` : v?.error || 'On the way…';
     const me = v?.me, hushed = here && g.muted.includes(me), runs = here && g.host === me;
     if (hushed) { if (rooms.micOn) rooms.mic(); note?.stop(false); note = null; stickers.hidden = true; }
     muted.textContent = hushed ? 'You are muted here by the person who runs this hangout. You can still listen and read.' : '';
     sit.show(here && v.peers.length > 0); sit.disabled = hushed; play.draw(); play.button.disabled = !here || hushed; if (hushed) play.row.hidden = true;
     for (const b of [words, ...form.querySelectorAll('button'), stickerBtn, mic]) b.disabled = !here || hushed;
-    mic.textContent = rooms.micOn ? '🎤 On' : '🎤 Talk'; mic.setAttribute('aria-pressed', String(!!rooms.micOn)); mic.title = rooms.micOn ? 'Turn your microphone off' : 'Talk with your microphone';
-    voiceBtn.textContent = note ? '⏹ Send' : mine.sending ? 'Sending…' : '🎙 Voice'; voiceBtn.disabled = !here || hushed || mine.sending; voiceBtn.classList.toggle('recording', !!note);
+    iconWords(mic, rooms.micOn ? '[mic] On' : '[mic] Talk'); mic.setAttribute('aria-pressed', String(!!rooms.micOn)); mic.title = rooms.micOn ? 'Turn your microphone off' : 'Talk with your microphone';
+    iconWords(voiceBtn, note ? '[stop] Send' : mine.sending ? 'Sending…' : '[mic] Voice'); voiceBtn.disabled = !here || hushed || mine.sending; voiceBtn.classList.toggle('recording', !!note);
     host.menu(); const game = playing_(); for (const g of games) if (g !== game && g.on) { g.end(); } // two began at once
     box.classList.toggle('playing', !!game); playBtn.hidden = !here || !!game; playBtn.disabled = !draws.can; if (playBtn.hidden || playBtn.disabled) { menu.hidden = true; playBtn.setAttribute('aria-expanded', 'false'); } playBtn.title = v?.peers.length ? '' : 'It takes two people or more';
     words.placeholder = draws.guesses ? 'What is it? Write your guess' : 'Write to everyone'; send.textContent = draws.guesses ? 'Guess' : 'Send'; aloud.hidden = draws.on && draws.dg.state.step === 'draw'; // the answer is not said out loud if (here && !game) for (const g of games) g.hello();
@@ -145,7 +145,7 @@ export function createGroupRoom({ tell = () => {}, rooms, say, getAvatar, float,
     people.replaceChildren(...(here ? [el('li', {}, el('span', { textContent: runs ? 'You run this hangout' : 'You' })), ...v.peers.map((p) => person(p, g, runs))] : []));
     if (kept && document.activeElement === document.body) [...people.querySelectorAll('button')].find((b) => b.textContent === kept)?.focus();
     log.replaceChildren(...all.map((l) => (l.who === 'note' ? el('li', { className: 'note', textContent: l.text }) : el('li', { className: l.id === 'me' ? 'me' : l.id === 'host' ? 'host' : '' }, l.id !== 'me' && el('small', { textContent: l.name ?? 'Guest' }),
-      l.sound ? button(l.sound.audio.paused || l.sound.audio.ended ? `▶ Voice message, ${l.sound.seconds} s` : '⏹ Stop', () => toggle(l.sound)) : el('span', { textContent: l.text })))));
+      l.sound ? button(l.sound.audio.paused || l.sound.audio.ended ? `▶ Voice message, ${l.sound.seconds} s` : '[stop] Stop', () => toggle(l.sound)) : el('span', { textContent: l.text })))));
     log.scrollTop = log.scrollHeight;
   }
   /** The avatars stand where the panel is not. */

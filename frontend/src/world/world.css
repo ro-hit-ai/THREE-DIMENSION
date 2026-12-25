@@ -40,7 +40,7 @@
 .world-row > button { flex: 1; } .world-row > button[type='submit'] { flex: none; }
 .world-places { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 #world .world-places button { display: grid; gap: 6px; justify-items: center; align-content: start; padding: 12px 6px; }
-.world-places span { font-size: 30px; line-height: 1.1; }
+.world-places .line-icon { width: 26px; height: 26px; }
 .world-trip { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); width: min(430px, calc(100% - 32px)); padding: 14px; display: grid; gap: 10px; text-align: center; }
 /* a phone held sideways: the panel stands beside the two, not over them; in the car on the left, for the thumb steers on the right */
 @media (max-height: 480px) and (orientation: landscape) {

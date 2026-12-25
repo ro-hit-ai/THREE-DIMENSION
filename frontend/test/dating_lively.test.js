@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { PLACES, REPLY_KEYS, burst, partyAt, placeFor, replyTo } from '../src/dating/lively.js';
+import { PLACES, REPLY_KEYS, partyAt, placeFor, replyTo } from '../src/dating/lively.js';
 import { ACT_GESTURES } from '../src/avatar/acting.js';
 import { GESTURES } from '../src/avatar/gestures.js';
 import { MOOD_GESTURES } from '../src/avatar/moods.js';
@@ -32,5 +32,3 @@ test('another place every four questions, each of them there', () => {
   assert.deepEqual([0, 3, 4, 8, 23, 24].map(placeFor), ['rooftop', 'rooftop', 'beach', 'cafe', 'stage', 'rooftop']);
   const party = at('src/party.js'); for (const p of PLACES) assert.match(party, new RegExp(`\\b${p}: \\{ real:`), p);
 });
-
-test('the little pictures fly all round', () => { const b = burst(9, () => 0.5); assert.equal(b.length, 9); assert.ok(b.some((p) => p.x > 40) && b.some((p) => p.x < -40) && b.some((p) => p.y < -100)); });

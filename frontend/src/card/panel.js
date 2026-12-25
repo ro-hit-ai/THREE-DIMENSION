@@ -47,7 +47,7 @@ export function initCard({ opener, stage, getAvatar, getLook, fromPhoto, scene, 
 
   const row = (of, items, make) => $(`[data-of="${of}"]`).replaceChildren(...items.map((it) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.value = it.id; make(b, it); b.addEventListener('click', () => { choice[of] = it.id; changed(); }); return b; }));
   row('design', DESIGNS, (b, d) => { b.textContent = d.label; });
-  row('pose', POSES, (b, p) => { const i = document.createElement('i'); i.textContent = p.icon; i.ariaHidden = 'true'; b.append(i, p.label); });
+  row('pose', POSES, (b, p) => { b.append(p.label); });
   row('size', Object.entries(SIZES).map(([id, s]) => ({ id, ...s })), (b, s) => { b.textContent = s.label; });
   row('colour', COLOURS.map((id, i) => ({ id, label: ['Violet', 'Coral', 'Orange', 'Teal', 'Blue', 'Night'][i] })), (b, c) => { b.style.setProperty('--c', c.id); b.ariaLabel = c.label; b.title = c.label; });
 

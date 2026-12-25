@@ -12,10 +12,10 @@ export function initMaker({ go, friends = false, doc = document, storage = windo
   const make = (tag, props, ...kids) => { const n = Object.assign(doc.createElement(tag), props); n.append(...kids); return n; };
   const seen = () => { try { return storage.getItem(SEEN); } catch { return null; } };
   const faces = make('span', { className: 'maker-faces', ariaHidden: 'true' }, ...LOOKS.map((l, i) => { const img = make('img', { src: `/ui/${l}.webp`, alt: '' }); img.style.setProperty('--n', i); return img; }));
-  const pill = make('button', { type: 'button', className: 'maker-pill' }, make('span', { className: 'maker-shot' }, faces, ...(friends ? [] : [make('span', { className: 'maker-cam', textContent: '📷', ariaHidden: 'true' })])),
+  const pill = make('button', { type: 'button', className: 'maker-pill' }, make('span', { className: 'maker-shot' }, faces),
     make('strong', { textContent: friends ? 'Make my avatar' : 'Photo to avatar' }));
-  const way = (name, icon, text) => { const b = make('button', { type: 'button', className: `maker-${name}` }, make('span', { textContent: icon, ariaHidden: 'true' }), make('span', { textContent: text })); b.addEventListener('click', () => { set(false, true); go[name](); }); return b; };
-  const ways = friends ? [way('self', '🎨', 'Start')] : [way('photo', '📷', 'Upload my photo'), way('self', '🎨', 'By hand')];
+  const way = (name, text) => { const b = make('button', { type: 'button', className: `maker-${name}` }, make('span', { textContent: text })); b.addEventListener('click', () => { set(false, true); go[name](); }); return b; };
+  const ways = friends ? [way('self', 'Start')] : [way('photo', 'Upload my photo'), way('self', 'By hand')];
   const shut = make('button', { type: 'button', className: 'maker-shut', textContent: '✕', title: 'Close' });
   shut.setAttribute('aria-label', 'Close');
   const card = make('div', { className: 'maker-card', hidden: true },

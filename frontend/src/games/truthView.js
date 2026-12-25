@@ -1,9 +1,10 @@
 // Truth or dare on the stage and in the panel (docs/GAMES.md), for two or for a group. The rules are in truthDare.js, the bottle in bottle.js.
+import { iconWords } from '../ui/icons.js';
 import { DO, PICK, SPIN, createTruthDare } from './truthDare.js';
 import { createBottle } from './bottle.js';
 
 function el(tag, props = {}, ...kids) { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(Boolean)); return e; }
-const button = (text, act, className = '') => { const b = el('button', { type: 'button', textContent: text, className }); b.addEventListener('click', act); return b; };
+const button = (text, act, className = '') => { const b = iconWords(el('button', { type: 'button', className }), text); b.addEventListener('click', act); return b; };
 
 /** @param rooms the live room; name (id) -> how someone is called; cover () see fit.js; onChange (): draw the panel again */
 export function createTruthView({ stage, rooms, getAvatar, name, cover, calm = () => false, onChange, tell = () => {} }) {
@@ -28,14 +29,14 @@ export function createTruthView({ stage, rooms, getAvatar, name, cover, calm = (
     const c = game.card, key = JSON.stringify([s && [s.step, s.by, s.turn, s.swapped], c, game.note, game.lead.mayStop, s && name(s.by)]); if (key === drawn) return; drawn = key;
     if (!s) { says.textContent = game.note; card.hidden = clock.hidden = acts.hidden = true; foot.hidden = false; foot.replaceChildren(button('Close', () => game.clearNote())); return; }
     const mine = game.mine, who = mine ? 'you' : name(s.by);
-    says.textContent = s.step === 'spin' ? 'Who is next?' : s.step === 'pick' ? (mine ? 'It’s you! Truth or dare?' : `It’s ${who}! Truth or dare?`) : `${s.kind === 'truth' ? '💬 Truth' : '🔥 Dare'} for ${who}`;
+    says.textContent = s.step === 'spin' ? 'Who is next?' : s.step === 'pick' ? (mine ? 'Your turn. Truth or dare?' : `${who}: truth or dare?`) : `${s.kind === 'truth' ? 'Truth' : 'Dare'} for ${who}`;
     card.hidden = !c; card.textContent = c?.text ?? ''; clock.hidden = s.step === 'spin';
-    acts.replaceChildren(...(!mine || s.step === 'spin' ? [] : s.step === 'pick' ? [button('💬 Truth', () => game.pick('truth'), 'primary'), button('🔥 Dare', () => game.pick('dare'), 'primary'), button('Pass', () => game.done())]
-      : [c.act && button('✨ My avatar does it', () => getAvatar().play(c.act).catch(() => {})), !s.swapped && button('Another one', () => game.swap()), button('Pass', () => game.done()), button('Done', () => game.done(), 'primary')].filter(Boolean))); acts.hidden = !acts.childElementCount;
+    acts.replaceChildren(...(!mine || s.step === 'spin' ? [] : s.step === 'pick' ? [button('Truth', () => game.pick('truth'), 'primary'), button('Dare', () => game.pick('dare'), 'primary'), button('Pass', () => game.done())]
+      : [c.act && button('[stars] My avatar does it', () => getAvatar().play(c.act).catch(() => {})), !s.swapped && button('Another one', () => game.swap()), button('Pass', () => game.done()), button('Done', () => game.done(), 'primary')].filter(Boolean))); acts.hidden = !acts.childElementCount;
     foot.replaceChildren(...(game.lead.mayStop ? [button('Stop the game', () => game.stop())] : [])); foot.hidden = !foot.childElementCount;
   }
   return {
-    box, game, label: '🍾 Truth or dare',
+    box, game, label: 'Truth or dare',
     get on() { return !!game.state; }, get can() { return !game.state && ids().length > 0 && !muted(view()?.me); },
     start(own) { game.start(own); }, left() { game.lead.left(); }, take(id, data) { game.take(id, data); }, hello() { game.hello(); },
     end() { game.end(); shut(); box.hidden = true; drawn = ''; },

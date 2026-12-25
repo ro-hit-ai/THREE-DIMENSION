@@ -26,7 +26,7 @@ export function createBallView({ stage, rooms, getAvatar, name, cover, calm = ()
     onStep(s) { open(); since = 0; reached = false; if (s.step === 'hold') act(s.by, 'ballhold'); if (s.step === 'fly') act(s.by, 'ballthrow'); if (s.step === 'fall' && s.to === view()?.me) getAvatar().feel?.('sorry', 1.8); },
   });
   const says = el('p', { className: 'game-says' }), score = el('p', { className: 'game-score' }), acts = el('div', { className: 'world-row game-acts' }), foot = el('div', { className: 'world-row' }); says.setAttribute('role', 'status');
-  const grab = button('🙌 Catch!', () => {}, 'primary game-catch'), box = el('div', { className: 'game-box', hidden: true }, says, grab, acts, score, foot);
+  const grab = button('Catch', () => {}, 'primary game-catch'), box = el('div', { className: 'game-box', hidden: true }, says, grab, acts, score, foot);
   grab.addEventListener('pointerdown', (e) => { e.preventDefault(); game.catchIt(); }); grab.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); game.catchIt(); } });
   const space = (e) => { if (e.code !== 'Space' || e.repeat || !game.comes || /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(e.target?.tagName ?? '')) return; e.preventDefault(); game.catchIt(); };
   function open() {
@@ -59,7 +59,7 @@ export function createBallView({ stage, rooms, getAvatar, name, cover, calm = ()
     foot.replaceChildren(...(game.lead.mayStop ? [button('Stop the game', () => game.stop())] : [])); foot.hidden = !foot.childElementCount;
   }
   return {
-    box, game, label: '🏐 Beach ball',
+    box, game, label: 'Beach ball',
     get on() { return !!game.state; }, get can() { return !game.state && ids().length > 0 && !muted(view()?.me); },
     start(own) { game.start(own); }, left() { game.lead.left(); }, take(id, data) { game.take(id, data); }, hello() { game.hello(); }, end() { game.end(); shut(); box.hidden = true; drawn = ''; },
     aim(cam) { cam.position.set(0, 1.5, 5.4); cam.lookAt(0, 1.05, 0); },

@@ -16,6 +16,27 @@ const PATHS = {
   message: 'M4 5.5h16v11h-9L7 20v-3.5H4z',
   wave: 'M8 13V6.5a1.3 1.3 0 0 1 2.6 0V11M10.6 11V5a1.3 1.3 0 0 1 2.6 0v6M13.2 11V6.3a1.3 1.3 0 0 1 2.6 0V13l1.3-1.7c1-1.3 2.7-.2 2 1.2-1.4 3-2.7 7.5-7.1 7.5C9 20 7 18 6 15.5l-1.3-3.2c-.6-1.5 1.3-2.3 2.1-1L8 13',
   paw: 'M12 12.5c-2.5 0-5 2.5-5 4.8 0 1.5 1.2 2.2 2.5 2.2 1 0 1.5-.5 2.5-.5s1.5.5 2.5.5c1.3 0 2.5-.7 2.5-2.2 0-2.3-2.5-4.8-5-4.8zM5.5 9.5v1.5M9.5 5.5V8M14.5 5.5V8M18.5 9.5v1.5',
+  mic: 'M12 3.5a2.8 2.8 0 0 0-2.8 2.8v5a2.8 2.8 0 0 0 5.6 0v-5A2.8 2.8 0 0 0 12 3.5zM6 11a6 6 0 0 0 12 0M12 17v3.5',
+  mute: 'M9.2 9v2.3a2.8 2.8 0 0 0 4.6 2.1M14.8 10V6.3a2.8 2.8 0 0 0-5.3-1.2M6 11a6 6 0 0 0 9.5 4.9M18 11a6 6 0 0 1-.5 2.5M12 17v3.5M4 4l16 16',
+  stop: 'M7 7h10v10H7z',
+  smile: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM8.5 14c1.8 2.3 5.2 2.3 7 0M9 9.5h.01M15 9.5h.01',
+  camera: 'M4 7.5h3.5L9 5h6l1.5 2.5H20V19H4zM12 9.7a3.3 3.3 0 1 0 0 6.6 3.3 3.3 0 0 0 0-6.6z',
+  video: 'M4 7h11v10H4zM15 10.5l5-3v9l-5-3z',
+  exit: 'M14 4H6v16h8M10.5 12H20M16.5 8.5 20 12l-3.5 3.5',
+  car: 'M4 16.5v-4l2-5.5h12l2 5.5v4zM4 12.5h16M6 16.5v2M18 16.5v2M7.3 14.5h.01M16.7 14.5h.01',
+  beach: 'M12.5 4C8 4 5 7 4.5 11l14.5 2C19.5 8.5 17 4.5 12.5 4zM12 12l-1.3 8M4 20.3h16',
+  mountains: 'M3 19 9.5 7l4 7 2-3L21 19zM7.8 10.2l1.7 1.6 1.5-1.8',
+  candle: 'M9.5 11h5v9h-5zM12 11V9M12 3.5c1.6 1.8 1.9 3 1.9 3.7a1.9 1.9 0 0 1-3.8 0c0-.7.3-1.9 1.9-3.7zM7 20h10',
+  city: 'M4 20V9h6v11M10 20V4h6v16M16 20v-9h4v9M3 20h18M7 12.5h.01M7 16h.01M13 8h.01M13 12h.01M13 16h.01',
+  sunset: 'M7 16a5 5 0 0 1 10 0M3.5 16h17M7 19.5h10M12 4.5v3M4.5 9l2 1.5M19.5 9l-2 1.5',
+  lantern: 'M9 7h6l2 4-2 6H9l-2-6zM12 3.5V7M10 17v3.5M14 17v3.5',
+  tree: 'M12 3.5 6.5 11H9l-4 5.5h14L15 11h2.5zM12 16.5v4',
+  stars: 'M10 4.5l1.6 4.4L16 10.5l-4.4 1.6L10 16.5l-1.6-4.4L4 10.5l4.4-1.6zM17.5 15l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z',
+  music: 'M9 17.5V6l10-2v11.5M6.5 15a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM16.5 13a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z',
+  games: 'M8 8h8a4.5 4.5 0 0 1 4.3 5.8l-.7 2.4a2 2 0 0 1-3.4.8L14.7 15H9.3l-1.5 2a2 2 0 0 1-3.4-.8l-.7-2.4A4.5 4.5 0 0 1 8 8zM8 10.5v3M6.5 12h3M15.5 12h.01M17.5 11h.01',
+  idea: 'M9.5 17h5M10.5 20h3M12 3.5a6 6 0 0 0-3.5 10.9c.6.5 1 1.3 1 2.1h5c0-.8.4-1.6 1-2.1A6 6 0 0 0 12 3.5z',
+  heart: 'M12 19.5C6.5 15.5 4 12.7 4 9.5a4 4 0 0 1 8-1.2 4 4 0 0 1 8 1.2c0 3.2-2.5 6-8 10z',
+  match: 'M9.5 6a5.8 5.8 0 1 0 0 12 5.8 5.8 0 0 0 0-12zM14.5 6a5.8 5.8 0 1 1 0 12 5.8 5.8 0 0 1 0-12z',
 };
 export const ICON_NAMES = Object.keys(PATHS);
 /** A line icon, hidden from screen readers: the words beside it say what it is. */
@@ -25,3 +46,10 @@ export function icon(name) {
 }
 /** A button's icon and words, put in place of what it had. */
 export function label(button, name, words) { if (button.dataset.label !== `${name}|${words}`) { button.dataset.label = `${name}|${words}`; button.replaceChildren(icon(name), words); button.classList.add('with-icon'); } return button; }
+/** Words on a button that may begin with an icon's name: '[mic] Talk'. Without one, or with one that is not there, they are plain words. */
+export function iconWords(button, text) {
+  const [, name, rest] = /^\[(\w+)\] ?([^]*)$/.exec(text) ?? [];
+  if (PATHS[name]) return label(button, name, rest);
+  if (button.dataset?.label) { delete button.dataset.label; button.classList.remove('with-icon'); }
+  button.textContent = text; return button;
+}

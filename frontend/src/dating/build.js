@@ -1,4 +1,5 @@
 // Building the avatar on one's card by hand, without a photo (the last part of the profile, docs/DATING_PROFILES.md). Every change is a new look for look.js.
+import { iconWords } from '../ui/icons.js';
 import { WARDROBE, DEFAULT_LOOK, LOOKS } from '../avatar/wardrobe.js';
 import { CLOTH, HAIR, SKIN } from '../living/choices.js';
 import { LOOK_KINDS, hairFor, withKind } from './look.js';
@@ -59,7 +60,7 @@ export function buildControls({ look, set }) {
       r.addEventListener('change', () => { if (r.checked) go('body', id); });
       kinds.append(el('label', { className: 'dating-chip' }, r, el('span', { textContent: label })));
     }
-    const any = el('button', { type: 'button', textContent: '🎲 Surprise me' }); any.dataset.act = 'any';
+    const any = iconWords(el('button', { type: 'button' }), '[shuffle] Suggest a look'); any.dataset.act = 'any';
     any.addEventListener('click', () => { set(anyLook(look())); draw(); });
     const outfit = outfitOf(l), clothes = l.kind !== 'styled';
     box.replaceChildren(...[kinds, el('div', { className: 'row' }, any),

@@ -1,6 +1,7 @@
 // Live rooms: the panel (docs/ROOMS.md). Start a room or join one with its code; then everyone else's avatar stands with yours, and each
 // sees the others move, talk (the Speak button, or the microphone) and type. Up to six people in one room. The panel and its button are
 // made here, so the page itself (index.html) is not changed.
+import { iconWords } from '../ui/icons.js';
 import './rooms.css';
 import { createMeet } from './meet.js';
 import { createRemoteStage } from './remote.js';
@@ -39,7 +40,7 @@ function el(tag, props = {}, ...kids) {
  */
 export function initRooms({ stage, speech, getAvatar, describe, reducedMotion = () => false, pets = () => null, storage = window.localStorage }) {
   // ---- the button and the panel ----
-  const toggle = el('button', { type: 'button', id: 'rooms-toggle', textContent: '🌐 Live room' });
+  const toggle = el('button', { type: 'button', id: 'rooms-toggle', textContent: 'Live room' });
   toggle.setAttribute('aria-controls', 'rooms-panel'); toggle.setAttribute('aria-expanded', 'false');
   document.querySelector('#panel .hint')?.before(toggle) ?? document.getElementById('panel')?.append(toggle);
 
@@ -54,7 +55,7 @@ export function initRooms({ stage, speech, getAvatar, describe, reducedMotion = 
   const nameIn = el('input', { id: 'rooms-name', type: 'text', maxLength: 24, value: storage.getItem(KEEP.name) ?? '', placeholder: 'Guest', autocomplete: 'off', spellcheck: false });
   const spatial = el('input', { type: 'checkbox', checked: storage.getItem(KEEP.spatial) !== 'false' });
   const people = el('ul', { id: 'rooms-people', hidden: true });
-  const micBtn = el('button', { type: 'button', textContent: '🎤 Talk with my microphone' });
+  const micBtn = el('button', { type: 'button', textContent: 'Talk with my microphone' });
   micBtn.setAttribute('aria-pressed', 'false');
   const micNote = el('p', { id: 'rooms-mic-note', className: 'hint', hidden: true });
   const micPick = el('select', { id: 'rooms-mic-pick' }), micRow = el('label', { className: 'rooms-field', hidden: true }, el('span', { textContent: 'Microphone' }), micPick);
@@ -121,7 +122,7 @@ export function initRooms({ stage, speech, getAvatar, describe, reducedMotion = 
   function showMic() {
     const on = voice.micOn;
     micBtn.setAttribute('aria-pressed', String(on));
-    micBtn.textContent = on ? '🎤 Microphone on' : '🎤 Talk with my microphone';
+    iconWords(micBtn, on ? '[mic] Microphone on' : '[mic] Talk with my microphone');
     const text = nearIds.length ? 'Another window on this computer is in this room too. Its voice is not played here, so you do not hear yourself. Use the microphone in one window only.'
       : on ? 'If you hear an echo, or the other person is in the same room as you, use headphones.' : '';
     micNote.hidden = !text; micNote.textContent = text;
