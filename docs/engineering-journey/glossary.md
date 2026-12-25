@@ -6,7 +6,9 @@ Words are added with the chapter that first needs them. The number is that chapt
 | --- | --- | ---: |
 | **API schema number** | A number the page compares with the backend's, so an old backend is noticed instead of causing odd errors. | 2 |
 | **Backend** | The Python program that answers the page's requests and keeps data. Started as one address, `/api/health`. | 1 |
+| **CC0, MIT** | Licences. CC0 gives up all rights; MIT allows nearly everything as long as the licence text stays with the work. | 4 |
 | **Codec, WebCodecs** | A way to pack pictures or sound; WebCodecs is the browser's direct access to it. | 3 |
+| **Draw call** | One order to the graphics card to draw something. Many small orders cost more than one big one. | 4 |
 | **Easing** | Bending a steady 0-to-1 ramp so a movement starts and ends slowly. | 1 |
 | **Envelope** | How strong a sound is over time, as a list of numbers. | 3 |
 | **EXIF** | Hidden data inside a photo: camera, time, often the place. Removed on upload. | 2 |
@@ -22,6 +24,7 @@ Words are added with the chapter that first needs them. The number is that chapt
 | **Mesh** | A shape made of triangles, together with its material. | 1 |
 | **Milestone** | A step that is finished, committed and judged before the next begins. | 1 |
 | **Morph target** | A second position for every point of a shape; the graphics card blends towards it. | 2 |
+| **Neutral (retargeting)** | How a foreign bone is turned when the model stands in our zero pose. | 4 |
 | **Orbit controls** | The Three.js helper that turns the camera around a point when you drag. | 1 |
 | **Promise** | JavaScript's "I will tell you when it is done". `play('wave')` gives one. | 1 |
 | **Proxy (Vite)** | The page's server passes `/api` on to the backend, so the browser sees one address. | 1 |
@@ -35,9 +38,12 @@ Words are added with the chapter that first needs them. The number is that chapt
 | **Sample rate** | How many numbers describe one second of sound, for example 22,050. | 3 |
 | **SAPI** | The speech voices built into Windows. | 3 |
 | **Scene** | The tree of everything Three.js draws: body, lights, ground. | 1 |
+| **Shader** | A small program on the graphics card that decides the colour of each point. | 4 |
 | **Shadow map** | A picture of the scene taken from the light, used to tell what lies in shadow. | 1 |
+| **Skinning** | Points of the skin follow several bones, each with a share, so elbows bend softly. | 4 |
 | **Spec** | The short list of measurements that describes an avatar: colours, proportions, hair. | 2 |
 | **Texture** | A picture laid over a shape. | 2 |
+| **Triangle count** | Shapes are made of triangles; fewer are quicker to draw. | 4 |
 | **TTS** | "Text to speech": a voice made by the computer. | 3 |
 | **Viseme** | The mouth shape that belongs to a speech sound. P, b and m share one: lips closed. | 3 |
 | **WebGL** | The browser's way to the graphics card. Three.js speaks it for us. | 1 |

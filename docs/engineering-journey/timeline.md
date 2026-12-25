@@ -27,17 +27,17 @@ Source: the Git history of `main` up to `9cc4344`, 610 commits, 221 of them merg
 | `f853afa` | 16 Dec, 11:58 | Photo upload with face checks; the first database. [Chapter 2](features/02-photo-to-avatar.md) |
 | `2bff8f3` | 16 Dec, 12:45 | The second body: a styled character built from what the photo measures. [Chapter 2](features/02-photo-to-avatar.md) |
 | `827131a` | 16 Dec, 13:38 | It speaks, with lip sync. [Chapter 3](features/03-voice-and-lip-sync.md) |
-| `02d086d` | 16 Dec, 15:58 | Rented and local GPUs are ruled out; the search for a ready-made body begins |
-| `a1429d0` | 16 Dec, 16:30 | The third body: a realistic man |
+| `02d086d` | 16 Dec, 15:58 | Rented and local GPUs are ruled out; the search for a ready-made body begins. [Chapter 4](features/04-bodies-hair-clothes.md) |
+| `a1429d0` | 16 Dec, 16:30 | The third body: a realistic man. [Chapter 4](features/04-bodies-hair-clothes.md) |
 | `ea634d2` | 17 Dec | MediaPipe arrives, as an optional part of the backend. [Chapter 2](features/02-photo-to-avatar.md) |
 | `b43e707` | 19 Dec | Recording to video, made in the browser. [Chapter 3](features/03-voice-and-lip-sync.md) |
 | `0a51f5e` | 21 Dec | The head is shaped by a 3D face model fitted to the photo. [Chapter 2](features/02-photo-to-avatar.md) |
-| `f895024` | 23 Dec | A woman's body |
+| `f895024` | 23 Dec | A woman's body. [Chapter 4](features/04-bodies-hair-clothes.md) |
 | `bd23794` | 23 Dec | Mirror mode: MediaPipe now runs in the browser, on the webcam |
 | `0b88524` | 23 Dec | AI chat with Ollama |
 | `148290b` | 23 Dec | Live rooms: two avatars meet over the network |
 | `68837da` | 24 Dec | Dating profiles: from a tool for one person to a place for several |
-| `6fe81a9` | 24 Dec | One avatar, two ways of drawing it: Realistic and Stylized |
+| `6fe81a9` | 24 Dec | One avatar, two ways of drawing it: Realistic and Stylized. [Chapter 4](features/04-bodies-hair-clothes.md) |
 | `17c9986` | 24 Dec | The World: a square to walk in and meet others |
 | `3edddc8` | 24 Dec | Dating becomes Friends |
 | `9a081c5` | 24 Dec | Invited friends can join from their own computers |

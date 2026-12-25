@@ -54,3 +54,15 @@ One entry per decision that later work depended on. "Reason" says whether it was
 - **Reason:** recorded: the browser's live recorder froze for 2 to 5 seconds.
 - **What followed:** each picture is drawn, then encoded with WebCodecs, however long that takes. The video is smooth on a slow laptop.
 - **Price:** much more code of our own, and browser differences to handle, such as a missing AAC encoder (`7f48a38`).
+
+### D-010: Adapt a ready-made body instead of generating one
+- **When:** 16 December, `02d086d`, then `a1429d0`.
+- **Reason:** recorded: no graphics card, no rented hardware. Rocketbox has the MIT licence and a tenth of the triangles of the other candidate.
+- **What followed:** several people fit on the stage of an ordinary laptop, which made the World possible.
+- **Price:** the likeness must come from measuring, shaping and painting (chapter 2), and hair and clothes are made by us.
+
+### D-011: One model with a switch for the drawing style
+- **When:** 24 December, `6fe81a9`.
+- **Reason:** recorded: one shared number in the shader and no second model.
+- **What followed:** every new piece of clothing has both looks at once.
+- **Price:** each lit material has to carry the extra lines.

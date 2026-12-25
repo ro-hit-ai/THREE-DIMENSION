@@ -103,3 +103,23 @@ Each entry goes from symptom to cause to fix. If a step has no record, the entry
 - **Cause:** it records live, and drawing and encoding at once were too much for the laptop. (The cause is recorded only in outline.)
 - **Fix:** do not record live. Draw a picture, encode it, draw the next (D-009).
 - **Lesson:** when the result does not have to be ready in real time, do not make it in real time.
+
+<a id="b-010"></a>
+### B-010: The new hairline is still straight
+
+- **Status:** fixed in `513d191`, 26 December.
+- **Symptom:** the hairline looked like the edge of a cap, although its corners had been raised at the temples.
+- **Cause:** the skull curves away at the sides. Seen from the front, a line that rises along the skull and a skull that falls away cancelled each other
+  out almost exactly.
+- **Fix:** the line got a shape of its own: lower in the middle, set back above the temples, and slightly different left and right.
+- **Lesson:** judge a shape where people see it, not in the numbers that make it.
+
+<a id="b-011"></a>
+### B-011: Several people on the stage are too much
+
+- **Status:** fixed in `2b72221`, 24 December.
+- **Symptom:** with several bodies the picture rate fell; six in the stylized look came to 26 pictures a second.
+- **Cause:** every body was drawn in full, also parts nobody could see and people far away. In all, 2.68 million triangles.
+- **Fix:** leave out what cannot be seen and draw far people more simply: 1.48 million triangles, 25.6 ms instead of 29.1 ms for one picture in that
+  measurement. Later measurements for the World are in `docs/WORLD.md`.
+- **Lesson:** halving the triangles did not halve the time. Triangles were only a part of the cost, and measuring both shows it.
