@@ -132,3 +132,9 @@ One entry per decision that later work depended on. "Reason" says whether it was
 - **Reason:** recorded with measurements: wrong or slow quiz questions.
 - **What followed:** each AI sentence has a written replacement, and the friends' page works without any AI.
 - **Price:** all replacements have to be written by hand.
+
+### D-023: One page leads a game, and pages trust its score
+- **When:** 25 December, `c71b804` (`frontend/src/games/lead.js`).
+- **Reason:** recorded: games need no server of their own.
+- **What followed:** new games are quick to add.
+- **Price:** cheating is possible, and the game ends when the leader goes. Both are written in `docs/GAMES.md`.

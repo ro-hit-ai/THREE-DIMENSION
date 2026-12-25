@@ -26,11 +26,13 @@ Words are added with the chapter that first needs them. The number is that chapt
 | **Hysteresis** | Different limits for switching on and off, so that nothing flickers at the border. | 7 |
 | **Idle layer** | The movement that is always there: breathing and a slight sway. | 1 |
 | **Interface** | The small set of names one part promises to the others. Behind it anything may change. | 1 |
+| **Inverse kinematics** | Working out the joint angles that bring a hand to a given place. | 10 |
 | **Jitter** | Small trembling in measured values. (In networks: arrival times that vary.) | 5 |
 | **Jitter buffer** | A short waiting room for sound, so that late pieces do not make gaps. | 6 |
 | **Joint** | A named turning point such as `elbow_l`. Turning it moves everything below it. | 1 |
 | **Landmarks** | Named points on a face, such as the eye corners or the tip of the chin. | 2 |
 | **Language model** | A program that continues text, one piece at a time, from what it learned in training. | 9 |
+| **Leader (games)** | The one page that keeps the time and score of a game. | 10 |
 | **`lerp`** | "Linear interpolation": the value a given share of the way from one number to another. | 1 |
 | **Lobby** | The square's rules on the server: who is there, near whom, asked by whom. | 7 |
 | **Material** | How a surface answers to light: its colour, how rough, how metallic. | 1 |
@@ -66,6 +68,7 @@ Words are added with the chapter that first needs them. The number is that chapt
 | **Signalling** | Passing on the first messages until two browsers can talk directly. | 6 |
 | **Skinning** | Points of the skin follow several bones, each with a share, so elbows bend softly. | 4 |
 | **Spec** | The short list of measurements that describes an avatar: colours, proportions, hair. | 2 |
+| **State** | Everything one must know to go on from here. | 10 |
 | **Streaming** | Passing an answer on piece by piece instead of at the end. | 9 |
 | **STUN, TURN** | Helpers across the internet: one tells you your public address, the other passes everything on. | 6 |
 | **Texture** | A picture laid over a shape. | 2 |
