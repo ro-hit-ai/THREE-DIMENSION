@@ -35,7 +35,7 @@
 import { buildRig, JOINT_NAMES } from './rig.js';
 import { walkPose } from './walk.js';
 import { sitPose } from './sit.js';
-import { REST_FINGERS, createStance, standPose } from './stand.js';
+import { REST_FINGERS, armRoom, createStance, standPose } from './stand.js';
 import { mirrorJoints } from './mirror.js';
 import { GESTURES, GESTURE_NAMES, idle } from './gestures.js';
 import { ACT_GESTURES, FEELINGS } from './acting.js';
@@ -82,7 +82,7 @@ export function createAvatar(rig = buildRig()) {
   const sit = { on: false, height: 0.47, k: 0, wheel: null }; // setSit()
   let still = false; // for a picture: the eyes stay open
   let feeling = null; // { face, t, seconds }: see feel()
-  const blinker = createBlinker(), gaze = createGaze(), moods = createMoodMixer(), stance = createStance();
+  const blinker = createBlinker(), gaze = createGaze(), moods = createMoodMixer(), stance = createStance(); let room = 0; // what the clothes need between arm and hip
 
   function play(name, opts = {}) {
     const gesture = ALL_GESTURES[name];
@@ -123,13 +123,13 @@ export function createAvatar(rig = buildRig()) {
 
     const base = idle(time, ctx);
     // standing (stand.js), as far as one does: not while walking, sitting, or in a gesture that has its own legs
-    const legs = layers.reduce((most, l) => Math.max(most, l.legs ? easeInOutCubic(clamp(l.k, 0, 1)) : 0), 0), stands = (1 - walk.k) * (1 - easeInOutCubic(sit.k)) * (1 - legs), stand = standPose(stance.update(dt, ctx.reduced));
+    const legs = layers.reduce((most, l) => Math.max(most, l.legs ? easeInOutCubic(clamp(l.k, 0, 1)) : 0), 0), stands = (1 - walk.k) * (1 - easeInOutCubic(sit.k)) * (1 - legs), stand = standPose(stance.update(dt, ctx.reduced), room);
     for (const n in stand.rot) if (n !== 'spine' && n !== 'neck') { const b = (base.rot[n] ??= [0, 0, 0]); for (let i = 0; i < 3; i++) b[i] += stands * stand.rot[n][i]; }
     rig.shift?.(stands * stand.shift);
     const rot = {};
     for (const n of JOINT_NAMES) rot[n] = base.rot[n] ? [...base.rot[n]] : [0, 0, 0];
     let rootY = stands * stand.rootY * root.scale.y;
-    const fingers = { l: [...REST_FINGERS], r: [...REST_FINGERS] };
+    const fingers = { l: [...REST_FINGERS.l], r: [...REST_FINGERS.r] };
 
     // the mood: a posture added to the idle one, and its face (below)
     const mood = moods.update(dt, time, ctx);
@@ -185,7 +185,7 @@ export function createAvatar(rig = buildRig()) {
         cur[1] = lerp(cur[1], target[1], w);
         cur[2] = lerp(cur[2], target[2], w);
       }
-      for (const s of ['l', 'r']) for (let i = 0; i < 5; i++) fingers[s][i] = lerp(fingers[s][i], pose.fingers?.[s]?.[i] ?? 0, w);
+      for (const s of ['l', 'r']) if (pose.fingers?.[s] || pose.rot[`shoulder_${s}`] || pose.rot[`elbow_${s}`] || pose.rot[`wrist_${s}`]) for (let i = 0; i < 6; i++) fingers[s][i] = lerp(fingers[s][i], pose.fingers?.[s]?.[i] ?? 0, w); // a nod leaves the hands at rest
       if (pose.rootY !== undefined) rootY = lerp(rootY, pose.rootY, w);
       const gf = gestureFace(layer.gesture, layer.t); // a gesture with a face of its own (a laugh, a wave) takes over from the mood while it plays
       if (gf) {
@@ -261,7 +261,7 @@ export function createAvatar(rig = buildRig()) {
     setPhotoCast(gains) { rig.setPhotoCast?.(gains); },
     setPhotoFace(opts) { rig.setPhotoFace?.(opts); },
     /** Dress-up (wardrobe.js, realistic body only): clothes, hats, jewellery. */
-    wear(look) { rig.wear?.(look); },
+    wear(look) { rig.wear?.(look); room = armRoom(look); },
     canWear: !!rig.wear,
     setLookAt(angles) { lookAt.want = angles ? [angles.yaw ?? 0, angles.pitch ?? 0] : [0, 0]; lookAt.eyes = angles?.eyes ?? [0, 0]; },
     get viewScale() { return root.scale.y * (rig.faceHeight ?? 1); },

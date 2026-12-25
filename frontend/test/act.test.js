@@ -1,4 +1,5 @@
 // The avatar acts out its words: which gesture (speech/act.js), what it looks like (avatar/acting.js) and the fingers (avatar/fingers.js).
+import { armRoom, standPose } from '../src/avatar/stand.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { test } from 'node:test';
@@ -106,6 +107,26 @@ test('fingers: counting shows as many as the number on both bodies, and the hand
     }
     assert.ok(r.root.getObjectByName('Bip01_R_Finger1').quaternion.angleTo(before) < 0.01);
   }
+});
+
+test('hands at rest: closed, the thumb near the index, not alike; a nod leaves them so and a wave opens one', async () => {
+  for (const make of [man, async () => buildFemaleRig({ model: await model('female01', 'female01.glb') })]) {
+    const r = await make(), world = (n) => { r.root.updateMatrixWorld(true); return r.root.getObjectByName(n).getWorldPosition(new THREE.Vector3()); };
+    const at = (s, f, k = '') => world(`Bip01_${s}_Finger${f}${k}`), gap = (s, a, b) => Math.abs(at(s, a, 2).sub(at(s, b, 2)).dot(at(s, 1).sub(at(s, 4)).normalize())); // how far apart two fingers end, across the palm
+    const open = { L: gap('L', 1, 4), R: gap('R', 1, 4) }, tips = () => at('R', 0, 2).distanceTo(at('R', 1, 1)), thumb = tips();
+    const a = createAvatar(r); a.setReducedMotion(true); const run = (n) => { for (let i = 0; i < n; i++) a.update(0.025); };
+    run(4); const rest = { L: gap('L', 1, 4), R: gap('R', 1, 4) };
+    for (const s of ['L', 'R']) assert.ok(rest[s] < 0.9 * open[s], `${r.kind} ${s}`);
+    assert.ok(tips() < 0.85 * thumb, `${r.kind} thumb ${tips()} ${thumb}`);
+    assert.ok(Math.abs(rest.L - rest.R) > 1e-4, 'not two alike');
+    a.play('nod'); run(25); assert.ok(Math.abs(gap('R', 1, 4) - rest.R) < 1e-4, 'a nod');
+    run(120); a.play('wave'); run(45); assert.ok(gap('R', 1, 4) > 0.95 * open.R, 'a wave'); assert.ok(Math.abs(gap('L', 1, 4) - rest.L) < 1e-4, 'the other hand');
+  }
+});
+
+test('over a skirt the arms hang further out', () => {
+  const out = (look) => standPose(1, armRoom(look)).rot.shoulder_l[2];
+  assert.ok(out({ bottom: 'longskirt' }) > out({ bottom: 'skirt' }) && out({ bottom: 'skirt' }) > out({ layer: 'kurta' }) && out({ layer: 'kurta' }) > out({ bottom: 'trousers' })); assert.equal(armRoom(null), 0);
 });
 
 test('a feeling comes, goes by itself, and gives way to a mood', async () => {

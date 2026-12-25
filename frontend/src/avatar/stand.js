@@ -4,13 +4,16 @@
 const THIGH = 0.43, SHIN = 0.43, LEG = THIGH + SHIN, HIP = 0.09; // metres; HIP: from the middle to the top of a leg
 const ROLL = 0.068, OVER = 0.03; // how far the hips tip (radians) and go over (metres) to the leg that carries
 const FEET = { l: { forward: -0.02, out: 0.05 }, r: { forward: 0.07, out: 0.13 } }; // the right foot a little in front and turned out; radians of the whole leg
-/** The fingers of a hand that does nothing: thumb to little finger, as in fingers.js. */
-export const REST_FINGERS = [0.12, 0.16, 0.22, 0.27, 0.32];
+/** Hands that do nothing: thumb to little finger and how closed the hand is, as in fingers.js. Not two alike. */
+export const REST_FINGERS = { l: [0.04, 0, 0.06, 0.1, 0.14, 1], r: [0.1, 0.07, 0.12, 0.15, 0.17, 0.95] };
+
+/** How far out the arms hang over these clothes (wardrobe.js), or the hands are in the cloth. */
+export const armRoom = (look) => (look?.bottom === 'longskirt' ? 0.12 : look?.bottom === 'skirt' ? 0.105 : ['kurta', 'sherwani'].includes(look?.layer) ? 0.09 : 0);
 
 const ease = (x) => x * x * x * (x * (6 * x - 15) + 10);
 
-/** side: 1 the left leg carries, -1 the right, between them on the way. Returns { rot, rootY, shift }: shift = metres the body goes sideways over its feet. */
-export function standPose(side) {
+/** side: 1 the left leg carries, -1 the right, between them on the way. wide: radians the arms hang further out, over a skirt (armRoom). Returns { rot, rootY, shift }: shift = metres the body goes sideways over its feet. */
+export function standPose(side, wide = 0) {
   const roll = ROLL * side, shift = OVER * side, lean = -shift / LEG, rot = {};
   // the leg that carries is all but straight and decides the height; while the weight goes over, both knees are a little soft
   const reach = LEG * Math.cos(0.03 + 0.05 * (1 - Math.abs(side))), rootY = reach - LEG - HIP * Math.sin(Math.abs(roll));
@@ -27,8 +30,8 @@ export function standPose(side) {
   // the arm over the free leg hangs a little further forward
   for (const [s, k] of [['l', 1], ['r', -1]]) {
     const free = 0.5 - 0.5 * k * side;
-    rot[`shoulder_${s}`] = [-0.03 - 0.06 * free, -k * 0.16, -k * 0.025];
-    rot[`elbow_${s}`] = [-0.16 - 0.12 * free, 0, -k * 0.03];
+    rot[`shoulder_${s}`] = [-0.03 - 0.06 * free, -k * 0.16, k * (wide - 0.025)];
+    rot[`elbow_${s}`] = [-0.1 - 0.1 * free, 0, -k * 0.03];
     rot[`wrist_${s}`] = [-0.03, -k * 0.18, 0];
   }
   return { rot, rootY, shift };

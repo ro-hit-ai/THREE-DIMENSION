@@ -30,6 +30,10 @@ Someone who stands has the weight on one leg: hips tipped, the other knee soft, 
 `createStance` does that every 9 to 21 seconds, and not at all with reduced motion. It gives way to walking, sitting and gestures that use the legs.
 The lean of spine and neck is added after the gestures, or a raised hand would tilt with it. A rig that can go sideways has `shift(x)` (metres).
 
+The bodies are modelled with spread fingers. The sixth number of a hand (`fingers.js`) closes it: the fingers side by side, the thumb beside the
+index. Resting hands are closed; a gesture that moves an arm without naming its fingers opens that hand, any other leaves it at rest.
+Over a skirt, a kurta or a sherwani the arms hang further out (`armRoom`): a new wide garment needs a line there.
+
 ## Hairline
 
 The front edge of a built-in style is soft (`fuzzSoft` in `hairFuzz.js`): a wider, slightly uneven line, lighter roots, finer strands and short
