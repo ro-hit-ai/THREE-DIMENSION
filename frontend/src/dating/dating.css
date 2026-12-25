@@ -155,3 +155,4 @@ body:has(#dating-panel.on-date) #living-hint { display: none; }
 /* one line on top of a chat */
 .dating-top { display: flex; align-items: center; gap: 10px; } .dating-top > .dating-who { flex: 1; min-width: 0; } #dating-panel .dating-back { width: 40px; height: 40px; font-size: 22px; }
 .dating-chat:empty { margin-top: -14px; }
+#dating-panel .dating-on p { color: rgb(255 255 255 / 0.88); }
