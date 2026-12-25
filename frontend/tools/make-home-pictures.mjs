@@ -9,7 +9,7 @@ const shot=async(name,place,pose,cam)=>{ await p.evaluate(([place,pose,cam])=>{P
 const RED={topColor:'#5a1f2b'},DAY={topColor:'#e8e4da',bottomColor:'#2b2f36',shoeColor:'#4a3222',layer:'blazer',layerColor:'#7a6650',layerColor2:'#5e4d3b'},LEATHER={topColor:'#d9d6cf',layer:'jacket',layerColor:'#241f1d',layerColor2:'#8d8a84'}; // a phone shows only the middle 60 % of each picture
 await add('x2','female',{},RED); await add('x3','male',{skin_tone:'#85532f'},DAY); await add('x4','female',{skin_tone:'#a66e45',hair_color:'#17110e'},LEATHER); await p.waitForTimeout(4500);
 await shot('avatar','studio',[[0,0.15,0],[-0.46,0,0.2],[0.46,0,-0.2],null],{t:[0,1.36,0],p:[0,1.44,1.9]});
-await shot('world','plaza',[[-0.95,1.9,0.8],[-0.4,2.3,-0.2],[0.42,1.9,0.1],[0.9,2.2,-0.9]],{t:[0,1.15,1],p:[0,1.7,6.6]});
+await shot('world','plaza',[[-0.85,1.9,0.7],[-0.42,2.1,0],[0.42,1.9,0],[0.85,2.1,-0.7]],{t:[0,1.25,1],p:[0,1.55,4.6]});
 await shot('friends','rooftop',[null,[-0.36,0,0.8],[0.36,0,-0.8],null],{t:[0,1.4,0],p:[0.4,1.46,1.7]});
 await p.evaluate(()=>A().setMouth({open:0.4})); await shot('talk','candle',[[0,0,0.12],null,null,null],{t:[0,1.5,0],p:[0.1,1.56,1.35]});
 await b.close();
