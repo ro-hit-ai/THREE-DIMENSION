@@ -178,3 +178,21 @@ Each entry goes from symptom to cause to fix. If a step has no record, the entry
   first, for good. And Report did not open, because it looked for that class to see whether it was open already.
 - **Fix:** the form has a class of its own, `world-report-form`, and only that is removed.
 - **Lesson:** a class name for *looks* must not also be the name code searches for. And test the second time, not only the first.
+
+<a id="b-018"></a>
+### B-018: Two invited friends cannot find each other
+
+- **Status:** fixed in `530a8ec`, 25 December.
+- **Symptom:** both have a profile, both were invited by the same person, and neither appears in the other's list.
+- **Cause:** every profile says how far one would travel. Friends of one person can live in different cities, and the distance rule did exactly what it was told.
+- **Fix:** if one of the two came with an invitation, distance no longer hides anybody. It only puts them after the others, the nearest first.
+- **Lesson:** a rule that is right for a million strangers can be wrong for a handful of friends.
+
+<a id="b-019"></a>
+### B-019: A woman's avatar comes back as the standard man
+
+- **Status:** fixed in `33215f4`, 25 December, after a test with two phones.
+- **Symptom:** somebody chose a woman's body, came back later, and stood there as the man. Her friends in the World saw him too.
+- **Cause:** the choice of the body was not kept in the browser; each visit began with the standard one.
+- **Fix:** the chosen body is kept and is there from the first moment. Older profiles take it once from their card.
+- **Lesson:** "it works" includes tomorrow. Close the page and open it again, every time.

@@ -11,6 +11,7 @@ Words are added with the chapter that first needs them. The number is that chapt
 | **Calibration** | Finding out what a tool shows for a known or resting state, and correcting for it. | 5 |
 | **CC0, MIT** | Licences. CC0 gives up all rights; MIT allows nearly everything as long as the licence text stays with the work. | 4 |
 | **Codec, WebCodecs** | A way to pack pictures or sound; WebCodecs is the browser's direct access to it. | 3 |
+| **Cookie** | A small text the browser keeps for a site and sends along with each request. | 8 |
 | **Data channel** | A WebRTC line for messages instead of sound or video. | 6 |
 | **Draw call** | One order to the graphics card to draw something. Many small orders cost more than one big one. | 4 |
 | **Easing** | Bending a steady 0-to-1 ramp so a movement starts and ends slowly. | 1 |
@@ -19,7 +20,9 @@ Words are added with the chapter that first needs them. The number is that chapt
 | **Frame, `dt`** | One drawn picture, and the seconds since the one before. At 60 pictures a second `dt` is about 0.017. | 1 |
 | **Frontend** | What runs in the browser: the page, the 3D stage and the avatar. | 1 |
 | **Full mesh** | Everyone is connected to everyone else directly. | 6 |
+| **Geometric mean** | The root of the product of two numbers. It is low as soon as one of them is low. | 8 |
 | **Glare** | Both sides make an offer at the same moment. | 6 |
+| **Hash (sha256)** | A fingerprint of a text. Easy to make, practically impossible to turn back. | 8 |
 | **Hysteresis** | Different limits for switching on and off, so that nothing flickers at the border. | 7 |
 | **Idle layer** | The movement that is always there: breathing and a slight sway. | 1 |
 | **Interface** | The small set of names one part promises to the others. Behind it anything may change. | 1 |
@@ -65,8 +68,10 @@ Words are added with the chapter that first needs them. The number is that chapt
 | **Transform (4 × 4)** | Sixteen numbers that say how something is turned, moved and scaled. | 5 |
 | **Triangle count** | Shapes are made of triangles; fewer are quicker to draw. | 4 |
 | **TTS** | "Text to speech": a voice made by the computer. | 3 |
+| **Tunnel (ngrok)** | A service that gives a program on your computer a public address. | 8 |
 | **Viseme** | The mouth shape that belongs to a speech sound. P, b and m share one: lips closed. | 3 |
 | **WebGL** | The browser's way to the graphics card. Three.js speaks it for us. | 1 |
 | **WebRTC** | The browser's way to talk directly to another browser. | 6 |
 | **WebSocket** | A line between page and server that stays open in both directions. | 6 |
+| **Wildcard** | One suggestion a day from further down the list, so not only look-alikes appear. | 8 |
 | **Worker** | A second thread in the browser. It cannot touch the page, only exchange messages with it. | 5 |

@@ -34,7 +34,7 @@ Codes such as `9886a2d` are commits. `git show 9886a2d` shows one; `git show 988
 | 5 | [Facial tracking (MediaPipe) and mirror mode](features/05-facial-tracking.md) | written |
 | 6 | [Live rooms and multiplayer](features/06-live-rooms.md) | written |
 | 7 | [The World](features/07-the-world.md) | written |
-| 8 | Friends and social systems | planned |
+| 8 | [Friends and social systems](features/08-friends-and-social.md) | written |
 | 9 | Local AI and Ollama | planned |
 | 10 | Games and interactions | planned |
 | 11 | ABIA: the design journey | planned |

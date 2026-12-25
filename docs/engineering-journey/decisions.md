@@ -102,3 +102,21 @@ One entry per decision that later work depended on. "Reason" says whether it was
 - **Reason:** recorded: each person is a whole body to draw.
 - **What followed:** drawing far people more simply (B-011) kept six at 60 pictures a second on the laptop.
 - **Price:** a seventh visitor has to wait.
+
+### D-018: Every step needs two yeses, and a lone yes stays secret
+- **When:** 24 December, `21d6d37` to `3829b6e`.
+- **Reason:** recorded for photos, meeting again and video: the other person is not told.
+- **What followed:** the same small mechanism serves connecting, photos, selfies and video.
+- **Price:** people may wait for each other without knowing. "Ask" lets them put the question into words.
+
+### D-019: Friends enter through a program of their own
+- **When:** 24 December, `22b7adc`, `9a081c5`.
+- **Reason:** recorded: the usual backend opens photos and heads without a password.
+- **What followed:** a short list of allowed addresses, and the owner's page on yet another port that only answers the computer itself.
+- **Price:** the friends' page has fewer features (no photos, no AI chat) and must be rebuilt after updates.
+
+### D-020: Dating becomes Friends, in words only
+- **When:** 24 December, `7d9aa84`.
+- **Reason:** recorded: "code, routes and tables keep their names".
+- **What followed:** no data had to be moved.
+- **Price:** newcomers to the code read `dating` and must know that it means Friends.

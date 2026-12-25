@@ -36,11 +36,11 @@ Source: the Git history of `main` up to `9cc4344`, 610 commits, 221 of them merg
 | `bd23794` | 23 Dec | Mirror mode: MediaPipe now runs in the browser, on the webcam. [Chapter 5](features/05-facial-tracking.md) |
 | `0b88524` | 23 Dec | AI chat with Ollama |
 | `148290b` | 23 Dec | Live rooms: two avatars meet over the network. [Chapter 6](features/06-live-rooms.md) |
-| `68837da` | 24 Dec | Dating profiles: from a tool for one person to a place for several |
+| `68837da` | 24 Dec | Dating profiles: from a tool for one person to a place for several. [Chapter 8](features/08-friends-and-social.md) |
 | `6fe81a9` | 24 Dec | One avatar, two ways of drawing it: Realistic and Stylized. [Chapter 4](features/04-bodies-hair-clothes.md) |
 | `17c9986` | 24 Dec | The World: a square to walk in and meet others. [Chapter 7](features/07-the-world.md) |
-| `3edddc8` | 24 Dec | Dating becomes Friends |
-| `9a081c5` | 24 Dec | Invited friends can join from their own computers |
+| `3edddc8` | 24 Dec | Dating becomes Friends. [Chapter 8](features/08-friends-and-social.md) |
+| `9a081c5` | 24 Dec | Invited friends can join from their own computers. [Chapter 8](features/08-friends-and-social.md) |
 | `cee9697` | 25 Dec | The first games in the World |
 | `65269b8` | 25 Dec | The World can talk to ABIA |
 | `e7c504b` | 25 Dec | The grown-up style on every screen |
