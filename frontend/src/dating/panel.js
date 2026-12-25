@@ -306,7 +306,7 @@ export function initDating({ currentAvatarId = () => null, rooms = null, pets = 
       const made = !me, profile = made ? r.body.profile : r.body;
       if (made) { me = { id: profile.id, key: r.body.key }; saveMe(storage, me); dropDraft(session); begun = null; tab = 'people'; stage?.confetti?.(); if (draft.look && avatarBody?.wear && !currentAvatarId() && !sameLook(draft.look, lookFromStage(onStage()))) avatarBody.wear(lookToAvatar(draft.look)); }
       draft = fromProfile(profile); saved = asSent();
-      if (made) await people.refresh(); else people.refresh();
+      if (made) await people.load(); else people.refresh(); // new: drawn when the questions are gone, for a portrait takes a moment
       say(!made ? 'Saved.' : people.waiting ? 'Your profile is made. Here is who fits you; change your profile in My profile.' : 'Your profile is made. People who fit you show up here.', 'good', !made);
       draw(); if (made) panel.scrollTop = 0; // the first person, from the beginning
       return null;
