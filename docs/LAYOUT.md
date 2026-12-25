@@ -10,6 +10,7 @@ it. (On a phone the round corners of the sheet lie on the edge of the picture, a
 | Phone, and a tablet held upright (to 560 px, or to 1100 px held upright) | tabs along the bottom | a sheet over the tabs |
 | Low screen, a phone on its side (to 520 px high) | bar of pictures only | beside the menu |
 
+- Letters and corners have a few sizes with names, in `:root` of `style.css`: `--t-small`, `--t-body`, `--t-strong`, `--t-title`, `--t-big` and `--r-small`, `--r-card`, `--r-sheet`, `--r-pill`. New styles use these, not numbers.
 - `frontend/src/ui/theme.css`: the finish of buttons and the home screen, loaded last. Colours: `--accent` only for the one thing to press next, `--chosen` for what is selected.
 - `frontend/src/style.css`: the colours and sizes (`:root`) and the layouts. The other style files say what is inside a panel.
 - `ui/panels.js`: one panel open at a time, whoever opens it. `ui/shell.js`: the menu, the drawer's title, help and close buttons, Escape, and
