@@ -5,7 +5,7 @@ export const STEPS = [
   ['nav-avatar', 'Make your avatar', 'Pick a person, then the face, hair and clothes. A photo of you works too.', 'Pick a person, then the face, hair and clothes.'],
   ['nav-talk', 'Let it talk', 'Type a sentence and your avatar says it. In AI chat it answers you.', 'Type a sentence and your avatar says it.'],
   ['nav-dating', 'Find friends', 'Answer a few questions and see who shares your interests.'],
-  ['nav-world', 'Walk in the world', 'Meet people on the square, or join a group hangout.'],
+  ['nav-world', 'Walk in the World', 'Meet people there, or join a group hangout.'],
 ];
 
 /** Where the card goes, beside its button: right of a menu at the side, over one at the bottom. All in pixels; point: where the arrow is on the card's edge. */
