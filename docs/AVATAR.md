@@ -23,6 +23,18 @@ with eased weights, only on the joints the gesture names. Starting a new gesture
 
 Conventions: avatar faces +Z, its left is +X, limbs hang along -Y. Details at the top of `gestures.js`.
 
+## Standing (`stand.js`)
+
+Someone who stands has the weight on one leg: hips tipped, the other knee soft, shoulders levelled, arms close, fingers a little curled
+(`REST_FINGERS`). `standPose(side)` works the legs out from the feet, so the soles stay flat and in their places while the weight goes over;
+`createStance` does that every 9 to 21 seconds, and not at all with reduced motion. It gives way to walking, sitting and gestures that use the legs.
+The lean of spine and neck is added after the gestures, or a raised hand would tilt with it. A rig that can go sideways has `shift(x)` (metres).
+
+## Hairline
+
+The front edge of a built-in style is soft (`fuzzSoft` in `hairFuzz.js`): a wider, slightly uneven line, lighter roots, finer strands and short
+single hairs before it (`addEdgeHairs` in `hairStyles.js`). Hair from a photo keeps the line measured there.
+
 ## Rigs
 
 `rig.js` is the mannequin (fallback). `styledRig.js` is the stylised character built from an AvatarSpec; both expose the same joints and rest pose.
