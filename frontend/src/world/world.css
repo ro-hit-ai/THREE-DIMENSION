@@ -28,7 +28,8 @@
 @media (max-width: 430px) { #world .world-signs { gap: 2px; padding: 5px; } #world .world-signs button { width: min(52px, calc((100vw - 42px) / 7)); min-width: 0; } }
 .world-hint, .world-note { position: absolute; left: 50%; transform: translateX(-50%); margin: 0; padding: 7px 14px; border-radius: 99px; background: rgba(20, 22, 29, 0.85); width: max-content; max-width: calc(100% - 24px); text-align: center; text-wrap: balance; }
 .world-guide { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 13px; color: var(--muted); }
-.world-guide li { display: flex; gap: 10px; } .world-guide li > span { font-size: 18px; line-height: 1.2; } .world-guide strong { color: var(--ink); }
+.world-guide li { display: flex; gap: 10px; } .world-guide .line-icon { width: 18px; height: 18px; color: var(--ink); } .world-how > summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--muted); } .world-how[open] > summary { margin-bottom: 10px; }
+#world .world-signs .line-icon { width: 24px; height: 29px; color: var(--ink); } .world-guide strong { color: var(--ink); }
 .world-name { display: grid; gap: 5px; font-size: 13px; }
 .world-hint { bottom: 98px; font-size: 13px; animation: world-away 1s 12s forwards; }
 .world-note { top: 16px; } .world-note:empty { display: none; }
@@ -40,7 +41,7 @@
 .world-row > button { flex: 1; } .world-row > button[type='submit'] { flex: none; }
 .world-places { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 #world .world-places button { display: grid; gap: 6px; justify-items: center; align-content: start; padding: 12px 6px; }
-.world-places span { font-size: 30px; line-height: 1.1; }
+.world-places .line-icon { width: 26px; height: 26px; }
 .world-trip { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); width: min(430px, calc(100% - 32px)); padding: 14px; display: grid; gap: 10px; text-align: center; }
 /* a phone held sideways: the panel stands beside the two, not over them; in the car on the left, for the thumb steers on the right */
 @media (max-height: 480px) and (orientation: landscape) {

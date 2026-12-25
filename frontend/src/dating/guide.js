@@ -1,9 +1,9 @@
 // The Friends profile on the whole screen (docs/DATING_PROFILES.md): the avatar stands beside one question at a time, talks to the person, and a small card
 // shows what others will see. Which screens there are: screens.js. What is saved, and when: panel.js.
 import './guide.css';
-import { ROUND, burst, partyAt, placeFor, replyTo } from './lively.js';
+import { ROUND, partyAt, placeFor, replyTo } from './lively.js';
 import { ageOn, countAnswered, setAnswer, toggle } from './profile.js';
-import { PARTS, birthFrom, daysIn, goOnAt, preview, progress, screenOf, screens, signOf, wrongOn } from './screens.js';
+import { PARTS, birthFrom, daysIn, goOnAt, preview, progress, screenOf, screens, wrongOn } from './screens.js';
 
 function el(tag, props = {}, ...kids) {
   const e = Object.assign(document.createElement(tag), props);
@@ -29,8 +29,8 @@ export function createGuide({ options, draft, isNew, problems, extra, become, sa
   said.setAttribute('role', 'status');
   const cardName = el('strong'), cardCity = el('span'), cardTags = el('div'), card = el('aside', { id: 'guide-card' }, el('small', { textContent: 'What others will see' }), cardName, cardCity, cardTags);
   const back = el('button', { type: 'button', textContent: 'Back' }), enough = el('button', { type: 'button', textContent: 'Enough, go on' }), store = el('button', { type: 'button', textContent: 'Save' }), next = el('button', { type: 'button', className: 'primary' });
-  const party = el('div', { id: 'guide-party', hidden: true }), flying = el('div', { id: 'guide-flying', ariaHidden: 'true' });
-  const root = el('section', { id: 'dating-guide', hidden: true }, bubble, card, el('main', {}, body), el('footer', {}, said, el('div', {}, back, enough, store, next)), el('header', {}, bar, shut), party, flying);
+  const party = el('div', { id: 'guide-party', hidden: true });
+  const root = el('section', { id: 'dating-guide', hidden: true }, bubble, card, el('main', {}, body), el('footer', {}, said, el('div', {}, back, enough, store, next)), el('header', {}, bar, shut), party);
   root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-labelledby', 'guide-title');
   document.body.append(root);
 
@@ -64,18 +64,13 @@ export function createGuide({ options, draft, isNew, problems, extra, become, sa
   const onward = (ms = TAP) => { clearTimeout(timer); const leave = Math.min(200, ms / 2); timer = setTimeout(() => { body.firstChild?.classList.add('gone'); timer = setTimeout(() => go(at + 1), scene.calm() ? 0 : leave); }, ms - leave); };
   function speak(text) { bubble.textContent = text; bubble.hidden = !text; bubble.style.animation = 'none'; void bubble.offsetWidth; bubble.style.animation = ''; }
   /** The little picture of the choice flies out of the button. */
-  function fly(button, sign) {
-    if (!sign || scene.calm()) return;
-    const r = button.getBoundingClientRect();
-    flying.replaceChildren(...burst(9).map((p) => { const e = el('span', { textContent: sign }); e.style.cssText = `left:${r.left + r.width / 2}px;top:${r.top + r.height / 2}px;--x:${p.x}px;--y:${p.y}px;--turn:${p.turn}deg;--size:${p.size};animation-delay:${p.late}ms`; return e; }));
-  }
   /** An answer to a question: the avatar replies, and after every fourth new one there is a small party. */
   function answered(q, id, first) {
     body.querySelector('.guide-dots i:not(.on)')?.classList.add('on');
     const n = countAnswered(draft()), p = first ? partyAt(n, options().limits.min_answers) : null, r = replyTo(q.id, id, turn++);
-    speak(r.say); scene.act(p ? 'dance' : r.act);
+    speak(r.say); scene.act(p ? 'nod' : r.act);
     if (!p) { onward(REPLY); return; }
-    party.replaceChildren(el('strong', { textContent: p.title }), el('span', { textContent: p.text })); party.hidden = false; root.classList.add('partying'); scene.confetti(); ahead = p.enough ? list.findIndex((s) => s.id === 'interests') : null;
+    party.replaceChildren(el('strong', { textContent: p.title }), el('span', { textContent: p.text })); party.hidden = false; root.classList.add('partying'); ahead = p.enough ? list.findIndex((s) => s.id === 'interests') : null;
     clearTimeout(timer); timer = setTimeout(() => { // the new place takes a moment to be drawn: behind the party, not while the next question comes in
       if (list[ahead ?? at + 1]?.question) scene.place(placeAt(ahead ?? at + 1));
       timer = setTimeout(() => go(ahead ?? at + 1), 120);
@@ -104,17 +99,16 @@ export function createGuide({ options, draft, isNew, problems, extra, become, sa
   function choices(items, { has, pick, many = false, small = false, name, then = null }) {
     const box = el('div', { className: small ? 'guide-pills' : 'guide-tiles', role: 'group' });
     box.setAttribute('aria-label', name);
-    for (const { id, label, sign } of items) {
-      const b = el('button', { type: 'button' }, sign ? el('span', { textContent: sign, ariaHidden: 'true' }) : null, el('span', { textContent: label }));
+    for (const { id, label } of items) {
+      const b = el('button', { type: 'button' }, el('span', { textContent: label }));
       b.addEventListener('click', () => {
         if (!many && box.classList.contains('picked') && has(id)) { go(ahead ?? at + 1); return; } // pressed again: no need to wait
-        pick(id); for (const [k, x] of [...box.children].entries()) x.setAttribute('aria-pressed', String(has(items[k].id))); touched(); if (small) { if (!many) onward(); return; } fly(b, sign); box.classList.toggle('picked', !many); if (then) then(id); else if (!many) onward(); });
+        pick(id); for (const [k, x] of [...box.children].entries()) x.setAttribute('aria-pressed', String(has(items[k].id))); touched(); if (small) { if (!many) onward(); return; } box.classList.toggle('picked', !many); if (then) then(id); else if (!many) onward(); });
       b.style.setProperty('--n', box.children.length); b.setAttribute('aria-pressed', String(has(id))); box.append(b);
     }
     return box;
   }
   const several = (items, key, max, name, small) => choices(items, { many: true, small, name, has: (id) => draft()[key].includes(id), pick(id) { const l = draft()[key], had = l.includes(id); if (!toggle(l, id, !had, max) && !had) setTimeout(() => say(`You can pick ${max}. Take one away first.`, true)); } });
-  const signed = (items) => items.map((x) => ({ ...x, sign: signOf(x.id) }));
   const slider = (label, key, min, max, show) => {
     const d = draft(), out = el('output', { textContent: show(d[key]) }), r = el('input', { type: 'range', min, max, value: d[key] });
     r.setAttribute('aria-label', label); r.addEventListener('input', () => { d[key] = Number(r.value); touched(); });
@@ -136,7 +130,7 @@ export function createGuide({ options, draft, isNew, problems, extra, become, sa
       tell();
       return [el('div', { className: 'guide-birth' }, day, month, year), tells];
     },
-    gender: () => [choices(signed(options().genders), { name: 'You are a', has: (id) => draft().gender === id, pick(id) { draft().gender = id; become(id); } })],
+    gender: () => [choices(options().genders, { name: 'You are a', has: (id) => draft().gender === id, pick(id) { draft().gender = id; become(id); } })],
     city() {
       const d = draft(), i = el('input', { type: 'text', className: 'guide-big', maxLength: 60, autocomplete: 'off', value: d.city, placeholder: 'Type to search' }), room = el('div');
       const show = (all) => { const t = i.value.trim().toLowerCase(), hits = options().cities.filter((c) => all || c.toLowerCase().includes(t)); room.replaceChildren(choices(hits.map((c) => ({ id: c, label: c })), { small: true, name: 'Cities', has: (c) => d.city === c, pick(c) { d.city = c; i.value = c; } })); };
@@ -148,7 +142,7 @@ export function createGuide({ options, draft, isNew, problems, extra, become, sa
     languages: () => [several(options().languages, 'languages', options().limits.max_languages, 'Languages you speak', true)],
     wants() { // Everyone is all of them: no more is saved than before
       const all = options().genders.map((g) => g.id), l = () => draft().wants_genders, whole = () => all.every((id) => l().includes(id));
-      return [choices([...signed(options().genders).map((g) => ({ ...g, label: MANY[g.id] ?? g.label })), { id: ALL, label: 'Everyone', sign: signOf(ALL) }], { many: true, name: 'Who you would like to meet',
+      return [choices([...options().genders.map((g) => ({ ...g, label: MANY[g.id] ?? g.label })), { id: ALL, label: 'Everyone' }], { many: true, name: 'Who you would like to meet',
         has: (id) => (id === ALL ? whole() : l().includes(id)), pick(id) { if (id === ALL) draft().wants_genders = whole() ? [] : [...all]; else toggle(l(), id, !l().includes(id)); } })];
     },
     range() {
@@ -157,7 +151,7 @@ export function createGuide({ options, draft, isNew, problems, extra, become, sa
       const km = [...new Set([...KM.filter((n) => n <= L.max_travel_km), Number(d.travel_km)])].filter((n) => n > 0).sort((x, y) => x - y);
       return [el('div', { className: 'guide-sliders' }, a.row, b.row), el('h2', { textContent: 'You would travel up to' }), choices(km.map((n) => ({ id: n, label: `${n} km` })), { many: true, small: true, name: 'How far you would travel', has: (n) => Number(d.travel_km) === n, pick(n) { d.travel_km = n; } })];
     },
-    intent: () => [choices(signed(options().intents), { name: 'What you are hoping for', has: (id) => draft().intent === id, pick(id) { draft().intent = id; } })],
+    intent: () => [choices(options().intents, { name: 'What you are hoping for', has: (id) => draft().intent === id, pick(id) { draft().intent = id; } })],
     question(s) {
       const d = draft(), q = s.question, more = el('details', { className: 'guide-more' }, el('summary', { textContent: 'Does a friend have to answer the same?' }), el('div'));
       const fill = () => {
@@ -169,10 +163,10 @@ export function createGuide({ options, draft, isNew, problems, extra, become, sa
       more.addEventListener('toggle', () => { if (more.open) { clearTimeout(timer); body.firstChild?.classList.remove('gone'); endParty(); ahead = null; } });
       fill();
       let first = false;
-      const box = choices(q.answers.map((a) => ({ ...a, sign: signOf(q.id, a.id) })), { name: q.text, has: (id) => d.answers[q.id]?.answer === id, pick(id) { first = !d.answers[q.id]?.answer; setAnswer(d.answers, q, id); fill(); }, then(id) { if (more.open) speak(replyTo(q.id, id, turn++).say); else answered(q, id, first); } });
+      const box = choices(q.answers, { name: q.text, has: (id) => d.answers[q.id]?.answer === id, pick(id) { first = !d.answers[q.id]?.answer; setAnswer(d.answers, q, id); fill(); }, then(id) { if (more.open) speak(replyTo(q.id, id, turn++).say); else answered(q, id, first); } });
       return [box, more];
     },
-    interests: () => [several(signed(options().interests), 'interests', options().limits.max_interests, 'Interests', true)],
+    interests: () => [several(options().interests, 'interests', options().limits.max_interests, 'Interests', true)],
     card: () => extra.card(), hello: () => extra.hello(), private: () => extra.private(),
     done() {
       const p = problems(), d = draft(), seen = new Set(), todo = [];

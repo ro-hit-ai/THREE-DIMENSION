@@ -25,7 +25,7 @@ export function initMirrorPanel(container, { getAvatar, onStart = () => {}, onSt
   box.id = 'mirror';
   box.innerHTML = `
     <div class="row">
-      <button id="mirror-toggle" type="button" aria-pressed="false">📷 Mirror me</button>
+      <button id="mirror-toggle" type="button" aria-pressed="false">Mirror me</button>
       <button id="mirror-centre" type="button" hidden>Re-centre</button>
       <label id="mirror-flip-row" hidden><input id="mirror-flip" type="checkbox" checked> Like a mirror</label>
     </div>
@@ -42,7 +42,7 @@ export function initMirrorPanel(container, { getAvatar, onStart = () => {}, onSt
 
   function setButtons(on) {
     btn.setAttribute('aria-pressed', String(on));
-    btn.textContent = on ? 'Stop mirror' : '📷 Mirror me';
+    btn.textContent = on ? 'Stop mirror' : 'Mirror me';
     centreBtn.hidden = flipRow.hidden = video.hidden = !on;
   }
 

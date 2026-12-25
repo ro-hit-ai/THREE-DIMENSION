@@ -95,7 +95,7 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
   // One page in sections, with a button for each at the top (ui/jump.js)
   const heading = (text) => Object.assign(document.createElement('h3'), { className: 'spec-title', textContent: text });
   const titles = { body: heading('Body'), skin: heading('Skin'), hair: heading('Hair'), face: heading('Face'), clothes: heading('Clothes') }, faceEnd = document.createElement('span');
-  const rowsOf = (...keys) => keys.map((k) => inputs[k].closest('label')), dressBtn = Object.assign(document.createElement('button'), { type: 'button', id: 'spec-dress', textContent: '👕 Clothes, hats and jewellery' });
+  const rowsOf = (...keys) => keys.map((k) => inputs[k].closest('label')), dressBtn = Object.assign(document.createElement('button'), { type: 'button', id: 'spec-dress', textContent: 'Clothes and accessories' });
   faceEnd.hidden = true;
   dressBtn.addEventListener('click', () => document.getElementById('dress-toggle').click());
   root.querySelector('[aria-label="Character type"]').before(titles.body);
@@ -159,8 +159,8 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
     inputs.facial_hair.closest('label').hidden = kind !== 'male';
     if (kind !== 'male') inputs.facial_hair.disabled = true;
     $('#spec-fixed').hidden = kind !== 'male' && kind !== 'female';
-    $('#spec-fixed').textContent = kind === 'female' ? 'Skin, hair colour, a few hair styles, height and the face from a photo can be changed. Clothes are under Dress up.'
-      : 'Clothes are under Dress up. Shape (a man, or a woman shaped from him: photo face, hair from the photo and Dress up all work), skin, hair, face shape and height can be changed here.';
+    $('#spec-fixed').textContent = kind === 'female' ? 'Skin, hair colour, a few hair styles, height and the face from a photo can be changed. Clothes are under Style.'
+      : 'Clothes are under Style. Shape (a man, or a woman shaped from him: photo face, hair from the photo and Style all work), skin, hair, face shape and height can be changed here.';
     dressBtn.hidden = kind !== 'male' && kind !== 'female'; // Dress up fits these two
     titles.face.hidden = FRIENDS && kind === 'female'; // hers is changed with a photo only, which invited friends do not have
     jump.refresh();
@@ -173,7 +173,7 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
     photoOn = on;
     matchRow.hidden = !on;
     photoBtn.setAttribute('aria-pressed', String(on));
-    photoBtn.textContent = photoAvailable ? `My face from the photo: ${on ? 'on' : 'off'}` : '📷 Use my own face: add a photo'; // without a photo the button leads to where one is added
+    photoBtn.textContent = photoAvailable ? `My face from the photo: ${on ? 'on' : 'off'}` : 'Use my own face: add a photo'; // without a photo the button leads to where one is added
   }
 
   write(spec);

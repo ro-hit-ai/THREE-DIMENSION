@@ -20,8 +20,6 @@ if ($('rooms-toggle')) { $('rooms-toggle').textContent = 'Live room'; tabs.appen
 if ($('stage-record')) $('topbar').append($('stage-record'));
 
 // ---- pictures ----
-const ICONS = { Wave: '👋', Nod: '🙂', Think: '🤔', Success: '🙌', Dance: '💃', Disco: '🕺', Robot: '🤖', Bow: '🙇', Neutral: '😐', Happy: '😊', Surprised: '😮', Angry: '😠', Thinking: '🤔', Laugh: '😂', Sad: '😢' };
-for (const b of document.querySelectorAll('#gestures button, #moods button')) b.dataset.icon = ICONS[b.textContent] ?? '✨'; // one that is new gets a star
 const control = (label) => [...document.querySelectorAll('#spec-controls .spec-row')].find((r) => r.querySelector('span').textContent === label)?.querySelector('select, input');
 if (control('Hair style')) pictureChoices(control('Hair style'), (v) => hairPicture(v));
 if (control('Facial hair')) pictureChoices(control('Facial hair'), (v) => `/ui/beard-${v}.webp`);

@@ -1,6 +1,7 @@
 // One's own face in a hangout (docs/MIRROR_MODE.md): the avatar smiles, raises its brows and turns its head as the person does, and the others see it.
 // Off until pressed, each time. While the camera is on, a sign says so on top of everything, with a button that ends it. What goes to the others are the
 // avatar's face values (rooms/protocol.js cleanMirror), never a picture.
+import { iconWords } from '../ui/icons.js';
 import './liveFace.css';
 import { createFollower, whyNoCamera } from './follow.js';
 
@@ -40,7 +41,7 @@ export function createLiveFace({ getAvatar, host = document.body, keep = globalT
   }
   function stop() { follow.stop(); set('off'); }
   function press() { if (isOn() || state === 'ask') stop(); else if (keep?.getItem('liveFaceKnown') === 'yes') begin(); else set('ask'); }
-  function dress(b) { b.textContent = isOn() ? '🙂 Face on' : '🙂 My face'; b.setAttribute('aria-pressed', String(isOn())); b.title = isOn() ? 'Turn the camera off' : 'Your avatar copies your face through the camera'; }
+  function dress(b) { iconWords(b, isOn() ? '[smile] Face on' : '[smile] My face'); b.setAttribute('aria-pressed', String(isOn())); b.title = isOn() ? 'Turn the camera off' : 'Your avatar copies your face through the camera'; }
   host.append(sign);
   globalThis.addEventListener?.('pagehide', stop);
   return {

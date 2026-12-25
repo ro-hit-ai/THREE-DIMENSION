@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { DEFAULT_LOOK, LOOKS, PRINT_LENGTH, WARDROBE, normalizeLook, surpriseLook } from '../src/avatar/wardrobe.js';
+import { DEFAULT_LOOK, LOOKS, LOOK_GROUPS, PRINT_LENGTH, WARDROBE, normalizeLook, surpriseLook } from '../src/avatar/wardrobe.js';
 import { LAYERS, planShades } from '../src/avatar/outfit.js';
 import { buildGlasses } from '../src/avatar/glasses.js';
 import { buildMaleRig } from '../src/avatar/maleRig.js';
@@ -104,4 +104,12 @@ test('dress-up hair: a bob leaves the eyes free, and the tail hangs behind the h
   const { positions: t } = buildHair('ponytail'); let low = 9, z = 0;
   for (let i = 0; i < t.length; i += 3) if (t[i + 1] < low) { low = t[i + 1]; z = t[i + 2]; }
   assert.ok(low < 1.6 && z < -0.1);
+});
+
+test('looks: grown-up clothes first, every one in a group and with its pictures; a suggested outfit is one to go out in', () => {
+  const order = LOOKS.map((l) => LOOK_GROUPS.indexOf(l.group)); assert.ok(!order.includes(-1)); assert.deepEqual(order, [...order].sort((a, b) => a - b), 'the groups follow each other');
+  for (const g of LOOK_GROUPS) assert.ok(LOOKS.some((l) => l.group === g), g);
+  assert.equal(new Set(LOOKS.map((l) => l.name)).size, LOOKS.length);
+  for (const l of LOOKS) for (const k of ['male', 'female']) assert.ok(fs.existsSync(new URL(`../public/ui/outfit-${k}-${l.name.toLowerCase().replace(/[^a-z]+/g, '')}.webp`, import.meta.url)), `${k} ${l.name}`);
+  for (let i = 1; i < 300; i++) { const l = surpriseLook(seeded(i)); assert.deepEqual([l.hat, l.print, l.hairFx, l.backdrop, l.bottom], ['none', '', 'none', 'studio', 'trousers']); assert.ok(!['cape', 'sherwani'].includes(l.layer) && !['heart', 'star'].includes(l.eyewear)); }
 });

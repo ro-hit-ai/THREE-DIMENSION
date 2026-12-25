@@ -92,7 +92,7 @@ export function videoPart({ name, theirs, button, ...rest }) {
     drawn = key; box.dataset.state = state;
     const text = el('p', { className: 'hint', textContent: state === 'preview' ? `Only you see this. ${name} sees it only if you both say yes.` : state === 'waiting' ? `You said yes to video. ${name} finds out only by saying yes too.` : why });
     text.setAttribute('role', 'status'); text.hidden = !text.textContent;
-    box.replaceChildren(...(state === 'off' ? [button(busy ? 'Opening your camera\u2026' : '🎥 Video, if you both want it', () => video.preview()), text]
+    box.replaceChildren(...(state === 'off' ? [button(busy ? 'Opening your camera\u2026' : '[video] Video, if you both want it', () => video.preview()), text]
       : state === 'preview' ? [own, text, el('div', { className: 'row dating-choose' }, button('Not now', () => video.stop()), button(`Yes, if ${name} says yes too`, () => video.yes(), 'primary'))]
         : state === 'waiting' ? [own, text, button('Take it back', () => video.stop())]
           : [el('div', { className: 'dating-video-both' }, other, own), button('Turn the video off for both', () => video.stop('The video is off.'))]));

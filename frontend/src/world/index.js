@@ -1,6 +1,7 @@
 // The avatar world on the stage (docs/WORLD.md): the square, everyone's avatars, walking with keys or by touching the ground, the questions when two meet,
 // and the small bar while the two are away together. Our avatar stays in the middle of the stage and the square moves under it, so the camera, the light
 // and the shadow need nothing new. The rules are in lobby.js and on the server.
+import { icon, label as withIcon, iconWords } from '../ui/icons.js';
 import * as THREE from 'three';
 import './world.css';
 import { createLobby, EDGE, leavesSquare, onGround, SIGNS, turnTo, WHERE, whoIsHere } from './lobby.js';
@@ -33,7 +34,7 @@ const KEYS = { ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1],
 const EYES = 1.686;
 
 function el(tag, props = {}, ...kids) { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(Boolean)); return e; }
-const button = (text, act, className = '') => { const b = el('button', { type: 'button', textContent: text, className }); b.addEventListener('click', act); return b; };
+const button = (text, act, className = '') => { const b = iconWords(el('button', { type: 'button', className }), text); b.addEventListener('click', act); return b; };
 
 /**
  * @param place (name | null) shows a place, ground () -> its group; describe () -> { kind, spec, look }; rooms rooms/panel.js
@@ -63,7 +64,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
   const join = el('div', { className: 'world-join', hidden: true }, el('p', { textContent: 'With a Friends profile you can stay in touch with people you meet here.' }), button('Make a profile', () => { leave(); document.getElementById('nav-dating')?.click(); }));
   const more = button('People', () => unfold(!side.classList.contains('open')), 'world-more'); more.setAttribute('aria-expanded', 'false');
   /** On a phone the list covers the square, so it folds: with its button, and by itself on touching the ground, after the name, and when someone is met. */
-  function unfold(on) { side.classList.toggle('open', on); more.setAttribute('aria-expanded', String(on)); more.textContent = on ? '✕ Close' : 'People'; if (!on && side.contains(document.activeElement) && document.activeElement !== more) document.activeElement.blur(); }
+  function unfold(on) { side.classList.toggle('open', on); more.setAttribute('aria-expanded', String(on)); more.textContent = on ? 'Close' : 'People'; if (!on && side.contains(document.activeElement) && document.activeElement !== more) document.activeElement.blur(); }
   const groupList = createGroupList({ lobby, options: getDatingOptions, onOpen: () => { unfold(false); travel.close(); } });
   const travel = createTravel({
     ideas: () => ideas(abia(), { people: lobby.people, groups: lobby.state.groups, pet: !!pets?.pet, hidden }),
@@ -71,34 +72,35 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
     lobby, groups: (at) => groupList.open(at), onOpen: () => { unfold(false); groupList.close(); showTricks(false); },
     sit() { const me = lobby.state.me, n = me && lobby.seatBy(me.x, me.z, 99); if (n === null || !me) return false; lobby.sit(n); return true; },
   });
-  const friendsBtn = button('👋 Friends', () => document.getElementById('nav-dating')?.click(), 'world-friends-open'); friendsBtn.hidden = true;
+  const friendsBtn = withIcon(button('', () => document.getElementById('nav-dating')?.click(), 'world-friends-open'), 'people', 'Friends'); friendsBtn.hidden = true;
   const findBtn = button('Go to them', () => { const p = nearest(); if (p) travel.open({ who: p.id }); }, 'world-find'); findBtn.hidden = true;
   const hopIn = button('', () => lobby.rejoin(), 'world-hop-in primary'); hopIn.hidden = true;
-  const can = (sign, title, words) => el('li', {}, el('span', { textContent: sign, ariaHidden: 'true' }), el('div', {}, el('strong', { textContent: title }), ` ${words}`));
+  const can = (sign, title, words) => el('li', {}, icon(sign), el('div', {}, el('strong', { textContent: title }), ` ${words}`));
   const guide = el('ul', { className: 'world-guide' },
-    can('🚶', 'Walk:', matchMedia('(pointer: coarse)').matches ? 'touch the ground.' : 'click the ground, or use the arrow keys.'),
-    can('🧭', 'Travel:', 'press Where to? and say it: “the beach”, “a ride with Asha”, “sit down”.'),
-    can('🤝', 'Meet:', 'walk up to someone. You are both asked if you want to go somewhere together.'),
-    can('🛋️', 'Sit down:', 'click a couch or a bench, alone or next to someone.'),
-    ...(dating ? [can('💬', 'Friends:', 'see who of yours is here, and write to them, without leaving the square.')] : []),
-    can('👋', 'Say hello:', 'press a sign below and your avatar does it.'),
-    can('🐾', 'Pets:', 'touch a pet near you to stroke it. Your own you pick in My avatar, Pet.'),
-    can('👥', 'Talk in a group:', 'press Group hangouts and join one, or start your own.'));
+    can('walk', 'Walk', matchMedia('(pointer: coarse)').matches ? 'by touching the ground.' : 'by clicking the ground, or with the arrow keys.'),
+    can('compass', 'Go somewhere', 'with Where to? Type it: “the beach”, “a ride with Asha”.'),
+    can('meet', 'Meet', 'by walking up to someone. You are both asked first.'),
+    can('sofa', 'Sit', 'by clicking a couch or a bench.'),
+    ...(dating ? [can('message', 'Friends', 'shows who of yours is here. You can write to them from here.')] : []),
+    can('wave', 'Say hello', 'with a sign below.'),
+    can('paw', 'Pets', 'can be stroked. Choose your own in My avatar.'),
+    can('people', 'Group hangouts', 'are open to join, or start your own.'));
+  const how = el('details', { className: 'world-how' }, el('summary', { textContent: 'How it works' }), guide);
   const nameRow = el('label', { className: 'world-name' }, el('span', { textContent: 'Your name, for the others here' }), nameIn);
   const side = el('aside', { className: 'world-side' }, el('div', { className: 'world-head' }, el('h2', { textContent: 'Avatar world' }), more, button('Leave', leave)), el('div', { className: 'world-row world-present' }, count, findBtn), hopIn, el('div', { className: 'world-row world-ways' }, travel.opener, friendsBtn, groupList.opener), list, nameRow,
-    el('label', { className: 'world-check' }, openIn, el('span', { textContent: 'Don’t approach me' })), keptBox, join, guide);
+    el('label', { className: 'world-check' }, openIn, el('span', { textContent: 'Don’t approach me' })), keptBox, join, how);
   side.setAttribute('aria-label', 'Avatar world');
   const signs = el('div', { className: 'world-signs', role: 'group' }, ...Object.entries(SIGNS).map(([k, sign]) => { const b = button('', () => lobby.sign(k)); b.append(el('span', { textContent: sign, ariaHidden: 'true' }), k[0].toUpperCase() + k.slice(1)); return b; })); signs.setAttribute('aria-label', 'Signs');
-  const sitBtn = button('', () => { const me = lobby.state.me; if (!me) return; if (me.seat !== null) lobby.stand(); else { const n = lobby.seatBy(me.x, me.z, 3); if (n !== null) lobby.sit(n); } }, 'world-sit'), sitWord = document.createTextNode('Sit'); sitBtn.append(el('span', { textContent: '🛋️', ariaHidden: 'true' }), sitWord); sitBtn.hidden = true; signs.append(sitBtn);
-  const petRow = el('div', { className: 'world-pet', role: 'group', hidden: true }, ...[[LOVE, ['❤️', 'Stroke']], ...Object.entries(TRICKS)].map(([k, [sign, label]]) => { const b = button('', () => pets.act(k)); b.append(el('span', { textContent: sign, ariaHidden: 'true' }), label); return b; })); petRow.setAttribute('aria-label', 'Your pet');
-  const petBtn = button('', () => showTricks(petRow.hidden), 'world-pet-open'); petBtn.append(el('span', { ariaHidden: 'true' }), el('b')); petBtn.setAttribute('aria-expanded', 'false'); signs.append(petBtn);
+  const sitBtn = button('', () => { const me = lobby.state.me; if (!me) return; if (me.seat !== null) lobby.stand(); else { const n = lobby.seatBy(me.x, me.z, 3); if (n !== null) lobby.sit(n); } }, 'world-sit'), sitWord = document.createTextNode('Sit'); sitBtn.append(icon('sofa'), sitWord); sitBtn.hidden = true; signs.append(sitBtn);
+  const petRow = el('div', { className: 'world-pet', role: 'group', hidden: true }, ...[[LOVE, ['', 'Stroke']], ...Object.entries(TRICKS)].map(([k, [, label]]) => { return button(label, () => pets.act(k)); })); petRow.setAttribute('aria-label', 'Your pet');
+  const petBtn = button('', () => showTricks(petRow.hidden), 'world-pet-open'); petBtn.append(icon('paw'), el('b')); petBtn.setAttribute('aria-expanded', 'false'); signs.append(petBtn);
   function showTricks(on) { petRow.hidden = !on; petBtn.setAttribute('aria-expanded', String(on)); }
   const hint = el('p', { className: 'world-hint', textContent: matchMedia('(pointer: coarse)').matches ? 'Touch the ground to walk, or a couch to sit. Walk up to someone to meet them.' : 'Click the ground to walk, or a couch to sit. Walk up to someone to meet them.' });
   const card = el('div', { className: 'world-card', role: 'dialog', hidden: true });
   const trip = el('div', { className: 'world-trip', hidden: true });
   // sitting down at the beach, in the mountains and on the rooftop: on a walk for two and in a group (sitting.js)
   const sitting = createSitting({ me: () => rooms.view?.me, send: (d) => rooms.date(d), onChange: () => { drawTrip(); groupRoom.draw(); } });
-  const seatBtn = () => { const b = button('', () => sitting.toggle(), 'world-seat'); b.show = (here) => { b.hidden = !here || !sitting.can || rooms.debug.remote.riding; b.textContent = sitting.seated ? '🧍 Stand' : '🛋 Sit'; b.title = sitting.seated ? 'Stand up' : 'Sit down'; }; b.show(false); return b; };
+  const seatBtn = () => { const b = button('', () => sitting.toggle(), 'world-seat'); b.show = (here) => { b.hidden = !here || !sitting.can || rooms.debug.remote.riding; iconWords(b, sitting.seated ? '[walk] Stand' : '[sofa] Sit'); b.title = sitting.seated ? 'Stand up' : 'Sit down'; }; b.show(false); return b; };
   function settle(go) { sitting.begin(go && !go.date ? SITS[go.place] : null); rooms.debug.remote.lay(go && !go.date ? sitting.tick : null); ground()?.position.set(0, 0, 0); }
   let staged = false; // a ride or a game has the stage: everyone gets up
   function seats() {
@@ -113,7 +115,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
   const root = el('div', { id: 'world', hidden: true }, side, signs, petRow, hint, note, card, groupList.box, travel.box, trip, groupRoom.box);
   document.body.append(root);
 
-  const placeButtons = (places) => el('div', { className: 'world-places' }, ...places.map((k) => { const [sign, name] = WHERE[k]; const b = button('', () => lobby.pick(k)); b.append(el('span', { textContent: sign }), name[0].toUpperCase() + name.slice(1)); return b; }));
+  const placeButtons = (places) => el('div', { className: 'world-places' }, ...places.map((k) => { const [sign, name] = WHERE[k]; const b = button('', () => lobby.pick(k)); b.append(icon(sign), name[0].toUpperCase() + name.slice(1)); return b; }));
   let cardKey = '';
   function drawCard() {
     const a = lobby.state.ask, people = lobby.people, key = a && JSON.stringify({ ...a, left: 0 });
@@ -128,7 +130,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
       card.replaceChildren(...(a.mine ? [title(`${sign} You asked ${a.name}`), p(`${ride ? 'For a car ride' : `To come along to ${name}`}. Waiting for an answer…`), row(button('Never mind', () => lobby.answer(false)))]
         : [title(`${sign} ${a.name} asks you: ${what}?`), p(a.date && !people.find((x) => x.id === a.id)?.friend ? 'If you go, you are connected and find each other again in Friends.' : ride ? 'Hop in for a while. You can get out whenever you like.' : 'You go there together, and can come back whenever you like.'), row(later(), button(ride ? 'Yes, hop in' : 'Yes, let’s go', () => lobby.answer(true), 'primary'))]));
     }
-    if (a.step === 'differ') card.replaceChildren(title(`${a.name} would like ${WHERE[a.theirs][1]} ${WHERE[a.theirs][0]}`), p(a.wait ? `Waiting for ${a.name}…` : `You picked ${WHERE[a.yours][1]}. Go to ${WHERE[a.theirs][1]} instead?`), row(later(), ...(a.wait ? [] : [button('I’d rather mine', () => lobby.agree(false))]), button('Yes, let’s', () => lobby.agree(true), 'primary')));
+    if (a.step === 'differ') card.replaceChildren(title(`${a.name} would like ${WHERE[a.theirs][1]}`), p(a.wait ? `Waiting for ${a.name}…` : `You picked ${WHERE[a.yours][1]}. Go to ${WHERE[a.theirs][1]} instead?`), row(later(), ...(a.wait ? [] : [button('I’d rather mine', () => lobby.agree(false))]), button('Yes, let’s', () => lobby.agree(true), 'primary')));
     card.setAttribute('aria-label', card.querySelector('h3').textContent);
     if (!a.wait) card.querySelector('.primary, .world-places button')?.focus({ preventScroll: true });
   }
@@ -137,7 +139,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
   const theirFriend = (id) => lobby.people.find((p) => p.friend === id);
   function drawFriends() {
     const n = lobby.people.filter((p) => p.friend).length, news = dating?.news ?? 0;
-    friendsBtn.hidden = !dating?.me || !ownServer(); friendsBtn.textContent = `👋 Friends${n ? ` · ${n} here` : ''}`; friendsBtn.dataset.news = news || ''; friendsBtn.setAttribute('aria-label', `Friends${n ? `, ${n} here` : ''}${news ? `, ${news} new` : ''}`);
+    friendsBtn.hidden = !dating?.me || !ownServer(); withIcon(friendsBtn, 'people', `Friends${n ? ` · ${n} here` : ''}`); friendsBtn.dataset.news = news || ''; friendsBtn.setAttribute('aria-label', `Friends${n ? `, ${n} here` : ''}${news ? `, ${news} new` : ''}`);
     const key = lobby.people.map((p) => p.friend).filter(Boolean).sort().join(); if (key !== friendsKey) { friendsKey = key; dating?.here(); }
   }
   const closeFriends = () => { if (document.body.dataset.panel === 'dating-panel') document.getElementById('drawer-close')?.click(); };
@@ -152,12 +154,12 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
     sync();
     count.textContent = s.error ? s.error : !s.ready ? 'Coming in…' : people.length ? whoIsHere(people.map((p) => p.name)) : 'Nobody else is here yet. Whoever comes in appears by the fountain.';
     count.dataset.kind = s.error ? 'error' : ''; findBtn.hidden = !s.ready || !!s.error || !people.length;
-    drawFriends(); hopIn.hidden = !s.ride; if (s.ride) hopIn.textContent = `🚗 Hop back in with ${s.ride.with}`;
+    drawFriends(); hopIn.hidden = !s.ride; if (s.ride) iconWords(hopIn, `[car] Hop back in with ${s.ride.with}`);
     note.textContent = s.note; nameRow.hidden = s.dating; join.hidden = !s.ready || s.dating || !dating || !ownServer();
     const key = JSON.stringify([people.map((p) => [p.id, p.name, p.open, p.muted, p.met, p.friend]), lobby.blocked]);
     if (key !== listKey) {
       listKey = key;
-      list.replaceChildren(...[...people].sort((a, b) => !!b.friend - !!a.friend).map((p) => { const m = button(p.muted ? 'Unmute' : 'Mute', () => lobby.mute(p.id, !p.muted)), b = button('Block', () => lobby.block(p.id)); m.setAttribute('aria-label', `${m.textContent} ${p.name}`); b.setAttribute('aria-label', `Block ${p.name}`); const c = button('Report', () => askReport(p.name, { id: p.id }, [], () => lobby.block(p.id))); c.setAttribute('aria-label', `Report ${p.name}`); const toThem = button('🧭 Go', () => travel.open({ who: p.id }), 'primary'); toThem.setAttribute('aria-label', `Go to ${p.name}, or somewhere with them`); return el('li', {}, el('span', { textContent: p.name + (p.open ? '' : ' (not now)') }, el('small', { textContent: [p.friend ? '💜 friend' : p.met && 'met before', with_(p)].filter(Boolean).join(' · ') })), toThem, m, b, c); }));
+      list.replaceChildren(...[...people].sort((a, b) => !!b.friend - !!a.friend).map((p) => { const m = button(p.muted ? 'Unmute' : 'Mute', () => lobby.mute(p.id, !p.muted)), b = button('Block', () => lobby.block(p.id)); m.setAttribute('aria-label', `${m.textContent} ${p.name}`); b.setAttribute('aria-label', `Block ${p.name}`); const c = button('Report', () => askReport(p.name, { id: p.id }, [], () => lobby.block(p.id))); c.setAttribute('aria-label', `Report ${p.name}`); const toThem = button('[compass] Go', () => travel.open({ who: p.id }), 'primary'); toThem.setAttribute('aria-label', `Go to ${p.name}, or somewhere with them`); return el('li', {}, el('span', { textContent: p.name + (p.open ? '' : ' (not now)') }, el('small', { textContent: [p.friend ? 'friend' : p.met && 'met before', with_(p)].filter(Boolean).join(' · ') })), toThem, m, b, c); }));
       keptBox.hidden = !lobby.blocked.length;
       kept.replaceChildren(...lobby.blocked.map((x) => el('li', {}, el('span', { textContent: x.name }), button('Unblock', () => lobby.unblock(x.tag)))));
     }
@@ -212,7 +214,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
     if (who === 'me' && of === 'me') { pets.show(act); noted.pet(); return; }
     pet.act(act, { own: who === of });
     if (act === LOVE) a?.play('stroke', { low: ANIMALS[pet.rig.animal].low, turn: who === of ? -TURN : 0 }).catch(() => {});
-    if (of === 'me') { lobby.state.note = `${lobby.people.find((p) => p.id === who)?.name ?? 'Someone'} strokes ${pet.pet.name} ❤️`; draw(); clearTimeout(noteEnds); noteEnds = setTimeout(() => { lobby.state.note = ''; draw(); }, 6000); }
+    if (of === 'me') { lobby.state.note = `${lobby.people.find((p) => p.id === who)?.name ?? 'Someone'} strokes ${pet.pet.name}`; draw(); clearTimeout(noteEnds); noteEnds = setTimeout(() => { lobby.state.note = ''; draw(); }, 6000); }
   }
   let noteEnds = 0;
   function strokeNear(dt) {
@@ -267,7 +269,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
     allow ??= forbidRecording('Nobody is recorded in the avatar world');
     onEnter(); root.hidden = false; document.body.classList.add('in-world', 'on-square'); side.hidden = signs.hidden = hint.hidden = false; trip.hidden = true;
     unfold(false); looked = false; openIn.checked = !lobby.state.open; place('plaza'); showTricks(false); toStroke = null; petBtn.hidden = !pets?.pet;
-    if (pets?.pet) { petBtn.firstChild.textContent = ANIMALS[pets.pet.animal].icon; petBtn.lastChild.textContent = pets.pet.name; petBtn.setAttribute('aria-label', `${pets.pet.name}: tricks`); } pets?.onSquare((act) => lobby.pet(act), onGround);
+    if (pets?.pet) { petBtn.lastChild.textContent = pets.pet.name; petBtn.setAttribute('aria-label', `${pets.pet.name}: tricks`); } pets?.onSquare((act) => lobby.pet(act), onGround);
     opener.setAttribute('aria-pressed', 'true'); lobby.enter();
     return null;
   }
@@ -310,7 +312,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
     onVoice(v) { theirs?.free(); theirs = playable(v); theirs.seconds = v.seconds; theirs.audio.onended = drawTrip; theirs.audio.onerror = () => { theirs?.free(); theirs = null; drawTrip(); }; },
   });
   const stickers = el('div', { className: 'world-stickers', hidden: true, role: 'group' }, ...STICKERS.map((s) => button(s, () => together.sticker(s)))); stickers.setAttribute('aria-label', 'Stickers');
-  const stickerBtn = button('😊 Stickers', () => { stickers.hidden = !stickers.hidden; stickerBtn.setAttribute('aria-expanded', String(!stickers.hidden)); }); stickerBtn.setAttribute('aria-expanded', 'false');
+  const stickerBtn = button('[smile] Stickers', () => { stickers.hidden = !stickers.hidden; stickerBtn.setAttribute('aria-expanded', String(!stickers.hidden)); }); stickerBtn.setAttribute('aria-expanded', 'false');
   const voiceBtn = button('', async () => {
     if (note_) { note_.stop(); return; }
     if (starting) return;
@@ -319,7 +321,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
     starting = false; drawTrip();
   });
   const play = button('', () => { if (theirs.audio.paused) theirs.audio.play().catch(() => {}); else { theirs.audio.pause(); theirs.audio.currentTime = 0; } drawTrip(); });
-  const selfieBtn = button('📸 Selfie', () => together.wantSelfie()), selfieAsk = el('div', { className: 'world-row' }), trouble = el('p', { className: 'world-trouble' }); trouble.setAttribute('role', 'status');
+  const selfieBtn = button('[camera] Selfie', () => together.wantSelfie()), selfieAsk = el('div', { className: 'world-row' }), trouble = el('p', { className: 'world-trouble' }); trouble.setAttribute('role', 'status');
   const picture = el('div', { className: 'world-photo', hidden: true });
   function takeSelfie() {
     const size = 1080, cam = new THREE.PerspectiveCamera(30, 1, 0.1, 60), c = document.createElement('canvas'); c.width = c.height = size; // its own camera: both of them, whatever the window's shape
@@ -349,8 +351,8 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
     if (k === 'count' && !smiled) for (const a of [getAvatar(), rooms.debug.remote.avatarOf(rooms.view?.peer)]) a?.feel?.('glad', 4);
     smiled = k === 'count';
     duo.draw(here && !drive.on); tools.hidden = !here; seat.show(here && !away.date); if (!here) { stickers.hidden = true; if (k !== 'none') together.noSelfie(); if (note_) { note_.stop(false); note_ = null; } }
-    voiceBtn.textContent = note_ ? '⏹ Send' : together.sending ? 'Sending…' : '🎙 Voice'; voiceBtn.title = 'Send a voice message'; voiceBtn.disabled = together.sending; voiceBtn.classList.toggle('recording', !!note_);
-    play.hidden = !theirs; if (theirs) play.textContent = theirs.audio.paused || theirs.audio.ended ? `▶ ${them}’s voice message, ${theirs.seconds} s` : '⏹ Stop';
+    iconWords(voiceBtn, note_ ? '[stop] Send' : together.sending ? 'Sending…' : '[mic] Voice'); voiceBtn.title = 'Send a voice message'; voiceBtn.disabled = together.sending; voiceBtn.classList.toggle('recording', !!note_);
+    play.hidden = !theirs; if (theirs) iconWords(play, theirs.audio.paused || theirs.audio.ended ? `▶ ${them}’s voice message, ${theirs.seconds} s` : '[stop] Stop');
     selfieBtn.disabled = k !== 'none';
     const key = `${k} ${k === 'count' ? together.count : ''}`;
     if (selfieAsk.dataset.key !== key) {
@@ -430,9 +432,9 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
     trip.hidden = false; petPlay.draw(); if (!rooms.view?.peers.length || drive.on) { petPlay.button.hidden = petPlay.row.hidden = true; petPlay.button.setAttribute('aria-expanded', 'false'); }
     const v = rooms.view, here = !!v?.peers.length, car = away.place === 'drive'; away.met ||= here; if (car && away.met && !here) drive.ride?.alone(); if (away.met && !here) face.stop();
     trip.classList.toggle('driving', car || duo.on); drawWheel(here); pad.hidden = !(car && coarse && drive.ride?.driving && away.met); if (pad.hidden) stick.end();
-    where.textContent = v?.error && !here ? v.error : here ? car ? `🚗 On a drive with ${away.with}` : `${WHERE[away.place][0]} At ${WHERE[away.place][1]} with ${away.with}${v.peers[0].live ? ' · 🙂 live face' : ''}` : away.met ? car ? `${away.with} got out. They can hop back in while you drive.` : `${away.with} has left.` : `On the way to ${WHERE[away.place][1]} with ${away.with}…`;
-    drawTogether(here); speak.hidden = mic.hidden = !here; mic.textContent = rooms.micOn ? '🎤 Microphone on' : '🎤 Talk'; mic.setAttribute('aria-pressed', String(!!rooms.micOn));
-    const last = here && v.log.filter((l) => l.who === 'them-said' || l.who === 'them').at(-1); heard.hidden = !last; backBtn.textContent = car ? '🚪 Get out' : 'Back'; if (car && here) cloudThem(v.log); if (last) heard.textContent = `${away.with}: “${last.text}”`;
+    where.textContent = v?.error && !here ? v.error : here ? car ? `On a drive with ${away.with}` : `At ${WHERE[away.place][1]} with ${away.with}${v.peers[0].live ? ' · live face' : ''}` : away.met ? car ? `${away.with} got out. They can hop back in while you drive.` : `${away.with} has left.` : `On the way to ${WHERE[away.place][1]} with ${away.with}…`;
+    drawTogether(here); speak.hidden = mic.hidden = !here; iconWords(mic, rooms.micOn ? '[mic] Microphone on' : '[mic] Talk'); mic.setAttribute('aria-pressed', String(!!rooms.micOn));
+    const last = here && v.log.filter((l) => l.who === 'them-said' || l.who === 'them').at(-1); heard.hidden = !last; iconWords(backBtn, car ? '[exit] Get out' : 'Back'); if (car && here) cloudThem(v.log); if (last) heard.textContent = `${away.with}: “${last.text}”`;
   }
   rooms.on({ view: drawTrip, mic: drawTrip });
   opener.addEventListener('click', () => { if (lobby.state.on) leave(); else enter(); });

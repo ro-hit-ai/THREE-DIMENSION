@@ -18,7 +18,7 @@ export function createDrawView({ stage, rooms, getAvatar, name, cover, line, onC
     onInk(list) { board.ink(list); pen?.ink(list); if (time - sketched > 1.3 && stage.camera.aspect >= 0.8) { sketched = time; body(dg.state?.by)?.play('sketch')?.catch?.(() => {}); } },
     onWipe() { board.wipe(); pen?.clear(); },
     onLine(l) {
-      if (l.right) { line({ who: 'note', text: l.id === 'me' ? '🎉 You guessed it!' : `🎉 ${name(l.id)} guessed it!` }); if (l.id === 'me') { getAvatar().feel?.('glad', 3); getAvatar().play('success').catch(() => {}); } return; }
+      if (l.right) { line({ who: 'note', text: l.id === 'me' ? 'You guessed it.' : `${name(l.id)} guessed it.` }); if (l.id === 'me') { getAvatar().feel?.('glad', 3); getAvatar().play('success').catch(() => {}); } return; }
       line({ who: l.id === 'me' ? 'me' : 'them', id: l.id, name: l.id === 'me' ? undefined : name(l.id), text: l.text }); if (l.close) line({ who: 'note', text: 'So close! One letter is different.' });
     },
     onChange: () => { draw(); onChange(); },
@@ -50,7 +50,7 @@ export function createDrawView({ stage, rooms, getAvatar, name, cover, line, onC
     clock.hidden = s.step !== 'draw' && s.step !== 'choose'; bar.style.width = `${Math.min(100, (100 * s.left) / (s.step === 'draw' ? DRAW : CHOOSE))}%`; clock.title = `${left} s`;
     const key = JSON.stringify([s.step, s.by, s.turn, s.got, s.word, s.letters, ranks, dg.words, dg.word, dg.leads, them, s.step === 'draw' && left <= 10 && left]);
     if (key === drawn) return; drawn = key;
-    says.textContent = s.step === 'choose' ? (mine ? 'Your turn! Choose what you draw.' : `${them} is choosing what to draw…`) : s.step === 'draw' ? (mine ? `Draw: ${dg.word}` : got ? 'You guessed it! 🎉' : `What is ${them} drawing?`) : s.step === 'show' ? (s.word ? `It was: ${s.word}` : 'Time is up!') : !ranks.length ? 'The game is over.' : ranks.length > 1 && ranks[0][1] === ranks[1][1] ? '🏆 A tie at the top!' : `🏆 ${ranks[0][0] === view()?.me ? 'You won!' : `${who(ranks[0][0])} won!`}`;
+    says.textContent = s.step === 'choose' ? (mine ? 'Your turn. Choose what you draw.' : `${them} is choosing what to draw…`) : s.step === 'draw' ? (mine ? `Draw: ${dg.word}` : got ? 'You guessed it.' : `What is ${them} drawing?`) : s.step === 'show' ? (s.word ? `It was: ${s.word}` : 'Time is up!') : !ranks.length ? 'The game is over.' : ranks.length > 1 && ranks[0][1] === ranks[1][1] ? 'A tie at the top.' : `${ranks[0][0] === view()?.me ? 'You won.' : `${who(ranks[0][0])} won!`}`;
     hint.hidden = !(s.step === 'draw' && s.letters && !mine && !got); if (!hint.hidden) { hint.textContent = spaces(s.letters); hint.setAttribute('aria-label', `${s.letters.join(' and ')} letters`); }
     score.hidden = !ranks.length && s.step !== 'draw'; score.textContent = ranks.length ? ranks.slice(0, 5).map(([id, n]) => `${who(id)} ${n}`).join(' · ') : `Turn ${s.turn} of ${s.turns}`;
     acts.replaceChildren(...(s.step === 'end' ? [button('Close', () => dg.close()), button('Play again', () => dg.start(), 'primary')] : dg.leads ? [button('Stop the game', () => dg.stop())] : [])); acts.hidden = !acts.childElementCount;
@@ -64,7 +64,7 @@ export function createDrawView({ stage, rooms, getAvatar, name, cover, line, onC
     const bars = w < 560 ? 92 : 56, wide = Math.max(180, Math.min(w - 20, ((h - bars - 24) * 1000) / HIGH, 1100)); Object.assign(easel.style, { left: `${left + w / 2}px`, top: `${Math.max(8, (h - bars - (wide * HIGH) / 1000) / 2)}px`, width: `${Math.round(wide)}px` });
   }
   return {
-    box, easel, dg, label: '🎨 Draw and guess',
+    box, easel, dg, label: 'Draw and guess',
     get on() { return !!dg.state; },
     /** Whether there are enough people to play. */
     get can() { return !dg.state && (view()?.peers.length ?? 0) > 0 && !muted(view()?.me); },

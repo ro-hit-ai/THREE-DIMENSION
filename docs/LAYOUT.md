@@ -36,7 +36,7 @@ it. (On a phone the round corners of the sheet lie on the edge of the picture, a
 deeper. A new heading (`h3` in Dress up, `titles` in `specEditor.js`) gets its button by itself.
 
 **On phones and tablets** (`ui/choices.css`): in Character, Dress up, Moves, Pet and Photo everything to press is at least 44 px. On a small screen lists of pictures and colours run
-sideways, and Dress up shows **Surprise me** only under Looks, so the choices get the height.
+sideways, and Style shows **Suggest an outfit** only under Looks, so the choices get the height.
 
 **A new panel**: a button with the class `nav-btn` in `#rail` (or a tab in `#avatar-tabs` or `#talk-tabs`) and the panel in `#drawer` (index.html), and a line
 in the list in `ui/shell.js`.
@@ -60,3 +60,7 @@ again with the app running: `node tools/make-pictures.mjs http://localhost:5173/
 - What a finger presses is at least 44 px high.
 - `src/quality.js`: when the stage falls below 42 pictures a second it is drawn with fewer pixels, in steps, never fewer than 0.75 for one of the page; with time to spare it gets
   them back. A step that does not help is taken back. Recordings, share cards and the words on the page keep their sharpness.
+
+## Icons and emoji
+
+Buttons and lists use the line icons of `src/ui/icons.js`: `iconWords(button, '[mic] Talk')` puts the icon before the words. Emoji are for what people send: the signs over the heads in the World, stickers, chat. `test/icons.test.js` checks both.

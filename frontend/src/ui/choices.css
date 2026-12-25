@@ -23,7 +23,7 @@
   .jump { gap: 4px; }
   .jump button { padding: 4px 10px; }
   #dress-panel { padding-bottom: 0; }
-  .dress-tab .dress-icon { font-size: 17px; line-height: 1.1; }
+  .dress-tab .line-icon { width: 19px; height: 19px; margin: 0; }
   .dress-tab { padding: 3px 0; gap: 0; }
   #dress-panel:not([data-section='looks']) > .dress-head { display: none; }
   .dress-page > .dress-head { flex: none; }

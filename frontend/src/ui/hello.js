@@ -7,10 +7,10 @@ export const AFTER = 1200, STAYS = 12000; // ms: when it comes, and how long it 
 
 /** What it says. me: whether there is a profile; toured: whether the tour was seen; friends: the page for invited friends, who came for this. */
 export function helloWords({ me = false, toured = false, friends = false } = {}) {
-  if (me) return { go: 'friends', title: 'Say hello to your friends', text: 'See who is new', stays: STAYS };
+  if (me) return { go: 'friends', title: 'Welcome back', text: 'See who is new', stays: STAYS };
   if (friends) return { go: 'friends', title: 'Make friends as your avatar', text: 'Create your profile', stays: Infinity }; // nothing else tells them where to begin
-  if (!toured) return { go: 'tour', title: 'New here?', text: 'Let me show you around', stays: STAYS };
-  return { go: 'friends', title: 'Make new friends', text: 'See who shares your interests', stays: STAYS };
+  if (!toured) return { go: 'tour', title: 'New here?', text: 'Take a short tour', stays: STAYS };
+  return { go: 'friends', title: 'Meet new people', text: 'See who shares your interests', stays: STAYS };
 }
 
 /** go: { friends (), tour () }; me () -> whether there is a profile in this browser. */
@@ -22,7 +22,7 @@ export function initHello({ go, me = () => false, friends = false, doc = documen
   const box = make('div', { id: 'hello', hidden: true }), open = make('button', { type: 'button', className: 'hello-go' }), shut = make('button', { type: 'button', className: 'hello-shut', textContent: '✕', title: 'Close, and do not show this again' });
   const said = make('span', { className: 'hello-words' });
   said.append(make('strong', { textContent: words.title }), make('span', { textContent: words.text }));
-  open.append(make('span', { className: 'hello-hand', textContent: '👋', ariaHidden: 'true' }), said);
+  open.append(said);
   shut.setAttribute('aria-label', 'Close, and do not show this again');
   box.setAttribute('role', 'status'); box.append(open, shut);
   doc.body.append(box);

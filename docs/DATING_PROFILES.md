@@ -19,9 +19,9 @@ in; **Go on with my profile** opens it at the same place. The bar at the top lea
 3. **Your life:** 30 values and lifestyle questions, the easy ones first; answer at least 8 and skip any. After the eighth it goes on to Likes; the others wait under My profile, for better suggestions. Under **Does a friend have to answer the same?** one says which answers are fine
    and how much it matters (not at all, a little, somewhat, very, dealbreaker); until then the same answer as one's own counts more than another (docs/DATING_MATCHES.md).
    To keep it lively (`dating/lively.js`): the choices are dealt like cards, the avatar answers each choice with a movement and a few words (delicate questions get only a plain "Noted."),
-   every fourth answer is a small party, and then the place around the avatar changes. Whoever asked the computer for less motion sees none of it move.
+   after every fourth answer there is a short pause that says how far one is, and then the place around the avatar changes. Whoever asked the computer for less motion sees none of it move.
 4. **Likes:** up to 15 interests from a fixed list.
-5. **Finish:** the avatar on the card (body, skin, hair, beard, clothes, **Surprise me**; for hats and more use Dress up, then **Copy the avatar on the stage**; **Show it on the stage**
+5. **Finish:** the avatar on the card (body, skin, hair, beard, clothes, **Suggest a look**; for hats and more use Style, then **Copy the avatar on the stage**; **Show it on the stage**
    does the opposite; untick **Show my avatar on my card** and others see only the first letter). **Optional: an avatar from your photo** links the one built in the Photo panel; it is only
    needed for showing photos step by step (docs/DATING_PHOTOS.md). **Say hello** (optional, up to 160 characters) is on the card, and the avatar says it; phone numbers, emails and links
    are refused. **Private questions**, religion and politics, are off; turned on they are used only for suggesting people, never shown, and turning one off deletes the answer. The last
