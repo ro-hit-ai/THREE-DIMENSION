@@ -1,0 +1,13 @@
+// What the host of a group hangout says by itself (docs/GAMES.md), for people who may have just met: light, nothing private, nothing about love, money, faith or politics.
+// Used whenever the AI is not there, is too slow, or said something that does not fit.
+export const ICE = ['What is the best thing you ate this week?', 'If you could wake up anywhere tomorrow, where would it be?', 'Which song always gets you dancing?', 'What is a small thing that made you smile today?', 'Which superpower would you want, but only on Mondays?', 'What did you want to become when you were seven?',
+  'Tea, coffee, or something else, and how do you like it?', 'What is the last film you would watch again right now?', 'Which skill would you love to learn in one night?', 'What is the strangest food you ever liked?', 'Mountains or beach, and why is the other side wrong?', 'What is your favourite thing to do on a rainy day?',
+  'Which game did you play for hours as a child?', 'What would you name a boat, if you had one?', 'Which animal would make the funniest boss?', 'What is the best trip you ever took?', 'What are you surprisingly good at?', 'What would your perfect Sunday look like?', 'Which smell takes you straight back to childhood?', 'If this group were a band, what would it be called?'];
+/** So the AI does not ask the same thing every time. */
+export const THEMES = ['food', 'music', 'travel', 'childhood games', 'films', 'a funny superpower', 'the perfect weekend', 'animals', 'small everyday joys', 'something new to learn', 'rainy days', 'an imaginary band'];
+export const GAME_NAMES = { quiz: 'quiz night', ball: 'beach ball', truth: 'truth or dare', draw: 'draw and guess' };
+export const INVITES = { quiz: ['How about quiz night? Eight quick questions, and the fastest right answer wins.', 'Time for quiz night! Who knows the most here?'], ball: ['Who is up for beach ball? Let’s see how long you can keep it in the air.', 'Beach ball, anyone? Don’t let it drop!'],
+  truth: ['Shall we spin the bottle for truth or dare? You can always pass.', 'Truth or dare, anyone? Nothing scary, I promise.'], draw: ['How about draw and guess? No talent needed, that is the fun part.', 'Draw and guess! Who can draw a cat that looks like a cat?'] };
+export const HELLOS = ['Welcome, everyone! I’m your host. Say hi, and tell us how your day was.', 'Hello, hello! I’m your host tonight. Who wants to say hi first?'];
+export const JOINS = ['Welcome, {name}! Good to have you here.', '{name} is here! Everyone say hi.', 'Hi {name}, you came just in time.'];
+export const AFTER = ['That was fun! ', 'Well played, everyone! ', 'What a round! '];

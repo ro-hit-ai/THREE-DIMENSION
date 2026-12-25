@@ -36,6 +36,14 @@ Games the avatars play while people are away together. They need no server of th
 - Whoever has the ball throws it to someone, who presses **Catch!** (or the space bar) when it arrives. Too early or too late, and it falls. The score is the longest rally; the ball gets quicker.
 - Whether it was caught is said by the page of whoever it flew to: only there the moment is right, whatever the line's delay.
 
+## The host
+A group hangout has a host, so it never goes quiet (`games/host.js`, `games/hostWords.js`, `games/hostView.js`).
+- It greets whoever comes. After 35 seconds without a word, a voice, a sticker or a game it asks everyone a light question; if it stays quiet it offers a game, quiz night first. One yes starts it. When a game ends it offers the next one.
+- After three times without any answer it waits until someone says something. Anyone may ask it for a question (**🎮 Games**); whoever runs the hangout can turn it off, for everyone.
+- The page of whoever runs the hangout decides, and pages take the host's words from that page only. When that person leaves, the next one's page goes on.
+- The words come from the AI on that person's computer, written ahead, one at a time. They are used only when they fit: short, one question, nothing about love, money, faith, politics or private things. Otherwise, and on the friends' page, where there is no AI, the host uses our own sentences.
+- The AI is told the place and what the hangout is about. It is never told who is there or what anyone said.
+
 ## Shared
 `games/lead.js` is what the quiz, truth or dare and the ball share: one page leads, the others follow, and the game ends when the leader goes. With two either may stop it. Only one game goes on at a time.
 `games/fit.js` puts the camera so that the game stands where no panel is. `remote.ride(fn, { pets })` says where everyone stands meanwhile (`rooms/remote.js`).
