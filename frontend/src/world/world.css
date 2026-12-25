@@ -43,7 +43,7 @@
 .world-trip { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); width: min(430px, calc(100% - 32px)); padding: 14px; display: grid; gap: 10px; text-align: center; }
 #world .world-trip .world-where { color: var(--ink); font-weight: 600; } .world-heard { color: var(--ink) !important; }
 body.in-world #view-tools, body.in-world #drawer, body.in-world [id^='living'] { display: none !important; }
-body.in-world #rail .nav-btn:not(#nav-world) { opacity: 0.35; pointer-events: none; }
+body.in-world:not(.on-square) #rail .nav-btn:not(#nav-world) { opacity: 0.35; pointer-events: none; } /* away with somebody one goes back first; on the square the menu leaves it (index.js) */
 .world-more { display: none; } .world-head h2 { margin-right: auto; } .world-head { gap: 8px; }
 @media (max-width: 560px), (max-width: 1100px) and (orientation: portrait) {
   #world { inset: var(--top) 0 var(--nav-h) 0; }
@@ -80,6 +80,7 @@ body.in-world #stage-record { display: none; } /* nobody is filmed by someone th
 .world-pick { display: grid; grid-template-columns: 90px 1fr; align-items: center; }
 #world select { min-height: 40px; min-width: 0; padding: 8px 12px; border: 1px solid var(--edge); border-radius: 12px; background: var(--soft); color: var(--ink); font: inherit; }
 .world-group { position: absolute; right: 16px; top: 16px; bottom: 16px; width: 330px; padding: 14px; display: flex; flex-direction: column; gap: 10px; background: rgba(20, 22, 29, 0.93); border: 1px solid var(--line); border-radius: 18px; }
+.world-group { overflow: hidden auto; } .world-group > :is(.pet-play, .game-menu, .world-row, .world-stickers) { flex: none; } /* a low window: the panel scrolls, no button is squeezed or runs out of it */
 .world-group h2 { margin: 0; font-size: 17px; overflow-wrap: anywhere; } .world-group .world-trouble { margin: 0; color: var(--ink); }
 .world-who { flex: 0 1 auto; max-height: 45%; overflow: auto; } .world-who summary { cursor: pointer; min-height: 28px; color: var(--muted); } .world-who li { flex-wrap: wrap; padding: 2px 4px; border-radius: 12px; border: 1px solid transparent; }
 .world-who li.talks { border-color: var(--good, #5fd08a); } .world-who li.open { background: var(--soft); }
@@ -118,7 +119,7 @@ body.in-world #stage-record { display: none; } /* nobody is filmed by someone th
 .game-boxes { display: grid; gap: 8px; } .game-boxes > [hidden] { display: none; } .game-menu { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; flex: none; } .game-menu[hidden] { display: none !important; }
 #world .game-card, .game-card { margin: 0; padding: 10px 12px; border-radius: 12px; background: rgba(255, 255, 255, 0.08); font-size: 17px; line-height: 1.35; font-weight: 600; text-align: center; color: var(--ink); overflow-wrap: anywhere; } .game-acts { flex-wrap: wrap; } #world .game-acts > button { flex: 1 1 40%; }
 #world .game-catch, .game-catch { min-height: 64px; font-size: 20px; touch-action: none; } #world .game-catch.ready { background: #2fa35c; } .game-catch[hidden] { display: none !important; }
-#world .quiz-choices button, .quiz-choices button { min-height: 46px; padding: 6px 8px; color: #fff; font-weight: 700; border: 2px solid transparent; white-space: normal; overflow-wrap: anywhere; } #world .quiz-choices button:disabled { opacity: 1; } #world .quiz-choices button.mine { border-color: #fff; } #world .quiz-choices button.dim { opacity: 0.4; }
+#world .quiz-choices button, .quiz-choices button { min-height: 46px; padding: 6px 8px; color: #fff; font-weight: 700; border: 2px solid transparent; white-space: normal; overflow-wrap: anywhere; } #world .world-rig .quiz-choices button { color: #fff; } #world .quiz-choices button:disabled { opacity: 1; } #world .quiz-choices button.mine { border-color: #fff; } #world .quiz-choices button.dim { opacity: 0.4; }
 /* Where to? (world/travel.js) */
 .world-side { grid-template-columns: minmax(0, 1fr); } .world-ways { flex-wrap: wrap; }
 .world-ways > button { white-space: nowrap; padding-inline: 8px !important; font-size: 14px !important; } .world-ways > button[hidden], .world-hop-in[hidden] { display: none; }
@@ -133,7 +134,6 @@ body.in-world #stage-record { display: none; } /* nobody is filmed by someone th
 @keyframes cloud-in { from { opacity: 0; scale: 0.7; } } @media (prefers-reduced-motion: reduce) { .ride-clouds p { animation: none; } }
 .world-trip.driving .world-heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } /* the clouds show it */
 /* Friends beside the square: the same drawer as from the menu */
-body.on-square #rail #nav-dating.nav-btn { opacity: 1; pointer-events: auto; }
 body.on-square[data-panel='dating-panel'] #drawer { display: flex !important; }
 body.on-square[data-panel='dating-panel'] :is(.world-side, .world-hint) { display: none; }
 body.on-square[data-panel='dating-panel'] #world { left: var(--stage-left); }
