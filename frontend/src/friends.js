@@ -7,6 +7,6 @@ export const HEALTH_SECONDS = FRIENDS ? 60 : 5;
 
 /** What is agreed to when signing up. */
 export const consentText = (friends = FRIENDS) => (friends
-  ? 'I agree that my profile, answers and messages are stored on the computer of the friend who invited me, for the friends test. That friend can read them, and also what a report holds: its note and the last messages. What I write and what my avatar says out loud passes through ngrok, the service that carries this address. I can delete my profile here at any time; reports stay until that friend deletes them.'
+  ? 'I agree that my profile, answers and messages are stored on the computer of the friend who invited me, for the friends test. That friend can read them, and also what a report holds: its note and the last messages. They also see when I was last on this page. What I write and what my avatar says out loud passes through ngrok, the service that carries this address. I can delete my profile here at any time; reports stay until that friend deletes them.'
   : 'I agree that my profile and answers are stored on this computer for the friends test. I can delete them here at any time.');
 export const storedOn = (friends = FRIENDS) => (friends ? 'the computer of the friend who invited you' : 'this computer');

@@ -33,6 +33,8 @@ class Settings(BaseSettings):
     # --- the entrance for invited friends (app/friends.py, docs/FRIENDS_ONLINE.md): a program of its own, off unless started; this computer only, a private network brings the friends to it ---
     friends_port: int = 8020
     friends_page: Path = REPO_ROOT / "frontend" / "dist-friends"  # made with `npm run build:friends`
+    # --- the owner's page (app/admin.py, docs/ADMIN.md): a program of its own, off unless started; this computer only, never through ngrok ---
+    admin_port: int = 8030
 
     # --- upload limits ---
     max_upload_mb: float = 10.0

@@ -30,7 +30,8 @@ rooms. Saved photos, 3D heads, the AI chat and the talking photo open without a 
 ## What is stored on your computer
 
 Their profile, answers, choices and messages, and reports with their note and last messages (docs/DATING_SAFETY.md). Whoever can open the files of this
-computer can read them; the sign-up page says so. What someone types on a hangout is made into sound here and deleted after it has played. Hangouts are not
+computer can read them; the sign-up page says so. Also when each browser first opened its invite and when it was last here, for the owner's page (docs/ADMIN.md); the
+sign-up page says that too. What someone types on a hangout is made into sound here and deleted after it has played. Hangouts are not
 recorded, and speech from the microphone goes from browser to browser.
 
 ## Setting it up
