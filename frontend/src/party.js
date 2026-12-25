@@ -33,6 +33,13 @@ export function createParty({ scene, camera, renderer }, { calm = () => false, o
   function prepare(name) {
     if (!name) { coming?.job.drop(); coming = null; } else if (shownName !== name && coming?.name !== name && IN_STEPS[name]) { prepare(null); coming = { name, job: ahead.start(IN_STEPS[name](), (p) => warm({ renderer, scene, camera }, p.group)) }; }
   }
+  let waiting = null; // { name, then }: called when that place can be shown without the picture standing still
+  /** then () is called when the place is built and with the graphics card, at once when there is nothing to wait for. Returns how to call it off. */
+  function later(name, then) {
+    if (!IN_STEPS[name] || shownName === name) { then(); return () => {}; }
+    prepare(name); const w = waiting = { name, then };
+    return () => { if (waiting !== w) return; waiting = null; if (coming?.name === name) prepare(null); };
+  }
   function backdrop(name) {
     const b = BACKDROPS[name] ?? DATE_PLACES[name];
     if (b?.real && shownName === name) return; // it is standing already
@@ -69,7 +76,9 @@ export function createParty({ scene, camera, renderer }, { calm = () => false, o
     if (Math.abs(picture.repeat.x - x) + Math.abs(picture.repeat.y - y) > 1e-4) { picture.repeat.set(x, y); picture.offset.set((1 - x) / 2, (1 - y) / 2); }
   }
   function update(dt) {
-    ahead.tick(); fill(); real?.update(dt, camera);
+    ahead.tick();
+    if (waiting && (coming?.name !== waiting.name || coming.job.ready)) { const { name, then } = waiting; waiting = null; if (coming?.name === name || shownName === name) then(); }
+    fill(); real?.update(dt, camera);
     if (time > 4.5) { pieces.visible = false; return; }
     time += dt;
     bits.forEach((b, i) => {
@@ -80,5 +89,5 @@ export function createParty({ scene, camera, renderer }, { calm = () => false, o
     });
     pieces.instanceMatrix.needsUpdate = true;
   }
-  return { backdrop, prepare, ahead, confetti, update, /** The picture behind the avatar, or null. */ get picture() { return picture?.image ?? null; }, /** The 3D place it stands in, or null. */ get place() { return real?.group ?? null; } };
+  return { backdrop, prepare, later, ahead, confetti, update, /** The picture behind the avatar, or null. */ get picture() { return picture?.image ?? null; }, /** The 3D place it stands in, or null. */ get place() { return real?.group ?? null; } };
 }

@@ -32,6 +32,7 @@
 .world-name { display: grid; gap: 5px; font-size: 13px; }
 .world-hint { bottom: 98px; font-size: 13px; animation: world-away 1s 12s forwards; }
 .world-note { top: 16px; } .world-note:empty { display: none; }
+#world:has(> .world-card:not([hidden])) > .world-hint { opacity: 0; } /* it would show through the card */
 @keyframes world-away { to { opacity: 0; visibility: hidden; } }
 .world-card { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); width: min(430px, calc(100% - 32px)); padding: 18px; display: grid; gap: 12px; text-align: center; animation: world-up 0.3s var(--ease); }
 @keyframes world-up { from { opacity: 0; transform: translate(-50%, 14px); } }

@@ -34,7 +34,7 @@ import { keepDrawing, keptDrawing } from './avatar/drawing.js';
 import { lookPicture } from './ui/pictures.js';
 import { DEFAULT_LOOK } from './avatar/wardrobe.js';
 import { initHeadPanel } from './heads/panel.js';
-import { initDressUp, keepFigure, keepHair, keptFigure, keptHair } from './dressUp.js';
+import { initDressUp, keepBody, keepFigure, keepHair, keptBody, keptFigure, keptHair } from './dressUp.js';
 import { createParty } from './party.js';
 import { buildSplatHeadRig } from './heads/headRig.js';
 import { initPresenter } from './present/panel.js';
@@ -154,6 +154,9 @@ async function showKind(kind) {
   }
 }
 
+/** What the person made of the avatar is there again next time; one from a photo is not kept here. */
+function keepStage() { if (!linkedAvatarId) keepBody(localStorage, { kind: wanted, spec: editor.getSpec() }); }
+
 async function loadPhotoFace(id) {
   if (photo.id === id && photo.texture) return; // already loaded for this photo (e.g. after a reset of the values)
   const r = await buildFaceTexture(id);
@@ -264,7 +267,7 @@ for (const name of avatar.reactionNames) {
 // ---- character panel: which body + spec editor ----
 let saveTimer = null;
 const editor = initSpecEditor(document.getElementById('spec-panel'), {
-  onKind: showKind,
+  onKind: (kind) => showKind(kind).then(keepStage),
   onInput(spec) {
     if (cast && spec.colour_cast !== castShare) { // the slider moved: the skin swatch follows (picking a colour afterwards overrides it), and so does the photo
       castShare = spec.colour_cast;
@@ -279,6 +282,7 @@ const editor = initSpecEditor(document.getElementById('spec-panel'), {
   },
   getPhotoSkin: () => measured?.skin_tone ?? photo.skinMedian,
   onCommit(spec) {
+    keepStage();
     if (!linkedAvatarId) { if (wanted !== 'female') keepHair(localStorage, spec); return; } // what is kept is the man's hair
     clearTimeout(saveTimer);
     editor.setStatus('Saving...');
@@ -371,8 +375,8 @@ const uploads = initUploadPanel(document.getElementById('upload-panel'), {
   },
 });
 
-editor.setSpec({ ...editor.getSpec(), ...keptHair(localStorage), ...keptFigure(localStorage) }); // a photo loaded later brings its own hair
-showKind('male');
+editor.setSpec({ ...editor.getSpec(), ...keptHair(localStorage), ...keptFigure(localStorage), ...keptBody(localStorage)?.spec }); // a photo loaded later brings its own hair
+showKind(keptBody(localStorage)?.kind ?? 'male');
 
 // ---- photo-real 3D head from a video (heads/, docs/HEAD_3D.md) ----
 /** Shows a parsed head file instead of the body, close up. */
@@ -400,6 +404,7 @@ let placeLight = null, moodLight = null; // the light of the 3D place, and what 
 const party = createParty(stage, { calm: () => mq.matches, onPlace(l) { placeLight = l; moodLight?.setPlace(l); } });
 let homePlace = null; // on the home screen (ui/home.js), for whoever has not picked a backdrop
 const showPlace = (look = dressing.getLook()) => party.backdrop(datePlace ?? (look.backdrop === 'studio' ? homePlace : null) ?? look.backdrop);
+let placeWaits = null; // calls off a place that is still being built
 let datePlace = null; // where a date is (dating/dateView.js); null: no date
 function takePhoto() {
   if (whyNoRecording()) { editor.setStatus(whyNoRecording()); return; }
@@ -521,15 +526,18 @@ const rooms = initRooms({
 // ---- the dating profile (dating/, docs/DATING_PROFILES.md): links the avatar built from the photo, when there is one ----
 const dating = initDating({
   currentAvatarId: () => linkedAvatarId, rooms, pets: () => pets, view: { stage, reducedMotion: () => mq.matches, hush: () => speech.stop(), lipDelay: () => Number(document.getElementById('speech-delay').value) / 1000 },
-  onStage: () => ({ kind: wanted, spec: shown(editor.getSpec()), look: dressing.getLook() }), say: (words) => speech.speakText(words), body: { now: () => wanted, use: showKind,
+  onStage: () => ({ kind: wanted, spec: shown(editor.getSpec()), look: dressing.getLook() }), say: (words) => speech.speakText(words), body: { now: () => wanted, use: (kind) => showKind(kind).then(keepStage), kept: () => !!keptBody(localStorage),
     async wear({ kind, spec, wear }) { // the avatar from the dating card: what a card keeps, on the face shape that is there
       await showKind(kind);
       const { skin_tone, hair_color, hair_style, facial_hair, build, height, shirt_color, trouser_color } = spec;
       editor.change({ skin_tone, hair_color, hair_style, facial_hair, build, height, shirt_color, trouser_color });
-      dressing.change({ ...wear, print: dressing.getLook().print, backdrop: dressing.getLook().backdrop });
+      if (wear) dressing.change({ ...wear, print: dressing.getLook().print, backdrop: dressing.getLook().backdrop });
     } },
   stage: { // on a date the place is the one both picked; afterwards Dress up's own backdrop is back
-    place(name) { datePlace = name; showPlace(); },
+    place(name, soon = false) { // soon: built a little at a time, and shown when it is ready
+      placeWaits?.(); placeWaits = null; const show = () => { datePlace = name; showPlace(); };
+      if (soon) placeWaits = party.later(name, show); else show();
+    },
     confetti() { if (!mq.matches) party.confetti(); }, glad() { avatar.feel?.('glad', 2.5); },
     act(name) { if (!mq.matches && avatar.kind !== 'head3d') avatar.play(name)?.catch?.(() => {}); }, body: () => { setAutoRotate(false); setFaceView(false); }, // for the profile on the whole screen (dating/guide.js)
   },

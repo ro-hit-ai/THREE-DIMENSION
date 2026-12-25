@@ -1,17 +1,22 @@
-// First of all (main.js imports it before anything else): asks for the files of the body the page always starts with (avatar/maleRig.js, loadMaleBody), so they
+// First of all (main.js imports it before anything else): asks for the files of the body the page starts with (loadMaleBody, loadFemaleBody), so they
 // come while the page is still being set up. Not in index.html: there they took the line from the script, and on a phone the buttons came a second later.
 import { startHair } from './avatar/hairAhead.js';
 import { DEFAULT_SPEC } from './avatar/spec.js';
-import { keptFigure, keptHair } from './dressUp.js';
+import { keptBody, keptFigure, keptHair } from './dressUp.js';
 
-export const FIRST = [
+const FACE = [['/models/face-model/face-model.json', 'fetch'], ['/models/face-model/face-model.bin', 'fetch']];
+export const FIRST = { male: [
   ['/models/male08/male08.glb', 'fetch'], ['/models/male08/head.jpg', 'image'], ['/models/male08/body.jpg', 'image'], ['/models/male08/hair.webp', 'image'],
-  ['/models/male08/skin-mask.png', 'image'], ['/models/face-model/face-model.json', 'fetch'], ['/models/face-model/face-model.bin', 'fetch'],
-];
+  ['/models/male08/skin-mask.png', 'image'], ...FACE,
+], female: [
+  ['/models/female01/female01.glb', 'fetch'], ['/models/female01/head.jpg', 'image'], ['/models/female01/body.jpg', 'image'], ['/models/female01/hair.webp', 'image'],
+  ['/models/female01/skin-mask.png', 'image'], ['/models/female01/face-map.bin', 'fetch'], ...FACE,
+] };
 if (typeof document !== 'undefined') {
-  for (const [href, as] of FIRST) document.head.append(Object.assign(document.createElement('link'), { rel: 'preload', as, crossOrigin: 'anonymous', href })); // crossOrigin: as three.js asks for them, or they would be fetched twice
-  const { hair_style, figure } = { ...DEFAULT_SPEC, ...keptHair(localStorage), ...keptFigure(localStorage) }; // as main.js starts
-  startHair(hair_style, figure, () => new Worker(new URL('./avatar/hair.worker.js', import.meta.url), { type: 'module' }));
+  const own = keptBody(localStorage), kind = own?.kind ?? 'male';
+  for (const [href, as] of FIRST[kind]) document.head.append(Object.assign(document.createElement('link'), { rel: 'preload', as, crossOrigin: 'anonymous', href })); // crossOrigin: as three.js asks for them, or they would be fetched twice
+  const { hair_style, figure } = { ...DEFAULT_SPEC, ...keptHair(localStorage), ...keptFigure(localStorage), ...own?.spec }; // as main.js starts
+  if (kind === 'male') startHair(hair_style, figure, () => new Worker(new URL('./avatar/hair.worker.js', import.meta.url), { type: 'module' }));
 }
 
 /** The picture of the avatar that is there from the start (index.html, #still) goes when the real one is drawn, or when something else is shown. */
