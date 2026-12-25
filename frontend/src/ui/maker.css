@@ -1,0 +1,33 @@
+/* "Photo to avatar" on the stage (ui/maker.js): a button, or a small card with the ways to begin. Only opacity and place move: nothing the graphics card feels. */
+#maker { position: fixed; z-index: 6; left: calc(var(--rail) + 16px); top: calc(var(--top) + 14px); display: grid; border-radius: 26px; background: rgba(24, 22, 38, 0.94); box-shadow: 0 8px 26px rgba(0, 0, 0, 0.4), 0 0 0 1.5px var(--accent-hover); animation: maker-in 0.6s var(--ease) backwards; }
+#maker.open { width: min(312px, calc(100vw - 24px)); border-radius: 20px; }
+body:is([data-panel], .at-home, .in-world, .presenting, .dating-full) #maker, body:has(#welcome:not([hidden])) #maker { display: none; }
+#maker button { min-height: 44px; border: 0; cursor: pointer; }
+.maker-pill { display: flex; align-items: center; gap: 10px; padding: 4px 18px 4px 5px; border-radius: 26px; background: none; font-size: 14.5px; white-space: nowrap; }
+#maker.open .maker-pill strong { display: none; } #maker.open .maker-pill { position: absolute; left: 6px; top: 8px; padding: 4px; }
+.maker-shot { position: relative; flex: none; } .maker-cam { position: absolute; right: -5px; bottom: -3px; display: grid; place-items: center; width: 21px; height: 21px; border-radius: 50%; background: var(--accent); font-size: 11px; }
+#maker.open .maker-cam { right: -2px; bottom: 0; width: 27px; height: 27px; font-size: 14px; }
+.maker-faces { display: block; position: relative; flex: none; width: 42px; height: 42px; overflow: hidden; border-radius: 50%; background: var(--accent-soft); box-shadow: 0 0 0 2px var(--accent-hover); }
+#maker.open .maker-faces { width: 72px; height: 72px; }
+.maker-faces img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; animation: maker-face 12s calc(var(--n) * 2s) infinite; }
+.maker-faces img:first-child { opacity: 1; } /* under the others, so there is always a face */
+.maker-card { display: grid; gap: 10px; padding: 14px; } .maker-card[hidden] { display: none; }
+.maker-card p { display: grid; align-content: center; min-height: 66px; margin: 0; padding: 0 26px 0 84px; line-height: 1.3; }
+.maker-card p strong { font-size: 16.5px; } .maker-card p span { margin-top: 3px; font-size: 13px; color: var(--muted); }
+.maker-ways { display: flex; gap: 8px; } .maker-ways button { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 7px; padding: 0 12px; border-radius: 13px; font-size: 13.5px; font-weight: 650; white-space: nowrap; }
+.maker-ways button:first-child { background: var(--accent); color: #fff; } .maker-ways button:first-child:hover { background: var(--accent-hover); }
+#maker .maker-shut { position: absolute; right: 0; top: 0; width: 44px; padding: 0; background: none; color: var(--muted); font-size: 13px; } #maker .maker-shut:hover { color: var(--ink); }
+#hello { top: calc(var(--top) + 82px); } /* under the button; one card at a time */
+body:has(#maker.open) #hello { display: none; }
+@keyframes maker-in { from { opacity: 0; translate: -18px 0; } }
+@keyframes maker-face { 0% { opacity: 0; } 4%, 17% { opacity: 1; } 22%, 100% { opacity: 0; } }
+@media (max-width: 560px), (max-width: 1100px) and (orientation: portrait) {
+  #maker { left: 12px; top: calc(var(--top) + 10px); }
+  #maker.open { top: auto; bottom: calc(var(--nav-h) + 84px); } /* away from the face */
+  #hello { top: auto; }
+}
+@media (max-width: 560px) { /* the button is where the tip was: the tip goes over the line to write in, once the alert there has gone */
+  body:has(#maker:not(.open)) #living #living-hint { top: auto; bottom: 84px !important; right: 8px; }
+  body:has(#maker:not(.open)):has(#hello:not([hidden])) #living #living-hint { visibility: hidden; }
+}
+@media (prefers-reduced-motion: reduce) { #maker, .maker-faces img { animation: none; } }
