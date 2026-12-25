@@ -215,3 +215,13 @@ Each entry goes from symptom to cause to fix. If a step has no record, the entry
 - **Fix:** a list of unkind words and patterns. If one appears, the sentence is thrown away and a written one is used.
 - **Limit:** a list of words does not understand meaning. It catches the known ways of being unkind.
 - **Lesson:** an instruction is a wish; a check is a rule. You need both.
+
+<a id="b-022"></a>
+### B-022: The history has only 111 commits
+
+- **Status:** solved while preparing this book, 26 December.
+- **Symptom:** the first count said 111 commits on `main`, and the project seemed to begin late.
+- **Cause:** the copy was *shallow*: Git had fetched only the newest part. Git does not warn when you count in such a copy.
+- **How to check:** `git rev-parse --is-shallow-repository` says it plainly.
+- **Fix:** a complete copy: 610 commits.
+- **Lesson:** before you count, ask whether you have everything.

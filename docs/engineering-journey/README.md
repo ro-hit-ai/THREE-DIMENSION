@@ -39,7 +39,7 @@ Codes such as `9886a2d` are commits. `git show 9886a2d` shows one; `git show 988
 | 10 | [Games and interactions](features/10-games-and-interactions.md) | written |
 | 11 | [ABIA: the design journey](features/11-abia.md) | written |
 | 12 | [Testing and debugging as a system](features/12-testing.md) | written |
-| 13 | How the AI agents worked together | planned |
+| 13 | [How the AI agents worked together](features/13-ai-agents.md) | written |
 
 Architecture evolution, and frontend and backend engineering, grow inside these chapters and get overview pages once enough chapters exist.
 

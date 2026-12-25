@@ -43,7 +43,7 @@ Source: the Git history of `main` up to `9cc4344`, 610 commits, 221 of them merg
 | `9a081c5` | 24 Dec | Invited friends can join from their own computers. [Chapter 8](features/08-friends-and-social.md) |
 | `cee9697` | 25 Dec | The first games in the World. [Chapter 10](features/10-games-and-interactions.md) |
 | `65269b8` | 25 Dec | The World can talk to ABIA. [Chapter 11](features/11-abia.md) |
-| `e7c504b` | 25 Dec | The grown-up style on every screen |
+| `e7c504b` | 25 Dec | The grown-up style on every screen. [Chapter 13](features/13-ai-agents.md) |
 
 ## What the shape of it says
 

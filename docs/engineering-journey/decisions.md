@@ -156,3 +156,9 @@ One entry per decision that later work depended on. "Reason" says whether it was
 - **Reason:** inferred: tests with numbers had passed while things looked wrong (B-002).
 - **What followed:** eight workflows that draw or play in a real browser; the pictures land on branches of their own.
 - **Price:** they are slow, sometimes fail for their own reasons, and somebody has to *look*.
+
+### D-027: Several sessions, one area each, and a person's yes before `main`
+- **When:** from 23 December (branches and pull requests); messages between sessions on 25 December.
+- **Reason:** recorded in part: the owner asked for communication between the running sessions.
+- **What followed:** 111 commits on one day, 211 on the next.
+- **Price:** coordination becomes work of its own, and some things are built twice.

@@ -4,11 +4,13 @@ Words are added with the chapter that first needs them. The number is that chapt
 
 | Word | Meaning here | Ch. |
 | --- | --- | ---: |
+| **Agent** | A program with a language model that acts, looks at the result and goes on. | 13 |
 | **Allow-list** | A list of what is permitted; everything else is refused. | 11 |
 | **API schema number** | A number the page compares with the backend's, so an old backend is noticed instead of causing odd errors. | 2 |
 | **Authoritative server** | The server's version of the truth counts; pages only ask. | 7 |
 | **Backend** | The Python program that answers the page's requests and keeps data. Started as one address, `/api/health`. | 1 |
 | **Blendshape score** | A number from 0 to 1 for one expression, such as `jawOpen`. MediaPipe gives 52. | 5 |
+| **Branch** | A line of work of its own in Git. | 13 |
 | **Calibration** | Finding out what a tool shows for a known or resting state, and correcting for it. | 5 |
 | **CC0, MIT** | Licences. CC0 gives up all rights; MIT allows nearly everything as long as the licence text stays with the work. | 4 |
 | **CI, workflow** | A computer at GitHub that runs checks when code arrives. | 12 |
@@ -45,6 +47,7 @@ Words are added with the chapter that first needs them. The number is that chapt
 | **Material** | How a surface answers to light: its colour, how rough, how metallic. | 1 |
 | **Median** | The middle value of a sorted list. One extreme value does not move it. | 2 |
 | **MediaPipe** | Google's free toolkit for reading faces, hands and bodies from pictures. | 5 |
+| **Merge, pull request** | Bringing a branch into another; a pull request is the page where that is described and discussed. | 13 |
 | **Merged mesh** | Many shapes joined into one, so they are drawn with one order. | 7 |
 | **Mesh** | A shape made of triangles, together with its material. | 1 |
 | **Milestone** | A step that is finished, committed and judged before the next begins. | 1 |
@@ -72,9 +75,11 @@ Words are added with the chapter that first needs them. The number is that chapt
 | **Sample rate** | How many numbers describe one second of sound, for example 22,050. | 3 |
 | **SAPI** | The speech voices built into Windows. | 3 |
 | **Scene** | The tree of everything Three.js draws: body, lights, ground. | 1 |
+| **Session** | One running conversation with an agent. A new one knows only what is written down. | 13 |
 | **SFU, MCU** | Servers in the middle of a call: one forwards every voice, the other mixes them. | 6 |
 | **Shader** | A small program on the graphics card that decides the colour of each point. | 4 |
 | **Shadow map** | A picture of the scene taken from the light, used to tell what lies in shadow. | 1 |
+| **Shallow clone** | A copy of a repository without its older history. | 13 |
 | **Signalling** | Passing on the first messages until two browsers can talk directly. | 6 |
 | **Skinning** | Points of the skin follow several bones, each with a share, so elbows bend softly. | 4 |
 | **Spec** | The short list of measurements that describes an avatar: colours, proportions, hair. | 2 |
@@ -93,3 +98,4 @@ Words are added with the chapter that first needs them. The number is that chapt
 | **WebSocket** | A line between page and server that stays open in both directions. | 6 |
 | **Wildcard** | One suggestion a day from further down the list, so not only look-alikes appear. | 8 |
 | **Worker** | A second thread in the browser. It cannot touch the page, only exchange messages with it. | 5 |
+| **Worktree** | A second folder of the same repository with another branch in it. | 13 |
