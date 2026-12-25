@@ -46,18 +46,26 @@ export function createOutfit({ body, head, bones, model, fit = null }) {
   // ---- legs under a skirt: the trousers' surface drawn in to the size of a leg, round the bones; the hem goes round the ankle into the shoe ----
   const shippedLegs = { position: Float32Array.from(position.array), normal: Float32Array.from(body.geometry.attributes.normal.array) };
   const LEG = [[0.06, 0.121, -0.01, 0], [0.115, 0.118, -0.012, 0.041], [0.2, 0.115, -0.012, 0.045], [0.34, 0.112, -0.012, 0.058], [0.44, 0.109, 0.004, 0.054], [0.5, 0.108, 0.012, 0.056], [0.7, 0.098, 0.008, 0.077], [0.84, 0.09, 0.005, 0]]; // height, middle x and z, radius (0: as shipped)
+  // hers, in her own rest pose: the ankle stands further back
+  const HER_LEG = [[-0.02, 0.12, -0.07, 0.036], [0.05, 0.119, -0.066, 0.036], [0.1, 0.118, -0.063, 0.035], [0.17, 0.116, -0.063, 0.038], [0.34, 0.11, -0.06, 0.053], [0.44, 0.106, -0.042, 0.048], [0.5, 0.104, -0.03, 0.051], [0.7, 0.096, -0.015, 0.07], [0.84, 0.09, -0.01, 0]];
+  const shape = fit ? HER_LEG : LEG, low = shape[0][0];
+  const onLeg = fit ? (u, v) => u < 0.33 && v > 0.56 : (u, v) => u < 0.305 && v < 0.465; // where the trousers are in the picture; v: from the edge that LEG was measured from
+  /** Her shoes are low and sewn to the hem: the hem stays on the shoe's edge (low at the heel, high in front) and rises from there into the ankle, as a foot does. 0 on the edge, 1 on the leg. */
+  const offShoe = (y, z) => smooth(0.004, 0.085, y - 0.017 - 0.04 * smooth(-0.09, 0.05, z));
   let slim = false;
   function slimLegs(on) {
-    if (on === slim || fit) return; // her jeans are already narrow
+    if (on === slim) return;
     slim = on;
     const p = position.array, n = body.geometry.attributes.normal.array;
     p.set(shippedLegs.position); n.set(shippedLegs.normal);
     if (on) for (let i = 0; i < position.count; i++) {
       const y = p[3 * i + 1], u = Math.min(uv.getX(i), 1 - uv.getX(i)), v = 1 - uv.getY(i);
-      if (u >= 0.305 || v >= 0.465 || y >= 0.84 || y <= 0.06) continue;
-      const k = LEG.findIndex(([h]) => h > y), a = LEG[k - 1], b = LEG[k], t = (y - a[0]) / (b[0] - a[0]), s = Math.sign(p[3 * i]) || 1, mx = s * (a[1] + (b[1] - a[1]) * t), mz = a[2] + (b[2] - a[2]) * t;
+      if (!onLeg(u, v) || y >= 0.84 || y <= low) continue;
+      const k = shape.findIndex(([h]) => h > y), a = shape[k - 1], b = shape[k], t = (y - a[0]) / (b[0] - a[0]), s = Math.sign(p[3 * i]) || 1, mx = s * (a[1] + (b[1] - a[1]) * t), mz = a[2] + (b[2] - a[2]) * t;
       const dx = p[3 * i] - mx, dz = p[3 * i + 2] - mz, r = Math.hypot(dx, dz) || 1e-6, want = (a[3] || r) + ((b[3] || r) - (a[3] || r)) * t;
-      p[3 * i] = mx + (dx / r) * want; p[3 * i + 2] = mz + (dz / r) * want; n[3 * i] = dx / r; n[3 * i + 1] = 0; n[3 * i + 2] = dz / r;
+      const on = fit ? offShoe(y, p[3 * i + 2]) : 1, fx = p[3 * i], fz = p[3 * i + 2];
+      p[3 * i] = fx + (mx + (dx / r) * want - fx) * on; p[3 * i + 2] = fz + (mz + (dz / r) * want - fz) * on;
+      const up = dz > 0 ? 0.8 * (1 - on) : 0, k1 = Math.hypot(1, up); n[3 * i] = dx / r / k1; n[3 * i + 1] = up / k1; n[3 * i + 2] = dz / r / k1; // the instep faces up a little
     }
     position.needsUpdate = body.geometry.attributes.normal.needsUpdate = true;
   }

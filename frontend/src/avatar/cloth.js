@@ -118,7 +118,7 @@ const HER_DRESS = /* glsl */`
     if (skinHere > 0.98) return c;
     float lum = dot(c, vec3(0.333)), sh = 0.0; vec3 made = c; int part = int(vClothPart + 0.5);
     bool blue = c.b > 1.05 * c.r, pink = c.r > 1.4 * c.b && lum > 0.02;
-    if (!blue && !pink && vCloth.y < 0.2) { // shoes
+    if (uv.y > 0.7 && vCloth.y < 0.2) { // shoes: a part of the picture of their own (her hands are beside them). By their colour, shoe and jeans went into each other in patches
       if (dressOn.z < 0.5) return c;
       made = shoeA * clamp(0.62 + lum * 9.0, 0.0, 1.5); made = mix(made, vec3(0.012), 1.0 - smoothstep(0.012, 0.02, vCloth.y)); clothShine = 0.35 * dressOn.z;
       return mix(made, c, skinHere);
@@ -126,7 +126,8 @@ const HER_DRESS = /* glsl */`
     if (part == 2 || blue || (vCloth.y < 1.05 && !pink && part == 0)) { // jeans (her shirt has no blue)
       float fold = lum / ${HER_JEANS.toFixed(3)};
       if (legStyle > 0) { // under a skirt: 1 bare (with shorts high up), 2 leggings
-        if (legStyle == 1 && vCloth.y < 0.64) { legSkin = 1.0; return skinTone * clamp(pow(fold, 0.12), 0.88, 1.06); }
+        if (vCloth.y < 0.062) return dressOn.z > 0.5 ? shoeA : vec3(0.026, 0.017, 0.014); // the heel of the shoe, brown as the rest
+        if (legStyle == 1 && vCloth.y < 0.64) { legSkin = 1.0; return skinTone * clamp(pow(fold, 0.03), 0.96, 1.02); } // next to nothing of the jeans' folds and seams
         return legC * clamp(pow(fold, 0.3), 0.6, 1.15);
       }
       if (dressOn.y < 0.5) return c;
