@@ -1,0 +1,14 @@
+/* "My preferences" (panel.js, docs/ABIA.md). Colours and controls are those of style.css. */
+.abia, .abia-body { display: flex; flex-direction: column; gap: 14px; } .abia { gap: 0; } .abia > *, .abia-body > * { flex-shrink: 0; }
+.abia p, .abia ul { margin: 0; } .abia ul { padding: 0; list-style: none; }
+.abia-status:not(:empty) { margin-bottom: 14px; padding: 10px 12px; border-radius: 12px; background: var(--accent-soft); } .abia-status:focus { outline: none; }
+.abia-modes { display: flex; gap: 2px; padding: 3px; border-radius: 13px; background: var(--soft); } .abia-modes button { flex: 1; background: none; }
+.abia .abia-modes button[aria-pressed='true'] { background: var(--accent); }
+.abia details > :not(summary) { margin-top: 10px; }
+.abia-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+.abia-list label { font-weight: 600; } .abia-list select { width: 128px; }
+.abia-list .abia-small { grid-column: 2; justify-self: end; min-height: 30px; padding: 2px 10px; background: none; color: var(--muted); text-decoration: underline; }
+.abia-events li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid var(--line); } .abia-events span { min-width: 0; overflow-wrap: anywhere; } .abia-events time { flex: none; color: var(--muted); }
+.abia-question { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--edge); border-radius: 12px; }
+.abia-delete { border-color: var(--bad); color: var(--bad); }
+@media (pointer: coarse) { .abia-list .abia-small { min-height: 42px; } }
