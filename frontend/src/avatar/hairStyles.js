@@ -300,7 +300,7 @@ function longFromPhoto(m, base, { reach, thick, soft }) {
   const straight = Array.isArray(m?.comb) && m.comb.filter(Number.isFinite).length >= 3; // strands that agree on a direction: straight, not waves or curls
   const cfg = longStyle({ tip: end === null ? (t) => 1.33 - 0.05 * (1 - t.front) - 0.04 * t.rand : (t) => end - 0.012 * t.rand, wave: straight ? 0.002 : 0.009 });
   return {
-    ...cfg, curve: base.curve, streaks: base.streaks, silver: base.silver, offset: 1.04 + lim(thick * 0.8, 0, 0.025), fuzz: { ...cfg.fuzz, soft: Math.max(soft, 0.008) }, long: 0, nape: 0.03, // `long` is the combed-back flag of the short plan
+    ...cfg, curve: base.curve, streaks: base.streaks, silver: base.silver, offset: 1.04 + lim(thick * 0.8, 0, 0.025), fuzz: { ...cfg.fuzz, comb: [0, -0.8, -0.2], soft: Math.max(soft, 0.008) }, long: 0, nape: 0.03, // `long` is the combed-back flag of the short plan
     comb: (t, d, side) => [(side * (0.3 + 0.3 * t.front) + sweep * t.front) * smooth(-0.45, 0.15, d[2]), 0, -0.7 * t.front - 0.1],
   };
 }
