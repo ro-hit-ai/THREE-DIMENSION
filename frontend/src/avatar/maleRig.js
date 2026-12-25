@@ -212,7 +212,7 @@ const MALE_SKIN_GLSL = /* glsl */`
     vec2 at = vec2(abs(p.x - 0.5), 1.0 - p.y); // the places below are those of the shipped head picture: from the middle, from the top
     float ear = 1.0 - smoothstep(0.8, 1.15, length((at - vec2(0.262, 0.36)) / vec2(0.036, 0.066)));
     c = mix(c, tone * dot(c, vec3(0.33)) / max(dot(tone, vec3(0.33)), 1e-4), 0.75 * ear); // the shipped ears are much redder than the rest of the head
-    if (clean) return c;
+    if (clean && !(bald && female && !usePhoto)) return c; // a woman without a photo: the hair painted on the top of his head goes, or a bald head keeps a patch of it
     float scalp = max(smoothstep(bald ? 0.132 : 0.155, bald ? 0.15 : 0.17, at.x), 1.0 - smoothstep(0.15, 0.165, at.y)) * (1.0 - smoothstep(0.52, 0.55, at.y));
     scalp *= smoothstep(0.85, 1.15, length((at - vec2(0.262, 0.36)) / vec2(0.036, 0.066))); // not the ears
     float hair = scalp * (1.0 - smoothstep(bald ? 0.5 : 0.24, bald ? 0.93 : 0.62, dot(texture2D(skin, p, bald ? 4.5 : 3.0).rgb, vec3(0.33)) / dot(shipped, vec3(0.33))));
@@ -1175,7 +1175,7 @@ export function buildMaleRig({ model, textures, faceModel = null }, { renderer =
   applySpec(spec);
 
   return {
-    root, joints, rest, kind: 'male', poses: THINK, setFingers: fingers.set, applySpec, setPhotoFace, setPhotoHair, setExpression, wear, faceShape: () => shapeState,
+    root, joints, rest, kind: 'male', poses: THINK, setFingers: fingers.set, shift: (x) => { model.position.x = x; }, applySpec, setPhotoFace, setPhotoHair, setExpression, wear, faceShape: () => shapeState,
     setPhotoMatch(v) { if (photo) { photo.match = v; repaint(); } },
     setPhotoCast(gains) { if (photo) { photo.cast = gains; repaint(); } },
     bones: follow.bones, parts: { head, body, hair }, get hasPhoto() { return !!photo; },

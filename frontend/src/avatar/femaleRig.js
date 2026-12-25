@@ -266,7 +266,7 @@ export function buildFemaleRig({ model, textures, faceModel = null, faceMap = nu
   }
   applySpec(spec);
 
-  return { root, joints, rest, kind: 'female', poses: THINK, setFingers: fingers.set, faceHeight: FACE_HEIGHT, applySpec, setExpression, wear, bones: follow.bones, parts: { head, body, hair }, colours: { tone, headHair, looseHair },
+  return { root, joints, rest, kind: 'female', poses: THINK, setFingers: fingers.set, shift: (x) => { model.position.x = x; }, faceHeight: FACE_HEIGHT, applySpec, setExpression, wear, bones: follow.bones, parts: { head, body, hair }, colours: { tone, headHair, looseHair },
     get hairStyle() { return style; }, outfit,
     setPhotoFace: face.setPhoto, setPhotoMatch: face.setMatch, setPhotoCast: face.setCast, faceShape: face.faceShape, get hasPhoto() { return !!face.photo; } };
 }

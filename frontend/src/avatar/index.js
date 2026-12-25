@@ -35,6 +35,7 @@
 import { buildRig, JOINT_NAMES } from './rig.js';
 import { walkPose } from './walk.js';
 import { sitPose } from './sit.js';
+import { REST_FINGERS, createStance, standPose } from './stand.js';
 import { mirrorJoints } from './mirror.js';
 import { GESTURES, GESTURE_NAMES, idle } from './gestures.js';
 import { ACT_GESTURES, FEELINGS } from './acting.js';
@@ -48,7 +49,6 @@ import { GAZE_LIMIT, createBlinker, createGaze, talkingHead } from './faceAnim.j
 import { MOODS, MOOD_GESTURES, MOOD_NAMES, REACTION_NAMES, createMoodMixer, gestureFace } from './moods.js';
 
 const ALL_GESTURES = { ...GESTURES, ...MOOD_GESTURES, ...ACT_GESTURES, stroke, reach, sketch, ballhold, ballreach, ballthrow };
-const STRAIGHT = [0, 0, 0, 0, 0];
 const FEEL_FADE = 0.4; // seconds a feeling takes to come and to go
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -82,7 +82,7 @@ export function createAvatar(rig = buildRig()) {
   const sit = { on: false, height: 0.47, k: 0, wheel: null }; // setSit()
   let still = false; // for a picture: the eyes stay open
   let feeling = null; // { face, t, seconds }: see feel()
-  const blinker = createBlinker(), gaze = createGaze(), moods = createMoodMixer();
+  const blinker = createBlinker(), gaze = createGaze(), moods = createMoodMixer(), stance = createStance();
 
   function play(name, opts = {}) {
     const gesture = ALL_GESTURES[name];
@@ -122,10 +122,14 @@ export function createAvatar(rig = buildRig()) {
     time += dt;
 
     const base = idle(time, ctx);
+    // standing (stand.js), as far as one does: not while walking, sitting, or in a gesture that has its own legs
+    const legs = layers.reduce((most, l) => Math.max(most, l.legs ? easeInOutCubic(clamp(l.k, 0, 1)) : 0), 0), stands = (1 - walk.k) * (1 - easeInOutCubic(sit.k)) * (1 - legs), stand = standPose(stance.update(dt, ctx.reduced));
+    for (const n in stand.rot) if (n !== 'spine' && n !== 'neck') { const b = (base.rot[n] ??= [0, 0, 0]); for (let i = 0; i < 3; i++) b[i] += stands * stand.rot[n][i]; }
+    rig.shift?.(stands * stand.shift);
     const rot = {};
     for (const n of JOINT_NAMES) rot[n] = base.rot[n] ? [...base.rot[n]] : [0, 0, 0];
-    let rootY = 0;
-    const fingers = { l: [...STRAIGHT], r: [...STRAIGHT] };
+    let rootY = stands * stand.rootY * root.scale.y;
+    const fingers = { l: [...REST_FINGERS], r: [...REST_FINGERS] };
 
     // the mood: a posture added to the idle one, and its face (below)
     const mood = moods.update(dt, time, ctx);
@@ -145,7 +149,7 @@ export function createAvatar(rig = buildRig()) {
       walk.gone += walk.speed * dt / root.scale.y;
       const step = walkPose(walk.gone, walk.k, ctx.reduced);
       for (const n in step.rot) for (let i = 0; i < 3; i++) rot[n][i] += step.rot[n][i];
-      rootY = step.rootY * root.scale.y;
+      rootY += step.rootY * root.scale.y;
     } else if (walk.speed <= 0.05) walk.gone = 0;
 
     // sitting: the arms rest under the gestures, so one can wave; the legs and the height come after them, so nothing lifts one off the seat
@@ -172,6 +176,7 @@ export function createAvatar(rig = buildRig()) {
       advance(layer, dt);
       const w = easeInOutCubic(Math.max(0, Math.min(1, layer.k)));
       const pose = layer.pose(layer.t, ctx, layer.opts);
+      layer.legs = !!(pose.rot.hip_l || pose.rot.hip_r || pose.rot.hips);
       for (const n in pose.rot) {
         const target = pose.rot[n];
         const cur = rot[n];
@@ -196,6 +201,7 @@ export function createAvatar(rig = buildRig()) {
 
     if (seated) { rest_(seated.legs); rootY = lerp(rootY, seated.rootY, sw); }
 
+    for (const n of ['spine', 'neck']) for (let i = 0; i < 3; i++) rot[n][i] += stands * stand.rot[n][i]; // evens out the tipped hips, under a gesture too
     // looking at someone: added after the gestures, so a talking beat does not turn the head back to the front
     lookAt.now = lookAt.now.map((v, i) => v + (lookAt.want[i] - v) * (1 - Math.exp(-dt / 0.3)));
     const [ly, lp] = lookAt.now;

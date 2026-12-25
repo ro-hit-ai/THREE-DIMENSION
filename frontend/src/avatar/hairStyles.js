@@ -522,12 +522,13 @@ function singleHair(style, pts, first, id, g0, w0, out) {
 export const EDGE_HAIRS = 1400; // short fine hairs along the front hairline
 /** The fine hairs at the forehead: short, close to the skin, from just below the hairline to where the hair is full, lying the way the hair is combed but less orderly. */
 function addEdgeHairs(style, cfg, rand, out) {
+  const own = style === 'photo' ? 1 : 1.5; // a built-in style's edge is softer than the one measured in a photo: longer hairs, and easier to see
   const { c, r } = skullOf(style), n = cfg.segments + 1;
   let made = 0;
   for (let tries = 0; made < EDGE_HAIRS && tries < EDGE_HAIRS * 40; tries++) {
     const az = (rand() - 0.5) * 1.7, y = 0.25 + 0.55 * rand(), rad = Math.sqrt(1 - y * y), d = [Math.sin(az) * rad, y, Math.cos(az) * rad], over = aboveEdge(style, d);
     if (Math.abs(d[0] * r[0]) > 0.052 || over < -0.0025 || over > 0.009 || rand() > smooth(-0.004, 0.003, over)) continue;
-    const t = { top: smooth(0.15, 0.85, d[1]), front: 1, rand: rand() }, h = ((0.006 + 0.01 * rand()) * (0.7 + 0.6 * smooth(-0.002, 0.008, over))) / (n - 1), turn = (rand() - 0.5) * 1.1, bend = (rand() - 0.5) * 0.12, off = 0.0005 + 0.0025 * rand();
+    const t = { top: smooth(0.15, 0.85, d[1]), front: 1, rand: rand() }, h = (own * (0.006 + 0.01 * rand()) * (0.7 + 0.6 * smooth(-0.002, 0.008, over))) / (n - 1), turn = (rand() - 0.5) * 1.1, bend = (rand() - 0.5) * 0.12, off = 0.0005 + 0.0025 * rand();
     let u = d; const pts = [];
     for (let i = 0; i < n; i++) {
       const skin = skinAlong(u), up = norm([u[0] / r[0], u[1] / r[1], u[2] / r[2]]), stand = 0.0004 + off * Math.sin((1.9 * i) / (n - 1));
@@ -535,7 +536,7 @@ function addEdgeHairs(style, cfg, rand, out) {
       const way = norm(flowOf(cfg, t, u)), across = cross(up, way), go = [0, 1, 2].map((k) => way[k] + across[k] * (turn + bend * i)), away = go[0] * up[0] + go[1] * up[1] + go[2] * up[2], lie = norm(go.map((v, k) => v - up[k] * away));
       u = norm([0, 1, 2].map((k) => u[k] + (lie[k] * h) / r[k]));
     }
-    singleHair(style, pts, out.pos.length / 3, rand(), 0.85 + 0.3 * rand(), 0.00016, out);
+    singleHair(style, pts, out.pos.length / 3, rand(), 0.85 + 0.3 * rand(), 0.00016 * own, out);
     made++;
   }
   return made;
@@ -567,7 +568,8 @@ export function buildHair(style, { seed = 7, figure = 'male' } = {}) {
     const onHead = (p) => norm([(p[0] - sk.c[0]) / sk.r[0] ** 2, (p[1] - sk.c[1]) / sk.r[1] ** 2, (p[2] - sk.c[2]) / sk.r[2] ** 2]);
     // below the head long hair faces away from the body's middle, not from the skull's (that would face down, along the hair)
     const normalAt = cfg.hang ? (p) => { const k = smooth(1.66, 1.56, p[1]), a = onHead(p), b = norm([p[0], 0.1, p[2] + 0.01]); return norm([0, 1, 2].map((i) => a[i] * (1 - k) + b[i] * k)); } : onHead;
-    const first = pos.length / 3, id = rand(), fine = lying ? 0.35 + 0.65 * smooth(0, 1.3 * edgeFade(d), aboveEdge(style, d)) : 1; // the hair at the edge is finer
+    const front = !lying && !loose && !cfg.hang && !cfg.aside && cfg.fuzz ? smooth(0.2, 0.5, d[2]) : 0, thin = 1 - 0.65 * front * (1 - smooth(0.001, 0.016, aboveEdge(style, d))); // at the forehead of a built-in style too
+    const first = pos.length / 3, id = rand(), fine = lying ? 0.35 + 0.65 * smooth(0, 1.3 * edgeFade(d), aboveEdge(style, d)) : thin; // the hair at the edge is finer
     for (let i = 0; i < n; i++) {
       const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)];
       const tangent = norm([b[0] - a[0], b[1] - a[1], b[2] - a[2]]);
@@ -587,6 +589,8 @@ export function buildHair(style, { seed = 7, figure = 'male' } = {}) {
   if (locks) {
     const out = { pos, shade, idx, normals, along, card, silver, hairs };
     count += addFlyaways(style, cfg, locks, rand, out) + addEdgeHairs(style, cfg, rand, out);
+  } else if (cfg.fuzz && !cfg.hang && !cfg.aside && !fuzzOnly(style)) { // short fine hairs before the hairline, or it is as sharp as the edge of a cap
+    count += addEdgeHairs(style, { ...cfg, segments: 5 }, rand, { pos, shade, idx, normals, along, card, silver, hairs });
   }
   const positions = new Float32Array(pos), head = cfg.hang ? new Float32Array(positions.length / 3).map((_, i) => withHead(positions[3 * i + 1])) : null; // long hair: how much each point goes with the head
   return { positions, shade: new Float32Array(shade), indices: new Uint32Array(idx), strands: count, normals: new Float32Array(normals), along: new Float32Array(along), card: new Float32Array(card), silver: new Float32Array(silver), hairs: new Float32Array(hairs), head };

@@ -126,7 +126,7 @@ export function createTouch({ canvas, camera, getAvatar, allowed = () => true, r
   }
 
   // ---- the light on a part ----
-  const uniforms = { colour: { value: new THREE.Color('#b9a6ff') }, strength: { value: 0 }, sweep: { value: -1 } };
+  const uniforms = { colour: { value: new THREE.Color('#ecd9b4') }, strength: { value: 0 }, sweep: { value: -1 } };
   const make = ({ soft, fill, grow = 0, strands = false }) => new THREE.ShaderMaterial({
     uniforms: { ...uniforms, soft: { value: soft }, fill: { value: fill }, grow: { value: grow } }, vertexShader: GLOW.vertex, fragmentShader: GLOW.fragment, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneMinusDstColorFactor, blendDst: THREE.OneFactor, // brightens, and never burns out
     side: strands ? THREE.DoubleSide : THREE.FrontSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
