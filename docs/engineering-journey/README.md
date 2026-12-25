@@ -41,12 +41,22 @@ Codes such as `9886a2d` are commits. `git show 9886a2d` shows one; `git show 988
 | 12 | [Testing and debugging as a system](features/12-testing.md) | written |
 | 13 | [How the AI agents worked together](features/13-ai-agents.md) | written |
 
-Architecture evolution, and frontend and backend engineering, grow inside these chapters and get overview pages once enough chapters exist.
+## Overviews and journals
+
+| Page | What it answers |
+| --- | --- |
+| [Architecture](architecture.md) | how the whole grew, which borders held, where it hurts |
+| [Frontend](frontend.md) | life without React, the drawing loop, Three.js, loading |
+| [Backend](backend.md) | the programs, the way of a request, data, protection |
+| [Feature journal](feature-journal.md) | every feature on one line, with what is open |
+| [Decisions](decisions.md) | why it is the way it is, and the price |
+| [Debugging](debugging.md) | symptom, cause, fix, lesson |
+| [Glossary](glossary.md) | the words |
 
 ## Keeping it growing
 
-For a new feature, copy [the template](features/TEMPLATE.md), fill it in while the work is fresh, and add its decisions, bugs and new words to the
-three journals. What is not written down on the day is mostly lost: chapter 1 shows how much.
+For a new feature, copy [the template](features/TEMPLATE.md), fill it in while the work is fresh, and add its line, decisions, bugs and new words to
+the journals. What is not written down on the day is mostly lost: chapter 1 shows how much.
 
 ## What is left out on purpose
 
