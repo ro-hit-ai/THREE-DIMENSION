@@ -1,0 +1,35 @@
+/* The look of the page (docs/LAYOUT.md): its colours, and the finish of what one presses. Loaded last. Two roles are kept apart: --accent is only for the
+   one thing to press next, --chosen shows quietly what is selected. */
+:root[data-theme='ivory'] {
+  --bg: #0f0e0d; --glass: 23 21 19; --surface: #171513; --soft: #24211e; --softer: #312d29; --line: #2e2a26; --edge: #857c70; --ink: #f5f1ea; --muted: #b0a89c;
+  --accent: #f0e6d3; --accent-hover: #fff7e8; --on-accent: #1c1813; --accent-ink: #e3c593; --accent-soft: #332b20; --chosen: #453e35; --on-chosen: #fffaf0;
+  --good: #8fc9a0; --bad: #f09a8c; --warn: #e3b768; --rec: #d9534a;
+}
+:root[data-theme='emerald'] {
+  --bg: #0a0e0d; --glass: 16 23 21; --surface: #101715; --soft: #1b2522; --softer: #263430; --line: #23302c; --edge: #73887f; --ink: #eef4f1; --muted: #a2b3ac;
+  --accent: #5cc99a; --accent-hover: #74dbae; --on-accent: #06231a; --accent-ink: #93dfbd; --accent-soft: #17342a; --chosen: #2a463c; --on-chosen: #f0fff8;
+  --good: #7fd6a4; --bad: #ff9a8f; --warn: #e8bd6d; --rec: #e0564e;
+}
+:root[data-theme='midnight'] {
+  --bg: #090d16; --glass: 15 21 34; --surface: #0f1522; --soft: #1a2233; --softer: #263147; --line: #222c40; --edge: #7383a0; --ink: #eff3fb; --muted: #a3afc6;
+  --accent: #e6bf7a; --accent-hover: #f3d093; --on-accent: #231803; --accent-ink: #ecca8d; --accent-soft: #2f2a20; --chosen: #2d3b57; --on-chosen: #f4f7ff;
+  --good: #7fcfa0; --bad: #ff9a90; --warn: #e6bf7a; --rec: #e0564e;
+}
+/* what one presses next is a pill; everything else keeps its corners */
+button.primary, #world button.primary, #live-face button.primary { border-radius: 99px; font-weight: 650; letter-spacing: 0.005em; }
+button.primary:hover:not(:disabled) { box-shadow: 0 4px 18px color-mix(in srgb, var(--accent) 22%, transparent); }
+#topbar, #rail { background: var(--bg); } #topbar h1 { font-weight: 600; } #topbar h1 svg { border-radius: 50%; }
+.nav-btn { font-weight: 500; } .nav-btn:is([aria-expanded='true'], [aria-current='page'], [aria-pressed='true']) { font-weight: 650; }
+#drawer-title, .world-side h2 { font-weight: 600; }
+.world-side, .world-card, .world-trip, .world-group, .world-signs, #view-tools, #maker, #hello { backdrop-filter: blur(14px); border-color: rgb(255 255 255 / 0.09); }
+/* the home screen: whole pictures with their name on them */
+#home h2 { font-weight: 650; }
+@media (min-height: 521px), (max-width: 560px) {
+  #home-go button { position: relative; padding: 0; align-content: end; isolation: isolate; background: var(--soft); }
+  #home-go button::after { content: ''; position: absolute; z-index: 0; inset: 48% 0 0; background: linear-gradient(transparent, rgb(var(--glass) / 0.94) 72%); }
+  #home-go img { grid-area: 1 / 1 / 4 / 2; width: 100%; height: 100%; min-height: 96px; margin: 0; aspect-ratio: 1.55; object-position: 50% 0; transition: scale 0.4s var(--ease); } #home-go button:hover img { scale: 1.04; }
+  #home-go strong { grid-area: 2 / 1; z-index: 1; align-self: end; font-weight: 650; } #home-go span { grid-area: 3 / 1; z-index: 1; padding-bottom: 12px; color: color-mix(in srgb, var(--ink) 80%, transparent); }
+}
+@media (max-width: 400px) and (min-height: 641px) { #home-go strong { grid-area: 3 / 1; padding-bottom: 10px; } #home-go img { height: 122px; } }
+@media (prefers-reduced-motion: reduce) { #home-go img { transition: none; } }
+.dress-surprise, .dress-surprise:hover:not(:disabled) { background: var(--accent-soft); border-color: transparent; color: var(--accent-ink); }

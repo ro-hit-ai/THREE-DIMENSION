@@ -6,6 +6,7 @@ import { initHello } from './hello.js';
 import { initHome } from './home.js';
 import { initMaker } from './maker.js';
 import './home.css';
+import './theme.css'; // last
 import { createPanels } from './panels.js';
 import { hairPicture, pictureChoices, swatches } from './pictures.js';
 import { initWelcome } from './welcome.js';

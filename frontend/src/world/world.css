@@ -4,11 +4,11 @@
 #world > * { pointer-events: auto; }
 #world button { min-height: 40px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); color: var(--ink); font: inherit; cursor: pointer; }
 #world button:hover { background: var(--softer); }
-#world button.primary { background: var(--accent); border-color: transparent; color: #fff; font-weight: 600; }
+#world button.primary { background: var(--accent); border-color: transparent; color: var(--on-accent); font-weight: 600; }
 #world button.primary:hover { background: var(--accent-hover); }
 #world input[type='text'] { min-width: 0; width: 100%; min-height: 40px; padding: 8px 12px; border: 1px solid var(--edge); border-radius: 12px; background: var(--soft); color: var(--ink); font: inherit; }
 #world :focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
-.world-side, .world-card, .world-trip { background: rgba(20, 22, 29, 0.93); border: 1px solid var(--line); border-radius: 18px; }
+.world-side, .world-card, .world-trip { background: rgb(var(--glass) / 0.93); border: 1px solid var(--line); border-radius: 18px; }
 .world-side { position: absolute; left: 16px; top: 16px; width: 270px; max-height: calc(100% - 32px); overflow: auto; padding: 14px; display: grid; gap: 10px; }
 .world-head { display: flex; align-items: center; justify-content: space-between; }
 .world-side h2, .world-card h3 { margin: 0; font-size: 17px; }
@@ -21,12 +21,12 @@
 .world-people li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .world-side .world-people li { flex-wrap: wrap; } .world-side .world-people li span { flex: 1 1 100%; } .world-people small { margin-left: 8px; color: var(--muted); }
 #world .world-people button { min-height: 32px; padding: 4px 10px; font-size: 13px; }
-.world-signs { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; gap: 6px; padding: 7px; border-radius: 18px; background: rgba(20, 22, 29, 0.93); border: 1px solid var(--line); }
+.world-signs { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; gap: 6px; padding: 7px; border-radius: 18px; background: rgb(var(--glass) / 0.93); border: 1px solid var(--line); }
 #world .world-signs button { display: grid; justify-items: center; gap: 1px; width: 54px; min-height: 52px; padding: 3px 0; font-size: 11px; color: var(--muted); background: none; border-color: transparent; }
 #world .world-signs span { font-size: 23px; line-height: 1.25; }
 #world .world-signs button:hover { background: var(--softer); }
 @media (max-width: 430px) { #world .world-signs { gap: 2px; padding: 5px; } #world .world-signs button { width: min(52px, calc((100vw - 42px) / 7)); min-width: 0; } }
-.world-hint, .world-note { position: absolute; left: 50%; transform: translateX(-50%); margin: 0; padding: 7px 14px; border-radius: 99px; background: rgba(20, 22, 29, 0.85); width: max-content; max-width: calc(100% - 24px); text-align: center; text-wrap: balance; }
+.world-hint, .world-note { position: absolute; left: 50%; transform: translateX(-50%); margin: 0; padding: 7px 14px; border-radius: 99px; background: rgb(var(--glass) / 0.85); width: max-content; max-width: calc(100% - 24px); text-align: center; text-wrap: balance; }
 .world-guide { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 13px; color: var(--muted); }
 .world-guide li { display: flex; gap: 10px; } .world-guide li > span { font-size: 18px; line-height: 1.2; } .world-guide strong { color: var(--ink); }
 .world-name { display: grid; gap: 5px; font-size: 13px; }
@@ -72,11 +72,11 @@ body.in-world #stage-record { display: none; } /* nobody is filmed by someone th
 .world-trouble:empty { display: none; }
 .world-photo { position: absolute; right: 16px; top: 16px; width: min(250px, 60%); padding: 10px; display: grid; gap: 8px; background: #fff; border-radius: 10px; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.45); transform: rotate(1.5deg); }
 .world-photo img { width: 100%; display: block; border-radius: 4px; }
-.world-save { flex: 1; min-height: 40px; display: grid; place-items: center; border-radius: 12px; background: var(--accent); color: #fff; font-weight: 600; text-decoration: none; }
+.world-save { flex: 1; min-height: 40px; display: grid; place-items: center; border-radius: 12px; background: var(--accent); color: var(--on-accent); font-weight: 600; text-decoration: none; }
 .world-rig { display: grid; gap: 10px; } .world-rig > [hidden], .world-side > [hidden] { display: none; }
 #world .world-safety button { min-height: 32px; padding: 4px 10px; font-size: 13px; }
 .world-join { display: grid; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); } .world-join p { margin: 0; font-size: 13px; color: var(--muted); }
-.world-report { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(430px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow: auto; padding: 18px; display: grid; gap: 12px; background: rgba(20, 22, 29, 0.98); border: 1px solid var(--line); border-radius: 18px; z-index: 2; }
+.world-report { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(430px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow: auto; padding: 18px; display: grid; gap: 12px; background: rgb(var(--glass) / 0.98); border: 1px solid var(--line); border-radius: 18px; z-index: 2; }
 .world-report h3 { margin: 0; } .world-report p { margin: 0; color: var(--muted); }
 /* group hangouts (world/groups.js) */
 .world-hangouts { width: min(460px, calc(100% - 24px)); } .world-hangouts > [hidden], .world-group > [hidden] { display: none; }
@@ -85,29 +85,29 @@ body.in-world #stage-record { display: none; } /* nobody is filmed by someone th
 .world-start { display: grid; gap: 10px; padding-top: 12px; border-top: 1px solid var(--line); } .world-start h4 { margin: 0; font-size: 15px; }
 .world-pick { display: grid; grid-template-columns: 90px 1fr; align-items: center; }
 #world select { min-height: 40px; min-width: 0; padding: 8px 12px; border: 1px solid var(--edge); border-radius: 12px; background: var(--soft); color: var(--ink); font: inherit; }
-.world-group { position: absolute; right: 16px; top: 16px; bottom: 16px; width: 330px; padding: 14px; display: flex; flex-direction: column; gap: 10px; background: rgba(20, 22, 29, 0.93); border: 1px solid var(--line); border-radius: 18px; }
+.world-group { position: absolute; right: 16px; top: 16px; bottom: 16px; width: 330px; padding: 14px; display: flex; flex-direction: column; gap: 10px; background: rgb(var(--glass) / 0.93); border: 1px solid var(--line); border-radius: 18px; }
 .world-group { overflow: hidden auto; } .world-group > :is(.pet-play, .game-menu, .world-row, .world-stickers) { flex: none; } /* a low window: the panel scrolls, no button is squeezed or runs out of it */
 @media (max-width: 560px), (max-height: 700px) { .world-group:has(> :is(.game-menu, .pet-play, .world-stickers):not([hidden])) > .world-log { display: none; } } /* choosing something: room for it */
 .world-group { --pad: 14px; } @media (max-width: 560px), (max-width: 1100px) and (orientation: portrait) { .world-group { --pad: 10px; } }
-.world-group > form.world-row { position: sticky; z-index: 1; bottom: calc(-1 * var(--pad)); margin: -6px 0 calc(-1 * var(--pad)); padding: 6px 0 var(--pad); background: rgb(20, 22, 29); } /* the line to write in is always in sight */
+.world-group > form.world-row { position: sticky; z-index: 1; bottom: calc(-1 * var(--pad)); margin: -6px 0 calc(-1 * var(--pad)); padding: 6px 0 var(--pad); background: rgb(var(--glass)); } /* the line to write in is always in sight */
 .world-group h2 { margin: 0; font-size: 17px; overflow-wrap: anywhere; } .world-group .world-trouble { margin: 0; color: var(--ink); }
 .world-who { flex: 0 1 auto; max-height: 45%; overflow: auto; } .world-who summary { cursor: pointer; min-height: 28px; color: var(--muted); } .world-who li { flex-wrap: wrap; padding: 2px 4px; border-radius: 12px; border: 1px solid transparent; }
 .world-who li.talks { border-color: var(--good, #5fd08a); } .world-who li.open { background: var(--soft); }
 #world .world-person { flex: 1 1 100%; display: flex; align-items: center; gap: 8px; min-height: 36px; font-size: 14px; text-align: left; background: none; border-color: transparent; } #world .world-who .world-row { flex: 1 1 100%; flex-wrap: wrap; padding-bottom: 6px; } #world .world-who .world-row > button { flex: 1 1 40%; }
 .world-log { flex: 1 1 90px; min-height: 60px; overflow: auto; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .world-log li { max-width: 88%; align-self: flex-start; display: grid; gap: 1px; padding: 6px 11px; border-radius: 14px; background: var(--soft); overflow-wrap: anywhere; } .world-log li:first-child { margin-top: auto; }
-.world-log li.me { align-self: flex-end; background: var(--accent); color: #fff; } .world-log li.note { align-self: center; background: none; color: var(--muted); font-size: 13px; padding-block: 0; }
+.world-log li.me { align-self: flex-end; background: var(--accent); color: var(--on-accent); } .world-log li.note { align-self: center; background: none; color: var(--muted); font-size: 13px; padding-block: 0; }
 @media (max-width: 560px), (max-width: 1100px) and (orientation: portrait) {
   .world-group { left: 10px; right: 10px; top: auto; bottom: 10px; width: auto; max-height: 56%; padding: 10px 12px; gap: 8px; } .world-log { max-height: 130px; flex-basis: 90px; }
 }
 #world .world-group .world-row > button { white-space: nowrap; padding-inline: 8px; font-size: 14px; }
-#world-no { position: fixed; z-index: 30; left: 50%; bottom: calc(var(--stage-bottom, 0px) + 28px); transform: translateX(-50%); margin: 0; padding: 12px 20px; border-radius: 99px; background: var(--accent); color: #fff; font-weight: 600; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.45); }
+#world-no { position: fixed; z-index: 30; left: 50%; bottom: calc(var(--stage-bottom, 0px) + 28px); transform: translateX(-50%); margin: 0; padding: 12px 20px; border-radius: 99px; background: var(--accent); color: var(--on-accent); font-weight: 600; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.45); }
 #world-no[hidden] { display: none; }
 /* the car ride: a small panel, so the road and the car stay free; the rest is under More */
 .world-wheel { align-items: center; } .world-wheel p { flex: 2; } #world .world-wheel > button { flex: 1; white-space: nowrap; }
 .world-ride-more { display: none; } #world .world-trip.driving .world-ride-more { display: block; } .world-trip.driving { padding: 10px; gap: 8px; }
 .world-trip.driving:not(.open) > .world-safety, .world-trip.driving:not(.open) .world-rig > :is(.world-row:last-of-type, .world-stickers) { display: none; }
-.world-pad { position: absolute; right: 18px; bottom: 196px; width: 124px; height: 124px; border-radius: 50%; background: rgba(20, 22, 29, 0.55); border: 2px solid rgba(255, 255, 255, 0.35); touch-action: none; pointer-events: auto; }
+.world-pad { position: absolute; right: 18px; bottom: 196px; width: 124px; height: 124px; border-radius: 50%; background: rgb(var(--glass) / 0.55); border: 2px solid rgba(255, 255, 255, 0.35); touch-action: none; pointer-events: auto; }
 .world-pad[hidden] { display: none; } .world-pad i { position: absolute; inset: 36px; border-radius: 50%; background: rgba(255, 255, 255, 0.85); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4); }
 .world-trip.driving.open ~ .world-pad { display: none; }
 @media (min-width: 900px) and (orientation: landscape) { .world-trip.driving { left: 16px; bottom: 16px; transform: none; width: 316px; } .world-pad, .world-trip.driving.open ~ .world-pad { display: block; bottom: 40px; right: 40px; } .world-pad[hidden] { display: none !important; } }
@@ -120,10 +120,10 @@ body.in-world #stage-record { display: none; } /* nobody is filmed by someone th
 .game-clock { height: 5px; border-radius: 9px; overflow: hidden; background: rgba(255, 255, 255, 0.14); } .game-clock i { display: block; height: 100%; border-radius: 9px; background: var(--accent); }
 .game-easel { position: absolute; grid-template-columns: minmax(0, 1fr); transform: translateX(-50%); display: grid; gap: 8px; pointer-events: auto; z-index: 1; } .game-easel[hidden], .game-easel > [hidden] { display: none; }
 .game-pad { width: 100%; height: auto; display: block; border-radius: 12px; box-shadow: 0 0 0 6px #9a6539, 0 12px 40px rgba(0, 0, 0, 0.5); background: #fff; cursor: crosshair; touch-action: none; }
-.game-tools { display: flex; flex-wrap: wrap; min-width: 0; gap: 8px; justify-content: center; padding-top: 6px; } .game-colours, .game-widths { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; padding: 5px; border-radius: 14px; background: rgba(20, 22, 29, 0.93); }
+.game-tools { display: flex; flex-wrap: wrap; min-width: 0; gap: 8px; justify-content: center; padding-top: 6px; } .game-colours, .game-widths { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; padding: 5px; border-radius: 14px; background: rgb(var(--glass) / 0.93); }
 #world .game-colours button { width: 30px; height: 30px; min-height: 0; padding: 0; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.35); } #world .game-colours button[aria-pressed="true"] { outline: 3px solid #fff; outline-offset: 1px; }
-#world .game-widths button { width: 32px; height: 30px; min-height: 0; padding: 0; display: grid; place-items: center; } #world .game-widths i { display: block; border-radius: 50%; background: currentColor; } #world .game-tools > button { min-height: 40px; background: rgba(20, 22, 29, 0.93); }
-.game-choice { justify-self: center; width: min(340px, 100%); margin-top: 24px; padding: 18px; display: grid; gap: 10px; border-radius: 18px; background: rgba(20, 22, 29, 0.95); } .game-choice p { margin: 0; text-align: center; font-weight: 600; color: var(--ink); } #world .game-choice button { min-height: 48px; font-size: 18px; }
+#world .game-widths button { width: 32px; height: 30px; min-height: 0; padding: 0; display: grid; place-items: center; } #world .game-widths i { display: block; border-radius: 50%; background: currentColor; } #world .game-tools > button { min-height: 40px; background: rgb(var(--glass) / 0.93); }
+.game-choice { justify-self: center; width: min(340px, 100%); margin-top: 24px; padding: 18px; display: grid; gap: 10px; border-radius: 18px; background: rgb(var(--glass) / 0.95); } .game-choice p { margin: 0; text-align: center; font-weight: 600; color: var(--ink); } #world .game-choice button { min-height: 48px; font-size: 18px; }
 #world .game-start { flex: none; } @media (max-width: 560px), (max-width: 1100px) and (orientation: portrait) { .world-group.playing > :is(.world-count, .world-who, .world-row:has(.pet-play-open)) { display: none; } .world-group.playing .world-log { max-height: 84px; min-height: 40px; flex-basis: 50px; } #world .game-colours button { width: 27px; height: 27px; } }
 .game-boxes { display: grid; gap: 8px; } .game-boxes > [hidden] { display: none; } .game-menu { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; flex: none; } .game-menu[hidden] { display: none !important; }
 #world .game-card, .game-card { margin: 0; padding: 10px 12px; border-radius: 12px; background: rgba(255, 255, 255, 0.08); font-size: 17px; line-height: 1.35; font-weight: 600; text-align: center; color: var(--ink); overflow-wrap: anywhere; } .game-acts { flex-wrap: wrap; } #world .game-acts > button { flex: 1 1 40%; }
@@ -138,7 +138,7 @@ body.in-world #stage-record { display: none; } /* nobody is filmed by someone th
 #world > .ride-clouds { position: absolute; left: 0; top: 0; z-index: 1; display: grid; gap: 7px; justify-items: start; width: min(230px, var(--room, 230px)); pointer-events: none; }
 #world > .ride-clouds[data-side='left'] { justify-items: end; } .ride-clouds[hidden] { display: none !important; }
 .ride-clouds p { position: relative; margin: 0; max-width: 100%; padding: 8px 13px; border-radius: 18px; background: #fff; color: #1b1d27; font-size: 15px; font-weight: 550; line-height: 1.3; overflow-wrap: anywhere; box-shadow: 0 5px 18px rgba(0, 0, 0, 0.3); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; animation: cloud-in 0.28s var(--ease); transition: opacity 0.4s; }
-.ride-clouds.mine p { background: var(--accent); color: #fff; } .ride-clouds p.going { opacity: 0; }
+.ride-clouds.mine p { background: var(--accent); color: var(--on-accent); } .ride-clouds p.going { opacity: 0; }
 .ride-clouds p:last-child { border-bottom-left-radius: 4px; } .ride-clouds[data-side='left'] p:last-child { border-radius: 18px 18px 4px 18px; }
 @keyframes cloud-in { from { opacity: 0; scale: 0.7; } } @media (prefers-reduced-motion: reduce) { .ride-clouds p { animation: none; } }
 .world-trip.driving .world-heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } /* the clouds show it */
@@ -146,10 +146,10 @@ body.in-world #stage-record { display: none; } /* nobody is filmed by someone th
 body.on-square[data-panel='dating-panel'] #drawer { display: flex !important; }
 body.on-square[data-panel='dating-panel'] :is(.world-side, .world-hint) { display: none; }
 body.on-square[data-panel='dating-panel'] #world { left: var(--stage-left); }
-#world button.world-friends-open[data-news]:not([data-news='']) { border-color: var(--accent-hover); } .world-friends-open[data-news]:not([data-news=''])::after { content: attr(data-news); margin-left: 7px; padding: 1px 7px; border-radius: 99px; background: var(--accent); color: #fff; font-size: 12px; font-weight: 700; }
+#world button.world-friends-open[data-news]:not([data-news='']) { border-color: var(--accent-hover); } .world-friends-open[data-news]:not([data-news=''])::after { content: attr(data-news); margin-left: 7px; padding: 1px 7px; border-radius: 99px; background: var(--accent); color: var(--on-accent); font-size: 12px; font-weight: 700; }
 @media (max-width: 560px), (max-width: 1100px) and (orientation: portrait) { body.on-square[data-panel='dating-panel'] #world { left: 0; bottom: var(--stage-bottom); } body.on-square[data-panel='dating-panel'] .world-signs { bottom: 28px; } }
 /* The host of a group hangout (games/hostView.js) */
-.host-card { position: absolute; z-index: 2; top: 16px; left: calc((100% - 346px) / 2); transform: translateX(-50%); width: min(470px, calc(100% - 378px)); box-sizing: border-box; padding: 14px 16px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px 12px; align-items: start; background: rgba(20, 22, 29, 0.94); border: 1px solid var(--accent-hover); border-radius: 18px; }
+.host-card { position: absolute; z-index: 2; top: 16px; left: calc((100% - 346px) / 2); transform: translateX(-50%); width: min(470px, calc(100% - 378px)); box-sizing: border-box; padding: 14px 16px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px 12px; align-items: start; background: rgb(var(--glass) / 0.94); border: 1px solid var(--accent-hover); border-radius: 18px; }
 .host-card[hidden], .host-card > [hidden] { display: none; } .host-card.comes { animation: host-in 0.35s var(--ease); } @keyframes host-in { from { opacity: 0; translate: 0 -14px; } }
 .host-sign { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 50%; background: var(--accent); font-size: 21px; } .host-card strong { font-size: 13px; color: var(--muted); } .host-card p { margin: 2px 0 0; font-size: 16px; line-height: 1.4; color: var(--ink); overflow-wrap: anywhere; }
 #world .host-card .host-close { padding: 0; width: 34px; height: 34px; min-height: 0; } .host-card > .world-row, .host-card > .game-clock { grid-column: 1 / -1; } .host-card > .world-row > button { flex: 1; white-space: nowrap; } .host-card.offers > .host-close { display: none; }
