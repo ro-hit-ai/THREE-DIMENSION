@@ -36,11 +36,12 @@ import { addFitMorph, chinRow, chinZone, earOffset, fitDeltas, photoLift, planEa
 import { SHIPPED_READING, checkFit, fitFace, loadFaceModel, meshPoints, shapeDeltas, usedWeights } from './faceModel.js';
 import { fitAffineRobust, invertAffine, measureLips, placeLips } from './mouthMap.js';
 import { tintHex, validGains } from './colourCast.js';
-import { buildHair, buildScalp, curveOf, hairHigher, hairTint, capGrow, scalpDarkness, fuzzOf, fuzzOnly, hangsOf, setPhotoStyle, PROCEDURAL_STYLES } from './hairStyles.js';
+import { hairFor, kindOf } from './hairAhead.js';
+import { buildScalp, curveOf, hairHigher, hairTint, capGrow, scalpDarkness, fuzzOf, fuzzOnly, hangsOf, setPhotoStyle, PROCEDURAL_STYLES } from './hairStyles.js';
 import { withHead } from './hairHang.js';
 import { FEMALE_FACE, movedNormals, planFemaleBody } from './female.js';
-import { CURLS, LOCKS, buildCurls } from './curls.js';
-import { HER_HAIR, HIS_HAIR, buildHerHair } from './herHair.js';
+import { LOCKS } from './curls.js';
+import { HIS_HAIR } from './herHair.js';
 import { BEARD_GLSL, HAIR_BLEND, buildFuzz } from './hairFuzz.js';
 import { HAIR_LIGHT, SILK_LIGHT, darkHairShine, RELIEF_GLSL, SKIN_DETAIL_GLSL, SKIN_LIGHT_GLSL, SKIN_OIL_GLSL, reliefFragment, skinScatter } from './surface.js';
 import { LANDMARK_NAMES, thinPlateWarp } from './warp.js';
@@ -835,7 +836,7 @@ export function buildMaleRig({ model, textures, faceModel = null }, { renderer =
   function procedural(style) {
     const key = keyOf(style);
     if (made[key]) return made[key];
-    const locks = style in LOCKS && figure === 'male', coiled = locks || style in CURLS, combed = !coiled && style in HER_HAIR, h = combed ? buildHerHair(style, { figure }) : coiled ? buildCurls(style) : buildHair(style, { figure }), cap = buildScalp(capGrow(style), hairHigher(style), style);
+    const { coiled, combed } = kindOf(style, figure), h = hairFor(style, figure), cap = buildScalp(capGrow(style), hairHigher(style), style);
     if (combed && !hangsOf(style)) h.head = null; // it ends above the shoulders: it goes with the head alone
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(h.positions, 3));

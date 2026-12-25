@@ -1,4 +1,4 @@
-import './early.js'; // first
+import { dropStill } from './early.js'; // first
 import './friends.css';
 import { FRIENDS, HEALTH_SECONDS } from './friends.js';
 import { initCard } from './card/panel.js';
@@ -10,6 +10,7 @@ import { createStage } from './stage.js';
 import { createAvatar, createStyledAvatar } from './avatar/index.js';
 import { buildMaleRig, loadMaleBody } from './avatar/maleRig.js';
 import { buildFemaleRig, loadFemaleBody } from './avatar/femaleRig.js';
+import { hairReady } from './avatar/hairAhead.js';
 import { DEFAULT_SPEC, FEMALE_HAIR, normalizeSpec, skinNearPhoto } from './avatar/spec.js';
 import { castSkin, gainsAt, validGains } from './avatar/colourCast.js';
 import { checkSchema } from './apiSchema.js';
@@ -109,10 +110,11 @@ function useAvatar(next) {
   applyPhotoFace();
   avatar.wear(dressing.getLook()); dressing.refresh();
   living?.avatarChanged(); presenter?.bodyCame();
+  requestAnimationFrame(() => requestAnimationFrame(() => dropStill())); // once it is drawn
 }
 
 const BODIES = { // the realistic bodies, loaded from files
-  male: () => loadMaleBody().then((assets) => createAvatar(buildMaleRig(assets, { renderer: stage.renderer, spec: editor.getSpec() }))),
+  male: () => Promise.all([loadMaleBody(), hairReady()]).then(([assets]) => createAvatar(buildMaleRig(assets, { renderer: stage.renderer, spec: editor.getSpec() }))),
   female: () => loadFemaleBody().then((assets) => createAvatar(buildFemaleRig(assets, { renderer: stage.renderer, spec: editor.getSpec() }))),
 };
 const loaded = {}; // kind -> promise of the avatar, kept so switching back is instant
@@ -146,6 +148,7 @@ async function showKind(kind) {
   } catch (e) {
     console.error(e);
     if (wanted !== kind) return;
+    dropStill(); // nothing is coming
     if (avatar.object3d.parent && ['male', 'female'].includes(avatar.kind)) { wanted = avatar.kind; editor.setKind(wanted); }
     editor.setStatus('The avatar could not be loaded. Check the connection and try again.', 'error');
   }
@@ -186,6 +189,7 @@ autoBtn.addEventListener('click', () => setAutoRotate(autoBtn.getAttribute('aria
 // ---- face view: close framing, turning around the head; pressing again goes back to the whole body ----
 const faceBtn = document.getElementById('face-view');
 function setFaceView(on) {
+  if (on) dropStill(); // it shows the whole body
   stage.setView(on ? 'face' : 'body', { scale: avatar.viewScale, instant: mq.matches });
   faceBtn.setAttribute('aria-pressed', String(on));
   faceBtn.textContent = on ? 'Full body' : 'Face view';
@@ -544,7 +548,7 @@ world = initWorld({
   describe: () => ({ kind: avatar.kind, spec: shown(editor.getSpec()), look: dressing.getLook() }), dating,
   place(name) { datePlace = name; showPlace(); },
   allowed: () => (isRecording() || recording.drives ? 'Finish the video first.' : presenter?.playing ? 'Stop the talk first.' : conversation?.playing ? 'Stop the conversation first.' : rooms.view?.room ? 'Leave the room or end the hangout first.' : !['male', 'female', 'styled'].includes(avatar.kind) ? 'Choose a body for your avatar first.' : null),
-  onEnter() { document.getElementById('drawer-close')?.click(); presenter?.leave(); // its slides go now, not after the camera was set
+  onEnter() { dropStill(); document.getElementById('drawer-close')?.click(); presenter?.leave(); // its slides go now, not after the camera was set
     living?.reveal.end(); speech.stop(); setAutoRotate(false); setFaceView(false); mirror.stop?.(); },
 });
 

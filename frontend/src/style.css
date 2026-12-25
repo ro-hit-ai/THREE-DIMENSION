@@ -27,7 +27,14 @@ body { font-size: 14px; line-height: 1.45; }
 .nav-btn:hover:not(:disabled) svg { transform: translateY(-1px); }
 .nav-btn[aria-expanded='true'], .nav-btn[aria-expanded='true']:hover:not(:disabled) { background: var(--accent-soft); color: var(--accent-ink); }
 
-#stage { position: fixed; left: var(--stage-left); right: 0; top: var(--top); bottom: var(--stage-bottom); overflow: hidden; background: #2c303c; }
+#stage { position: fixed; left: var(--stage-left); right: 0; top: var(--top); bottom: var(--stage-bottom); overflow: hidden; background: radial-gradient(72.3% 72.3% at 50% 44%, #7d8499, #575d70 35%, #2c303c 70%, #171920); } /* as stage.js paints it */
+#still { position: absolute; inset: 0; pointer-events: none; transition: opacity 0.35s; }
+#still.gone { opacity: 0; }
+#still img { position: absolute; left: 50%; top: 0; height: 100%; width: auto; max-width: none; transform: translateX(-50%); }
+#still.shade img { filter: brightness(0) opacity(0.35); }
+#still span { position: absolute; left: 50%; top: 62%; transform: translateX(-50%); padding: 7px 14px; border-radius: 999px; background: rgba(12, 13, 18, 0.72); color: var(--ink); font-size: 13px; animation: still-wait 1.6s ease-in-out infinite alternate; }
+@keyframes still-wait { from { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { #still { transition: none; } #still span { animation: none; } }
 body[data-panel] { --stage-left: calc(var(--rail) + var(--drawer)); }
 #stage canvas { display: block; touch-action: none; cursor: grab; }
 #stage canvas:active { cursor: grabbing; }
