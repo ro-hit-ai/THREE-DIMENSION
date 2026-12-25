@@ -3,6 +3,8 @@
 Your computer stays the one home of Friends. Invited friends open a link in their browser and find the page there; they install nothing. ngrok gives the page
 its public address and carries everything between them and your computer. The owner decided on ngrok on 2026-12-24, as an exception to "no external services".
 
+**Once it is set up,** `./start.sh` opens it and everything else with one command ([START.md](START.md)); `./start.sh stop` closes it.
+
 **State:** the entrance, the invites and the page are built and were tried on one computer. *Not tried:* ngrok itself, a second computer, sound and
 microphone between two networks.
 
