@@ -12,6 +12,7 @@ function el(tag, props = {}, ...kids) {
 }
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const KM = [5, 10, 25, 50, 100, 250, 500, 1000];
+const ALL = 'everyone', MANY = { woman: 'Women', man: 'Men', nonbinary: 'Non-binary people' };
 const TAP = 420, REPLY = 900, PARTY = 1500; // ms before the next screen comes: the choice is seen; the avatar's answer is read; the small party
 const ACTS = { name: 'wave', gender: 'nod', intent: 'nod', interests: 'dance', done: 'success' };
 
@@ -145,7 +146,11 @@ export function createGuide({ options, draft, isNew, problems, extra, become, sa
       return [i, room];
     },
     languages: () => [several(options().languages, 'languages', options().limits.max_languages, 'Languages you speak', true)],
-    wants: () => [several(signed(options().genders), 'wants_genders', Infinity, 'Who you would like to meet')],
+    wants() { // Everyone is all of them: no more is saved than before
+      const all = options().genders.map((g) => g.id), l = () => draft().wants_genders, whole = () => all.every((id) => l().includes(id));
+      return [choices([...signed(options().genders).map((g) => ({ ...g, label: MANY[g.id] ?? g.label })), { id: ALL, label: 'Everyone', sign: signOf(ALL) }], { many: true, name: 'Who you would like to meet',
+        has: (id) => (id === ALL ? whole() : l().includes(id)), pick(id) { if (id === ALL) draft().wants_genders = whole() ? [] : [...all]; else toggle(l(), id, !l().includes(id)); } })];
+    },
     range() {
       const d = draft(), L = options().limits, years = (n) => `${n}`, a = slider('From age', 'age_min', L.min_age, L.max_age, years), b = slider('To age', 'age_max', L.min_age, L.max_age, years);
       a.r.addEventListener('input', () => { d.age_max = Math.max(d.age_max, d.age_min); a.sync(); b.sync(); refresh(); }); b.r.addEventListener('input', () => { d.age_min = Math.min(d.age_min, d.age_max); a.sync(); b.sync(); refresh(); });

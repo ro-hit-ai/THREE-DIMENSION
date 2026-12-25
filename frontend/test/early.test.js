@@ -5,16 +5,18 @@ import fs from 'node:fs';
 import * as THREE from 'three';
 import { FIRST } from '../src/early.js';
 import { MODEL_URL, FACE_MODEL_URL } from '../src/avatar/maleRig.js';
+import { MODEL_URL as HER_URL } from '../src/avatar/femaleRig.js';
 import { unseenIn } from '../src/stage.js';
 import { createDrawing } from '../src/avatar/drawing.js';
 
 const read = (p) => fs.readFileSync(new URL(p, import.meta.url), 'utf8');
 
 test('the files asked for first are there, and are just those the first body is loaded from', () => {
-  for (const [href] of FIRST) assert.ok(fs.existsSync(new URL(`../public${href}`, import.meta.url)), href);
-  const load = read('../src/avatar/maleRig.js').match(/export async function loadMaleBody[\s\S]*?\n}/)[0], names = [...load.matchAll(/([\w-]+\.(?:glb|jpg|png|webp))/g)].map((m) => MODEL_URL + m[1]);
+  for (const [href] of [...FIRST.male, ...FIRST.female]) assert.ok(fs.existsSync(new URL(`../public${href}`, import.meta.url)), href);
+  const names = (file, load, url) => [...read(file).match(new RegExp(`export async function ${load}[\\s\\S]*?\\n}`))[0].matchAll(/([\w-]+\.(?:glb|jpg|png|webp|bin))/g)].map((m) => url + m[1]);
   const face = ['json', 'bin'].map((e) => `${FACE_MODEL_URL}face-model.${e}`);
-  assert.deepEqual(FIRST.map(([href]) => href).sort(), [...names, ...face].sort());
+  assert.deepEqual(FIRST.male.map(([href]) => href).sort(), [...names('../src/avatar/maleRig.js', 'loadMaleBody', MODEL_URL), ...face].sort());
+  assert.deepEqual(FIRST.female.map(([href]) => href).sort(), [...names('../src/avatar/femaleRig.js', 'loadFemaleBody', HER_URL), ...face].sort());
   assert.match(read('../src/main.js'), /^import \{ dropStill \} from '\.\/early\.js';/, 'before everything else');
 });
 
@@ -60,7 +62,7 @@ test('the first picture: there from the start, a shade for whoever chose their o
   const html = read('../index.html'), { dropStill } = await import('../src/early.js');
   assert.match(html, /id="still"><img src="\/ui\/first-avatar\.webp"/); assert.ok(fs.statSync(new URL('../public/ui/first-avatar.webp', import.meta.url)).size < 40000);
   const keys = [...html.match(/const s = localStorage[^\n]*/)[0].matchAll(/'(avatar[\w-]+)'/g)].map((m) => m[1]), code = read('../src/dressUp.js') + read('../src/avatar/drawing.js');
-  assert.equal(keys.length, 4); for (const k of keys) assert.ok(code.includes(`'${k}'`), k);
+  assert.equal(keys.length, 5); assert.ok(fs.statSync(new URL('../public/ui/first-avatar-woman.webp', import.meta.url)).size < 40000); for (const k of keys) assert.ok(code.includes(`'${k}'`), k);
   const classes = new Set(), still = { classList: { contains: (c) => classes.has(c), add: (c) => classes.add(c) }, removed: 0, remove() { this.removed++; } }, doc = { getElementById: () => still };
   dropStill(doc); dropStill(doc); await new Promise((r) => { setTimeout(r, 600); });
   assert.equal(still.removed, 1); dropStill({ getElementById: () => null });
