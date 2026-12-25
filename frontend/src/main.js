@@ -1,3 +1,4 @@
+import './early.js'; // first
 import './friends.css';
 import { FRIENDS, HEALTH_SECONDS } from './friends.js';
 import { initCard } from './card/panel.js';
@@ -115,7 +116,10 @@ const BODIES = { // the realistic bodies, loaded from files
   female: () => loadFemaleBody().then((assets) => createAvatar(buildFemaleRig(assets, { renderer: stage.renderer, spec: editor.getSpec() }))),
 };
 const loaded = {}; // kind -> promise of the avatar, kept so switching back is instant
-const loadBody = (kind) => (loaded[kind] ??= BODIES[kind]().catch((e) => { delete loaded[kind]; throw e; }));
+const loadBody = (kind) => (loaded[kind] ??= BODIES[kind]().then(async (body) => {
+  body.wear(dressing.getLook()); await stage.getReady(body.object3d); // dressed first: clothes have shaders too
+  return body;
+}).catch((e) => { delete loaded[kind]; throw e; }));
 
 /** The standard look of a body: the female one has her own hair colour. */
 const standardSpec = (kind) => ({ ...DEFAULT_SPEC, ...(kind === 'female' && { hair_color: FEMALE_HAIR }) });

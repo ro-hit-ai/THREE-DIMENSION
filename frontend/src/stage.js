@@ -62,6 +62,12 @@ function showNoGraphics(container) {
   container.appendChild(p);
 }
 
+/** What is not shown of something: the topmost hidden parts (the outline of the other look, another hair). */
+export function unseenIn(object, out = []) {
+  for (const o of object.children) if (o.visible) unseenIn(o, out); else out.push(o);
+  return out;
+}
+
 export function createStage(container) {
   let renderer;
   try {
@@ -185,6 +191,16 @@ export function createStage(container) {
     /** Where the avatar stands in the picture: { x, y } from the middle, in parts of the width and height (x: -0.2 is to the left); null: the middle. Nothing more is drawn for it. */
     standAt(place) { shift = place ? { x: -place.x, y: -(place.y ?? 0) } : null; resize(); },
     setAutoRotate(on) { controls.autoRotate = on; },
+    /** Gets the shaders of something that is about to come on the stage made in the background: drawn at once, they froze the page for seconds on a phone. */
+    async getReady(object, most = 12000) {
+      if (!object.parent) { scene.add(object); drawing.prepare(); scene.remove(object); } // the look first, or the shaders would be made twice
+      const hidden = unseenIn(object), homes = hidden.map((o) => o.parent); // three.js would make theirs too, and the chip makes them one after the other
+      let shaders;
+      try { for (const o of hidden) o.removeFromParent(); shaders = renderer.compileAsync(object, camera, scene).catch(() => {}); } finally { hidden.forEach((o, i) => homes[i].add(o)); }
+      let late; // a graphics chip that never answers must not keep the avatar away
+      await Promise.race([shaders, new Promise((done) => { late = setTimeout(done, most); })]);
+      clearTimeout(late);
+    },
     get view() { return view; },
     /** Whether a view asked for with setView is being moved to. */
     get gliding() { return !!glide; },

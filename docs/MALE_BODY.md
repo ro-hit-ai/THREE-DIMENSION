@@ -36,7 +36,7 @@ The character's whole folder is 95.1 MB. The surface and shine maps were not nee
 
 ## Conversion
 
-Three.js can open the FBX directly, but the textures are uncompressed and there are 175 face shapes, so it is converted once. The result is 3.1 MB, in `frontend/public/models/male08`.
+Three.js can open the FBX directly, but the textures are uncompressed and there are 175 face shapes, so it is converted once. The result is 2.1 MB, in `frontend/public/models/male08`.
 
 ```
 node tools/convert-rocketbox.mjs <Male_Adult_08_facial.fbx> public/models/male08/male08.glb        (from frontend)
