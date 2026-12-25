@@ -4,6 +4,7 @@ import { FRIENDS } from '../friends.js';
 import { loadMe } from '../dating/profile.js';
 import { initHello } from './hello.js';
 import { initHome } from './home.js';
+import { initMaker } from './maker.js';
 import './home.css';
 import { createPanels } from './panels.js';
 import { hairPicture, pictureChoices, swatches } from './pictures.js';
@@ -80,3 +81,5 @@ for (const b of document.querySelectorAll('.nav-btn')) b.title ||= b.textContent
 const tour = initWelcome({ opener: $('welcome-open'), begin: home.open, friends: FRIENDS });
 // The page opens with the avatar and nothing over it; a small alert leads on.
 initHello({ go: { friends: () => show('dating-panel'), tour: tour.open }, me: () => !!loadMe(window.localStorage), friends: FRIENDS });
+// Making an avatar of oneself is what one comes for: always in sight.
+initMaker({ go: { photo: () => show('upload-panel'), self: () => show('spec-panel') }, friends: FRIENDS });
