@@ -14,6 +14,7 @@ import { createRideView } from './rideView.js';
 import { createBubbles } from './bubbles.js';
 import { createTravel } from './travel.js';
 import { createLiveFace } from '../mirror/liveFace.js';
+import { taken } from './beside.js';
 import { createDuo } from '../games/duo.js';
 import { createSignal } from '../rooms/signal.js';
 import { roomServerUrl } from '../rooms/protocol.js';
@@ -394,9 +395,19 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
   tools.append(duo.opener);
   const rig = el('div', { className: 'world-rig' }, duo.box, play, selfieAsk, stickers, duo.menu, tools, trouble);
   root.append(picture, groupRoom.easel);
-  const petPlay = createPetPlay(() => pets); let lifted = 0; // on a walk; a hangout from Friends has its own (dating/dateView.js)
-  /** With pets one sees the ground, so the two stand above the panel. */
-  function lift() { const on = away && !away.group && !away.date && !duo.on && rooms.debug.remote.withPets, b = on ? Math.round((trip.offsetHeight + 24) / 10) * 10 : 0; if (b !== lifted) { lifted = b; rooms.debug.remote.cover(0, b); } }
+  const petPlay = createPetPlay(() => pets); let lifted = '0 0', signAt = ''; // on a walk; a hangout from Friends has its own (dating/dateView.js)
+  const over = (panel) => taken(panel.getBoundingClientRect(), root.getBoundingClientRect());
+  /** The two stand beside a panel at the side; with pets one sees the ground, so they stand above a panel below. */
+  function lift() {
+    const on = away && !away.group && !away.date && !duo.on, right = on ? over(trip).right : 0, b = on && !right && rooms.debug.remote.withPets ? Math.round((trip.offsetHeight + 24) / 10) * 10 : 0, key = `${right} ${b}`;
+    if (key !== lifted) { lifted = key; rooms.debug.remote.cover(right, b); }
+  }
+  /** The sign of the live face keeps off the faces: above a panel that goes right across, beside one at the side. In the car the road is above, so it stays at the top. */
+  function putSign() {
+    if (face.state === 'off') return;
+    const at = away && !away.date ? over(away.group ? groupRoom.box : trip) : { left: 0, right: 0, bottom: 0 }; if (away?.place === 'drive') at.bottom = 0; else if (at.right && root.offsetHeight < 430) at.bottom = 2; // a phone held sideways: below the two, beside the panel
+    const key = JSON.stringify(at); if (key !== signAt) { signAt = key; face.place(at); }
+  }
   const backBtn = button('Back', () => backToSquare());
   trip.append(where, wheelRow, heard, rig, petPlay.row, speak, el('div', { className: 'world-row' }, petPlay.button, mic, backBtn, moreRide), el('div', { className: 'world-row world-safety' }, button('Block', blockThem),
     button('Report', () => { const a = away; if (rooms.micOn) rooms.mic(); askReport(a.with, { room: a.room }, linesOf(rooms.view?.log), () => { if (away === a) blockThem(); else { lobby.blockTag(a.tag, a.with, a.profile ?? null); blockInFriends(a); } }); })));
@@ -421,7 +432,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
     tick(dt) {
       for (const f of floats) { f.at += dt; f.t.position.set(0, EYES + (away ? 0.3 : 0.62) + 0.1 * f.at, 0); f.t.material.opacity = Math.min(1, (2.6 - f.at) * 2.5); }
       if (floats.some((f) => f.at > 2.6)) { floats.filter((f) => f.at > 2.6).forEach((f) => dropTag(f.t)); floats = floats.filter((f) => f.at <= 2.6); }
-      if (away?.group) groupRoom.tick(dt); else if (away) { together.tick(dt); duo.tick(dt); if (drive.on) drive.tick(dt, away.met ? steering() : null, rooms.debug.remote.avatarOf(rooms.view?.peer)); bubbles.tick(dt); } if (away) seats(); lift();
+      if (away?.group) groupRoom.tick(dt); else if (away) { together.tick(dt); duo.tick(dt); if (drive.on) drive.tick(dt, away.met ? steering() : null, rooms.debug.remote.avatarOf(rooms.view?.peer)); bubbles.tick(dt); } if (away) seats(); lift(); putSign();
       if (!lobby.state.on) return;
       lobby.tick(dt, push()); const asked = lobby.state.ask; if (asked && !asked.date && !coming) { coming = true; prepare('streets'); drive.prepare(); } // a ride may come of it
       const me = lobby.state.me, mine = getAvatar(), g = ground();

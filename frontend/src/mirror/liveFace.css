@@ -1,5 +1,5 @@
 /* The sign that the camera is on (mirror/liveFace.js): over everything, wherever the hangout's own panel is. */
-#live-face { position: fixed; z-index: 28; top: calc(var(--top, 0px) + 12px); left: calc(50% + var(--rail, 0px) / 2); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; box-sizing: border-box; width: max-content; max-width: min(440px, calc(100vw - var(--rail, 0px) - 16px)); padding: 6px 6px 6px 10px; border-radius: 16px; background: rgba(20, 22, 29, 0.95); border: 1px solid var(--line); color: var(--ink); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.4); }
+#live-face { position: fixed; z-index: 28; top: calc(var(--top, 0px) + 12px); left: calc(50% + (var(--rail, 0px) + var(--taken-left, 0px) - var(--taken-right, 0px)) / 2); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; box-sizing: border-box; width: max-content; max-width: min(440px, calc(100vw - var(--rail, 0px) - var(--taken-left, 0px) - var(--taken-right, 0px) - 16px)); padding: 6px 6px 6px 10px; border-radius: 16px; background: rgba(20, 22, 29, 0.95); border: 1px solid var(--line); color: var(--ink); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.4); }
 #live-face[hidden], #live-face [hidden] { display: none; }
 #live-face:is([data-state='centring'], [data-state='following'], [data-state='lost']) { border-color: var(--rec, #e5484d); }
 #live-face video { flex: none; width: 56px; height: 42px; border-radius: 8px; object-fit: cover; transform: scaleX(-1); background: #000; }
@@ -9,3 +9,4 @@
 #live-face button.primary { background: var(--accent); border-color: transparent; color: #fff; font-weight: 600; }
 #live-face[data-state='ask'] { display: grid; justify-items: end; padding: 14px; } #live-face[data-state='ask'][hidden] { display: none; }
 @media (max-width: 560px), (max-width: 1100px) and (orientation: portrait) { #live-face { left: 50%; max-width: min(440px, calc(100vw - 20px)); } } /* the menu is at the bottom there */
+#live-face.low { top: auto; bottom: calc(var(--stage-bottom, 0px) + var(--taken-bottom, 0px) + 8px); } /* on top of the panel, below the faces */

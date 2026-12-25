@@ -15,7 +15,7 @@ its own blinking and movement back.
 ## In a hangout
 
 **🙂 My face** on a walk, a car ride, a hangout for two and in a group turns this on while one is away with others (`src/mirror/liveFace.js`). It is off until pressed, each time; the first
-time it says what it does before the camera starts. While the camera is on, a sign with a red edge says so on top of everything, with one's own small picture and **Turn off**. It ends
+time it says what it does before the camera starts. While the camera is on, a sign with a red edge says so on top of everything, with one's own small picture and **Turn off**. It keeps off the faces: on a phone it stands on top of the hangout's panel, in a car at the top. It ends
 by itself when one goes back, when the other person leaves, and when the camera is unplugged. The others see **🙂 live face** by the name.
 
 What goes to the others are the numbers in `cleanMirror` (`src/rooms/protocol.js`): the head's turn, the eyes, and how far the lids, brows, smile and mouth are moved. Never a picture. They wait

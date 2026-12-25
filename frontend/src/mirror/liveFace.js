@@ -46,6 +46,8 @@ export function createLiveFace({ getAvatar, host = document.body, keep = globalT
   return {
     /** A button for a row of tools. */
     button() { const b = act('', press); buttons.add(b); dress(b); return b; },
+    /** Where the sign goes: pixels at the left and right that are taken, or (bottom) it stands on top of a panel that high. */
+    place({ left = 0, right = 0, bottom = 0 } = {}) { sign.classList.toggle('low', bottom > 0); for (const [k, v] of Object.entries({ left, right, bottom })) sign.style.setProperty(`--taken-${k}`, `${v}px`); },
     stop, get on() { return isOn(); }, get state() { return state; },
   };
 }
