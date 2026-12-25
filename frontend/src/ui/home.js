@@ -1,4 +1,4 @@
-// The home screen (docs/LAYOUT.md): what one sees first. The avatar stands in a nice place and waves; four pictures say what one can do here.
+// The home screen (docs/LAYOUT.md): what is behind Home in the menu. The avatar stands in a nice place and waves; four pictures say what one can do here.
 // It is there while no panel is open and nobody is in the avatar world. main.js shows the place (the event 'home').
 const VISITED = 'homeSeen';
 

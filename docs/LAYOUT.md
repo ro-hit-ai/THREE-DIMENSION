@@ -16,10 +16,12 @@ it. (On a phone the round corners of the sheet lie on the edge of the picture, a
 - **Long explanations**: give the text the class `help`. It is hidden until `?` in the drawer is pressed. Anything about privacy or
   permission stays in sight.
 - `ui/home.js`, `home.css`: the home screen. The avatar on the rooftop (or on the backdrop its owner picked), waving, and four pictures: make it, walk in the world, find
-  friends, chat with it. It is what one sees first and behind **Home**; opening anything, or touching the avatar, ends it. Friends with an invite begin in Friends.
+  friends, chat with it. It is behind **Home**; opening anything, or touching the avatar, ends it.
+- `ui/hello.js`, `hello.css`: what comes when the page opens, in place of a whole screen: a small alert beside the menu (on a phone over the line to write in). It leads to Friends,
+  or to the tour for somebody new. It goes by itself after 12 seconds, except for an invited friend without a profile; its cross keeps it away for good (`helloOff` in this browser).
 - **My avatar** has the tabs Character, Dress up, Moves, Pet and Photo (`#avatar-tabs`), as Talk has its own.
 - `ui/pictures.js`: picture tiles and colour swatches. The list or colour box stays the real control, so the code behind it did not change.
-- `ui/welcome.js`: the tour of four steps, each beside the menu button it is about: on the first visit (kept in this browser as `studioWelcomed`), and behind `?` in the top bar.
+- `ui/welcome.js`: the tour of four steps, each beside the menu button it is about: behind `?` in the top bar, and offered by the small alert until it was seen (kept in this browser as `studioWelcomed`).
 - `stage.js`: the stage's backdrop and the pool of light on the floor. The avatars and their lights are not changed by the page's look.
 
 - `ui/open.js`: `openAt('hair' | 'face' | 'top' | 'bottom' | 'shoes')` opens the drawer at the choices for a part of the avatar: Dress up where

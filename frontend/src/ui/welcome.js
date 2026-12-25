@@ -1,5 +1,5 @@
-// The tour: four short steps, each beside the menu button it is about. It comes by itself on the first visit (kept in this browser), and again with "?" in
-// the top bar. The page behind stays as it is, so nothing opens that one did not ask for.
+// The tour: four short steps, each beside the menu button it is about. It comes with "?" in the top bar, and the small alert offers
+// it to somebody new (hello.js). The page behind stays as it is, so nothing opens that one did not ask for.
 const KEY = 'studioWelcomed';
 export const STEPS = [
   ['nav-avatar', 'Make your avatar', 'Pick a person, then the face, hair and clothes. A photo of you works too.', 'Pick a person, then the face, hair and clothes.'],
@@ -18,9 +18,9 @@ export function placeCard(button, card, screen, gap = 16, edge = 12) {
 
 /**
  * @param opener the "?" button; begin () brings the page the tour starts from
- * @param first whether it may come by itself; friends: the page for invited friends, which has no photo and no AI chat
+ * @param friends the page for invited friends, which has no photo and no AI chat
  */
-export function initWelcome({ opener, begin = () => {}, storage = window.localStorage, first = true, friends = false, wait = 1400 }) {
+export function initWelcome({ opener, begin = () => {}, storage = window.localStorage, friends = false }) {
   const box = document.createElement('section');
   box.id = 'welcome'; box.hidden = true;
   box.setAttribute('role', 'dialog'); box.setAttribute('aria-labelledby', 'welcome-title'); box.setAttribute('aria-describedby', 'welcome-text');
@@ -45,7 +45,7 @@ export function initWelcome({ opener, begin = () => {}, storage = window.localSt
   }
   function close(back = false) {
     if (box.hidden) return;
-    box.hidden = true; light(null); try { storage.setItem(KEY, 'yes'); } catch { /* not kept: shown again next time */ }
+    box.hidden = true; light(null); try { storage.setItem(KEY, 'yes'); } catch { /* not kept: offered again next time */ }
     if (back) opener.focus();
   }
   function open() { begin(); box.hidden = false; step(0); }
@@ -56,8 +56,5 @@ export function initWelcome({ opener, begin = () => {}, storage = window.localSt
   addEventListener('resize', place);
   // whoever begins to do something does not need it any more
   document.addEventListener('click', (e) => { if (!box.hidden && !box.contains(e.target) && !opener.contains(e.target) && e.target.closest?.('button, a, #stage')) close(); }, true);
-  let seen = null;
-  try { seen = storage.getItem(KEY); } catch { /* */ }
-  if (!seen && first) setTimeout(() => { if (box.hidden && document.body.classList.contains('at-home')) open(); }, wait); // the avatar waves first
   return { open, close };
 }
