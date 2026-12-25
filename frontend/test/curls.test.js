@@ -73,3 +73,11 @@ test('a tied-back man: his nape and sides are combed up too, no hair on the ear,
     if (style === 'ponytail') { let far = 0; for (let i = 6 * n * heads; i < p.length; i += 3) far = Math.min(far, p[i + 2]); assert.ok(far > -0.17, `the tail stands off to ${far}`); }
   }
 });
+
+test('the ponytail bends: tied hair goes with the head, the end of the tail with the back; a knot goes with the head alone', () => {
+  const { positions: p, head } = buildCurls('ponytail'), tied = 2 * (LOCKS.ponytail.segments + 1) * LOCKS.ponytail.curls * LOCKS.ponytail.each;
+  assert.equal(head.length, p.length / 3);
+  assert.ok(head.subarray(0, tied).every((v) => v === 1));
+  for (let i = tied; i < head.length; i++) assert.ok(p[3 * i + 1] > 1.7 ? head[i] === 1 : p[3 * i + 1] < 1.52 ? head[i] < 0.5 : head[i] > 0 && head[i] <= 1);
+  assert.equal(buildCurls('topknot').head, null);
+});
