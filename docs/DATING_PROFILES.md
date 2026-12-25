@@ -16,7 +16,7 @@ in; **Go on with my profile** opens it at the same place. The bar at the top lea
 1. **You:** the name others see, birth date (18 or older; others see only the age), gender, city, languages. While signing up, the avatar on the stage takes a woman's or a man's body to
    fit the answer; one made from a photo stays.
 2. **People:** genders, ages, how far one would travel, and what one hopes for.
-3. **Your life:** 30 values and lifestyle questions, the easy ones first; answer at least 8 and skip any. After the eighth it goes on to Likes; the others wait under My profile, for better suggestions. Under **Does a friend have to answer the same?** one says which answers are fine
+3. **Your life:** 30 values and lifestyle questions, the easy ones first; answer at least 8 and skip any. The three personal ones (children, marriage, where one would live) have **Prefer not to say**, which also takes a saved answer back. After the eighth it goes on to Likes; the others wait under My profile, for better suggestions. Under **Does a friend have to answer the same?** one says which answers are fine
    and how much it matters (not at all, a little, somewhat, very, dealbreaker); until then the same answer as one's own counts more than another (docs/DATING_MATCHES.md).
    To keep it lively (`dating/lively.js`): the choices are dealt like cards, the avatar answers each choice with a movement and a few words (delicate questions get only a plain "Noted."),
    after every fourth answer there is a short pause that says how far one is, and then the place around the avatar changes. Whoever asked the computer for less motion sees none of it move.

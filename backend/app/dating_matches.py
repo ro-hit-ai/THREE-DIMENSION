@@ -93,11 +93,17 @@ def _alike(a: dict, b: dict) -> float:
     return len(mine & theirs) / len(mine | theirs) if mine | theirs else 0.0
 
 
+def _ordinary(questions: set[str]) -> set[str]:
+    """Without the personal ones: who leaves one of those out is not less known for it."""
+    return questions - set(opt.PERSONAL)
+
+
 def score(a: dict, b: dict) -> float:
-    """0..1, the same both ways: the answers (the geometric mean of the two shares, less the fewer questions in common), interests, distance and intent."""
+    """0..1, the same both ways: the answers (the geometric mean of the two shares, less the fewer questions in common, where the personal ones do not count), interests, distance and intent."""
     both, km = a["answers"].keys() & b["answers"].keys(), distance_km(a, b)
+    known = len(_ordinary(both))
     parts = {
-        "answers": math.sqrt(_satisfied(a, b, both) * _satisfied(b, a, both)) * len(both) / (len(both) + FEW_QUESTIONS),
+        "answers": math.sqrt(_satisfied(a, b, both) * _satisfied(b, a, both)) * known / (known + FEW_QUESTIONS),
         "interests": _alike(a, b),
         "distance": 0.5 if km is None else math.exp(-km / NEAR_KM),  # a city that is not in the list is neither near nor far
         "intent": 1.0 if a["intent"] == b["intent"] else 0.0 if _apart(a, b) else 0.5,
@@ -106,8 +112,8 @@ def score(a: dict, b: dict) -> float:
 
 
 def fit(a: dict, b: dict) -> int | None:
-    """The score as it is shown: 0..100 in steps. None without a question in common."""
-    return FIT_STEP * round(100 * score(a, b) / FIT_STEP) if a["answers"].keys() & b["answers"].keys() else None
+    """The score as it is shown: 0..100 in steps. None without an ordinary question in common."""
+    return FIT_STEP * round(100 * score(a, b) / FIT_STEP) if _ordinary(a["answers"].keys() & b["answers"].keys()) else None
 
 
 def _apart(a: dict, b: dict) -> bool:

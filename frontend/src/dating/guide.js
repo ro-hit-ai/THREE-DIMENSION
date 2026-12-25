@@ -164,7 +164,10 @@ export function createGuide({ options, draft, isNew, problems, extra, become, sa
       fill();
       let first = false;
       const box = choices(q.answers, { name: q.text, has: (id) => d.answers[q.id]?.answer === id, pick(id) { first = !d.answers[q.id]?.answer; setAnswer(d.answers, q, id); fill(); }, then(id) { if (more.open) speak(replyTo(q.id, id, turn++).say); else answered(q, id, first); } });
-      return [box, more];
+      if (!q.personal) return [box, more];
+      const rather = el('button', { type: 'button', className: 'guide-rather', textContent: 'Prefer not to say' }); // also takes an answer back that was given before
+      rather.addEventListener('click', () => { setAnswer(d.answers, q, null); for (const b of box.children) b.setAttribute('aria-pressed', 'false'); box.classList.remove('picked'); fill(); touched(); onward(); });
+      return [box, rather, more];
     },
     interests: () => [several(options().interests, 'interests', options().limits.max_interests, 'Interests', true)],
     card: () => extra.card(), hello: () => extra.hello(), private: () => extra.private(),
@@ -180,7 +183,7 @@ export function createGuide({ options, draft, isNew, problems, extra, become, sa
 
   function draw() {
     const s = list[at], title = el('h1', { id: 'guide-title', textContent: words(s.title), tabIndex: -1 }), n = s.question ? countAnswered(draft()) : 0, need = options().limits.min_answers;
-    const note = s.question ? `${n >= need ? `${n} of ${options().questions.length} answered. Each one more makes your suggestions better.` : `${n} of ${need} answered.`} Only used to suggest people, never shown.` : words(s.note);
+    const note = s.question ? `${n >= need ? `${n} of ${options().questions.length} answered. Each one more makes your suggestions better.` : `${n} of ${need} answered.`} Only used to suggest people, never shown.${s.question.personal ? ' Leaving this one out does not count against you.' : ''}` : words(s.note);
     const dots = s.question ? el('div', { className: 'guide-dots', ariaHidden: 'true' }, ...Array.from({ length: ROUND }, (_, i) => el('i', { className: i < (n % ROUND || (n && draft().answers[s.question.id]?.answer ? ROUND : 0)) ? 'on' : '' }))) : null;
     body.replaceChildren(el('div', { className: `guide-screen guide-${s.kind}${back2 ? ' back' : ''}` }, dots, title, note ? el('p', { className: 'guide-note', textContent: note }) : null, ...KINDS[s.kind](s)));
     if (s.say || !s.question) speak(s.say); // else what it answered stays a while

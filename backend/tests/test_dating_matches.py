@@ -23,6 +23,9 @@ def said(answer, accepted, importance="somewhat"):
     return {"answer": answer, "accepted": accepted, "importance": importance}
 
 
+ORDINARY = [q for q in opt.QUESTIONS if q["id"] not in opt.PERSONAL]
+
+
 # ---------- the rules ----------
 
 def test_both_must_be_what_the_other_asked_for():
@@ -54,7 +57,7 @@ def test_a_dealbreaker_leaves_out_whichever_side_it_is_on():
 
 
 def test_the_fit_is_the_same_both_ways_and_weighs_what_matters():
-    qs = [q["id"] for q in opt.QUESTIONS[:20]]
+    qs = [q["id"] for q in ORDINARY[:20]]
     all_good = {q: said("x", ["x"]) for q in qs}
     a, b = person(answers=all_good), man(answers=dict(all_good))
     assert score(a, b) == pytest.approx(0.6 * 20 / 25 + 0.1 + 0.1), "20 questions in common, no interests, the same city and wish"
@@ -70,7 +73,7 @@ def test_the_fit_is_the_same_both_ways_and_weighs_what_matters():
 
 
 def test_one_tap_answers_count_too():
-    ids = {q["id"]: [x["id"] for x in q["answers"]] for q in opt.QUESTIONS[:8]}
+    ids = {q["id"]: [x["id"] for x in q["answers"]] for q in ORDINARY[:8]}
     tapped = lambda n: {q: said(a[0] if i < n else a[1], a) for i, (q, a) in enumerate(ids.items())}  # noqa: E731  every answer accepted: nothing was said about it
     me = person(answers=tapped(8))
     fits = [score(me, man(answers=tapped(n))) for n in range(9)]
@@ -79,6 +82,19 @@ def test_one_tap_answers_count_too():
     q, a = next(iter(ids.items()))
     narrowed = person(answers={q: said(a[0], [a[0], a[1]])})
     assert score(narrowed, man(answers={q: said(a[1], [a[0], a[1]])})) == pytest.approx(0.6 / 6 + 0.2), "an answer someone said is fine is as good as their own"
+
+
+def test_leaving_out_a_personal_question_costs_nothing():
+    ids = {q["id"]: q["answers"][0]["id"] for q in opt.QUESTIONS}
+    ordinary = {q["id"]: said(ids[q["id"]], [ids[q["id"]]]) for q in ORDINARY[:8]}
+    full = {**ordinary, **{q: said(ids[q], [ids[q]], "very") for q in opt.PERSONAL}}
+    strict = {**ordinary, **{q: said(ids[q], [ids[q]], "dealbreaker") for q in opt.PERSONAL}}
+    best = score(person(answers=full), man(answers=full))
+    for one, other in ((ordinary, full), (full, ordinary), (ordinary, ordinary)):
+        assert score(person(answers=one), man(answers=other)) == pytest.approx(best) and fit(person(answers=one), man(answers=other)) == fit(person(answers=full), man(answers=full))
+    assert suits(person(answers=strict), man(answers=ordinary)) and suits(person(answers=ordinary), man(answers=strict)), "not answered: not left out"
+    only = {q: said(ids[q], [ids[q]]) for q in opt.PERSONAL}
+    assert fit(person(answers=only), man(answers=only)) is None and score(person(answers={}), man(answers=full)) == pytest.approx(0.2)
 
 
 def test_nothing_is_taken_for_granted_about_private_fields():
@@ -100,7 +116,7 @@ def test_interests_distance_and_wishes_count_a_little():
     assert score(person(), man(intent="casual")) == pytest.approx(base - 0.1)
     assert score(person(), man(city="Karimnagar", lat=None, lon=None)) == pytest.approx(base - 0.05), "an unknown place is neither near nor far"
     assert score(person(), man(city="Chennai", lat=13.08, lon=80.27)) == pytest.approx(base - 0.1)
-    few, more = ({q["id"]: said("x", ["x"]) for q in opt.QUESTIONS[:n]} for n in (5, 20))
+    few, more = ({q["id"]: said("x", ["x"]) for q in ORDINARY[:n]} for n in (5, 20))
     assert score(person(answers=few), man(answers=few)) < score(person(answers=more), man(answers=more)), "little is known from a few questions"
 
 
@@ -181,7 +197,7 @@ def test_people_need_the_key(client, asha, ravi):
 
 def test_a_suggestion_shows_the_public_part_and_what_they_share(asha, ravi):
     [card] = asha.people()["suggestions"]
-    assert card["id"] == ravi.id and card["fit"] == 65 and card["distance_km"] == 0
+    assert card["id"] == ravi.id and card["fit"] == 55 and card["distance_km"] == 0
     assert card["shared_interests"] == ["trekking"] and card["shared_languages"] == ["te"]
     assert not {"answers", "sensitive", "birth_date", "wants_genders", "age_min", "travel_km"} & card.keys()
 
