@@ -80,7 +80,7 @@ The female head uses the same model through a map of its own: see "Photo face" i
 The photo is placed on the head by its eyes, so an eye point that is off shows twice: the model's eye and, beside it, the photo's. `frontend/src/avatar/findEyes.js` looks for them:
 it starts from the landmark model's irises (`measurements.features.iris_right/left`, only used when near the face detector's points) and corrects them by the edge of the iris.
 Without the landmark model a dark spot is searched near the detector's points. Unless the edge of an iris confirms it, it may move an eye by at most 0.07 eye distances: in a photo with pale eyes under
-shadowed brows the search took the shadow for the iris and moved one eye by 0.18. Photos measured before this need "Build avatar from photo" once more.
+shadowed brows the search took the shadow for the iris and moved one eye by 0.18. Photos measured before this need "Build again" in the Photo panel.
 
 ## Brows and loose hair
 

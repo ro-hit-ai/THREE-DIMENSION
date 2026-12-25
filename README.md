@@ -70,7 +70,7 @@ the badge in the top right shows the backend status.
 
 ## Try it with a photo
 
-Use the right-hand panel: tick the consent box, upload a photo, then "Build avatar from photo". The best photo is **sharp, evenly lit and frontal, with a
+Press **Photo to avatar** (or My avatar, Photo): choose a photo and tick the consent box; the avatar then builds itself. The best photo is **sharp, evenly lit and frontal, with a
 neutral closed mouth, no glasses and the hair off the forehead**. The panel warns when a photo is soft, small or poorly lit. Photos are stored only under `storage/`
 on your machine (git-ignored) and can be deleted from the panel.
 

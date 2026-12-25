@@ -30,7 +30,7 @@ Image contents are never logged.
   photo nose's height, kept near the centre line) so the profile still has a nose.
 - It follows live edits (face width, eye spacing, ...) and does not touch the skeleton, so gestures are unchanged.
   If the landmarks are unusable the character silently keeps its modelled face.
-- "My face from the photo" in the Character panel, under Face; without a photo the button says so and opens **Photo**; it turns on by itself after "Build avatar from photo".
+- "My face from the photo" in the Character panel, under Face; without a photo the button says so and opens **Photo**; it turns on by itself when the avatar was built from a photo.
 
 ## Lighting: how it was chosen
 Compared on a generated cartoon face (headless Chrome, same camera):
