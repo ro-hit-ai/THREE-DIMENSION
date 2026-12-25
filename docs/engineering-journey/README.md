@@ -32,7 +32,7 @@ Codes such as `9886a2d` are commits. `git show 9886a2d` shows one; `git show 988
 | 3 | [Voice and lip sync](features/03-voice-and-lip-sync.md) | written |
 | 4 | [Bodies, hair and clothes](features/04-bodies-hair-clothes.md) | written |
 | 5 | [Facial tracking (MediaPipe) and mirror mode](features/05-facial-tracking.md) | written |
-| 6 | Live rooms and multiplayer | planned |
+| 6 | [Live rooms and multiplayer](features/06-live-rooms.md) | written |
 | 7 | The World | planned |
 | 8 | Friends and social systems | planned |
 | 9 | Local AI and Ollama | planned |

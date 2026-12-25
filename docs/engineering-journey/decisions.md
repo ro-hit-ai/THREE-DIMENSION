@@ -78,3 +78,15 @@ One entry per decision that later work depended on. "Reason" says whether it was
 - **Reason:** recorded: privacy.
 - **What followed:** little data, and the receiver checks a short list of numbers. A camera is off until pressed, each time, with a sign while it is on.
 - **Price:** what the 52 scores do not contain, nobody sees.
+
+### D-014: Browsers talk directly, up to six, each to each
+- **When:** 23 December, `148290b` and `99509b8`.
+- **Reason:** recorded: a forwarding server would be hosted and paid.
+- **What followed:** the server stays small and hears no voices.
+- **Price:** lines grow with the square of the group: 15 for six, 28 for eight. Hangouts for ten show six avatars at most.
+
+### D-015: A WebSocket server on the standard library
+- **When:** 23 December, `148290b`.
+- **Reason:** recorded: the installed server had no WebSocket support, and a new package needs permission.
+- **What followed:** its own port (8001), which later made it possible to open *only* the rooms to others.
+- **Price:** we maintain a piece of internet standard ourselves, with its tests.

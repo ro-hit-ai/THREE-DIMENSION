@@ -35,7 +35,7 @@ Source: the Git history of `main` up to `9cc4344`, 610 commits, 221 of them merg
 | `f895024` | 23 Dec | A woman's body. [Chapter 4](features/04-bodies-hair-clothes.md) |
 | `bd23794` | 23 Dec | Mirror mode: MediaPipe now runs in the browser, on the webcam. [Chapter 5](features/05-facial-tracking.md) |
 | `0b88524` | 23 Dec | AI chat with Ollama |
-| `148290b` | 23 Dec | Live rooms: two avatars meet over the network |
+| `148290b` | 23 Dec | Live rooms: two avatars meet over the network. [Chapter 6](features/06-live-rooms.md) |
 | `68837da` | 24 Dec | Dating profiles: from a tool for one person to a place for several |
 | `6fe81a9` | 24 Dec | One avatar, two ways of drawing it: Realistic and Stylized. [Chapter 4](features/04-bodies-hair-clothes.md) |
 | `17c9986` | 24 Dec | The World: a square to walk in and meet others |

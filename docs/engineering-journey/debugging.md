@@ -141,3 +141,30 @@ Each entry goes from symptom to cause to fix. If a step has no record, the entry
 - **Cause:** reading one face took about 45 ms on the page's own thread. At 60 pictures a second there are 17 ms for everything.
 - **Fix:** the tracker moved into a *worker*, a second thread, and reads at most 20 times a second. Browsers that cannot do that read on the page, as before.
 - **Lesson:** what takes longer than one picture must not run where pictures are drawn.
+
+<a id="b-014"></a>
+### B-014: The other avatar talks silently
+
+- **Status:** fixed in `eb26be0`, 23 December, 15 minutes after the feature's first commit.
+- **Symptom:** the other avatar's lips moved, and nothing was heard. The check in two real Chrome pages found it.
+- **Cause:** the sound line is set up empty and gets its sound later by *replacing* the track. A track added like that arrives without a "stream", and our code took the sound from the stream.
+- **Fix:** if there is no stream, make one from the track itself.
+- **Lesson:** two pretend browsers in a test agree with *your* idea of the rules. Real browsers have their own.
+
+<a id="b-015"></a>
+### B-015: Alone with two windows, you hear yourself
+
+- **Status:** fixed in `37af5a9`, completed in `0ba2a40`.
+- **Symptom:** echo when trying a room with two windows on one computer.
+- **Cause:** each window played the other's voice through the same speakers, back into the same microphone.
+- **Fix:** windows of one browser find each other through a `BroadcastChannel` and do not play each other. A private window or another browser is recognised by the room server.
+- **Lesson:** the way *you* test is not the way it will be used. Both have to work.
+
+<a id="b-016"></a>
+### B-016: The noise filter cuts off words
+
+- **Status:** improved in steps: `0ba2a40`, `3bae08a`, `f0fcd97`.
+- **Symptom:** background noise was gone, and so were parts of words; speech to text understood less.
+- **Cause:** one filter had two listeners with opposite needs. People want silence between words. Speech recognition is made for untouched sound: with a quiet background it got 3 of 35 words wrong untouched and 20 with our filter.
+- **Fix:** recognition gets the untouched sound again; in rooms the filter cuts less.
+- **Lesson:** "better sound" for whom?
