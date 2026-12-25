@@ -64,3 +64,12 @@ test('her curls and her afro cover the sides over the ears and the nape, which h
     assert.ok(top < 1.93, `${hers}: a curl stands up to ${top.toFixed(3)}`);
   }
 });
+
+test('a tied-back man: his nape and sides are combed up too, no hair on the ear, and the tail hangs close behind the neck', () => {
+  for (const style of ['ponytail', 'topknot']) {
+    const h = buildCurls(style), n = LOCKS[style].segments + 1, heads = LOCKS[style].curls * LOCKS[style].each, p = h.positions;
+    let nape = 0; for (let i = 0; i < 6 * n * heads; i += 3) { if (p[i + 1] < 1.66 && p[i + 2] < -0.04) nape++; assert.ok(!(Math.abs(p[i]) > 0.082 && p[i + 1] < 1.68 && Math.abs(p[i + 2]) < 0.02), `${style}: on the ear`); }
+    assert.ok(nape > 50, `${style}: ${nape} at the nape`);
+    if (style === 'ponytail') { let far = 0; for (let i = 6 * n * heads; i < p.length; i += 3) far = Math.min(far, p[i + 2]); assert.ok(far > -0.17, `the tail stands off to ${far}`); }
+  }
+});
