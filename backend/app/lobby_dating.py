@@ -49,6 +49,11 @@ class LobbyDating:
         """Everyone this person blocked, or who blocked them. None: it could not be read."""
         return self._do(lambda con: {x for r in con.execute("SELECT from_id, to_id FROM dating_blocks WHERE from_id = ? OR to_id = ?", (i, i)) for x in r} - {i}, None)
 
+    def friends(self, i: str) -> set[str]:
+        """Everyone this person is connected with: both chose the other, and neither blocked."""
+        return self._do(lambda con: {r[0] for r in con.execute("SELECT a.to_id FROM dating_choices a JOIN dating_choices b ON b.from_id = a.to_id AND b.to_id = a.from_id"
+                                                              " WHERE a.from_id = ? AND a.choice = 'like' AND b.choice = 'like'", (i,)) if not _blocked(con, i, r[0])}, set())
+
     def match(self, a: str, b: str) -> bool:
         """Both said yes: they like each other. False when one of them blocked the other meanwhile, or is gone."""
         def write(con):

@@ -52,3 +52,7 @@ test('a cloud goes by itself, and there are never more than a few', () => {
   const root = made(), b = createBubbles({ root, heads: () => ({ me: [400, 200] }), doc: { createElement: made } }); b.say('me', '  '); assert.equal(b.count, 0); for (let i = 0; i < 5; i++) b.say('me', `line ${i}`); assert.equal(b.count, MOST);
   for (let i = 0; i < 20; i++) b.tick(0.5); assert.equal(b.count, 0); assert.equal(root.kids[0].gone, true); assert.ok(stays('x'.repeat(300)) <= 14 && stays('hi') >= 5);
 });
+test('who of those here is a friend is taken from the server, and only when it is a profile', () => {
+  const w = start(), id = 'c'.repeat(32), person = { id: 'p3', name: 'Mia', avatar: {}, open: true, x: 1, z: 1, yaw: 0 }; w.say('lobby-in', { person: { ...person, friend: id } }); assert.equal(w.lobby.people.find((p) => p.id === 'p3').friend, id);
+  w.say('lobby-in', { person }); assert.equal(w.lobby.people.find((p) => p.id === 'p3').friend, null); w.say('lobby-in', { person: { ...person, id: 'p4', friend: '<b>' } }); assert.equal(w.lobby.people.find((p) => p.id === 'p4').friend, null);
+});

@@ -181,3 +181,23 @@ def test_a_drive_connects_two_with_profiles_and_can_be_reported_like_a_walk(w):
     assert sorted(m["driver"] for m in went.values()) == [False, True], "one of them drives"
     assert len(w.rows("SELECT * FROM dating_choices WHERE choice = 'like'")) == 2
     assert w.lobby.trips[went["p1"]["room"]][1].keys() == {went["p1"]["tag"], went["p2"]["tag"]}
+
+
+def test_friends_know_each_other_on_the_square_and_nobody_else_learns_it(w):
+    a, b, c = w.sign_up("Asha"), w.sign_up("Bela"), w.sign_up("Chitra")
+    w.enter("p3", c); w.enter("p1", a)
+    assert w.dating.match(a["id"], b["id"]) and w.dating.friends(a["id"]) == {b["id"]}
+    out = w.enter("p2", b)
+    here = {p["id"]: p.get("friend") for p in next(m for to, m in out if to == "p2")["people"]}
+    assert here == {"p1": a["id"], "p3": None}
+    came = {to: m["person"].get("friend") for to, m in out if m["type"] == "lobby-in"}
+    assert came == {"p1": b["id"], "p3": None}, "she was here before they connected"
+    w.dating.block(a["id"], b["id"])
+    assert w.dating.friends(a["id"]) == set() == w.dating.friends(b["id"])
+
+
+def test_one_yes_alone_is_not_a_friend(w):
+    a, b = w.sign_up("Asha"), w.sign_up("Bela")
+    with db.connect(w.s.storage_dir) as con:
+        con.execute("INSERT INTO dating_choices VALUES (?,?,'like','x')", (a["id"], b["id"]))
+    w.enter("p1", a); assert "friend" not in str(w.enter("p2", b))

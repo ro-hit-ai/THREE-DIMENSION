@@ -41,7 +41,7 @@ test('touching the avatar ends it', () => { const p = page(); p.home.open(); p.p
 test('the page: every picture is there, and the menu has its panels', () => {
   const html = at('index.html');
   for (const k of ['avatar', 'world', 'friends', 'talk']) { assert.match(html, new RegExp(`data-go="${k}"`)); assert.ok(existsSync(new URL(`../public/ui/home-${k}.webp`, import.meta.url))); }
-  assert.deepEqual([...html.matchAll(/<button id="([\w-]+)" class="nav-btn"/g)].map((m) => m[1]), ['nav-home', 'nav-avatar', 'nav-talk', 'nav-present', 'nav-dating', 'nav-world']);
+  assert.deepEqual([...html.matchAll(/<button id="([\w-]+)" class="nav-btn"/g)].map((m) => m[1]), ['nav-home', 'nav-avatar', 'nav-world', 'nav-dating', 'nav-talk', 'nav-present']);
   const tabs = html.slice(html.indexOf('id="avatar-tabs"'), html.indexOf('id="talk-tabs"')); for (const id of ['nav-character', 'dress-toggle', 'nav-moves', 'nav-photo']) assert.match(tabs, new RegExp(`id="${id}"`));
 });
 

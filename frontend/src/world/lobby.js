@@ -29,7 +29,7 @@ const seatOf = (n) => (Number.isInteger(n) && SEATS[n] ? n : null);
 function person(p) {
   if (!p || typeof p !== 'object' || typeof p.id !== 'string') return null;
   const x = num(p.x, 20), z = num(p.z, 20), yaw = num(p.yaw, 7);
-  return { id: p.id, name: cleanName(p.name) || 'Guest', avatar: p.avatar && typeof p.avatar === 'object' ? p.avatar : {}, open: p.open === true, x, z, yaw, to: { x, z, yaw }, speed: 0, muted: false, met: p.met === true, seat: seatOf(p.seat) };
+  return { id: p.id, name: cleanName(p.name) || 'Guest', avatar: p.avatar && typeof p.avatar === 'object' ? p.avatar : {}, open: p.open === true, x, z, yaw, to: { x, z, yaw }, speed: 0, muted: false, met: p.met === true, friend: PROFILE.test(p.friend) ? p.friend : null, seat: seatOf(p.seat) };
 }
 function keptJson(storage, key) { try { return JSON.parse(storage.getItem(key)); } catch { return null; } }
 
@@ -64,7 +64,7 @@ export function createLobby({ connect, describe, storage, onChange = () => {}, o
         for (const p of Array.isArray(m.people) ? m.people : []) { const q = person(p); if (q) people.set(q.id, q); }
         break;
       }
-      case 'lobby-in': { const p = person(m.person), old = p && people.get(p.id); if (old) old.open = p.open; else if (p) people.set(p.id, p); break; }
+      case 'lobby-in': { const p = person(m.person), old = p && people.get(p.id); if (old) Object.assign(old, { open: p.open, friend: p.friend }); else if (p) people.set(p.id, p); break; }
       case 'lobby-out': people.delete(m.id); break;
       case 'lobby-at': { const p = people.get(m.id); if (p) p.to = { x: num(m.x, 20), z: num(m.z, 20), yaw: num(m.yaw, 7) }; return; }
       case 'lobby-sit': {

@@ -84,12 +84,13 @@ class Person:
     profile: str | None = None  # their Dating profile; the others are not told
     parted: set[str] = field(default_factory=set)  # profiles: blocked in Dating, by either
     seat: int | None = None
+    friends: set[str] = field(default_factory=set)  # profiles they are connected with in Friends: only between these two a profile's id is told
     met: set[str] = field(default_factory=set)  # tags of people they were away with before; only they are told
     petted: float = -math.inf  # when they last did something with a pet
 
     def shown(self, to: Person | None = None) -> dict:
         """to: who is told; they hear that they were away with this one before."""
-        return {**({"met": True} if to and self.tag in to.met else {}), "id": self.id, "name": self.name, "avatar": self.avatar, "open": self.open, "x": self.x, "z": self.z, "yaw": self.yaw, "seat": self.seat}
+        return {**({"met": True} if to and self.tag in to.met else {}), **({"friend": self.profile} if to and self.profile and self.profile in to.friends else {}), "id": self.id, "name": self.name, "avatar": self.avatar, "open": self.open, "x": self.x, "z": self.z, "yaw": self.yaw, "seat": self.seat}
 
 
 @dataclass
@@ -166,6 +167,10 @@ class Lobby:
             me.name = who[1]  # as in Dating
         self.people[cid] = me
         seers = self._seers(me)
+        if me.profile:
+            me.friends = self.dating.friends(me.profile)
+            for p in seers:  # they may have connected, or ended it, since these came in
+                (p.friends.add if p.profile in me.friends else p.friends.discard)(me.profile)
         return out + [(cid, {"type": "lobby", "you": me.shown(), "people": [p.shown(me) for p in seers], "dating": bool(who), "signs": list(SIGNS)})] + [
             (p.id, {"type": "lobby-in", "person": me.shown(p)}) for p in seers] + self._ride_of(me)
 
