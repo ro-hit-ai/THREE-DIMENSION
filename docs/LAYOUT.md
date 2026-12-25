@@ -19,6 +19,9 @@ it. (On a phone the round corners of the sheet lie on the edge of the picture, a
   friends, chat with it. It is behind **Home**; opening anything, or touching the avatar, ends it.
 - `ui/hello.js`, `hello.css`: what comes when the page opens, in place of a whole screen: a small alert beside the menu (on a phone over the line to write in). It leads to Friends,
   or to the tour for somebody new. It goes by itself after 12 seconds, except for an invited friend without a profile; its cross keeps it away for good (`helloOff` in this browser).
+- `ui/maker.js`, `maker.css`: "Photo to avatar", always on the stage while no panel, world or home screen is open: one press opens the Photo panel. On the first visits it is a small
+  card: upload my photo, or by hand (Character). Once a way was chosen or the card closed (`makerSeen` in this browser) only the button stays. On the friends' page, which leaves photos
+  out, it is "Make my avatar" and opens Character. While the card is open, the alert of `ui/hello.js` waits behind it. The changing faces are hair pictures of `public/ui`.
 - **My avatar** has the tabs Character, Dress up, Moves, Pet and Photo (`#avatar-tabs`), as Talk has its own.
 - `ui/pictures.js`: picture tiles and colour swatches. The list or colour box stays the real control, so the code behind it did not change.
 - `ui/welcome.js`: the tour of four steps, each beside the menu button it is about: behind `?` in the top bar, and offered by the small alert until it was seen (kept in this browser as `studioWelcomed`).
