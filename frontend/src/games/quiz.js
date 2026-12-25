@@ -10,10 +10,10 @@ export const line = (t) => (typeof t === 'string' ? t.replace(/[\p{C}\s]+/gu, ' 
 const RIGHT = ['Right!', 'Exactly.', 'That was it.', 'Well known by some!'], NONE = ['That was a hard one!', 'Nobody? The next one is yours.', 'Now you know.'];
 
 /** comment ({ question, answer }) -> Promise of a sentence of the host. The AI is slow, so it is asked one question after the other, ahead of the game. */
-export function createQuiz({ send, me, others, able, random = Math.random, comment = null, onStep = () => {}, onChange = () => {} }) {
+export function createQuiz({ send, me, others, able, random = Math.random, comment = null, onStep = () => {}, onChange = () => {}, onTell }) {
   let note = '', mine = null, list = [], lines = new Map(), run = 0, clock = 0;
   const lead = createLead({
-    key: 'quiz', send, me, others, able,
+    key: 'quiz', send, me, others, able, onTell,
     check: (v) => (['ask', 'show', 'end'].includes(v.step) && whole(v.q, 0, QUIZ.length - 1) && mixed(v.mix) && whole(v.turns, 1, 50) ? { step: v.step, q: v.q, mix: v.mix, turns: v.turns, score: numbers(v.score), told: numbers(v.told, 1), got: numbers(v.got), host: line(v.host) } : null),
     onState(fresh) { if (fresh) { note = ''; if (lead.state.step === 'ask') mine = null; onStep(lead.state); } onChange(); }, onOver(why) { note = why; onChange(); }, onAsk: (id, m) => answer(id, m),
   });
@@ -45,8 +45,8 @@ export function createQuiz({ send, me, others, able, random = Math.random, comme
     get question() { const v = s(); if (!v) return null; const q = QUIZ[v.q]; return { text: q[0], choices: v.mix.map((i) => q[1 + i]), right: v.step === 'ask' ? null : v.mix.indexOf(0) }; },
     /** What we chose, 0..3, or null. */
     get mine() { return mine; },
-    choose(a) { const v = s(); if (v?.step !== 'ask' || mine !== null || !whole(a, 0, 3)) return; mine = a; const m = { a, n: v.turn }; if (lead.leads) answer(me(), m); else lead.say(m); onChange(); },
-    start() { if (lead.begin({ step: 'show', q: 0, mix: [0, 1, 2, 3], turns: ROUNDS, score: {}, told: {}, got: {}, host: '' })) { const from = QUIZ.map((_, i) => i).filter((i) => !list.includes(i)); list = Array.from({ length: ROUNDS }, () => from.splice(Math.floor(random() * from.length), 1)[0]); lines.clear(); next(); if (comment) prepare(); } },
+    choose(a) { const v = s(); if (v?.step !== 'ask' || mine !== null || !whole(a, 0, 3)) return; mine = a; lead.did(); const m = { a, n: v.turn }; if (lead.leads) answer(me(), m); else lead.say(m); onChange(); },
+    start(own) { if (lead.begin({ step: 'show', q: 0, mix: [0, 1, 2, 3], turns: ROUNDS, score: {}, told: {}, got: {}, host: '' }, own)) { const from = QUIZ.map((_, i) => i).filter((i) => !list.includes(i)); list = Array.from({ length: ROUNDS }, () => from.splice(Math.floor(random() * from.length), 1)[0]); lines.clear(); next(); if (comment) prepare(); } },
     stop() { lead.stop(); }, close() { lead.close(); }, take(id, data) { lead.take(id, data); }, hello() { lead.hello(); }, end() { lead.end(); note = ''; run++; },
     tick(dt) { clock += dt; if (!lead.tick(dt)) return; if (s().step === 'ask') show(); else next(); },
   };

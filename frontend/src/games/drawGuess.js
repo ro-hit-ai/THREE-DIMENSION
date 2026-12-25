@@ -6,6 +6,7 @@
 //   leader -> all   { dg: { state: { game, turn, turns, step: choose | draw | show | end, by, left, letters, score: { id: n }, got: [id], word } } } at every change, and to whoever comes later
 //   drawer -> all   { dg: { chosen: [letters of each word] } } | { dg: { ink: [...], from } } | { dg: { wipe: 1 } } | { dg: { heard: { id, n, is: right | close | no } } } | { dg: { word } } at the end of a turn
 //   anyone -> all   { dg: { guess, n } } | { dg: { hello: 1 } }: came later, or lost the thread; { dg: { stop: 1 } }: the leader ends it
+import { createTeller } from './teller.js';
 import { judge, pickThree } from './words.js';
 
 export const CHOOSE = 15, DRAW = 80, SHOW = 6, LATE = 8; // seconds: to choose a word, to draw it, to look at the answer; and how long after its time a silent leader counts as gone
@@ -24,7 +25,8 @@ export function readInk(list, room = MOST) {
  * @param send (data) to all others; me () -> our id; others () -> ids of who else is here; able (id) -> false for someone who is muted
  * onInk (numbers), onWipe (): for the board; onLine ({ id, text } | { id, right } | { id: 'me', close }): what goes into the chat; onChange ()
  */
-export function createDrawGuess({ send, me, others, able = () => true, random = Math.random, onInk = () => {}, onWipe = () => {}, onLine = () => {}, onChange = () => {} }) {
+export function createDrawGuess({ send, me, others, able = () => true, random = Math.random, onInk = () => {}, onWipe = () => {}, onLine = () => {}, onChange = () => {}, onTell }) {
+  const teller = createTeller(onTell), which = () => `${boss} ${s?.game}`, did = () => { if (s && s.step !== 'end') teller.joined(which()); };
   let s = null, boss = null, order = [], ink = [], out = [], cut = 0, wait = 0, words = null, word = null, games = 0, count = 0, asked = -9, time = 0, note = '';
   const used = new Set(), held = new Map(); // held: "id n" -> what someone guessed, until the drawer says
   const say = (dg) => send({ dg }), leads = () => boss !== null && boss === me(), here = () => [me(), ...others()], drawing = () => s?.step === 'draw' && s.by === me();
@@ -37,7 +39,7 @@ export function createDrawGuess({ send, me, others, able = () => true, random = 
     if (!order.length || here().length < 2) { step('end', 0); return; }
     const by = order.shift(), n = s.turn + 1; Object.assign(s, { by, turn: n, turns: n + order.length, letters: null, got: [], word: null }); step('choose', CHOOSE);
   }
-  function step(name, left) { s.step = name; s.left = left; tell(); begun(); onChange(); }
+  function step(name, left) { s.step = name; s.left = left; if (name === 'end' && others().length) teller.ended(which()); tell(); begun(); onChange(); }
   function right(id) {
     if (!s || s.step !== 'draw' || s.got.includes(id) || id === s.by || !here().includes(id)) return;
     s.score[id] = (s.score[id] ?? 0) + Math.max(1, 5 - s.got.length); s.score[s.by] = (s.score[s.by] ?? 0) + 2; s.got.push(id);
@@ -58,18 +60,20 @@ export function createDrawGuess({ send, me, others, able = () => true, random = 
   const letters = (w) => w.split(' ').map((x) => x.length);
   const api = {
     get state() { return s; }, get note() { return note; }, get leads() { return leads(); }, get mine() { return s?.by === me(); }, get words() { return words; }, get word() { return word; }, get ink() { return ink; },
-    start() {
+    start(own = true) {
       if (s && s.step !== 'end') return; if (here().length < 2 || !able(me())) return;
-      boss = me(); order = here().filter(able); note = ''; s = { game: ++games % 1e6, turn: 0, turns: order.length, step: 'choose', by: null, left: 0, letters: null, score: {}, got: [], word: null }; turn();
+      boss = me(); order = here().filter(able); note = ''; s = { game: ++games % 1e6, turn: 0, turns: order.length, step: 'choose', by: null, left: 0, letters: null, score: {}, got: [], word: null }; if (own) teller.joined(which(), true); turn();
     },
-    stop() { if (!leads()) return; say({ stop: 1 }); over(); },
+    stop() { if (!leads()) return; api.left(); say({ stop: 1 }); over(); },
+    /** We press Leave while it goes on. */
+    left() { if (s && s.step !== 'end' && others().length) teller.stopped(which()); },
     /** For whoever does not lead: puts an ended game away. */
     close() { if (s?.step === 'end') over(); },
-    choose(i) { if (!words || s.step !== 'choose' || !words[i]) return; word = words[i]; used.add(word); say({ chosen: letters(word) }); if (leads()) chosen(letters(word)); else onChange(); },
+    choose(i, own = true) { if (!words || s.step !== 'choose' || !words[i]) return; if (own) did(); word = words[i]; used.add(word); say({ chosen: letters(word) }); if (leads()) chosen(letters(word)); else onChange(); },
     /** The pen: down starts a stroke with a colour and a width, then the points; 0..1000 by 0..HIGH. */
     pen(x, y, begin = null) {
       if (!drawing() || !word || ink.length > MOST - 10) return;
-      const p = [Math.round(Math.max(0, Math.min(1000, x))), Math.round(Math.max(0, Math.min(HIGH, y)))], list = begin ? [-1, begin.colour, begin.width, ...p] : p; if (!begin && !ink.length) return;
+      const p = [Math.round(Math.max(0, Math.min(1000, x))), Math.round(Math.max(0, Math.min(HIGH, y)))], list = begin ? [-1, begin.colour, begin.width, ...p] : p; if (!begin && !ink.length) return; did();
       if (!begin && ink.at(-2) === p[0] && ink.at(-1) === p[1]) return;
       draw(list); out.push(...list);
     },
@@ -78,7 +82,7 @@ export function createDrawGuess({ send, me, others, able = () => true, random = 
     undo() { if (!drawing() || !ink.length) return; let i = ink.lastIndexOf(-1); const left = ink.slice(0, Math.max(0, i)); say({ wipe: 1 }); wipe(); if (left.length) { draw(left); out.push(...left); flush(true); } },
     get guesses() { return !!s && s.step === 'draw' && s.by !== me() && !s.got.includes(me()); },
     /** What we write while someone else draws. Returns whether it was taken as a guess. */
-    guess(text) { const t = String(text).trim().slice(0, TEXT); if (!api.guesses || !t) return false; const n = ++count; held.set(`${me()} ${n}`, t); say({ guess: t, n }); return true; },
+    guess(text) { const t = String(text).trim().slice(0, TEXT); if (!api.guesses || !t) return false; did(); const n = ++count; held.set(`${me()} ${n}`, t); say({ guess: t, n }); return true; },
     take(id, data) {
       const d = data?.dg; if (!d || typeof d !== 'object' || Array.isArray(d)) return;
       if (d.state) { state(id, d.state); return; }
@@ -101,7 +105,7 @@ export function createDrawGuess({ send, me, others, able = () => true, random = 
       wait -= dt; if (wait <= 0 && out.length) { wait = EVERY; flush(); }
       if (s.step === 'end') return;
       const was = Math.ceil(s.left); s.left -= dt; if (Math.ceil(s.left) !== was && s.left > -1) onChange();
-      if (s.step === 'choose' && s.left <= 0 && words) { api.choose(0); return; }
+      if (s.step === 'choose' && s.left <= 0 && words) { api.choose(0, false); return; }
       if (leads() && !able(me())) { over('The game is over.'); return; }
       if (!leads()) { if (!others().includes(boss)) over('The one who led the game has left, so it is over.'); else if (s.left < -LATE) over('The game stopped: nothing more came from the one who led it.'); return; }
       if (!here().includes(s.by)) { turn(); return; } // the drawer left
@@ -118,6 +122,7 @@ export function createDrawGuess({ send, me, others, able = () => true, random = 
     if (text !== undefined) onLine({ id: id === me() ? 'me' : id, text, close: is === 'close' && id === me() });
   }
   function state(id, v) {
+    const before = leads() && s.step !== 'end' ? which() : null;
     if (leads() && s.step !== 'end') { if (others().includes(id) && String(id) < String(me()) && v.step !== 'end') { /* two started at once: the one who came first leads */ boss = null; s = null; } else return; }
     else if (s && s.step !== 'end' && boss !== null && id !== boss && !(String(id) < String(boss) && s.turn < 2 && v.turn === 1)) return;
     if (typeof v !== 'object' || !['choose', 'draw', 'show', 'end'].includes(v.step) || !whole(v.turn, 0, 50) || !whole(v.turns, 0, 50) || !whole(v.game, 0, 1e6)) return;
@@ -126,7 +131,7 @@ export function createDrawGuess({ send, me, others, able = () => true, random = 
     const next = { game: v.game, turn: v.turn, turns: v.turns, step: v.step, by: v.by, left: num(v.left, 120), letters: Array.isArray(v.letters) && v.letters.length <= 3 && v.letters.every((n) => whole(n, 1, 14)) ? v.letters : null, score,
       got: (Array.isArray(v.got) ? v.got : []).filter((x) => typeof x === 'string' && ID.test(x)).slice(0, 20), word: typeof v.word === 'string' && /^[a-z ]{2,24}$/.test(v.word) ? v.word : null };
     const fresh = !s || boss !== id || s.game !== next.game || s.turn !== next.turn || s.step !== next.step; boss = id; note = '';
-    const joined = !s && next.step === 'draw'; s = next; if (fresh) begun(); if (joined && time - asked > 1) { asked = time; say({ hello: 1 }); } onChange();
+    const joined = !s && next.step === 'draw'; s = next; if (before) teller.moved(before, which()); if (s.step === 'end') teller.ended(which()); if (fresh) begun(); if (joined && time - asked > 1) { asked = time; say({ hello: 1 }); } onChange();
   }
   return api;
 }

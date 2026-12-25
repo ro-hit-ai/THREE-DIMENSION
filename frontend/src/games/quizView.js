@@ -24,10 +24,11 @@ export function paintQuestion(g, w, h, { text, choices, right }) {
 }
 
 /** For the parameters see truthView.js. */
-export function createQuizView({ stage, rooms, getAvatar, name, cover, onChange }) {
+export function createQuizView({ stage, rooms, getAvatar, name, cover, onChange, tell = () => {} }) {
   const remote = rooms.debug.remote, view = () => rooms.view, ids = () => (view()?.peers ?? []).map((p) => p.id), muted = (id) => !!view()?.group?.muted.includes(id), who = (id) => (id === view()?.me ? 'You' : name(id));
   const board = createBoard({ stage, remote, cover, drawer: () => null }); let drawn = '', painted = '';
   const game = createQuiz({
+    onTell: (...t) => tell('quiz', ...t),
     send: (d) => rooms.date(d), me: () => view()?.me ?? '', others: ids, able: (id) => !muted(id), comment: hostSays, onChange: () => { draw(); onChange(); },
     onStep(s) { if (s.step === 'show' && s.turn) { const me = view()?.me; if (s.got[me]) { getAvatar().feel?.('glad', 3); getAvatar().play('success').catch(() => {}); } else if (s.told[me]) getAvatar().feel?.('sorry', 2); } },
   });
@@ -49,7 +50,7 @@ export function createQuizView({ stage, rooms, getAvatar, name, cover, onChange 
   return {
     box, game, label: '🧠 Quiz night',
     get on() { return !!game.state; }, get can() { return !game.state && ids().length > 0 && !muted(view()?.me); },
-    start() { game.start(); }, take(id, data) { game.take(id, data); }, hello() { game.hello(); }, end() { game.end(); if (board.on) board.end(); box.hidden = true; drawn = painted = ''; },
+    start(own) { game.start(own); }, left() { game.lead.left(); }, take(id, data) { game.take(id, data); }, hello() { game.hello(); }, end() { game.end(); if (board.on) board.end(); box.hidden = true; drawn = painted = ''; },
     aim(cam) { cam.position.set(0, 1.5, 5.6); cam.lookAt(0, 1.15, 0); },
     tick(dt) { game.tick(dt); const s = game.state; if (!s) return; board.tick(1 + ids().length); bar.style.width = `${Math.max(0, Math.min(100, (100 * s.left) / ASK))}%`; },
   };

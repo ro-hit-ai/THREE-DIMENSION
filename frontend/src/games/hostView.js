@@ -14,7 +14,7 @@ export function createHostView({ rooms, panel, games, name, about, line, onChang
   let drawn = null, before = performance.now(); const phone = matchMedia('(max-width: 560px), (max-width: 1100px) and (orientation: portrait)');
   const host = createHost({
     send: (d) => rooms.date(d), me: () => view()?.me ?? '', boss: () => group()?.host ?? null, leads: () => !!group() && group().host === view().me, others: () => (group() ? view().peers.map((p) => p.id) : []), name, able: (id) => !muted(id),
-    playing: () => games.some((g) => g.on), can: (k) => game(k).can, start(k) { game(k).start(); onChange(); }, about, write, onChange: () => draw(),
+    playing: () => games.some((g) => g.on), can: (k) => game(k).can, start(k) { game(k).start(false); onChange(); }, about, write, onChange: () => draw(),
   });
   const says = el('p'), bar = el('i'), clock = el('div', { className: 'game-clock' }, bar), yes = button('Yes, let’s play', () => host.yes(), 'primary'), acts = el('div', { className: 'world-row' }, button('Not now', () => host.hide()), yes);
   const card = el('div', { className: 'host-card', hidden: true }, el('span', { className: 'host-sign', textContent: '🎙' }), el('div', {}, el('strong', { textContent: 'Your host' }), says), button('✕', () => host.hide(), 'host-close'), acts, clock);

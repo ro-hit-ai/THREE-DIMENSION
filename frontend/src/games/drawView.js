@@ -7,12 +7,13 @@ const button = (text, act, className = '') => { const b = el('button', { type: '
 const NAMES = ['Black', 'Red', 'Orange', 'Yellow', 'Green', 'Blue', 'Purple', 'Brown', 'White'], THICK = ['Thin', 'Medium', 'Thick'];
 
 /**
- * @param rooms the live room; name (id) -> how someone is called; cover () see fit.js; line (l): puts something into the chat, as world/groups.js add(); onChange (): draw the panel again
+ * @param rooms the live room; name (id) -> how someone is called; cover () see fit.js; line (l): puts something into the chat, as world/groups.js add(); tell (activity, what, info): teller.js; onChange (): draw the panel again
  */
-export function createDrawView({ stage, rooms, getAvatar, name, cover, line, onChange }) {
+export function createDrawView({ stage, rooms, getAvatar, name, cover, line, onChange, tell = () => {} }) {
   const remote = rooms.debug.remote, view = () => rooms.view, who = (id) => (id === view()?.me ? 'You' : name(id)), body = (id) => (id === view()?.me ? getAvatar() : remote.avatarOf(id)), muted = (id) => !!view()?.group?.muted.includes(id);
   let sketched = -9, time = 0, drawn = '';
   const dg = createDrawGuess({
+    onTell: (...t) => tell('draw', ...t),
     send: (d) => rooms.date(d), me: () => view()?.me ?? '', others: () => (view()?.peers ?? []).map((p) => p.id), able: (id) => !muted(id),
     onInk(list) { board.ink(list); pen?.ink(list); if (time - sketched > 1.3 && stage.camera.aspect >= 0.8) { sketched = time; body(dg.state?.by)?.play('sketch')?.catch?.(() => {}); } },
     onWipe() { board.wipe(); pen?.clear(); },
@@ -67,7 +68,7 @@ export function createDrawView({ stage, rooms, getAvatar, name, cover, line, onC
     get on() { return !!dg.state; },
     /** Whether there are enough people to play. */
     get can() { return !dg.state && (view()?.peers.length ?? 0) > 0 && !muted(view()?.me); },
-    start() { dg.start(); }, take: (id, data) => dg.take(id, data), guess: (text) => dg.guess(text), get guesses() { return dg.guesses; }, hello() { dg.hello(); },
+    start(own) { dg.start(own); }, left() { dg.left(); }, take: (id, data) => dg.take(id, data), guess: (text) => dg.guess(text), get guesses() { return dg.guesses; }, hello() { dg.hello(); },
     end() { dg.end(); board.end(); easel.hidden = box.hidden = true; drawn = laid = ''; },
     tick(dt) { time += dt; dg.tick(dt); if (dg.state) { board.tick(1 + (view()?.peers.length ?? 0)); lay(); bar.style.width = `${Math.max(0, Math.min(100, (100 * dg.state.left) / (dg.state.step === 'draw' ? DRAW : CHOOSE)))}%`; } },
   };

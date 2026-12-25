@@ -37,7 +37,7 @@ test('two meet, pick, differ, agree, and go', () => {
   w.say('lobby-pick', { again: false }); w.lobby.pick('beach'); assert.deepEqual(last(w), { type: 'lobby-pick', place: 'beach' }); const n = w.sent.length; w.say('lobby-waiting'); w.lobby.pick('candle'); assert.equal(w.sent.length, n);
   const x = s.me.x; w.run(0.5, [1, 0]); assert.equal(s.me.x, x, 'nobody walks off while picking');
   w.say('lobby-differ', { yours: 'beach', theirs: 'mountains' }); w.lobby.agree(true); assert.deepEqual(last(w), { type: 'lobby-agree', yes: true });
-  const tag = 'b'.repeat(32); w.say('lobby-go', { room: 'K7P2QX', place: 'mountains', with: 'Ravi', tag }); assert.deepEqual(w.went, [{ room: 'K7P2QX', place: 'mountains', with: 'Ravi', tag, date: null }]); assert.equal(s.on, false);
+  const tag = 'b'.repeat(32); w.say('lobby-go', { room: 'K7P2QX', place: 'mountains', with: 'Ravi', tag }); assert.deepEqual(w.went, [{ chosen: true, room: 'K7P2QX', place: 'mountains', with: 'Ravi', tag, date: null }]); assert.equal(s.on, false);
   w.lobby.blockTag('nonsense', 'x'); w.lobby.blockTag(tag, 'Ravi'); assert.deepEqual(w.lobby.blocked, [{ tag, name: 'Ravi' }]);
 });
 test('a no is told kindly, without saying whose it was', () => {

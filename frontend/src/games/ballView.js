@@ -16,11 +16,12 @@ export function onBow(i, n) {
 export const flightAt = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k + 4 * (0.55 + 0.16 * Math.hypot(b[0] - a[0], b[2] - a[2])) * k * (1 - k), a[2] + (b[2] - a[2]) * k];
 
 /** For the parameters see truthView.js. */
-export function createBallView({ stage, rooms, getAvatar, name, cover, calm = () => false, onChange }) {
+export function createBallView({ stage, rooms, getAvatar, name, cover, calm = () => false, onChange, tell = () => {} }) {
   const remote = rooms.debug.remote, view = () => rooms.view, ids = () => (view()?.peers ?? []).map((p) => p.id), muted = (id) => !!view()?.group?.muted.includes(id);
   const body = (id) => { const a = id === view()?.me ? getAvatar() : remote.avatarOf(id); return a?.object3d.visible ? a : null; }, act = (id, what) => body(id)?.play(what)?.catch?.(() => {});
   let ball = null, on = false, shown = '', drawn = '', since = 0, reached = false;
   const game = createBall({
+    onTell: (...t) => tell('ball', ...t),
     send: (d) => rooms.date(d), me: () => view()?.me ?? '', others: ids, able: (id) => !muted(id), onChange: () => { draw(); onChange(); },
     onStep(s) { open(); since = 0; reached = false; if (s.step === 'hold') act(s.by, 'ballhold'); if (s.step === 'fly') act(s.by, 'ballthrow'); if (s.step === 'fall' && s.to === view()?.me) getAvatar().feel?.('sorry', 1.8); },
   });
@@ -60,7 +61,7 @@ export function createBallView({ stage, rooms, getAvatar, name, cover, calm = ()
   return {
     box, game, label: '🏐 Beach ball',
     get on() { return !!game.state; }, get can() { return !game.state && ids().length > 0 && !muted(view()?.me); },
-    start() { game.start(); }, take(id, data) { game.take(id, data); }, hello() { game.hello(); }, end() { game.end(); shut(); box.hidden = true; drawn = ''; },
+    start(own) { game.start(own); }, left() { game.lead.left(); }, take(id, data) { game.take(id, data); }, hello() { game.hello(); }, end() { game.end(); shut(); box.hidden = true; drawn = ''; },
     aim(cam) { cam.position.set(0, 1.5, 5.4); cam.lookAt(0, 1.05, 0); },
     tick(dt) {
       since += dt; const was = game.now; game.tick(dt); if (!game.state) return; if (was !== game.now) draw();
