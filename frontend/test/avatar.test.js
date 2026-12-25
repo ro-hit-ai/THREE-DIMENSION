@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { createAvatar } from '../src/avatar/index.js';
 import { JOINT_NAMES } from '../src/avatar/rig.js';
 import { GESTURES, GESTURE_NAMES, idle } from '../src/avatar/gestures.js';
+import { createStance, standPose } from '../src/avatar/stand.js';
 
 const world = (avatar, name) => {
   avatar.object3d.updateMatrixWorld(true);
@@ -93,7 +94,7 @@ test('gesture promise resolves and the avatar returns to idle', async () => {
   assert.ok(done);
   assert.equal(a.isPlaying, false);
   const r = a.joints.shoulder_r.rotation.z;
-  assert.ok(Math.abs(r - -0.08) < 0.03, `shoulder_r.z=${r} should be near rest`);
+  assert.ok(Math.abs(r - (-0.08 + standPose(1).rot.shoulder_r[2])) < 0.03, `shoulder_r.z=${r} should be near rest`);
 });
 
 test('interrupting a gesture blends instead of snapping, and both promises resolve', async () => {
@@ -111,4 +112,26 @@ test('interrupting a gesture blends instead of snapping, and both promises resol
 
 test('unknown gesture rejects', async () => {
   await assert.rejects(createAvatar().play('moonwalk'), /Unknown gesture/);
+});
+
+test('standing: the feet stay flat on the same two places whichever leg carries, and the head stays over them', () => {
+  const at = {};
+  for (const side of [1, 0.5, 0, -0.5, -1]) {
+    const a = createAvatar(), { rot, rootY, shift } = standPose(side);
+    for (const n of JOINT_NAMES) a.joints[n].rotation.set(...(rot[n] ?? [0, 0, 0]));
+    a.object3d.updateMatrixWorld(true);
+    for (const n of ['ankle_l', 'ankle_r', 'head']) {
+      const p = world(a, n).add(new THREE.Vector3(shift, rootY, 0)), first = (at[n] ??= p.clone());
+      assert.ok(Math.abs(p.x - first.x) < (n === 'head' ? 0.06 : 0.02) && Math.abs(p.y - first.y) < 0.015 && Math.abs(p.z - first.z) < 0.03, `${n} at ${side}: ${p.toArray().map((v) => v.toFixed(3))}, was ${first.toArray().map((v) => v.toFixed(3))}`);
+    }
+    const sole = new THREE.Vector3(0, 1, 0).applyQuaternion(a.joints.ankle_l.getWorldQuaternion(new THREE.Quaternion()));
+    assert.ok(sole.y > 0.995, `the sole is flat at ${side}`);
+  }
+});
+
+test('the weight goes over to the other leg now and then, softly; not with reduced motion', () => {
+  const s = createStance({ rng: () => 0.5 }), seen = new Set(); let last = s.update(0), step = 0;
+  for (let i = 0; i < 60 * 60; i++) { const v = s.update(1 / 60); step = Math.max(step, Math.abs(v - last)); last = v; if (Math.abs(v) === 1) seen.add(v); }
+  assert.deepEqual([...seen].sort(), [-1, 1]); assert.ok(step < 0.05, `largest step ${step}`);
+  const still = createStance({ rng: () => 0 }); for (let i = 0; i < 3600; i++) assert.equal(still.update(1 / 60, true), 1);
 });

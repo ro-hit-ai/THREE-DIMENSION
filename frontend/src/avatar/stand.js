@@ -1,0 +1,51 @@
+// How one stands (docs/AVATAR.md): the weight on one leg, the other knee soft, the shoulders level out what the hips do, the arms hang close with
+// a bend and the fingers curl a little. Now and then the weight goes over to the other leg. The feet stay where they are: the legs are worked
+// out from the feet, not the other way round. Joint rotations added to the rest pose, as in gestures.js. Pure logic.
+const THIGH = 0.43, SHIN = 0.43, LEG = THIGH + SHIN, HIP = 0.09; // metres; HIP: from the middle to the top of a leg
+const ROLL = 0.068, OVER = 0.03; // how far the hips tip (radians) and go over (metres) to the leg that carries
+const FEET = { l: { forward: -0.02, out: 0.05 }, r: { forward: 0.07, out: 0.13 } }; // the right foot a little in front and turned out; radians of the whole leg
+/** The fingers of a hand that does nothing: thumb to little finger, as in fingers.js. */
+export const REST_FINGERS = [0.12, 0.16, 0.22, 0.27, 0.32];
+
+const ease = (x) => x * x * x * (x * (6 * x - 15) + 10);
+
+/** side: 1 the left leg carries, -1 the right, between them on the way. Returns { rot, rootY, shift }: shift = metres the body goes sideways over its feet. */
+export function standPose(side) {
+  const roll = ROLL * side, shift = OVER * side, lean = -shift / LEG, rot = {};
+  // the leg that carries is all but straight and decides the height; while the weight goes over, both knees are a little soft
+  const reach = LEG * Math.cos(0.03 + 0.05 * (1 - Math.abs(side))), rootY = reach - LEG - HIP * Math.sin(Math.abs(roll));
+  for (const [s, k] of [['l', 1], ['r', -1]]) {
+    const f = FEET[s], long = LEG + rootY + k * HIP * Math.sin(roll); // from this hip to the floor
+    const bend = Math.acos(Math.min(1, long / (LEG * Math.cos(f.forward))));
+    rot[`hip_${s}`] = [-(bend + f.forward), 0.25 * k * f.out, lean - roll];
+    rot[`knee_${s}`] = [2 * bend, 0, 0];
+    rot[`ankle_${s}`] = [f.forward - bend, 0.75 * k * f.out, -lean];
+  }
+  rot.hips = [0, 0.03 * side, roll];
+  rot.spine = [0.012, -0.035 * side, -1.05 * roll];
+  rot.neck = [0, 0, 0.1 * roll];
+  // the arm over the free leg hangs a little further forward
+  for (const [s, k] of [['l', 1], ['r', -1]]) {
+    const free = 0.5 - 0.5 * k * side;
+    rot[`shoulder_${s}`] = [-0.03 - 0.06 * free, -k * 0.16, -k * 0.025];
+    rot[`elbow_${s}`] = [-0.16 - 0.12 * free, 0, -k * 0.03];
+    rot[`wrist_${s}`] = [-0.03, -k * 0.18, 0];
+  }
+  return { rot, rootY, shift };
+}
+
+/** Which leg carries, over time: long on one, about two seconds to go over. It begins on the left. */
+export function createStance({ rng = Math.random, least = 9, most = 21, seconds = 1.9 } = {}) {
+  const gap = () => least + rng() * (most - least);
+  let from = 1, t = -1, wait = gap();
+  return {
+    /** still: nothing moves (reduced motion). -> side for standPose */
+    update(dt, still = false) {
+      if (still) return t < 0 ? from : (t = -1, from);
+      if (t < 0) { wait -= dt; if (wait <= 0) t = 0; return from; }
+      t += dt / seconds;
+      if (t >= 1) { t = -1; from = -from; wait = gap(); return from; }
+      return from * (1 - 2 * ease(t));
+    },
+  };
+}

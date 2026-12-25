@@ -58,11 +58,12 @@ const BEARD_PLACE = /* glsl */`
 
 const HAIRLINE_GLSL = /* glsl */`
   uniform vec4 fuzzEdges; // nape, sideburn, softness at the sides, grey at the temples (hairStyles.js, edgesOf)
+  uniform float fuzzSoft; // 1: a front edge of its own (styles from here); 0: the hair of a photo, whose line was measured
   uniform vec4 fuzzLine; uniform vec4 fuzzLength; // line: higher, side rise, recede, softness; length: sides, top, front, strand width
   const vec3 HC = vec3(${HEAD_TOP.c.map((v) => v.toFixed(4)).join(', ')}), HR = vec3(${HEAD_TOP.r.map((v) => v.toFixed(4)).join(', ')});
   vec3 headDir(vec3 p) { return normalize((p - HC) / HR); }
   // the sides and back are faded: the change from skin to hair takes longer than at the forehead (three times, for short hair)
-  float softness(vec3 p) { return fuzzLine.w * mix(fuzzEdges.z, 1.0, smoothstep(0.35, 0.7, headDir(p).z)); }
+  float softness(vec3 p) { return fuzzLine.w * mix(fuzzEdges.z, 1.0, smoothstep(0.35, 0.7, headDir(p).z)) * (1.0 + 1.1 * fuzzSoft); }
   float aboveLine(vec3 p) {
     vec3 d = headDir(p);
     float front = max(0.0, d.z), back = max(0.0, -d.z), x = abs(d.x);
@@ -72,7 +73,10 @@ const HAIRLINE_GLSL = /* glsl */`
       + fuzzLine.z * smoothstep(0.25, 0.5, x) * (1.0 - smoothstep(0.7, 0.95, x)) * smoothstep(0.1, 0.5, d.z);
     line = curved(line, p); // the hairline of the person in the photo
     // a hairline is never a ruled line
-    line += 0.0012 * sin(p.x * 140.0 + 2.5 * sin(p.x * 61.0 + p.z * 90.0)) + 0.0007 * sin(p.x * 530.0 + p.z * 390.0);
+    line += (1.0 - 0.6 * fuzzSoft) * 0.0012 * sin(p.x * 140.0 + 2.5 * sin(p.x * 61.0 + p.z * 90.0)) + 0.0007 * sin(p.x * 530.0 + p.z * 390.0);
+    // at the forehead it goes in and out by some millimetres, lock by lock, and begins a little higher beside the middle
+    float brow = fuzzSoft * smoothstep(0.25, 0.6, d.z);
+    line += brow * (0.0011 * sin(p.x * 151.0 + 2.6 * sin(p.x * 67.0 + 0.7)) + 0.0006 * sin(p.x * 430.0 + 2.9 * sin(p.x * 119.0)) + 0.0035 * smoothstep(0.012, 0.045, abs(p.x)));
     if (fuzzEdges.y <= 0.0) return p.y - line;
     // a sideburn: a strip in front of the ear, narrower towards its end, as far down as the hair in the photo reaches
     float strip = min(min(0.45 * (p.y - fuzzEdges.y), p.z - 0.02), mix(0.036, 0.056, smoothstep(fuzzEdges.y, 1.735, p.y)) - p.z) + 0.0012 * sin(p.y * 900.0 + 3.0 * sin(p.z * 700.0));
@@ -96,7 +100,7 @@ export function buildFuzz(head, style, { higher = 0 } = {}) {
     fuzzCurve: { value: new THREE.Vector4(...(curveOf(style)?.[0].map((v) => v + (f.behind ?? 0)) ?? [0, 0, 0, 0])) }, fuzzCurveR: { value: new THREE.Vector4(...(curveOf(style)?.[1].map((v) => v + (f.behind ?? 0)) ?? [0, 0, 0, 0])) },
     fuzzEdges: { value: new THREE.Vector4(...(beard ? [0, 0, 3, 0] : edgesOf(style))) },
     fuzzComb: { value: new THREE.Vector3(...f.comb) },
-    fuzzGrey: { value: f.grey ?? 0 }, fuzzFull: { value: f.full ?? 1 },
+    fuzzSoft: { value: beard || style === 'photo' ? 0 : 1 }, fuzzGrey: { value: f.grey ?? 0 }, fuzzFull: { value: f.full ?? 1 },
   };
   material.customProgramCacheKey = () => (beard ? 'fuzz-beard' : 'fuzz-hair'); // the same function makes two different shaders: three.js would reuse the first for both
   material.onBeforeCompile = (s) => {
@@ -124,21 +128,22 @@ export function buildFuzz(head, style, { higher = 0 } = {}) {
         vec3 q = vRoot / cell, id = floor(q), rnd = hash3(id + 61.0);
         hairRandom = rnd.z;
         hairGlint = 0.4 + 1.2 * fract(rnd.z * 13.7); // some hairs catch the light, some do not
+        float fuzzFront = ${beard ? '0.0' : 'fuzzSoft * smoothstep(0.35, 0.7, headDir(vRoot).z)'};
         float edge = smoothstep(-softness(vRoot), softness(vRoot), aboveLine(vRoot)); // towards the hairline: fewer hairs, and shorter
         float own = (0.5 + 0.5 * rnd.x) * step(rnd.y + 0.03, edge * mix(0.75, 1.2, edge) * fuzzFull), away = length(fract(q) - (0.35 + 0.3 * rnd));
-        if (vLayer < 0.001) diffuseColor.a = smoothstep(0.2, 1.0, edge) + 0.5 * (rnd.x - 0.5) * smoothstep(0.02, 0.25, edge) * (1.0 - smoothstep(0.6, 0.85, edge)), diffuseColor.a *= fuzzFull; // uneven, or the few steps a pixel can be covered in show as bands // the skin between the hairs is in shade and tinted
+        if (vLayer < 0.001) diffuseColor.a = smoothstep(0.2, 1.0, edge) + (0.5 - 0.35 * fuzzFront) * (rnd.x - 0.5) * smoothstep(0.02, 0.25, edge) * (1.0 - smoothstep(0.6, 0.85, edge)), diffuseColor.a *= fuzzFull; // uneven, or the few steps a pixel can be covered in show as bands // the skin between the hairs is in shade and tinted
         else {
           float thick = mix(0.42, 0.6, edge) * (1.0 - 0.6 * vLayer / max(own, 0.01));
           diffuseColor.a = own > vLayer ? 1.0 - smoothstep(thick * 0.75, thick, away) : 0.0;
         }
         // single hairs at the hairline are far thinner than a pixel: show them faintly, not as dots
-        if (vLayer > 0.001) diffuseColor.a *= mix(0.3, 1.0, smoothstep(0.25, 0.85, edge));
+        if (vLayer > 0.001) diffuseColor.a *= mix(mix(0.3, 0.1, fuzzFront), 1.0, smoothstep(0.25, 0.85, edge));
         ${beard ? `// a thin beard shows skin between its hairs: at full strength each of them is a black dot, so they are drawn as faint as they are thin
         float thin = 1.0 - smoothstep(0.25, 0.6, fuzzFull);
         if (vLayer > 0.001) diffuseColor.a *= mix(1.0, 0.4, thin);` : ''}
         if (diffuseColor.a < 0.04) discard;
         hairOpen = smoothstep(0.1, 0.9, vLayer);
-        diffuseColor.rgb *= mix(mix(1.1, 0.55, smoothstep(0.3, 0.95, edge)), 1.25, hairOpen) * // where the hair is thin nothing shades its roots
+        diffuseColor.rgb *= mix(mix(1.1, ${beard ? '0.55' : 'mix(0.55, 1.15, fuzzFront)'}, smoothstep(0.3, 0.95, edge)), 1.25, hairOpen) * // where the hair is thin nothing shades its roots
            mix(1.0, 0.7 + 0.6 * rnd.y, hairVary);
         if (fract(rnd.z * 7.31) < fuzzGrey * (1.0 + 1.5 * smoothstep(0.08, 0.115, vRoot.z))) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.3, 0.28, 0.26) * mix(0.5, 1.0, hairOpen), 0.8); // a grey hair: more of them at the chin
         ${beard ? '' : `if (fract(rnd.z * 5.17) < 0.7 * fuzzEdges.w * smoothstep(0.05, 0.075, abs(vRoot.x)) * smoothstep(-0.03, 0.02, vRoot.z) * (1.0 - smoothstep(1.73, 1.77, vRoot.y))) diffuseColor.rgb = vec3(0.13, 0.12, 0.11) * mix(0.4, 1.0, hairOpen); // and at the temples`}`)

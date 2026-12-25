@@ -20,8 +20,8 @@ test('every strand starts above the hairline and no point is inside the skull', 
     assert.equal(h.positions.length / 3, h.shade.length);
     for (let i = 0; i < h.positions.length; i += 3) {
       const q = Math.hypot((h.positions[i] - c[0]) / r[0], (h.positions[i + 1] - c[1]) / r[1], (h.positions[i + 2] - c[2]) / r[2]);
-      // hair from the photo, and the cuts that lie in locks like it, lie on the real head, which is inside the ellipsoid at the temples
-      const skin = ['photo', 'short', 'quiff', 'swept', 'sidepart', 'curlytop'].includes(s) ? skinAlong([0, 1, 2].map((k) => (h.positions[i + k] - c[k]) / r[k] / q)) : 1;
+      // hair from the photo, the cuts that lie in locks like it, and the fine hairs along the forehead, lie on the real head, which is inside the ellipsoid at the temples
+      const skin = !['bob', 'long', 'longwavy', 'cropped'].includes(s) ? Math.min(1, skinAlong([0, 1, 2].map((k) => (h.positions[i + k] - c[k]) / r[k] / q))) : 1;
       assert.ok(q > 0.97 * skin, `${s}: point inside the head (${q.toFixed(3)})`);
       assert.ok(Number.isFinite(h.positions[i]));
     }
