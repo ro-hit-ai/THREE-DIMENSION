@@ -5,7 +5,7 @@ import { sendChat } from '../api.js';
 
 function el(tag, props = {}, ...kids) { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(Boolean)); return e; }
 const button = (text, act, className = '') => { const b = el('button', { type: 'button', textContent: text, className }); b.addEventListener('click', act); return b; };
-const COLOURS = ['#d8452f', '#2468b8', '#c98a12', '#2f8f4e'], LETTERS = ['A', 'B', 'C', 'D'];
+const COLOURS = ['#d8452f', '#2468b8', '#a66b00', '#2f8f4e'], LETTERS = ['A', 'B', 'C', 'D'];
 /** The host's sentence, from the AI on this computer. It is told the answer, so it need not know it; without it the game goes on just the same. */
 async function hostSays({ question, answer }) {
   const r = await sendChat({ messages: [{ role: 'user', content: `You are the cheerful host of a quiz among friends. The question was: "${question}" The right answer is: ${answer}. Say one short, warm sentence that announces this answer. Do not add other facts and do not ask anything.` }] });

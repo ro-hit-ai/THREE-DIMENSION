@@ -3,7 +3,7 @@
 // and the shadow need nothing new. The rules are in lobby.js and on the server.
 import * as THREE from 'three';
 import './world.css';
-import { createLobby, EDGE, onGround, SIGNS, turnTo, WHERE } from './lobby.js';
+import { createLobby, EDGE, leavesSquare, onGround, SIGNS, turnTo, WHERE } from './lobby.js';
 import { createGroupList, createGroupRoom } from './groups.js';
 import { STICKERS, createTogether } from './together.js';
 import { createSitting } from './sitting.js';
@@ -412,6 +412,8 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
   }
   rooms.on({ view: drawTrip, mic: drawTrip });
   opener.addEventListener('click', () => { if (lobby.state.on) leave(); else enter(); });
+  // on the square the rest of the menu works too: one leaves, and what was pressed opens (Friends stands beside the square)
+  document.getElementById('rail')?.addEventListener('click', (e) => { const b = e.target.closest?.('.nav-btn'); if (b && leavesSquare(b.id, lobby.state.on)) leave(); }, true);
 
   return {
     enter, leave, lobby,

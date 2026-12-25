@@ -33,6 +33,9 @@ function person(p) {
 }
 function keptJson(storage, key) { try { return JSON.parse(storage.getItem(key)); } catch { return null; } }
 
+/** Whether a press on this button of the menu leaves the square: all but Friends, which stands beside it, and World, which leaves by itself. */
+export const leavesSquare = (id, on) => on && id !== 'nav-dating' && id !== 'nav-world';
+
 /**
  * @param connect (on) -> { send(msg), close(), open }: rooms/signal.js
  * @param describe () -> { name, avatar, profile: { id, key } of Dating, or null }; onGo ({ room, place, with, tag, date: their profile's id, or null for a walk }); onSign (id, sign); onPet (who, act, whose pet): 'me' or an id

@@ -65,3 +65,11 @@ test('a report goes on a line of its own and says whether it is saved', async ()
   assert.equal(w.sent.length, 0, 'nothing is sent before the line is open'); w.on.state('open');
   assert.equal(last(w).type, 'lobby-report'); assert.equal(last(w).key, '0123456789abcdef-key'); w.say('lobby-reported', { ok: true }); assert.equal(await r, true);
 });
+
+test('the menu on the square: it leaves for everything but Friends; away with somebody it waits', async () => {
+  const { leavesSquare } = await import('../src/world/lobby.js');
+  for (const id of ['nav-home', 'nav-avatar', 'nav-talk', 'nav-present']) { assert.equal(leavesSquare(id, true), true); assert.equal(leavesSquare(id, false), false); }
+  for (const id of ['nav-dating', 'nav-world']) assert.equal(leavesSquare(id, true), false);
+  const css = (await import('node:fs')).readFileSync(new URL('../src/world/world.css', import.meta.url), 'utf8');
+  assert.match(css, /body\.in-world:not\(\.on-square\) #rail/);
+});
