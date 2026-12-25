@@ -37,13 +37,20 @@ export const HIS_HAIR = {
 const LOOSE = 420, LOOSE_WIDTH = 0.0004; // single hairs that stand a little off the rest, and half their width
 
 const { c: C, r: R } = HEAD_TOP, DEG = Math.PI / 180;
-const onHead = (d, off) => { const k = skinAlong(d), up = norm(d.map((v, i) => v / R[i])); return d.map((v, i) => C[i] + v * R[i] * k + up[i] * off); };
+/** The head without the corners of its table (hairStyles.js, HEAD_SKIN): long hair is smooth where it lies. */
+function smoothSkin(d) {
+  const [x, y, z] = d, a = 0.09, own = skinAlong(d); let sum = 2 * own;
+  for (let k = 0; k < 4; k++) { const t = k === 0 ? a : k === 1 ? -a : 0, u = k === 2 ? a : k === 3 ? -a : 0, dx = x + t * (z + y), dy = y + u, dz = z - t * x, l = 1 / Math.sqrt(dx * dx + dy * dy + dz * dz); near[0] = dx * l; near[1] = dy * l; near[2] = dz * l; sum += skinAlong(near); }
+  return Math.max(own, sum / 6 + 0.004); // never in the head
+}
+const near = [0, 0, 0];
+const onHead = (d, off) => { const k = smoothSkin(d), up = norm(d.map((v, i) => v / R[i])); return d.map((v, i) => C[i] + v * R[i] * k + up[i] * off); };
 const dir = (azimuth, up) => [Math.sin(azimuth) * Math.cos(up), Math.sin(up), Math.cos(azimuth) * Math.cos(up)];
 
 /** The line number u (0: beside the face, 1: the middle of the back) on a side (-1, 1): where it leaves the parting and where it leaves the head, as directions. */
-function lineOf(cfg, side, u) {
-  const back = smooth(0.2, 0.75, u), up = mix(cfg.high ?? 27, 104, smooth(0, 0.5, u)) * DEG; // along the parting, from the hairline over the top to the crown
-  const px = (cfg.part * (1 - 0.7 * back)) / R[0], from = norm([px + side * 0.004, Math.sin(up), Math.cos(up)]);
+function lineOf(cfg, side, u, low = 0) { // low: how much lower the line starts and hangs (degrees), so that the edge at the forehead is not ruled
+  const back = smooth(0.2, 0.75, u), up = (mix(cfg.high ?? 27, 104, smooth(0, 0.5, u)) - low) * DEG; // along the parting, from the hairline over the top to the crown
+  const px = (cfg.part * (1 - 0.7 * back)) / R[0], from = norm([px + side * (0.0005 + 0.0035 * smooth(0, 0.05, u)), Math.sin(up), Math.cos(up)]);
   const azimuth = lineAcross(u, side, cfg.across);
   return { from, to: dir(azimuth, mix(5, -12, smooth(0, 0.4, u)) * DEG) };
 }
@@ -63,8 +70,17 @@ function locksOf(cfg, rand) {
 }
 const lockAt = (locks, u) => locks.reduce((a, b) => (Math.abs(b.u - u) < Math.abs(a.u - u) ? b : a));
 
-function strand(cfg, side, u, start, layer, rand, lock, figure, stray = 0, outer = 0, combed = false) {
-  const { from, to } = lineOf(cfg, side, u), edge = combed ? lineOf(cfg, side, 0) : null, pts = [], turns = 12;
+/** The same number of points again, closer together on the head, where a line bends, than where it hangs. */
+function closer(pts, count) {
+  const many = evenly(pts, 2 * count), at = [0];
+  for (let i = 1; i < many.length; i++) at.push(at[i - 1] + 1 + 1.6 * smooth(1.68, 1.74, many[i][1]));
+  const out = [];
+  for (let k = 0, j = 0; k < count; k++) { const want = (at.at(-1) * k) / (count - 1); while (j < many.length - 1 && at[j] < want - 1e-9) j++; out.push(many[j]); }
+  return out;
+}
+
+function strand(cfg, side, u, start, layer, rand, lock, figure, stray = 0, outer = 0, combed = false, dip = 0) {
+  const { from, to } = lineOf(cfg, side, u, dip), edge = combed ? lineOf(cfg, side, 0) : null, pts = [], turns = 16;
   const beside = mix(0.06, 1, smooth(0, 0.07, u) * 0.5 + smooth(0.02, 0.24, u) * 0.5), off = (t) => 0.0025 + (cfg.body * layer * beside * (0.85 + 0.3 * lock.high) + stray * smooth(0, 0.6, t)) * mix(0.25, 1, smooth(0, 0.3, t)); // flatter at the parting and next to the face
   for (let i = 0; i <= turns; i++) {
     const t = mix(start, 1, i / turns), free = combed ? smooth(0, 0.35, i / turns) : 1;
@@ -83,7 +99,7 @@ function strand(cfg, side, u, start, layer, rand, lock, figure, stray = 0, outer
     const front = lock.u + 0.1 * lock.forward < cfg.forward; // a lock goes over the shoulder or behind it as a whole
     pts.push(...hangDown(p, tip, { front, lay: 0.008 + 0.01 * layer, figure, spread: 0.25 + 0.1 * layer, step: 0.012 }));
   }
-  const n = cfg.segments, out = evenly(pts, n + 1);
+  const n = cfg.segments, out = closer(pts, n + 1);
   // a lock waves as one, each in its own time; the wave grows from the ear down. Both sides meet in the middle of the back
   const phase = lock.phase + 1.1 * rand(), wide = (0.75 + 0.5 * lock.high) * (cfg.wave + 0.4 * stray), mid = 1 - 0.7 * smooth(0.75, 0.97, u), own = lineAcross(u, side, cfg.across), centre = lineAcross(lock.u, side, cfg.across);
   const light = []; // where a wave comes forward it catches the light, where it goes back it lies in the shade of the next
@@ -108,7 +124,7 @@ export function buildHerHair(style, { seed = 11, figure = 'her' } = {}) {
   for (let s = 0, q = 0; s < total; s++) {
     const side = s % 2 ? 1 : -1, combed = !!cfg.back && rand() < cfg.back, u = combed ? 0.02 + 0.5 * rand() : rand(), start = combed ? 0.93 * rand() : rand() < 0.45 ? 0.01 * rand() : 0.85 * rand(), layer = (1 - (combed ? 0.35 : 0.75) * start) * (0.55 + 0.45 * rand());
     const single = s >= total - LOOSE, lock = lockAt(locks[side], u + (0.35 * (rand() - 0.5)) / cfg.locks), outer = Math.min(1, Math.abs(u - lock.u) * cfg.locks * 1.5) ** 1.5, edge = 1 - smooth(0, 0.05, u); // edge: at the hairline beside the face the hair is finer and lighter
-    const { pts, light } = strand(cfg, side, u, start, layer, rand, lock, figure, single ? 0.002 + 0.007 * rand() ** 2 : 0, outer, combed), id = rand(), tone = (0.88 + 0.18 * rand()) * mix(0.62, 1.08, layer) * (1 + 0.15 * edge), first = 2 * n * s;
+    const { pts, light } = strand(cfg, side, u, start, layer, rand, lock, figure, single ? 0.002 + 0.007 * rand() ** 2 : 0, outer, combed, combed ? 0 : 2.6 * (1 - smooth(0, 0.05, u)) * ((s * 0.618034) % 1) ** 4), id = rand(), tone = (0.88 + 0.18 * rand()) * mix(0.62, 1.08, layer) * (1 + 0.15 * edge), first = 2 * n * s;
     for (let i = 0; i < n; i++) {
       const p = pts[i], a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)], t = i / (n - 1), along = norm([b[0] - a[0], b[1] - a[1], b[2] - a[2]]);
       const head = norm(p.map((w, k) => (w - C[k]) / R[k] ** 2)), body = norm([p[0], 0.1, p[2] + 0.01]), k = smooth(1.7, 1.6, p[1]), nn = norm(head.map((w, j) => mix(w, body[j], k)));

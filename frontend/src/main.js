@@ -420,7 +420,7 @@ dressing = initDressUp(document.getElementById('dress-panel'), document.getEleme
   onSnapshot: takePhoto,
   onPlay(name) { avatar.play(name); },
   onView(view) { if (view && !living?.film.working) setFaceView(view === 'face'); },
-  hairStyles: () => editor.hairStyles(), getSpec: () => editor.getSpec(),
+  hairStyles: () => editor.hairChoices(), getSpec: () => editor.getSpec(),
 });
 showPlace();
 

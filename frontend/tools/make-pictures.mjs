@@ -8,6 +8,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { FEMALE_HAIR } from '../src/avatar/spec.js';
 import { LOOKS, WARDROBE } from '../src/avatar/wardrobe.js';
 
 const [, , url = 'http://localhost:5173/', chrome = 'google-chrome', ...flags] = process.argv;
@@ -90,6 +91,7 @@ if (process.env.PICTURES === 'wear') { await clothes(); await end(0); }
 for (const kind of ['male', 'female'].filter((k) => (process.env.KIND ?? k) === k)) {
   await run(`document.getElementById('kind-${kind}').click()`);
   await ready();
+  if (kind === 'female') { await run(`(() => { const c = [...document.querySelectorAll('#spec-controls .spec-row')].find((r) => r.querySelector('span').textContent === 'Hair').querySelector('input[type=color]'); c.value = '${FEMALE_HAIR}'; for (const t of ['input', 'change']) c.dispatchEvent(new Event(t, { bubbles: true })); })()`); await sleep(500); } // her own colour, not the one he had
   await run("(() => { const b = document.getElementById('face-view'); if (b.getAttribute('aria-pressed') !== 'true') b.click(); })()");
   await sleep(900);
   await shoot(`kind-${kind}`, [84, 30, 432, 540], 176);

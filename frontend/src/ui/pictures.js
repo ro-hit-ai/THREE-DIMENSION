@@ -3,7 +3,7 @@
 
 /** The body shown now, from the Character buttons. */
 export const kindNow = () => document.querySelector('#spec-panel [id^="kind-"][aria-pressed="true"]')?.id.slice(5) ?? 'male';
-export const hairPicture = (style, kind = kindNow()) => (style === 'photo' ? null : `/ui/hair-${kind === 'female' ? 'female' : 'male'}-${style}.webp`);
+export const hairPicture = (style, kind = kindNow()) => (style === 'photo' ? null : `/ui/hair-${kind === 'female' ? 'female' : 'male'}-${style}.webp?v=2`); // v: raise it when the pictures are made again, browsers keep them for a week
 /** A ready-made look, worn by the body shown now. */
 export const outfitPicture = (name, kind = kindNow()) => `/ui/outfit-${kind === 'female' ? 'female' : 'male'}-${name.toLowerCase().replace(/[^a-z]+/g, '')}.webp`;
 /** The same face in one of the two looks (avatar/drawing.js). */
@@ -44,7 +44,7 @@ export function pictureChoices(select, image) {
   let shown = '';
   const mark = () => { for (const b of box.children) b.setAttribute('aria-pressed', String(b.dataset.value === select.value)); };
   function draw() {
-    const list = [...select.options].filter((o) => !o.disabled), key = list.map((o) => `${o.value} ${image(o.value)}`).join();
+    const list = [...select.options].filter((o) => !o.disabled && !o.hidden), key = list.map((o) => `${o.value} ${image(o.value)}`).join();
     if (key !== shown) {
       shown = key;
       box.replaceChildren(...list.map((o) => {

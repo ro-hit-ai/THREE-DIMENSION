@@ -2,7 +2,7 @@
 import { FRIENDS } from './friends.js';
 import { createJump } from './ui/jump.js';
 import { segments } from './ui/pictures.js';
-import { HAIR_STYLES, MALE_HAIR_STYLES, FEMALE_HAIR_STYLES, FACIAL_HAIR, FIGURES, SPEC_RANGES, DEFAULT_SPEC, normalizeSpec } from './avatar/spec.js';
+import { HAIR_STYLES, UNLISTED_HAIR, MALE_HAIR_STYLES, FEMALE_HAIR_STYLES, FACIAL_HAIR, FIGURES, SPEC_RANGES, DEFAULT_SPEC, normalizeSpec } from './avatar/spec.js';
 
 // Which controls do something on each body.
 export const EDITABLE = {
@@ -111,9 +111,12 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
     for (const [k, el] of Object.entries(inputs)) next[k] = el.type === 'range' ? Number(el.value) : el.value;
     return normalizeSpec(next);
   };
+  /** Styles that are no longer offered show only while they are worn (hidden, not disabled: they still work). */
+  const listed = () => { for (const o of select.options) if (UNLISTED_HAIR.includes(o.value)) o.hidden = o.disabled || o.value !== select.value; };
   function write(s) {
     spec = normalizeSpec(s);
     for (const [k, el] of Object.entries(inputs)) el.value = spec[k];
+    listed();
     for (const [k, out] of Object.entries(readouts)) out.textContent = spec[k].toFixed(2);
   }
   for (const el of Object.values(inputs)) {
@@ -142,6 +145,7 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
       select.append(...own.map((v) => options[v])); select.value = chosen;
     }
     for (const o of select.options) o.hidden = o.disabled = o.value === 'photo' ? !(kind === 'male' && hairMeasured) && select.value !== 'photo' : !!own && !own.includes(o.value);
+    listed();
     // Character > Female has a few styles of her own: the man's style is put back when he is shown again, unless it was changed meanwhile
     // (quietly: the body being shown is still the other one, and the new one is given the spec when it is shown)
     if (kind === 'male' && herSwap && select.value === herSwap.to) { select.value = herSwap.from; spec = read(); write(spec); }
@@ -200,7 +204,9 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
       const { hair_style: h, ...rest } = patch, known = h && [...select.options].some((o) => o.value === h && !o.disabled);
       write({ ...spec, ...rest, ...(known ? { hair_style: h } : {}) }); onInput(spec); onCommit(spec);
     },
-    /** The hair styles this body can show now: [value, label]. */
+    /** The hair styles to choose from now: [value, label]. */
+    hairChoices: () => [...select.options].filter((o) => !o.disabled && !o.hidden).map((o) => [o.value, o.text]),
+    /** All this body can show, also those that are only asked for in words. */
     hairStyles: () => [...select.options].filter((o) => !o.disabled).map((o) => [o.value, o.text]),
     setStatus(text, kind = '') { status.textContent = text; status.dataset.kind = kind; },
     setNotes(list) { notes.replaceChildren(...list.map((t) => Object.assign(document.createElement('li'), { textContent: t }))); },
