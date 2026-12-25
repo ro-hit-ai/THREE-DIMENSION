@@ -57,7 +57,7 @@ const dir = (azimuth, up) => [Math.sin(azimuth) * Math.cos(up), Math.sin(up), Ma
 /** The line number u (0: beside the face, 1: the middle of the back) on a side (-1, 1): where it leaves the parting and where it leaves the head, as directions. */
 function lineOf(cfg, side, u, low = 0) { // low: how much lower the line starts and hangs (degrees), so that the edge at the forehead is not ruled
   const back = smooth(0.2, 0.75, u), up = (mix(cfg.high ?? 27, 104, smooth(0, 0.5, u)) - low) * DEG; // along the parting, from the hairline over the top to the crown
-  const px = (cfg.part * (1 - 0.7 * back)) / R[0], from = norm([px + side * (0.0005 + 0.0035 * smooth(0, 0.05, u)), Math.sin(up), Math.cos(up)]);
+  const px = (cfg.part * (1 - 0.7 * back)) / R[0], from = norm([px + side * ((cfg.arch ? -0.0015 : 0.0005) / (cfg.arch ? R[0] : 1) + 0.0035 * smooth(0, 0.05, u)), Math.sin(up), Math.cos(up)]);
   const azimuth = lineAcross(u, side, cfg.across);
   return { from, to: dir(azimuth, mix(5, -12, smooth(0, 0.4, u)) * DEG) };
 }
@@ -110,11 +110,12 @@ function strand(cfg, side, u, start, layer, rand, lock, figure, stray = 0, outer
   const n = cfg.segments, out = closer(pts, n + 1);
   // a lock waves as one, each in its own time; the wave grows from the ear down. Both sides meet in the middle of the back
   const phase = lock.phase + 1.1 * rand(), wide = (0.75 + 0.5 * lock.high) * (cfg.wave + 0.4 * stray), mid = 1 - 0.7 * smooth(0.75, 0.97, u), own = lineAcross(u, side, cfg.across), centre = lineAcross(lock.u, side, cfg.across);
+  const lifted = cfg.waveTop ? smooth(0.2, 0.65, layer) : 1; // the hair underneath stays on the head: where two waves part, hair shows and not the background
   const light = []; // where a wave comes forward it catches the light, where it goes back it lies in the shade of the next
   const pts2 = out.map(([x, y, z]) => {
     const fall = smooth(cfg.waveTop ?? 1.75, (cfg.waveTop ?? 1.75) - 0.15, y) * (cfg.waveTop ? mix(1, mix(0.15, 1, smooth(0.03, 0.25, u)), smooth(1.68, 1.73, y)) : 1), turns = phase + ((1.75 - y) / cfg.waveLength) * 6.283, a = Math.sin(turns), b = Math.cos(turns), l = Math.hypot(x, z) || 1;
     const down = Math.max(0, Math.min(1, (1.66 - y) / (1.66 - tip))), draw = mid * cfg.gather * down ** 0.8 * smooth(0.3, 0.75, layer) * (1 - Math.min(1, 40 * stray)) * (centre - own) * l; // the lock draws together towards its tip; the hair underneath hangs free and fills the gaps
-    const turn = cfg.tuck * smooth(tip + 0.06, tip, y), w = wide * fall, away = w * 0.6 * (1 + b) - turn, aside = w * a * mid * smooth(0.15, 0.6, layer) + draw; // less in the middle of the back, where the two sides would part and show the neck
+    const turn = cfg.tuck * smooth(tip + 0.06, tip, y), w = wide * fall, away = w * 0.6 * (1 + b) * lifted - turn, aside = w * a * mid * smooth(0.15, 0.6, layer) + draw; // less in the middle of the back, where the two sides would part and show the neck
     light.push(1 + Math.min(0.3, 26 * wide) * fall * b);
     const to = [x + (x / l) * away + (z / l) * aside, y, z + (z / l) * away - (x / l) * aside];
     if (to[2] > 0.05 && y > 1.57 && y < 1.738) to[0] = side * Math.max(side * to[0], 0.055 * smooth(1.738, 1.726, y)); // no wave and no loose hair swings in front of an eye
