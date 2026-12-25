@@ -81,6 +81,7 @@ class Hub:
     def __post_init__(self):
         self.lobby = self.lobby or Lobby(self.reserve, now=self.now, dating=self.dating)
         self.groups = self.lobby.groups = Groups(self)
+        self.lobby.inside = lambda room: len(self.rooms.get(room, []))
 
     def reserve(self) -> str:
         """An empty room for two, for those who are given its code."""
@@ -133,7 +134,7 @@ class Hub:
         members.append(cid)
         self.where[cid] = code
         beside = {p for p in peers if p in self.here} if cid in self.here else set()
-        return out + [(cid, self._joined(cid, code, peers))] + [(p, {"type": "peer-joined", "id": cid, **({"here": True} if p in beside else {})}) for p in peers]
+        return out + [(cid, self._joined(cid, code, peers))] + [(p, {"type": "peer-joined", "id": cid, **({"here": True} if p in beside else {})}) for p in peers] + self.lobby.ride_news(code)
 
     def leave(self, cid: str, gone: bool = True) -> list[tuple[str, dict]]:
         code = self.where.pop(cid, None)
@@ -147,7 +148,7 @@ class Hub:
         if not members:
             self.rooms.pop(code, None)
             self.reserved.pop(code, None)
-        return [(p, {"type": "peer-left", "id": cid}) for p in members]
+        return [(p, {"type": "peer-left", "id": cid}) for p in members] + self.lobby.ride_news(code)
 
     def relay(self, cid: str, data: object, to: object = None) -> list[tuple[str, dict]]:
         code = self.where.get(cid)

@@ -27,12 +27,16 @@ export function createGroupList({ lobby, options, onOpen }) {
   box.setAttribute('aria-label', 'Group hangouts');
   const opener = button('', async () => {
     if (!box.hidden) { close(); return; }
-    onOpen(); box.hidden = false; drawn = ''; draw(); box.querySelector('h3').focus({ preventScroll: true });
+    await open();
+  }, 'world-groups-open');
+  /** at: where one would like to start one. */
+  async function open(at = null) {
+    onOpen(); box.hidden = false; if (at) where.value = at; drawn = ''; draw(); box.querySelector('h3').focus({ preventScroll: true });
     if (interests) return;
     const o = await options().catch(() => null);
     if (!o?.ok) { refused.textContent = 'Starting one needs the backend. Is it running?'; return; }
     interests = o.body.interests; about.replaceChildren(...interests.map((i) => el('option', { value: i.id, textContent: i.label }))); draw();
-  }, 'world-groups-open');
+  }
   function close() { box.hidden = true; }
   function draw() {
     const s = lobby.state, n = s.groups.length;
@@ -47,7 +51,7 @@ export function createGroupList({ lobby, options, onOpen }) {
       return el('li', {}, el('span', {}, el('strong', { textContent: g.label }), el('small', { textContent: `${sign} ${upper(name)} · ${g.names.length} of ${g.size}` }), el('small', { textContent: g.names.join(', ') })), b);
     }));
   }
-  return { box, opener, draw, close };
+  return { box, opener, draw, open, close };
 }
 
 /**

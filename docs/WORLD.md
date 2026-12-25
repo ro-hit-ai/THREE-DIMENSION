@@ -14,6 +14,14 @@ A garden square where people walk about as their avatars. Two who come near each
    There are also stickers, voice messages (up to 30 seconds, played when one presses them), and **Selfie**: a picture of you both, taken only when both
    say yes. Each keeps it or throws it away on their own page. **Block** ends it and hides you from each other; **Back** goes to the square.
 
+**Where to?** The quick way to get about: press it and type what you want ("the beach", "a car ride with Asha", "sit down", someone's name), or press a picture. Your avatar walks to a person, a seat or the
+fountain by itself, also when the person walks on. For the beach, the mountains or a car ride you pick someone, and they are asked wherever they stand; for the beach, the mountains and the rooftop the group
+hangouts there are shown too. Touching someone's avatar, or **Go** beside their name, opens it with that person. They can always say no, and are then not asked again by you for a minute. An invitation nobody
+answers ends after 45 seconds. *Don't approach me* and *Mute* keep invitations away as well; whoever asked hears only that it does not work just now. People you were away with before are marked **met before**.
+
+**Getting out and back in.** **Get out** ends the ride for you only: the other one drives on, and on the square you see **Hop back in** for as long as they do (at most an hour). After a block there is no way back in.
+What you type in the car shows in a cloud beside your head, and your avatar says it.
+
 **The car ride.** One of the two drives through the streets, the other rides along and sees the same. Arrow keys (or W A S D) on a computer, the round pad on a phone. **May I drive?** asks for the
 wheel: after a yes the car stops and the other one has it. Talking, stickers, voice messages, the selfie, Block and Report are as on a walk (on a phone under **More**). If one leaves, the other can drive on.
 
@@ -58,6 +66,10 @@ began) and on a hangout; read with `scripts/dating_reports.py` (docs/DATING_SAFE
 - `frontend/src/world/ride.js` is the driving: whoever has the wheel moves the car and says eight times a second where it is; the other page checks that and follows. `rideView.js` puts it on the
   stage, `roads.js` says where a car may be, `places/car.js` and `places/streets.js` are the car and the streets. The server only says who drives first. Two with a profile are connected by a ride
   as by any hangout, but it is shown here and not in Friends, so Block in the car blocks in Friends too.
+- `frontend/src/world/travel.js` is "Where to?": what was typed is read in the page itself, by simple rules in English. An invitation (`lobby-invite`) is a meeting like any other on the server, only that the first
+  pick is no secret. `lobby-rejoin` lets someone back into a car: the server checks that they were in it, that exactly one person still is, and that neither blocked the other.
+- **Met before**: a browser keeps the server's tags of the people it was away with (`worldMet`, as `worldBlocked` for blocks) and says them on coming in; only that browser is told who it is. Blocking someone forgets them.
+- `frontend/src/world/bubbles.js` are the clouds in the car: page elements over the picture, not part of the 3D scene. Whoever sits left has theirs on the left.
 - `frontend/src/world/together.js` has the stickers, voice messages and the selfie. They go over the line for two that hangouts use; nothing is stored anywhere.
 - `frontend/src/world/seats.js` has the seats and `lobby.py` the same table: the server says who sits where, so nobody takes a taken seat. A seat of someone who blocked you is not said to be
   taken, for that would give them away. `frontend/src/avatar/sit.js` is the pose.
