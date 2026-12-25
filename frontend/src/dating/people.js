@@ -287,6 +287,8 @@ export function createPeople({ box, me, options, dates, portraits = null, intro 
     photoStep: (id) => data?.matches.find((m) => m.id === id)?.photos.step ?? 0,
     /** How many are connected with us, or null while that is not known. */
     get friends() { return data ? data.matches.length : null; },
+    /** How many people are suggested now. */
+    get waiting() { return data?.suggestions.length ?? 0; },
     get news() { return data ? countNews(data.matches, seen()) : 0; },
   };
 }

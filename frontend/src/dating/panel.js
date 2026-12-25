@@ -102,9 +102,9 @@ export function initDating({ currentAvatarId = () => null, rooms = null, pets = 
   document.body.appendChild(panel);
 
   let options = null, draft = emptyDraft(), me = loadMe(storage), saving = false, confirmDelete = false, tab = 'people', begun = null, saved = ''; // begun: the screen a sign-up was left at; saved: what the backend has
-  const say = (text, kind = '') => {
+  const say = (text, kind = '', show = true) => { // show: scroll to it
     status.textContent = text; status.dataset.kind = kind;
-    if (kind) requestAnimationFrame(() => status.scrollIntoView({ block: 'nearest' })); // on a phone it is below what shows of the panel
+    if (kind && show) requestAnimationFrame(() => status.scrollIntoView({ block: 'nearest' })); // on a phone it is below what shows of the panel
   };
 
   const portraits = view && createPortraits(view), intro = view && createIntro({ hush: view.hush, lipDelay: view.lipDelay });
@@ -190,7 +190,7 @@ export function initDating({ currentAvatarId = () => null, rooms = null, pets = 
     onKeep(id) { if (!me) { begun = id; keepDraft(session, draft, id); } },
     onClose() { intro?.stop(); draw(); if (me) people.show(); },
     scene: {
-      on() { offSquare(); stage?.body?.(); stage?.place('rooftop'); standAside(); wide.addEventListener('change', standAside); },
+      on() { offSquare(); stage?.body?.(); stage?.place('rooftop', true); standAside(); wide.addEventListener('change', standAside); },
       off() { stage?.place(null); wide.removeEventListener('change', standAside); view?.stage.standAt(null); },
       act: (name) => stage?.act?.(name), place: (name) => stage?.place(name), confetti: () => stage?.confetti?.(), calm: () => !!view?.reducedMotion?.(),
     },
@@ -304,11 +304,11 @@ export function initDating({ currentAvatarId = () => null, rooms = null, pets = 
     saving = false;
     if (r.ok) {
       const made = !me, profile = made ? r.body.profile : r.body;
-      if (made) { me = { id: profile.id, key: r.body.key }; saveMe(storage, me); dropDraft(session); begun = null; tab = 'people'; stage?.confetti?.(); }
+      if (made) { me = { id: profile.id, key: r.body.key }; saveMe(storage, me); dropDraft(session); begun = null; tab = 'people'; stage?.confetti?.(); if (draft.look && avatarBody?.wear && !currentAvatarId() && !sameLook(draft.look, lookFromStage(onStage()))) avatarBody.wear(lookToAvatar(draft.look)); }
       draft = fromProfile(profile); saved = asSent();
-      people.refresh();
-      say(made ? 'Your profile is made. Here is who fits you; change your profile in My profile.' : 'Saved.', 'good');
-      draw();
+      if (made) await people.refresh(); else people.refresh();
+      say(!made ? 'Saved.' : people.waiting ? 'Your profile is made. Here is who fits you; change your profile in My profile.' : 'Your profile is made. People who fit you show up here.', 'good', !made);
+      draw(); if (made) panel.scrollTop = 0; // the first person, from the beginning
       return null;
     }
     if (me && (r.status === 403 || r.status === 404)) { forgetMe(storage); me = null; }
@@ -327,6 +327,14 @@ export function initDating({ currentAvatarId = () => null, rooms = null, pets = 
     draw();
   }
 
+  /** A profile from before the body was kept (dressUp.js): once, the body of the card, or of what they said they are. The clothes stay as they are. */
+  async function wearMine() {
+    if (!me || !avatarBody?.kept || avatarBody.kept() || currentAvatarId()) return;
+    const r = await getProfile(me.id, me.key); if (!r.ok || avatarBody.kept() || currentAvatarId()) return;
+    const card = lookToAvatar(r.body.avatar_look), kind = { woman: 'female', man: 'male' }[r.body.gender];
+    if (card) avatarBody.wear({ kind: card.kind, spec: card.spec }); else if (kind) avatarBody.use(kind);
+  }
+  wearMine();
   if (me) people.refresh(); // so the menu shows new matches and messages before the panel is opened
   let started = false;
   new MutationObserver(() => { if (!panel.hidden && !started) { started = true; start(); } else if (!panel.hidden) { draw(); if (me) people.show(); } })
