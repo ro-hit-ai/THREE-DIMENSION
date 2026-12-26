@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { LOG_MOST, SAY_BURST, SAY_MOST, createLobby } from '../src/world/lobby.js';
 import { FADES, SHOWN, seenLines } from '../src/world/squareChat.js';
-import { overHeads } from '../src/world/bubbles.js';
+import { createBubbles, overHeads } from '../src/world/bubbles.js';
 
 function square() {
   const kept = new Map(), sent = [], said = []; let on, t = 100;
@@ -23,4 +23,10 @@ test('what others write is heard, not from somebody muted or unknown; it is forg
 test('small, only the last fresh lines are seen; open, all of them', () => {
   const log = [0, 5, 10, 11, 12].map((at, n) => ({ n, at, text: 'x' })); assert.deepEqual(seenLines(log, false, 13).map((l) => l.n), [2, 3, 4]); assert.equal(seenLines(log, false, 13).length, SHOWN); assert.equal(seenLines(log, false, 12 + FADES).length, 0); assert.equal(seenLines(log, true, 999).length, 5);
 });
-test('a cloud stays within the picture, over its head', () => { const s = overHeads({ a: [5, 10], b: [380, 300] }, 390); assert.equal(s.a.x, 80); assert.equal(s.a.y, 90); assert.deepEqual(s.b, { side: 'over', x: 310, y: 300 }); });
+test('a cloud stays within the picture, over its head', () => { const s = overHeads({ a: [5, 10], b: [380, 300] }, 390); assert.equal(s.a.x, 100); assert.deepEqual(s.b, { side: 'over', x: 290, y: 300, top: 48 }); assert.equal(overHeads({ a: [200, 10] }, 390, 156).a.top, 162);
+  const made = () => ({ style: { setProperty() {} }, dataset: {}, classList: { add() {} }, setAttribute() {}, append(k) { this.last = k; }, remove() {}, clientWidth: 390, clientHeight: 600, offsetHeight: 60 }), root = made();
+  const b = createBubbles({ root, spots: (h, w) => overHeads(h, w, 156), heads: () => ({ me: [200, 20] }), doc: { createElement: made } }); b.say('me', 'A long line'); b.tick(0.1); assert.match(root.last.style.transform, /200\.0px, 222\.0px/, 'its whole height is below the panel'); });
+test('a page that stood still for a while does not swallow a cloud', () => {
+  const made = () => ({ style: { setProperty() {} }, dataset: {}, classList: { add() {} }, setAttribute() {}, append() {}, remove() {}, clientWidth: 390, clientHeight: 600 });
+  const b = createBubbles({ root: made(), spots: overHeads, heads: () => ({ me: [200, 200] }), doc: { createElement: made } }); b.say('me', 'Hi'); b.tick(20); assert.equal(b.count, 1); for (let i = 0; i < 12; i++) b.tick(0.5); assert.equal(b.count, 0);
+});
