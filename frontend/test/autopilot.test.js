@@ -39,3 +39,10 @@ test('left alone in it, the car drives on; someone who comes later is told where
   const v = pair(); v.a.head('cafe'); Object.assign(v.a.car, { x: -12, z: 1 }); v.a.enter(); v.run(3); const late = createRide({ first: false, start: START, onRoad, send() {} }); late.take(v.log.at(-1)); assert.equal(late.inside, 'cafe');
   for (const t of [5, { to: 'moon', in: ['cafe'], auto: 'yes' }, { to: 'toString' }]) v.b.take({ ride: { at: [0, 0, 0, 0, 0], trip: t } }); assert.equal(v.b.goal, null); v.a.back(); v.a.take({ ride: { wish: 'constructor' } }); assert.equal(v.a.wish, null); v.a.head('moon', true); assert.equal(v.a.goal, null);
 });
+test('chosen shortly before a crossing it still turns there, and does not go round the block after promising a few metres', () => {
+  for (const x of [LANE, -2]) for (const k of ['cafe', 'beach', 'mountains', 'hotel']) for (const v of [0, 6]) for (let z = -30; z <= 0; z += 3) {
+    if (v && !z) continue; // in the middle of it at full speed nobody turns any more
+    const r = alone({ x, z, yaw: 0 }); r.car.v = v; r.head(k, true); const { far } = r.way(); let t = 0, went = 0; for (; t < 90 && !r.inside; t += 1 / 60) { r.tick(1 / 60); went += Math.abs(r.car.rolled); }
+    assert.equal(r.inside, k); assert.ok(went < far + 15, `${k} from ${x}, ${z}: ${went.toFixed(0)} m, said ${far.toFixed(0)}`);
+  }
+});

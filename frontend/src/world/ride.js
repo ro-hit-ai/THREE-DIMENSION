@@ -3,6 +3,7 @@
 import { turnTo } from './lobby.js';
 import { NO_TURN, autopilot } from './autopilot.js';
 import { GOALS } from './goals.js';
+import { onward, routeTo } from './roads.js';
 import { REACH, atStop, stopAt, wayTo } from './stops.js';
 
 export const TOP = 9, BACK = 2.5, BASE = 2.32, MOST = 0.55, RADIUS = 0.95; // metres a second forwards and backwards; between the axles; radians of the front wheels; what the car needs round its middle
@@ -19,6 +20,8 @@ export function createRide({ send, first, start, onRoad, onChange = () => {}, on
   // stops: how many were reached. ask: none | asked (by us) | asks (they do)
   const say = (d) => send({ ride: d }), where = () => [car.x, car.z, car.yaw, car.v, car.steer].map((v) => +v.toFixed(3));
   const set = (what) => { ask = what; onChange(); };
+  let plan = null, planned = ''; // the way the car chose by itself: it keeps to it, for in the middle of a turn the nearest road is easily the wrong one
+  function keepTo({ x, z }) { const k = `${goal} ${stops}`; plan = (k === planned && plan && onward(plan, car)) || routeTo(car, [x, z], NO_TURN); planned = k; return plan; }
   const known = (k) => typeof k === 'string' && Object.hasOwn(GOALS, k) ? k : null, trip = () => ({ to: goal, auto, in: inside });
   /** Something about where we go is different: both pages show it at once. */
   const now = () => { sent = ''; wait = 0; onChange(); };
@@ -59,11 +62,11 @@ export function createRide({ send, first, start, onRoad, onChange = () => {}, on
     get wish() { return wish; },
     /** Where it goes now, and the way there: by itself the car does not turn round. */
     get target() { return goal ? GOALS[goal] : stopAt(stops); },
-    way() { return wayTo(car, this.target, auto ? NO_TURN : 150); }, // on one's own one is seldom told to turn round either
+    way() { if (!auto) { plan = null; return wayTo(car, this.target, 150); } return wayTo(car, this.target, NO_TURN, keepTo(this.target)); }, // on one's own one is seldom told to turn round either
     /** The place is reached, and one can go in. */
     get near() { return goal && !inside && Math.hypot(GOALS[goal].x - car.x, GOALS[goal].z - car.z) < REACH ? goal : null; },
     /** The driver chooses a place, or null for a round through the town; self: the car drives. Riding along one can only wish for it. */
-    head(k, self = false) { if (inside || (k !== null && !known(k))) return; if (!driving) { if (k) say({ wish: k }); return; } goal = k; auto = !!self && !handing; wish = null; now(); },
+    head(k, self = false) { if (inside || (k !== null && !known(k))) return; if (!driving) { if (k) say({ wish: k }); return; } goal = k; auto = !!self && !handing; wish = null; plan = null; now(); },
     /** The driver's answer to a wish. */
     grant(yes) { const k = wish; wish = null; if (yes && k) this.head(k, true); else onChange(); },
     /** Back to one's own hands. */
@@ -90,7 +93,7 @@ export function createRide({ send, first, start, onRoad, onChange = () => {}, on
     tick(dt, push = null) {
       if (!driving) { follow(dt); return; }
       if (push && auto) this.takeOver();
-      if (inside) car.rolled = 0; else { const by = auto && !handing ? autopilot(car, [this.target.x, this.target.z], !!goal) : null; if (by?.arrived) enter(goal); else drive(dt, by ? by.push : push); }
+      if (inside) car.rolled = 0; else { const by = auto && !handing ? autopilot(car, keepTo(this.target), !!goal) : null; if (by?.arrived) enter(goal); else drive(dt, by ? by.push : push); }
       wait -= dt;
       if (driving && !goal && !inside && atStop(car, stops)) { stops++; sent = ''; wait = 0; onStop(stops); onChange(); }
       if (!driving || wait > 0) return;

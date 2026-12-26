@@ -72,6 +72,15 @@ export function routeTo(car, [gx, gz], TURN = 30) {
   const mid = []; for (let n = end; n >= 0; n = via[n]) mid.unshift(SPOTS[n]);
   return [from.at, ...mid, to.at];
 }
+/** What is left of a way for someone at (x, z): from beside them on; null when they are off it. Only its next part counts, for a way round the block may pass here again. */
+export function onward(points, { x, z }, off = 7) {
+  let best = null, gone = 0;
+  for (let i = 1; i < points.length && gone < 14; i++) {
+    const [ax, az] = points[i - 1], dx = points[i][0] - ax, dz = points[i][1] - az, l = dx * dx + dz * dz, t = l ? clamp(((x - ax) * dx + (z - az) * dz) / l, 0, 1) : 0, at = [ax + dx * t, az + dz * t], d = dist(at, [x, z]);
+    if (d < off) { off = d; best = [at, ...points.slice(i)]; } gone += Math.sqrt(l);
+  }
+  return best;
+}
 export const lengthOf = (points) => points.reduce((sum, p, i) => sum + (i ? dist(points[i - 1], p) : 0), 0);
 /** The spot far metres along points, and which way they lead there; the last one when they are shorter. */
 export function along(points, far) {
