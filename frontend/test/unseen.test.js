@@ -45,14 +45,16 @@ test('far away the line is not a second mesh, and it does not flicker at the bor
   assert.ok(isFar(EDGE.from + 0.1, false, EDGE) && !isFar(EDGE.until - 0.1, true, EDGE) && EDGE.from < FAR.until && EDGE.until > 4.8, 'behind our own avatar on the square, before the hair gets lighter');
 });
 
-test('between the two borders the line is an edge in the shader and the hair keeps all its strands', () => {
+test('between the two borders the line is an edge in the shader and the hair keeps all its strands, in half their steps; near by it is whole', () => {
   const me = person(0, 0), hair = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial()), h = buildHair('short'), index = new THREE.BufferAttribute(h.indices, 1);
   hair.geometry.setAttribute('position', new THREE.BufferAttribute(h.positions, 3)); hair.geometry.setAttribute('card', new THREE.BufferAttribute(h.card, 3)); hair.geometry.setIndex(index);
   const s = stage(me), depth = (p) => { p.root.updateMatrixWorld(true); s.camera.updateMatrixWorld(); return -new THREE.Vector3(0, 1, 0).applyMatrix4(p.root.matrixWorld).applyMatrix4(s.camera.matrixWorldInverse).z; };
   const between = person(0, -((EDGE.from + FAR.until) / 2 - depth(me))); between.root.add(hair); s.scene.add(between.root); between.root.updateMatrixWorld(true);
   s.drawing.set('stylized'); s.before();
   assert.equal(between.mesh.children.find((o) => o.name === 'cartoon-outline').visible, false); assert.equal(me.mesh.children.find((o) => o.name === 'cartoon-outline').visible, true);
-  assert.equal(hair.geometry.index, index); s.after();
+  const strands = (i) => { let n = 1; for (let q = 6; q < i.count; q += 6) if (i.array[q] !== i.array[q - 1]) n++; return n; }, whole = strands(index), some = hair.geometry.index;
+  assert.ok(some !== index && some.count < 0.62 * index.count, `${some.count} of ${index.count}`); assert.equal(strands(some), whole); s.after(); assert.ok(hair.geometry.index === index, 'whole again after the picture');
+  me.root.add(hair); s.camera.position.multiplyScalar(0.4); s.camera.updateMatrixWorld(true); s.before(); assert.ok(hair.geometry.index === index, 'near by'); s.after();
 });
 
 test('far away hair has a sixth of its triangles for one picture; all of it comes back', () => {

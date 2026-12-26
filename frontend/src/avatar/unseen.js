@@ -9,15 +9,16 @@ const MIDDLE = 1, REACH = 2; // metres: an avatar with raised arms, a jump, a wi
  * Hair with about a sixth of its triangles: half the strands, and each in a third of its steps, from root to tip. Which half is drawn by lot (the same each
  * time): some styles make their strands left and right in turn, so every second one would be one side of the head. A strand is a ribbon: two points a step, two
  * triangles between two steps, all in a row (hairStyles.js, herHair.js). null when the index is not made like that.
+ * { half: false, steps: 2 }: every strand, in half its steps, for someone a few metres away.
  */
-export function lighterHair(index) {
+export function lighterHair(index, { half = true, steps = 3 } = {}) {
   const a = index.array, out = [];
   let from = 0, strand = 0;
   for (let q = 0; q < a.length; q += 6) {
     const o = a[q];
     if (a[q + 1] !== o + 1 || a[q + 2] !== o + 2 || a[q + 3] !== o + 1 || a[q + 4] !== o + 3 || a[q + 5] !== o + 2) return null;
     const last = q + 6 >= a.length || a[q + 6] !== o + 2;
-    if ((Math.imul(strand + 1, 2654435761) ^ Math.imul(strand + 7, 1597334677) >>> 15) & 0x10000 && (last || (o + 2 - a[from]) % 6 === 0)) {
+    if ((!half || (Math.imul(strand + 1, 2654435761) ^ Math.imul(strand + 7, 1597334677) >>> 15) & 0x10000) && (last || (o + 2 - a[from]) % (2 * steps) === 0)) {
       const s = out.length && out.from === from ? out.at : a[from];
       out.push(s, s + 1, o + 2, s + 1, o + 3, o + 2); out.from = from; out.at = o + 2;
     }
@@ -25,22 +26,23 @@ export function lighterHair(index) {
   }
   return new THREE.BufferAttribute(Uint32Array.from(out), 1);
 }
-const light = new WeakMap(); // the index of a hair -> its lighter one, made when somebody first stands far away
-function lightened(index) {
-  if (!light.has(index)) light.set(index, lighterHair(index));
-  return light.get(index);
+const light = new WeakMap(), middle = new WeakMap(); // the index of a hair -> its lighter one, made when somebody first stands far away, or a few metres away
+function lightened(index, away) {
+  const kept = away ? light : middle;
+  if (!kept.has(index)) kept.set(index, lighterHair(index, away ? {} : { half: false, steps: 2 }));
+  return kept.get(index);
 }
 
 export function createUnseen() {
   const ball = new THREE.Sphere(), view = new THREE.Frustum(), m = new THREE.Matrix4(), hidden = [], shadeless = [], thin = [];
   const isIn = (frustum) => frustum.intersectsSphere(ball);
   return {
-    /** Before a picture. roots: the avatars, each with its meshes, and whether it is far away: [{ root, meshes, away }]; lights: those that cast shadows. */
+    /** Before a picture. roots: the avatars, each with its meshes, and whether it is far away or a few metres away: [{ root, meshes, away, some }]; lights: those that cast shadows. */
     leaveOut(roots, lights, camera) {
-      for (const { root, meshes, away } of roots) {
-        if (!away || !root.visible) continue;
+      for (const { root, meshes, away, some } of roots) {
+        if (!(away || some) || !root.visible) continue;
         for (const { geometry: g } of meshes) {
-          const less = g.attributes.card && g.index && lightened(g.index);
+          const less = g.attributes.card && g.index && lightened(g.index, away);
           if (less) { thin.push([g, g.index]); g.index = less; }
         }
       }

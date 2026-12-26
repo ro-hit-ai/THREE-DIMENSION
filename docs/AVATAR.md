@@ -48,10 +48,14 @@ Over a skirt, a kurta, a sherwani, an anarkali or an overcoat the arms hang furt
 - On the other body the face at the same place in the list comes (`faceOnBody`), and strong becomes curvy. Friends see the face and the build: they are on the card (`dating/look.js`, `backend/app/dating_look.py`).
 - Pictures: `PICTURES=faces node tools/make-pictures.mjs http://localhost:5173/`. Tests: `test/faces.test.js`.
 
+- **Eyes and lips** (`addEyes` in `maleRig.js`, both bodies): a painted eye has a catch light on the lamp's side, a faint one opposite, and light that falls through the iris and brightens its lower half. `lipShine` is how much the lips shine: 0.45 for him, 0.9 for her. A photo's face keeps its own eyes and lips.
+
 ## Hairline
 
 The front edge of a built-in style is soft (`fuzzSoft` in `hairFuzz.js`): a wider, slightly uneven line, lighter roots, finer strands and short
 single hairs before it (`addEdgeHairs` in `hairStyles.js`). Hair from a photo keeps the line measured there.
+Her long hair starts a little above the fine hairs at her forehead (`high` in `herHair.js`), so that they show, and the parting is a fine dark line. Higher than about 33 degrees the short hair on her scalp comes into view.
+The warm edge light of the realistic look (`drawing.js`) is left out where hair is seen from inside, or that hair is one flat grey.
 
 ## Rigs
 
