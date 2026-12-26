@@ -29,3 +29,5 @@ If the avatar on the stage is not the body that goes with the gender in the prof
   version 15). With the connection or a block all of it goes but one number, how good the hangout was; that goes with the profile.
 
 Tests: `frontend/test/dating_date.test.js`, `backend/tests/test_dating_matches.py`.
+
+**Invite to my place**, beside **Invite to hang out**, opens your own flat instead: [MY_PLACE.md](MY_PLACE.md), "Friends come to visit".

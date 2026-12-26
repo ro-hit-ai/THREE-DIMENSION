@@ -15,3 +15,8 @@ While nobody else is there, ten made-up people make Friends and the World testab
 - **What they cannot do:** go somewhere together, talk live or be on video. That needs a second browser.
 
 Code: `backend/app/demo.py`. They are known by the table `dating_demo`; removing takes only those.
+
+## At home and in the car
+
+Invited to your place from the chat, they answer and come, bring something small, have tea, play tic-tac-toe (not perfectly) and say yes to a selfie. Riding along, one of them may put on some music once, when nobody else has.
+They do not answer in truth or dare.

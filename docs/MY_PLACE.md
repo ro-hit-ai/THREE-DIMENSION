@@ -45,7 +45,11 @@ table where there is room, the owner keeps it, and can move it or put it away li
 - `home/pets.js`, where the pets go: along with their owners round the furniture, then lying near them, not under feet, not in each other and not before the camera. `rooms/remote.js` lets a pet be led that way (`pet` beside
   a place in `ride`), and `pets/follow.js` still knows when it is stroked. Each page works it out for itself; nothing about it is sent.
 
-`tea.js`, `selfie.js` and `pets.js` are ready but not yet called by `world/visitStage.js`. Not in a visit yet: games, and more than one guest.
+**From the chat, without the car.** In the Friends chat, **Invite to my place** puts the invitation in the chat and opens your own flat; the other one presses **Go to their place** and comes in at the door. **Back to the chat** ends it. When the guest leaves, the door stays open.
+
+**What two can do there.** **Have tea together** (masala chai, green tea, black tea, coffee): one asks, the other says yes, both sit down near each other and it is poured. **Games** has tic-tac-toe and truth or dare, on the free part of the floor; what is in the way there is not drawn meanwhile, and afterwards both stand where they played. **Selfie** is taken when both want one, from inside the room; where they sit at tea and it cannot be taken from there, the button is not shown. Pets come along.
+
+Not in a visit yet: the quiz and the beach ball, and more than one guest.
 
 ## What it costs
 
