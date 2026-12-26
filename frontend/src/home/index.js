@@ -25,7 +25,7 @@ export function initPlace({ stage, getAvatar, place, pets = null, onEnter = () =
   const says = el('p', { className: 'place-note' }); says.setAttribute('role', 'status'); let quiet = 0;
   const say = (text) => { says.textContent = text; clearTimeout(quiet); if (text) quiet = setTimeout(() => { says.textContent = ''; }, 5000); };
   const coarse = matchMedia('(pointer: coarse)').matches;
-  const furnishBtn = button('Furnish', () => furnish(true), 'primary', 'sofa'), sitBtn = button('Sit', sitOrStand, '', 'sofa'), lightBtn = button('', () => change({ light: plan.light === 'day' ? 'evening' : 'day' })), petBtn = button('', () => pets?.act('love'), '', 'paw'), leaveBtn = button('Leave', leave, '', 'exit');
+  const furnishBtn = button('Furnish', () => furnish(true), 'primary', 'sofa'), sitBtn = button('Sit', sitOrStand, '', 'sofa'), lightBtn = button('', () => change({ light: plan.light === 'day' ? 'evening' : 'day' })), petBtn = button('', () => pets?.act('love'), '', 'paw'), leaveBtn = button('Leave', () => { leave(); document.getElementById('nav-home')?.click(); }, '', 'exit');
   const bar = el('div', { className: 'place-bar', role: 'group' }, furnishBtn, sitBtn, petBtn, lightBtn, leaveBtn); bar.setAttribute('aria-label', 'My place');
   const tabs = el('div', { className: 'place-tabs', role: 'group' }), tiles = el('div', { className: 'place-tiles' }); tabs.setAttribute('aria-label', 'What to choose from');
   const undoBtn = button('Undo', undo, '', 'undo'), doneBtn = button('Done', () => furnish(false), 'primary');

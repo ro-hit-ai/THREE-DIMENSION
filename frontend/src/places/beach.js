@@ -1,11 +1,11 @@
-// The beach: sand, a sea that moves and rolls up the shore, palms in the wind, an umbrella with two loungers. The sun stands where the studio's lamp does;
-// `sunset(k)` lets it go down into the sea (dusk.js).
+// The beach: sand, a sea that moves and rolls up the shore, palms in the wind, an umbrella with two loungers. It is late in the day: the light is golden, the sky coral over the sea;
+// `sunset(k)` lets the sun go down into the sea from there (dusk.js).
 import * as THREE from 'three';
 import { GLOW_GLSL, eveningAt, eveningSky, glowUniforms } from './dusk.js';
-import { FINISH, createKit, dome, fade, grain, paint, pipe, seeded, smooth, soft, strip } from './kit.js';
+import { FINISH, createKit, fade, grain, paint, pipe, seeded, smooth, soft, strip } from './kit.js';
 
 const SHORE = -5.4; // where the water ends, on the z axis
-const HORIZON = '#bfe6f2';
+const HORIZON = '#bfe6f2', LATE = 0.5; // LATE: how far the evening is already when one comes (dusk.js)
 /** How high the sand is. Flat where avatars stand. */
 export const sandAt = (x, z) => {
   const out = smooth(3, 9, Math.hypot(x, z)), hill = 0.5 * Math.sin(x * 0.42 + 1.3) * Math.sin(z * 0.37 + 0.4) + 0.24 * Math.sin(x * 0.9 + z * 0.7);
@@ -88,7 +88,6 @@ function lounger(kit, x, z, turn, cloth) {
 
 export function beach({ calm = () => false } = {}) {
   const kit = createKit({ sky: '#dff1ff', soil: '#e8c99a', all: 0.62, sun: { from: [3.4, 4.6, 2.4], colour: '#fff0d2', power: 0.55 }, shadow: 0.34, shadowColour: 0x5a3a1c }), r = seeded(11);
-  dome(kit, paint(2048, 1024, clouds));
   const ground = new THREE.PlaneGeometry(90, 60, 120, 90).rotateX(-Math.PI / 2).translate(0, 0, 14), at = ground.attributes.position;
   for (let i = 0; i < at.count; i++) at.setY(i, sandAt(at.getX(i), at.getZ(i)));
   for (let i = 0; i < at.count; i++) ground.attributes.uv.setXY(i, at.getX(i) / 4.2, at.getZ(i) / 4.2);
@@ -122,6 +121,7 @@ export function beach({ calm = () => false } = {}) {
   kit.add(kit.tube(0.025, 0.03, 2.5, 8), '#f4efe4', { at: [ux, uy + 1.15, uz], turn: [0.08, 0, 0.16] });
   for (let k = 0; k < 12; k++) { const g = new THREE.SphereGeometry(1.42, 4, 7, (k / 12) * 2 * Math.PI, Math.PI / 6, 0, 0.98); kit.add(g, k % 2 ? '#fffaf0' : '#f0573f', { at: [0, -1.32, 0], size: [1, 0.92, 1], inside: canopy, thin: true }); }
   kit.under(ux - 0.7, uz - 0.6, 3.4, 2.7, 0.5); lounger(kit, 2.75, -2.55, -0.25, '#f7f1e6'); lounger(kit, 4.15, -2.55, -0.42, '#f7f1e6');
+  for (const [x, z, s] of [[2.05, -3.2, 1], [5.0, -1.7, 1.15], [-4.1, -3.3, 1.2], [-3.9, 0.6, 0.9], [4.4, 1.9, 1]]) { const y = sandAt(x, z), inside = { at: [x, y, z], size: s }; kit.under(x, z, 0.6, 0.6, 0.4).add(kit.box(0.2, 0.02, 0.2), '#5a3a2a', { at: [0, 0.02, 0], inside }).add(kit.box(0.2, 0.02, 0.2), '#5a3a2a', { at: [0, 0.34, 0], inside }).add(kit.box(0.13, 0.28, 0.13), '#ffc070', { at: [0, 0.18, 0], inside, glow: 1.4 }).halo([x, y + 0.2 * s, z], 1.5, '#ff9a50', 0.5); } // lanterns in the sand
   // surfboards standing in the sand, a ball, a bucket, starfish and shells
   for (const [x, z, c, d, lean] of [[-3.05, -2.5, '#ff8a5c', '#ffffff', 0.12], [-3.62, -2.6, '#2fb6b3', '#fff3c9', -0.08]]) {
     const y = sandAt(x, z); kit.under(x, z, 0.8, 0.5, 0.5);
@@ -140,14 +140,15 @@ export function beach({ calm = () => false } = {}) {
   const place = {
     group: kit.group, background: HORIZON, fog: [HORIZON, 16, 60], light: { key: 1.22, keyTint: 0xfff0d4, rim: 1.35, rimTint: 0xfff2d8, room: 1 }, dispose: kit.dispose,
     update(dt) { if (calm()) return; t += dt; water.uniforms.time.value = t; evening?.tick(t); sway(t); boat.position.x = -9 + 7 * Math.sin(t * 0.012 + 0.3); boat.rotation.z = 0.03 * Math.sin(t * 0.8); },
-    /** How far the sun is down: 0 = as always, 1 = it is gone and the stars are out. background, fog and light of this place are new afterwards; party.js (`sunset`) hands them on. */
+    /** How far the sun is down: 0 = as one finds it, 1 = it is gone and the stars are out. background, fog and light of this place are new afterwards; party.js (`sunset`) hands them on. */
     sunset(k) {
-      const e = eveningAt(k); if (!evening && !e.k) return;
-      evening ??= eveningSky(kit, paint(1024, 512, (g, w, h, r2) => { g.scale(0.5, 0.5); clouds(g, 2 * w, 2 * h, r2, true); }), 47.5); evening.show(e); // made at the first evening, not for everybody who only comes to the beach
+      const from = Math.min(1, Math.max(0, Number.isFinite(k) ? k : 0)), e = eveningAt(LATE + (1 - LATE) * from);
+      evening ??= eveningSky(kit, paint(1024, 512, (g, w, h, r2) => { g.scale(0.5, 0.5); clouds(g, 2 * w, 2 * h, r2, true); }), 47.5); evening.show(e);
       U.haze.value.copy(e.low); U.near.value.copy(e.near); U.mid.value.copy(e.sea); U.deep.value.copy(e.deep); U.shine.value.copy(e.shine); U.glow.value.copy(e.glow); U.high.value = e.high; U.clear.value = 0.5 * smooth(0.05, 0.4, e.k);
       U.path.value.copy(e.sun).multiplyScalar(1.3 * smooth(0.02, 0.3, e.k) * smooth(-0.035, 0.05, e.high)); for (const m of tinted) m.color.copy(e.all); shadow.opacity = dark * (1 - 0.6 * e.k);
       const low = `#${e.low.getHexString()}`; place.background = low; place.fog = [low, 16, 60]; place.light = { key: e.key, keyTint: e.keyTint.getHex(), rim: e.rim, rimTint: e.rimTint.getHex(), room: 1 };
     },
   };
+  place.sunset(0);
   return place;
 }

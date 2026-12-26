@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { REAL_PLACES, WALK_PLACES, IN_STEPS } from './places/index.js';
 import { createAhead, warm } from './places/ahead.js';
+import { EVENING } from './places/plaza.js';
 
 const W = 1024, H = 640;
 const sky = (g, stops) => { const f = g.createLinearGradient(0, 0, 0, H); stops.forEach(([at, c]) => f.addColorStop(at, c)); g.fillStyle = f; g.fillRect(0, 0, W, H); };
@@ -12,6 +13,7 @@ function seeded(a) { return () => { a = (a * 1664525 + 1013904223) >>> 0; return
 /** ground: the floor's colour, fog: what it fades into, draw: the picture behind. real: a place in 3D instead (places/). */
 export const BACKDROPS = {
   sunset: { ground: '#d98a63', fog: '#ffb27a', draw(g) { sky(g, [[0, '#4b2a7b'], [0.35, '#c4487a'], [0.6, '#ff8a5c'], [1, '#ffd18a']]); glow(g, 700, 370, 260, 'rgba(255,240,190,0.9)'); dot(g, 700, 370, 62, '#fff1c4'); for (const [y, c, n] of [[430, '#a4466f', 3], [480, '#7c3464', 5], [540, '#552653', 4]]) { g.fillStyle = c; g.beginPath(); g.moveTo(0, H); for (let x = 0; x <= W; x += 8) g.lineTo(x, y + 26 * Math.sin(x / 90 * n / 3 + n) + 12 * Math.sin(x / 31 + n)); g.lineTo(W, H); g.fill(); } } },
+  home: { file: ['/ui/square-tall.webp?v=1', '/ui/square.webp?v=1'], fog: '#5a5070', light: EVENING }, // the first screen until the square itself is built (main.js)
   beach: { real: REAL_PLACES.beach }, cafe: { real: REAL_PLACES.cafe }, stage: { real: REAL_PLACES.stage }, rooftop: { real: REAL_PLACES.rooftop },
   disco: { real: REAL_PLACES.disco }, festival: { real: REAL_PLACES.festival },
   space: { ground: '#4a4f7a', fog: '#0c0b26', draw(g, r) { sky(g, [[0, '#05050f'], [1, '#1b1747']]); glow(g, 260, 200, 330, 'rgba(150,60,200,0.45)'); glow(g, 720, 420, 360, 'rgba(40,110,220,0.4)'); for (let i = 0; i < 420; i++) dot(g, r() * W, r() * H, r() ** 4 * 2.6 + 0.5, `rgba(255,255,${200 + 55 * r()},${0.4 + 0.6 * r()})`); const f = g.createRadialGradient(800, 130, 8, 830, 160, 90); f.addColorStop(0, '#ffdca8'); f.addColorStop(1, '#a34f6b'); dot(g, 825, 155, 66, f); g.strokeStyle = 'rgba(255,225,190,0.75)'; g.lineWidth = 9; g.beginPath(); g.ellipse(825, 155, 118, 24, -0.35, -0.35, 3.5); g.stroke(); } },
@@ -31,7 +33,7 @@ export function createParty({ scene, camera, renderer }, { calm = () => false, o
   const ahead = createAhead();
   /** Builds a big place while something else is shown; null: it is not needed after all. */
   function prepare(name) {
-    if (!name) { coming?.job.drop(); coming = null; } else if (shownName !== name && coming?.name !== name && IN_STEPS[name]) { prepare(null); coming = { name, job: ahead.start(IN_STEPS[name](), (p) => warm({ renderer, scene, camera }, p.group)) }; }
+    if (!name) { coming?.job.drop(); coming = null; } else if (shownName !== name && coming?.name !== name && IN_STEPS[name]) { prepare(null); coming = { name, job: ahead.start(IN_STEPS[name]({ calm }), (p) => warm({ renderer, scene, camera }, p.group)) }; }
   }
   let waiting = null; // { name, then }: called when that place can be shown without the picture standing still
   /** then () is called when the place is built and with the graphics card, at once when there is nothing to wait for. Returns how to call it off. */
@@ -53,6 +55,11 @@ export function createParty({ scene, camera, renderer }, { calm = () => false, o
       scene.add(real.group); scene.background = new THREE.Color(real.background);
       if (scene.fog) { scene.fog.color.set(real.fog[0]); [, scene.fog.near, scene.fog.far] = real.fog; }
       onPlace(real.light); return;
+    }
+    if (b.file) { // a picture that is loaded: tall or wide, as the window is
+      if (ground) ground.visible = false;
+      const map = picture = new THREE.TextureLoader().load(b.file[globalThis.innerWidth < globalThis.innerHeight ? 0 : 1], () => { if (picture === map) scene.background = map; }); map.colorSpace = THREE.SRGBColorSpace;
+      scene.background = new THREE.Color('#1f3468'); scene.fog?.color.set(b.fog); onPlace(b.light); return;
     }
     const c = document.createElement('canvas'); c.width = W; c.height = H; b.draw(c.getContext('2d'), seeded(name.length * 97));
     picture = new THREE.CanvasTexture(c); picture.colorSpace = THREE.SRGBColorSpace;
@@ -79,8 +86,8 @@ export function createParty({ scene, camera, renderer }, { calm = () => false, o
   }
   /** The picture fills the window without being stretched. */
   function fill() {
-    if (!picture) return;
-    const k = (camera?.aspect ?? W / H) / (W / H), [x, y] = k > 1 ? [1, 1 / k] : [k, 1];
+    const i = picture?.image; if (!i?.width) return;
+    const k = (camera?.aspect ?? W / H) / (i.width / i.height), [x, y] = k > 1 ? [1, 1 / k] : [k, 1];
     if (Math.abs(picture.repeat.x - x) + Math.abs(picture.repeat.y - y) > 1e-4) { picture.repeat.set(x, y); picture.offset.set((1 - x) / 2, (1 - y) / 2); }
   }
   function update(dt) {

@@ -19,7 +19,7 @@ const STEPS = [
 export function eveningAt(k) {
   const at = Math.min(1, Math.max(0, Number.isFinite(k) ? k : 0)), i = Math.max(1, STEPS.findIndex((s) => s.k >= at)), a = STEPS[i - 1], b = STEPS[i], t = (at - a.k) / (b.k - a.k);
   const now = Object.fromEntries(Object.keys(a).map((n) => [n, a[n].isColor ? a[n].clone().lerp(b[n], t) : a[n] + (b[n] - a[n]) * t]));
-  return { ...now, k: at, high: 0.15 - 0.21 * Math.min(1, at / 0.8) };
+  return { ...now, k: at, high: 0.15 - 0.21 * Math.min(1, at / 0.8) ** 2 };
 }
 
 /** What sky and sea share, so that they meet without an edge: the light round the sun. `aside`: from the sun, along the horizon; `up`: over the sea's edge; radians. */

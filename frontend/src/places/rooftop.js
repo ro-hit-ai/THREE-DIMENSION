@@ -2,16 +2,16 @@
 // lit windows under the moon, which stands behind the avatar and gives its hair and shoulders a cool edge.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { createKit, dome, fade, paint, pipe, seeded, soft, strip } from './kit.js';
+import { createKit, dome, fade, paint, pipe, seeded, shine, soft, strip } from './kit.js';
 import { whole } from './ahead.js';
 import { boards, candle, chair, plant, wineGlass, cushion } from './things.js';
 
 const X = 5.2, BACK = -4.4, FRONT = 5, DOWN = -26; // the terrace, and how far below it the streets are
-const HAZE = '#4a3560';
+const HAZE = '#5a3a78';
 const MOON = 0.703, TO_MOON = 2 * Math.PI * MOON - Math.PI / 2; // where the moon is across the sky's picture, and that direction for a house: in front view on the right
 
 function sky(g, w, h, r) {
-  g.fillStyle = fade(g, 0, 0, 0, h, [[0, '#050818'], [0.24, '#0d1538'], [0.4, '#2a2458'], [0.485, '#64406c'], [0.52, '#8a5168'], [1, '#2c1c34']]); g.fillRect(0, 0, w, h);
+  g.fillStyle = fade(g, 0, 0, 0, h, [[0, '#050818'], [0.24, '#101a4a'], [0.38, '#3a2c78'], [0.45, '#8a4a8a'], [0.492, '#e07a78'], [0.52, '#ffa868'], [1, '#2c1c34']]); g.fillRect(0, 0, w, h);
   for (let i = 0; i < 900; i++) { const y = h * 0.46 * r() ** 0.8; g.fillStyle = `rgba(${225 + 30 * r()},${228 + 20 * r()},255,${(0.25 + 0.7 * r() ** 3) * (1 - y / (h * 0.5))})`; g.beginPath(); g.arc(r() * w, y, 0.5 + 1.1 * r() ** 4, 0, 7); g.fill(); }
   const x = w * MOON, y = h * 0.437, s = h * 0.0165; // the moon: in front view behind the avatar, on the right
   soft(g, x, y, s * 11, '170,185,255', 0.32); soft(g, x, y, s * 3.4, '255,244,220', 0.5); g.fillStyle = '#fff6e0'; g.beginPath(); g.arc(x, y, s, 0, 7); g.fill();
@@ -61,21 +61,23 @@ export function* rooftopInSteps({ calm = () => false } = {}) {
   const strings = [[0, 1, 0.42, 9], [1, 2, 0.42, 9], [0, 4, 0.36, 18], [2, 3, 0.36, 18], [3, 5, 0.35, 8], [4, 6, 0.35, 8], [3, 6, 0.35, 18], [4, 5, 0.35, 18]].map(([a, b, sag, n]) => string(posts[a], posts[b], sag, n));
   const lamps = [[-3.6, -3.4], [-1.2, -3.6], [1.2, -3.6], [3.6, -3.4], [-3, -0.4], [3, -0.4], [0, -1.2], [-3, 2.8], [3, 2.8], [0, 2.6]].map(([x, z]) => ({ at: [x, 2.5, z], colour: '#ffb25e', power: 0.72, reach: 1.35 }));
   lamps.push({ at: [-3.05, 1.05, -1.9], colour: '#ff9440', power: 0.7, reach: 0.55 }, { at: [2.75, 0.8, -2.05], colour: '#ff9440', power: 0.85, reach: 0.6 });
-  const kit = createKit({ sky: '#7f8ccf', soil: '#6a4a5a', all: 0.34, sun: { from: [2.8, 2.6, -3.6], colour: '#9fb4ff', power: 0.22 }, lamps, shadow: 0.42, shadowColour: 0x0a0716 }), r = seeded(43);
+  const kit = createKit({ sky: '#8f86e0', soil: '#7a4a6c', all: 0.36, sun: { from: [2.8, 2.6, -3.6], colour: '#9fb4ff', power: 0.22 }, lamps, shadow: 0.42, shadowColour: 0x0a0716 }), r = seeded(43);
   dome(kit, paint(2048, 1024, sky, { seed: 9 }));
   yield; yield* town(kit, r); yield;
 
   // the deck and the low wall round it with a rail
   const floor = new THREE.PlaneGeometry(2 * X, FRONT - BACK, 64, 58).rotateX(-Math.PI / 2).translate(0, 0, (FRONT + BACK) / 2);
   for (let i = 0, a = floor.attributes; i < a.position.count; i++) a.uv.setXY(i, a.position.getZ(i) / 3.6, a.position.getX(i) / 3.6);
-  kit.sheet(floor, paint(1024, 1024, boards(22, 24, 40), { repeat: [1, 1] }), { name: 'floor' }).renderOrder = 5;
+  const deck = kit.sheet(floor, paint(1024, 1024, boards(280, 6, 31), { repeat: [1, 1] }), { name: 'floor' }); deck.renderOrder = 5; // rain has just gone: it mirrors the sky and the lamps
+  shine(deck.material, { low: '#c97a78', high: '#2c2f6a', lamps: lamps.slice(0, 10).map((l) => l.at), glow: '#ffa050', power: 0.72, wide: 40 });
   yield; for (const [w, x, z, turn] of [[2 * X + 0.3, 0, BACK - 0.05, 0], [2 * X + 0.3, 0, FRONT + 0.05, 0], [FRONT - BACK, -X - 0.05, (FRONT + BACK) / 2, Math.PI / 2], [FRONT - BACK, X + 0.05, (FRONT + BACK) / 2, Math.PI / 2]]) {
     yield; const inside = { at: [x, 0, z], turn: [0, turn, 0] }, fine = (h, d) => new THREE.BoxGeometry(w, h, d, 40, 2, 1);
     kit.add(fine(0.5, 0.2), '#8c6f68', { at: [0, 0.25, 0], inside }).add(fine(0.06, 0.28), '#b7a49a', { at: [0, 0.53, 0], inside }).add(fine(1.6, 0.18), '#3a3040', { at: [0, -0.8, 0], inside, floor: false }).add(fine(0.045, 0.06), '#5a4a48', { at: [0, 1.06, 0], inside });
+    kit.add(fine(0.022, 0.02), '#b98aff', { at: [0, 0.47, turn ? (x < 0 ? 0.12 : -0.12) : z < 0 ? 0.12 : -0.12], inside, glow: 1.4 }); // a line of violet light under the edge
     for (const y of [0.7, 0.83, 0.95]) kit.add(fine(0.012, 0.012), '#8d8796', { at: [0, y, 0], inside }); for (let i = 0, n = Math.round(w / 1.3); i <= n; i++) kit.add(kit.box(0.035, 0.52, 0.035), '#4a3f44', { at: [-w / 2 + 0.05 + (i * (w - 0.1)) / n, 0.8, 0], inside });
   }
   for (const [x, z] of posts) kit.under(x, z, 0.5, 0.5, 0.4).add(kit.tube(0.028, 0.034, tall, 8), '#3b3034', { at: [x, tall / 2, z] }).add(kit.ball(0.045, 8), '#6b5a52', { at: [x, tall, z] });
-  for (const s of strings) { yield; kit.add(pipe(s, 0.006, 4, s.length * 2), '#17131c'); s.slice(1, -1).forEach(([x, y, z]) => { kit.add(kit.tube(0.013, 0.016, 0.045, 6), '#17131c', { at: [x, y - 0.025, z] }).add(kit.ball(0.03, 8), '#ffe3ae', { at: [x, y - 0.075, z], size: [1, 1.25, 1], glow: 1.55 }).halo([x, y - 0.075, z], 0.42, '#ffa245', 0.5); }); }
+  for (const s of strings) { yield; kit.add(pipe(s, 0.006, 4, s.length * 2), '#17131c'); s.slice(1, -1).forEach(([x, y, z]) => { kit.add(kit.tube(0.013, 0.016, 0.045, 6), '#17131c', { at: [x, y - 0.025, z] }).add(kit.ball(0.03, 8), '#ffe3ae', { at: [x, y - 0.075, z], size: [1, 1.25, 1], glow: 1.55 }).halo([x, y - 0.075, z], 0.5, '#ffa245', 0.6); }); }
 
   // the sofa corner on the right: two seats, cushions, a rug, a low table with candles
   yield; const wood = '#8a5a3a', cloth = '#d9cfc4';
@@ -105,7 +107,7 @@ export function* rooftopInSteps({ calm = () => false } = {}) {
 
   yield; kit.done(); let t = 0;
   return {
-    group: kit.group, background: '#0d1538', fog: [HAZE, 30, 60], dispose: kit.dispose, light: { key: 0.92, keyTint: 0xffd0a0, rim: 2.6, rimTint: 0x8fa8ff, room: 1 },
+    group: kit.group, background: '#0d1538', fog: [HAZE, 30, 60], dispose: kit.dispose, light: { key: 0.92, keyTint: 0xffd0a0, rim: 2.6, rimTint: 0xb09aff, room: 1 },
     update(dt) { if (calm() || !kit.glow) return; t += dt; kit.glow.material.opacity = 0.95 + 0.03 * Math.sin(t * 2.1) + 0.02 * Math.sin(t * 7.3); },
   };
 }
