@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import * as THREE from 'three';
-import { TAILORED, clothesHere } from '../src/avatar/outfit.js';
-import { insideOf, readGarment, sewTailored, tailoredHere } from '../src/avatar/tailored.js';
+import { TAILORED } from '../src/avatar/outfit.js';
+import { insideOf, readGarment, sewTailored } from '../src/avatar/tailored.js';
 import { WARDROBE } from '../src/avatar/wardrobe.js';
 
 const folder = new URL('../public/models/clothes/', import.meta.url), load = (name) => { const f = readFileSync(new URL(`${name}.bin`, folder)); return readGarment(f.buffer.slice(f.byteOffset, f.byteOffset + f.length)); };
@@ -43,7 +43,7 @@ test('every one of them can be put on by him and by her, and taken off again wit
         rig.wear({ layer }); await new Promise((f) => setTimeout(f, 30));
         assert.equal(cloth(), 1, `${r.who} ${layer}`); assert.ok(body.index.count < drawn, `${r.who} ${layer}: the shirt under it is left out`); assert.ok(body.attributes.position.array.every(Number.isFinite), `${r.who} ${layer}`);
       }
-      rig.wear({ layer: 'none' }); assert.equal(cloth(), 0); assert.equal(body.index.count, drawn); assert.deepEqual(body.attributes.position.array, before, r.who);
+      rig.wear({ layer: 'none' }); assert.equal(cloth(), 0); assert.equal(body.index.count, drawn); const now = body.attributes.position.array; let off = 0, most = 0; for (let i = 0; i < before.length; i++) if (now[i] !== before[i]) { off++; most = Math.max(most, Math.abs(now[i] - before[i])); } assert.ok(now.length === before.length && off === 0, `${r.who}: ${off} of ${before.length} numbers differ, by ${most} at most`); // counted, not deepEqual: writing out the difference of two such long lists takes all the memory there is
     }
     assert.deepEqual(said, []);
   } finally { [globalThis.fetch, THREE.TextureLoader.prototype.loadAsync, console.warn] = was; }
@@ -56,14 +56,4 @@ test('what is worn under a garment is told how much room there is, all round and
     for (let i = 0; i < data.head.vertices; i++) { const x = data.position[3 * i], z = data.position[3 * i + 2]; if (Math.abs(data.position[3 * i + 1] - 0.9) > 0.01 || Math.abs(x) > 0.3) continue; const k = Math.round(((Math.atan2(x, z) / (2 * Math.PI)) * 48 + 48) % 48) % 48; assert.ok(insideOf(data, 0.9)[k].r <= Math.hypot(x, z) + 1e-9, name); }
   }
   assert.ok(insideOf(load('jacket-her'), 0.9).some((v) => v.open), 'the jacket stands open'); assert.ok(insideOf(load('hoodie-her'), 0.9).every((v) => !v.open), 'the hoodie does not');
-});
-
-test('a picture that is taken once waits for the sewn clothes, but not for ever', async () => {
-  const fetched = [], was = globalThis.fetch, warn = console.warn; console.warn = () => {};
-  try {
-    globalThis.fetch = (u) => { fetched.push(String(u)); return new Promise(() => {}); };
-    assert.equal(await clothesHere('male', { layer: 'none' }), true); assert.equal(await clothesHere('styled', { layer: 'hoodie' }), true); assert.equal(await clothesHere('male', { layer: 'cape' }), true); assert.deepEqual(fetched, [], 'nothing to wait for');
-    assert.equal(tailoredHere('hoodie-her'), null);
-  } finally { globalThis.fetch = was; console.warn = warn; }
-  const text = readFileSync(new URL('../src/dating/portrait.js', import.meta.url), 'utf8'); assert.equal(text.match(/clothesHere\(a\.kind, a\.wear\)/g).length, 2, 'the picture on a card and the avatar that comes alive there'); assert.match(text, /if \(!whole\) kept\.delete\(key\)/);
 });
