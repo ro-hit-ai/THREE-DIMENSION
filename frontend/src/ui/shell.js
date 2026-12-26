@@ -7,6 +7,8 @@ import { initHome } from './home.js';
 import { initMaker } from './maker.js';
 import './home.css';
 import './theme.css'; // last
+import './more.css'; // also after the home screen's own sizes
+import { MORE, NEXT, featureButtons } from './more.js';
 import { createPanels } from './panels.js';
 import { facePicture, hairPicture, shapePicture, pictureChoices, swatches } from './pictures.js';
 import { initWelcome } from './welcome.js';
@@ -43,6 +45,12 @@ let lastTalk = 'speech-panel', lastMine = 'spec-panel', opened = null;
 // a tab that is open stays open when pressed again (before the button's own code, which would close it; a press from panels.js does close it)
 for (const group of [tabs, looks]) group.addEventListener('click', (e) => { if (panels.pressing) return; const p = list.find((x) => x.button === e.target); if (p && !p.root.hidden) e.stopPropagation(); }, true);
 
+// what goes well after this panel, at the foot of the drawer (more.js)
+const next = Object.assign(document.createElement('nav'), { id: 'drawer-next' });
+next.setAttribute('aria-label', 'What next'); drawer.append(next);
+next.addEventListener('click', (e) => { const id = e.target.closest('[data-go]')?.dataset.go; if (!id) return; home.go(id); if (panels.open) $('drawer-title').focus({ preventScroll: true }); });
+$('home-more').append(...featureButtons(MORE, { friends: FRIENDS }));
+
 const home = initHome({ show: (id) => show(id), closePanels: () => panels.close(), friends: FRIENDS });
 const panels = createPanels(list, {
   watch: (root, fn) => new MutationObserver(fn).observe(root, { attributes: true, attributeFilter: ['hidden'] }),
@@ -58,7 +66,7 @@ const panels = createPanels(list, {
     tabs.hidden = !talking;
     $('drawer-title').textContent = talking ? 'Talk' : own ? 'My avatar' : TITLES[id] ?? '';
     help.hidden = !root?.querySelector('.help:not([hidden])');
-    if (id !== opened) { setHelp(false); opened = id; }
+    if (id !== opened) { setHelp(false); opened = id; next.replaceChildren('Next', ...featureButtons(NEXT[id] ?? [], { friends: FRIENDS })); }
   },
 });
 const show = (id) => panels.show($(id));
@@ -80,8 +88,9 @@ document.addEventListener('keydown', (e) => {
 for (const b of document.querySelectorAll('.nav-btn')) b.title ||= b.textContent.trim(); // on a low screen the menu is only pictures
 
 const tour = initWelcome({ opener: $('welcome-open'), begin: home.open, friends: FRIENDS });
-// The page opens with the avatar and nothing over it; a small alert leads on.
+$('home-tour').addEventListener('click', tour.open);
+// Later visits open with the avatar and nothing over it; a small alert leads on.
 initHello({ go: { friends: () => show('dating-panel'), tour: tour.open }, me: () => !!loadMe(window.localStorage), friends: FRIENDS });
-if (FRIENDS) home.open(); // whoever comes with an invitation sees first what one can do here
+if (FRIENDS || home.first) home.open(); // whoever is new, or comes with an invitation, sees first what one can do here
 // Making an avatar of oneself is what one comes for: always in sight.
 initMaker({ go: { photo: () => show('upload-panel'), self: () => show('spec-panel') }, friends: FRIENDS });

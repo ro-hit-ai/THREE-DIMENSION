@@ -33,7 +33,7 @@ test('an invited friend without a profile keeps it until they choose', () => { c
 test('who uses the menu does not need it, also before it came', () => {
   const p = page(); p.doc.fire('click', { target: { closest: () => null } }); assert.equal(p.timers.size, 1); p.doc.fire('click', { target: { closest: () => ({}) } }); assert.equal(p.timers.size, 0); assert.equal(p.hello.box.hidden, true);
 });
-test('nothing opens by itself with the page; only the friends\' page starts at home', () => {
-  const shell = readFileSync(new URL('../src/ui/shell.js', import.meta.url), 'utf8'), forFriends = /^if \(FRIENDS\) home\.open\(\);.*$/m;
+test('only a first visit and the friends\' page start at home; nothing else opens by itself', () => {
+  const shell = readFileSync(new URL('../src/ui/shell.js', import.meta.url), 'utf8'), forFriends = /^if \(FRIENDS \|\| home\.first\) home\.open\(\);.*$/m;
   assert.match(shell, forFriends); assert.doesNotMatch(shell.replace(forFriends, ''), /^(?:if .*|else )?(?:home\.open|show)\(/m); assert.match(shell, /^initHello\(/m);
 });

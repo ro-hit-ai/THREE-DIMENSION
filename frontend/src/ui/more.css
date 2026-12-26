@@ -1,0 +1,51 @@
+/* The rest of what one can do (ui/more.js): small buttons under the pictures of the home screen, and "Next" at the foot of the drawer. */
+#home-more { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; animation-delay: 0.18s; }
+#home-more button { display: flex; align-items: center; justify-content: center; gap: 7px; min-width: 0; min-height: 44px; padding: 4px 6px; border: 1px solid rgb(255 255 255 / 0.12); border-radius: var(--r-small); background: rgb(var(--glass) / 0.8); font-size: var(--t-small); font-weight: 600; white-space: nowrap; }
+#home-more button:hover { border-color: var(--accent-ink); background: var(--soft); }
+:is(#home-more, #drawer-next) svg { flex: none; width: 18px; height: 18px; fill: none; stroke: var(--accent-ink); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+#home #home-tour { align-self: flex-start; min-height: 36px; padding: 4px 0; border: 0; background: none; color: var(--accent-ink); font-size: var(--t-small); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+#home #home-tour[hidden], body:has(#welcome:not([hidden])) #home-tour { display: none; }
+
+#drawer-next { flex: none; display: flex; align-items: center; gap: 8px; margin-top: auto; padding: 8px 18px; border-top: 1px solid var(--line); color: var(--muted); font-size: var(--t-small); }
+#drawer-next button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 7px; min-width: 0; min-height: 38px; padding: 4px 8px; font-size: var(--t-small); font-weight: 600; white-space: nowrap; }
+body.on-square #drawer-next { display: none; } /* beside the square one is already where it leads */
+#drawer-title { outline: none; }
+
+/* a low window: the pictures give way */
+@media (min-width: 561px) and (min-height: 521px) and (max-height: 860px) and (orientation: landscape) {
+  #home { gap: 9px; padding-block: 12px; } #home-go { gap: 9px; } #home-go button img, #home-go button:not([data-go='place']) img { height: clamp(66px, 14.5vh, 124px); min-height: 0; aspect-ratio: auto; } #home-go button[data-go='place'] img { height: clamp(48px, 9vh, 76px); }
+  #home h2 { font-size: clamp(24px, 4.6vh, 38px); } #home > p { margin-bottom: 2px; font-size: 14px; }
+}
+@media (min-width: 561px) and (min-height: 521px) and (max-height: 640px) and (orientation: landscape) { #home-go button:not([data-go='place']) span { display: none; } #home-go button strong { grid-area: 3 / 1; padding-bottom: 9px; } #home-more button { min-height: 38px; } }
+
+/* under the avatar: a picture over each name, and the tour on the stage */
+@media (max-width: 560px), (max-width: 1100px) and (orientation: portrait) {
+  #home-more { gap: 6px; } #home-more button { flex-direction: column; gap: 2px; min-height: 48px; padding: 4px 2px; font-size: 11.5px; }
+  body.at-home { --stage-bottom: calc(var(--nav-h) + 458px); } #home { height: 476px; }
+  #home #home-tour { position: fixed; left: 12px; top: calc(var(--top) + 10px); min-height: 44px; padding: 4px 16px; border: 1px solid rgb(255 255 255 / 0.14); border-radius: var(--r-pill); background: rgb(var(--glass) / 0.92); text-decoration: none; } #home-tour span { display: none; }
+  #drawer-next { padding: 5px 14px; } #drawer-next button { min-height: 44px; }
+}
+/* the sheet grows by the height of "Next", so what one presses in it stays where it was; on a short phone, and in Friends, that button matters more */
+@media (max-width: 560px) and (min-height: 741px), (min-width: 561px) and (max-width: 1100px) and (orientation: portrait) {
+  body[data-panel='speech-panel']:not(:has(#speech-options[open])) { --sheet: 326px; }
+  body[data-panel='speech-panel']:has(#speech-status[data-kind='error']:not(:empty)):not(:has(#speech-options[open])) { --sheet: 404px; }
+  body[data-panel='talk-panel'] { --sheet: calc(47dvh + 54px); } body[data-panel='chat-panel'] { --sheet: calc(max(54dvh, min(390px, 62dvh)) + 54px); } /* Play and the answers keep their room */
+}
+@media (max-width: 560px) and (max-height: 740px) { #drawer-next { display: none; } }
+@media (max-width: 560px), (max-width: 1100px) and (orientation: portrait) { body[data-panel='dating-panel'] #drawer-next { display: none; } }
+@media (max-width: 560px) and (min-height: 641px) { #home-go button:not([data-go='place']) img { height: 106px; } }
+@media (max-width: 560px) and (max-height: 740px) {
+  body.at-home { --stage-bottom: calc(var(--nav-h) + 340px); } #home { height: 358px; gap: 6px; padding-top: 12px; } #home-go { gap: 7px; }
+  #home-go button:not([data-go='place']) img { height: 66px; min-height: 0; } #home-go button[data-go='place'] img { height: 44px; min-height: 0; } #home-go button strong { grid-area: 3 / 1; padding-bottom: 7px; } #home-go span, #home-text { display: none; }
+  #home-more button { min-height: 44px; }
+}
+@media (min-width: 700px) and (max-width: 1100px) and (orientation: portrait) {
+  body.at-home.at-home { --stage-bottom: calc(var(--nav-h) + 332px); } body #home { height: 350px; padding: 18px 28px; } /* responsive.css comes later */ #home-more { grid-template-columns: repeat(8, 1fr); } #home-more button { min-height: 56px; }
+}
+@media (min-width: 1101px) and (orientation: portrait) { body.at-home { --stage-bottom: 422px; } #home { height: 442px; } #home-more { grid-template-columns: repeat(8, 1fr); } }
+/* a phone on its side: one row of pictures only, and no room for "Next" */
+@media (max-height: 520px) and (min-width: 561px) {
+  #home { justify-content: flex-start; gap: 6px; padding-block: 8px; } #home h2 { font-size: 19px; } #home h2 br, #home > p, #home #home-tour, #drawer-next { display: none; }
+  #home-go { grid-template-columns: repeat(6, 1fr); gap: 6px; } #home-go button { grid-column: span 2; grid-template-columns: 46px minmax(0, 1fr); min-height: 60px; } #home-go button[data-go='place'], #home-go button[data-go='talk'] { grid-column: span 3; min-height: 60px; }
+  #home-go button img, #home-go button[data-go='place'] img { height: 100%; min-height: 60px; } #home-go strong { padding: 0 7px; font-size: 13px; } #home-more { gap: 6px; } #home-more button { font-size: 12px; gap: 4px; }
+}

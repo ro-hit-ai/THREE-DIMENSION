@@ -18,7 +18,9 @@ it. (On a phone the round corners of the sheet lie on the edge of the picture, a
 - **Long explanations**: give the text the class `help`. It is hidden until `?` in the drawer is pressed. Anything about privacy or
   permission stays in sight.
 - `ui/home.js`, `home.css`: the home screen. The avatar on the rooftop (or on the backdrop its owner picked), waving, and four pictures: make it, walk in the world, find
-  friends, chat with it; a wide fifth one leads to one's own place (`docs/MY_PLACE.md`). It is behind **Home**, and the friends' page opens with it; opening anything, or touching the avatar, ends it.
+  friends, chat with it; a wide fifth one leads to one's own place (`docs/MY_PLACE.md`). It is behind **Home**; the first visit and the friends' page open with it (`homeSeen` in this browser), and the first visit offers the tour there; opening anything, or touching the avatar, ends it.
+- `ui/more.js`, `more.css`: every feature by name. On the home screen a row of small buttons leads to what the pictures do not (Style, Moves, Pet, Photo, Speak, Conversation, Live room,
+  Present), and at the foot of the drawer **Next** offers two features that go well after the open panel. Not shown on a short phone or one on its side, in Friends on a phone, nor beside the square.
 - `ui/hello.js`, `hello.css`: what comes when the page opens, in place of a whole screen: a small alert beside the menu (on a phone over the line to write in). It leads to Friends,
   or to the tour for somebody new. It goes by itself after 12 seconds, except for an invited friend without a profile; its cross keeps it away for good (`helloOff` in this browser).
 - `ui/maker.js`, `maker.css`: "Photo to avatar", always on the stage while no panel, world or home screen is open: one press opens the Photo panel. On the first visits it is a small
@@ -40,8 +42,8 @@ deeper. A new heading (`h3` in Dress up, `titles` in `specEditor.js`) gets its b
 **On phones and tablets** (`ui/choices.css`): in Character, Dress up, Moves, Pet and Photo everything to press is at least 44 px. On a small screen lists of pictures and colours run
 sideways, and Style shows **Suggest an outfit** only under Looks, so the choices get the height.
 
-**A new panel**: a button with the class `nav-btn` in `#rail` (or a tab in `#avatar-tabs` or `#talk-tabs`) and the panel in `#drawer` (index.html), and a line
-in the list in `ui/shell.js`.
+**A new panel**: a button with the class `nav-btn` in `#rail` (or a tab in `#avatar-tabs` or `#talk-tabs`) and the panel in `#drawer` (index.html), a line
+in the list in `ui/shell.js`, and its name and what comes after it in `ui/more.js`.
 
 The four pictures of the home screen come from `tools/make-home-pictures.mjs`.
 
