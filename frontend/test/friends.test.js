@@ -14,7 +14,7 @@ test('friends agree to where it is really stored; the ordinary page says what it
 
 test('what the friends\' page leaves out is still called that in the page', () => {
   const css = fs.readFileSync(new URL('../src/friends.css', import.meta.url), 'utf8'), html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  const made = ['src/chat/panel.js', 'src/dating/photos.js', 'src/dating/panel.js', 'src/dating/video.js'].map((f) => fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8')).join('');
+  const made = ['src/chat/panel.js', 'src/dating/photos.js', 'src/dating/panel.js', 'src/dating/video.js', 'src/dating/revealView.js'].map((f) => fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8')).join('');
   for (const [, kind, name] of css.match(/:is\((.*?)\)/)[1].matchAll(/([#.])([\w-]+)/g)) assert.ok(html.includes(`id="${name}"`) || made.includes(`'${name}'`), kind + name);
 });
 
