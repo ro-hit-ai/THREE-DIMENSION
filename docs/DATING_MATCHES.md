@@ -1,13 +1,13 @@
 # Connecting (step 2 of making friends as avatars)
 
-Once there is a profile (docs/DATING_PROFILES.md), the **Friends** panel has three parts: **People**, **Connected** and **My profile**. Everything stays on
+Once there is a profile (docs/DATING_PROFILES.md), the **Friends** panel has three parts: **People**, **My friends** and **My profile**. Everything stays on
 this computer, for the friends test.
 
 ## Using it
 
 - **People** shows five people a day, one at a time, the best fit first and a wildcard last; **Show more** goes on with the others: name, age, city, the fit, what you both like, and what they are looking for. **Connect** or
   **Pass**; a pass can be undone, and everyone you passed can be shown again. They are not told that you want to connect unless they do too, and never about a pass.
-- **Connected** lists everyone who wanted to connect too. Open one to write to each other. Until the first message there are a few ideas for one, made from
+- **My friends** lists everyone who wanted to connect too. Open one to write to each other. Until the first message there are a few ideas for one, made from
   the interests you share. A number on **Friends** in the menu tells of new connections and messages (looked up every 20 seconds, every 4 in an open chat).
 - **Invite to hang out** sends an invitation; the other person gets a **Go to the hangout** button. See docs/DATING_DATE.md.
 - **End this connection** deletes the messages between you. **Block** does too, and neither sees the other any more; the other person is not told. You can

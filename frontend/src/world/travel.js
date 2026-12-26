@@ -26,15 +26,16 @@ export function askedFor(text, people = []) {
 
 function el(tag, props = {}, ...kids) { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(Boolean)); return e; }
 const button = (text, act, className = '') => { const b = iconWords(el('button', { type: 'button', className }), text); b.addEventListener('click', act); return b; };
+const closeBtn = (act) => { const b = button('✕', act, 'world-x'); b.setAttribute('aria-label', 'Close'); return b; };
 
 /** ideas () -> what ABIA suggests now, see noted.js; onIdea (idea, taken): it was pressed, or put away.
  * sit () -> whether there is a free seat to walk to; groups (place | null) opens the hangouts; onOpen () folds the rest away. */
 export function createTravel({ lobby, sit, groups, onOpen = () => {}, ideas = () => [], onIdea = () => {} }) {
   let picked = null, drawn = ''; // picked: null | { who } | { place }
-  const line = el('input', { type: 'text', maxLength: 120, placeholder: 'The beach, a ride with a friend, sit down…', autocomplete: 'off' }); line.setAttribute('aria-label', 'Where do you want to go?');
+  const line = el('input', { type: 'text', maxLength: 120, placeholder: 'Type a place or a name', autocomplete: 'off' }); line.setAttribute('aria-label', 'Where do you want to go?');
   const form = el('form', { className: 'world-row' }, line, el('button', { type: 'submit', className: 'primary', textContent: 'Go' })), said = el('p', { className: 'world-trouble' }), body = el('div', { className: 'travel-body' }), title = el('h3', { tabIndex: -1 });
   said.setAttribute('role', 'status');
-  const box = el('div', { className: 'world-report world-travel', role: 'dialog', hidden: true }, el('div', { className: 'world-head' }, title, button('Close', () => close())), form, said, body); box.setAttribute('aria-label', 'Where to?');
+  const box = el('div', { className: 'world-report world-travel', role: 'dialog', hidden: true }, el('div', { className: 'world-head' }, title, closeBtn(() => close())), form, said, body); box.setAttribute('aria-label', 'Where to?');
   const opener = label(button('', () => (box.hidden ? open() : close()), 'world-travel-open primary'), 'compass', 'Where to?');
   function open(what = null) { onOpen(); picked = what; said.textContent = ''; line.value = ''; box.hidden = false; drawn = ''; draw(); (matchMedia('(pointer: coarse)').matches ? title : line).focus({ preventScroll: true }); } // on a phone the keyboard would cover the choices
   function close() { box.hidden = true; picked = null; }

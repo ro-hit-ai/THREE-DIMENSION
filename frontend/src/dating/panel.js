@@ -84,7 +84,7 @@ export function initDating({ currentAvatarId = () => null, rooms = null, pets = 
   const peopleBox = el('div', { id: 'dating-people', hidden: true });
   const dateBox = el('div', { id: 'dating-date', hidden: true });
   // what somebody new reads first: what this is and what one gets, before anything is asked
-  const begin = el('button', { type: 'button', className: 'primary', textContent: 'Create my profile' }), around = el('button', { type: 'button', textContent: 'Look around the square first' });
+  const begin = el('button', { type: 'button', className: 'primary', textContent: 'Create my profile' }), around = el('button', { type: 'button', textContent: 'Look around the World first' });
   const point = (sign, title, words) => el('li', {}, icon(sign), el('div', {}, el('strong', { textContent: title }), el('p', { textContent: words })));
   const greet = el('div', { id: 'dating-greet', hidden: true },
     el('h3', { textContent: 'Make friends as your avatar' }),
@@ -93,7 +93,7 @@ export function initDating({ currentAvatarId = () => null, rooms = null, pets = 
       point('message', 'Say hello your way', 'Your avatar speaks for you. No photo is needed.'),
       point('beach', 'Hang out together', 'Connect, write, then meet as avatars at the beach, in the mountains or by candlelight.')),
     begin, around,
-    el('p', { className: 'hint', textContent: 'One question at a time, mostly one tap each; close it when you like and go on later. In the square you can walk about without a profile.' }));
+    el('p', { className: 'hint', textContent: 'One question at a time, mostly one tap each; close it when you like and go on later. You can walk about in the World without a profile.' }));
   const form = el('div', { id: 'dating-form', hidden: true });
   const panel = el('aside', { id: 'dating-panel', hidden: true },
     el('h2', { textContent: 'Friends' }),
@@ -115,7 +115,7 @@ export function initDating({ currentAvatarId = () => null, rooms = null, pets = 
   view?.stage.drawing.onChange(() => { if (panel.hidden) return; if (tab === 'profile') draw(); if (me) people.refresh(); }); // realistic or stylized: the cards as the stage
 
   // ---- people, matches, my profile: once there is a profile ----
-  const TABS = [['people', 'People'], ['matches', 'Connected'], ['profile', 'My profile']];
+  const TABS = [['people', 'People'], ['matches', 'My friends'], ['profile', 'My profile']];
   let square = null, onNews = () => {}; // the World: { on, here (id), go (id), blocked (id), leave () }
   const offSquare = () => { if (square?.on) square.leave(); }; // a hangout and the profile's screens need the stage
   const dates = rooms && stage && createDateView({
@@ -130,7 +130,7 @@ export function initDating({ currentAvatarId = () => null, rooms = null, pets = 
     photo: (id) => people.photoStep(id) >= 3 && !!draft.avatar_id && currentAvatarId() === draft.avatar_id, // the photo they said yes for, not another on the stage
     async video(id, word) { const r = await askVideo(me, id, word); return r.ok ? r.body : r.status ? { ready: false, mine: false, both: false } : null; }, // refused: no match any more, or the photos are hidden
     async block(id) { const r = await blockPerson(me, id); return r.ok || r.status === 404; }, // 404: they blocked first, or are gone
-    async report(id, report) { const r = await reportPerson(me, id, report); return r.ok ? null : r.body?.error?.message ?? 'The report could not be saved. Is the backend running?'; },
+    async report(id, report) { const r = await reportPerson(me, id, report); return r.ok ? null : r.body?.error?.message ?? 'The report could not be saved. Please try again in a moment.'; },
     reasons: () => options?.report_reasons ?? [],
     onEnd: (id) => { people.gone(); if (id) people.open(id); else people.show(); panel.scrollTop = 0; },
   });
@@ -140,10 +140,10 @@ export function initDating({ currentAvatarId = () => null, rooms = null, pets = 
     const news = people.news;
     for (const b of tabs.children) {
       b.setAttribute('aria-pressed', String(b.dataset.tab === tab));
-      if (b.dataset.tab === 'matches') { b.dataset.news = news || ''; b.setAttribute('aria-label', news ? `Connected, ${news} new` : 'Connected'); }
+      if (b.dataset.tab === 'matches') { b.dataset.news = news || ''; b.setAttribute('aria-label', news ? `My friends, ${news} new` : 'My friends'); }
     }
     const nav = document.getElementById('nav-dating');
-    if (nav) { nav.dataset.news = me && news ? String(news) : ''; nav.title = me && news ? `${news} new in Connected` : ''; }
+    if (nav) { nav.dataset.news = me && news ? String(news) : ''; nav.title = me && news ? `${news} new in My friends` : ''; }
     greet.hidden = !!me || !options; begin.textContent = begun ? 'Go on with my profile' : 'Create my profile'; form.hidden = !!options && (!me || tab !== 'profile'); peopleBox.hidden = !me || !form.hidden;
   }
   function showTab(t) { tab = t; say(''); confirmDelete = false; draw(); people.show(); panel.scrollTop = 0; }
@@ -157,7 +157,7 @@ export function initDating({ currentAvatarId = () => null, rooms = null, pets = 
   async function start() {
     say('Loading…'); form.replaceChildren();
     const o = await getDatingOptions();
-    if (!o.ok) { away(o.body?.error?.message ?? 'The backend did not give the profile questions. Start it again (it has them since this version).'); return; }
+    if (!o.ok) { away(o.body?.error?.message ?? 'The questions could not be loaded. Please try again in a moment.'); return; }
     options = o.body;
     if (me) {
       const r = await getProfile(me.id, me.key);
@@ -223,7 +223,7 @@ export function initDating({ currentAvatarId = () => null, rooms = null, pets = 
     const holds = [see.city, options.intents.find((i) => i.id === draft.intent)?.label, `${countAnswered(draft)} of ${options.questions.length} questions answered`, `${draft.interests.length} picked`, draft.intro ? 'Your avatar, and a hello' : 'Your avatar; no hello yet'];
     const out = [];
     mine = null;
-    if (portraits && draft.show_look && draft.look) { mine = createFigure({ portraits, look: draft.look, hue: parseInt(me.id.slice(0, 4), 16) % 360, name: draft.display_name }); out.push(mine.box); }
+    if (portraits && draft.show_look && draft.look) { mine = createFigure({ portraits, look: draft.look, hue: parseInt(me.id.slice(0, 4), 16) % 360, name: draft.display_name, letter: [...draft.display_name][0]?.toUpperCase() ?? '' }); out.push(mine.box); }
     out.push(el('h3', { className: 'dating-mine', textContent: see.age ? `${see.name}, ${see.age}` : see.name }));
     out.push(el('div', { className: 'dating-parts' }, ...PARTS.map((name, i) => {
       const b = el('button', { type: 'button' }, el('strong', { textContent: i === 4 ? 'Card' : name }), el('span', { textContent: holds[i] ?? '' }), el('i', { textContent: far[i] < 1 && i < 2 ? 'To do' : 'Change' }));
@@ -266,7 +266,7 @@ export function initDating({ currentAvatarId = () => null, rooms = null, pets = 
       const which = current && draft.avatar_id && current !== draft.avatar_id ? 'Link the avatar on the stage now (in place of the one linked before)'
         : current ? 'Link the avatar on the stage now' : 'Keep my linked avatar';
       box.append(el('label', { className: 'consent' }, link, el('span', { textContent: `${which}. Others see the avatar first; your photo stays on this computer.` })));
-    } else box.append(el('p', { className: 'hint', textContent: 'You can join, connect and hang out without a photo. With one you can later show someone you are connected with your photo step by step, only when you both say yes. To add it now or any time later: build an avatar in the Photo panel, then come back here to link it.' }));
+    } else box.append(el('p', { className: 'hint', textContent: 'You can join, connect and hang out without a photo. With one you can later show a friend your photo step by step, only when you both say yes. To add it now or any time later: build an avatar in the Photo panel, then come back here to link it.' }));
     return box;
   }
 

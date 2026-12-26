@@ -32,7 +32,7 @@ export function createDuo({ stage, rooms, remote, getAvatar, theirs, them, send,
   const fields = Array.from({ length: 9 }, (_, i) => button('', () => ttt.put(i))), grid = el('div', { className: 'game-grid', role: 'group' }, ...fields); grid.setAttribute('aria-label', 'Tic-tac-toe');
   const own = el('div', { className: 'game-box', hidden: true }, says, grid, score, ask, acts), more = { stage, rooms, getAvatar, name: () => them(), cover, calm, tell, onChange: () => { draw(); onChange(); } }, truth = createTruthView(more), ball = createBallView(more), quiz = createQuizView(more), games = [quiz, truth, ball];
   const box = el('div', { className: 'game-boxes' }, own, ...games.map((g) => g.box)), menu = el('div', { className: 'game-menu', hidden: true }, button('Tic-tac-toe', () => ttt.ask()), ...games.map((g) => button(g.label, () => g.start())));
-  const opener = button('[games] Play', () => { menu.hidden = !menu.hidden; opener.setAttribute('aria-expanded', String(!menu.hidden)); }); opener.setAttribute('aria-expanded', 'false');
+  const opener = button('[games] Games', () => { menu.hidden = !menu.hidden; opener.setAttribute('aria-expanded', String(!menu.hidden)); }); opener.setAttribute('aria-expanded', 'false');
   let round = -1, drawn = '';
   /** Only before the first round is over: after that it was played to its end. */
   const quit = () => { if (ttt.stage === 'on' && !ttt.result && ttt.round === 0) tell('tictactoe', 'stopped', {}); };
@@ -51,7 +51,7 @@ export function createDuo({ stage, rooms, remote, getAvatar, theirs, them, send,
     score.textContent = `You ${s.me} · ${name} ${s.them}${s.draw ? ` · draws ${s.draw}` : ''}`;
     fields.forEach((f, i) => { const v = b[i], sign = v ? (ttt.cross === (v === 'me') ? '✕' : '◯') : ''; f.textContent = sign; f.className = `${sign === '✕' ? 'cross' : sign ? 'ring' : ''}${r?.line?.includes(i) ? ' won' : ''}`; f.disabled = ttt.turn !== 'me' || !!v; f.setAttribute('aria-label', `Row ${Math.floor(i / 3) + 1}, column ${(i % 3) + 1}: ${v === 'me' ? 'yours' : v ? `${name}’s` : 'free'}`); });
     ask.hidden = ttt.stage !== 'asks'; if (!ask.childElementCount) ask.append(button('Not now', () => ttt.answer(false)), button('Yes, play', () => ttt.answer(true), 'primary'));
-    acts.replaceChildren(...(ttt.stage === 'asked' ? [button('Never mind', () => ttt.stop())] : on ? [button('Stop playing', () => { quit(); ttt.stop(); }), r && button('Play again', () => ttt.again(), 'primary')].filter(Boolean) : [])); acts.hidden = !acts.childElementCount;
+    acts.replaceChildren(...(ttt.stage === 'asked' ? [button('Never mind', () => ttt.stop())] : on ? [button('Stop the game', () => { quit(); ttt.stop(); }), r && button('Play again', () => ttt.again(), 'primary')].filter(Boolean) : [])); acts.hidden = !acts.childElementCount;
   }
   return {
     box, menu, opener, ttt, truth, ball, quiz,

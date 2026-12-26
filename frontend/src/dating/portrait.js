@@ -9,7 +9,7 @@ import { addStudioLights } from '../studio.js';
 import { lookToAvatar } from './look.js';
 
 const VIEWS = { // y: what is in the middle, at standard height; tall: how much shows (metres); wide: width / height
-  card: { y: 1.43, tall: 0.98, wide: 1.6, w: 640, h: 400 },
+  card: { y: 1.43, tall: 0.98, wide: 1.6, w: 960, h: 600 },
   face: { y: 1.64, tall: 0.46, wide: 1, w: 144, h: 144 },
 };
 const FOV = 24, KEPT = 80; // degrees; pictures kept
