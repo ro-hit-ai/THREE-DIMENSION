@@ -408,7 +408,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
   function drawStop(dt) {
     const r = drive.ride; if (!r) return; if (r.driving && drove < 15) { drove += Math.abs(r.car.rolled); if (drove >= 15) drawTrip(); }
     if ((stopIn -= dt) > 0) return; stopIn = 0.25;
-    const { far, way } = r.way(), text = r.near ? `${upper(r.target.name)}: here we are` : way === '↓' ? `↓ Turn round: ${r.target.name}, ${metres(far)}` : `${way} ${upper(r.target.name)}, ${metres(far)}`; if (stopWay.textContent !== text) stopWay.textContent = text;
+    const { far, way } = r.way(), text = r.near ? `${upper(r.target.name)}: here we are` : way === '↓' ? `↓ Turn round, ${metres(far)}` : `${way} ${upper(r.target.name)}, ${metres(far)}`; if (stopWay.textContent !== text) stopWay.textContent = text;
   }
   // what each of the two typed, beside their heads
   let heardAt = 0;
