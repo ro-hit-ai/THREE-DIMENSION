@@ -69,7 +69,7 @@
         try {
           const s = localStorage, body = JSON.parse(s.getItem('avatar-studio-body')), own = ['avatar-studio-look', 'avatar-studio-hair', 'avatar-studio-figure'].some((k) => s.getItem(k)) || (body && !body.first) || s.getItem('avatarDrawing') === 'stylized';
           document.getElementById('still').classList.toggle('shade', !!own);
-          if (body?.kind === 'female') document.querySelector('#still img').src = '/ui/first-avatar-woman.webp?v=5';
+          if (body?.kind === 'female') document.querySelector('#still img').src = '/ui/first-avatar-woman.webp?v=6';
         } catch { /* nothing is kept */ }
       </script>
     </div>
@@ -113,8 +113,8 @@
     <aside id="spec-panel" aria-label="Character" hidden>
       <section id="my-avatars" aria-label="My avatars"></section>
       <div class="row" role="group" aria-label="Character type">
-        <button id="kind-male" type="button" aria-pressed="true"><img src="/ui/kind-male.webp?v=5" alt="" />Male</button>
-        <button id="kind-female" type="button" aria-pressed="false"><img src="/ui/kind-female.webp?v=5" alt="" />Female</button>
+        <button id="kind-male" type="button" aria-pressed="true"><img src="/ui/kind-male.webp?v=6" alt="" />Male</button>
+        <button id="kind-female" type="button" aria-pressed="false"><img src="/ui/kind-female.webp?v=6" alt="" />Female</button>
       </div>
       <p class="look-title">Look</p>
       <div id="drawing" role="group" aria-label="How the avatar is drawn">

@@ -3,17 +3,17 @@
 
 /** The body shown now, from the Character buttons. */
 export const kindNow = () => document.querySelector('#spec-panel [id^="kind-"][aria-pressed="true"]')?.id.slice(5) ?? 'male';
-export const hairPicture = (style, kind = kindNow()) => (style === 'photo' ? null : `/ui/hair-${kind === 'female' ? 'female' : 'male'}-${style}.webp?v=5`); // v: raise it when the pictures are made again, browsers keep them for a week
+export const hairPicture = (style, kind = kindNow()) => (style === 'photo' ? null : `/ui/hair-${kind === 'female' ? 'female' : 'male'}-${style}.webp?v=6`); // v: raise it when the pictures are made again, browsers keep them for a week
 /** A ready face (avatar/faces.js); '' is the classic one. */
-export const facePicture = (id, kind = kindNow()) => `/ui/face-${id || `classic-${kind === 'female' ? 'female' : 'male'}`}.webp?v=1`;
+export const facePicture = (id, kind = kindNow()) => `/ui/face-${id || `classic-${kind === 'female' ? 'female' : 'male'}`}.webp?v=2`;
 /** A body shape (avatar/build.js). */
-export const shapePicture = (shape, kind = kindNow()) => `/ui/shape-${kind === 'female' ? 'female' : 'male'}-${shape}.webp?v=1`;
+export const shapePicture = (shape, kind = kindNow()) => `/ui/shape-${kind === 'female' ? 'female' : 'male'}-${shape}.webp?v=2`;
 /** A ready-made look, worn by the body shown now. */
-export const outfitPicture = (name, kind = kindNow()) => `/ui/outfit-${kind === 'female' ? 'female' : 'male'}-${name.toLowerCase().replace(/[^a-z]+/g, '')}.webp?v=5`;
+export const outfitPicture = (name, kind = kindNow()) => `/ui/outfit-${kind === 'female' ? 'female' : 'male'}-${name.toLowerCase().replace(/[^a-z]+/g, '')}.webp?v=6`;
 /** The same face in one of the two looks (avatar/drawing.js). */
-export const lookPicture = (look, kind = kindNow()) => `/ui/look-${kind === 'female' ? 'female' : 'male'}-${look}.webp?v=5`;
+export const lookPicture = (look, kind = kindNow()) => `/ui/look-${kind === 'female' ? 'female' : 'male'}-${look}.webp?v=6`;
 /** A garment on the body shown now. what: 'layer' (over the shirt) | 'bottom' */
-export const wearPicture = (what, value, kind = kindNow()) => `/ui/wear-${kind === 'female' ? 'female' : 'male'}-${what}-${value}.webp?v=5`;
+export const wearPicture = (what, value, kind = kindNow()) => `/ui/wear-${kind === 'female' ? 'female' : 'male'}-${what}-${value}.webp?v=6`;
 
 /** An image that takes itself away when there is no such file. */
 export function picture(src) {
