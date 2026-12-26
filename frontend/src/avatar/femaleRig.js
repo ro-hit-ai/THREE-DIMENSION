@@ -28,6 +28,7 @@ import { CURLS, HER_CURLS, buildCurls } from './curls.js';
 import { HER_HAIR, buildHerHair } from './herHair.js';
 import { hairOver } from './hairOver.js';
 import { createWomanFit, manBone } from './womanFit.js';
+import { roundBody } from './refine.js';
 import { RELIEF_GLSL, darkHairShine, reliefFragment, skinScatter } from './surface.js';
 
 export const MODEL_URL = '/models/female01/';
@@ -59,7 +60,8 @@ export async function loadFemaleBody(url = MODEL_URL, faceUrl = FACE_MODEL_URL) 
     new GLTFLoader().loadAsync(`${url}female01.glb`), texture('head.jpg'), texture('body.jpg'), texture('hair.webp'), texture('skin-mask.png', false),
     loadFaceModel(faceUrl), loadFaceMap(`${url}face-map.bin`), // null when they cannot be had: the head keeps the outline fit
   ]);
-  return { model: gltf.scene, textures: { head, body, hair, mask }, faceModel, faceMap };
+  const plan = roundBody(gltf.scene);
+  return { model: gltf.scene, textures: { head, body, hair, mask }, faceModel, faceMap: faceMap && { ...faceMap, plan } };
 }
 
 /** The body: skin moves to the wanted tone; her shirt, jeans and shoes take the colours of Dress up (cloth.js, bodyDress). The head is painted by femaleFace.js. */

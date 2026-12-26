@@ -45,6 +45,7 @@ import { LOCKS } from './curls.js';
 import { HIS_HAIR } from './herHair.js';
 import { BEARD_GLSL, HAIR_BLEND, buildFuzz } from './hairFuzz.js';
 import { HAIR_LIGHT, SILK_LIGHT, darkHairShine, RELIEF_GLSL, SKIN_DETAIL_GLSL, SKIN_LIGHT_GLSL, SKIN_OIL_GLSL, reliefFragment, skinScatter } from './surface.js';
+import { refineFaceModel, roundBody } from './refine.js';
 import { LANDMARK_NAMES, thinPlateWarp } from './warp.js';
 
 export const MODEL_URL = '/models/male08/';
@@ -65,6 +66,7 @@ const STUBBLE_STRENGTH = 0.75; // share of the facial hair strokes that stubble 
 const EYE_LIGHT = 0.04, EYE_CONTRAST = 1.0; // the eyeball is the one place where the photo's own brightness must show: whites that read grey make the eyes look dead
 /** The shipped head has the edge of its painted hair modelled as a step across the forehead, 3 to 6 mm deep. Its lower row of points comes forward, so a high hairline or a bald head shows a round forehead. */
 export function smoothForehead(geometry) {
+  if (geometry.userData.forehead) return; geometry.userData.forehead = true; // once: it is done before the edges are split (loadMaleBody) and asked for again when the body is built
   const { position, normal } = geometry.attributes, moved = [];
   for (let i = 0; i < position.count; i++) {
     const x = Math.abs(position.getX(i)), y = position.getY(i), z = position.getZ(i);
@@ -122,7 +124,8 @@ export async function loadMaleBody(url = MODEL_URL, faceUrl = FACE_MODEL_URL) {
     new GLTFLoader().loadAsync(`${url}male08.glb`), texture('head.jpg'), texture('body.jpg'), texture('hair.webp'), texture('skin-mask.png', false),
     loadFaceModel(faceUrl), // null when it cannot be had: the head keeps the outline fit
   ]);
-  return { model: gltf.scene, textures: { head, body, hair, mask }, faceModel };
+  const plan = roundBody(gltf.scene, smoothForehead);
+  return { model: gltf.scene, textures: { head, body, hair, mask }, faceModel: refineFaceModel(faceModel, plan, gltf.scene.getObjectByName('head').geometry.attributes.position.array) };
 }
 
 /**

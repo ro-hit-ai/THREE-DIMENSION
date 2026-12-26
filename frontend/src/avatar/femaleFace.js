@@ -3,6 +3,7 @@
 // eyes and mouth in mesh and picture), so instead of a second copy of all that, her head is brought into his measures (toMale), the same code runs there,
 // and what it moves is brought back. What is really different about her is here: her outline, nose and mouth, her reading by the face model, and that
 // her hair is painted on her head. How the numbers were measured: docs/FEMALE_BODY.md.
+import { refineFaceModel } from './refine.js';
 import * as THREE from 'three';
 import { refineEyesIn } from './findEyes.js';
 import { IRIS_RADIUS, eyeballRadius, irisLift } from './eyes.js';
@@ -80,7 +81,7 @@ export function createFemaleFace({ head, hair, model, textures, renderer, faceMo
   const geometry = head.geometry, own = geometry.attributes.position.array.slice(), male = allToMale(own);
   const hairOwn = hair.geometry.attributes.position.array.slice(), hairMale = allToMale(hairOwn), hairUv = hair.geometry.attributes.uv;
   const at = new THREE.BufferAttribute(male.slice(), 3); // her head with the photo's proportions, in the man's measures
-  const shapes = faceModelForHer(faceModel, faceMap);
+  const shapes = refineFaceModel(faceModelForHer(faceModel, faceMap), faceMap?.plan, head.geometry.attributes.position.array);
   addFitMorph(head, THREE); addFitMorph(hair, THREE);
 
   const eyes = eyeUniforms(FRAME.y - (0.8 * EYES_BETWEEN) / K);
