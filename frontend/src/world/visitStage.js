@@ -11,7 +11,7 @@ const TAP = 450, STILL = 7, ROUND = 0.75, MOST = 2; // ms and px: longer or furt
 /** @param visit visit.js; remote rooms/remote.js; avatars () -> { me, them }; ids () -> the other one's id in the room; send (data) to the other page */
 export function createVisitStage({ stage, visit, remote, avatars, them, send, calm = () => false }) {
   const { controls, camera } = stage, canvas = stage.renderer.domElement, ray = new THREE.Raycaster(), floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3(), aside = new THREE.Vector3(), over = { right: 0, bottom: 0 };
-  let kit = null, on = false, plan = null, flat = null, company = null, places = [], down = null, looked = '', wide = 1, hello = 0, round = null, sat = null, look = 0;
+  let kit = null, on = false, plan = null, flat = null, company = null, places = [], down = null, looked = '', wide = 1, hello = 0, round = null, sat = null, look = 0, still = 0;
   /** What stands before one of the two is left out for as long as it does. */
   function clear() {
     const g = flat.group.position, eye = [camera.position.x - g.x, camera.position.y, camera.position.z - g.z], two = them() ? [company.me, company.them] : [company.me], seats = [company.me, company.them].map((w) => w.seat?.piece);
@@ -46,7 +46,7 @@ export function createVisitStage({ stage, visit, remote, avatars, them, send, ca
     /** The flat is on the stage: both come in. */
     begin() {
       on = true; looked = ''; company = kit.createCompany({ plan, first: visit.state.host === 'me', send, calm }); places = [];
-      remote.ride((id) => places[id === 'me' ? 0 : 1] ?? { x: 0, z: 0, yaw: 0 }); view(); hello = 1.2; round = sat = null; api.tick(0);
+      remote.ride((id) => places[id === 'me' ? 0 : 1] ?? { x: 0, z: 0, yaw: 0 }); view(); hello = 1.2; round = sat = null; still = 0; api.tick(0);
     },
     end() {
       if (!on) return; on = false; company = null; flat = null; down = null; controls.maxDistance = 7; if (camera.view?.enabled) camera.clearViewOffset(); remote.ride(null); const a = avatars(); for (const who of [a.me, a.them]) { who?.setSit?.(null); who?.setWalk?.(0); }
@@ -69,6 +69,7 @@ export function createVisitStage({ stage, visit, remote, avatars, them, send, ca
       const o = them() ? places[1] : null, e = 1 - Math.exp(-2.5 * dt), x = (o ? o.x / 2 : 0) - aside.x, z = (o ? o.z / 2 : 0) - aside.z; // the picture goes along between the two, however one has turned it
       aside.x += x * e; aside.z += z * e; controls.target.x += x * e; controls.target.z += z * e; camera.position.x += x * e; camera.position.z += z * e;
       const dx = camera.position.x - controls.target.x, dy = camera.position.y - controls.target.y, dz = camera.position.z - controls.target.z, flatly = Math.hypot(dx, dz) || 1, apart = o ? Math.abs(o.x * dz - o.z * dx) / flatly : 0; // as seen from here
+      const was = still; still = o && !me.speed && !company.them.speed ? still + dt : 0; if (still >= 0.5 && was < 0.5 && !me.seat && round === null && Math.hypot(o.x, o.z) < 2.2 && apart < 0.5) round = side(); // they stopped to talk and one hides the other: once, from the side
       const free = camera.aspect * (1 - over.right / (canvas.clientWidth || 1)), need = (apart / 2 + ROUND) / (Math.tan((camera.fov * Math.PI) / 360) * free), own = Math.hypot(dx, dy, dz) / wide, to = Math.max(1, Math.min(MOST, need / own)), now = wide + (to - wide) * e, grow = now / wide; wide = now;
       camera.position.set(controls.target.x + dx * grow, controls.target.y + dy * grow, controls.target.z + dz * grow); cover(); if ((look -= dt) <= 0) { look = 0.15; clear(); }
     },
