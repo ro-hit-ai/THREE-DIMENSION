@@ -58,6 +58,16 @@ test('no thread, a broken one or a silent one: the avatar does not wait for ever
   assert.ok(hairFor('cropped', 'male').positions.length > 0);
 });
 
+test('her hair is built in a thread before she comes: the same arrays, for every use; without a thread nothing is lost', async () => {
+  const { herOwn, startHerHair } = await import('../src/avatar/hairAhead.js'), { buildHerHair } = await import('../src/avatar/herHair.js'), sent = [];
+  await startHerHair('bob', () => { throw new Error('no threads here'); }); await startHerHair('ponytail', () => assert.fail('nothing to build')); await startHerHair('short', () => assert.fail('not hers'));
+  const hair = { ...buildHerHair('bob'), mark: 1 };
+  const thread = () => ({ postMessage(job) { sent.push(job); queueMicrotask(() => this.onmessage({ data: hair })); }, terminate() {} });
+  await startHerHair('bob', thread); assert.deepEqual(sent, [{ style: 'bob', own: true }]);
+  const one = herOwn('bob'), two = herOwn('bob'); assert.equal(one.mark, 1, 'the one from the thread'); assert.ok(one.positions !== two.positions && one.positions.every((v, i) => v === two.positions[i]), 'points of its own');
+  await startHerHair('bob', () => assert.fail('there already'));
+});
+
 test('the first picture: there from the start, a shade for whoever chose their own look, gone once', async () => {
   const html = read('../index.html'), { dropStill } = await import('../src/early.js');
   assert.match(html, /id="still"><img src="\/ui\/first-avatar\.webp(\?v=\d+)?"/); assert.ok(fs.statSync(new URL('../public/ui/first-avatar.webp', import.meta.url)).size < 40000);

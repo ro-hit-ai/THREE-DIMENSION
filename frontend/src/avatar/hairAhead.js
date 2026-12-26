@@ -1,8 +1,9 @@
 // Hair takes a second to build, three on a phone, and the page stood still meanwhile. The hair the page starts with is built in a thread of its own (hair.worker.js)
 // while the body's files are still coming. The numbers are the same either way: whatever is not ready is built here and now.
 import { PROCEDURAL_STYLES, buildHair } from './hairStyles.js';
-import { CURLS, LOCKS, buildCurls } from './curls.js';
+import { CURLS, HER_CURLS, LOCKS, buildCurls } from './curls.js';
 import { HER_HAIR, HIS_HAIR, buildHerHair } from './herHair.js';
+import { FEMALE_HAIR_STYLES } from './spec.js';
 
 /** Which builder makes a style on the man's body (maleRig.js), for a man or a woman. */
 export function kindOf(style, figure = 'male') {
@@ -21,20 +22,33 @@ function buildNow(style, figure) {
   return combed ? buildHerHair(style, { figure }) : coiled ? buildCurls(style) : buildHair(style, { figure });
 }
 
+/** Hair as it is built for the woman's body (femaleRig.js). */
+export const herOwn = (name) => sharedHair(`her own ${name}`, () => { const cut = HER_CURLS[name] ?? name; return name in HER_HAIR ? buildHerHair(name) : cut in CURLS ? buildCurls(cut) : buildHair(name, { figure: 'her' }); });
+
+/** One thread, one head of hair: what it built, or null when it could not. */
+function inThread(start, job, most) {
+  return new Promise((done) => {
+    let worker = null, late = null;
+    const end = (hair = null) => { clearTimeout(late); worker?.terminate(); done(hair); };
+    try {
+      worker = start(); late = setTimeout(end, most);
+      worker.onmessage = ({ data }) => end(data);
+      worker.onerror = () => end(); // built in the page instead
+      worker.postMessage(job);
+    } catch { end(); }
+  });
+}
+/** Her hair, before she is asked for: then the page does not stand still for it. Resolves when it is there or will not come. */
+export function startHerHair(name, start, most = 10000) {
+  if (!FEMALE_HAIR_STYLES.includes(name) || name === 'ponytail' || before.has(`her own ${name}`)) return Promise.resolve();
+  return inThread(start, { style: name, own: true }, most).then((hair) => { if (hair && !before.has(`her own ${name}`)) before.set(`her own ${name}`, hair); });
+}
+
 let made = null, coming = Promise.resolve(); // made: { style, figure, hair }, one at most
 /** Starts building. A photo's hair is not known here yet. @param start () -> Worker @param most milliseconds: a thread that never answers must not keep the avatar away */
 export function startHair(style, figure, start, most = 10000) {
   if (!PROCEDURAL_STYLES.includes(style) || style === 'photo') return coming;
-  coming = new Promise((done) => {
-    let worker = null, late = null;
-    const end = () => { clearTimeout(late); worker?.terminate(); done(); };
-    try {
-      worker = start(); late = setTimeout(end, most);
-      worker.onmessage = ({ data }) => { made = { style, figure, hair: data }; end(); };
-      worker.onerror = end; // built in the page instead
-      worker.postMessage({ style, figure });
-    } catch { end(); }
-  });
+  coming = inThread(start, { style, figure }, most).then((hair) => { if (hair) made = { style, figure, hair }; });
   return coming;
 }
 /** When the hair that was started is there, or will not come. */

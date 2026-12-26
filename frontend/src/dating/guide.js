@@ -13,6 +13,7 @@ function el(tag, props = {}, ...kids) {
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const KM = [5, 10, 25, 50, 100, 250, 500, 1000];
 const ALL = 'everyone', MANY = { woman: 'Women', man: 'Men', nonbinary: 'Non-binary people' };
+const BECOME = 1400; // after the next question has come in: another body takes the page a moment
 const TAP = 420, REPLY = 900, PARTY = 1500; // ms before the next screen comes: the choice is seen; the avatar's answer is read; the small party
 const ACTS = { name: 'wave', gender: 'nod', intent: 'nod', interests: 'dance', done: 'success' };
 
@@ -28,13 +29,13 @@ export function createGuide({ options, draft, isNew, problems, extra, become, sa
   const bubble = el('p', { id: 'guide-say' }), body = el('div', { id: 'guide-body' }), said = el('p', { id: 'guide-status' });
   said.setAttribute('role', 'status');
   const cardName = el('strong'), cardCity = el('span'), cardTags = el('div'), card = el('aside', { id: 'guide-card' }, el('small', { textContent: 'What others will see' }), cardName, cardCity, cardTags);
-  const back = el('button', { type: 'button', textContent: 'Back' }), enough = el('button', { type: 'button', textContent: 'Enough, go on' }), store = el('button', { type: 'button', textContent: 'Save' }), next = el('button', { type: 'button', className: 'primary' });
+  const back = el('button', { type: 'button', textContent: 'Back' }), store = el('button', { type: 'button', textContent: 'Save' }), next = el('button', { type: 'button', className: 'primary' });
   const party = el('div', { id: 'guide-party', hidden: true });
-  const root = el('section', { id: 'dating-guide', hidden: true }, bubble, card, el('main', {}, body), el('footer', {}, said, el('div', {}, back, enough, store, next)), el('header', {}, bar, shut), party);
+  const root = el('section', { id: 'dating-guide', hidden: true }, bubble, card, el('main', {}, body), el('footer', {}, said, el('div', {}, back, store, next)), el('header', {}, bar, shut), party);
   root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-labelledby', 'guide-title');
   document.body.append(root);
 
-  let list = [], at = 0, timer = 0, busy = false, opener = null, turn = 0, back2 = false, ahead = null; // back2: the screen comes from the left; ahead: where a small party leads, when not to the next screen
+  let list = [], at = 0, timer = 0, busy = false, turning = 0, opener = null, turn = 0, back2 = false, ahead = null; // back2: the screen comes from the left; ahead: where a small party leads, when not to the next screen
   const words = (v) => (typeof v === 'function' ? v(draft()) : v);
   const say = (text, bad = false) => { said.textContent = text; said.classList.toggle('bad', bad); };
 
@@ -46,7 +47,6 @@ export function createGuide({ options, draft, isNew, problems, extra, become, sa
     const far = progress(list, d, p, at, o.limits);
     [...bar.children].forEach((b, i) => { b.querySelector('b').style.width = `${far[i] * 100}%`; if (i === s.part) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); });
     back.disabled = at === 0 || busy;
-    enough.hidden = !s.question || countAnswered(d) < o.limits.min_answers;
     store.hidden = isNew() || s.id === 'done' || !changed(); store.disabled = busy;
     next.textContent = s.id === 'done' ? (busy ? 'Saving…' : isNew() ? 'Create my profile' : 'Save changes') : s.question && !d.answers[s.question.id]?.answer ? 'Skip' : 'Next'; next.disabled = busy;
     onKeep(s.id);
@@ -63,8 +63,7 @@ export function createGuide({ options, draft, isNew, problems, extra, become, sa
   const startOf = (part) => { const own = (s) => s.part === part, open = list.findIndex((s) => own(s) && s.question && !draft().answers[s.question.id]?.answer); return open >= 0 ? open : list.findIndex(own); };
   const onward = (ms = TAP) => { clearTimeout(timer); const leave = Math.min(200, ms / 2); timer = setTimeout(() => { body.firstChild?.classList.add('gone'); timer = setTimeout(() => go(at + 1), scene.calm() ? 0 : leave); }, ms - leave); };
   function speak(text) { bubble.textContent = text; bubble.hidden = !text; bubble.style.animation = 'none'; void bubble.offsetWidth; bubble.style.animation = ''; }
-  /** The little picture of the choice flies out of the button. */
-  /** An answer to a question: the avatar replies, and after every fourth new one there is a small party. */
+  /** An answer to a question: the avatar replies, and after the last open one there is a small party. */
   function answered(q, id, first) {
     body.querySelector('.guide-dots i:not(.on)')?.classList.add('on');
     const n = countAnswered(draft()), p = first ? partyAt(n, options().questions.length) : null, r = replyTo(q.id, id, turn++);
@@ -74,7 +73,7 @@ export function createGuide({ options, draft, isNew, problems, extra, become, sa
     clearTimeout(timer); timer = setTimeout(() => { // the new place takes a moment to be drawn: behind the party, not while the next question comes in
       if (list[ahead ?? at + 1]?.question) scene.place(placeAt(ahead ?? at + 1));
       timer = setTimeout(() => go(ahead ?? at + 1), 120);
-    }, p.enough ? PARTY + 700 : PARTY);
+    }, PARTY);
   }
   function forward() {
     const s = list[at], wrong = wrongOn(s, problems());
@@ -130,7 +129,7 @@ export function createGuide({ options, draft, isNew, problems, extra, become, sa
       tell();
       return [el('div', { className: 'guide-birth' }, day, month, year), tells];
     },
-    gender: () => [choices(options().genders, { name: 'You are a', has: (id) => draft().gender === id, pick(id) { draft().gender = id; become(id); } })],
+    gender: () => [choices(options().genders, { name: 'You are a', has: (id) => draft().gender === id, pick(id) { draft().gender = id; clearTimeout(turning); turning = setTimeout(() => become(id), BECOME); } })],
     city() {
       const d = draft(), i = el('input', { type: 'text', className: 'guide-big', maxLength: 60, autocomplete: 'off', value: d.city, placeholder: 'Type to search' }), room = el('div');
       const show = (all) => { const t = i.value.trim().toLowerCase(), hits = options().cities.filter((c) => all || c.toLowerCase().includes(t)); room.replaceChildren(choices(hits.map((c) => ({ id: c, label: c })), { small: true, name: 'Cities', has: (c) => d.city === c, pick(c) { d.city = c; i.value = c; } })); };
@@ -187,7 +186,6 @@ export function createGuide({ options, draft, isNew, problems, extra, become, sa
   }
   PARTS.forEach((name, i) => { const b = el('button', { type: 'button' }, el('i', {}, el('b')), el('span', { textContent: name })); b.addEventListener('click', () => go(startOf(i))); bar.append(b); });
   shut.addEventListener('click', close); back.addEventListener('click', () => go(at - 1, { quiet: true })); next.addEventListener('click', forward); store.addEventListener('click', finish);
-  enough.addEventListener('click', () => go(list.findIndex((s) => s.id === 'interests')));
   root.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
     if (e.key === 'Enter' && !e.isComposing && e.target.classList?.contains('guide-big')) { e.preventDefault(); forward(); }

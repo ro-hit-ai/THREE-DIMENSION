@@ -16,7 +16,7 @@ this computer, for the friends test.
 ## Who is suggested
 
 The two must share a language, and both must be what the other asked for: gender, age, distance (each one's limit; a city that is not in the list leaves nobody out, and neither does distance when one of the two came with an invite: those who live farther than asked for come after the others, the nearest first) and every dealbreaker,
-private fields included. A dealbreaker question the other did not answer leaves nobody out. Someone serious and someone casual still see each other, but last.
+which only the private fields of an older profile can still have. One the other did not answer leaves nobody out. Someone serious and someone casual still see each other, but last.
 
 Each day has five people: the best four and one **wildcard** from further down the list, the same all day. Every like or pass uses up one of the five. `GET
 people` still returns everyone who suits, today's first, with `today` (how many are today's) and `wildcard` (an id or null), since API version 19. From the sixth like someone gets in a day, each further one puts them a little lower in everybody's list
@@ -24,18 +24,18 @@ until midnight; the fit that is shown does not change, or it would tell how many
 
 ## The fit
 
-For every question both answered: how much of what matters to you do their answers meet, and the other way round. A question weighs 0, 1, 10, 50 or 50 points
-(not at all, a little, somewhat, very, dealbreaker). An answer you said you accept meets it, one you did not accept does not. As long as you accept every answer,
-as after a single tap, you said nothing about it: then the same answer as yours counts whole and another one half (not for religion and politics). Q is the geometric mean of the two shares, times n / (n + 5) for n questions in common.
-The three personal questions (children, marriage, where one would live) are not part of n: leaving one out costs nobody any fit. The fit is
+Only the five questions of the sign-up count (`ASKED` in `dating_options.py`), and only the answer itself: the same answer as yours counts whole, another one half. What an older
+profile said it accepts, or how much a question matters, no longer counts, nor do its answers to other questions. Religion and politics count only for those who turned them on before,
+as they were set then: an answer you accept meets what matters to you, another does not, weighed 0, 1, 10, 50 or 50 points (not at all, a little, somewhat, very, dealbreaker).
+Q is the geometric mean of the two shares (how well theirs suits you, and yours them), times n / (n + 1) for n questions in common. The fit is
 
-    0.6 Q + 0.2 interests + 0.1 distance + 0.1 intent
+    0.4 Q + 0.4 interests + 0.1 distance + 0.1 intent
 
 - interests: those both have, as a share of all the two have; distance: e^(-km / 20), or 0.5 when a city is not in the list
 - intent: 1 for the same, 0.5 for close ones, 0 for serious with casual
 
-It is the same number for both and shown in steps of 5 %, so that nobody can work out another's answers from it. It never
-gets above about 90 %, because even all 27 others in common count for 27 / 32. Looks play no part, and nobody sees another's answers.
+It is the same number for both and shown in steps of 5 %, so that it does not tell which answers another gave; without a question in common none is shown. It hardly ever gets above
+about 95 %, because all five in common count for 5 / 6. Looks play no part, and nobody sees another's answers.
 
 ## Learning from hangouts
 

@@ -10,7 +10,7 @@ body.dating-full [id^='living'] { display: none !important; }
 #guide-bar i { display: block; height: 6px; margin-bottom: 6px; border-radius: 6px; background: rgb(255 255 255 / 0.24); overflow: hidden; }
 #guide-bar b { display: block; width: 0; height: 100%; border-radius: 6px; background: var(--accent-ink); transition: width 0.5s var(--ease); }
 #dating-guide header .round { width: 46px; height: 46px; font-size: 17px; }
-#dating-guide main { position: absolute; right: 0; top: 78px; bottom: 96px; width: var(--side); display: flex; flex-direction: column; padding-right: 4vw; overflow-y: auto; scrollbar-width: thin; }
+#dating-guide main { position: absolute; right: 0; top: 78px; bottom: 96px; width: var(--side); display: flex; flex-direction: column; padding-right: 4vw; overflow: hidden auto; scroll-padding-bottom: 20px; scrollbar-width: thin; }
 #guide-body { margin: auto 0; padding: 8px 6px 20px; }
 .guide-screen { --from: 70px; display: flex; flex-direction: column; gap: 14px; max-width: 760px; }
 .guide-screen.back { --from: -70px; }
@@ -42,10 +42,10 @@ body.dating-full [id^='living'] { display: none !important; }
 #dating-guide .guide-big { width: 100%; max-width: 520px; padding: 15px 20px; border: 2px solid var(--edge); border-radius: 18px; background: var(--soft); font-size: 23px; font-weight: 600; }
 .guide-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
 .guide-tiles button { display: flex; align-items: center; min-height: 68px; padding: 16px; border: 2px solid transparent; border-radius: 20px; background: var(--soft); font-size: 17px; font-weight: 650; line-height: 1.25; text-align: left; transition: transform 0.2s var(--ease), border-color 0.2s, background 0.2s; }
-.guide-tiles button:hover:not(:disabled) { transform: translateY(-4px); border-color: var(--accent-hover); }
+.guide-tiles button:hover:not(:disabled) { transform: translateY(-4px); } /* no edge: the mouse still rests where the last answer was, and the next one would look picked already */
 .guide-pills { display: flex; flex-wrap: wrap; gap: 9px; }
 .guide-pills button { display: inline-flex; align-items: center; gap: 7px; min-height: 45px; padding: 7px 16px; border: 2px solid transparent; border-radius: 99px; background: var(--soft); font-size: 15px; font-weight: 600; }
-.guide-pills button:hover:not(:disabled) { border-color: var(--accent-hover); }
+.guide-pills button:hover:not(:disabled, [aria-pressed='true']) { background: var(--raised, rgb(255 255 255 / 0.1)); }
 :is(.guide-tiles, .guide-pills) button[aria-pressed='true'] { background: var(--chosen); border-color: var(--accent-ink); }
 .guide-birth { display: flex; flex-wrap: wrap; gap: 10px; }
 .guide-birth .guide-birth { display: grid; grid-template-columns: repeat(3, minmax(0, 210px)); } /* the row of three, in the screen of the same name */
@@ -76,9 +76,9 @@ body.dating-full [id^='living'] { display: none !important; }
 @media (max-width: 560px), (max-width: 1100px) and (orientation: portrait) {
   body.dating-full #stage { bottom: 60dvh; }
   #dating-guide { --side: 100%; background: none; }
-  #dating-guide header { padding: calc(8px + env(safe-area-inset-top)) 10px 14px 14px; gap: 10px; background: linear-gradient(rgb(12 13 18 / 0.75), transparent); }
-  #guide-bar { gap: 5px; } #guide-bar button { font-size: 11.5px; } #guide-bar i { margin-bottom: 4px; } #dating-guide header .round { width: 44px; height: 44px; }
-  #dating-guide main { top: 38dvh; bottom: 0; padding: 10px 14px 124px; border-radius: 26px 26px 0 0; background: var(--surface); }
+  #dating-guide header { padding: calc(8px + env(safe-area-inset-top)) 10px 14px 14px; gap: 10px; background: linear-gradient(rgb(12 13 18 / 0.85) 40%, transparent); }
+  #guide-bar { gap: 5px; } #guide-bar button { font-size: 11.5px; color: rgb(255 255 255 / 0.82); } #guide-bar i { margin-bottom: 4px; } #dating-guide header .round { width: 44px; height: 44px; }
+  #dating-guide main { top: 38dvh; bottom: 0; padding: 10px 14px 124px; scroll-padding-bottom: 110px; border-radius: 26px 26px 0 0; background: var(--surface); }
   #guide-body { margin: 0; } .guide-tiles { grid-template-columns: 1fr 1fr; gap: 10px; } .guide-tiles button { min-height: 62px; padding: 13px; gap: 6px; font-size: 15px; }
   #dating-guide footer { padding: 8px 14px calc(14px + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--line); } #dating-guide footer button { padding: 0 15px; font-size: 15px; } #dating-guide footer .primary { padding: 0 24px; } #guide-status:empty { display: none; }
   #guide-say { left: 12px; top: 74px; max-width: 128px; padding: 9px 12px; font-size: 13px; line-height: 1.3; }
