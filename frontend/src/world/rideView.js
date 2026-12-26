@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { warm } from '../places/ahead.js';
 import { CAR, carInSteps, createCar } from '../places/car.js';
+import { FIRST, PAINTS } from './paints.js';
 import { createRide } from './ride.js';
 import { turnTo } from './lobby.js';
 import { sitPose } from '../avatar/sit.js';
@@ -11,9 +12,9 @@ import { LANE, START, along, leftOf, lengthOf, onRoad } from './roads.js';
 const UP = new THREE.Vector3(0, 1, 0), ARROWS = 4, EVERY = 5, NEAR = 6; // arrows on the road: how many, how far apart, and how far ahead of the car they begin (metres)
 
 /** @param remote rooms/remote.js: the other one's avatar; ground () -> the streets' group, or null while they are not up */
-export function createRideView({ stage, remote, ground, getAvatar, send, onChange, onStop = () => {}, ahead = null }) {
+export function createRideView({ stage, remote, ground, getAvatar, send, onChange, onStop = () => {}, ahead = null, paint = () => FIRST }) {
   let mid = null, out = false; // the two are in a place (goals.js) and the car waits outside
-  let mark = null, arrows = null, age = 0, car = null, making = null, ride = null, looked = 0, seen = false, sat = null; // the car is made once and kept
+  let mark = null, arrows = null, age = 0, car = null, making = null, ride = null, painted = null, looked = 0, seen = false, sat = null; // the car is made once and kept
   const at = (seat, c) => { const s = Math.sin(c.yaw), k = Math.cos(c.yaw); return [c.x + seat.x * k + seat.z * s, c.z - seat.x * s + seat.z * k]; };
   const place = (id) => { const c = ride.car, mine = at(car.seats[ride.driving ? 0 : 1], c), them = at(car.seats[ride.driving ? 1 : 0], c); return id === 'me' ? { x: 0, z: 0, yaw: c.yaw, ahead: ride.driving } : { x: them[0] - mine[0], z: them[1] - mine[1], yaw: c.yaw, ahead: !ride.driving }; };
   /** The middle of the car between the two, as it stands on the stage. */
@@ -49,7 +50,7 @@ export function createRideView({ stage, remote, ground, getAvatar, send, onChang
       if (on) { mark?.removeFromParent(); arrows?.removeFromParent(); mark = arrows = null; stage.standAt(null); car.group.removeFromParent(); remote.ride(null); const a = getAvatar(); a.setSit?.(null); a.setLookAt?.(null); a.object3d.rotation.y = 0; sat = null; }
       else { car.group.visible = false; stage.scene.add(car.group); remote.ride(place); aside(); }
     },
-    begin(first) { out = false; mid = null; car ??= making?.take() ?? createCar({}); making = null; ride = createRide({ send, first, start: START, onRoad, onChange, onStop }); seen = false; car.group.visible = false; stage.scene.add(car.group); remote.ride(place); aside(); },
+    begin(first) { out = false; mid = null; car ??= making?.take() ?? createCar({}); making = null; ride = createRide({ send, first, start: START, onRoad, paint: first ? paint() : FIRST, onChange, onStop }); seen = false; car.group.visible = false; stage.scene.add(car.group); remote.ride(place); aside(); },
     end() { if (!ride) return; if (out) { ride = null; out = false; return; } ride = null; mark?.removeFromParent(); arrows?.removeFromParent(); stage.standAt(null); car.group.removeFromParent(); remote.ride(null); const a = getAvatar(); a.setSit?.(null); a.setLookAt?.(null); a.object3d.rotation.y = 0; },
     /** Every frame, before our avatar's update. theirs: their avatar, or null. */
     tick(dt, push, theirs) {
@@ -59,6 +60,7 @@ export function createRideView({ stage, remote, ground, getAvatar, send, onChang
       const old = mid ?? middle(); ride.tick(dt, push); if (!ride || out) return; goal(g, dt); // in that moment they may have gone into a place: the stage is no longer the car's
       const c = ride.car, mine = at(car.seats[ride.driving ? 0 : 1], c), me = getAvatar();
       g.position.set(-mine[0], -CAR.floor, -mine[1]); car.group.position.set(c.x - mine[0], -CAR.floor, c.z - mine[1]); car.group.rotation.y = c.yaw; car.group.visible = true;
+      if (painted !== ride.paint) { painted = ride.paint; car.paint(PAINTS[painted][1]); }
       car.steer(c.steer); car.roll(c.rolled); me.object3d.rotation.y = c.yaw;
       me.setSit?.(CAR.sit, ride.driving ? c.steer : null); theirs?.setSit?.(CAR.sit, ride.driving ? null : c.steer, theirs !== sat); sat = theirs; // whoever gets in is sitting at once, not sinking into the seat
       if (!seen && !stage.gliding) { seen = true; behind(); mid = middle(); const shade = g.getObjectByName('shadow'); if (shade) shade.visible = false; return; } // the car has its own shadow: two people sitting on nothing would lie on the road

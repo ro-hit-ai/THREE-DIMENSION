@@ -4,6 +4,7 @@ import { turnTo } from './lobby.js';
 import { NO_TURN, autopilot } from './autopilot.js';
 import { GOALS } from './goals.js';
 import { onward, routeTo } from './roads.js';
+import { FIRST, paintOf } from './paints.js';
 import { REACH, atStop, stopAt, wayTo } from './stops.js';
 
 export const TOP = 9, BACK = 2.5, BASE = 2.32, MOST = 0.55, RADIUS = 0.95; // metres a second forwards and backwards; between the axles; radians of the front wheels; what the car needs round its middle
@@ -13,7 +14,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), fine = (v, most) => type
 /**
  * @param send (data) to the other page; first: whether we drive at first; start { x, z, yaw }; onRoad (x, z, r) -> [x, z], where the car may be (roads.js)
  */
-export function createRide({ send, first, start, onRoad, onChange = () => {}, onStop = () => {} }) {
+export function createRide({ send, first, start, onRoad, paint = FIRST, onChange = () => {}, onStop = () => {} }) {
   const car = { x: start.x, z: start.z, yaw: start.yaw, v: 0, steer: 0, rolled: 0 }; // rolled: metres in the last frame, for the wheels
   let driving = first, ask = 'none', handing = false, wait = 0, sent = '', to = null, stops = 0;
   let goal = null, auto = false, inside = null, wish = null; // goal: where it goes (goals.js), or null: round the town; auto: by itself; inside: the place both are in, the car waits outside; wish: where the other one would like to go
@@ -22,7 +23,7 @@ export function createRide({ send, first, start, onRoad, onChange = () => {}, on
   const set = (what) => { ask = what; onChange(); };
   let plan = null, planned = ''; // the way the car chose by itself: it keeps to it, for in the middle of a turn the nearest road is easily the wrong one
   function keepTo({ x, z }) { const k = `${goal} ${stops}`; plan = (k === planned && plan && onward(plan, car)) || routeTo(car, [x, z], NO_TURN); planned = k; return plan; }
-  const known = (k) => typeof k === 'string' && Object.hasOwn(GOALS, k) ? k : null, trip = () => ({ to: goal, auto, in: inside });
+  const known = (k) => typeof k === 'string' && Object.hasOwn(GOALS, k) ? k : null, trip = () => ({ to: goal, auto, in: inside, paint });
   /** Something about where we go is different: both pages show it at once. */
   const now = () => { sent = ''; wait = 0; onChange(); };
   function enter(k) { inside = k; goal = null; auto = false; car.v = car.rolled = 0; now(); }
@@ -60,6 +61,9 @@ export function createRide({ send, first, start, onRoad, onChange = () => {}, on
     get auto() { return auto; },
     get inside() { return inside; },
     get wish() { return wish; },
+    /** The car's colour (paints.js). Whoever drives may change it; it stays when the wheel changes hands. */
+    get paint() { return paint; },
+    colour(k) { if (!driving || !paintOf(k) || k === paint) return; paint = k; now(); },
     /** Where it goes now, and the way there: by itself the car does not turn round. */
     get target() { return goal ? GOALS[goal] : stopAt(stops); },
     way() { if (!auto) { plan = null; return wayTo(car, this.target, 150); } return wayTo(car, this.target, NO_TURN, keepTo(this.target)); }, // on one's own one is seldom told to turn round either
@@ -85,7 +89,7 @@ export function createRide({ send, first, start, onRoad, onChange = () => {}, on
       if (driving) { if (known(r.wish) && !inside) { wish = r.wish; onChange(); } if (r.back === true && inside) { inside = null; now(); } if (typeof r.ask === 'boolean' && !handing) set(r.ask ? 'asks' : 'none'); return; }
       const s = read(r.at ?? r.yours);
       if (Number.isInteger(r.n) && r.n >= 0 && r.n < 1e4 && r.n !== stops) { const more = r.n === stops + 1; stops = r.n; if (more) onStop(stops); onChange(); }
-      if (r.trip && typeof r.trip === 'object') { const g = known(r.trip.to), i = known(r.trip.in), a = r.trip.auto === true; if (g !== goal || i !== inside || a !== auto) { goal = g; inside = i; auto = a; onChange(); } }
+      if (r.trip && typeof r.trip === 'object') { const g = known(r.trip.to), i = known(r.trip.in), a = r.trip.auto === true, c = paintOf(r.trip.paint) ?? paint; if (g !== goal || i !== inside || a !== auto || c !== paint) { paint = c; goal = g; inside = i; auto = a; onChange(); } }
       if (r.yours && s) { Object.assign(car, { x: s.x, z: s.z, yaw: s.yaw, v: 0, steer: s.steer }); driving = true; to = null; sent = ''; set('none'); } else if (s) to = s;
       if (r.no === true && ask === 'asked') set('no');
     },

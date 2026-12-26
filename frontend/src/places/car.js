@@ -64,8 +64,9 @@ function shiny(options) {
 }
 
 /**
- * colour: of the paint. Returns { group, seats, steer, roll, windscreen, dispose, wheelAt }.
+ * colour: of the paint. Returns { group, seats, steer, roll, paint, windscreen, dispose, wheelAt }.
  * seats: [driver, passenger], where they sit: x, z, and y = the top of the cushion. The driver sits on the right, for streets where one keeps left.
+ * paint(colour): in another colour, at once.
  * steer(angle): of the front wheels in radians, more than 0 = to the left (+x); roll(metres): how far it has gone since the last call, back is less than 0.
  * wheelAt: the steering wheel { x, y, z, radius, tilt }, for the driver's hands.
  */
@@ -131,7 +132,7 @@ export function* carInSteps({ colour = '#d6463c' } = {}) {
   polish(hubs, even.tube(0.196, 0.196, 0.13, 28), '#3a3a45', 0, side1);
   for (const s of [-1, 1]) { polish(hubs, even.ring(0.19, 0.012, 32), steel, 0.95, { ...O, at: [s * 0.075, 0, 0], turn: [0, Math.PI / 2, 0] }); polish(hubs, even.ball(0.055, 14), steel, 0.95, { ...O, at: [s * 0.07, 0, 0], size: [0.5, 1, 1] }); for (let i = 0; i < 8; i++) { const a = (i / 8) * 2 * Math.PI; polish(hubs, even.box(0.018, 0.15, 0.03), steel, 0.95, { ...O, at: [s * 0.072, 0.115 * Math.cos(a), 0.115 * Math.sin(a)], turn: [a, 0, 0] }); } }
   yield; const gloss = shiny(), one = join(hubs), two = mergeGeometries([one.clone().translate(-TRACK, 0, 0), one.clone().translate(TRACK, 0, 0)]);
-  kit.mesh(join(shine), gloss, 'paint'); const rim_ = kit.mesh(join(frame), gloss, 'windscreen');
+  const painted = kit.mesh(join(shine), gloss, 'paint').geometry, lightOn = Float32Array.from(painted.attributes.color.array), was = new THREE.Color(colour); const rim_ = kit.mesh(join(frame), gloss, 'windscreen');
   const back = kit.mesh(two, gloss, 'rear wheels'); back.position.set(0, R, REAR);
   const fronts = [-1, 1].map((s) => { const o = kit.mesh(one, gloss, 'front wheel'); o.position.set(s * TRACK, R, FRONT); o.rotation.order = 'YXZ'; return o; });
 
@@ -151,6 +152,12 @@ export function* carInSteps({ colour = '#d6463c' } = {}) {
     group, wheelAt, seats: [-1, 1].map((s) => ({ x: s * SEAT.x, y: SEAT.y, z: SEAT.z })),
     steer(angle) { const a = Math.min(MOST, Math.max(-MOST, angle || 0)); for (const o of fronts) o.rotation.y = a; hand.rotation.z = -2.6 * a; },
     roll(metres) { if (!Number.isFinite(metres)) return; far = (far + metres / R) % (2 * Math.PI); back.rotation.x = far; for (const o of fronts) o.rotation.x = far; },
+    /** Another paint: the light worked out on it stays, only its colour changes. Chrome is left alone. */
+    paint(c) {
+      const to = new THREE.Color(c), { color, gloss: g } = painted.attributes, by = [to.r / was.r, to.g / was.g, to.b / was.b];
+      for (let i = 0; i < g.count; i++) if (g.getX(i) < 0.5) for (let k = 0; k < 3; k++) color.array[3 * i + k] = lightOn[3 * i + k] * by[k];
+      color.needsUpdate = true;
+    },
     /** For a photo from the front: with or without the windscreen, whose frame would run across the two. */
     windscreen(on) { sheet.visible = rim_.visible = on; },
     dispose() { even.dispose(); kit.dispose(); },

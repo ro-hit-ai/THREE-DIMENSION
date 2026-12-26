@@ -119,6 +119,10 @@ body.in-world #stage-record { display: none; } /* nobody is filmed by someone th
 .world-pad[hidden] { display: none; } .world-pad i { position: absolute; inset: 36px; border-radius: 50%; background: rgba(255, 255, 255, 0.85); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4); }
 .world-trip.driving.open ~ .world-pad { display: none; }
 @media (min-width: 900px) and (orientation: landscape) { .world-trip.driving { left: 16px; bottom: 16px; transform: none; width: 316px; } .world-pad, .world-trip.driving.open ~ .world-pad { display: block; bottom: 40px; right: 40px; } .world-pad[hidden] { display: none !important; } }
+/* the paint of the car: one row that is pushed sideways, in place of the wheel's row, so the car stays in sight; with somebody beside us it is under More */
+.world-paints { display: flex; gap: 8px; padding: 5px; overflow-x: auto; scrollbar-width: none; } .world-paints[hidden], .world-trip.two:not(.open) > .world-paints, .world-trip.painting > .world-wheel { display: none; }
+#world .world-paints > button { flex: none; width: 44px; height: 44px; min-height: 0; padding: 0; border-radius: 50%; background: radial-gradient(circle at 35% 28%, rgba(255, 255, 255, 0.55), transparent 45%), var(--paint); border: 2px solid rgba(255, 255, 255, 0.35); }
+#world .world-paints > button[aria-pressed='true'] { outline: 3px solid var(--accent); outline-offset: 1px; }
 /* games (games/) */
 .game-box { display: grid; gap: 8px; } .game-box > [hidden] { display: none; } #world .game-says, .game-says { margin: 0; color: var(--ink); font-weight: 600; text-align: center; } .game-score { margin: 0; font-size: var(--t-small); text-align: center; color: var(--muted); }
 .game-grid { display: grid; grid-template-columns: repeat(3, 52px); gap: 5px; justify-content: center; } .game-grid > button, #world .game-grid > button { width: 52px; height: 48px; min-height: 0; padding: 0; font-size: 24px; font-weight: 700; line-height: 1; border-radius: var(--r-small); color: var(--ink); }
