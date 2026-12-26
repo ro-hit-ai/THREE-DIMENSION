@@ -49,6 +49,8 @@ function material({ folds, cloth, data: { head } }, { a, b, kind, print }) {
         vec3 made = clothPattern(clothKind, clothAt(vCloth, part), clothA, clothB, clothShine);
         if (part == 0) made = withPrint(made, vCloth);
         diffuseColor.rgb = mix(mix(made, clothB, thread), vec3(0.55, 0.56, 0.58), glint) * mix(0.4, sewn.g, outside);`)
+      // where a raised arm stretches the cloth its folds may point away from the eye, which would shine like glass
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n { vec3 eye = normalize(vViewPosition); normal = normalize(normal + eye * max(0.0, 0.3 - dot(normal, eye))); }')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(mix(mix(roughnessFactor, 0.25, clothShine), trimIs.y, thread), 0.3, glint);')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = max(max(0.7 * clothShine, trimIs.x * thread), 0.85 * glint);');
   };
