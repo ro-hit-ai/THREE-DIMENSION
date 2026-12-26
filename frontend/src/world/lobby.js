@@ -12,6 +12,7 @@ export const WHERE = { beach: ['beach', 'the beach'], mountains: ['mountains', '
 export const GROUP_PLACES = { beach: WHERE.beach, mountains: WHERE.mountains, rooftop: ['city', 'the rooftop'] };
 export const GROUP_SIZES = [3, 4, 5, 6, 7, 8, 9, 10];
 const KEEP = { key: 'worldKey', blocked: 'worldBlocked', open: 'worldOpen', met: 'worldMet' };
+export const SAY_MOST = 200, SAY_EVERY = 1, SAY_BURST = 5, LOG_MOST = 60; // as in lobby.py; lines kept while one is on the square
 export const PATIENCE = 45; // seconds an invitation waits for its answer
 const BESIDE = 1.1, MET_MOST = 200; // metres from someone we walked to
 
@@ -49,14 +50,15 @@ export const leavesSquare = (id, on) => on && id !== 'nav-dating' && id !== 'nav
  * @param connect (on) -> { send(msg), close(), open }: rooms/signal.js
  * @param describe () -> { name, avatar, profile: { id, key } of Dating, or null }; onGo ({ room, place, with, tag, date: their profile's id, or null for a walk }); onSign (id, sign); onPet (who, act, whose pet): 'me' or an id
  */
-export function createLobby({ connect, describe, storage, onChange = () => {}, onGo = () => {}, onGroup = () => {}, onSign = () => {}, onPet = () => {}, random = () => crypto.randomUUID() }) {
+export function createLobby({ connect, describe, storage, onChange = () => {}, onGo = () => {}, onGroup = () => {}, onSign = () => {}, onPet = () => {}, onSaid = () => {}, now = () => performance.now() / 1000, random = () => crypto.randomUUID() }) {
   let link = null, sendIn = 0, sent = '';
   const people = new Map();
-  const s = { on: false, ready: false, error: '', me: null, open: storage.getItem(KEEP.open) !== 'false', ask: null, starting: false, note: '', dating: false, groups: [], cars: [], refused: '', ride: null }; // ask: { step: near | invite, id, ... }; ride: { room, with }: the car we got out of, while they still drive it
+  const s = { on: false, ready: false, error: '', me: null, open: storage.getItem(KEEP.open) !== 'false', ask: null, starting: false, note: '', dating: false, groups: [], cars: [], refused: '', ride: null, log: [] }; // ask: { step: near | invite, id, ... }; ride: { room, with }: the car we got out of, while they still drive it
   let goal = null, toward = null; // the seat we walk to; or the person
   let met = keptJson(storage, KEEP.met); met = (Array.isArray(met) ? met : []).filter((t) => /^[0-9a-f]{32}$/.test(t)).slice(-MET_MOST); // whom we were away with, as the server's tags of them: it says who of those here it is
   const keepMet = () => storage.setItem(KEEP.met, JSON.stringify(met));
   const free = (n) => ![...people.values()].some((p) => p.seat === n);
+  let paid = -Infinity, lines = 0; const note = (id, name, text) => { s.log = [...s.log, { n: ++lines, id, name, text, at: now() }].slice(-LOG_MOST); };
   let target = null, faced = null, blocked = (keptJson(storage, KEEP.blocked) ?? []);
   blocked = (Array.isArray(blocked) ? blocked : []).filter((b) => b && /^[0-9a-f]{32}$/.test(b.tag)).map((b) => ({ tag: b.tag, name: cleanName(b.name) || 'Guest', ...(PROFILE.test(b.id) && { id: b.id }) }));
   const keepBlocked = () => storage.setItem(KEEP.blocked, JSON.stringify(blocked.slice(-500)));
@@ -86,6 +88,7 @@ export function createLobby({ connect, describe, storage, onChange = () => {}, o
         break;
       }
       case 'lobby-sign': if (people.has(m.id) && SIGNS[m.sign]) onSign(m.id, m.sign); return;
+      case 'lobby-said': { const p = people.get(m.id), text = typeof m.text === 'string' ? m.text.trim().slice(0, SAY_MOST) : ''; if (!p || p.muted || !text) return; note(p.id, p.name, text); onSaid(p.id, text); break; }
       case 'lobby-pet': { const of = m.of === s.me?.id ? 'me' : m.of; if (people.has(m.id) && (of === 'me' || people.has(of)) && (m.act === LOVE || (of === m.id && Object.hasOwn(TRICKS, m.act)))) onPet(m.id, m.act, of); return; }
       case 'lobby-near': if (people.has(m.id)) { s.ask = { step: 'near', id: m.id, name: people.get(m.id).name, date: m.date === true }; s.note = ''; if (goal === null) target = null; toward = null; } break; // on the way to a seat beside them one goes on
       case 'lobby-invited': if (people.has(m.id) && WHERE[m.place]) { s.ask = { step: 'invite', id: m.id, name: people.get(m.id).name, date: m.date === true, place: m.place, mine: m.mine === true, left: PATIENCE }; s.note = ''; toward = null; } break;
@@ -119,7 +122,7 @@ export function createLobby({ connect, describe, storage, onChange = () => {}, o
     },
     leave() {
       if (!s.on) return;
-      post('leave'); s.on = s.ready = false; s.ask = null; s.me = null; s.ride = null; target = null; toward = null; sent = ''; s.groups = []; s.cars = []; s.refused = ''; people.clear();
+      post('leave'); s.on = s.ready = false; s.ask = null; s.me = null; s.ride = null; target = null; toward = null; sent = ''; s.groups = []; s.cars = []; s.refused = ''; s.log = []; people.clear();
       const l = link; link = null; l?.close(); onChange();
     },
     /** Walk to this spot. */
@@ -180,6 +183,13 @@ export function createLobby({ connect, describe, storage, onChange = () => {}, o
       if (sendIn <= 0 && me.seat === null) { sendIn = SEND; tellWhere(); }
     },
     sign(sign) { if (SIGNS[sign] && s.ready) { post('sign', { sign }); onSign('me', sign); } },
+    /** A line to everyone here. false: nothing to say, or too much at once. */
+    say(text) {
+      const t = String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, SAY_MOST), at = now(); if (!t || !s.ready || paid - at > SAY_EVERY * (SAY_BURST - 1) - 0.5) return false;
+      paid = Math.max(paid, at) + SAY_EVERY; post('say', { text: t }); note('me', '', t); onSaid('me', t); onChange(); return true;
+    },
+    /** What somebody here wrote and we did, for a report. */
+    linesWith: (id) => s.log.filter((l) => l.id === id || l.id === 'me').slice(-20).map((l) => ({ mine: l.id === 'me', text: l.text })),
     /** A trick of our own pet, or stroking a pet: ours, or that of the person with this id. */
     pet(act, id = 'me') { if (s.ready && (act === LOVE || (id === 'me' && TRICKS[act]))) { post('pet', { act, ...(id !== 'me' && { id }) }); onPet('me', act, id); } },
     startGroup(interest, place, size) { s.refused = ''; s.starting = true; post('start', { interest, place, size }); },
