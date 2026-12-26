@@ -74,6 +74,27 @@ test('every drink of the café comes to the lips, and through a straw the glass 
     assert.ok(near < 0.015, `${kind} ${mine}: ${near.toFixed(3)}`); assert.ok(straw ? most < 0.25 : most > 0.35, `${kind} ${mine}: ${most.toFixed(2)}`); view.dispose();
   }
 });
+test('a bite: from the plate to the lips and back, with fork, sticks or fingers, on every body, about as long as a sip', async () => {
+  const { DISHES } = await import('../src/places/dinner.js'), { createDoingView } = await import('../src/places/doingView.js');
+  for (const [kind, o, dishes] of [['man', {}, Object.keys(DISHES)], ['woman', { height: 0.85 }, ['pasta', 'biryani']], ['man', { height: 1.15 }, ['sushi', 'dosa']], ['drawn', {}, ['salad', 'dosa']]]) for (const mine of dishes) {
+    const a = await MAKE[kind](o), scene = new THREE.Scene(), view = createDoingView({ scene: 'rooftop' }), s = view.seats[0], who = `${kind} ${o.height ?? 1} ${mine}`; scene.add(view.group, a.object3d); a.object3d.position.set(s.x, 0, s.z); a.object3d.rotation.y = s.yaw; a.setSit(s.high, null, true);
+    view.set({ phase: 'on', mine, theirs: 'pasta', full: { me: 1, them: 1 } }, true); const c = view.cups[0], t = view.tools[0], morsel = t.object.getObjectByName('morsel'); a.setHold(c, { ...c.userData.shape, meet: view.meet }); a.setBite(t.object, t); run([a], 1);
+    const home = t.object.position.clone(), glass = c.position.clone(); let near = 9, food = 9, was = null, done = 0, seen = 0, jump = 0, low = 9; assert.ok(!morsel.visible); a.play('bite').then(() => { done = 1; });
+    for (let i = 0; i < 60 * 3.6 && !done; i++) { run([a], 1 / 60); await null; scene.updateMatrixWorld(true); const tip = at(t.object, ...t.tip), m = lips(a); if (was) jump = Math.max(jump, tip.distanceTo(was)); was = tip; seen += morsel.visible; low = Math.min(low, tip.y); if (m && morsel.visible) near = Math.min(near, tip.distanceTo(m)); food = Math.min(food, tip.distanceTo(t.food)); if (done) seen += 0; }
+    assert.ok(done, `${who}: does not end`); assert.ok(food < 0.03, `${who}: ${food.toFixed(3)} from the food`); assert.ok(low > TABLE, `${who}: into the table`); if (lips(a)) assert.ok(near < 0.02, `${who}: ${near.toFixed(3)} from the lips`); assert.ok(jump < 0.05, `${who}: jumps ${jump.toFixed(3)}`);
+    assert.ok(seen > 30 && !morsel.visible && t.object.position.distanceTo(home) < 1e-6 && c.position.distanceTo(glass) < 1e-6, who); view.dispose();
+  }
+});
+test('dinner: a raised glass is put down for a bite, the fork for the glass, and the glasses still touch', async () => {
+  const { createDoingView } = await import('../src/places/doingView.js'), a = await MAKE.man(), b = await MAKE.woman(), scene = new THREE.Scene(), view = createDoingView({ scene: 'rooftop' }); scene.add(view.group, a.object3d, b.object3d);
+  view.set({ phase: 'on', mine: 'pasta', theirs: 'sushi', full: { me: 1, them: 1 } }, true); [a, b].forEach((x, i) => { const s = view.seats[i], c = view.cups[i]; x.object3d.position.set(s.x, 0, s.z); x.object3d.rotation.y = s.yaw; x.setSit(s.high, null, true); x.setHold(c, { ...c.userData.shape, meet: view.meet }); x.setBite(view.tools[i].object, view.tools[i]); }); run([a, b], 1);
+  const homes = [...view.cups, ...view.tools.map((t) => t.object)].map((o) => [o, o.position.clone()]);
+  for (const wait of [0.2, 0.9, 1.6, 2.6]) {
+    a.play('bite'); run([a, b], wait); b.play('raise'); a.play('raise'); const touch = Math.max(a.toTouch, b.toTouch); a.play('toast', { touch }); b.play('toast', { touch }); let gap = 9;
+    run([a, b], 6, () => { scene.updateMatrixWorld(true); const [p, q] = view.cups.map((c) => { const { rim } = c.userData.shape; return at(c, rim.x, rim.y * 0.7, rim.z); }); gap = Math.min(gap, p.distanceTo(q)); }); assert.ok(gap < 0.09, `${wait}: ${gap.toFixed(3)}`); for (const [o, p] of homes) assert.ok(o.position.distanceTo(p) < 1e-6, `${wait}: ${o.name}`);
+  }
+  a.play('raise'); run([a], 1.5); assert.equal(a.holding, 'up'); a.play('bite'); run([a], 5); assert.equal(a.holding, 'rest'); for (const [o, p] of homes) assert.ok(o.position.distanceTo(p) < 1e-6); a.play('bite'); run([a], 1.4); a.setHold(null); for (const [o, p] of homes) assert.ok(o.position.distanceTo(p) < 1e-6, 'taken away'); run([a], 1);
+});
 test('without a cup nothing happens; taken away in the middle it stands on the table again and the arm comes down softly', async () => {
   const a = await MAKE.man(), scene = new THREE.Scene(); a.setSit(SEAT, null, true); await a.play('sip'); assert.equal(a.holding, 'rest');
   const c = sits(scene, a), home = c.position.clone(); run([a], 1); const calm = a.joints.elbow_r.rotation.x, p = a.play('sip'); run([a], 1.3); assert.ok(c.position.y > home.y + 0.1); a.setHold(null); await p; assert.ok(c.position.distanceTo(home) < 1e-6);

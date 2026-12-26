@@ -19,7 +19,7 @@
 //   avatar.play('reach', {ahead, side, high}) // while sitting: puts the right hand on something on the table (reach.js)
 //   avatar.play('sketch')                  // draws on a board at the right hand (sketch.js)
 //   avatar.play('ballhold' | 'ballthrow' | 'ballreach') // with a ball before the chest (ballplay.js)
-//   avatar.setHold(cup, {rest, meet}); avatar.play('sip' | 'raise' | 'toast' | 'lower') // while sitting: a cup in the right hand (hold.js)
+//   avatar.setHold(cup, {rest, meet}); avatar.play('sip' | 'raise' | 'toast' | 'lower' | 'bite') // while sitting: a cup in the right hand (hold.js)
 //   avatar.setLean(on)                     // while sitting: leans back on both hands and looks ahead, now and then to where setLookAt points (lean.js)
 //   avatar.feel('glad' | 'sorry', seconds) // the face of one sentence; a chosen mood stays as it is
 //   avatar.setMirror(state | null)         // mirror mode: copy a face from the webcam (state from mirror.js createMirror().update); null = own life
@@ -212,6 +212,7 @@ export function createAvatar(rig = buildRig()) {
       for (const s of o === hold.own ? ['r'] : ['l', 'r']) for (let i = 0; i < 6; i++) fingers[s][i] = lerp(fingers[s][i], o.fingers[i], o.k);
     }
     if (hold.own.face > 0) { face.open = Math.max(face.open ?? 0, 0.16 * hold.own.face); face.round = Math.max(face.round ?? 0, hold.own.face); face.smile = (face.smile ?? 0) * (1 - 0.8 * hold.own.face); } // the lips at the rim
+    if (hold.own.bite > 0) face.open = Math.max(face.open ?? 0, hold.own.bite); // a bite, and then chewing
     if (lean.own.smile > 0) { face.smile = Math.max(face.smile ?? 0, lean.own.smile); face.cheek = Math.max(face.cheek ?? 0, lean.own.smile * 0.8); }
 
     if (seated) { if (lean.own.legs > 0) for (const [s, out] of [['l', 0.34], ['r', 0.16]]) { seated.legs[`knee_${s}`][0] -= out * lean.own.legs; seated.legs[`ankle_${s}`][0] += out * 0.6 * lean.own.legs; } rest_(seated.legs); rootY = lerp(rootY, seated.rootY, sw); }
@@ -268,6 +269,8 @@ export function createAvatar(rig = buildRig()) {
     setSit(height, wheel = null, at_once = false) { sit.on = Number.isFinite(height); if (at_once && sit.on) sit.k = 1; sit.wheel = wheel; if (sit.on) sit.height = height; },
     /** A cup on the table before one who sits, or null (hold.js). */
     setHold(object, opts) { hold.set(object, opts); },
+    /** What one eats with, beside the plate, or null; after setHold (hold.js). */
+    setBite(object, opts) { hold.setTool(object, opts); },
     /** 'up' while it is held before the chest, 'moves', or 'rest'. */
     get holding() { return hold.state; },
     /** Seconds until the cup could touch another one, if play('toast') came now. */

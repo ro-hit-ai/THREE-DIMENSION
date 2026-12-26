@@ -16,7 +16,7 @@ export function createDoingStage({ doing, ground, avatars, first, sit, sunset = 
     for (const [a] of held) if (a !== all.me && a !== all.them) { a.setHold?.(null); held.delete(a); }
     for (const who of ['me', 'them']) {
       const a = all[who]; if (!a || held.has(a)) continue; held.set(a, who);
-      if (view.cups.length) { const g = view.group; g.updateWorldMatrix(true, false); const own = view.cups[seat(who)]; a.setHold?.(own, { ...own.userData.shape, meet: g.localToWorld(view.meet.clone()) }); } else a.setLean?.(true);
+      if (view.cups.length) { const g = view.group; g.updateWorldMatrix(true, false); const own = view.cups[seat(who)]; a.setHold?.(own, { ...own.userData.shape, meet: g.localToWorld(view.meet.clone()) }); const t = view.tools[seat(who)]; if (t) a.setBite?.(t.object, t); } else a.setLean?.(true);
     }
   }
   return {
@@ -33,7 +33,8 @@ export function createDoingStage({ doing, ground, avatars, first, sit, sunset = 
     },
     /** The moments of doing.js. */
     step(what, who) {
-      if (what === 'sip' || what === 'raise') act(who, what);
+      if (what === 'sip') act(who, view?.tools[0] ? 'bite' : 'sip'); // at dinner
+      if (what === 'raise') act(who, what);
       if (what === 'toast') { const touch = Math.max(...['me', 'them'].map((w) => avatars()[w]?.toTouch ?? 0)); for (const w of ['me', 'them']) act(w, 'toast', { touch }); } // whose cup is up already waits for the other one, so that they touch
     },
     /** A cup that was raised and not answered goes down again. */

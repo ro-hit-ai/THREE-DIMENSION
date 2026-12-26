@@ -59,6 +59,28 @@ function salad(put, r) {
   for (let i = 0; i < 9; i++) { const a = i * 2.2 + 0.6, d = 0.014 + 0.05 * r(), x = d * Math.cos(a), z = d * Math.sin(a), y = FOOT + 0.026 + heap(x, z, 0.1, 0.03); if (i % 3) put(new THREE.BoxGeometry(0.011, 0.009, 0.011), '#fffdf4', { at: [x, y, z], turn: [r(), r() * 3, r()] }, z); else put(bit(8), '#2e2634', { at: [x, y, z], size: 0.0075 }, z); }
 }
 
+/** By choice: what one eats with ('hand': with the fingers of the right hand, as one does), and what is on it on the way to the mouth: [colour, size, place from the tip]. */
+const TOOLS = {
+  biryani: ['hand', ['#f7c34c', [0.012, 0.007, 0.012], [0, 0, 0]], ['#fff6dc', [0.008, 0.007, 0.008], [0.005, 0.004, 0.002]]], dosa: ['hand', ['#d99a45', [0.014, 0.005, 0.012], [0, 0, 0]], ['#e9c04f', [0.008, 0.006, 0.008], [0, 0.004, 0]]],
+  pasta: ['fork', ['#f1cb78', [0.0125, 0.0115, 0.014], [0, 0.001, -0.008]], ['#c23a22', [0.007, 0.006, 0.007], [0.002, 0.009, -0.006]]], salad: ['fork', ['#7fb84a', [0.016, 0.004, 0.016], [0, 0.003, -0.008]], ['#d8362a', [0.008, 0.007, 0.008], [0, 0.009, -0.008]]],
+  sushi: ['sticks', ['#1d2b24', [0.014, 0.012, 0.012], [0, 0, 0]], ['#fbf8ef', [0.0145, 0.0095, 0.0095], [0, 0, 0]], ['#f0764a', [0.015, 0.0045, 0.0045], [0, 0, 0]]],
+};
+const REACH = 0.095; // from the fingers to the tip
+const SHINE = { floor: false, glow: 0.55 }; // it is seen in front of the night, so it is a little brighter than its light
+
+/** What one eats this dish with. Its origin is between the fingers, +z points at the food. tip: where the bite is; the part 'morsel' is that bite. */
+export function createTool(key, light) {
+  const [kind, ...bites] = TOOLS[key], group = new THREE.Group(), made = [], add = (name, fill) => { const kit = createKit(light); fill(kit); const o = kit.done(); o.getObjectByName('shadow').visible = false; o.name = name; group.add(o); made.push(kit); return o; };
+  const tip = kind === 'hand' ? new THREE.Vector3(0, 0, 0.012) : new THREE.Vector3(0, 0, REACH); group.name = kind;
+  if (kind === 'fork') add('fork', (kit) => {
+    const steel = '#dfe3e6'; kit.add(strip([[0, 0.002, -0.06], [0, 0.004, -0.02], [0, 0.002, 0.03], [0, -0.003, 0.055]], (t) => 0.0095 - 0.0045 * smooth(0.1, 0.75, t), [1, 0, 0]), steel, SHINE).add(strip([[0, -0.003, 0.053], [0, -0.004, 0.062], [0, -0.003, 0.074]], (t) => 0.006 + 0.0115 * smooth(0, 0.7, t), [1, 0, 0]), steel, SHINE);
+    for (const x of [-0.0072, -0.0024, 0.0024, 0.0072]) kit.add(pipe([[x, -0.003, 0.072], [x, -0.001, 0.084], [x * 0.95, 0.003, REACH]], 0.0011, 4, 5), steel, SHINE);
+  });
+  if (kind === 'sticks') add('sticks', (kit) => { for (const s of [-1, 1]) kit.add(pipe([[s * 0.006, 0.002, -0.07], [s * 0.0075, 0, REACH * 0.5], [s * 0.0125, 0, REACH + 0.004]], 0.0024, 6, 6), '#d9a066', SHINE); });
+  add('morsel', (kit) => { for (const [colour, size, [x, y, z]] of bites) kit.add(bit(9), colour, { at: [tip.x + x, tip.y + y, tip.z + z], size, ...SHINE }); }).visible = false;
+  return { group, kind, tip, dispose() { made.forEach((k) => k.dispose()); group.removeFromParent(); } };
+}
+
 /** One plate on the table, its middle at the origin; whoever eats sits at -z. */
 export function createDish(key, light) {
   const d = DISHES[key], kit = createKit(light), food = createKit(light), bits = [], P = PLATE;

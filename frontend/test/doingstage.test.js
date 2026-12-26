@@ -18,6 +18,11 @@ test('a coffee: the table when both choose, a cup in each hand, and cheers', () 
   doing.sip(); assert.deepEqual(all.me.did, ['sip']); doing.cheers(); doing.tick(7); assert.deepEqual(all.me.did, ['sip', 'raise', 'lower']); doing.cheers(); them({ cheers: true }); assert.equal(all.me.did.at(-1), 'toast'); assert.equal(all.them.did.at(-1), 'toast'); assert.ok(all.me.how.touch === all.them.how.touch && all.me.how.touch >= 0.4, 'both touch at the same moment');
   const late = person(); all.them = late; stage.tick(0.1); assert.ok(late.cup, 'another avatar gets the cup too'); doing.stop(); assert.equal(place.children.length, 0); assert.equal(all.me.cup, null); assert.equal(late.cup, null); assert.deepEqual(sits.at(-1), [null, undefined]);
 });
+test('dinner: something to eat with for both, and a bite instead of a sip', () => {
+  const { all, doing, stage } = set('rooftop'), had = {}; for (const w of ['me', 'them']) all[w].setBite = (o, x) => { had[w] = [o, x]; };
+  doing.ask(); doing.take({ doing: { is: 'dinner', yes: true } }); doing.choose('dosa'); doing.take({ doing: { is: 'dinner', choice: 'pasta' } }); assert.deepEqual([had.me[0].name, had.them[0].name], ['hand', 'fork']);
+  doing.sip(); doing.take({ doing: { is: 'dinner', sip: true } }); doing.cheers(); assert.deepEqual([all.me.did, all.them.did], [['bite', 'raise'], ['bite']]); assert.ok(all.me.cup); doing.stop(); assert.ok(!stage.on);
+});
 test('what the hands do with a cup goes to the other page with the coffee only, not a second time as a movement', () => {
   const a = { play: async () => {} }, told = []; tapAvatar(a, (kind, d) => told.push(d.name)); for (const n of [...HOLD_MOVES, 'wave']) a.play(n); assert.deepEqual(told, ['wave']);
 });

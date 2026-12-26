@@ -3,7 +3,7 @@
 // followed when the avatar has them; on a page without them nothing is wrapped for them.
 
 /** Told in their own way, so not again as a movement: stroking a pet with the pet (meet.js pet()), a move with the game (games/), a cup with the coffee (world/doing.js; twice would spoil the cheers). */
-const TOLD = ['stroke', 'reach', 'sketch', 'ballhold', 'ballthrow', 'ballreach', 'sip', 'raise', 'toast', 'lower'];
+const TOLD = ['stroke', 'reach', 'sketch', 'ballhold', 'ballthrow', 'ballreach', 'sip', 'raise', 'toast', 'lower', 'bite'];
 const WRAPPED = ['play', 'setMouth', 'setSpeaking', 'setMood', 'setMirror', 'feel'];
 
 /**

@@ -1,7 +1,7 @@
 // What one sees of something done for two (docs/WORLD.md, world/doing.js): at the café a small table with two chairs, a cup for each and its steam; on the rooftop the same with a cloth, a candle and dinner (dinner.js). At the beach the
 // two loungers are there already (sits.js), and the sun goes down in beach.js. The people are not from here: this only says where they sit and where a cup stands.
 import * as THREE from 'three';
-import { DISHES, createDish } from './dinner.js';
+import { DISHES, createDish, createTool } from './dinner.js';
 import { FINISH, createKit, pipe, strip } from './kit.js';
 import { SITS } from './sits.js';
 import { candle, chair } from './things.js';
@@ -130,30 +130,33 @@ const drop = (o) => { o?.traverse((m) => { m.geometry?.dispose(); m.material?.ma
 /**
  * @param scene the place, as in THINGS: 'cafe', 'beach' or 'rooftop'; calm () -> boolean: nothing moves by itself, so no steam
  * Everything is in the place's own metres. cups[i], rest[i], rims[i] and seats[i] belong together: a cup's origin is at its handle, which points to the right hand of
- * whoever sits there, rims[i] is what avatar.setHold wants to know of it, meet is where two cups touch. After `set` has brought the cups they are moved by the hand
+ * whoever sits there, rims[i] is what avatar.setHold wants to know of it, tools[i] what avatar.setBite does (null at the café), meet is where two cups touch. After `set` has brought the cups they are moved by the hand
  * alone; only a new coffee puts them back. Where there is nothing to drink, cups, rest and rims are empty and meet is null.
  */
 export function createDoingView({ scene, calm = () => false }) {
   const group = new THREE.Group(); group.name = 'doing';
-  const spot = SPOTS[scene]; if (!spot) return { group, seats: SITS[scene]?.seats.slice(0, 2) ?? [], middle: SITS[scene]?.middle ?? [0, 0], cups: [], rest: [], rims: [], meet: null, set() {}, tick() {}, dispose() { group.removeFromParent(); } };
+  const spot = SPOTS[scene]; if (!spot) return { group, seats: SITS[scene]?.seats.slice(0, 2) ?? [], middle: SITS[scene]?.middle ?? [0, 0], cups: [], rest: [], rims: [], tools: [], meet: null, set() {}, tick() {}, dispose() { group.removeFromParent(); } };
   const { middle, light, dinner } = spot, TABLE = [middle[0], middle[1] + 0.24], SEATS = [-1, 1].map((s) => ({ x: TABLE[0] + s * FAR * Math.sin(TURN), z: TABLE[1] - FAR * Math.cos(TURN), yaw: -s * TURN, high: 0.46 }));
   const desk = table(TABLE, SEATS, light, dinner), flame = desk.getObjectByName('glow'); desk.visible = false; group.add(desk);
   const rest = SEATS.map(({ x, z, yaw }) => new THREE.Vector3(x + AHEAD * Math.sin(yaw) - ASIDE * Math.cos(yaw), TOP + HOLD, z + AHEAD * Math.cos(yaw) + ASIDE * Math.sin(yaw))), turns = SEATS.map((s) => s.yaw + HANDLE), rims = [null, null];
   const cups = rest.map((at, i) => { const o = new THREE.Group(); o.name = `cup ${i}`; o.position.copy(at); o.rotation.y = turns[i]; o.visible = false; group.add(o); return o; });
-  const now = [null, null], dishes = [null, null], plates = [null, null], served = [null, null], wanted = [1, 1]; let time = 0, warm = 0, on = false;
+  const now = [null, null], dishes = [null, null], plates = [null, null], tools = [null, null], served = [null, null], wanted = [1, 1]; let time = 0, warm = 0, on = false;
   function serve(i, key) {
     if (served[i] === key) return; served[i] = key;
-    now[i]?.dispose(); now[i] = null; drop(dishes[i]); dishes[i] = null; plates[i]?.steam?.dispose(); plates[i]?.dish.dispose(); plates[i] = null; rims[i] = null; if (!key) return;
+    now[i]?.dispose(); now[i] = null; drop(dishes[i]); dishes[i] = null; plates[i]?.steam?.dispose(); plates[i]?.dish.dispose(); plates[i]?.tool.dispose(); plates[i] = null; tools[i] = null; rims[i] = null; if (!key) return;
     const glass = dinner ? DISHES[key].drink : key, d = CUPS[glass] ?? GLASSES[glass]; now[i] = createCup(glass, light); cups[i].add(now[i].group); rims[i] = { x: d.grip, z: 0, y: d.tall + BASE - HOLD, r: d.top };
     cups[i].userData.shape = { rim: { ...rims[i], r: d.top + 0.0035 }, straw: d.float === 'ice' ? new THREE.Vector3(d.grip + STRAW[0], STRAW[1], STRAW[2]) : null }; // for the hand that holds it
     if (d.saucer) { const s = dishes[i] = saucer(d.saucer, light), a = turns[i]; s.position.set(rest[i].x + d.grip * Math.cos(a), TOP, rest[i].z - d.grip * Math.sin(a)); s.visible = false; group.add(s); }
     if (dinner) { // the plate before one, a little to the left of the glass
       const dish = createDish(key, light), { x, z, yaw } = SEATS[i]; dish.group.position.set(x + 0.42 * Math.sin(yaw) + 0.09 * Math.cos(yaw), TOP + 0.002, z + 0.42 * Math.cos(yaw) - 0.09 * Math.sin(yaw)); dish.group.rotation.y = yaw; group.add(dish.group);
-      const steam = dish.steam ? createSteam(0.06, 0.17) : null; if (steam) { steam.mesh.position.y = 0.035; dish.group.add(steam.mesh); } plates[i] = { dish, steam };
+      const steam = dish.steam ? createSteam(0.06, 0.17) : null; if (steam) { steam.mesh.position.y = 0.035; dish.group.add(steam.mesh); } 
+      const tool = createTool(key, light), c = dish.group.position, way = new THREE.Vector3(-0.5, 0, 0.85).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw).normalize(), hand = tool.kind === 'hand', far = hand ? 0.03 : 0.118; // it lies on the plate's edge, its end toward the right hand
+      tool.group.position.set(c.x - far * way.x, TOP + (hand ? 0.07 : 0.022), c.z - far * way.z); tool.group.rotation.set(0, Math.atan2(way.x, way.z), 0); group.add(tool.group);
+      plates[i] = { dish, steam, tool }; tools[i] = { object: tool.group, tip: tool.tip, food: new THREE.Vector3(c.x, TOP + 0.022, c.z) };
     }
   }
   return {
-    group, seats: SEATS, middle, cups, rest, rims, meet: new THREE.Vector3(TABLE[0], TOP + 0.34, TABLE[1]),
+    group, seats: SEATS, middle, cups, rest, rims, tools, meet: new THREE.Vector3(TABLE[0], TOP + 0.34, TABLE[1]),
     /** state: of createDoing; first: whether 'me' sits on seats[0]. */
     set(state, first = true) {
       const begins = state.phase === 'on' && !on; on = state.phase === 'on'; desk.visible = on || state.phase === 'choose';
