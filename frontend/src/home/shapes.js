@@ -124,6 +124,44 @@ const MAKE = {
   picture: (b, c, k, o) => k.frame(0.94, 1.24, o.cover), wide: (b, c, k, o) => k.frame(1.4, 0.86, o.cover),
   mirror: (b, c, k, o) => { const y0 = k.y; b(new THREE.TorusGeometry(0.385, 0.015, 10, 64), c[1], c[2], { at: [0, 0, 0] }); const g = new THREE.CircleGeometry(0.38, 48); b(g, k.night ? '#7d6a5b' : '#c9ccca', 'plain', { at: [0, 0, 0.002], glow: 1, tint: (q, p, n) => { const [x] = k.local(p); q.multiplyScalar(0.72 + 0.5 * Math.max(0, 1 - Math.abs(0.9 * x + 0.5 * (p.y - y0) - 0.05) * 3)); } }); },
   ledge: (b, c, k) => { b(block(1.1, 0.035, 0.24, 0.008, 0, 5), c[1], c[2] === 'wood' ? 'woodx' : c[2], { at: [0, -0.19, 0] }); k.vase(-0.38, -0.172, 0.01, 0.2); k.books(0.02, -0.172, 0, 0, 2); k.pot(0.06, 0.1, ['', '#ddd5c6', 'glaze'], [0.36, -0.172, 0]); const list = []; for (let i = 0; i < 46; i++) { const a = i * 2.4; list.push([0.36 + 0.025 * Math.cos(a), -0.08 + 0.05 * (i % 5) / 5, 0.025 * Math.sin(a), a, 0.9 - 0.03 * i, 0.09, 0.014]); } b(foliage(list), '#5f7a55', 'leaf', { thin: true }); },
+  // ---- what guests leave (gifts.js) ----
+  flowers: (b, c, k, o, r) => {
+    b(k.turned([[0.001, 0], [0.042, 0], [0.05, 0.012], [0.056, 0.05], [0.044, 0.11], [0.036, 0.14], [0.043, 0.165], [0.038, 0.163], [0.03, 0.135], [0.001, 0.13]], 28), o.cover === 1 ? '#5f7a74' : '#e6dccb', 'glaze'); const list = [], n = [7, 6, 9][o.cover] ?? 7;
+    for (let i = 0; i < n; i++) {
+      const a = i * 2.4 + 0.4, far = i ? 0.045 + 0.03 * Math.sqrt(i / n) : 0, tall = 0.335 - 0.75 * far + 0.018 * r(), end = [far * Math.cos(a), tall, far * Math.sin(a)], lean = [0.6 * Math.sin(a) * far * 9, 0, -0.6 * Math.cos(a) * far * 9], put = (g, colour, y = 0, more = {}) => b(g, colour, 'leaf', { at: [end[0], end[1] + y, end[2]], turn: lean, ...more });
+      b(pipe([[0.012 * Math.cos(a), 0.14, 0.012 * Math.sin(a)], [0.6 * end[0], 0.24, 0.6 * end[2]], end], 0.0028, 5, 6), '#5d7a48', 'leaf');
+      if (o.cover === 0) { // tulips: a cup of petals, darker below
+        const cup = k.turned([[0.001, -0.004], [0.017, 0.002], [0.025, 0.02], [0.023, 0.04], [0.014, 0.056], [0.01, 0.05], [0.001, 0.03]], 14), at = cup.attributes.position; for (let v = 0; v < at.count; v++) if (at.getY(v) > 0.045) at.setY(v, at.getY(v) + 0.008 * Math.cos(3 * Math.atan2(at.getZ(v), at.getX(v)))); cup.computeVertexNormals(); put(cup, c[1], 0, { tint: (q, p) => q.multiplyScalar(0.72 + 0.4 * Math.min(1, Math.max(0, (p.y - k.y - tall) / 0.05))) });
+      } else if (o.cover === 1) { // peonies: many round petals
+        for (let j = 0; j < 9; j++) { const e = j * 2.4, d = j ? 0.02 : 0; const g = new THREE.SphereGeometry(0.021, 10, 7); g.scale(1, 0.85, 1); g.translate(d * Math.cos(e), 0.018 - 0.008 * (j % 3), d * Math.sin(e)); put(g, j % 3 ? c[1] : '#f1b9c1', 0); }
+      } else { // daisies
+        for (let j = 0; j < 12; j++) { const e = (j / 12) * 2 * Math.PI, g = new THREE.SphereGeometry(1, 6, 4); g.scale(0.0125, 0.0022, 0.0048); g.translate(0.0165, 0, 0); g.rotateZ(0.12); g.rotateY(e); put(g, c[1], 0.004); } const eye = new THREE.SphereGeometry(0.0078, 10, 6); eye.scale(1, 0.6, 1); put(eye, '#d9a22f', 0.006);
+      }
+    }
+    for (let i = 0; i < 12; i++) { const a = i * 2.4; list.push([0.02 * Math.cos(a), 0.15 + 0.008 * (i % 4), 0.02 * Math.sin(a), a, 0.75 + 0.35 * (i % 3), 0.085 + 0.02 * r(), 0.011]); } b(foliage(list), '#6a8752', 'leaf', { thin: true });
+  },
+  sweets: (b, c, k) => { // open, its lid leaning on it, a ribbon on the lid
+    const W = 0.22, D = 0.145, z0 = 0.03, wall = (w, d, x, z) => b(block(w, 0.034, d, 0.002), c[1], c[2], { at: [x, 0.017, z0 + z] }); b(new THREE.BoxGeometry(W, 0.005, D), c[1], c[2], { at: [0, 0.004, z0] }); for (const s of [-1, 1]) { wall(W, 0.004, 0, s * (D / 2 - 0.002)); wall(0.004, D, s * (W / 2 - 0.002), 0); }
+    b(new THREE.BoxGeometry(W - 0.01, 0.002, D - 0.01), '#f0e2c4', 'linen', { at: [0, 0.012, z0] });
+    for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) { const x = (i - 2) * 0.041, z = z0 + (j - 1) * 0.043, q = (i * 2 + j * 3) % 5, dark = ['#4a2a1b', '#6b3d22', '#efe0c6', '#3a1f16', '#8a5530'][q]; b(new THREE.CylinderGeometry(0.0185, 0.0145, 0.014, 14, 1, true), '#c9a35c', 'metal', { at: [x, 0.02, z] });
+      if (q % 2) b(block(0.025, 0.02, 0.025, 0.005), dark, 'glaze', { at: [x, 0.028, z], turn: [0, 0.3 * q, 0] }); else { const g = new THREE.SphereGeometry(0.015, 14, 9); g.scale(1, 0.85, 1); b(g, dark, 'glaze', { at: [x, 0.027, z] }); } b(q === 2 ? new THREE.SphereGeometry(0.004, 7, 5) : new THREE.BoxGeometry(0.02, 0.0014, 0.003), q === 2 ? '#a8332f' : q % 2 ? '#e9d3a8' : '#f3e6cc', 'glaze', { at: [x, q === 2 ? 0.0415 : q % 2 ? 0.0388 : 0.04, z], turn: [0, 0.7, 0] }); }
+    const tip = [-1.12, 0, 0], on = (g, colour, stuff, x, up, out) => b(g, colour, stuff, { at: [x, 0.048 + up * Math.cos(0.45) + out * 0.43, -0.068 - up * Math.sin(0.45) + out * 0.9], turn: [tip[0] + Math.PI / 2 - 0.9, 0, 0] });
+    on(block(W + 0.006, 0.096, 0.012, 0.002), c[1], c[2], 0, 0, 0); on(new THREE.BoxGeometry(0.014, 0.0965, 0.0145), '#d9b06a', 'velvet', 0.045, 0, 0); on(new THREE.BoxGeometry(W + 0.007, 0.012, 0.0145), '#d9b06a', 'velvet', 0, 0.01, 0);
+    for (const s of [-1, 1]) { const g = new THREE.TorusGeometry(0.013, 0.0035, 7, 16); g.scale(1.25, 0.75, 1); g.rotateZ(0.5 * s); g.translate(s * 0.014, 0, 0); on(g, '#e3bd78', 'velvet', 0.045, 0.012, 0.011); } on(new THREE.SphereGeometry(0.0055, 8, 6), '#e3bd78', 'velvet', 0.045, 0.012, 0.012);
+  },
+  candle: (b, c, k) => { // wax in coloured glass on a small brass plate; it burns in the evening
+    const night = k.night; b(k.turned([[0.001, 0], [0.06, 0], [0.066, 0.007], [0.063, 0.0095], [0.05, 0.0075], [0.001, 0.0075]], 32), '#b08a4a', 'metal');
+    b(k.turned([[0.001, 0.005], [0.036, 0.005], [0.041, 0.011], [0.0425, 0.092], [0.0405, 0.094], [0.0385, 0.092], [0.038, 0.074]], 32), c[1], c[2], { tint: (q, p) => { if (night) q.multiplyScalar(1 + 1.5 * Math.max(0, 1 - Math.abs(p.y - k.y - 0.066) / 0.05)); } });
+    b(new THREE.CircleGeometry(0.0385, 28).rotateX(-Math.PI / 2), '#f3e6cb', 'plain', { at: [0, 0.074, 0], ...(night && { glow: 1.15 }) }); b(block(0.036, 0.03, 0.002, 0.0008), '#f1e8d6', 'linen', { at: [0, 0.042, 0.0418] }); for (const [w, y] of [[0.022, 0.048], [0.014, 0.041], [0.018, 0.035]]) b(new THREE.BoxGeometry(w, 0.0016, 0.001), '#4a3a2c', 'plain', { at: [0, y, 0.0431] });
+    b(new THREE.CylinderGeometry(0.0009, 0.0009, 0.014, 6), '#2a211b', 'plain', { at: [0, 0.08, 0] }); if (night) { const f = k.turned([[0.0005, 0], [0.0048, 0.006], [0.0056, 0.012], [0.0034, 0.023], [0.0004, 0.034]], 12); b(f, '#ffdf9a', 'plain', { at: [0, 0.083, 0], glow: 1.7 }); k.halo([0, 0.1, 0], 0.42, '#ff9f4a', 0.6); }
+  },
+  cactus: (b, c, k) => {
+    k.pot(0.056, 0.082, c); for (let i = 0; i < 16; i++) { const a = i * 2.4, d = 0.044 * Math.sqrt((i + 0.5) / 16); b(new THREE.IcosahedronGeometry(0.0055, 0), i % 3 ? '#a89a84' : '#d8ccb6', 'stone', { at: [d * Math.cos(a), 0.074, d * Math.sin(a)] }); }
+    const body = (w, tall, x, y, z) => { const ribs = 10, g = new THREE.SphereGeometry(1, 40, 18), q = g.attributes.position; for (let i = 0; i < q.count; i++) { const a = Math.atan2(q.getZ(i), q.getX(i)), f = 0.9 + 0.1 * Math.cos(ribs * a); q.setX(i, q.getX(i) * f); q.setZ(i, q.getZ(i) * f); } g.scale(w, tall / 2, w); g.computeVertexNormals(); b(g, '#5f8a5a', 'leaf', { at: [x, y + tall / 2, z], tint: (e, p) => { const [lx, lz] = k.local(p); e.multiplyScalar(0.8 + 0.28 * Math.cos(ribs * Math.atan2(lz - z, lx - x))); } });
+      for (let i = 0; i < ribs; i++) for (let j = 0; j < 5; j++) { const a = (i / ribs) * 2 * Math.PI, u = -0.55 + 0.32 * j, s = Math.sqrt(1 - u * u); for (const t of [-0.5, 0.5]) b(new THREE.ConeGeometry(0.0007, 0.0085, 3).translate(0, 0.004, 0), '#f3ead2', 'plain', { at: [x + w * s * Math.cos(a), y + tall / 2 + (u * tall) / 2, z + w * s * Math.sin(a)], turn: [Math.sin(a) * 1.4 + t * 0.5, 0, -Math.cos(a) * 1.4 + t * 0.4] }); } };
+    body(0.037, 0.108, -0.006, 0.07, 0); body(0.019, 0.05, 0.034, 0.072, 0.016);
+    for (let i = 0; i < 9; i++) { const a = (i / 9) * 2 * Math.PI, g = new THREE.SphereGeometry(1, 6, 5); g.scale(0.01, 0.0026, 0.0048); g.translate(0.009, 0, 0); g.rotateZ(0.65); g.rotateY(a); b(g, '#e5628a', 'leaf', { at: [-0.006, 0.178, 0] }); } b(new THREE.SphereGeometry(0.0045, 8, 6), '#f3cf5a', 'leaf', { at: [-0.006, 0.181, 0] });
+  },
 };
 
 /**
@@ -131,7 +169,7 @@ const MAKE = {
  * Returns { group, dispose }: the group is at the piece's place, so moving it moves the piece (its light is made anew when it is put down).
  */
 export function buildPiece(p, { light, material, lit }) {
-  const at = stand(p), kind = PIECES[p.kind], wall = kind.on === 'wall', y = wall ? p.y : 0, inside = { at: [at.x, y, at.z], turn: [0, at.turn, 0] }, kit = createKit(light), codes = [], r = seeded([...p.id].reduce((n, ch) => n * 31 + ch.charCodeAt(0), 7) % 99991);
+  const at = stand(p), kind = PIECES[p.kind], wall = kind.on === 'wall', small = kind.on === 'small', y = wall ? p.y : small ? at.low : 0, inside = { at: [at.x, y, at.z], turn: [0, at.turn, 0] }, kit = createKit(light), codes = [], r = seeded([...p.id].reduce((n, ch) => n * 31 + ch.charCodeAt(0), 7) % 99991);
   const cover = COVERS[kind.cover][p.cover] ?? COVERS[kind.cover][0], o = { lit: lit && !!kind.lamp, cover: p.cover };
   const b = (g, colour, stuff, more = {}) => { codes.push([g.attributes.position.count, codeOf(stuff)]); kit.add(g, colour, { inside, floor: !wall, ...more }); };
   const q0 = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, at.turn, 0)), main = new THREE.Vector3();
@@ -139,7 +177,7 @@ export function buildPiece(p, { light, material, lit }) {
   const seam = (way) => { const m = main.clone().set(...way).normalize().applyQuaternion(q0); return (c, p, n) => c.multiplyScalar(0.3 + 0.7 * Math.min(1, Math.max(0, n.dot(m)) * 1.2)); };
   const toWorld = (x, h, z) => [at.x + x * Math.cos(at.turn) + z * Math.sin(at.turn), y + h, at.z + z * Math.cos(at.turn) - x * Math.sin(at.turn)];
   const k = {
-    seam, y, night: lit, turned: kit.turned, local: (q) => { const x = q.x - at.x, z = q.z - at.z; return [x * Math.cos(at.turn) - z * Math.sin(at.turn), x * Math.sin(at.turn) + z * Math.cos(at.turn)]; },
+    seam, y, night: lit, turned: kit.turned, halo: (q, size, colour, strength) => kit.halo(toWorld(...q), size, colour, strength), local: (q) => { const x = q.x - at.x, z = q.z - at.z; return [x * Math.cos(at.turn) - z * Math.sin(at.turn), x * Math.sin(at.turn) + z * Math.cos(at.turn)]; },
     feet(w, d, h, t) { for (const i of [-1, 1]) for (const j of [-1, 1]) b(new THREE.CylinderGeometry(t, t * 0.8, h, 10), '#3b2a20', 'woody', { at: [(i * w) / 2, h / 2, (j * d) / 2] }); },
     books(x, h, z, turn, n) { let up = h; for (let i = 0; i < n; i++) { const t = 0.022 + 0.016 * r(), w = 0.25 - 0.035 * i; b(block(w * 0.74, t, w, 0.003), BOOKS[Math.floor(r() * 8)], 'linen', { at: [x, up + t / 2, z], turn: [0, turn + 0.25 * (r() - 0.5), 0] }); up += t; } },
     vase(x, h, z, tall, sprig = true) {
@@ -156,11 +194,13 @@ export function buildPiece(p, { light, material, lit }) {
       const m = kit.sheet(new THREE.PlaneGeometry(w - 0.04, h - 0.04, 6, 6), paint(Math.round(360 * w), Math.round(360 * h), (g, W, H, rand) => { const e = 0.07 * W; g.fillStyle = '#efe8da'; g.fillRect(0, 0, W, H); g.save(); g.translate(e, e); g.beginPath(); g.rect(0, 0, W - 2 * e, H - 2 * e); g.clip(); ART[n](g, W - 2 * e, H - 2 * e, rand); g.restore(); for (let i = 0; i < 30; i++) spot(g, rand() * W, rand() * H, W * 0.2, i % 2 ? '255,255,255' : '60,40,20', 0.03); }), { at: [0, 0, 0], name: 'art' }); kit.place(m.geometry, inside); m.geometry.attributes.color && kit.bake(m.geometry, 0xffffff, { floor: false });
     },
   };
-  if (!wall && kind.on !== 'rug' && kind.on !== 'high') { const [w, d] = kind.size; kit.under(at.x, at.z, w * (p.kind === 'arc' ? 0.36 : 1.0) + 0.34, d + 0.34, p.kind === 'arc' ? 0 : 0.72, at.turn); if (w > 1) kit.under(at.x, at.z, w + 0.9, d + 0.8, 0.34, at.turn); }
+  if (small) kit.under(at.x, at.z, kind.size[0] + 0.05, kind.size[1] + 0.05, 0.62, at.turn);
+  else if (!wall && kind.on !== 'rug' && kind.on !== 'high') { const [w, d] = kind.size; kit.under(at.x, at.z, w * (p.kind === 'arc' ? 0.36 : 1.0) + 0.34, d + 0.34, p.kind === 'arc' ? 0 : 0.72, at.turn); if (w > 1) kit.under(at.x, at.z, w + 0.9, d + 0.8, 0.34, at.turn); }
   MAKE[p.kind](b, cover, k, o, r);
   const group = kit.done(); group.name = 'piece'; group.getObjectByName('shadow').removeFromParent();
   const things = group.getObjectByName('things'), stuff = new Float32Array(things.geometry.attributes.position.count); let i = 0; for (const [n, code] of codes) { stuff.fill(code, i, i + n); i += n; }
   things.geometry.setAttribute('stuff', new THREE.BufferAttribute(stuff, 1)); things.material.dispose(); things.material = material;
+  if (small) group.getObjectByName('under').geometry.translate(0, y, 0); // its shadow lies on the table
   const back = new THREE.Matrix4().compose(new THREE.Vector3(...inside.at), new THREE.Quaternion().setFromEuler(new THREE.Euler(...inside.turn)), new THREE.Vector3(1, 1, 1)).invert();
   for (const m of group.children) m.geometry.applyMatrix4(back); group.position.set(...inside.at); group.rotation.y = at.turn;
   return { id: p.id, group, high: at.top, dispose: kit.dispose };

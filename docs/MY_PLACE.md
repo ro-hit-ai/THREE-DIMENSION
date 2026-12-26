@@ -5,7 +5,7 @@ home screen. Nothing is downloaded, nothing costs anything, and nothing is sent:
 
 Code: `frontend/src/home/`. It is loaded when it is first opened (`door.js`), so the page starts as before.
 
-- `pieces.js`: the 26 pieces as numbers: size, covers, where one sits, what light it gives. Also the walls and floors.
+- `pieces.js`: the 30 pieces as numbers: size, covers, where one sits, what light it gives. Also the walls and floors.
 - `plan.js`: the rules. A **plan** is `{ v, wall, floor, light, pieces }`; a piece is `{ id, kind, cover, x, z, turn }`, on a wall `{ id, kind, cover, wall, u, y }`. Each piece is a box in the
   room, and two boxes never share room (`trouble`); so a hanging lamp fits over a table and a picture over a sideboard. Rugs lie under everything but other rugs. The window, the door and
   the floor inside it stay free. Put down where there is no room, a piece goes to the nearest free spot up to 0.7 m away (`settle`), else back.
@@ -16,6 +16,9 @@ Code: `frontend/src/home/`. It is loaded when it is first opened (`door.js`), so
 - `shapes.js`: the furniture, each piece a group of its own so that it can be moved. `stuff.js`: one shader for all of it: weave, velvet, leather, grain, marble, and the window's
   light on the floor.
 - `index.js`: the screen: walking, and the furnish mode. `thumbs.js`: the pictures in the panel, taken from the pieces themselves.
+
+**Small things** (`on: 'small'`, the group Gifts) stand on a table where its top is free (`top: { high, free }` in `pieces.js`), else on the floor. Their height `y` is worked out by `plan.js` (`rest`) and never taken
+from what was saved. `fresh(kind, plan, [x, z])` finds the nearest table with room. A table takes along what stands on it (`putIn`); when it is removed, that stands on the floor (`takeOut`).
 
 **A new piece**: a line in `PIECES` and a function of the same name in `MAKE` (`shapes.js`), the front toward +z. `test/place.test.js` builds it in every cover and checks that it is no
 larger than it says, and that all of it can be walked round.

@@ -4,9 +4,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as THREE from 'three';
 import { COVERS, FLOORS, PIECES, WALLS } from '../src/home/pieces.js';
-import { KEY, MOST, ROOM, corners, firstPlan, fresh, inside, keepPlan, keptPlan, meets, onWall, readPlan, settle, stand, trouble, turnBy, writePlan } from '../src/home/plan.js';
+import { KEY, MOST, ROOM, corners, firstPlan, fresh, inside, keepPlan, keptPlan, meets, onWall, putIn, readPlan, rest, settle, stand, takeOut, trouble, turnBy, writePlan } from '../src/home/plan.js';
 import { besideSeat, canSit, createFloor, createWalker, seatFor, seatsOf } from '../src/home/walk.js';
 import { createFlat } from '../src/home/flat.js';
+import { GIFTS } from '../src/home/gifts.js';
 
 const near = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) <= e, `${a} is not ${b}`);
 const whole = (plan) => { for (const p of plan.pieces) assert.equal(trouble(p, plan.pieces), null, `${p.kind} ${p.id}`); };
@@ -49,6 +50,32 @@ test('turning goes on to the next way it fits, and never into something', () => 
   const plan = firstPlan(), bed = plan.pieces.find((p) => p.kind === 'bed'); for (const steps of [1, -1]) { const q = turnBy(bed, plan.pieces, steps); assert.equal(trouble(q, plan.pieces), null); }
   let p = { id: 'x', kind: 'low', cover: 0, x: 0, z: 0, turn: 0 }; for (let i = 0; i < 24; i++) p = turnBy(p, [], 1); near(Math.abs(Math.sin(p.turn / 2)), 0, 1e-6);
   const back = turnBy(turnBy({ ...p, turn: 0 }, [], 1), [], -1); near(back.turn, 0);
+});
+
+test('what a guest leaves stands on a table where there is room, else on the floor, and is a piece like any other', () => {
+  assert.equal(Object.keys(GIFTS).length, 4); for (const [k, g] of Object.entries(GIFTS)) { assert.ok(g.name && PIECES[g.kind], k); assert.deepEqual([PIECES[g.kind].on, PIECES[g.kind].group], ['small', 'Gifts'], k); }
+  const plan = firstPlan(); for (const g of Object.values(GIFTS)) { const p = fresh(g.kind, plan, [2, 1]); assert.ok(p.y > 0.3, `${g.kind}: on a table`); plan.pieces.push(p); } whole(plan); assert.equal(new Set(plan.pieces.slice(-4).map((p) => p.y)).size > 0, true);
+  const bare = empty(), p = fresh('flowers', bare, [1, 1]); assert.equal(p.y, 0); assert.equal(trouble(p, []), null);
+  for (let n = 0; n < 25; n++) { const q = fresh('sweets', plan, [0, 0]); if (!q) break; plan.pieces.push(q); } whole(plan); assert.ok(plan.pieces.length <= MOST);
+});
+const table = (more = {}) => ({ id: 't', kind: 'dining', cover: 0, x: 0, z: 0, turn: 0, ...more }), gift = (more = {}) => ({ id: 'g', kind: 'candle', cover: 0, x: 0.4, z: 0, turn: 0, ...more });
+test('a small thing takes the height of what is under it, and not half beside a table', () => {
+  assert.equal(rest(gift(), [table()]).y, 0.75); assert.equal(rest(gift(), []).y, 0); assert.equal(trouble(gift({ x: 0.8 }), [table()]), 't', 'over the edge'); assert.equal(trouble(gift({ x: 0 }), [table()]), 't', 'the bowl stands there');
+  const q = settle(gift({ x: 0.66 }), [table()]); assert.equal(trouble(q, [table()]), null); assert.equal(q.y, 0.75); const on = rest(gift(), [table()]); assert.equal(trouble({ ...gift({ id: 'h', x: 0.45 }), kind: 'cactus' }, [table(), on]), 'g', 'two on one spot');
+});
+test('a table takes what stands on it along; without it the thing stands on the floor', () => {
+  const list = [table(), rest(gift(), [table()])], to = table({ x: 1, z: 0.5, turn: Math.PI / 2 }); assert.equal(trouble(to, list), null); assert.equal(trouble(table({ x: 0.3 }), list), null, 'its own candle is not in the way');
+  const [t, g] = putIn(list, to); assert.equal(t, to); near(g.x, 1); near(g.z, 0.1); near(g.turn, Math.PI / 2); assert.equal(trouble(g, [t]), null); assert.equal(rest(g, [t]).y, 0.75);
+  const left = takeOut(list, 't'); assert.deepEqual(left.map((p) => [p.id, p.y]), [['g', 0]]); assert.equal(takeOut(list, 'g').length, 1);
+});
+test('on every table, turned any way, a gift is still there after it was kept and read again', () => {
+  for (const kind of Object.keys(PIECES).filter((k) => PIECES[k].top)) for (const g of Object.values(GIFTS)) for (let i = 0; i < 24; i++) {
+    const start = { ...empty(), pieces: [{ id: 't', kind, cover: 0, x: 0.1234567, z: -0.2345678, turn: 0 }] }; const one = fresh(g.kind, start); assert.ok(one.y > 0, `${g.kind} on ${kind}`);
+    const turned = putIn([...start.pieces, one], { ...start.pieces[0], x: 0.7654321, turn: (i * Math.PI) / 12 - Math.PI }), read = readPlan(JSON.parse(writePlan({ ...start, pieces: turned }))); assert.equal(read.pieces.length, 2, `${g.kind} on ${kind}, ${i}`); assert.equal(read.pieces[1].y, one.y);
+  }
+});
+test('kept in any order, the tables are read first; a strange height is put right', () => {
+  const p = readPlan({ pieces: [rest(gift(), [table()]), table()] }); assert.deepEqual(p.pieces.map((q) => [q.id, q.y]), [['t', undefined], ['g', 0.75]]); assert.equal(writePlan(readPlan(JSON.parse(writePlan(p)))), writePlan(p)); assert.equal(readPlan({ pieces: [gift({ y: 9 })] }).pieces[0].y, 0);
 });
 
 test('kept and read again it is the same, and small enough to be sent one day', () => {
