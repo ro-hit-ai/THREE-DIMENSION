@@ -8,11 +8,13 @@ import { candle, chair } from './things.js';
 
 const DAY = { sky: '#fff6ea', soil: '#d9b48c', all: 0.7, lamps: [{ at: [2.2, 2.1, 1.6], colour: '#fff3dc', power: 0.75, reach: 2.2 }] }; // as in cafe.js by day
 const NIGHT = { sky: '#a99bb8', soil: '#8a5a4a', all: 0.52, sun: { from: [2.8, 2.6, -3.6], colour: '#9fb4ff', power: 0.2 }, lamps: [{ at: [0, 1.75, 0.3], colour: '#ffc078', power: 0.85, reach: 1.3 }] }; // as in rooftop.js: the strings of lamps, the moon, and more of the candle
-const TOP = 0.7, RADIUS = 0.34, HOLD = 0.05; // the table's height and how wide it is; a cup is held this high over it
+export const HOLD = 0.05;
+const TOP = 0.7, RADIUS = 0.34; // the table's height and how wide it is; a cup is held this high over it
 const FAR = 0.62, TURN = 1.1, AHEAD = 0.41, ASIDE = 0.1, HANDLE = -0.4; // as avatar/hold.js needs it: from the seat to the table's middle; how far each turns to the other; the cup before one and to one's right; its handle a little toward one
 /** Where there is a table. middle: what the picture turns to: so far in that on a narrow phone the camera, further back, is still in the room and not in the door. */
 const SPOTS = { cafe: { middle: [0, -1.2], light: DAY }, rooftop: { middle: [0, -1.2], light: NIGHT, dinner: true } };
-const WIDE = 24, BASE = 0.006; // corners round a cup; how thick its bottom is
+export const BASE = 0.006;
+const WIDE = 24; // corners round a cup; how thick its bottom is
 
 /** By choice (THINGS.cafe.choices). low, top: the drink's radius at the bottom and at the rim; tall; grip: from the cup's middle to where a hand holds it; float: what swims in it. */
 export const CUPS = {
@@ -31,13 +33,13 @@ const STRAW = [0.034, 0.205 - HOLD, -0.01]; // its tip, from the glass's middle
 const colourOf = (hex) => new THREE.Color(hex);
 
 /** All of a kit's shapes as one mesh; what else it makes for a whole place is not needed here. */
-function solid(kit) {
+export function solid(kit) {
   for (const o of [...kit.done().children]) if (o.name === 'shadow') { o.geometry.dispose(); o.material.dispose(); o.removeFromParent(); }
   return kit.group;
 }
 
 /** Steam over something hot, always upright and turned to the viewer, also from a cup that is tilted. wide: half its width. */
-function createSteam(wide, high = 0.2) {
+export function createSteam(wide, high = 0.2) {
   const m = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, uniforms: { time: { value: 0 }, much: { value: 0 }, wide: { value: wide } },
     vertexShader: 'uniform float wide; varying vec2 at; void main() { at = uv; vec4 o = modelMatrix * vec4(0.0, 0.0, 0.0, 1.0); o.y += position.y; vec4 p = viewMatrix * o; p.x += position.x * wide * (0.8 + 0.7 * uv.y); gl_Position = projectionMatrix * p; }',
@@ -53,8 +55,8 @@ function createSteam(wide, high = 0.2) {
 }
 
 /** One cup, its origin where a hand holds it: the cup is on the +x side of that, as for a right hand. */
-function createCup(key, day) {
-  const d = CUPS[key] ?? GLASSES[key], kit = createKit(day), own = [], group = new THREE.Group(), base = BASE, x = d.grip, y = -HOLD, wall = 0.0035, at = [x, y, 0];
+export function createCup(key, day, d = CUPS[key] ?? GLASSES[key]) {
+  const kit = createKit(day), own = [], group = new THREE.Group(), base = BASE, x = d.grip, y = -HOLD, wall = 0.0035, at = [x, y, 0];
   group.name = key;
   const radius = (h) => d.low + (d.top - d.low) * (d.glass ? h : Math.sqrt(h)); // a cup is round below, a glass is straight
   const hold = (g, m, name) => { own.push(g, m); const o = new THREE.Mesh(g, m); o.name = name; group.add(o); return o; };
@@ -122,7 +124,7 @@ function table([x, z], seats, light, dinner) {
   }
   return solid(kit);
 }
-function saucer(r, light) {
+export function saucer(r, light) {
   const kit = createKit(light); kit.add(kit.turned([[0.001, 0], [r * 0.56, 0], [r + 0.002, 0.009], [r, 0.011], [r * 0.55, 0.003], [0.001, 0.003]], 28), '#fffaf2', { floor: false }); return solid(kit);
 }
 const drop = (o) => { o?.traverse((m) => { m.geometry?.dispose(); m.material?.map?.dispose(); m.material?.dispose(); }); o?.removeFromParent(); };
