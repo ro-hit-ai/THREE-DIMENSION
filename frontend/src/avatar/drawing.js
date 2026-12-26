@@ -70,6 +70,14 @@ function addCartoon(shader, uniform, far, { uv = 'vMapUv', reach = 0.007, eye = 
     .replace('#include <clearcoat_normal_fragment_begin>', `if (cartoon > 0.5 && !(${eye})) { normal = nonPerturbedNormal; diffuseColor.rgb = cartoonOwn; ${calm} } // the colour too: pores and fine lines shade it
       #include <clearcoat_normal_fragment_begin>`)
     .replace('#include <opaque_fragment>', `
+      if (cartoon < 0.5) { // the finish of the realistic look: the lamps behind trace the outline, warm, and colours a little fuller than in life
+        #if NUM_DIR_LIGHTS > 2
+        float turned = 1.0 - saturate(max(dot(nonPerturbedNormal, normalize(vViewPosition)), dot(normal, normalize(vViewPosition)))), rim = turned * turned * turned;
+        vec3 behind = directionalLights[2].color * saturate(0.35 + 0.65 * dot(nonPerturbedNormal, directionalLights[2].direction)) + directionalLights[3].color * saturate(0.35 + 0.65 * dot(nonPerturbedNormal, directionalLights[3].direction));
+        outgoingLight += rim * behind * vec3(1.0, 0.86, 0.74) * (0.10 + 0.55 * diffuseColor.rgb)${hair ? ' * 0.5' : ''};
+        #endif
+        outgoingLight = max(vec3(0.0), mix(vec3(dot(outgoingLight, ${LUM})), outgoingLight, 1.10));
+      }
       if (cartoon > 0.5) {
         vec3 own = diffuseColor.rgb, lit = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
         float grey = max(dot(own, ${LUM}), 0.0005), level = dot(lit, ${LUM}) / grey; // how much light falls here, shadows included: 1 = as bright as its own colour

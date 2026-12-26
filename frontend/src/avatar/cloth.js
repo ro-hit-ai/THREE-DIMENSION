@@ -98,13 +98,13 @@ const MAN_DRESS = `${CLOTH_GLSL}\n${PRINT_GLSL}\n uniform vec3 dressOn, topA, to
           }
           if (dressOn.y < 0.5) return c;
           made = clothPattern(legKind, clothAt(vCloth, 2), legA, legB, sh) * clamp(pow(lum / 0.0233, 0.55), 0.35, 1.5);
-        } else if (at.y > 0.69 && at.x > 0.236 && at.x < 0.43 && lum < 0.2 && vCloth.y < 0.2) { // shoes: the sole and the inside stay dark
+        } else if (vCloth.y < 0.2) { // shoes, their heels too: the sole and the inside stay dark
           if (dressOn.z < 0.5) return c;
           made = shoeA * clamp(0.62 + lum * 9.0, 0.0, 1.5); made = mix(made, vec3(0.012), 1.0 - smoothstep(0.012, 0.02, vCloth.y)); clothShine = 0.35 * dressOn.z;
           return made;
         } else if (at.y > 0.865 && at.x > 0.4 && c.b < 1.45 * c.r) return c; // the undershirt in the open collar
         else {
-          int part = at.x < 0.305 && (at.y > 0.44 || high) ? 1 : 0;
+          int part = at.x < 0.305 && (at.y > 0.44 || high) ? 1 : 0; if (high && at.y < 0.465 && lum < 0.12) lum = 0.33; // the picture is dark there: a black patch on the shoulder
           if (dressOn.x > 0.5) made = clothPattern(topKind, clothAt(vCloth, part), topA, topB, sh) * clamp(lum / 0.362, 0.25, 1.35);
           if (part == 0) made = withPrint(made, vCloth);
         }
@@ -133,7 +133,7 @@ const HER_DRESS = /* glsl */`
       if (dressOn.y < 0.5) return c;
       made = clothPattern(legKind, clothAt(vCloth, 2), legA, legB, sh) * clamp(pow(fold, 0.55), 0.35, 1.5);
     } else {
-      int at = part == 1 ? 1 : 0;
+      int at = part == 1 ? 1 : 0; if (vCloth.y > 1.38 && lum < 0.12) lum = 0.9 * ${HER_SHIRT.toFixed(3)}; // the picture is dark there: a black patch on the shoulder
       if (dressOn.x > 0.5) made = clothPattern(topKind, clothAt(vCloth, at), topA, topB, sh) * clamp(lum / ${HER_SHIRT.toFixed(3)}, 0.25, 1.35);
       if (at == 0) made = withPrint(made, vCloth);
     }

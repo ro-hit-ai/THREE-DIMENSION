@@ -17,8 +17,19 @@ const HER = {
   full: { chest: [1.17, 1.22], waist: [1.28, 1.38], hips: [1.29, 1.31], neck: 1.13, upper: 1.34, fore: 1.17, thigh: 1.32, calf: 1.19, shoulders: 0.014, arms: 0.11 },
 };
 export const BUILDS = { male: HIS, female: HER };
+/** The figure everybody has, under any body shape: a waist, long lean limbs and trousers that follow the leg. The bodies as they came are cut wide, like work clothes. */
+export const FIGURE = {
+  male: { chest: [1.0, 0.95], waist: [0.9, 0.9], hips: [0.92, 0.92], neck: 0.88, upper: 0.93, fore: 0.9, thigh: 0.9, calf: 0.8, foot: 0.88, shoulders: 0.004, arms: -0.03 },
+  female: { chest: [0.97, 1.0], waist: [0.88, 0.88], hips: [0.98, 0.98], neck: 0.92, upper: 0.88, fore: 0.9, thigh: 0.93, calf: 0.8, foot: 0.84, shoulders: -0.004, arms: -0.03 },
+};
+const both = (a, b) => (Array.isArray(a) ? a.map((v, i) => v * (b?.[i] ?? 1)) : a * (b ?? 1));
+/** A body shape on that figure. */
+export function shapeOf(kind, name) {
+  const base = FIGURE[kind], more = BUILDS[kind]?.[name] ?? BUILDS[kind]?.[COUNTERPART[name]];
+  return base ? Object.fromEntries(Object.entries(base).map(([k, v]) => [k, k === 'shoulders' || k === 'arms' ? v + (more?.[k] ?? 0) : both(v, more?.[k])])) : null;
+}
 
-const PART = [[/Pelvis$/, 'hips'], [/Spine$/, 'waist'], [/Spine[1-4]$/, 'chest'], [/Neck$/, 'neck'], [/UpperArm$/, 'upper'], [/Forearm$/, 'fore'], [/Thigh$/, 'thigh'], [/Calf$/, 'calf']];
+const PART = [[/Pelvis$/, 'hips'], [/Spine$/, 'waist'], [/Spine[1-4]$/, 'chest'], [/Neck$/, 'neck'], [/UpperArm$/, 'upper'], [/Forearm$/, 'fore'], [/Thigh$/, 'thigh'], [/Calf$/, 'calf'], [/_Foot$|_Toe0$/, 'foot']];
 
 /** The nearest thing on the other body. */
 export const COUNTERPART = { strong: 'curvy', curvy: 'strong' };
@@ -51,7 +62,7 @@ export function createBuild(root, rest) {
     adopt,
     /** arms: false when the arms' places are set by somebody else (the woman made from the man) */
     set(kind, name, { arms = true } = {}) {
-      shape = BUILDS[kind]?.[name] ?? BUILDS[kind]?.[COUNTERPART[name]] ?? null; adopt(); known.forEach(refresh);
+      shape = shapeOf(kind, name); adopt(); known.forEach(refresh);
       rest.shoulder_l[2] = hang.l + (shape?.arms ?? 0); rest.shoulder_r[2] = hang.r - (shape?.arms ?? 0);
       if (arms) for (const { bone, at } of shoulders) bone.position.copy(at).multiplyScalar(1 + (shape?.shoulders ?? 0) / Math.max(at.length(), 0.01)); // further along the collar bone
     },
