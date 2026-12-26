@@ -44,3 +44,39 @@ export function onRoad(x, z, r = 0) {
   }
   return best;
 }
+
+// ---- the way along the roads, for the stops of a ride (stops.js) ----
+const Q = S + B * Math.SQRT1_2, CORNERS = BENDS.flatMap(([a, b]) => [[a * L, b * S], [a * Q, b * Q], [a * S, b * L]]); // a round corner as three points
+const SPOTS = [[0, 0], [L, 0], [0, L], [-L, 0], [0, -L], ...CORNERS];
+const WAYS = [[0, 1], [0, 2], [0, 3], [0, 4], ...BENDS.flatMap(([a, b], i) => { const n = 5 + i * 3; return [[a > 0 ? 1 : 3, n], [n, n + 1], [n + 1, n + 2], [n + 2, b > 0 ? 2 : 4]]; })];
+const dist = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+/** The nearest spot on the middle lines: which way it is on, and where. */
+function onWay(x, z) {
+  let best = null;
+  WAYS.forEach(([i, j], way) => { const [ax, az] = SPOTS[i], dx = SPOTS[j][0] - ax, dz = SPOTS[j][1] - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1), at = [ax + dx * t, az + dz * t], off = dist(at, [x, z]); if (!best || off < best.off) best = { way, at, off }; });
+  return best;
+}
+const TURN = 30; // turning round is worth this many metres of going on
+/** The shortest way along the roads from a car { x, z, yaw } to [x, z]: the points of the middle lines, from beside the car to there. */
+export function routeTo(car, [gx, gz]) {
+  const from = onWay(car.x, car.z), to = onWay(gx, gz), back = (p) => { const dx = p[0] - from.at[0], dz = p[1] - from.at[1], d = Math.hypot(dx, dz); return d > 1 && (dx * Math.sin(car.yaw) + dz * Math.cos(car.yaw)) / d < -0.3 ? TURN : 0; };
+  const cost = SPOTS.map(() => Infinity), via = SPOTS.map(() => -1), left = new Set(SPOTS.keys());
+  for (const i of WAYS[from.way]) cost[i] = dist(from.at, SPOTS[i]) + back(SPOTS[i]);
+  while (left.size) {
+    let n = -1; for (const i of left) if (n < 0 || cost[i] < cost[n]) n = i;
+    left.delete(n);
+    for (const w of WAYS) { const o = w[0] === n ? w[1] : w[1] === n ? w[0] : -1, c = cost[n] + (o < 0 ? 0 : dist(SPOTS[n], SPOTS[o])) + (w === WAYS[from.way] ? TURN : 0); // the whole of the way one is on: that is turning round at its end
+      if (o >= 0 && c < cost[o]) { cost[o] = c; via[o] = n; } }
+  }
+  const [a, b] = WAYS[to.way], ends = [a, b].map((i) => cost[i] + dist(SPOTS[i], to.at) + (from.way === to.way && via[i] < 0 ? TURN : 0)), end = ends[0] <= ends[1] ? a : b;
+  if (from.way === to.way && dist(from.at, to.at) + back(to.at) <= Math.min(...ends)) return [from.at, to.at];
+  const mid = []; for (let n = end; n >= 0; n = via[n]) mid.unshift(SPOTS[n]);
+  return [from.at, ...mid, to.at];
+}
+export const lengthOf = (points) => points.reduce((sum, p, i) => sum + (i ? dist(points[i - 1], p) : 0), 0);
+/** The spot far metres along points, and which way they lead there; the last one when they are shorter. */
+export function along(points, far) {
+  let yaw = 0;
+  for (let i = 1; i < points.length; i++) { const p = points[i - 1], q = points[i], d = dist(p, q); if (d < 1e-6) continue; yaw = Math.atan2(q[0] - p[0], q[1] - p[1]); if (far <= d) return { x: p[0] + ((q[0] - p[0]) * far) / d, z: p[1] + ((q[1] - p[1]) * far) / d, yaw }; far -= d; }
+  const [x, z] = points.at(-1); return { x, z, yaw, end: true };
+}

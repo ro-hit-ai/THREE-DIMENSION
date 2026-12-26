@@ -106,10 +106,14 @@ body.in-world #stage-record { display: none; } /* nobody is filmed by someone th
 #world-no { position: fixed; z-index: 30; left: 50%; bottom: calc(var(--stage-bottom, 0px) + 28px); transform: translateX(-50%); margin: 0; padding: 12px 20px; border-radius: var(--r-pill); background: var(--accent); color: var(--on-accent); font-weight: 600; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.45); }
 #world-no[hidden] { display: none; }
 /* the car ride: a small panel, so the road and the car stay free; the rest is under More */
-.world-wheel { align-items: center; } .world-wheel p { flex: 2; } #world .world-wheel > button { flex: 1; white-space: nowrap; }
-.world-ride-more { display: none; } #world .world-trip.driving .world-ride-more { display: block; } .world-trip.driving { padding: 10px; gap: 8px; }
+.world-trip.driving { grid-template-columns: 1fr auto; } .world-trip.driving > * { grid-column: 1 / -1; } .world-trip.driving > .world-stop { order: -3; text-align: left; } #world .world-trip.driving > .world-where { order: -2; text-align: left; color: var(--muted); font-weight: 400; margin-top: -4px; }
+.world-trip.driving > .world-ask { order: -1; text-align: left; } .world-trip.driving:has(> .world-wheel.beside:not([hidden])) > :is(.world-stop, .world-where) { grid-column: 1; } .world-trip.driving > .world-wheel.beside { grid-column: 2; grid-row: 1 / span 2; }
+.world-write { display: none; }
+@media (max-width: 560px), (max-width: 1100px) and (orientation: portrait), (max-height: 480px) { #world .world-trip.driving .world-write:not([hidden]) { display: inline-flex; gap: 5px; } .world-trip.driving:not(.writes) > form { display: none; } #world .world-trip.driving > .world-row:not(.world-wheel) > button { padding-inline: 6px; } }
+.world-wheel { align-items: center; } .world-wheel p { flex: 2; text-align: left; } #world .world-wheel > button { flex: 1; white-space: nowrap; }
+.world-ride-more { display: none; } #world .world-trip.driving .world-ride-more:not([hidden]) { display: block; } .world-trip.driving { padding: 10px; gap: 8px; }
 .world-trip.driving:not(.open) > .world-safety, .world-trip.driving:not(.open) .world-rig > :is(.world-row:last-of-type, .world-stickers) { display: none; }
-.world-pad { position: absolute; right: 18px; bottom: 196px; width: 124px; height: 124px; border-radius: 50%; background: rgb(var(--glass) / 0.55); border: 2px solid rgba(255, 255, 255, 0.35); touch-action: none; pointer-events: auto; }
+.world-pad { position: absolute; right: 18px; bottom: calc(var(--trip, 180px) + 24px); width: 124px; height: 124px; border-radius: 50%; background: rgb(var(--glass) / 0.55); border: 2px solid rgba(255, 255, 255, 0.35); touch-action: none; pointer-events: auto; }
 .world-pad[hidden] { display: none; } .world-pad i { position: absolute; inset: 36px; border-radius: 50%; background: rgba(255, 255, 255, 0.85); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4); }
 .world-trip.driving.open ~ .world-pad { display: none; }
 @media (min-width: 900px) and (orientation: landscape) { .world-trip.driving { left: 16px; bottom: 16px; transform: none; width: 316px; } .world-pad, .world-trip.driving.open ~ .world-pad { display: block; bottom: 40px; right: 40px; } .world-pad[hidden] { display: none !important; } }
@@ -197,8 +201,8 @@ body.on-square[data-panel='dating-panel'] #world { left: var(--stage-left); }
 /* first in a group: one thing to do, and nothing that needs others */
 .world-wait { display: grid; gap: 10px; } .world-wait[hidden] { display: none; } .world-wait p { margin: 0; color: var(--ink); } .world-log:empty { display: none; }
 .world-group:has(> .world-wait:not([hidden])) { bottom: auto; } @media (max-width: 560px), (max-width: 1100px) and (orientation: portrait) { .world-group:has(> .world-wait:not([hidden])) { bottom: 10px; } .world-ways { grid-column: 1 / -1; } }
-/* the next stop of a ride */
-.world-stop { display: grid; gap: 6px; } .world-stop[hidden], .world-stop > [hidden] { display: none; } .world-stop strong { color: var(--ink); } #world .world-trip .world-ask { padding: 8px 12px; border-radius: var(--r-card); background: var(--soft); color: var(--ink); }
+/* the next stop of a ride: the one line that counts, so the largest */
+.world-stop[hidden], .world-ask[hidden] { display: none !important; } .world-stop strong { color: var(--ink); font-size: var(--t-title); } #world .world-trip .world-ask { padding: 8px 12px; border-radius: var(--r-card); background: var(--soft); color: var(--ink); }
 .world-trip > .world-safety[hidden] { display: none; }
 /* a phone: one row for the square's buttons and one for a group's, so that people are seen and not panels */
 @media (max-width: 560px), (max-width: 1100px) and (orientation: portrait) {

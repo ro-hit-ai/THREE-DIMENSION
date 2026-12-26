@@ -6,14 +6,14 @@ import { CAR, carInSteps, createCar } from '../places/car.js';
 import { createRide } from './ride.js';
 import { turnTo } from './lobby.js';
 import { sitPose } from '../avatar/sit.js';
-import { START, onRoad } from './roads.js';
-import { stopAt } from './stops.js';
+import { LANE, START, along, leftOf, lengthOf, onRoad } from './roads.js';
+import { stopAt, toStop } from './stops.js';
 
-const UP = new THREE.Vector3(0, 1, 0);
+const UP = new THREE.Vector3(0, 1, 0), ARROWS = 4, EVERY = 5, NEAR = 6; // arrows on the road: how many, how far apart, and how far ahead of the car they begin (metres)
 
 /** @param remote rooms/remote.js: the other one's avatar; ground () -> the streets' group, or null while they are not up */
 export function createRideView({ stage, remote, ground, getAvatar, send, onChange, onStop = () => {}, ahead = null }) {
-  let mark = null, age = 0, car = null, making = null, ride = null, looked = 0, seen = false, sat = null; // the car is made once and kept
+  let mark = null, arrows = null, age = 0, car = null, making = null, ride = null, looked = 0, seen = false, sat = null; // the car is made once and kept
   const at = (seat, c) => { const s = Math.sin(c.yaw), k = Math.cos(c.yaw); return [c.x + seat.x * k + seat.z * s, c.z - seat.x * s + seat.z * k]; };
   const place = (id) => { const c = ride.car, mine = at(car.seats[ride.driving ? 0 : 1], c), them = at(car.seats[ride.driving ? 1 : 0], c); return id === 'me' ? { x: 0, z: 0, yaw: c.yaw, ahead: ride.driving } : { x: them[0] - mine[0], z: them[1] - mine[1], yaw: c.yaw, ahead: !ride.driving }; };
   /** The middle of the car between the two, as it stands on the stage. */
@@ -23,8 +23,13 @@ export function createRideView({ stage, remote, ground, getAvatar, send, onChang
     if (!mark) {
       const lit = (geometry, opacity) => new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color: '#ffd27a', transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false }));
       const ring = lit(new THREE.RingGeometry(2.3, 2.9, 40).rotateX(-Math.PI / 2), 0.85), beam = lit(new THREE.CylinderGeometry(1.1, 1.6, 14, 24, 1, true), 0.16); ring.position.y = 0.06; beam.position.y = 7; mark = new THREE.Group(); mark.name = 'next stop'; mark.add(ring, beam);
+      const chevron = new THREE.Shape([[-0.75, -0.55], [0, 0.2], [0.75, -0.55], [0.75, -0.05], [0, 0.7], [-0.75, -0.05]].map(([x, y]) => new THREE.Vector2(x, y))), flat = new THREE.ShapeGeometry(chevron).rotateX(Math.PI / 2); // its point to +z
+      arrows = new THREE.Group(); arrows.name = 'the way'; for (let i = 0; i < ARROWS; i++) { const a = lit(flat, 0.5); a.position.y = 0.05; arrows.add(a); }
     }
-    if (mark.parent !== g) g.add(mark);
+    if (mark.parent !== g) g.add(mark, arrows);
+    // they lie still on the road, counted back from the stop, and go out one after the other as the car comes to them
+    const { points } = toStop(ride.car, ride.stops), all = lengthOf(points), first = Math.floor((all - NEAR) / EVERY);
+    arrows.children.forEach((a, i) => { const back = (first - i) * EVERY; a.visible = back > 2; if (!a.visible) return; const p = along(points, all - back), [lx, lz] = leftOf(p.yaw); a.position.x = p.x + lx * LANE; a.position.z = p.z + lz * LANE; a.rotation.y = p.yaw; });
     age += dt; const s = stopAt(ride.stops); mark.position.set(s.x, 0, s.z); mark.children[0].scale.setScalar(1 + 0.06 * Math.sin(age * 3));
   }
   /** The car stands beside the panel, or over it on a phone. */
@@ -39,7 +44,7 @@ export function createRideView({ stage, remote, ground, getAvatar, send, onChang
     /** The car is built while the two still choose where to go. */
     prepare() { if (!car && ahead) making ??= ahead.start(carInSteps(), (c) => warm(stage, c.group)); },
     begin(first) { car ??= making?.take() ?? createCar({}); making = null; ride = createRide({ send, first, start: START, onRoad, onChange, onStop }); seen = false; car.group.visible = false; stage.scene.add(car.group); remote.ride(place); aside(); },
-    end() { if (!ride) return; ride = null; mark?.removeFromParent(); stage.standAt(null); car.group.removeFromParent(); remote.ride(null); const a = getAvatar(); a.setSit?.(null); a.setLookAt?.(null); a.object3d.rotation.y = 0; },
+    end() { if (!ride) return; ride = null; mark?.removeFromParent(); arrows?.removeFromParent(); stage.standAt(null); car.group.removeFromParent(); remote.ride(null); const a = getAvatar(); a.setSit?.(null); a.setLookAt?.(null); a.object3d.rotation.y = 0; },
     /** Every frame, before our avatar's update. theirs: their avatar, or null. */
     tick(dt, push, theirs) {
       const g = ground(); if (!ride || !g) return;
