@@ -26,6 +26,7 @@ export function initHome({ show, closePanels, friends = false, doc = document, s
   const go = {
     avatar: () => show('spec-panel'),
     world() { $('nav-world').click(); if ($('world')?.hidden === false) set(false); else show('spec-panel'); }, // this body cannot walk: another one can be picked there
+    place() { set(false); doc.dispatchEvent(new CustomEvent('my-place')); }, // home/door.js
     friends: () => show('dating-panel'),
     talk() { if (!friends) { show('chat-panel'); return; } show('speech-panel'); $('speech-speak').click(); }, // the AI chat
   };

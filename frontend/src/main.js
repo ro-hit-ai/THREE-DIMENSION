@@ -42,12 +42,14 @@ import { initPresenter } from './present/panel.js';
 import { initMirrorPanel } from './mirror/panel.js';
 import { initLiving } from './living/index.js';
 import { createMoodLight } from './living/light.js';
+import { createDoor } from './home/door.js';
 import { createOpener } from './ui/open.js';
 
 let dressing = null; // the dress-up panel, made further down
 let presenter = null; // slides beside the avatar (present/), made further down
 let conversation = null; // the two avatars talking (conversation/), made further down
 let world = null; // the avatar world (world/), made further down
+let myPlace = null; // one's own flat (home/), made further down
 let living = null; // touch to change, the film camera and the mood light (living/), made further down
 const stage = createStage(document.getElementById('stage'));
 const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -558,18 +560,22 @@ const dating = initDating({
 const pets = initPets({
   stage, root: document.getElementById('pet-panel'), getAvatar: () => avatar, speaking: () => speech.speaking, reducedMotion: () => mq.matches, toWorld: () => document.getElementById('nav-world').click(),
   room: { act: (name, of) => rooms.pet(name, of), on: (ray) => rooms.petOn(ray) },
-  where: () => (world?.on ? 'world' : conversation?.playing || presenter?.on || living?.reveal.scene || !avatar.object3d.parent || !['male', 'female', 'styled'].includes(avatar.kind) ? null : rooms.together ? 'room' : 'stage'),
+  where: () => (world?.on || myPlace?.on ? 'world' : conversation?.playing || presenter?.on || living?.reveal.scene || !avatar.object3d.parent || !['male', 'female', 'styled'].includes(avatar.kind) ? null : rooms.together ? 'room' : 'stage'),
 });
 
 // ---- the avatar world: walk about and meet others (world/, docs/WORLD.md) ----
+const mayWalk = () => (isRecording() || recording.drives ? 'Finish the video first.' : presenter?.playing ? 'Stop the talk first.' : conversation?.playing ? 'Stop the conversation first.' : rooms.view?.room ? 'Leave the room or end the hangout first.' : !['male', 'female', 'styled'].includes(avatar.kind) ? 'Choose a body for your avatar first.' : null);
+function clearStage() { dropStill(); document.getElementById('drawer-close')?.click(); presenter?.leave(); // its slides go now, not after the camera was set
+    living?.reveal.end(); speech.stop(); setAutoRotate(false); setFaceView(false); mirror.stop?.(); }
 world = initWorld({
   stage, pets, opener: document.getElementById('nav-world'), getAvatar: () => avatar, rooms, reducedMotion: () => mq.matches, say: (words) => speech.speakText(words), ground: () => party.place, prepare: party.prepare, ahead: party.ahead,
   describe: () => ({ kind: avatar.kind, spec: shown(editor.getSpec()), look: dressing.getLook() }), dating,
   place(name) { datePlace = name; showPlace(); },
-  allowed: () => (isRecording() || recording.drives ? 'Finish the video first.' : presenter?.playing ? 'Stop the talk first.' : conversation?.playing ? 'Stop the conversation first.' : rooms.view?.room ? 'Leave the room or end the hangout first.' : !['male', 'female', 'styled'].includes(avatar.kind) ? 'Choose a body for your avatar first.' : null),
-  onEnter() { dropStill(); document.getElementById('drawer-close')?.click(); presenter?.leave(); // its slides go now, not after the camera was set
-    living?.reveal.end(); speech.stop(); setAutoRotate(false); setFaceView(false); mirror.stop?.(); },
+  allowed: () => mayWalk(), onEnter: clearStage,
 });
+
+// ---- one's own place: furnish it and live in it (home/, docs/MY_PLACE.md) ----
+myPlace = createDoor({ stage, pets, getAvatar: () => avatar, place(name) { datePlace = name; showPlace(); }, allowed: () => (world.away ? 'Come back from where you are first.' : mayWalk()), onEnter() { if (world.on) world.leave(); clearStage(); } });
 
 document.addEventListener('home', (e) => { // the home screen comes or goes
   homeWaits?.(); homeWaits = null;
@@ -595,7 +601,7 @@ function advance(dt, step) {
   speech.tick(dt);
   presenter?.update(dt);
   conversation?.tick(dt); // before the avatar's update: where both look and whose mouth moves
-  world.tick(dt); // before the avatar's update: how fast it walks
+  myPlace.tick(dt); world.tick(dt); // before the avatar's update: how fast it walks
   avatar.update(dt);
   pets.update(dt);
   rooms.tick(dt); // the other person's avatar, and what this one did, for them
@@ -608,7 +614,7 @@ function advance(dt, step) {
 const card = initCard({
   opener: document.getElementById('card-open'), stage, getAvatar: () => avatar, getLook: () => (avatar.canWear ? dressing.getLook() : {}), fromPhoto: () => !!linkedAvatarId && photo.on && avatar.kind !== 'mannequin', getPet: () => pets.pet,
   scene: () => party.picture ?? (party.place ? placePicture(stage, party.place) : null),
-  allowed: () => whyNoRecording() ?? (isRecording() || recording.drives ? 'Finish the video first.' : presenter?.on ? 'Stop presenting first.' : conversation?.playing ? 'Stop the conversation first.' : world.on || world.away ? 'Leave the avatar world first.' : null),
+  allowed: () => whyNoRecording() ?? (isRecording() || recording.drives ? 'Finish the video first.' : presenter?.on ? 'Stop presenting first.' : conversation?.playing ? 'Stop the conversation first.' : world.on || world.away ? 'Leave the avatar world first.' : myPlace.on ? 'Leave your place first.' : null),
   onOpen() { living?.reveal.end(); speech.stop(); },
 });
 let chat = null; // the AI chat panel, made below
@@ -617,11 +623,11 @@ const pacer = createPacer();
 let turning = false, turnedAt = -Infinity;
 stage.controls.addEventListener('start', () => { turning = true; });
 stage.controls.addEventListener('end', () => { turning = false; turnedAt = performance.now(); }); // it glides on for a moment
-const smooth = (now) => turning || now - turnedAt < 700 || isRecording() || recording.drives || mirror.running || !!conversation?.playing || !!presenter?.playing || !!rooms.view?.peers.length || world.on;
+const smooth = (now) => turning || now - turnedAt < 700 || isRecording() || recording.drives || mirror.running || !!conversation?.playing || !!presenter?.playing || !!rooms.view?.peers.length || world.on || myPlace.on;
 living = initLiving({
   stage, container: document.getElementById('stage'), getAvatar: () => avatar, editor, dressing, reducedMotion: () => mq.matches,
   speaking: () => speech.speaking, writing: () => !!chat?.writing, turning: () => stage.controls.autoRotate,
-  busy: () => isRecording() || recording.drives || mirror.running || !!conversation?.playing || !!presenter?.on || !!rooms.view?.peers.length || world.on || world.away || avatar.kind === 'head3d' || avatar.kind === 'mannequin',
+  busy: () => isRecording() || recording.drives || mirror.running || !!conversation?.playing || !!presenter?.on || !!rooms.view?.peers.length || world.on || world.away || myPlace.on || avatar.kind === 'head3d' || avatar.kind === 'mannequin',
   tools: {
     card: () => card.open(),
     draw: chooseDrawing,

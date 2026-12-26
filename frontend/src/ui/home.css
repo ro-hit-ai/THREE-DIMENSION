@@ -39,3 +39,9 @@ body.at-home #stage { right: -34vw; } /* the picture goes on past the edge, so t
 @media (max-width: 400px) { #home-text { display: none; } }
 @media (max-width: 400px) and (min-height: 641px) { #home-go span { display: none; } #home-go img { height: 80px; } }
 @media (max-width: 400px) and (max-height: 640px) { #home-go img { height: 40px; } #home-go strong { font-size: 13px; } #home h2 { font-size: 18px; } #home h2 br { display: none; } }
+/* one's own place (home/): a wide, low picture under the four */
+#home-go button[data-go='place'] { grid-column: 1 / -1; } #home-go button[data-go='place'] img { height: 104px; min-height: 0; aspect-ratio: auto; object-position: 50% 58%; }
+@media (min-width: 561px) and (max-height: 900px) and (orientation: landscape) { #home-go button:not([data-go='place']) img { aspect-ratio: 2.05; } }
+@media (max-height: 520px) and (min-width: 561px) { #home-go button[data-go='place'] img { height: 52px; min-height: 52px; } #home-go button[data-go='place'] { min-height: 52px; } }
+@media (max-width: 560px), (max-width: 1100px) and (orientation: portrait) { body.at-home { --stage-bottom: calc(var(--nav-h) + 374px); } #home { height: 392px; } #home-go button[data-go='place'] img { height: 54px; } #home-go button[data-go='place'] span { display: none; } #home-go button[data-go='place'] strong { grid-area: 3 / 1; padding-bottom: 8px; } }
+@media (max-width: 560px) and (max-height: 640px) { body.at-home { --stage-bottom: calc(var(--nav-h) + 306px); } #home { height: 324px; } #home-go button[data-go='place'] img { height: 40px; } }
