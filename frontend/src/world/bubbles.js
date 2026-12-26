@@ -4,12 +4,13 @@ export const MOST = 2; // clouds of one person at a time
 /** Seconds a cloud stays: long enough to read while driving. */
 export const stays = (text) => Math.min(14, 5 + String(text).length * 0.07);
 
-/** Where clouds go: heads as { id: [x, y] } in pixels, within a room of w x h -> { id: { side, x, y } }: the cloud's inner lower corner. */
+/** Where clouds go: heads as { id: [x, y, top] } in pixels (top: where the head ends), within a room of w x h -> { id: { side, x, y } }: the cloud's inner lower corner. */
 export function cloudSpots(heads, w, h, gap = 26) {
   const ids = Object.keys(heads).sort((a, b) => heads[a][0] - heads[b][0]), out = {};
   ids.forEach((id, i) => {
     const side = ids.length > 1 ? (i ? 'right' : 'left') : 'right', x = heads[id][0] + (side === 'right' ? gap : -gap);
-    out[id] = { side, x: Math.max(110, Math.min(w - 110, x)), y: Math.max(70, Math.min(h - 40, heads[id][1])) }; // never so near the edge that a cloud is a thin strip
+    const in_ = Math.max(110, Math.min(w - 110, x)), over = Math.abs(in_ - x) > gap / 2; // never so near the edge that a cloud is a thin strip; where that puts it over the head, it stands above it
+    out[id] = { side, x: in_, y: Math.max(70, Math.min(h - 40, (over && heads[id][2]) || heads[id][1])) };
   });
   return out;
 }

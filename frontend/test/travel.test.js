@@ -46,6 +46,7 @@ test('whom one was away with is remembered here, and forgotten with a block', ()
 test('clouds stand outside of the two heads, whichever way the car is seen, and inside the picture', () => {
   const s = cloudSpots({ me: [500, 300], them: [560, 300] }, 1000, 600); assert.equal(s.me.side, 'left'); assert.equal(s.them.side, 'right'); assert.ok(s.me.x < 500 && s.them.x > 560);
   assert.equal(cloudSpots({ me: [560, 300], them: [500, 300] }, 1000, 600).me.side, 'right'); const n = cloudSpots({ me: [5, -40], them: [355, 2000] }, 360, 700); assert.ok(n.me.x >= 100 && n.me.y > 0 && n.them.x <= 260 && n.them.y < 700);
+  const edge = cloudSpots({ me: [70, 300, 240], them: [290, 300, 240] }, 390, 700); assert.equal(edge.me.y, 240, 'no room beside the head: above it'); assert.equal(edge.them.y, 240); assert.equal(cloudSpots({ me: [180, 300, 240], them: [215, 300, 240] }, 390, 700).me.y, 300);
 });
 test('a cloud goes by itself, and there are never more than a few', () => {
   const made = () => { const kids = []; return { style: { setProperty() {} }, dataset: {}, classList: { add() {} }, setAttribute() {}, append: (k) => kids.push(k), remove() { this.gone = true; }, clientWidth: 800, clientHeight: 600, kids }; };

@@ -511,7 +511,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
     const c = canvas.getBoundingClientRect(), r = root.getBoundingClientRect(), out = {};
     for (const [id, a] of [['me', getAvatar()], ['them', rooms.debug.remote.avatarOf(rooms.view?.peer)]]) {
       if (!a) continue;
-      const v = new THREE.Vector3(a.object3d.position.x, drive.on ? drive.eyes(a) : headOf(a), a.object3d.position.z).project(stage.camera); if (v.z < 1) out[id] = [c.left - r.left + ((v.x + 1) / 2) * c.width, c.top - r.top + ((1 - v.y) / 2) * c.height];
+      const eyes = drive.on ? drive.eyes(a) : headOf(a), at = (y) => new THREE.Vector3(a.object3d.position.x, y, a.object3d.position.z).project(stage.camera), v = at(eyes), down = (p) => c.top - r.top + ((1 - p.y) / 2) * c.height; if (v.z < 1) out[id] = [c.left - r.left + ((v.x + 1) / 2) * c.width, down(v), down(at(eyes + 0.24 * a.viewScale))];
     }
     return out;
   } });
