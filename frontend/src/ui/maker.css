@@ -1,7 +1,7 @@
 /* "Photo to avatar" on the stage (ui/maker.js): a button, or a small card with the ways to begin. Only opacity and place move: nothing the graphics card feels. */
 #maker { position: fixed; z-index: 6; left: calc(var(--rail) + 16px); top: calc(var(--top) + 14px); display: grid; border-radius: 26px; background: rgb(var(--glass) / 0.94); box-shadow: 0 8px 26px rgba(0, 0, 0, 0.4), 0 0 0 1.5px var(--accent-hover); animation: maker-in 0.6s var(--ease) backwards; }
 #maker.open { width: min(312px, calc(100vw - 24px)); border-radius: 20px; }
-body:is([data-panel], .at-home, .in-world, .presenting, .dating-full) #maker, body:has(#welcome:not([hidden])) #maker { display: none; }
+body:is([data-panel], .at-home, .at-tonight, .in-world, .presenting, .dating-full) #maker, body:has(#welcome:not([hidden])) #maker { display: none; }
 #maker button { min-height: 44px; border: 0; cursor: pointer; }
 .maker-pill { display: flex; align-items: center; gap: 10px; padding: 4px 18px 4px 5px; border-radius: 26px; background: none; font-size: 14.5px; white-space: nowrap; }
 #maker.open .maker-pill strong { display: none; } #maker.open .maker-pill { position: absolute; left: 6px; top: 8px; padding: 4px; }

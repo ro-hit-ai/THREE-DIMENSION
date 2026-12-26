@@ -1,6 +1,6 @@
 # The page around the avatar
 
-One dark application: a top bar (name, Share card, the compass for the tour, Record), a menu of six (Home, My avatar, Talk, Present, Friends, World), a drawer with the open
+One dark application: a top bar (name, Share card, the compass for the tour, Record), a menu of four (Tonight, Chats, My place, Me), a drawer with the open
 panel, and the avatar on a softly lit stage. The avatar has its own area (`#stage`): the menu and the drawer stand beside it, not on top of
 it. (On a phone the round corners of the sheet lie on the edge of the picture, and the card of the tour covers part of it.)
 
@@ -17,14 +17,20 @@ it. (On a phone the round corners of the sheet lie on the edge of the picture, a
   the tabs of **Talk** (Speak, AI chat, Conversation, Live room). Closing only hides a panel: a live room or a conversation goes on.
 - **Long explanations**: give the text the class `help`. It is hidden until `?` in the drawer is pressed. Anything about privacy or
   permission stays in sight.
-- `ui/home.js`, `home.css`: the home screen. The avatar on the rooftop (or on the backdrop its owner picked), waving, and four pictures: make it, walk in the world, find
-  friends, chat with it; a wide fifth one leads to one's own place (`docs/MY_PLACE.md`). It is behind **Home**, and the friends' page opens with it; opening anything, or touching the avatar, ends it.
+- `ui/home.js`, `home.css`: the first screen, behind **Tonight**, and the app opens with it: one picture of an evening (`public/ui/evening.webp`, `evening-tall.webp`, two avatars on our
+  own rooftop), what the app is, and one button, **Go on a date tonight**. Opening anything else ends it.
+- `dating/tonight.js`, `tonight.css`: what that button opens. One person at a time, large: portrait, name, age, city, one sentence on why you two fit (only from what the backend says),
+  where to, when, **Ask them out** and **Someone else**; Block and Report always in sight. First whoever said yes to being asked, with the place and time that were picked, then friends who
+  are around (known only while we are on the square), then who suits us, then the other friends. Someone else puts a person aside for this evening in this tab only; nothing is told to the
+  backend. The asking itself is `askOut` (`docs/DATING_EVENING.md`). It opens and closes with the event `tonight` on the document. Without a profile it leads to the questions, and back.
+- **Chats** is the Friends panel, opening on the chats. **Me** (`#me-panel`) holds the avatar, clothes, profile and pet, and under More the World, Talk, Present, the share card and the tour.
+  The old buttons keep their ids (`nav-avatar`, `nav-world`, `nav-talk`, `nav-present`, `nav-dating`), so whatever pressed them still does.
 - `ui/hello.js`, `hello.css`: what comes when the page opens, in place of a whole screen: a small alert beside the menu (on a phone over the line to write in). It leads to Friends,
   or to the tour for somebody new. It goes by itself after 12 seconds, except for an invited friend without a profile; its cross keeps it away for good (`helloOff` in this browser).
 - `ui/maker.js`, `maker.css`: "Photo to avatar", always on the stage while no panel, world or home screen is open: one press opens the Photo panel. On the first visits it is a small
   card: upload my photo, or by hand (Character). Once a way was chosen or the card closed (`makerSeen` in this browser) only the button stays. On the friends' page, which leaves photos
   out, it is "Make my avatar" and opens Character. While the card is open, the alert of `ui/hello.js` waits behind it. The changing faces are hair pictures of `public/ui`.
-- **My avatar** has the tabs Character, Dress up, Moves, Pet and Photo (`#avatar-tabs`), as Talk has its own.
+- **My avatar** (under Me) has the tabs Character, Dress up, Moves, Pet and Photo (`#avatar-tabs`), as Talk has its own.
 - `ui/pictures.js`: picture tiles and colour swatches. The list or colour box stays the real control, so the code behind it did not change.
 - `ui/welcome.js`: the tour of four steps, each beside the menu button it is about: behind the compass in the top bar, and offered by the small alert until it was seen (kept in this browser as `studioWelcomed`).
 - `stage.js`: the stage's backdrop and the pool of light on the floor. The avatars and their lights are not changed by the page's look.
@@ -40,7 +46,7 @@ deeper. A new heading (`h3` in Dress up, `titles` in `specEditor.js`) gets its b
 **On phones and tablets** (`ui/choices.css`): in Character, Dress up, Moves, Pet and Photo everything to press is at least 44 px. On a small screen lists of pictures and colours run
 sideways, and Style shows **Suggest an outfit** only under Looks, so the choices get the height.
 
-**A new panel**: a button with the class `nav-btn` in `#rail` (or a tab in `#avatar-tabs` or `#talk-tabs`) and the panel in `#drawer` (index.html), and a line
+**A new panel**: a row with the class `me-row` in `#me-panel` (or a tab in `#avatar-tabs` or `#talk-tabs`) and the panel in `#drawer` (index.html), and a line
 in the list in `ui/shell.js`.
 
 The four pictures of the home screen come from `tools/make-home-pictures.mjs`.

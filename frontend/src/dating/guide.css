@@ -1,6 +1,6 @@
 /* The Friends profile on the whole screen (dating/guide.js): the avatar at the left, or above on a phone; the question beside it. */
 body.dating-full #stage { left: 0; right: 0; top: 0; bottom: 0; }
-body.dating-full :is(#topbar, #rail, #drawer, #view-tools, #home, #welcome) { visibility: hidden; }
+body.dating-full :is(#topbar, #rail, #drawer, #view-tools, #home, #tonight, #welcome) { visibility: hidden; }
 body.dating-full [id^='living'] { display: none !important; }
 #dating-guide { --side: 54vw; position: fixed; z-index: 18; inset: 0; background: linear-gradient(90deg, transparent 32%, rgb(12 13 18 / 0.84) 54%, rgb(12 13 18 / 0.94) 76%); font-size: 16px; }
 #dating-guide header { position: absolute; top: 0; right: 0; width: var(--side); display: flex; align-items: flex-start; gap: 14px; padding: 18px 24px 0 0; }

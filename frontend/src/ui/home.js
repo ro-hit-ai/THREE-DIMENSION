@@ -1,38 +1,21 @@
-// The home screen (docs/LAYOUT.md): what is behind Home in the menu. The avatar stands in a nice place and waves; four pictures say what one can do here.
-// It is there while no panel is open and nobody is in the avatar world. main.js shows the place (the event 'home').
-const VISITED = 'homeSeen';
+// The first screen (docs/LAYOUT.md), behind Tonight in the menu: a picture of an evening in the app, what this is, and one button. The button opens dating/tonight.js with the event
+// 'tonight' (true) on the document; close() ends both. Everything else is under Chats, My place and Me.
 
-/** show (id) opens a panel; closePanels () closes the open one; friends: the page for invited friends. */
-export function initHome({ show, closePanels, friends = false, doc = document, storage = window.localStorage }) {
-  const $ = (id) => doc.getElementById(id), box = $('home'), nav = $('nav-home'), stage = $('stage');
-  if (friends) { // no AI chat there: the avatar says what one types
-    const t = $('home-go')?.querySelector('[data-go=talk]'); if (t) { t.querySelector('strong').textContent = 'Let it talk'; t.querySelector('span').textContent = 'Type a sentence, it says it'; }
-  }
-  let known = null; // seen on an earlier visit: the words stay the same during one visit
-  try { known = storage.getItem(VISITED); } catch { /* not kept */ }
-  function set(on) {
-    if (box.hidden === !on) return;
-    box.hidden = !on; doc.body.classList.toggle('at-home', on);
-    if (on) nav.setAttribute('aria-current', 'page'); else nav.removeAttribute('aria-current');
-    doc.dispatchEvent(new CustomEvent('home', { detail: on }));
-  }
+/** show (id) opens a panel; closePanels () closes the open one. */
+export function initHome({ closePanels, doc = document }) {
+  const $ = (id) => doc.getElementById(id), box = $('home'), nav = $('nav-home'), body = doc.body;
+  const tell = (on) => doc.dispatchEvent(new CustomEvent('tonight', { detail: on }));
+  const mark = () => { if (!box.hidden || body.classList.contains('at-tonight')) nav.setAttribute('aria-current', 'page'); else nav.removeAttribute('aria-current'); };
+  function set(on) { box.hidden = !on; body.classList.toggle('at-home', on); mark(); }
+  function close() { set(false); if (body.classList.contains('at-tonight')) tell(false); }
   function open() {
-    if (doc.body.classList.contains('in-world') || $('world')?.hidden === false) return; // one leaves the world with its own button
-    closePanels();
-    if (known) { $('home-title').textContent = 'Welcome back'; $('home-text').textContent = 'What would you like to do?'; }
+    if (body.classList.contains('in-world') || $('world')?.hidden === false) return; // one leaves the world with its own button
+    closePanels(); if (body.classList.contains('at-tonight')) tell(false);
     set(true);
-    try { storage.setItem(VISITED, 'yes'); } catch { /* the same words next time */ }
   }
-  const go = {
-    avatar: () => show('spec-panel'),
-    world() { $('nav-world').click(); if ($('world')?.hidden === false) set(false); else show('spec-panel'); }, // this body cannot walk: another one can be picked there
-    place() { set(false); doc.dispatchEvent(new CustomEvent('my-place')); }, // home/door.js
-    friends: () => show('dating-panel'),
-    talk() { if (!friends) { show('chat-panel'); return; } show('speech-panel'); $('speech-speak').click(); }, // the AI chat
-  };
-  box.addEventListener('click', (e) => { const b = e.target.closest?.('[data-go]'); if (b) go[b.dataset.go](); });
+  $('home-date').addEventListener('click', () => { set(false); tell(true); mark(); });
+  doc.addEventListener('tonight', mark); // it was closed from inside: they are on their way
   nav.addEventListener('click', open);
-  $('nav-world').addEventListener('click', () => { if ($('world')?.hidden === false) set(false); });
-  stage.addEventListener('pointerdown', () => { if (!friends || !box.hidden) set(false); }, true); // touching the avatar: straight to work on it
-  return { open, close: () => set(false) };
+  $('nav-world').addEventListener('click', () => { if ($('world')?.hidden === false) close(); else if (!box.hidden || body.classList.contains('at-tonight')) { close(); $('nav-character')?.click(); } }); // this body cannot walk: another one can be picked there
+  return { open, close, get on() { return !box.hidden || body.classList.contains('at-tonight'); } };
 }

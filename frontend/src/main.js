@@ -411,9 +411,7 @@ initHeadPanel(document.getElementById('head-panel'), {
 // ---- dress-up: hair, clothes, jewellery, backdrops (realistic body) ----
 let placeLight = null, moodLight = null; // the light of the 3D place, and what takes it (living/light.js), made further down
 const party = createParty(stage, { calm: () => mq.matches, onPlace(l) { placeLight = l; moodLight?.setPlace(l); } });
-let homeWaits = null; // calls off the home screen's place while it is being built
-let homePlace = null; // on the home screen (ui/home.js), for whoever has not picked a backdrop
-const showPlace = (look = dressing.getLook()) => party.backdrop(datePlace ?? (look.backdrop === 'studio' ? homePlace : null) ?? look.backdrop);
+const showPlace = (look = dressing.getLook()) => party.backdrop(datePlace ?? look.backdrop);
 let placeWaits = null; // calls off a place that is still being built
 let datePlace = null; // where a date is (dating/dateView.js); null: no date
 function takePhoto() {
@@ -584,13 +582,6 @@ world = initWorld({
 
 // ---- one's own place: furnish it and live in it (home/, docs/MY_PLACE.md) ----
 myPlace = createDoor({ stage, pets, getAvatar: () => avatar, place(name) { datePlace = name; showPlace(); }, allowed: () => (world.away ? 'Come back from where you are first.' : mayWalk()), onEnter() { if (world.on) world.leave(); clearStage(); } });
-
-document.addEventListener('home', (e) => { // the home screen comes or goes
-  homeWaits?.(); homeWaits = null;
-  const show = () => { homePlace = e.detail ? 'rooftop' : null; if (!datePlace) showPlace(); };
-  if (e.detail && !datePlace && !placeWaits && dressing.getLook().backdrop === 'studio') homeWaits = party.later('rooftop', show); else show(); // built a little at a time: a phone does not stand still
-  if (e.detail && !mq.matches) setTimeout(() => { if (document.body.classList.contains('at-home') && avatar.kind !== 'head3d') avatar.play('wave')?.catch?.(() => {}); }, 900);
-});
 
 // ---- render loop ----
 const meter = createFpsMeter();

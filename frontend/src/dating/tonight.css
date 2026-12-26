@@ -1,0 +1,40 @@
+/* "Go on a date tonight" (tonight.js): one person, large; beside them, or under them on a phone, why, where to and when. */
+#tonight { position: fixed; z-index: 7; left: var(--rail); right: 0; top: var(--top); bottom: 0; overflow-y: auto; background: radial-gradient(90% 70% at 30% 20%, #2b2331, var(--bg) 70%); }
+#tonight[hidden] { display: none; }
+#tonight:not([data-at='person']) { background: linear-gradient(rgb(15 11 24 / 0.78), rgb(15 11 24 / 0.9)), url('/ui/evening.webp?v=1') 60% 40% / cover; }
+.tonight-in { box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(340px, 1fr); gap: clamp(20px, 3.4vw, 52px); align-items: center; max-width: 1180px; min-height: 100%; margin: 0 auto; padding: 24px clamp(18px, 4vw, 56px); animation: panel-in 0.4s var(--ease); }
+#tonight :is(h2, h3, p) { margin: 0; } #tonight h2 { font-size: clamp(26px, 3vw, 40px); line-height: 1.12; font-weight: 650; letter-spacing: -0.02em; outline: none; overflow-wrap: anywhere; }
+#tonight h3 { margin-top: 20px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.tonight-who { position: relative; overflow: hidden; border-radius: 26px; } .tonight-name { position: absolute; left: 0; right: 0; bottom: 0; padding: 70px 24px 20px; color: #fff; background: linear-gradient(transparent, rgb(0 0 0 / 0.74)); pointer-events: none; }
+.tonight-name p { margin-top: 4px; font-size: 16px; color: rgb(255 255 255 / 0.86); }
+#tonight .dating-figure { position: relative; display: block; width: 100%; height: min(72dvh, 640px); min-height: 0; padding: 0; border: 0; border-radius: 0; overflow: hidden; background: hsl(var(--hue) 34% 32%); }
+#tonight .dating-figure > span { display: none; } #tonight .dating-figure > :is(img, canvas) { object-position: 50% 20%; }
+.tonight-why { font-size: clamp(17px, 1.5vw, 21px); line-height: 1.4; text-wrap: balance; }
+.tonight-places { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 9px; }
+.tonight-places button { display: grid; align-content: start; padding: 0; overflow: hidden; border: 2px solid transparent; border-radius: 16px; background: var(--soft); text-align: left; font-size: 13.5px; font-weight: 600; line-height: 1.25; }
+.tonight-places img { display: block; width: 100%; height: auto; aspect-ratio: 1.64; object-fit: cover; } .tonight-places span { padding: 8px 10px 10px; }
+.tonight-places button[aria-pressed='true'], .tonight-places button[aria-pressed='true']:hover { border-color: var(--accent-hover); background: var(--accent-soft); color: var(--accent-ink); }
+.tonight-when { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 9px; } .tonight-days { display: flex; flex-wrap: wrap; gap: 8px; }
+.tonight-days button { min-height: 44px; padding: 0 18px; border-radius: 99px; } .tonight-days button[aria-pressed='true'], .tonight-days button[aria-pressed='true']:hover { border-color: var(--accent-hover); background: var(--accent-soft); color: var(--accent-ink); }
+.tonight-when select { min-height: 44px; padding: 0 14px; } .tonight-when select[hidden] { display: none; }
+.tonight-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; } .tonight-row button { min-height: 52px; padding: 0 26px; border-radius: 99px; font-size: 16px; } .tonight-row .primary { flex: 1 1 auto; }
+.tonight-said { min-height: 0; color: var(--accent-ink); } #tonight .tonight-said:not(:empty) { margin-top: 14px; }
+.tonight-safety { display: flex; gap: 6px; margin-top: 10px; } .tonight-safety button { min-height: 44px; padding: 0 12px; background: none; color: var(--muted); font-size: 13px; } .tonight-safety button:hover { color: var(--ink); }
+.tonight-words { grid-column: 1 / -1; justify-self: center; width: min(520px, 100%); } .tonight-words > p { margin-top: 12px !important; font-size: 17px; line-height: 1.5; color: var(--muted); }
+.tonight-wait { grid-column: 1 / -1; justify-self: center; color: var(--muted); }
+
+@media (max-width: 860px), (max-width: 1100px) and (orientation: portrait) {
+  .tonight-in { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 14px; max-width: 640px; } #tonight[data-at='words'] .tonight-in { align-content: center; }
+  #tonight .dating-figure { height: clamp(190px, 44dvh, 560px); }
+}
+@media (max-width: 560px), (max-width: 1100px) and (orientation: portrait) {
+  #tonight { left: 0; bottom: var(--nav-h); } .tonight-in { padding: 10px 12px 12px; } .tonight-who { border-radius: 20px; } .tonight-name { padding: 54px 16px 12px; } .tonight-name p { font-size: 14.5px; }
+  #tonight[data-at='person'] .tonight-in { display: flex; flex-direction: column; align-items: stretch; min-height: 100%; } #tonight[data-at='person'] .tonight-who { flex: 1 0 auto; display: flex; } #tonight .dating-figure { flex: 1; height: auto; min-height: max(190px, calc(100dvh - var(--top) - var(--nav-h) - 430px)); } #tonight .dating-figure > :is(img, canvas) { position: absolute; inset: 0; }
+  .tonight-plan { padding: 0 4px; } .tonight-why { font-size: 16px; } #tonight h3 { margin-top: 12px; } .tonight-places, .tonight-when { margin-top: 6px; gap: 8px; } .tonight-places button { font-size: 12.5px; } .tonight-places img { aspect-ratio: 1.9; } .tonight-places span { padding: 6px 8px 8px; }
+  .tonight-row { position: sticky; z-index: 1; bottom: 0; margin: 10px -4px 0; padding: 6px 4px; background: linear-gradient(transparent, var(--bg) 22%); flex-wrap: nowrap; } .tonight-words .tonight-row { position: static; flex-wrap: wrap; margin-top: 20px; background: none; }
+  .tonight-row button { min-height: 48px; padding: 0 16px; font-size: 15px; } .tonight-safety { margin-top: 0; }
+  .tonight-when, .tonight-days { gap: 6px; } .tonight-days button { padding: 0 12px; font-size: 14px; } .tonight-when select { padding: 0 6px; font-size: 14px; }
+}
+/* a phone on its side */
+@media (max-height: 520px) and (min-width: 561px) { .tonight-in { grid-template-columns: minmax(0, 0.8fr) minmax(300px, 1.2fr); gap: 16px; align-items: start; padding: 10px 14px; } .tonight-who { position: sticky; top: 10px; } #tonight .dating-figure { height: calc(100dvh - var(--top) - 20px); } .tonight-places img { aspect-ratio: 2.6; } .tonight-row { margin-top: 12px; } }
+@media (prefers-reduced-motion: reduce) { .tonight-in { animation: none; } }

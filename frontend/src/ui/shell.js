@@ -33,8 +33,9 @@ for (const [id, name] of [['face-view', 'Face view, or the full body'], ['autoro
 // ---- the drawer: one panel at a time ----
 const mine = new Set(['spec-panel', 'dress-panel', 'panel', 'pet-panel', 'upload-panel']);
 const talk = new Set(['speech-panel', 'chat-panel', 'talk-panel', 'rooms-panel']);
-const TITLES = { 'present-panel': 'Present', 'dating-panel': 'Friends' };
+const TITLES = { 'present-panel': 'Present', 'dating-panel': 'Chats', 'me-panel': 'Me' };
 const list = [
+  ['me-panel', 'nav-me'],
   ['spec-panel', 'nav-character'], ['panel', 'nav-moves'], ['dress-panel', 'dress-toggle', true], ['pet-panel', 'nav-pet'], ['upload-panel', 'nav-photo'], ['present-panel', 'nav-present'], ['dating-panel', 'nav-dating'],
   ['speech-panel', 'tab-speak'], ['chat-panel', 'chat-toggle', true], ['talk-panel', 'talk-toggle', true], ['rooms-panel', 'rooms-toggle', true],
 ].map(([root, button, own = false]) => ({ root: $(root), button: $(button), own })).filter((p) => p.root && p.button);
@@ -43,7 +44,7 @@ let lastTalk = 'speech-panel', lastMine = 'spec-panel', opened = null;
 // a tab that is open stays open when pressed again (before the button's own code, which would close it; a press from panels.js does close it)
 for (const group of [tabs, looks]) group.addEventListener('click', (e) => { if (panels.pressing) return; const p = list.find((x) => x.button === e.target); if (p && !p.root.hidden) e.stopPropagation(); }, true);
 
-const home = initHome({ show: (id) => show(id), closePanels: () => panels.close(), friends: FRIENDS });
+const home = initHome({ closePanels: () => panels.close() });
 const panels = createPanels(list, {
   watch: (root, fn) => new MutationObserver(fn).observe(root, { attributes: true, attributeFilter: ['hidden'] }),
   onChange(root) {
@@ -55,6 +56,7 @@ const panels = createPanels(list, {
     $('nav-avatar').setAttribute('aria-expanded', String(own));
     looks.hidden = !own;
     $('nav-talk').setAttribute('aria-expanded', String(talking));
+    $('nav-me').setAttribute('aria-expanded', String(own || talking || id === 'me-panel' || id === 'present-panel')); // all of it is under Me
     tabs.hidden = !talking;
     $('drawer-title').textContent = talking ? 'Talk' : own ? 'My avatar' : TITLES[id] ?? '';
     help.hidden = !root?.querySelector('.help:not([hidden])');
@@ -67,10 +69,21 @@ help.addEventListener('click', () => setHelp(!drawer.classList.contains('helping
 $('nav-talk').addEventListener('click', () => { if (talk.has(panels.open?.id)) panels.close(); else show(lastTalk); });
 $('nav-avatar').addEventListener('click', () => { if (mine.has(panels.open?.id)) panels.close(); else show(lastMine); });
 
+// ---- under Me: one press each ----
+for (const [id, panel] of [['me-clothes', 'dress-panel'], ['me-pet', 'pet-panel']]) $(id).addEventListener('click', () => show(panel));
+$('me-profile').addEventListener('click', () => { show('dating-panel'); document.querySelector('#dating-tabs [data-tab=profile]')?.click(); });
+$('me-card').addEventListener('click', () => { panels.close(); $('card-open').click(); });
+$('me-tour').addEventListener('click', () => $('welcome-open').click());
+// Chats opens on the chats, also after My profile was looked at there
+$('nav-dating').addEventListener('click', () => { if (panels.open?.id !== 'dating-panel' && loadMe(window.localStorage)) document.querySelector('#dating-tabs [data-tab=matches]')?.click(); });
+// one's own place (home/door.js); pressed there, one stays
+document.addEventListener('click', (e) => { if (document.body.classList.contains('in-place') && e.target.closest?.('#nav-place')) e.stopPropagation(); }, true);
+$('nav-place').addEventListener('click', () => { panels.close(); home.close(); document.dispatchEvent(new CustomEvent('my-place')); });
+
 /** Closes the drawer; focus goes back to the menu button that opened it. */
 function close() {
   const id = panels.open?.id, button = panels.close();
-  (talk.has(id) ? $('nav-talk') : mine.has(id) ? $('nav-avatar') : button)?.focus();
+  (talk.has(id) || mine.has(id) || id === 'present-panel' ? $('nav-me') : button)?.focus(); // the row that opened it is hidden now
 }
 $('drawer-close').addEventListener('click', close);
 document.addEventListener('keydown', (e) => {
@@ -80,8 +93,8 @@ document.addEventListener('keydown', (e) => {
 for (const b of document.querySelectorAll('.nav-btn')) b.title ||= b.textContent.trim(); // on a low screen the menu is only pictures
 
 const tour = initWelcome({ opener: $('welcome-open'), begin: home.open, friends: FRIENDS });
-// The page opens with the avatar and nothing over it; a small alert leads on.
+// After the first screen a small alert leads on.
 initHello({ go: { friends: () => show('dating-panel'), tour: tour.open }, me: () => !!loadMe(window.localStorage), friends: FRIENDS });
-if (FRIENDS) home.open(); // whoever comes with an invitation sees first what one can do here
+home.open(); // what this is, and the one thing to do
 // Making an avatar of oneself is what one comes for: always in sight.
 initMaker({ go: { photo: () => show('upload-panel'), self: () => show('spec-panel') }, friends: FRIENDS });

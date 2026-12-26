@@ -32,7 +32,7 @@ for (const [id, [kind, spec, look]] of Object.entries(CAST)) if (wanted.has(id))
 await p.waitForTimeout(5000);
 for (const name of only) {
   const [place, who, target, from, [w, h] = [460, 200]] = SHOTS[name];
-  if (place === 'flat') { await p.evaluate(() => document.querySelector('[data-go="place"]').click()); await p.waitForFunction(() => !document.getElementById('my-place')?.hidden, null, { timeout: 40000 }); await p.waitForTimeout(3500); }
+  if (place === 'flat') { await p.evaluate(() => document.getElementById('nav-place').click()); await p.waitForFunction(() => !document.getElementById('my-place')?.hidden, null, { timeout: 40000 }); await p.waitForTimeout(3500); }
   else await p.evaluate((place) => PA.backdrop(place), place);
   await p.evaluate(([t, f, talks]) => { S.controls.target.set(...t); S.camera.position.set(...f); S.controls.update(); if (talks) A().setMouth({ open: 0.4 }); }, [target, from, name === 'talk']);
   await p.waitForTimeout(1500);

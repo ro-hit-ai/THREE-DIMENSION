@@ -12,37 +12,37 @@ function el() {
   return { hidden: true, textContent: '', attrs, classList: { toggle: (c, v) => (v ? classes.add(c) : classes.delete(c)), contains: (c) => classes.has(c), add: (c) => classes.add(c) }, setAttribute(k, v) { attrs[k] = v; }, removeAttribute(k) { delete attrs[k]; },
     addEventListener(t, f) { (on[t] ??= []).push(f); }, fire(t, e = {}) { for (const f of on[t] ?? []) f(e); }, click() { this.fire('click'); } };
 }
-function page({ kept = {}, walks = true, friends = false } = {}) {
-  const parts = {}, told = [], shown = [], spoke = [];
-  for (const id of ['home', 'home-title', 'home-text', 'nav-home', 'nav-world', 'stage', 'world', 'speech-speak']) parts[id] = el();
-  parts['nav-world'].addEventListener('click', () => { if (walks) parts.world.hidden = false; }); parts['speech-speak'].addEventListener('click', () => spoke.push(1));
-  const doc = { body: el(), getElementById: (id) => parts[id] ?? null, dispatchEvent: (e) => told.push(e.detail) }, storage = { getItem: (k) => kept[k] ?? null, setItem(k, v) { kept[k] = v; } };
-  let closed = 0; const home = initHome({ doc, storage, friends, show(id) { shown.push(id); home.close(); }, closePanels: () => closed++ });
-  const press = (go) => parts.home.fire('click', { target: { closest: () => ({ dataset: { go } }) } });
-  return { parts, told, shown, spoke, home, press, kept, get on() { return !parts.home.hidden; }, get closed() { return closed; } };
+function page({ walks = true } = {}) {
+  const parts = {}, told = [], body = el(), on = [];
+  for (const id of ['home', 'home-date', 'nav-home', 'nav-world', 'nav-character', 'world']) parts[id] = el();
+  parts['nav-world'].addEventListener('click', () => { if (walks) parts.world.hidden = false; }); let picked = 0; parts['nav-character'].addEventListener('click', () => picked++);
+  const doc = { body, getElementById: (id) => parts[id] ?? null, addEventListener: (t, f) => on.push(f), dispatchEvent(e) { told.push(e.detail); body.classList.toggle('at-tonight', e.detail); on.forEach((f) => f(e)); } }; // the class is what dating/tonight.js does
+  let closed = 0; const home = initHome({ doc, closePanels: () => closed++ });
+  return { parts, told, home, body, doc, get on() { return !parts.home.hidden; }, get closed() { return closed; }, get picked() { return picked; }, get current() { return parts['nav-home'].attrs['aria-current']; } };
 }
 
-test('home closes what is open, marks its button and tells the stage; once', () => {
-  const p = page(); p.home.open(); p.home.open();
-  assert.equal(p.on, true); assert.deepEqual(p.told, [true]); assert.equal(p.parts['nav-home'].attrs['aria-current'], 'page'); assert.equal(p.closed, 2);
-  p.home.close(); assert.deepEqual(p.told, [true, false]); assert.equal(p.parts['nav-home'].attrs['aria-current'], undefined);
+test('the first screen closes what is open and marks its button', () => {
+  const p = page(); p.home.open(); p.home.open(); assert.equal(p.on, true); assert.equal(p.current, 'page'); assert.equal(p.closed, 2); assert.deepEqual(p.told, []);
+  p.home.close(); assert.equal(p.on, false); assert.equal(p.current, undefined); assert.deepEqual(p.told, []);
 });
-test('someone who was here before is greeted so', () => {
-  const kept = {}, first = page({ kept }); first.home.open(); first.home.close(); first.home.open(); assert.equal(first.parts['home-title'].textContent, '', 'the tour opens home again: still the first visit'); const p = page({ kept }); assert.equal(p.parts['home-title'].textContent, ''); p.home.open(); assert.equal(p.parts['home-title'].textContent, 'Welcome back');
+test('its one button opens the person of tonight; Tonight in the menu leads back, and going elsewhere ends it', () => {
+  const p = page(); p.home.open(); p.parts['home-date'].click(); assert.equal(p.on, false); assert.deepEqual(p.told, [true]); assert.equal(p.current, 'page', 'still Tonight');
+  p.parts['nav-home'].click(); assert.equal(p.on, true); assert.deepEqual(p.told, [true, false]);
+  p.parts['home-date'].click(); p.home.close(); assert.deepEqual(p.told, [true, false, true, false]); assert.equal(p.current, undefined);
+  p.parts['home-date'].click(); p.doc.dispatchEvent(new CustomEvent('tonight', { detail: false })); assert.equal(p.current, undefined, 'they went out');
 });
-test('each picture goes where it says, and home is gone', () => {
-  for (const [go, id] of [['avatar', 'spec-panel'], ['friends', 'dating-panel'], ['talk', 'chat-panel']]) { const p = page(); p.home.open(); p.press(go); assert.deepEqual(p.shown, [id]); assert.equal(p.on, false); }
-  const f = page({ friends: true }); f.home.open(); f.press('talk'); assert.deepEqual(f.shown, ['speech-panel']); assert.equal(f.spoke.length, 1, 'invited friends have no AI chat: the avatar speaks');
-  const w = page(); w.home.open(); w.press('world'); assert.equal(w.on, false); assert.deepEqual(w.shown, []);
-  w.home.open(); assert.equal(w.on, false, 'not over the avatar world');
+test('into the World it goes away, and does not come over it; a body that cannot walk is led to where another one is picked', () => {
+  const p = page(); p.home.open(); p.parts['nav-world'].click(); assert.equal(p.on, false); p.home.open(); assert.equal(p.on, false); assert.equal(p.picked, 0);
+  const q = page({ walks: false }); q.home.open(); q.parts['nav-world'].click(); assert.equal(q.on, false); assert.equal(q.picked, 1);
 });
-test('a body that cannot walk: to where another one is picked', () => { const p = page({ walks: false }); p.home.open(); p.press('world'); assert.deepEqual(p.shown, ['spec-panel']); });
-test('touching the avatar ends it', () => { const p = page(); p.home.open(); p.parts.stage.fire('pointerdown'); assert.equal(p.on, false); });
-test('the page: every picture is there, and the menu has its panels', () => {
-  const html = at('index.html');
-  for (const k of ['avatar', 'world', 'friends', 'talk']) { assert.match(html, new RegExp(`data-go="${k}"`)); assert.ok(existsSync(new URL(`../public/ui/home-${k}.webp`, import.meta.url))); }
-  assert.deepEqual([...html.matchAll(/<button id="([\w-]+)" class="nav-btn"/g)].map((m) => m[1]), ['nav-home', 'nav-avatar', 'nav-world', 'nav-dating', 'nav-talk', 'nav-present']);
-  const tabs = html.slice(html.indexOf('id="avatar-tabs"'), html.indexOf('id="talk-tabs"')); for (const id of ['nav-character', 'dress-toggle', 'nav-moves', 'nav-photo']) assert.match(tabs, new RegExp(`id="${id}"`));
+test('the page: the line, one button, four in the menu, and everything else one press away under Me', () => {
+  const html = at('index.html'), part = (from, to) => html.slice(html.indexOf(from), html.indexOf(to, html.indexOf(from))), home = part('<section id="home"', '</section>');
+  assert.match(home, /Go on the date before you meet\./); assert.match(home, /Meet as avatars\. Take a drive, share a chai, watch the sunset\. Show your face when you’re ready\./); assert.equal(home.match(/<button/g).length, 1); assert.match(home, /Go on a date tonight/);
+  for (const [, file] of home.matchAll(/\/(ui\/[\w-]+\.webp)/g)) assert.ok(existsSync(new URL(`../public/${file}`, import.meta.url)), file);
+  assert.deepEqual([...html.matchAll(/<button id="([\w-]+)" class="nav-btn"[^]*?<span>([^<]+)</g)].map((m) => [m[1], m[2]]), [['nav-home', 'Tonight'], ['nav-dating', 'Chats'], ['nav-place', 'My place'], ['nav-me', 'Me']]);
+  const me = part('id="me-panel"', '</aside>'); for (const id of ['nav-avatar', 'nav-world', 'nav-talk', 'nav-present', 'me-clothes', 'me-profile', 'me-pet', 'me-card', 'me-tour']) assert.match(me, new RegExp(`id="${id}"`));
+  for (const [, id] of html.matchAll(/href="#(i-[\w-]+)"/g)) assert.ok(html.includes(`symbol id="${id}"`), id);
+  const tabs = part('id="avatar-tabs"', 'id="talk-tabs"'); for (const id of ['nav-character', 'dress-toggle', 'nav-moves', 'nav-photo']) assert.match(tabs, new RegExp(`id="${id}"`));
 });
 
 test('the tour: every step has its button in the menu, and the card stays on the screen', () => {

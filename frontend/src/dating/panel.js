@@ -14,6 +14,7 @@ import { buildControls } from './build.js';
 import { lookFromStage, lookToAvatar, sameLook } from './look.js';
 import { createPeople } from './people.js';
 import { createPortraits } from './portrait.js';
+import { createTonight } from './tonight.js';
 import { dateNow, datePlan, homeInvitation, invitation } from './talk.js';
 import { PARTS, preview, progress, screens } from './screens.js';
 import { checkDraft, countAnswered, dropDraft, emptyDraft, forgetMe, fromProfile, introProblem, keepDraft, keptDraft, loadMe, saveMe, setAnswer, toBody, toggle } from './profile.js';
@@ -102,7 +103,7 @@ export function initDating({ currentAvatarId = () => null, rooms = null, pets = 
     dateBox, tabs, peopleBox, greet, form, status);
   document.body.appendChild(panel);
 
-  let options = null, draft = emptyDraft(), me = loadMe(storage), saving = false, confirmDelete = false, tab = 'people', begun = null, saved = ''; // begun: the screen a sign-up was left at; saved: what the backend has
+  let options = null, draft = emptyDraft(), me = loadMe(storage), saving = false, confirmDelete = false, tab = me ? 'matches' : 'people', begun = null, saved = '', joined = null; // begun: the screen a sign-up was left at; saved: what the backend has; joined (): back to the Tonight screen when the profile's screens close
   const say = (text, kind = '', show = true) => { // show: scroll to it
     status.textContent = text; status.dataset.kind = kind;
     if (kind && show) requestAnimationFrame(() => status.scrollIntoView({ block: 'nearest' })); // on a phone it is below what shows of the panel
@@ -210,7 +211,7 @@ export function initDating({ currentAvatarId = () => null, rooms = null, pets = 
       if (kind && avatarBody && avatarBody.now() !== kind) avatarBody.use(kind);
     },
     onKeep(id) { if (!me) { begun = id; keepDraft(session, draft, id); } },
-    onClose() { intro?.stop(); draw(); if (me) people.show(); },
+    onClose() { intro?.stop(); draw(); if (me) people.show(); const back = joined; joined = null; back?.(); },
     scene: {
       on() { offSquare(); stage?.body?.(); stage?.place('rooftop', true); standAside(); wide.addEventListener('change', standAside); },
       off() { stage?.place(null); wide.removeEventListener('change', standAside); view?.stage.standAt(null); },
@@ -361,9 +362,10 @@ export function initDating({ currentAvatarId = () => null, rooms = null, pets = 
   wearMine();
   if (me) people.refresh(); // so the menu shows new matches and messages before the panel is opened
   let started = false;
+  const ready = async () => { if (!started) { started = true; await start(); } else if (!options) await start(); };
   new MutationObserver(() => { if (!panel.hidden && !started) { started = true; start(); } else if (!panel.hidden) { draw(); if (me) people.show(); } })
     .observe(panel, { attributes: true, attributeFilter: ['hidden'] });
-  return {
+  const api = {
     panel,
     /** Our profile, { id, key }, or null. */
     get me() { return me; },
@@ -391,4 +393,7 @@ export function initDating({ currentAvatarId = () => null, rooms = null, pets = 
       return dates.on;
     },
   };
+  createTonight({ me: () => me, ready, portraits, label: (list, id) => options?.[list]?.find((x) => x.id === id)?.label ?? id, reasons: () => options?.report_reasons ?? [], around: (id) => !!(square?.on && square.here(id)), ask: api.askOut,
+    join(back) { if (!options) { back(); return; } joined = back; guide.open(begun); }, chat(id) { document.getElementById('nav-dating')?.click(); showTab('matches'); people.open(id); } });
+  return api;
 }
