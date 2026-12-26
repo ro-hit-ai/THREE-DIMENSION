@@ -448,6 +448,9 @@ class Beside:
             def yes() -> None:
                 if n == self.drinks:
                     say(yes=True)
+                    if what == "sunset":  # beside them, on a free lounger
+                        self.later(1, lambda: self.tell(type="date", data={"sit": 1}))
+                        self.later(2, lambda: self.tell(type="date", data={"sit": 1}))
                     if what == "coffee":
                         self.later(pick.uniform(2, 4), lambda: n == self.drinks and say(choice=pick.choice(DRINKS)))
                         self.later(pick.uniform(14, 20), sip, 6)

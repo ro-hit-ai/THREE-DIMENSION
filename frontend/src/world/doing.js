@@ -14,7 +14,7 @@ export const THINGS = {
 const QUIET = 20, CLINK = 6; // seconds: until one can ask again after a no; how long a raised cup waits for the other one
 
 /**
- * @param send (data) to the other page; onStep (what, who): 'begin' | 'sip' (me | them) | 'raise' (me | them) | 'toast' | 'empty' | 'dark' | 'end', the moments to move or to say something
+ * @param send (data) to the other page; onStep (what, who): 'begin' | 'sip' (me | them) | 'raise' (me | them) | 'toast' | 'lower' (me | them) | 'empty' | 'dark' | 'end', the moments to move or to say something
  */
 export function createDoing({ send, onChange = () => {}, onStep = () => {} }) {
   let thing = null, phase = 'none', mine = null, theirs = null, full = { me: 1, them: 1 }, up = { me: 0, them: 0 }, k = 0, quiet = 0; // phase: none | asked (by us) | asks (they do) | choose | on
@@ -52,7 +52,7 @@ export function createDoing({ send, onChange = () => {}, onStep = () => {} }) {
     tick(dt) {
       if (quiet > 0 && (quiet -= dt) <= 0) onChange();
       if (phase !== 'on') return;
-      for (const w of ['me', 'them']) if (up[w] > 0 && (up[w] -= dt) <= 0) { up[w] = 0; onChange(); }
+      for (const w of ['me', 'them']) if (up[w] > 0 && (up[w] -= dt) <= 0) { up[w] = 0; onStep('lower', w); onChange(); }
       if (thing.seconds && k < 1) { k = Math.min(1, k + dt / thing.seconds); if (k === 1) { onStep('dark'); onChange(); } }
     },
   };
