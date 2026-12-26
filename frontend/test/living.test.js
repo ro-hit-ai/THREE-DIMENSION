@@ -123,6 +123,8 @@ test('the quick choices make the change they name, and are only there when the b
   cloth.items[1].pick(); assert.ok('layerColor' in did.pop(), 'with a jacket on, the colour is the jacket\'s');
   assert.equal(choicesOf('face', from, to).length, 2);
   assert.equal(choicesOf('face', { ...from, kind: 'female' }, to).length, 1, 'no beards for her');
+  let given = null; const ready = choicesOf('face', { ...from, kind: 'female', faces: [['', 'Classic'], ['yuna', 'Yuna']], faceImage: () => null }, { ...to, spec: (p) => { given = p; } });
+  ready[0].items[1].pick(); assert.equal(given.ready_face, 'yuna'); assert.ok(given.skin_tone && given.hair_style, 'with the skin and hair it starts with');
   assert.deepEqual(choicesOf('top', { ...from, canWear: false }, to), []);
 });
 

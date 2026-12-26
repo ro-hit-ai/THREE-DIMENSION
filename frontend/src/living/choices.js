@@ -1,4 +1,5 @@
 // What the quick choices of each part are, and what they do. No page needed, so the tests can press them.
+import { startOf } from '../avatar/faces.js';
 import { WARDROBE } from '../avatar/wardrobe.js';
 
 export const SKIN = [['#f6dcc8', 'Porcelain'], ['#eec4a2', 'Light'], ['#dba981', 'Warm beige'], ['#c68e62', 'Tan'], ['#a66e45', 'Caramel'], ['#85532f', 'Brown'], ['#643c22', 'Deep brown'], ['#452a1b', 'Dark']];
@@ -19,7 +20,7 @@ export function choicesOf(part, from, to) {
   const skin = () => colours('Skin colour', SKIN, ...ofSpec('skin_tone'));
   if (part === 'hair') return [tiles('Hairstyle', from.hairStyles.map(([v, l]) => [v, v === 'photo' ? 'My own' : l]), ...ofSpec('hair_style'), from.hairImage), colours('Hair colour', HAIR, ...ofSpec('hair_color'))];
   if (part === 'skin') return [skin()];
-  if (part === 'face') return [...(from.kind === 'male' ? [tiles('Facial hair', BEARDS, ...ofSpec('facial_hair'), (v) => `/ui/beard-${v}.webp`)] : []), skin()];
+  if (part === 'face') return [...(from.faces?.length ? [tiles('Ready face', from.faces, () => from.spec().ready_face, (v) => to.spec({ ready_face: v, ...startOf(from.kind, v) }), from.faceImage)] : []), ...(from.kind === 'male' ? [tiles('Facial hair', BEARDS, ...ofSpec('facial_hair'), (v) => `/ui/beard-${v}.webp`)] : []), skin()];
   if (!from.canWear) return [];
   if (part === 'top') return [tiles('Over the shirt', WARDROBE.layer.map(([v, l]) => [v, v === 'none' ? 'Just the shirt' : l]), ...ofLook('layer'), (v) => from.wearImage('layer', v)), colours(from.look().layer === 'none' ? 'Shirt colour' : 'Colour', CLOTH, () => from.look()[from.look().layer === 'none' ? 'topColor' : 'layerColor'], (v) => to.look({ [from.look().layer === 'none' ? 'topColor' : 'layerColor']: v }))];
   if (part === 'bottom') return [tiles('Trousers or a skirt', WARDROBE.bottom, ...ofLook('bottom'), (v) => from.wearImage('bottom', v)), colours('Colour', CLOTH, ...ofLook('bottomColor'))];

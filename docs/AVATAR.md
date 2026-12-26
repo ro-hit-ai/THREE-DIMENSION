@@ -36,6 +36,13 @@ Under a skirt the trousers' own surface is drawn in to legs (`slimLegs` in `outf
 low shoes, so it stays on the shoe's edge and rises into the instep. Shoes are found by their place in the body's picture, never by colour.
 Over a skirt, a kurta, a sherwani, an anarkali or an overcoat the arms hang further out (`armRoom`): a new wide garment needs a line there.
 
+## Ready faces and builds
+- **Ready faces** (`faces.js`, `spec.ready_face`): six for each body, and `''`, the classic one: the head as it was shipped. Each has bones of its own (weights of the ICT face model, `faceModel.js`), features (eyes, brows, lips, nose, cheeks, jaw), paint (brows, lips, iris, lash line) and a skin, hair and beard to start from, all of which can be changed afterwards. A new visitor starts with the first one (`standardSpec`). An avatar saved before there were ready faces keeps its face. A photo's face always covers a ready one; choosing a ready face turns the photo's face off.
+- **Builds** (`build.js`, `spec.body_shape`): slim, athletic, strong or curvy, full. A part is made thicker across its bone where three.js multiplies each bone with its rest pose, so clothes and long hair take the shape too; the skeleton, hands, feet and gestures stay. `skeleton.boneInverses` keeps the shipped rest pose, so what is measured on the body is unchanged; picking a point by ray on a strong or full body is therefore off by up to a few centimetres.
+- **Rounder outlines** (`refine.js`): when a body is loaded, bent edges are split once and the new points put on the curve the normals describe. The shipped points keep their numbers. Head about 10,000 to 11,500 triangles, body 9,500 to 10,700, 40 to 50 ms once.
+- On the other body the face at the same place in the list comes (`faceOnBody`), and strong becomes curvy. Friends see the face and the build: they are on the card (`dating/look.js`, `backend/app/dating_look.py`).
+- Pictures: `PICTURES=faces node tools/make-pictures.mjs http://localhost:5173/`. Tests: `test/faces.test.js`.
+
 ## Hairline
 
 The front edge of a built-in style is soft (`fuzzSoft` in `hairFuzz.js`): a wider, slightly uneven line, lighter roots, finer strands and short

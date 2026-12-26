@@ -232,6 +232,8 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
       write({ ...spec, ...rest, ...(known ? { hair_style: h } : {}) }); onInput(spec); onCommit(spec);
     },
     /** The hair styles to choose from now: [value, label]. */
+    /** The ready faces of this body, [[value, name]]; none while the photo's face is on, which would cover them. */
+    faceChoices: () => (photoOn ? [] : [...faces.options].filter((o) => !o.disabled).map((o) => [o.value, o.text])),
     hairChoices: () => [...select.options].filter((o) => !o.disabled && !o.hidden).map((o) => [o.value, o.text]),
     /** All this body can show, also those that are only asked for in words. */
     hairStyles: () => [...select.options].filter((o) => !o.disabled).map((o) => [o.value, o.text]),
