@@ -18,7 +18,9 @@ export function createFollower({ ground = (x, z) => [x, z] } = {}) {
     /** Comes to the right hand of the owner, or of whoever update() is given meanwhile, to be stroked, for so many seconds. */
     call(seconds = 3.6) { called = { left: seconds, near: false }; },
     get called() { return !!called; },
+    /** owner.at: { x, z, yaw, speed }, where it is when somebody else leads it (home/pets.js). */
     update(dt, owner) {
+      if (owner.at) { if (called && (called.left -= dt) <= 0) called = null; going = false; return Object.assign(s, { x: owner.at.x, z: owner.at.z, yaw: owner.at.yaw, speed: owner.at.speed, here: true }); }
       const front = called ? owner.hand ?? { side: -1, gap: 0.46, ahead: 0.45 } : owner.spot ?? { ahead: owner.speed > 0.2 ? 0.25 : 0.12 };
       if (called && ((called.left -= dt) <= 0 || owner.speed > 0.2)) called = null;
       const want = besides(owner, front); [want.x, want.z] = ground(want.x, want.z);

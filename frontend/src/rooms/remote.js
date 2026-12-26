@@ -157,7 +157,7 @@ export function createRemoteStage({ stage, reducedMotion = () => false, pets = (
   }
 
   const api = {
-    /** While others say where everyone is, as in a car (world/rideView.js) or at a game (games/): fn (id, i, n) -> { x, z, yaw, ahead: eyes on the road, spot: where a pet waits }, id 'me' or theirs;
+    /** While others say where everyone is, as in a car (world/rideView.js) or at a game (games/): fn (id, i, n) -> { x, z, yaw, ahead: eyes on the road, spot: where a pet waits, or pet (by) -> { x, z, yaw, speed }: where it is, by: who strokes it, an id or null (home/pets.js) }, id 'me' or theirs;
      * null = everyone stands in their place again. Pets stay behind, unless `pets`. */
     ride(fn, { pets: along = false } = {}) { const own = pets()?.own; if (own) own.object3d.visible = !fn || along; riding = fn; ridePets = along; framedFor = ''; lens(false); if (!fn && ours) release(ours); },
     /** Someone does something with a pet: a trick of their own, or stroking one. who, of: 'me' or an id. */
@@ -258,6 +258,7 @@ export function createRemoteStage({ stage, reducedMotion = () => false, pets = (
         if (!pet.follow.called) visits.delete(id);
         pet.rig.setReducedMotion(reducedMotion()); pet.rig.listen(!!focus.speaker);
         if (t) { const g = t.avatar.gesture ?? null; if (g !== t.gesture) { t.gesture = g; if (g) pet.react(g); } } // our own sees to that itself (pets/index.js)
+        const led = riding?.(id, i, ids.length)?.pet; if (led) { pet.update(dt, { ...at(id), at: led(pet.follow.called ? visits.get(id) ?? id : null) }); return; }
         const host = at(visits.get(id)), home = places[ids.indexOf(id)]?.home; pet.update(dt, host ? { ...host, hand: BEFORE } : home ? { ...home, speed: 0, spot: petSpot(home.seat, 2, tall()) } : { ...at(id), spot: riding?.(id, i, ids.length)?.spot ?? (places === usual ? petSpot(i, ids.length, tall()) : petAside(i, places)) });
       });
     },
