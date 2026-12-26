@@ -52,6 +52,10 @@ a kilometre, for distances later) and `profile_answers` (one row per answered qu
 clothes. The colours may have been read from the photo when the avatar was built; the proportions of the face, the hair as photographed, words on the
 chest and the photo itself are never kept there. The page that shows a card draws the avatar (`frontend/src/dating/portrait.js`).
 
+**The first picture** takes about 12 seconds on a laptop with Intel graphics on battery; until then the card shows the first letter. The page goes on meanwhile: the picture is made in pieces (the
+body, the face, the hair, the clothes, each file for the graphics chip), nothing is asked of the chip before it is free, and the stage is not drawn while the first screen or Tonight lies over it
+(`stage.covered`). Longest stand-still after pressing Go on a date tonight, on a first visit: 3.0 to 3.4 seconds before, 0.44 to 0.61 now. One visit in twelve had one of 1.65 seconds; its cause was not found.
+
 `intro` and `intro_voice` hold the hello and the picked voice. The sound is made with this computer's voices (docs/SPEECH.md) each time someone presses
 **Hear**, and deleted when it has played; the voices speak English, so other languages come out wrong. Code: `frontend/src/dating/intro.js`, `figure.js`.
 

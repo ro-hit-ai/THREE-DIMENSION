@@ -42,6 +42,7 @@ import { initPresenter } from './present/panel.js';
 import { initMirrorPanel } from './mirror/panel.js';
 import { initLiving } from './living/index.js';
 import { createMoodLight } from './living/light.js';
+import { coversStage } from './ui/home.js';
 import { createDoor } from './home/door.js';
 import { createOpener } from './ui/open.js';
 
@@ -640,7 +641,8 @@ living = initLiving({
 moodLight.setPlace(placeLight);
 function frame(now = performance.now()) {
   const pace = framesPerSecond({ writing: !!chat?.writing, talking: speech.speaking, smooth: smooth(now) });
-  if (!pacer.due(now, pace)) { requestAnimationFrame(frame); return; }
+  const was = stage.covered; stage.covered = coversStage(document.body) && !isRecording() && !recording.drives;
+  if (!pacer.due(now, was && !stage.covered ? 0 : pace)) { requestAnimationFrame(frame); return; }
   meter.frame(now);
   timer.update();
   stage.keepUp(now, !pace && !isRecording() && !recording.drives);

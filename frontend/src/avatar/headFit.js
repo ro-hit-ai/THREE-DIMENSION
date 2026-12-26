@@ -204,16 +204,16 @@ const CROWN = [0, 1.7, 0.01], STEP = Math.PI / 24, EL0 = -Math.PI / 3, ELS = 21,
  * Strands lie on the shipped head's skin; moved by this they lie on the reshaped one (a head that grew would swallow them, one that shrank would shed them).
  */
 export function skinMoves(shipped, deltas) {
-  const dirs = [], grid = new Float32Array(ELS * AZS * 3);
+  const dirs = new Float64Array(shipped.length), which = new Int32Array(shipped.length / 3), grid = new Float32Array(ELS * AZS * 3); let many = 0; // plain numbers in flat lists: it is run for every new face, millions of times over
   for (let i = 0; i < shipped.length; i += 3) {
-    const x = shipped[i], y = shipped[i + 1], z = shipped[i + 2], v = [x - CROWN[0], y - CROWN[1], z - CROWN[2]], l = Math.hypot(...v);
+    const x = shipped[i], y = shipped[i + 1], z = shipped[i + 2], vx = x - CROWN[0], vy = y - CROWN[1], vz = z - CROWN[2], l = Math.hypot(vx, vy, vz);
     if (y < 1.58 || l < 0.07 || (Math.abs(x) > MODEL_EARS.from && y < 1.7 && z > -0.05 && z < 0.045)) continue; // the neck, the inside of the mouth, the ears
-    dirs.push([v[0] / l, v[1] / l, v[2] / l, i]);
+    dirs[3 * many] = vx / l; dirs[3 * many + 1] = vy / l; dirs[3 * many + 2] = vz / l; which[many++] = i;
   }
   for (let e = 0; e < ELS; e++) for (let a = 0; a < AZS; a++) {
-    const el = EL0 + e * STEP, az = a * STEP * 2, d = [Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)], g = 3 * (e * AZS + a);
+    const el = EL0 + e * STEP, az = a * STEP * 2, dx = Math.sin(az) * Math.cos(el), dy = Math.sin(el), dz = Math.cos(az) * Math.cos(el), g = 3 * (e * AZS + a);
     let sum = 0;
-    for (const [x, y, z, i] of dirs) { const near = x * d[0] + y * d[1] + z * d[2] - 1, w = near < -0.3 ? 1e-12 : Math.exp(near * 90) + 1e-12; sum += w; // further off than 45 degrees it counts for nothing: not worked out
+    for (let n = 0; n < many; n++) { const i = which[n], near = dirs[3 * n] * dx + dirs[3 * n + 1] * dy + dirs[3 * n + 2] * dz - 1, w = near < -0.3 ? 1e-12 : Math.exp(near * 90) + 1e-12; sum += w; // further off than 45 degrees it counts for nothing: not worked out
       for (let k = 0; k < 3; k++) grid[g + k] += w * deltas[i + k]; }
     for (let k = 0; k < 3; k++) grid[g + k] /= sum;
   }
@@ -223,12 +223,10 @@ export function skinMoves(shipped, deltas) {
 export function moveWithSkin(points, grid) {
   const out = new Float32Array(points.length);
   for (let i = 0; i < points.length; i += 3) {
-    const v = [points[i] - CROWN[0], points[i + 1] - CROWN[1], points[i + 2] - CROWN[2]], l = Math.hypot(...v) || 1;
-    const e = clamp((Math.asin(clamp(v[1] / l, -1, 1)) - EL0) / STEP, 0, ELS - 1.0001), a = ((Math.atan2(v[0], v[2]) / (STEP * 2)) + AZS) % AZS, e0 = Math.floor(e), a0 = Math.floor(a) % AZS, u = e - e0, t = a - Math.floor(a), a1 = (a0 + 1) % AZS;
-    for (let k = 0; k < 3; k++) {
-      const at = (r, c) => grid[3 * (r * AZS + c) + k];
-      out[i + k] = points[i + k] + (at(e0, a0) * (1 - t) + at(e0, a1) * t) * (1 - u) + (at(e0 + 1, a0) * (1 - t) + at(e0 + 1, a1) * t) * u;
-    }
+    const vx = points[i] - CROWN[0], vy = points[i + 1] - CROWN[1], vz = points[i + 2] - CROWN[2], l = Math.hypot(vx, vy, vz) || 1;
+    const e = clamp((Math.asin(clamp(vy / l, -1, 1)) - EL0) / STEP, 0, ELS - 1.0001), a = ((Math.atan2(vx, vz) / (STEP * 2)) + AZS) % AZS, e0 = Math.floor(e), a0 = Math.floor(a) % AZS, u = e - e0, t = a - Math.floor(a), a1 = (a0 + 1) % AZS;
+    const g00 = 3 * (e0 * AZS + a0), g01 = 3 * (e0 * AZS + a1), g10 = g00 + 3 * AZS, g11 = g01 + 3 * AZS;
+    for (let k = 0; k < 3; k++) out[i + k] = points[i + k] + (grid[g00 + k] * (1 - t) + grid[g01 + k] * t) * (1 - u) + (grid[g10 + k] * (1 - t) + grid[g11 + k] * t) * u;
   }
   return out;
 }

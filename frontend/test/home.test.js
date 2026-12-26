@@ -59,3 +59,8 @@ test('Talk: icons that are used are there, and World can be entered from Present
   assert.ok(used.includes('i-mic') && used.includes('i-send')); for (const id of used) assert.ok(html.includes(`symbol id="${id}"`), id);
   assert.match(at('src/main.js'), /presenter\?\.leave\(\)/);
 });
+
+test('the stage is not drawn while the first screen or Tonight hides it, and is while the profile\'s questions show it', async () => {
+  const { coversStage } = await import('../src/ui/home.js'), body = (...c) => ({ classList: { contains: (x) => c.includes(x) } });
+  assert.deepEqual([body(), body('at-home'), body('at-tonight'), body('at-tonight', 'dating-full'), body('in-world')].map(coversStage), [false, true, true, false, false]);
+});

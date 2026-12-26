@@ -165,6 +165,8 @@ export function createStage(container) {
   }
 
   return {
+    /** true while a whole screen lies over the stage (main.js, frame): it is then not drawn at all. */
+    covered: false,
     scene, camera, controls, renderer, drawing,
     lights: { ...lamps, ground, backdrop }, // for living/light.js
     /** Gives the picture a fixed size, shown whole inside the stage (for recording); null: as large as the stage again. */
@@ -185,7 +187,7 @@ export function createStage(container) {
     },
     /** Before each picture: draws as sharp as the device can keep up with. free: false when pictures are left out on purpose, or the size is fixed. */
     keepUp(now, free = true) {
-      if (!free || output) { quality.pause(); return; }
+      if (!free || output || this.covered) { quality.pause(); return; }
       if (quality.picture(now) !== renderer.getPixelRatio()) resize();
     },
     /** Where the avatar stands in the picture: { x, y } from the middle, in parts of the width and height (x: -0.2 is to the left); null: the middle. Nothing more is drawn for it. */
@@ -218,7 +220,7 @@ export function createStage(container) {
       const now = performance.now(), dt = step ?? Math.min(0.1, (now - then) / 1000);
       then = now;
       if (glide) stepGlide(dt);
-      controls.update(step ?? null); renderer.render(scene, camera);
+      controls.update(step ?? null); if (!this.covered) renderer.render(scene, camera);
     },
   };
 }
