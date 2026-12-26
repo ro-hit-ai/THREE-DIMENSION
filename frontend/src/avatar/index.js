@@ -19,6 +19,8 @@
 //   avatar.play('reach', {ahead, side, high}) // while sitting: puts the right hand on something on the table (reach.js)
 //   avatar.play('sketch')                  // draws on a board at the right hand (sketch.js)
 //   avatar.play('ballhold' | 'ballthrow' | 'ballreach') // with a ball before the chest (ballplay.js)
+//   avatar.setHold(cup, {rest, meet}); avatar.play('sip' | 'raise' | 'toast' | 'lower') // while sitting: a cup in the right hand (hold.js)
+//   avatar.setLean(on)                     // while sitting: leans back on both hands and looks ahead, now and then to where setLookAt points (lean.js)
 //   avatar.feel('glad' | 'sorry', seconds) // the face of one sentence; a chosen mood stays as it is
 //   avatar.setMirror(state | null)         // mirror mode: copy a face from the webcam (state from mirror.js createMirror().update); null = own life
 //   avatar.setPhotoMatch(0..1)             // styled rigs: how far the photo's skin colour is moved to the body skin tone
@@ -43,6 +45,9 @@ import { stroke } from './stroke.js';
 import { reach } from './reach.js';
 import { sketch } from './sketch.js';
 import { ballhold, ballreach, ballthrow } from './ballplay.js';
+import { createArms } from './arm.js';
+import { HOLD_MOVES, createHold } from './hold.js';
+import { createLean } from './lean.js';
 import { easeInOutCubic, lerp } from './ease.js';
 import { buildStyledRig } from './styledRig.js';
 import { GAZE_LIMIT, createBlinker, createGaze, talkingHead } from './faceAnim.js';
@@ -80,11 +85,13 @@ export function createAvatar(rig = buildRig()) {
   const talk = { target: 0, k: 0, mouth: { open: 0, widthFactor: 1, shape: 0 } };
   const walk = { speed: 0, gone: 0, k: 0 }; // setWalk()
   const sit = { on: false, height: 0.47, k: 0, wheel: null }; // setSit()
+  const arms = createArms(rig), hold = createHold({ root, arms, ctx }), lean = createLean({ arms, ctx });
   let still = false; // for a picture: the eyes stay open
   let feeling = null; // { face, t, seconds }: see feel()
   const blinker = createBlinker(), gaze = createGaze(), moods = createMoodMixer(), stance = createStance(); let room = 0; // what the clothes need between arm and hip
 
   function play(name, opts = {}) {
+    if (HOLD_MOVES.includes(name)) return hold.play(name);
     const gesture = ALL_GESTURES[name];
     if (!gesture) return Promise.reject(new Error(`Unknown gesture "${name}"`));
     const quiet = !!opts.quiet;
@@ -101,8 +108,8 @@ export function createAvatar(rig = buildRig()) {
   }
 
   // setLookAt: the eyes hold the one looked at as they would hold the viewer (they take the turned head and lookAt.eyes as their front)
-  const ownGaze = gaze.update;
-  gaze.update = (dt, head, reduced) => ownGaze(dt, [head[0] - lookAt.now[0] - lookAt.eyes[0], head[1] - lookAt.now[1] - lookAt.eyes[1]], reduced);
+  const ownGaze = gaze.update, attends = () => hold.own.look * lean.own.look; // less while the eyes are on a cup, or on the sea
+  gaze.update = (dt, head, reduced) => { const k = attends(); return ownGaze(dt, [head[0] - k * (lookAt.now[0] + lookAt.eyes[0]), head[1] - k * (lookAt.now[1] + lookAt.eyes[1])], reduced); };
 
   function advance(layer, dt) {
     const g = layer.gesture;
@@ -120,6 +127,7 @@ export function createAvatar(rig = buildRig()) {
   function update(dt) {
     dt = Math.min(Math.max(dt, 0), 0.1);
     time += dt;
+    hold.before(dt); lean.before(dt, hold.active ? 0 : sit.k, talk.k); // first: they measure the body as it was left
 
     const base = idle(time, ctx);
     // standing (stand.js), as far as one does: not while walking, sitting, or in a gesture that has its own legs
@@ -199,12 +207,19 @@ export function createAvatar(rig = buildRig()) {
     }
     layers = layers.filter((l) => !(l.state === 'out' && l.k <= 0));
 
-    if (seated) { rest_(seated.legs); rootY = lerp(rootY, seated.rootY, sw); }
+    for (const o of [hold.own, lean.own]) if (o.k > 0) {
+      for (const n in o.rot) for (let i = 0; i < 3; i++) rot[n][i] += o.rot[n][i];
+      for (const s of o === hold.own ? ['r'] : ['l', 'r']) for (let i = 0; i < 6; i++) fingers[s][i] = lerp(fingers[s][i], o.fingers[i], o.k);
+    }
+    if (hold.own.face > 0) { face.open = Math.max(face.open ?? 0, 0.16 * hold.own.face); face.round = Math.max(face.round ?? 0, hold.own.face); face.smile = (face.smile ?? 0) * (1 - 0.8 * hold.own.face); } // the lips at the rim
+    if (lean.own.smile > 0) { face.smile = Math.max(face.smile ?? 0, lean.own.smile); face.cheek = Math.max(face.cheek ?? 0, lean.own.smile * 0.8); }
+
+    if (seated) { if (lean.own.legs > 0) for (const [s, out] of [['l', 0.34], ['r', 0.16]]) { seated.legs[`knee_${s}`][0] -= out * lean.own.legs; seated.legs[`ankle_${s}`][0] += out * 0.6 * lean.own.legs; } rest_(seated.legs); rootY = lerp(rootY, seated.rootY, sw); }
 
     for (const n of ['spine', 'neck']) for (let i = 0; i < 3; i++) rot[n][i] += stands * stand.rot[n][i]; // evens out the tipped hips, under a gesture too
     // looking at someone: added after the gestures, so a talking beat does not turn the head back to the front
     lookAt.now = lookAt.now.map((v, i) => v + (lookAt.want[i] - v) * (1 - Math.exp(-dt / 0.3)));
-    const [ly, lp] = lookAt.now;
+    const [ly, lp] = lookAt.now.map((v) => v * attends());
     if (Math.abs(ly) + Math.abs(lp) > 1e-5) {
       rot.spine[1] += 0.2 * ly; rot.neck[1] += 0.3 * ly; rot.head[1] += 0.5 * ly;
       rot.neck[0] += 0.4 * lp; rot.head[0] += 0.6 * lp;
@@ -215,8 +230,9 @@ export function createAvatar(rig = buildRig()) {
       const v = rot[n];
       joints[n].rotation.set(r[0] + v[0], r[1] + v[1], r[2] + v[2]);
     }
-    rig.setFingers?.(fingers);
     root.position.y = rootY;
+    hold.after(joints); if (seated) lean.after((sit.height - rootY) / root.scale.y);
+    rig.setFingers?.(fingers);
     const turned = (i) => ['spine', 'neck', 'head'].reduce((sum, n) => sum + rot[n][i], stands * stand.rot.hips[i]); // with the hips of the stance, which the spine evens out
     const look = gaze.update(dt, [turned(1), turned(0)], ctx.reduced).map((v, i) => clamp(v + mood.gaze[i], -GAZE_LIMIT[i], GAZE_LIMIT[i]));
     if (gaze.jumped && Math.random() < GLANCE_BLINK) blinker.trigger(); // a glance away often comes with a blink
@@ -250,6 +266,12 @@ export function createAvatar(rig = buildRig()) {
     setWalk(speed) { walk.speed = Math.max(0, speed); },
     /** Sits down on a seat so many metres high, or stands up again (null). Whoever moves the avatar puts it on the seat. wheel: a steering wheel in its hands, turned so far (sit.js). */
     setSit(height, wheel = null, at_once = false) { sit.on = Number.isFinite(height); if (at_once && sit.on) sit.k = 1; sit.wheel = wheel; if (sit.on) sit.height = height; },
+    /** A cup on the table before one who sits, or null (hold.js). */
+    setHold(object, opts) { hold.set(object, opts); },
+    /** 'up' while it is held before the chest, 'moves', or 'rest'. */
+    get holding() { return hold.state; },
+    /** Leans back on both hands and looks ahead (lean.js). Only while sitting. */
+    setLean(on) { lean.set(on); },
     /** For a picture: no blink while on. */
     setStill(on) { still = !!on; },
     setReducedMotion(v) { ctx.reduced = !!v; },
