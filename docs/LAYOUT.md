@@ -86,3 +86,17 @@ again with the app running: `node tools/make-pictures.mjs http://localhost:5173/
 ## Icons and emoji
 
 Buttons and lists use the line icons of `src/ui/icons.js`: `iconWords(button, '[mic] Talk')` puts the icon before the words. Emoji are for what people send: the signs over the heads in the World, stickers, chat. `test/icons.test.js` checks both.
+
+## Everything within three presses
+
+Counted from the first screen (**Home**). The numbers are presses.
+
+| Where | 1 | 2 | 3 |
+|---|---|---|---|
+| **Enter the World** or **World** | the square | Hang out, Drive, Places, who is here, a line to write, the signs, Friends (with a profile) | a place, going to a person, sitting, Mute, Block, Report (under a person's dots), Leave |
+| **Clothes** | looks | hair, clothes, extras, jewellery, scene; the tabs Character, Moves, Pet, Photo | one piece, a gesture, a pet, a photo to choose |
+| **My place** | the room | Furnish, Sit, Day, Leave | a piece of furniture |
+| **Chats** | the chats, or making a profile | one chat, new people | what one can do there |
+| **Me** | the list | My avatar, Clothes, My profile, My pet, My place, Tonight, Talk, Present, Share card, Show me around | Speak, AI chat, Conversation, Live room (tabs of Talk) |
+
+Somebody new has no avatar yet: **Enter the World** opens the editor first, with a button **Enter the World** under it until they have been there once.

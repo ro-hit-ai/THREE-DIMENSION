@@ -47,7 +47,8 @@ for (const group of [tabs, looks]) group.addEventListener('click', (e) => { if (
 
 const home = initHome({ closePanels: () => panels.close(), clothes: () => show('dress-panel'),
   make() { if (!startsFresh(window.localStorage) || made) return false; made = true; show('spec-panel'); return true; } }); // once in a visit: then the way into the World is free
-let made = false;
+let made = false, went = false;
+$('drawer-on').addEventListener('click', () => $('nav-world').click()); $('nav-world').addEventListener('click', () => { went = true; $('drawer-on').hidden = true; });
 if (startsFresh(window.localStorage)) $('home-text').textContent = 'Make your avatar first. Then step out and see who is there.';
 const panels = createPanels(list, {
   watch: (root, fn) => new MutationObserver(fn).observe(root, { attributes: true, attributeFilter: ['hidden'] }),
@@ -58,7 +59,7 @@ const panels = createPanels(list, {
     if (talking) lastTalk = id;
     if (own) lastMine = id;
     $('nav-avatar').setAttribute('aria-expanded', String(own));
-    looks.hidden = !own;
+    looks.hidden = !own; $('drawer-on').hidden = !(own && made && !went); // somebody new: the way on, once the avatar is as they like it
     $('nav-talk').setAttribute('aria-expanded', String(talking));
     $('nav-me').setAttribute('aria-expanded', String(own || talking || id === 'me-panel' || id === 'present-panel')); // all of it is under Me
     tabs.hidden = !talking;
