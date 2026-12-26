@@ -91,7 +91,7 @@ class Groups:
                  for g in self.all.values() if g.here() and self._open_to(g, p)]
         return [(p.id, {"type": "lobby-groups", "groups": shown})]
 
-    def _tell_square(self) -> Out:
+    def tell_square(self) -> Out:
         return [m for p in self.hub.lobby.people.values() for m in self.list_for(p)]
 
     def start(self, me, msg: dict) -> Out:
@@ -158,7 +158,7 @@ class Groups:
         near = {p for p in peers if p in self.hub.here} if cid in self.hub.here else set()
         out += self.tell(g)  # the names first
         out.append((cid, self.hub._joined(cid, g.room, peers)))
-        return out + [(p, {"type": "peer-joined", "id": cid, **({"here": True} if p in near else {})}) for p in peers] + self._tell_square()
+        return out + [(p, {"type": "peer-joined", "id": cid, **({"here": True} if p in near else {})}) for p in peers] + self.tell_square()
 
     def tell(self, g: Group) -> Out:
         host, out = g.host(), []
@@ -178,7 +178,7 @@ class Groups:
         if gone:
             del g.seats[s.ticket]
         self.tidy()
-        return out + self.tell(g) + self._tell_square()
+        return out + self.tell(g) + self.tell_square()
 
     def hears(self, cid: str, g: Group, data: object) -> list[str]:
         """Whom a relayed message may reach."""
@@ -232,7 +232,7 @@ class Groups:
         me.blocked.add(them.tag)
         if both:
             me.parted.add(them.profile)
-        return out + self.tell(g) + self._tell_square()
+        return out + self.tell(g) + self.tell_square()
 
     def two(self, room: object, who: object, tag: str):
         """((profile or '', name) of who reports, and of whom), when both were in this group; else (None, None)."""

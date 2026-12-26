@@ -36,7 +36,7 @@ from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
 from .cars import Cars
-from .groups import LARGEST, Groups
+from .groups import LARGEST, SEAT_KEPT, Groups
 from .lobby import Lobby
 
 log = logging.getLogger("avatar.rooms")
@@ -155,6 +155,12 @@ class Hub:
             self.rooms.pop(code, None)
             self.reserved.pop(code, None)
         return [(p, {"type": "peer-left", "id": cid}) for p in members] + self.lobby.ride_news(code)
+
+    def seats_free(self) -> list[tuple[str, dict]]:
+        """Places kept for a dropped connection (SEAT_KEPT) that nobody came back to: the square hears that they are free."""
+        self.cars.tidy()
+        self.groups.tidy()
+        return self.cars.tell_square() + self.groups.tell_square()
 
     def relay(self, cid: str, data: object, to: object = None) -> list[tuple[str, dict]]:
         code = self.where.get(cid)
@@ -398,6 +404,8 @@ class RoomServer:
         try:
             await self._session(reader, writer, client)
         finally:
+            if self.hub.where.get(cid) in {**self.hub.cars.all, **self.hub.groups.all}:
+                asyncio.get_running_loop().call_later(SEAT_KEPT + 1, lambda: self._deliver(self.hub.seats_free()))
             self._deliver(self.hub.lobby.leave(cid) + self.hub.leave(cid, False))
             self.hub.here.discard(cid)
             self.clients.pop(cid, None)

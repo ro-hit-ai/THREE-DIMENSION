@@ -48,6 +48,12 @@ def test_the_car_opens_with_a_ticket_only_and_keeps_a_seat_for_a_dropped_line(w)
     w.drop("r2"); w.t += SEAT_KEPT + 1; w.say("p9", "hop", room=go["room"]); assert not w.hub.cars.all and w.last("p9", "lobby-go") is None
 
 
+def test_a_seat_nobody_came_back_to_is_offered_again_by_itself(w):
+    w.enter("p9"); go = drives(w); w.enter("p2"); w.say("p2", "hop", room=go["room"]); sits(w, "p2")
+    w.drop("r_p2"); assert cars(w, "p9") == [], "kept for a while"
+    w.t += SEAT_KEPT + 1; told = w.hub.seats_free(); assert [m["cars"] for c, m in told if c == "p9" and m["type"] == "lobby-cars"] == [[{"room": go["room"], "name": "p1"}]]
+
+
 def test_who_is_blocked_or_wants_to_be_left_alone_is_not_offered(w):
     w.enter("p2"); go = drives(w); tag = w.hub.cars.all[go["room"]].here()[0].tag
     w.enter("p3", blocked=[tag]); assert cars(w, "p3") == []
