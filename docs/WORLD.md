@@ -109,7 +109,7 @@ began) and on a hangout; read with `scripts/dating_reports.py` (docs/DATING_SAFE
   taken, for that would give them away. `frontend/src/avatar/sit.js` is the pose.
 - `frontend/src/places/sits.js` has the seats of the rooftop, the beach and the mountains, and where the others stand meanwhile; `world/sitting.js` says who sits where. There the pages settle it
   among themselves: if two take a seat at once, whoever came into the room first keeps it. While a ride (or anything else that uses `remote.ride`) has the stage, everyone gets up.
-- `frontend/src/avatar/walk.js` is the walk: the pose follows from the distance gone, so the feet do not slide.
+- `frontend/src/avatar/walk.js` is the walk: the pose follows from the distance gone. The foot that carries goes back in a straight line and rolls from heel to ball, so it hardly slides (2 to 8 cm a step). `MANNER` is what differs between a man and a woman.
 - Blocks are kept in the browser that blocked, as a tag of the other browser. Someone who clears their browser's data, or uses another browser, comes back as someone new.
 
 ## Checked, and not
