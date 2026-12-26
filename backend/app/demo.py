@@ -196,6 +196,7 @@ def friends_step(s: Settings, pick: random.Random) -> int:
 ROOM_FOR = 5  # with everybody: one of the six places always stays free for somebody real
 MOST = 4
 COMES, LETS = (5, 10), (30, 45)  # seconds before one of them joins somebody who is alone; longer while others who are real could
+GOALS, WISHES = ("beach", "mountains", "hotel", "cafe", "club"), (15, 25)
 ARRIVES = ["Hey! Can I join you?", "Hi! Good to see you.", "Hello! What are we doing?"]
 STAY = (120, 300)  # seconds one of them stays before another comes
 INNER, OUTER, PACE, TICK = 3.0, 7.4, 1.05, 0.25  # they walk round the fountain, not through it
@@ -384,6 +385,7 @@ class Beside:
 
     def __init__(self, w: Walker):
         self.w, self.others, self.met = w, set(), False
+        self.asks = False  # riding along, they once say where they would like to go (frontend/src/world/goals.js)
 
     def tell(self, **event) -> None:
         self.w.send(type="relay", data={"k": "e", **event})
@@ -412,6 +414,11 @@ class Beside:
             self.others.discard(m["id"])
         elif kind == "relay" and isinstance(m.get("data"), dict):
             d = m["data"]
+            ride = d["data"].get("ride") if d.get("type") == "date" and isinstance(d.get("data"), dict) else None
+            if not self.asks and isinstance(ride, dict) and isinstance(ride.get("trip"), dict):
+                self.asks = True
+                if not ride["trip"].get("to") and not ride["trip"].get("auto") and not ride["trip"].get("in"):
+                    self.later(pick.uniform(*WISHES), lambda: self.tell(type="date", data={"ride": {"wish": pick.choice(GOALS)}}))
             if "rtc" in d and isinstance(d["rtc"], dict) and "sdp" in d["rtc"]:  # no direct line: through the room server
                 self.w.send(type="relay", data={"rtc": {"none": True, "for": m["from"]}}, to=m["from"])
             elif d.get("type") in ("chat", "speech") and isinstance(d.get("text"), str):

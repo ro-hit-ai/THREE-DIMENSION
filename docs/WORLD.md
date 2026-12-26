@@ -36,6 +36,13 @@ Whoever drives into a kerb is turned along it.
 **May I drive?** asks for the wheel: after a yes the car stops and the other one has it. **Get out** is there for both; whoever stays keeps the car and the count of stops, and somebody else can hop in.
 On a phone the panel is small, so that the road, the car and both people can be seen: **Write** opens the line to type in, and stickers, voice messages, the selfie, Block and Report are under **More**.
 
+**The map and the car that drives itself.** The small map in the corner shows the car and the way. Press it, or **Where to?**, and pick the beach, the mountains, the hotel's rooftop, the café or the dance club.
+The driver chooses **I'll drive** (the arrows lead there) or **Take us there**: the car then drives by itself, and touching the round pad, an arrow key or **I'll drive** gives the wheel back. **Show me round** drives through
+the town without a goal. A passenger picks a place too; the driver is asked and says **Take us there** or **Not now**.
+
+**Going in.** At the place both go in together while the car waits outside. There one can sit, play, take a selfie and talk as on a walk, with the same small panel on a phone. **Back to the car**, from either one, brings both
+back. Whoever leaves with **To the square** (under **More**) leaves the other one there, and somebody who hops in then comes to the same place. When one sits down, the picture on a phone moves so that both stay in it.
+
 **Group hangouts.** **Hang out** joins the open one with the most people, or opens one on the rooftop for six. For another place, a topic (an interest) or a size from 3 to 10, start one yourself under **Places**.
 Whoever joins leaves the square and stands with the others. As long as you are alone there you only see that others can join, and **Play a quiz while you wait**; with somebody there, the box to write to everyone,
 **Games**, **Talk** and **Stickers**, and under **More** the rest: **Say it aloud** (your avatar speaks), a

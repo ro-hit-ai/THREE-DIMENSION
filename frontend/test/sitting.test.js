@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SITS } from '../src/places/sits.js';
-import { petAside, placeAll } from '../src/rooms/group.js';
+import { frameFor, keepBoth, petAside, placeAll } from '../src/rooms/group.js';
 import { createSitting } from '../src/world/sitting.js';
 
 function pair(place = 'rooftop') {
@@ -29,4 +29,12 @@ test('every place: room for each of six, and nobody stands in a seat or in someb
 });
 test('pets stay on the outer side of whoever sits, not in the fire between the two', () => {
   assert.deepEqual([0, 1].map((i) => petAside(i, SITS.mountains.seats).side), [-1, 1]);
+});
+test('upright on a phone both stay in the picture when one or both sit down', () => {
+  const half = Math.tan((30 * Math.PI) / 360) * 0.6, back = frameFor(2).position[2];
+  for (const { middle, seats, stand } of Object.values(SITS)) for (const two of [[seats[0], seats[1]], [stand[0], seats[0]], [seats[0], stand[0]]]) {
+    const at = two.map((p) => ({ x: p.x - middle[0], z: p.z - middle[1] })), v = keepBoth(at, half, back);
+    assert.ok(v.z >= 0); for (const p of at) assert.ok(Math.abs(p.x - v.x) + 0.4 <= half * (back + v.z - p.z), `${p.x} is cut off`);
+  }
+  assert.equal(keepBoth([{ x: -0.1, z: 0 }, { x: 0.1, z: 0 }], 1, 3).z, 0, 'near enough already: it does not come closer');
 });

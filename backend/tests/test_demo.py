@@ -177,6 +177,10 @@ def test_one_of_them_comes_to_somebody_alone_and_answers(monkeypatch):
         monkeypatch.setattr(w.pick, "uniform", lambda a, b: 0.1)
         w.hear({"type": "relay", "from": "p2", "data": {"k": "e", "type": "chat", "text": "Are you real?"}}); await asyncio.sleep(0.3)
         assert "demo person" in sent[-1]["data"]["text"]
+        for _ in range(2):
+            w.hear({"type": "relay", "from": "p2", "data": {"k": "e", "type": "date", "data": {"ride": {"at": [0, 0, 0, 0, 0], "trip": {"to": None, "auto": False, "in": None}}}}})
+        await asyncio.sleep(0.3)
+        assert [m["data"]["data"]["ride"]["wish"] in demo.GOALS for m in sent if m.get("data", {}).get("type") == "date"] == [True], "asked once"
         w.hear({"type": "peer-left", "id": "p2"}); await asyncio.wait_for(t, 6)
         assert sent[-1] == {"type": "leave"} and not demo.Walker.coming
     asyncio.run(go())
