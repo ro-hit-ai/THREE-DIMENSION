@@ -6,9 +6,11 @@ import { SITS } from './sits.js';
 import { chair } from './things.js';
 
 const DAY = { sky: '#fff6ea', soil: '#d9b48c', all: 0.7, lamps: [{ at: [2.2, 2.1, 1.6], colour: '#fff3dc', power: 0.75, reach: 2.2 }] }; // as in cafe.js by day
-const TOP = 0.68, TABLE = [0, 0.3], RADIUS = 0.29, HOLD = 0.05; // the table's height, where it stands and how wide, so that knees go under it and hands on the lap stay clear of it; a cup is held this high over it
-const SEATS = [{ x: -0.5, z: -0.14, yaw: 0.52, high: 0.47 }, { x: 0.5, z: -0.14, yaw: -0.52, high: 0.47 }]; // both a little toward each other, and seen from the front
-const WIDE = 24; // corners round a cup
+const MIDDLE = [0, -1.2]; // what the picture turns to: so far into the room that on a narrow phone the camera, further back, is not in the door
+const TOP = 0.7, TABLE = [MIDDLE[0], MIDDLE[1] + 0.24], RADIUS = 0.34, HOLD = 0.05; // the table's height, where it stands and how wide; a cup is held this high over it
+const FAR = 0.62, TURN = 1.1, AHEAD = 0.41, ASIDE = 0.1, HANDLE = -0.4; // as avatar/hold.js needs it: from the seat to the table's middle; how far each turns to the other; the cup before one and to one's right; its handle a little toward one
+const SEATS = [-1, 1].map((s) => ({ x: TABLE[0] + s * FAR * Math.sin(TURN), z: TABLE[1] - FAR * Math.cos(TURN), yaw: -s * TURN, high: 0.46 }));
+const WIDE = 24, BASE = 0.006; // corners round a cup; how thick its bottom is
 
 /** By choice (THINGS.cafe.choices). low, top: the drink's radius at the bottom and at the rim; tall; grip: from the cup's middle to where a hand holds it; float: what swims in it. */
 export const CUPS = {
@@ -28,14 +30,14 @@ function solid(kit) {
 
 /** One cup, its origin where a hand holds it: the cup is on the +x side of that, as for a right hand. */
 function createCup(key) {
-  const d = CUPS[key], kit = createKit(DAY), own = [], group = new THREE.Group(), base = 0.006, x = d.grip, y = -HOLD, wall = 0.0035, at = [x, y, 0];
+  const d = CUPS[key], kit = createKit(DAY), own = [], group = new THREE.Group(), base = BASE, x = d.grip, y = -HOLD, wall = 0.0035, at = [x, y, 0];
   group.name = key;
   const radius = (h) => d.low + (d.top - d.low) * (d.glass ? h : Math.sqrt(h)); // a cup is round below, a glass is straight
   const hold = (g, m, name) => { own.push(g, m); const o = new THREE.Mesh(g, m); o.name = name; group.add(o); return o; };
   const steps = [0, 0.15, 0.4, 0.7, 1], outer = steps.map((h) => [radius(h) + wall, base * (h > 0) + h * d.tall]);
   if (d.glass) {
     kit.add(kit.turned([[0.001, 0], [d.low + wall, 0], [d.low + wall, base], [0.001, base]], WIDE), '#dfeae8', { at, floor: false }).add(kit.ring(d.top + wall / 2, 0.0016, WIDE), '#ffffff', { at: [x, y + base + d.tall, 0], turn: [Math.PI / 2, 0, 0], floor: false });
-    if (d.float === 'ice') kit.add(pipe([[x - 0.012, y + 0.02, 0.006], [x + 0.016, y + 0.13, -0.004], [x + 0.034, y + 0.205, -0.01]], 0.0034, 8, 6), '#e2574a', { floor: false });
+    if (d.float === 'ice') kit.add(pipe([[x + 0.007, y + 0.02, -0.012], [x - 0.009, y + 0.13, 0.014], [x - 0.018, y + 0.2, 0.031]] /* away from whoever drinks */, 0.0034, 8, 6), '#e2574a', { floor: false });
   } else {
     kit.add(kit.turned([[0.001, 0], ...outer, ...steps.map((h) => [radius(h), base + h * d.tall]).reverse(), [0.001, base]], WIDE), d.cup, { at, floor: false });
     const h = d.tall, out = d.grip - d.top; kit.add(pipe([[x - radius(0.8), y + h * 0.86, 0], [x - d.top - out * 0.75, y + h * 0.88, 0], [0, y + h * 0.58, 0], [x - d.top - out * 0.5, y + h * 0.3, 0], [x - radius(0.25), y + h * 0.27, 0]], 0.0052, 8, 16), d.cup, { floor: false });
@@ -106,30 +108,32 @@ const drop = (o) => { o?.traverse((m) => { m.geometry?.dispose(); m.material?.ma
 
 /**
  * @param scene the place, as in THINGS: 'cafe' or 'beach'; calm () -> boolean: nothing moves by itself, so no steam
- * Everything is in the place's own metres. cups[i], rest[i] and seats[i] belong together. A cup turns with its seat, so the hand comes from the one who sits there;
- * whoever moves a cup puts it back at rest[i], turned by seats[i].yaw. Where there is nothing to drink, cups and rest are empty.
+ * Everything is in the place's own metres. cups[i], rest[i], rims[i] and seats[i] belong together: a cup's origin is at its handle, which points to the right hand of
+ * whoever sits there, rims[i] is what avatar.setHold wants to know of it, meet is where two cups touch. After `set` has brought the cups they are moved by the hand
+ * alone; only a new coffee puts them back. Where there is nothing to drink, cups, rest and rims are empty and meet is null.
  */
 export function createDoingView({ scene, calm = () => false }) {
   const group = new THREE.Group(); group.name = 'doing';
-  if (scene !== 'cafe') return { group, seats: SITS[scene]?.seats.slice(0, 2) ?? [], middle: SITS[scene]?.middle ?? [0, 0], cups: [], rest: [], set() {}, tick() {}, dispose() { group.removeFromParent(); } };
+  if (scene !== 'cafe') return { group, seats: SITS[scene]?.seats.slice(0, 2) ?? [], middle: SITS[scene]?.middle ?? [0, 0], cups: [], rest: [], rims: [], meet: null, set() {}, tick() {}, dispose() { group.removeFromParent(); } };
   const desk = table(); desk.visible = false; group.add(desk);
-  const rest = SEATS.map((s) => new THREE.Vector3(TABLE[0] + Math.sign(s.x) * 0.16 - 0.06 * Math.cos(s.yaw), TOP + HOLD, TABLE[1] - 0.05 + 0.06 * Math.sin(s.yaw))), cups = SEATS.map((s, i) => { const o = new THREE.Group(); o.name = `cup ${i}`; o.position.copy(rest[i]); o.rotation.y = s.yaw; o.visible = false; group.add(o); return o; });
+  const rest = SEATS.map(({ x, z, yaw }) => new THREE.Vector3(x + AHEAD * Math.sin(yaw) - ASIDE * Math.cos(yaw), TOP + HOLD, z + AHEAD * Math.cos(yaw) + ASIDE * Math.sin(yaw))), turns = SEATS.map((s) => s.yaw + HANDLE), rims = [null, null];
+  const cups = rest.map((at, i) => { const o = new THREE.Group(); o.name = `cup ${i}`; o.position.copy(at); o.rotation.y = turns[i]; o.visible = false; group.add(o); return o; });
   const now = [null, null], dishes = [null, null], wanted = [1, 1]; let time = 0, warm = 0, on = false;
   function serve(i, key) {
     if (now[i]?.group.name === (key ?? undefined)) return;
-    now[i]?.dispose(); now[i] = null; drop(dishes[i]); dishes[i] = null; if (!key) return;
-    now[i] = createCup(key); cups[i].add(now[i].group); const d = CUPS[key];
-    if (d.saucer) { const s = dishes[i] = saucer(d.saucer), a = SEATS[i].yaw; s.position.set(rest[i].x + d.grip * Math.cos(a), TOP, rest[i].z - d.grip * Math.sin(a)); s.visible = false; group.add(s); }
+    now[i]?.dispose(); now[i] = null; drop(dishes[i]); dishes[i] = null; rims[i] = null; if (!key) return;
+    now[i] = createCup(key); cups[i].add(now[i].group); const d = CUPS[key]; rims[i] = { x: d.grip, z: 0, y: d.tall + BASE - HOLD, r: d.top };
+    if (d.saucer) { const s = dishes[i] = saucer(d.saucer), a = turns[i]; s.position.set(rest[i].x + d.grip * Math.cos(a), TOP, rest[i].z - d.grip * Math.sin(a)); s.visible = false; group.add(s); }
   }
   return {
-    group, seats: SEATS, middle: [0, 0], cups, rest,
+    group, seats: SEATS, middle: MIDDLE, cups, rest, rims, meet: new THREE.Vector3(TABLE[0], TOP + 0.34, TABLE[1]),
     /** state: of createDoing; first: whether 'me' sits on seats[0]. */
     set(state, first = true) {
       const begins = state.phase === 'on' && !on; on = state.phase === 'on'; desk.visible = on || state.phase === 'choose';
       for (const i of [0, 1]) {
         const me = (i === 0) === !!first; serve(i, on ? (me ? state.mine : state.theirs) : null); wanted[i] = me ? state.full.me : state.full.them;
         cups[i].visible = !!now[i]; if (dishes[i]) dishes[i].visible = true;
-        if (begins) { cups[i].position.copy(rest[i]); cups[i].rotation.set(0, SEATS[i].yaw, 0); now[i]?.fill(wanted[i]); }
+        if (begins) { cups[i].position.copy(rest[i]); cups[i].rotation.set(0, turns[i], 0); now[i]?.fill(wanted[i]); }
       }
       if (begins) warm = 0;
     },

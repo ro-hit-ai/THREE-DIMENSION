@@ -6,7 +6,9 @@ Code: `frontend/src/places/`. `party.js` puts a place up and takes it away; `rea
 
 - `kit.js`: what they are built with. All shapes of a place are joined into a few meshes, and the light on every corner is worked out once while building (sky, sun, lamps with a reach). So there are no extra lamps and no extra shadows; only the avatar's own shadow is drawn, on a clear disc over the painted floor. Every picture (sand, boards, bricks, sky) is painted in code: nothing is downloaded.
 - `beach.js`: the sea is one small shader (waves, foam, glitter), the palm crowns sway.
+  `sunset(k)` (0 to 1) lets the sun go down into it, with the colours and the sky of `dusk.js`; the evening sky is made when it is first wanted, and at 0 the beach is exactly as before. `party.sunset(k)` calls it and hands the new light, sky and haze to the stage.
 - `cafe.js`: day, or evening with candles. Walls and ceiling are seen from inside only, so the camera can go outside and still look in.
+- `doingView.js`: what two people do together there (`world/doing.js`). At the café a small table with two chairs in the middle of the room, and for each a cup of what they chose: it gets emptier, and hot ones steam (not with "reduce motion"). Each cup's origin is at its handle, on the side of the sitter's right hand (`avatar/hold.js`). At the beach the two loungers of `sits.js` are used.
 - `rooftop.js`: a terrace at night, strings of lamps, and the town all round: some hundred houses in one mesh with one picture of windows. No house stands before the moon.
 - `disco.js`: the room and the floor of lit squares are two small shaders; the mirror ball's dots are worked out from where it hangs.
 - `festival.js`: a courtyard at Diwali: oil lamps, a rangoli, marigolds, paper lanterns (one mesh, drawn 64 times), and fireworks as one cloud of points.

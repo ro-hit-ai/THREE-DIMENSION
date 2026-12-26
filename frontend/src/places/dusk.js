@@ -30,7 +30,7 @@ export const glowUniforms = () => ({ glow: { value: new THREE.Color(0) }, high: 
 
 /** The evening sky, laid over the day's picture; not drawn at all by day. clouds: a picture of the day's clouds alone, white on black. */
 export function eveningSky(kit, clouds, radius) {
-  const uniforms = { ...glowUniforms(), clouds: { value: clouds }, much: { value: 0 }, stars: { value: 0 }, time: { value: 0 } };
+  kit.keep(clouds); const uniforms = { ...glowUniforms(), clouds: { value: clouds }, much: { value: 0 }, stars: { value: 0 }, time: { value: 0 } };
   for (const n of ['top', 'mid', 'low', 'sun', 'cloud', 'under', 'near']) uniforms[n] = { value: new THREE.Color() };
   const o = kit.mesh(new THREE.SphereGeometry(radius, 40, 24), new THREE.ShaderMaterial({
     side: THREE.BackSide, transparent: true, depthWrite: false, uniforms,
