@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import * as THREE from 'three';
-import { TAILORED } from '../src/avatar/outfit.js';
-import { readGarment, sewTailored } from '../src/avatar/tailored.js';
+import { TAILORED, clothesHere } from '../src/avatar/outfit.js';
+import { insideOf, readGarment, sewTailored, tailoredHere } from '../src/avatar/tailored.js';
 import { WARDROBE } from '../src/avatar/wardrobe.js';
 
 const folder = new URL('../public/models/clothes/', import.meta.url), load = (name) => { const f = readFileSync(new URL(`${name}.bin`, folder)); return readGarment(f.buffer.slice(f.byteOffset, f.byteOffset + f.length)); };
@@ -47,4 +47,23 @@ test('every one of them can be put on by him and by her, and taken off again wit
     }
     assert.deepEqual(said, []);
   } finally { [globalThis.fetch, THREE.TextureLoader.prototype.loadAsync, console.warn] = was; }
+});
+
+test('what is worn under a garment is told how much room there is, all round and down to its hem', () => {
+  for (const name of all) {
+    const data = load(name), hem = data.head.hem; assert.equal(insideOf(data, hem - 0.05), null, name);
+    for (const y of [hem + 0.01, 0.9, 0.97]) { const inside = insideOf(data, y); assert.equal(inside.length, 48, name); for (const v of inside) assert.ok(v.r > 0.05 && v.r < 0.32 && v.l >= 0 && v.t >= 0 && v.l + v.t <= 1.01, `${name} at ${y}: ${JSON.stringify(v)}`); }
+    for (let i = 0; i < data.head.vertices; i++) { const x = data.position[3 * i], z = data.position[3 * i + 2]; if (Math.abs(data.position[3 * i + 1] - 0.9) > 0.01 || Math.abs(x) > 0.3) continue; const k = Math.round(((Math.atan2(x, z) / (2 * Math.PI)) * 48 + 48) % 48) % 48; assert.ok(insideOf(data, 0.9)[k].r <= Math.hypot(x, z) + 1e-9, name); }
+  }
+  assert.ok(insideOf(load('jacket-her'), 0.9).some((v) => v.open), 'the jacket stands open'); assert.ok(insideOf(load('hoodie-her'), 0.9).every((v) => !v.open), 'the hoodie does not');
+});
+
+test('a picture that is taken once waits for the sewn clothes, but not for ever', async () => {
+  const fetched = [], was = globalThis.fetch, warn = console.warn; console.warn = () => {};
+  try {
+    globalThis.fetch = (u) => { fetched.push(String(u)); return new Promise(() => {}); };
+    assert.equal(await clothesHere('male', { layer: 'none' }), true); assert.equal(await clothesHere('styled', { layer: 'hoodie' }), true); assert.equal(await clothesHere('male', { layer: 'cape' }), true); assert.deepEqual(fetched, [], 'nothing to wait for');
+    assert.equal(tailoredHere('hoodie-her'), null);
+  } finally { globalThis.fetch = was; console.warn = warn; }
+  const text = readFileSync(new URL('../src/dating/portrait.js', import.meta.url), 'utf8'); assert.equal(text.match(/clothesHere\(a\.kind, a\.wear\)/g).length, 2, 'the picture on a card and the avatar that comes alive there'); assert.match(text, /if \(!whole\) kept\.delete\(key\)/);
 });
