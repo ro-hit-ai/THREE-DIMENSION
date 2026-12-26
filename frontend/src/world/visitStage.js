@@ -51,6 +51,8 @@ export function createVisitStage({ stage, visit, remote, avatars, them, send, ca
     end() {
       if (!on) return; on = false; company = null; flat = null; down = null; controls.maxDistance = 7; if (camera.view?.enabled) camera.clearViewOffset(); remote.ride(null); const a = avatars(); for (const who of [a.me, a.them]) { who?.setSit?.(null); who?.setWalk?.(0); }
     },
+    /** The other one comes in, while we are at home already. */
+    arrive() { if (!on) return; company.arrive(); hello = 1.2; },
     /** A gift stands somewhere now. */
     put(p) { if (!flat) return; plan = visit.state.plan; flat.put(p); company?.settle(plan); },
     take(data) { company?.take(data); },
@@ -60,17 +62,18 @@ export function createVisitStage({ stage, visit, remote, avatars, them, send, ca
     cover(right, bottom) { over.right = right; over.bottom = bottom; },
     /** Every frame, before the avatars are drawn. push: [to the right, back] from the keys, or null. */
     tick(dt, push = null) {
-      if (!on || !flat) return; let way = null; if (hello > 0 && (hello -= dt) <= 0) avatars().me?.play?.('wave')?.catch?.(() => {}); // each page greets for itself; the room line shows it to the other one
+      if (!on || !flat) return; let way = null; if (hello > 0 && (hello -= dt) <= 0 && them()) avatars().me?.play?.('wave')?.catch?.(() => {}); // each page greets for itself; the room line shows it to the other one
       if (push) { const a = Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z), c = Math.cos(a), s = Math.sin(a), l = Math.hypot(...push); way = [(push[0] * c + push[1] * s) / l, (push[1] * c - push[0] * s) / l]; }
       company.tick(dt, way); places = company.lay(['me', 'them']); const { me } = company, all = avatars(); flat.group.position.set(-me.x, 0, -me.z);
       for (const [a, p] of [[all.me, places[0]], [all.them, places[1]]]) if (a && p) { a.setWalk?.(p.speed); a.setSit?.(p.sit ?? null); }
+      if (!them() && all.me) { all.me.object3d.position.set(0, 0, 0); all.me.object3d.rotation.y = places[0].yaw; } // alone at home there is nobody to stand beside (rooms/remote.js)
       if (sat !== me.seat) { sat = me.seat; round = sat ? sat.yaw + 0.55 * (turnTo(sat.yaw, Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z)) < 0 ? -1 : 1) : null; } // sitting, one is seen from the front
       if (round !== null) { const x = camera.position.x - controls.target.x, z = camera.position.z - controls.target.z, left = turnTo(Math.atan2(x, z), round), a = left * (calm() ? 1 : 1 - Math.exp(-1.6 * dt)), c = Math.cos(a), s = Math.sin(a); camera.position.x = controls.target.x + x * c + z * s; camera.position.z = controls.target.z + z * c - x * s; if (Math.abs(left) < 0.02) round = null; }
       const o = them() ? places[1] : null, e = 1 - Math.exp(-2.5 * dt), x = (o ? o.x / 2 : 0) - aside.x, z = (o ? o.z / 2 : 0) - aside.z; // the picture goes along between the two, however one has turned it
       aside.x += x * e; aside.z += z * e; controls.target.x += x * e; controls.target.z += z * e; camera.position.x += x * e; camera.position.z += z * e;
       const dx = camera.position.x - controls.target.x, dy = camera.position.y - controls.target.y, dz = camera.position.z - controls.target.z, flatly = Math.hypot(dx, dz) || 1, apart = o ? Math.abs(o.x * dz - o.z * dx) / flatly : 0; // as seen from here
       const was = still; still = o && !me.speed && !company.them.speed ? still + dt : 0; if (still >= 0.5 && was < 0.5 && !me.seat && round === null && Math.hypot(o.x, o.z) < 2.2 && apart < 0.5) round = side(); // they stopped to talk and one hides the other: once, from the side
-      const free = camera.aspect * (1 - over.right / (canvas.clientWidth || 1)), need = (apart / 2 + ROUND) / (Math.tan((camera.fov * Math.PI) / 360) * free), own = Math.hypot(dx, dy, dz) / wide, to = Math.max(1, Math.min(MOST, need / own)), now = wide + (to - wide) * e, grow = now / wide; wide = now;
+      const free = camera.aspect * (1 - over.right / (canvas.clientWidth || 1)), need = (apart / 2 + ROUND) / (Math.tan((camera.fov * Math.PI) / 360) * free) + (o ? Math.abs(o.x * dx + o.z * dz) / flatly / 2 : 0), own = Math.hypot(dx, dy, dz) / wide, to = Math.max(1, Math.min(MOST, need / own)), now = wide + (to - wide) * e, grow = now / wide; wide = now;
       camera.position.set(controls.target.x + dx * grow, controls.target.y + dy * grow, controls.target.z + dz * grow); cover(); if ((look -= dt) <= 0) { look = 0.15; clear(); }
     },
   };

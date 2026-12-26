@@ -45,6 +45,8 @@ export function createCompany({ plan, first, send }) {
     /** Where one can sit, as seatsOf gives them; whose is the other one's seat, or null. */
     get seats() { return seats; }, get theirSeat() { return their.seat ?? null; },
     stand() { if (goal.seat === undefined) return; const s = seats.find((q) => q.id === goal.seat), to = beside(s ? besideSeat(mine.floor, s) : [me.x, me.z], them, me).map((v) => +v.toFixed(2)); goal = { to }; mine.go(...to); tell(); },
+    /** The other one comes in at the door, now or again. */
+    arrive() { them.seat = null; [them.x, them.z] = mine.floor.ground(...door); them.yaw = Math.atan2(me.x - them.x, me.z - them.z); their = { to: spot(them) }; theirs.go(them.x, them.z); tell(); },
     /** The flat has something new in it. */
     settle(next) { know(next); if (goal.seat && !me.seat) { const s = seats.find((q) => q.id === goal.seat); if (s) mine.sit(s); } else if (goal.to) mine.go(...goal.to); if (their.seat && !them.seat) { const s = seats.find((q) => q.id === their.seat); if (s) theirs.sit(s); } else if (their.to) theirs.go(...their.to); },
     take(data) {

@@ -33,11 +33,14 @@ export function turnOf({ suggestions, today = suggestions.length, wildcard = nul
 }
 
 export const invitation = (code) => `Would you like to hang out with me as avatars? The code is ${showCode(normalizeCode(code))}.`;
+/** An invitation to one's own place (world/visit.js), and the code in it. */
+export const homeInvitation = (code) => `Would you like to come over to my place? The code is ${showCode(normalizeCode(code))}.`;
 export const INVITED_FOR = 3 * 3600 * 1000; // ms an invitation keeps its button: the room is long gone after that
 /** The room code in an invitation, or null: only in the sentence the button writes (or wrote, before it said "hang out"), so no other six letters turn into a button. */
-export function invitedTo(text) {
-  const m = /(?:hang out with me as avatars|avatar date with me)\? The code is ([A-Z0-9]{3} ?[A-Z0-9]{3})\./.exec(text ?? '');
-  const code = m && normalizeCode(m[1]);
+export const invitedTo = (text) => codeAfter('(?:hang out with me as avatars|avatar date with me)', text);
+export const invitedHome = (text) => codeAfter('come over to my place', text);
+function codeAfter(words, text) {
+  const m = new RegExp(`${words}\\? The code is ([A-Z0-9]{3} ?[A-Z0-9]{3})\\.`).exec(text ?? ''), code = m && normalizeCode(m[1]);
   return code && validCode(code) ? code : null;
 }
 

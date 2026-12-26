@@ -14,7 +14,7 @@ import { buildControls } from './build.js';
 import { lookFromStage, lookToAvatar, sameLook } from './look.js';
 import { createPeople } from './people.js';
 import { createPortraits } from './portrait.js';
-import { invitation } from './talk.js';
+import { homeInvitation, invitation } from './talk.js';
 import { PARTS, preview, progress, screens } from './screens.js';
 import { checkDraft, countAnswered, dropDraft, emptyDraft, forgetMe, fromProfile, introProblem, keepDraft, keptDraft, loadMe, saveMe, setAnswer, toBody, toggle } from './profile.js';
 
@@ -134,7 +134,15 @@ export function initDating({ currentAvatarId = () => null, rooms = null, pets = 
     reasons: () => options?.report_reasons ?? [],
     onEnd: (id) => { people.gone(); if (id) people.open(id); else people.show(); panel.scrollTop = 0; },
   });
-  const people = createPeople({ box: peopleBox, dates, portraits, intro, say, me: () => me, options: () => options, shown: () => !panel.hidden && tab !== 'profile' && !dates?.on, view: () => tab, go: (t) => showTab(t), change: () => guide.open(1), onCount() { drawTabs(); onNews(); }, square: () => (square?.on ? square : null) });
+  /** To our own place, or to theirs: on the stage of the World (world/index.js, visitHome). */
+  async function visit(c, code) {
+    if (dates.on || !square?.home) return;
+    const no = await square.home({ code, with: c.display_name, profile: c.id, name: draft.display_name, photo: () => people.photoStep(c.id) >= 3 && !!draft.avatar_id && currentAvatarId() === draft.avatar_id,
+      invite: (made) => people.write(c.id, homeInvitation(made)), async report(r) { const a = await reportPerson(me, c.id, r); return a.ok; },
+      back() { if (panel.hidden) document.getElementById('nav-dating')?.click(); showTab('matches'); people.open(c.id); } });
+    if (no) say(no, 'error');
+  }
+  const people = createPeople({ box: peopleBox, dates, visits: dates && { invite: (c) => visit(c, null), join: visit }, portraits, intro, say, me: () => me, options: () => options, shown: () => !panel.hidden && tab !== 'profile' && !dates?.on, view: () => tab, go: (t) => showTab(t), change: () => guide.open(1), onCount() { drawTabs(); onNews(); }, square: () => (square?.on ? square : null) });
   function drawTabs() {
     tabs.hidden = !me || !options;
     const news = people.news;

@@ -4,6 +4,7 @@ import asyncio
 import json
 import math
 import random
+from pathlib import Path
 
 import pytest
 
@@ -228,3 +229,31 @@ def test_nobody_leaves_in_the_middle_of_a_coffee(monkeypatch):
 def test_nobody_is_called_away_from_a_ride():
     who = lambda beside: type("W", (), {"beside": beside})()  # noqa: E731
     assert demo.whose_turn({"a": (None, who(None), 9), "b": (None, who(object()), 1), "c": (None, who(None), 5)}) == ["c", "a"]
+
+
+def test_a_friend_invited_home_says_yes_and_comes_to_that_room(monkeypatch):
+    talk = (Path(__file__).parents[2] / "frontend/src/dating/talk.js").read_text("utf-8")
+    assert "come over to my place? The code is" in talk
+    m = demo.HOME.search("Would you like to come over to my place? The code is K7P 2QX.")
+    assert "".join(m.groups()) == "K7P2QX" and not demo.HOME.search("Would you like to hang out with me as avatars? The code is K7P 2QX.")
+    sent = []
+
+    async def go():
+        monkeypatch.setattr(demo.Walker, "send", lambda self, **m: sent.append(m))
+        g = demo.Guest(demo.PEOPLE[0], ("a" * 32, "k"), 1, "K7P2QX")
+        g.writer = type("W", (), {"is_closing": lambda self: False})()
+        monkeypatch.setattr(g.pick, "uniform", lambda a, b: 0.1)
+        jobs = [asyncio.create_task(c) for c in g.arrive()]
+        assert sent == [{"type": "join", "room": "K7P2QX"}], "no lobby, no square"
+        g.hear({"type": "joined", "peers": ["p1"]})
+        await asyncio.sleep(0.05)
+        visits = lambda: [m["data"]["data"]["visit"] for m in sent if "visit" in (m.get("data", {}).get("data") or {})]  # noqa: E731
+        assert visits() == [{"come": True}]
+        for n in (0, 1):
+            g.hear({"type": "relay", "from": "p1", "data": {"k": "e", "type": "date", "data": {"visit": {"part": n, "room": {}, "pieces": []}}}})
+        await asyncio.sleep(0.3)
+        assert {"ready": True} in visits() and any("gift" in v for v in visits()) and not g.beside.knocks
+        assert any("walk" in (m.get("data", {}).get("data") or {}) for m in sent)
+        for j in jobs:
+            j.cancel()
+    asyncio.run(go())

@@ -16,6 +16,7 @@ import json
 import math
 import os
 import random
+import re
 import struct
 import sys
 from datetime import date, datetime, timezone
@@ -167,8 +168,13 @@ def _age(at: str) -> float:
     return (datetime.now(timezone.utc) - datetime.fromisoformat(at)).total_seconds()
 
 
-def friends_step(s: Settings, pick: random.Random) -> int:
-    """One look at what people did with the demo people. How long each waits, and who never likes back, follow from the two ids: the same however often it is asked."""
+HOME = re.compile(r"come over to my place\? The code is ([A-Z0-9]{3}) ?([A-Z0-9]{3})\.")  # frontend/src/dating/talk.js, homeInvitation
+COMING = ("I'd love to. On my way!", "With pleasure! I'll be there in a minute.", "Yes! I'll bring something small.")
+
+
+def friends_step(s: Settings, pick: random.Random, invited: list | None = None) -> int:
+    """One look at what people did with the demo people. How long each waits, and who never likes back, follow from the two ids: the same however often it is asked.
+    invited: who is asked to somebody's home is put in there, as (who, the room's code)."""
     there, did = here(s), 0
     who = {there[p["slot"]][0]: p for p in PEOPLE if p["slot"] in there}
     with db.connect(s.storage_dir) as con:
@@ -185,8 +191,11 @@ def friends_step(s: Settings, pick: random.Random) -> int:
                 m = con.execute("SELECT * FROM dating_messages WHERE id = ?", (r["last"],)).fetchone()
                 if not _matched(con, i, m["from_id"]) or _age(m["at"]) < random.Random(m["id"]).uniform(*AFTER_TEXT):
                     continue
+                home = HOME.search(m["text"]) if invited is not None else None
                 con.execute("UPDATE dating_messages SET seen = 1 WHERE from_id = ? AND to_id = ?", (m["from_id"], i))
-                con.execute("INSERT INTO dating_messages (from_id, to_id, at, text) VALUES (?,?,?,?)", (i, m["from_id"], _now(), answer(p, m["text"], pick)))
+                con.execute("INSERT INTO dating_messages (from_id, to_id, at, text) VALUES (?,?,?,?)", (i, m["from_id"], _now(), pick.choice(COMING) if home else answer(p, m["text"], pick)))
+                if home:
+                    invited.append((p, "".join(home.groups())))
                 did += 1
     return did
 
@@ -361,6 +370,11 @@ class Walker:
                     self.sign(self.pick.choice(["smile", "laugh", "dance"]))
                 await self.stand(self.pick.uniform(4, 16))
 
+    def arrive(self) -> list:
+        self.send(type="lobby-enter", key=self.profile[0], name=self.p["slot"] + MARK, avatar=avatar_of(self.p), open=False, blocked=[], met=[],
+                  profile={"id": self.profile[0], "key": self.profile[1]})
+        return [self.live(), self.company()]
+
     async def run(self) -> None:
         """Until cancelled, or the room server goes away."""
         self.reader, self.writer = await asyncio.open_connection("127.0.0.1", self.port)
@@ -369,9 +383,7 @@ class Walker:
                               "Sec-WebSocket-Key: ZGVtby1wZW9wbGUtaGVyZQ==\r\n\r\n".encode())
             if b" 101 " not in await self.reader.readuntil(b"\r\n\r\n"):
                 return
-            self.send(type="lobby-enter", key=self.profile[0], name=self.p["slot"] + MARK, avatar=avatar_of(self.p), open=False, blocked=[], met=[],
-                      profile={"id": self.profile[0], "key": self.profile[1]})
-            parts = [asyncio.create_task(self.listen()), asyncio.create_task(self.live()), asyncio.create_task(self.company())]
+            parts = [asyncio.create_task(c) for c in (self.listen(), *self.arrive())]
             try:
                 done, _ = await asyncio.wait(parts, return_when=asyncio.FIRST_COMPLETED)
                 for t in done:
@@ -383,6 +395,26 @@ class Walker:
             self.writer.close()
 
 
+class Guest(Walker):
+    """One of them who was invited home in the Friends chat: straight to that room, not over the square."""
+
+    def __init__(self, p: dict, profile: tuple[str, str], port: int, code: str):
+        super().__init__(p, profile, port)
+        self.code = code
+
+    def arrive(self) -> list:
+        self.beside = Beside(self)
+        self.beside.knocks = True
+        self.send(type="join", room=self.code)
+        return [self.knock(), self.beside.stay()]
+
+    async def knock(self) -> None:
+        while True:  # until the door opens (Beside.visiting)
+            if self.beside.knocks and self.beside.others:
+                self.beside.tell(type="date", data={"visit": {"come": True}})
+            await asyncio.sleep(2)
+
+
 class Beside:
     """One of them in a hangout or a car: seen there, answers what is written, and leaves after a while or when nobody else is left."""
 
@@ -392,6 +424,7 @@ class Beside:
         self.drinks = 0  # which coffee it is: one that is over is drunk no further
         self.visit = 0  # which visit it is
         self.host = False  # at our place
+        self.knocks = False  # invited to theirs, and the door is not open yet
         self.asks = False  # riding along, they once say where they would like to go (frontend/src/world/goals.js)
 
     def tell(self, **event) -> None:
@@ -470,6 +503,9 @@ class Beside:
             then(1.5, 3, yes)
         elif d.get("part") == 1 and not self.host:
             say(ready=True)
+            if self.knocks:
+                self.knocks, self.busy = False, True
+                then(8, 14, about)
             then(25, 40, lambda: say(gift=pick.choice(GIFTS)))
         elif isinstance(d.get("gift"), str) and self.host:
             say(put={"id": "gift", "kind": d["gift"][:20], "cover": 0, "x": 0.4, "z": 1.6, "turn": 0})
@@ -578,13 +614,26 @@ async def world(s: Settings) -> None:
 
 
 async def friends(s: Settings) -> None:
-    pick = random.Random()
+    pick, invited, guests = random.Random(), [], set()
     while True:
         try:
-            await asyncio.to_thread(friends_step, s, pick)
+            await asyncio.to_thread(friends_step, s, pick, invited)
         except db.sqlite3.OperationalError:  # somebody else is writing: next time
             pass
+        while invited:
+            p, code = invited.pop()
+            t = asyncio.create_task(visit_home(Guest(p, here(s)[p["slot"]], s.rooms_port, code)))
+            guests.add(t)
+            t.add_done_callback(guests.discard)
         await asyncio.sleep(3)
+
+
+async def visit_home(g: Guest) -> None:
+    await asyncio.sleep(g.pick.uniform(2, 4))
+    try:
+        await g.run()
+    except (OSError, asyncio.IncompleteReadError):  # the room is gone, or its server
+        pass
 
 
 async def both(s: Settings) -> None:

@@ -33,3 +33,11 @@ test('the real gifts: all four find the same place in both flats, and the demo p
   const kinds = Object.values(GIFTS).map((g) => g.kind), py = fs.readFileSync(new URL('../../backend/app/demo.py', import.meta.url), 'utf8'); assert.deepEqual([...py.match(/^GIFTS = \(([^)]+)\)/m)[1].matchAll(/"(\w+)"/g)].map((m) => m[1]), kinds);
   for (const kind of kinds) { assert.ok(Object.hasOwn(PIECES, kind)); const { a, b, kept } = two({ gifts: kinds }); a.ask('mine'); b.answer(true); await soon(); b.give(kind); assert.equal(kept.length, 1, kind); assert.equal(writePlan(a.state.plan), writePlan(b.state.plan), kind); }
 });
+test('with an invitation from the chat: the door is open, the guest knocks and is in; gone, and back again with the same one', async () => {
+  const { a, b, line, kept, steps, mine } = two(); b.come(); b.tick(0.1); assert.deepEqual(line, [{ visit: { come: true } }], 'nobody opens who did not invite'); b.tick(0.1); assert.equal(line.length, 1, 'not in every picture');
+  a.host(); assert.deepEqual([a.state.phase, a.state.host], ['open', 'me']); assert.equal(writePlan(a.state.plan), writePlan(readPlan(mine))); assert.equal(line.length, 1, 'nothing is sent before they come'); b.tick(60); await soon();
+  assert.deepEqual([a.state.phase, b.state.phase, b.state.host], ['on', 'on', 'them']); assert.deepEqual(steps, ['on']); assert.equal(writePlan(b.state.plan), writePlan(a.state.plan)); b.give('round'); assert.equal(kept.length, 1);
+  b.end(); a.alone(); assert.deepEqual([a.state.phase, a.state.gift], ['open', null]); assert.equal(a.state.plan.pieces.length, mine.pieces.length + 1, 'the gift stands there'); b.come(); b.tick(0.1); await soon(); assert.deepEqual([a.state.phase, b.state.phase], ['on', 'on']); assert.equal(writePlan(b.state.plan), writePlan(a.state.plan));
+  b.stop(); assert.equal(a.state.phase, 'open'); a.end(); assert.equal(a.state.phase, 'none'); b.come(); b.tick(3); await soon(); assert.equal(b.state.plan, null, 'the door is shut');
+});
+test('from the car nobody can walk in by knocking', async () => { const { a, b, line } = two(); a.ask('mine'); a.take({ visit: { come: true } }); assert.ok(!line.some((d) => 'part' in d.visit)); b.answer(true); await soon(); const n = line.length; a.take({ visit: { come: true } }); assert.equal(line.length, n); });

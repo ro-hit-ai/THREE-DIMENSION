@@ -169,7 +169,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
   }
   const closeFriends = () => { if (document.body.dataset.panel === 'dating-panel') document.getElementById('drawer-close')?.click(); };
   dating?.connect({
-    get on() { return lobby.state.on; }, here: (id) => !!theirFriend(id), blocked(id) { const p = theirFriend(id); if (p) lobby.block(p.id); }, leave: () => leave(),
+    get on() { return lobby.state.on; }, here: (id) => !!theirFriend(id), blocked(id) { const p = theirFriend(id); if (p) lobby.block(p.id); }, leave: () => leave(), home: (go) => goHome(go),
     go(id) { const p = theirFriend(id); if (p) { closeFriends(); travel.open({ who: p.id }); } },
   }, () => { if (lobby.state.on) drawFriends(); });
   let listKey = '', unfolded = null; // whose Mute, Block and Report are open
@@ -209,7 +209,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
     const o = await getDatingOptions(); if (root.hidden || root.querySelector('.world-report-form')) return;
     const close_ = () => box.remove(), box = el('div', { className: 'world-report world-report-form', role: 'dialog' }); box.setAttribute('aria-label', `Report ${name}`);
     box.append(o.ok ? reportForm({ name, lines, chat: false, reasons: o.body.report_reasons, back: close_, async send(r) {
-      if (!await lobby.report(whom, r)) return 'The report could not be saved. Please try again.';
+      if (!await (whom.send ? whom.send(r) : lobby.report(whom, r))) return 'The report could not be saved. Please try again.';
       box.replaceChildren(el('h3', { textContent: 'Thank you for telling us' }), el('p', { textContent: r.block ? `Your report is saved, and you and ${name} no longer see each other.` : 'Your report is saved.' }), button('Done', close_, 'primary'));
       if (r.block) block();
       return null;
@@ -332,9 +332,33 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
     dating.meet({ id: a.date, display_name: a.with }, a.room, { place: a.place, extra: rig, done, blocked: () => { noted.end({ blocked: true }); lobby.blockTag(a.tag, a.with, a.date); } }).then((ok) => { if (!ok) done(); });
   }
   function backToSquare(why = '') { inside = null; map.tick(0, false); drive.end(); stick.end(); held.clear(); endTogether(); groupRoom.end(); noted.end(); root.querySelector('.world-report-form')?.remove(); rooms.leave(); away = null; trip.hidden = true; enter(); if (why) { lobby.state.note = why; draw(); } }
+  // ---- at home with a friend, straight from the chat in Friends (dating/panel.js): the same visit as from the car, without the car ----
+  /** go: { code: of their invitation, or null: we invite; with, profile, name, photo, invite (code) -> whether it went, report (r) -> whether it is saved, back () to the chat } -> null, or why not. */
+  async function goHome(go) {
+    const no = away ? 'Come back from where you are first.' : allowed(); if (no) return no;
+    if (lobby.state.on) leave();
+    allow ??= forbidRecording('Nobody is recorded in the World'); onEnter(); root.hidden = false; document.body.classList.add('in-world'); document.body.classList.remove('on-square'); side.hidden = signs.hidden = hint.hidden = true; trip.classList.remove('open'); heardAt = performance.now() / 1000;
+    const a = away = { ...go, place: 'home', home: go.code ? 'theirs' : 'mine', room: go.code, met: false, trouble: '' };
+    if (go.code) { place('rooftop'); visit.come(); rooms.join(go.code, go.name, go.photo); drawTrip(); return null; }
+    visit.host(); try { await visitStage.prepare(); } catch { if (away === a) goBack(); return 'Your place could not be opened. Please try again in a moment.'; }
+    if (away !== a) return null; comeIn();
+    a.room = await rooms.start(go.name, go.photo); if (away !== a) { if (!away) rooms.leave(); return null; }
+    if (!a.room) a.trouble = 'The invitation could not be made. Please go back and try again in a moment.'; else if (!await go.invite(a.room)) a.trouble = 'The invitation could not be sent. Please go back and try again.';
+    if (away === a) drawTrip(); return null;
+  }
+  function comeIn() { inside = 'home'; visitStage.ready(); staged = false; stage.resetView(); place('visit'); visitStage.begin(); drawTrip(); }
+  /** Who is there, who has gone. */
+  function atHome(here) {
+    if (here) { if (visit.state.phase === 'none' && away.home === 'theirs') visit.come(); return; }
+    if (!away.met) return; if (away.home === 'mine') visit.alone(); else if (visit.state.phase !== 'none') { visitStage.end(); inside = null; stage.resetView(); place('rooftop'); visit.end(); }
+  }
+  const homeWords = (here, error) => (away.trouble || (here ? visitStage.on && visit.state.phase === 'on' ? away.home === 'mine' ? `${away.with} is at your place` : `At ${away.with}’s place` : `On the way to ${away.home === 'mine' ? 'you' : `${away.with}’s place`}…`
+    : away.home === 'mine' ? away.met ? `${away.with} has left. They can come back with the same invitation.` : away.room ? `The invitation is in your chat. Waiting for ${away.with}…` : 'Your door opens…'
+      : error ? `This invitation is over. Ask ${away.with} for a new one.` : away.met ? `${away.with} is not at home any more.` : `On the way to ${away.with}’s place…`));
+  function goBack() { const a = away; inside = null; stick.end(); held.clear(); endTogether(); noted.end(); root.querySelector('.world-report-form')?.remove(); rooms.leave(); away = null; trip.hidden = true; close(); a.back(); }
   /** A drive with someone from Friends: blocked there as well, as at any other hangout. */
   function blockInFriends({ profile, with: name }) { if (profile && dating?.me) blockPerson(dating.me, profile).then((r) => r.ok || r.status === 404, () => false).then((ok) => { if (!ok) { lobby.state.note = `${name} could not be blocked in Friends. Please block them there too.`; draw(); } }); }
-  function blockThem() { const a = away; if (a.open) rooms.ride('block'); noted.end({ blocked: true }); lobby.blockTag(a.tag, a.with, a.profile ?? null); blockInFriends(a); backToSquare(); } // gone at once, and unseen in the square from now on
+  function blockThem() { const a = away; if (a.home) { blockInFriends(a); goBack(); return; } if (a.open) rooms.ride('block'); noted.end({ blocked: true }); lobby.blockTag(a.tag, a.with, a.profile ?? null); blockInFriends(a); backToSquare(); } // gone at once, and unseen in the square from now on
   const heard = el('p', { className: 'world-heard' }); heard.setAttribute('aria-live', 'polite');
   const words = el('input', { type: 'text', maxLength: 300, placeholder: 'Type it, your avatar says it', autocomplete: 'off' }); words.setAttribute('aria-label', 'What your avatar says');
   const speak = el('form', { className: 'world-row' }, words, el('button', { type: 'submit', className: 'primary', textContent: 'Say' })); speak.addEventListener('submit', (e) => { e.preventDefault(); const t = words.value.trim(); if (!t) return; words.value = ''; say(t); if (drive.on) { bubbles.say('me', t); words.blur(); } }); // blur: the arrow keys drive again
@@ -409,7 +433,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
   // visiting each other (visit.js): whose place, before the door; walking about in it, and a small gift
   const visit = createVisit({
     send: (d) => rooms.date(d), first: () => String(rooms.view?.me) < String(rooms.view?.peer), own: () => keptPlan(storage), keep: (p) => keepPlan(storage, p), prepare: () => visitStage.prepare(), gifts: () => Object.values(GIFTS).map((g) => g.kind), samples: SAMPLES.map((f) => f.plan), onChange: () => drawTrip(),
-    onStep(what, piece) { if (what === 'on' && drive.ride?.driving) drive.ride.enter(true); if (what === 'gift') { visitStage.put(piece); for (const a of [getAvatar(), rooms.debug.remote.avatarOf(rooms.view?.peer)]) a?.feel?.('glad', 4); } },
+    onStep(what, piece) { if (what === 'on' && away?.home) { if (away.home === 'mine') visitStage.arrive(); else comeIn(); } else if (what === 'on' && drive.ride?.driving) drive.ride.enter(true); if (what === 'gift') { visitStage.put(piece); for (const a of [getAvatar(), rooms.debug.remote.avatarOf(rooms.view?.peer)]) a?.feel?.('glad', 4); } },
   });
   const visitStage = createVisitStage({ stage, visit, remote: rooms.debug.remote, avatars: () => ({ me: getAvatar(), them: rooms.debug.remote.avatarOf(rooms.view?.peer) }), them: () => rooms.view?.peer ?? null, send: (d) => rooms.date(d), calm: reducedMotion });
   const visitSays = el('p'), visitSit = button('', () => visitStage.sitOrStand()), giftBtn = button('Leave a gift', () => { giving = !giving; drawTrip(); }), visitBtns = el('div', { className: 'world-row' }, visitSit, giftBtn), giftRow = el('div', { className: 'world-row', hidden: true }, ...Object.values(GIFTS).map((g) => button(upper(g.kind), () => { giving = false; visit.give(g.kind); }))), visitRow = el('div', { className: 'world-doing', hidden: true }, visitSays, visitBtns, giftRow); visitSays.setAttribute('role', 'status'); let giving = false;
@@ -419,7 +443,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
     iconWords(visitSit, visitStage.seated ? '[walk] Stand' : '[sofa] Sit'); giftBtn.hidden = !guest || !!gift; giving &&= !giftBtn.hidden; giftRow.hidden = !giving; giftBtn.setAttribute('aria-expanded', String(giving)); giftRow.classList.add('four');
   }
   function follow() { // the stage goes where the ride says both are
-    const k = drive.ride?.inside ?? null; if (k === inside || !away) return;
+    const k = drive.ride?.inside ?? null; if (k === inside || !away || away.home) return;
     if (inside === 'home') { visitStage.end(); visit.end(); } if (k === 'home') visitStage.ready();
     inside = k; heardAt = performance.now() / 1000; map.close(); if (trip.classList.contains('open')) moreRide.click(); stick.end(); held.clear(); duo.end(); dropPhoto(); staged = false; drive.inside(!!k); stage.resetView(); place(k ? GOALS[k].scene : 'streets'); settle(k ? { place: GOALS[k].scene } : null); if (k) prepare('streets'); if (k === 'home') visitStage.begin();
   }
@@ -528,7 +552,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
   /** What was said since the one who is with us now came: several can hop in one after the other. */
   const HEARD = 25; let heardGoes = Infinity; // seconds their words stay in the panel; when they go
   const saidHere = () => (rooms.view?.log ?? []).filter((l) => l.at >= (away?.since ?? 0));
-  const backBtn = button('Back', () => { if (rooms.view?.peers.length) duo.left(); backToSquare(); }, 'world-back');
+  const backBtn = button('Back', () => { if (rooms.view?.peers.length) duo.left(); if (away?.home) goBack(); else backToSquare(); }, 'world-back');
   let safety; const carBack = withIcon(button('', () => drive.ride?.back(), 'primary'), 'car', 'Back to the car');
   // on a phone in the car the line to type in opens only when wanted: the road needs the room
   const write = withIcon(button('', () => { const on = trip.classList.toggle('writes'); write.setAttribute('aria-expanded', String(on)); if (on) words.focus(); }, 'world-write'), 'message', 'Write'); write.setAttribute('aria-expanded', 'false');
@@ -537,19 +561,19 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
   // the panel is small wherever the two are: the first line, the way on beside it, and one row; all the rest is under More
   const gamesBtn = withIcon(button('', () => { duo.opener.click(); gamesBtn.setAttribute('aria-expanded', duo.opener.getAttribute('aria-expanded')); }), 'games', 'Games'), out = el('div', { className: 'world-row world-out' }, carBack), foot = el('div', { className: 'world-row world-foot' }, petPlay.button, mic, write, gamesBtn, colour, moreRide); duo.opener.classList.add('world-games-open');
   /** Get out is in the row while driving; on a walk the way back is beside the first line, and in a place that is the car: then the square is under More. */
-  function putBack(car) { const to = car || (inside && !away.with) ? foot : inside ? safety : out; if (backBtn.parentElement !== to) to.insertBefore(backBtn, to === foot ? moreRide : null); out.hidden = car; }
+  function putBack(car) { const to = car || (inside && !away.with) ? foot : inside && !away.home ? safety : out; if (backBtn.parentElement !== to) to.insertBefore(backBtn, to === foot ? moreRide : null); out.hidden = car; }
   trip.append(where, stopRow, stopAsk, wheelRow, cars, paints, out, heard, doingRow, visitRow, rig, petPlay.row, speak, foot, safety = el('div', { className: 'world-row world-safety' }, button('Block', blockThem),
-    button('Report', () => { const a = away; if (rooms.micOn) rooms.mic(); askReport(a.with, { room: a.room, ...(a.open && { tag: a.tag }) }, linesOf(saidHere()), () => { if (away === a) blockThem(); else { lobby.blockTag(a.tag, a.with, a.profile ?? null); blockInFriends(a); } }); })));
+    button('Report', () => { const a = away; if (rooms.micOn) rooms.mic(); askReport(a.with, a.home ? { send: a.report } : { room: a.room, ...(a.open && { tag: a.tag }) }, linesOf(saidHere()), () => { if (away === a) blockThem(); else { lobby.blockTag(a.tag, a.with, a.profile ?? null); blockInFriends(a); } }); })));
   function drawTrip() {
     if (!away || away.group) return;
     if (away.date) { const here = !!rooms.view?.peers.length; if (away.met && !here) face.stop(); away.met ||= here; drawTogether(here); return; }
     trip.hidden = false; petPlay.draw(); if (!rooms.view?.peers.length || drive.on) { petPlay.button.hidden = petPlay.row.hidden = true; petPlay.button.setAttribute('aria-expanded', 'false'); }
-    const v = rooms.view, here = !!v?.peers.length, ride = away.place === 'drive'; away.met ||= here; if (ride && away.met && !here) { drive.ride?.alone(); if (inside === 'home') drive.ride?.back(); else visit.end(); } follow(); const car = ride && !inside, r = drive.ride; if (away.met && !here) face.stop();
+    const v = rooms.view, here = !!v?.peers.length, ride = away.place === 'drive'; away.met ||= here; if (away.home) { atHome(here); if (!away) return; } if (ride && away.met && !here) { drive.ride?.alone(); if (inside === 'home') drive.ride?.back(); else visit.end(); } follow(); const car = ride && !inside, r = drive.ride; if (away.met && !here) face.stop();
     trip.classList.toggle('driving', car || duo.on); trip.classList.toggle('two', here); drawWheel(here); drawPaints(); pad.hidden = !(car && coarse && drive.ride?.driving && away.met); if (pad.hidden) stick.end();
-    where.textContent = v?.error && !here ? v.error : inside === 'home' ? (visit.state.host === 'them' ? `At ${away.with}’s place` : `${away.with} is at your place`) : inside ? `At ${GOALS[inside].name}${here ? ` with ${away.with}` : ''}` : car && r?.auto ? `The car drives by itself${here ? `, with ${away.with}` : ''}` : here ? car ? `${drive.ride?.driving ? `With ${away.with}` : `${away.with} is driving`}${drive.ride?.stops ? ` · ${drive.ride.stops} ${drive.ride.stops === 1 ? 'stop' : 'stops'}` : ''}` : `At ${WHERE[away.place][1]} with ${away.with}${v.peers[0].live ? ' · live face' : ''}` : away.met ? car ? away.open ? `${away.with ? `${away.with} got out. ` : ''}${lobby.state.open ? 'Others in the World can hop in.' : 'You drive alone: “Don’t approach me” is on.'}` : `${away.with} got out. They can hop back in while you drive.` : `${away.with} has left.` : `On the way to ${WHERE[away.place][1]} with ${away.with}…`;
-    stopRow.hidden = !(car && away.met); const n = drive.ride?.stops ?? 0; stopAsk.hidden = !(here && car && n); if (n && stopAsk.textContent !== askAt(n)) stopAsk.textContent = askAt(n); safety.hidden = !away.with; carBack.hidden = !inside; moreRide.hidden = !away.with; putBack(car); gamesBtn.hidden = !here || car || duo.on; gamesBtn.disabled = duo.opener.disabled; drawDoing(here, car); drawVisit(here); if (visitStage.on) gamesBtn.hidden = true; if (doing.state.phase !== 'none') gamesBtn.hidden = true;
+    where.textContent = away.home ? homeWords(here, v?.error) : v?.error && !here ? v.error : inside === 'home' ? (visit.state.host === 'them' ? `At ${away.with}’s place` : `${away.with} is at your place`) : inside ? `At ${GOALS[inside].name}${here ? ` with ${away.with}` : ''}` : car && r?.auto ? `The car drives by itself${here ? `, with ${away.with}` : ''}` : here ? car ? `${drive.ride?.driving ? `With ${away.with}` : `${away.with} is driving`}${drive.ride?.stops ? ` · ${drive.ride.stops} ${drive.ride.stops === 1 ? 'stop' : 'stops'}` : ''}` : `At ${WHERE[away.place][1]} with ${away.with}${v.peers[0].live ? ' · live face' : ''}` : away.met ? car ? away.open ? `${away.with ? `${away.with} got out. ` : ''}${lobby.state.open ? 'Others in the World can hop in.' : 'You drive alone: “Don’t approach me” is on.'}` : `${away.with} got out. They can hop back in while you drive.` : `${away.with} has left.` : `On the way to ${WHERE[away.place][1]} with ${away.with}…`;
+    stopRow.hidden = !(car && away.met); const n = drive.ride?.stops ?? 0; stopAsk.hidden = !(here && car && n); if (n && stopAsk.textContent !== askAt(n)) stopAsk.textContent = askAt(n); safety.hidden = !away.with; carBack.hidden = !inside || !!away.home; moreRide.hidden = !away.with; putBack(car); gamesBtn.hidden = !here || car || duo.on; gamesBtn.disabled = duo.opener.disabled; drawDoing(here, car); drawVisit(here); if (visitStage.on) gamesBtn.hidden = true; if (doing.state.phase !== 'none') gamesBtn.hidden = true;
     drawTogether(here); speak.hidden = mic.hidden = !here; write.hidden = !here; iconWords(mic, rooms.micOn ? '[mic] Microphone on' : '[mic] Talk'); mic.setAttribute('aria-pressed', String(!!rooms.micOn));
-    const last = here && saidHere().filter((l) => l.at > performance.now() / 1000 - HEARD && (l.who === 'them-said' || l.who === 'them')).at(-1); heard.hidden = !last; heardGoes = last ? last.at + HEARD : Infinity; iconWords(backBtn, car ? '[exit] Get out' : inside ? 'To the square' : 'Back'); if (car && here) cloudThem(v.log); if (last) heard.textContent = `${away.with}: “${last.text}”`;
+    const last = here && saidHere().filter((l) => l.at > performance.now() / 1000 - HEARD && (l.who === 'them-said' || l.who === 'them')).at(-1); heard.hidden = !last; heardGoes = last ? last.at + HEARD : Infinity; iconWords(backBtn, car ? '[exit] Get out' : away.home ? 'Back to the chat' : inside ? 'To the square' : 'Back'); if (car && here) cloudThem(v.log); if (last) heard.textContent = `${away.with}: “${last.text}”`;
   }
   rooms.on({ view: drawTrip, mic: drawTrip, group(what, m) { if (what !== 'beside' || !away?.open) return; const tag = String(m.tag ?? ''); if (tag !== away.tag) { away.since = performance.now() / 1000; theirs?.free(); theirs = null; } /* what the one before said is not theirs */ away.with = cleanName(m.name) || 'Guest'; away.tag = tag; lobby.remember(away.tag); drawTrip(); } }); // someone hopped in
   opener.addEventListener('click', () => { if (lobby.state.on) leave(); else enter(); });

@@ -7,7 +7,7 @@ import { FRIENDS } from '../friends.js';
 import { createFigure } from './figure.js';
 import { createPhotos } from './photos.js';
 import { reportForm } from './report.js';
-import { INVITED_FOR, countNews, fitText, invitedTo, openers, timeText, turnOf } from './talk.js';
+import { INVITED_FOR, countNews, fitText, invitedHome, invitedTo, openers, timeText, turnOf } from './talk.js';
 
 const LOOK = 20000, LOOK_CHAT = 4000; // ms between looks for something new: everywhere, and in an open chat
 const SEEN = 'datingSeenMatches';
@@ -22,13 +22,14 @@ const p = (text, className = 'hint') => el('p', { textContent: text, className }
 
 /**
  * @param me () -> { id, key } | null; options () -> GET /options; view () -> 'people' | 'matches' | 'profile'; shown () -> whether this is on screen
+ * @param visits { invite(match), join(match, code) }: to our own place, or to theirs (world/visit.js); null: none
  * @param dates dateView.js: invite(match), join(match, code); null: none
  * @param portraits portrait.js: draws the avatars; null: only first letters
  * @param intro intro.js: says the hello on a card
  * @param square () -> while we stand on the square of the World, { here (id), go (id), blocked (id) }: which of our friends stand there too; else null
  * @param go (tab) opens a tab; say (text, kind) the line under the panel; onCount () when `news` changed
  */
-export function createPeople({ box, me, options, dates, portraits = null, intro = null, say, view, shown, go, change = () => go('profile'), onCount = () => {}, square = () => null, storage = window.localStorage }) {
+export function createPeople({ box, me, options, dates, visits = null, portraits = null, intro = null, say, view, shown, go, change = () => go('profile'), onCount = () => {}, square = () => null, storage = window.localStorage }) {
   let data = null, chat = null, lastPass = null, busy = false, asked = 0, sure = null, reporting = false, allOn = ''; // allOn: the day on which Show more was pressed; chat: { id, last, list }; sure: the button that waits for a second press
   const seen = () => { try { return JSON.parse(storage.getItem(SEEN) ?? '[]'); } catch { return []; } };
   const label = (list, id) => options()?.[list]?.find((x) => x.id === id)?.label ?? id;
@@ -207,9 +208,9 @@ export function createPeople({ box, me, options, dates, portraits = null, intro 
     look();
   }
   function line(m, c) {
-    const code = Date.now() - new Date(m.at) < INVITED_FOR ? invitedTo(m.text) : null;
+    const still = Date.now() - new Date(m.at) < INVITED_FOR, code = still ? invitedTo(m.text) : null, home = still && !m.mine && visits ? invitedHome(m.text) : null; // our own place we open anew
     return el('li', { className: m.mine ? 'mine' : 'theirs' }, el('span', { textContent: m.text }),
-      code && dates ? button(m.mine ? 'Go back to the hangout' : 'Go to the hangout', () => dates.join(c, code), 'primary dating-go') : null, el('small', { textContent: timeText(m.at) }));
+      code && dates ? button(m.mine ? 'Go back to the hangout' : 'Go to the hangout', () => dates.join(c, code), 'primary dating-go') : null, home ? button('Go to their place', () => visits.join(c, home), 'primary dating-go') : null, el('small', { textContent: timeText(m.at) }));
   }
   function add(list) {
     if (!chat?.list) return;
@@ -217,7 +218,8 @@ export function createPeople({ box, me, options, dates, portraits = null, intro 
     if (!fresh.length) return;
     chat.last = fresh.at(-1).id;
     chat.list.append(...fresh.map((m) => line(m, chat.who)));
-    if (fresh.some((m) => invitedTo(m.text))) for (const b of [...chat.list.querySelectorAll('.dating-go')].slice(0, -1)) b.remove(); // an older invitation leads to an empty room chat.ideas.hidden = true;
+    if (fresh.some((m) => invitedTo(m.text) || invitedHome(m.text))) for (const b of [...chat.list.querySelectorAll('.dating-go')].slice(0, -1)) b.remove(); // an older invitation leads to an empty room
+    chat.ideas.hidden = true;
     chat.list.scrollTop = chat.list.scrollHeight;
   }
   function drawChat() {
@@ -239,12 +241,12 @@ export function createPeople({ box, me, options, dates, portraits = null, intro 
     Object.assign(chat, { here, post, list, ideas, last: 0, who: c, again });
     onSquare(); chat.photos?.close();
     chat.photos = createPhotos({ c, photos: c.photos, me, button, twice, once, say, go, suggest(t) { input.value = t; input.focus(); }, onStep(now) { const m = data?.matches.find((x) => x.id === c.id); if (m) m.photos = now; } });
-    const meet = dates && button('Invite to hang out', () => { say(''); dates.invite(c); });
+    const meet = dates && button('Invite to hang out', () => { say(''); dates.invite(c); }), over = visits && button('[sofa] Invite to my place', () => { say(''); visits.invite(c); });
     const backBtn = button('\u2039', () => { chat.photos.close(); chat = null; say(''); draw(); }, 'round dating-back'); backBtn.setAttribute('aria-label', 'All my friends'); backBtn.title = 'All my friends';
     return [
       chat.fresh ? el('p', { className: 'dating-news', role: 'status', textContent: `You are friends now! ${c.display_name} wants to connect too.` }) : null,
       el('div', { className: 'dating-top' }, backBtn, about(c)), here,
-      chat.again, list, ideas, write, meet, chat.photos.box,
+      chat.again, list, ideas, write, el('div', { className: 'row' }, meet, over), chat.photos.box,
       el('details', {}, el('summary', { textContent: `About ${c.display_name}` }), el('div', { className: 'dating-card' }, ...hello(c), ...facts(c)),
         el('div', { className: 'row' }, twice('End this friendship', 'Press again: your messages are deleted', async () => {
           const r = await choosePerson(me(), c.id, 'pass'); if (!r.ok) { problem(r); return; }

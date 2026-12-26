@@ -28,3 +28,7 @@ test('a page that comes late, a new thing in the room, and rubbish', () => {
   const w = two(firstPlan()), s = w.a.seats[0]; const late = createCompany({ plan: firstPlan(), first: false, send() {} }); w.a.sit(s.id); w.run(8); for (const d of [null, {}, { walk: 3 }, { walk: { to: [1] } }, { walk: { to: [NaN, 0] } }, { walk: { to: [99, 0] } }, { walk: { to: ['1', 0] } }, { walk: { seat: 'x' } }, { walk: { seat: 7 } }]) late.take(d); late.tick(0.1); assert.equal(late.theirSeat, null);
   late.take({ walk: { seat: s.id } }); for (let i = 0; i < 300; i++) late.tick(1 / 30); assert.equal(late.them.seat.id, s.id); w.a.settle(firstPlan()); w.b.settle(firstPlan()); w.run(1); same(w, 'settled'); assert.equal(w.a.me.seat.id, s.id);
 });
+test('one is at home alone, and somebody comes in at the door, also a second time after sitting', () => {
+  const plan = firstPlan(), a = createCompany({ plan, first: true, send() {} }), s = a.seats[0], door = [a.them.x, a.them.z]; a.sit(s.id); for (let i = 0; i < 300; i++) a.tick(1 / 30); assert.equal(a.me.seat.id, s.id);
+  const other = a.seats[1]; a.take({ walk: { seat: other.id } }); for (let i = 0; i < 300; i++) a.tick(1 / 30); assert.ok(a.them.seat); a.arrive(); assert.equal(a.them.seat, null); assert.equal(a.theirSeat, null); assert.ok(Math.hypot(a.them.x - door[0], a.them.z - door[1]) < 0.01); a.tick(1 / 30); assert.ok(!a.them.seat); assert.equal(a.me.seat.id, s.id);
+});

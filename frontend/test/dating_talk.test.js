@@ -1,7 +1,7 @@
 // The words around a match (src/dating/talk.js, docs/DATING_MATCHES.md).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { countNews, fitText, invitation, invitedTo, openers, timeText, turnOf } from '../src/dating/talk.js';
+import { countNews, fitText, homeInvitation, invitation, invitedHome, invitedTo, openers, timeText, turnOf } from '../src/dating/talk.js';
 
 test('ideas for a first message come from what both like, and there are always some', () => {
   const label = (id) => ({ poetry: 'Poetry' })[id] ?? id;
@@ -13,6 +13,11 @@ test('an invitation carries the room code; other messages never get a Join butto
   assert.equal(invitedTo(invitation('K7P2QX')), 'K7P2QX');
   assert.equal(invitedTo(invitation('k7p 2qx')), 'K7P2QX');
   for (const t of ['Would you like an avatar date?', 'K7P 2QX', 'avatar date with me? The code is 111 OOO.', '', null]) assert.equal(invitedTo(t), null, String(t));
+});
+
+test('an invitation home is another one, and only its own sentence counts', () => {
+  assert.equal(invitedHome(homeInvitation('k7p 2qx')), 'K7P2QX'); assert.equal(invitedTo(homeInvitation('K7P2QX')), null); assert.equal(invitedHome(invitation('K7P2QX')), null);
+  for (const t of ['come over to my place? The code is 111 OOO.', 'come over to my place?', null]) assert.equal(invitedHome(t), null, String(t));
 });
 
 test('the fit in words', () => {
