@@ -5,6 +5,7 @@ import { createAvatar, createStyledAvatar } from '../avatar/index.js';
 import { buildFemaleRig, loadFemaleBody } from '../avatar/femaleRig.js';
 import { buildMaleRig, loadMaleBody } from '../avatar/maleRig.js';
 import { createDrawing } from '../avatar/drawing.js';
+import { breath, inSteps } from '../avatar/inSteps.js';
 import { clothesHere } from '../avatar/outfit.js';
 import { addStudioLights } from '../studio.js';
 import { lookToAvatar } from './look.js';
@@ -26,9 +27,6 @@ function backdrop(hue) {
   return t;
 }
 
-const breath = () => new Promise((r) => setTimeout(r));
-/** A look put on a piece at a time, so the page can answer in between: the body, then the face, then the hair. Each takes a few tenths of a second on a laptop. */
-export const inSteps = (spec) => { const bare = { ...spec, hair_style: 'bald', facial_hair: 'none' }; return [{ ...bare, ready_face: '' }, bare, spec]; };
 /** The pictures of what is in the scene that the graphics chip does not have yet, also those only the shaders know. */
 export function unsent(renderer, scene) {
   const all = new Set(), add = (t) => { if (t?.isTexture && !t.isRenderTargetTexture && t.version > 0 && renderer.properties.get(t).__version !== t.version) all.add(t); };

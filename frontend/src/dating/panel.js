@@ -103,7 +103,7 @@ export function initDating({ currentAvatarId = () => null, rooms = null, pets = 
     dateBox, tabs, peopleBox, greet, form, status);
   document.body.appendChild(panel);
 
-  let options = null, draft = emptyDraft(), me = loadMe(storage), saving = false, confirmDelete = false, tab = me ? 'matches' : 'people', begun = null, saved = '', joined = null; // begun: the screen a sign-up was left at; saved: what the backend has; joined (): back to the Tonight screen when the profile's screens close
+  let options = null, draft = emptyDraft(), me = loadMe(storage), saving = false, confirmDelete = false, tab = me ? 'matches' : 'people', begun = null, saved = '', joined = null, tonight = null; // begun: the screen a sign-up was left at; saved: what the backend has; joined (): back to the Tonight screen when the profile's screens close
   const say = (text, kind = '', show = true) => { // show: scroll to it
     status.textContent = text; status.dataset.kind = kind;
     if (kind && show) requestAnimationFrame(() => status.scrollIntoView({ block: 'nearest' })); // on a phone it is below what shows of the panel
@@ -156,7 +156,7 @@ export function initDating({ currentAvatarId = () => null, rooms = null, pets = 
   const people = createPeople({ evenings: dates && { out: (c, place) => outWith(c, { place }), join: outWith }, box: peopleBox, dates, visits: dates && { invite: (c) => visit(c, null), join: visit }, portraits, intro, say, me: () => me, options: () => options, shown: () => !panel.hidden && tab !== 'profile' && !dates?.on, view: () => tab, go: (t) => showTab(t), change: () => guide.open(1), onCount() { drawTabs(); onNews(); }, square: () => (square?.on ? square : null) });
   function drawTabs() {
     tabs.hidden = !me || !options;
-    const news = people.news;
+    tonight?.heard(); const news = people.news;
     for (const b of tabs.children) {
       b.setAttribute('aria-pressed', String(b.dataset.tab === tab));
       if (b.dataset.tab === 'matches') { b.dataset.news = news || ''; b.setAttribute('aria-label', news ? `My friends, ${news} new` : 'My friends'); }
@@ -193,7 +193,9 @@ export function initDating({ currentAvatarId = () => null, rooms = null, pets = 
     people.show();
   }
 
-  begin.addEventListener('click', () => { say(''); guide.open(begun); if (!currentAvatarId() && draft.gender !== 'man') avatarBody?.ahead?.(); });
+  /** The questions of a new profile, from here or from Tonight. Her body and hair are made ready meanwhile: built when she is picked, they froze the page for eight seconds. */
+  function signUp() { say(''); guide.open(begun); if (!currentAvatarId() && draft.gender !== 'man') avatarBody?.ahead?.(); }
+  begin.addEventListener('click', signUp);
   around.addEventListener('click', () => document.getElementById(square?.on ? 'drawer-close' : 'nav-world')?.click());
 
   /** Nothing can be shown yet: says why, and the way on. */
@@ -269,15 +271,16 @@ export function initDating({ currentAvatarId = () => null, rooms = null, pets = 
     const out = [el('label', { className: 'consent' }, show, el('span', { textContent: 'Show my avatar on my card. Others see its body, colours, hair and clothes; never your photo or anything measured on your face.' }))];
     if (!draft.show_look) return out;
     const hue = me ? parseInt(me.id.slice(0, 4), 16) % 360 : 255;
-    mine = createFigure({ portraits, hue, name: 'How your avatar looks on your card', press: false });
-    const redraw = () => mine.set(draft.look);
+    mine = createFigure({ portraits, hue, name: 'How your avatar looks on your card', letter: [...draft.display_name.trim()][0]?.toUpperCase() ?? '', press: false });
+    const wait = el('p', { className: 'hint', textContent: 'Your avatar is being drawn. You can go on meanwhile.' }); wait.setAttribute('role', 'status');
+    const redraw = () => mine.set(draft.look).finally(() => wait.remove());
     const build = buildControls({ look: () => draft.look, set(l) { draft.look = l; redraw(); } });
     const copy = el('button', { type: 'button', textContent: 'Copy the avatar on the stage' });
     copy.addEventListener('click', () => { take(); draw(); });
     const wear = avatarBody?.wear && !currentAvatarId() ? el('button', { type: 'button', textContent: 'Show it on the stage' }) : null;
     wear?.addEventListener('click', () => avatarBody.wear(lookToAvatar(draft.look)));
     redraw();
-    return [...out, mine.box, build.box, el('div', { className: 'row' }, copy, wear), el('p', { className: 'hint', textContent: 'For hats, jewellery and more, use Style first, then copy it here. On a hangout the avatar on the stage is seen; the hangout offers you this one.' })];
+    return [...out, mine.box, wait, build.box, el('div', { className: 'row' }, copy, wear), el('p', { className: 'hint', textContent: 'For hats, jewellery and more, use Style first, then copy it here. On a hangout the avatar on the stage is seen; the hangout offers you this one.' })];
   }
 
   /** The avatar from a photo: an extra, never needed to join. */
@@ -393,7 +396,7 @@ export function initDating({ currentAvatarId = () => null, rooms = null, pets = 
       return dates.on;
     },
   };
-  createTonight({ me: () => me, ready, portraits, label: (list, id) => options?.[list]?.find((x) => x.id === id)?.label ?? id, reasons: () => options?.report_reasons ?? [], around: (id) => !!(square?.on && square.here(id)), ask: api.askOut,
-    join(back) { if (!options) { back(); return; } joined = back; guide.open(begun); }, chat(id) { document.getElementById('nav-dating')?.click(); showTab('matches'); people.open(id); } });
+  tonight = createTonight({ me: () => me, knows: (id) => people.knows(id), ready, portraits, label: (list, id) => options?.[list]?.find((x) => x.id === id)?.label ?? id, reasons: () => options?.report_reasons ?? [], around: (id) => !!(square?.on && square.here(id)), ask: api.askOut,
+    join(back) { if (!options) return false; joined = back; signUp(); return true; }, chat(id) { document.getElementById('nav-dating')?.click(); showTab('matches'); people.open(id); } });
   return api;
 }

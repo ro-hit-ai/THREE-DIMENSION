@@ -14,10 +14,10 @@ export function screens(options, { signingUp = false, privately = true } = {}) {
   const L = options.limits;
   const s = (part, id, kind, title, note, say, ...fields) => ({ part, id, kind, title, note, say, fields });
   const all = [
-    s(0, 'name', 'name', 'What should we call you?', 'A first name or a nickname is enough. Others see it.', 'Hello! Let us find you some friends.', 'display_name'),
+    s(0, 'name', 'name', 'What should we call you?', signingUp ? 'A first name or a nickname is enough. Others see it. It takes about a minute, and no photo is needed.' : 'A first name or a nickname is enough. Others see it.', 'Hello! Let us find you some friends.', 'display_name'),
     s(0, 'birth', 'birth', (d) => `Nice to meet you${d.display_name.trim() ? `, ${d.display_name.trim()}` : ''}. When were you born?`, `You must be ${L.min_age} or older. Others see only your age.`, 'I will keep the date to myself.', 'birth_date'),
     s(0, 'gender', 'gender', 'You are a', '', 'I can change to look more like you.', 'gender'),
-    s(0, 'city', 'city', 'Where do you live?', 'Pick your city, or type another one. Only the listed ones can be used to find people by distance.', 'Who might be near us?', 'city'),
+    s(0, 'city', 'city', 'Where do you live?', 'Pick your city, or type another one. How far away people are is known only for these.', 'Who might be near us?', 'city'),
     s(0, 'languages', 'languages', 'Which languages do you speak?', `Pick up to ${L.max_languages}.`, 'So nobody is lost for words.', 'languages'),
     s(1, 'wants', 'wants', 'Who would you like to meet?', 'Pick as many as you like.', 'Now, your people.', 'wants_genders'),
     s(1, 'range', 'range', 'How old, and how far away?', FRIENDS ? 'People outside these ages are not suggested to you. Those near you come first.' : 'People outside this are not suggested to you. Friends who came with an invitation can live anywhere.', 'Nearby, or a train ride away?', 'age_range', 'travel_km'),

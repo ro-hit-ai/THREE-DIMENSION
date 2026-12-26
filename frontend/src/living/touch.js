@@ -84,28 +84,32 @@ export function createTouch({ canvas, camera, getAvatar, allowed = () => true, r
   const v = new THREE.Vector3(), sources = new Map(); // geometry -> its points and their parts, kept as long as the mesh is the same
 
   // ---- which points to follow ----
-  function gather() {
+  /** ahead: before anybody points at it, one new mesh at a time, so the page does not stand still; false while there is more to do. */
+  function gather(ahead = false) {
     const found = [], root = getAvatar().object3d;
     root.traverse((o) => { if (o.isMesh && shown(o)) found.push(o); });
     const now = found.map((m) => `${m.id}:${m.geometry.id}:${m.geometry.index?.count ?? 0}`).join();
-    if (now === signature) return;
+    if (now === signature) return true;
+    const keyOf = ({ geometry: g }) => `${g.id}:${g.index?.count ?? 0}`;
+    if (ahead) { const open = found.filter((m) => !sources.has(keyOf(m))); if (open.length > 1) { read(open[0], keyOf(open[0])); return false; } }
     signature = now; meshes = [];
     for (const mesh of found) {
-      const g = mesh.geometry, key = `${g.id}:${g.index?.count ?? 0}`;
-      if (!sources.has(key)) {
-        const what = readMesh(mesh), total = g.index?.count ?? g.attributes.position.count;
-        if (what && total > 0) {
-          const index = g.index ? g.index.array.subarray(0, total) : Uint32Array.from({ length: total }, (_, i) => i), s = spread(g.attributes.position.array, index, what.points), parts = new Uint8Array(what.points);
-          for (let k = 0; k < parts.length; k++) { const w = s.weights.subarray(3 * k, 3 * k + 3), most = w.indexOf(Math.max(...w)); parts[k] = PARTS.indexOf(what.tag(s.vertices[s.corners[3 * k + most]])); }
-          sources.set(key, { ...what, ...s, parts, seen: new Float32Array(3 * s.vertices.length) });
-        } else sources.set(key, null);
-      }
+      const key = keyOf(mesh); if (!sources.has(key)) read(mesh, key);
       const s = sources.get(key);
       if (s) meshes.push({ mesh, ...s });
     }
     if (sources.size > 60) for (const k of [...sources.keys()].slice(0, 30)) sources.delete(k);
     count = meshes.reduce((n, m) => n + m.parts.length, 0);
     flat = new Float32Array(4 * count); owner = new Int32Array(count);
+    return true;
+  }
+  function read(mesh, key) {
+    const g = mesh.geometry, what = readMesh(mesh), total = g.index?.count ?? g.attributes.position.count;
+    if (what && total > 0) {
+      const index = g.index ? g.index.array.subarray(0, total) : Uint32Array.from({ length: total }, (_, i) => i), s = spread(g.attributes.position.array, index, what.points), parts = new Uint8Array(what.points);
+      for (let k = 0; k < parts.length; k++) { const w = s.weights.subarray(3 * k, 3 * k + 3), most = w.indexOf(Math.max(...w)); parts[k] = PARTS.indexOf(what.tag(s.vertices[s.corners[3 * k + most]])); }
+      sources.set(key, { ...what, ...s, parts, seen: new Float32Array(3 * s.vertices.length) });
+    } else sources.set(key, null);
   }
   /** The part at a place in the picture (pixels in the canvas), or null. */
   function partAt(x, y) {
@@ -190,7 +194,7 @@ export function createTouch({ canvas, camera, getAvatar, allowed = () => true, r
     /** Before the picture is drawn. */
     update(dt) {
       wait -= dt;
-      if (early > 0 && (early -= dt) <= 0) { if (getAvatar().object3d.parent) gather(); else early = 1; }
+      if (early > 0 && (early -= dt) <= 0) { if (!getAvatar().object3d.parent) early = 1; else if (!gather(true)) early = 0.001; }
       if (!allowed()) { setOver(null); held = null; }
       else if (pointer && moved && !down && wait <= 0) { moved = false; wait = 1 / LOOKS_PER_SECOND; setOver(partAt(pointer.x, pointer.y)); }
       if (over && pointer) label.style.transform = `translate3d(${Math.round(pointer.x + 18)}px, ${Math.round(pointer.y + 16)}px, 0)`;

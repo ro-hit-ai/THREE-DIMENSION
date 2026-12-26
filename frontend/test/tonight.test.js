@@ -30,3 +30,8 @@ test('three places, each with its picture; Block and Report are on the screen', 
   assert.deepEqual(PLACES.map(([id]) => id), ['cafe', 'beach', 'rooftop']); for (const [id] of PLACES) assert.ok(existsSync(new URL(`../public/ui/date-${id}.webp`, import.meta.url)));
   const src = readFileSync(new URL('../src/dating/tonight.js', import.meta.url), 'utf8'); assert.match(src, /'tonight-safety' \}, block, report/); assert.doesNotMatch(src, /\p{Extended_Pictographic}/u);
 });
+
+test('who signs up from Tonight has the body and hair made ready, as from the panel', () => {
+  const src = readFileSync(new URL('../src/dating/panel.js', import.meta.url), 'utf8');
+  assert.match(src, /function signUp\(\) \{[^\n]*guide\.open\(begun\);[^\n]*ahead\?\.\(\)/); assert.match(src, /join\(back\) \{[^\n]*signUp\(\)/); assert.equal(src.match(/guide\.open\(begun\)/g).length, 1);
+});

@@ -42,6 +42,7 @@ import { initPresenter } from './present/panel.js';
 import { initMirrorPanel } from './mirror/panel.js';
 import { initLiving } from './living/index.js';
 import { createMoodLight } from './living/light.js';
+import { buildInSteps } from './avatar/inSteps.js';
 import { coversStage } from './ui/home.js';
 import { createDoor } from './home/door.js';
 import { createOpener } from './ui/open.js';
@@ -118,8 +119,8 @@ function useAvatar(next) {
 }
 
 const BODIES = { // the realistic bodies, loaded from files
-  male: () => Promise.all([loadMaleBody(), hairReady()]).then(([assets]) => createAvatar(buildMaleRig(assets, { renderer: stage.renderer, spec: editor.getSpec() }))),
-  female: () => (herAhead ?? loadFemaleBody()).then((assets) => createAvatar(buildFemaleRig(assets, { renderer: stage.renderer, spec: editor.getSpec() }))),
+  male: () => Promise.all([loadMaleBody(), hairReady()]).then(([assets]) => buildInSteps((spec) => createAvatar(buildMaleRig(assets, { renderer: stage.renderer, spec })), editor.getSpec())),
+  female: () => (herAhead ?? loadFemaleBody()).then((assets) => buildInSteps((spec) => createAvatar(buildFemaleRig(assets, { renderer: stage.renderer, spec })), editor.getSpec())),
 };
 let herAhead = null; // what her body is made of, asked for before she is
 /** Signing up one may become a woman a moment later: her files and her hair come meanwhile, so the page does not stand still for them. */
