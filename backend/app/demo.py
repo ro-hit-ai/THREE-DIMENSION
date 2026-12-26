@@ -200,6 +200,10 @@ DRINKS, SIPS = ("espresso", "cappuccino", "chai", "iced", "chocolate"), (8, 14) 
 GIFTS = ("flowers", "sweets", "candle", "cactus")  # frontend/src/home/gifts.js
 DISHES = ("biryani", "pasta", "sushi", "dosa", "salad")  # and a dinner
 GOALS, WISHES = ("beach", "mountains", "hotel", "cafe", "home", "club"), (15, 25)
+STATIONS = {  # frontend/src/world/carMusic.js: riding along, one of them may put on some music, once
+    "evening": "I put on something for the evening. Too loud?", "jazz": "A little jazz for the road. Okay with you?",
+    "lofi": "I like quiet beats in the car.", "desi": "I put on some desi beats. Now it is a real drive!"}
+MUSIC = (45, 75)
 ARRIVES = ["Hey! Can I join you?", "Hi! Good to see you.", "Hello! What are we doing?"]
 STAY = (120, 300)  # seconds one of them stays before another comes
 INNER, OUTER, PACE, TICK = 3.0, 7.4, 1.05, 0.25  # they walk round the fountain, not through it
@@ -392,6 +396,8 @@ class Beside:
         self.drinks = 0  # which coffee it is: one that is over is drunk no further
         self.visit = 0  # which visit it is
         self.host = False  # at our place
+        self.radio = False  # somebody chose the music already
+        self.driving = False  # both sit in the car, and in no place
         self.asks = False  # riding along, they once say where they would like to go (frontend/src/world/goals.js)
 
     def tell(self, **event) -> None:
@@ -424,8 +430,13 @@ class Beside:
         elif kind == "relay" and isinstance(m.get("data"), dict):
             d = m["data"]
             ride = d["data"].get("ride") if d.get("type") == "date" and isinstance(d.get("data"), dict) else None
+            music = d["data"].get("music") if d.get("type") == "date" and isinstance(d.get("data"), dict) else None
+            self.radio = self.radio or isinstance(music, dict)
+            if isinstance(ride, dict) and isinstance(ride.get("trip"), dict):
+                self.driving = not ride["trip"].get("in")
             if not self.asks and isinstance(ride, dict) and isinstance(ride.get("trip"), dict):
                 self.asks = True
+                self.later(pick.uniform(*MUSIC), self.tune)
                 if not ride["trip"].get("to") and not ride["trip"].get("auto") and not ride["trip"].get("in"):
                     self.later(pick.uniform(*WISHES), lambda: self.tell(type="date", data={"ride": {"wish": pick.choice(GOALS)}}))
             doing = d["data"].get("doing") if d.get("type") == "date" and isinstance(d.get("data"), dict) else None
@@ -440,6 +451,14 @@ class Beside:
                 self.later(pick.uniform(2, 5), self.tell_line, answer(self.w.p, d["text"], pick))
             elif d.get("type") == "gesture" and d.get("name") in ("wave", "laugh", "dance"):
                 self.later(pick.uniform(1, 2), self.act, d["name"])
+
+    def tune(self) -> None:
+        """Puts on a station, when nobody has and they are still driving."""
+        if self.radio or not self.driving or not self.others:
+            return
+        self.radio, on = True, self.w.pick.choice(sorted(STATIONS))
+        self.tell(type="date", data={"music": {"on": on, "at": 0, "n": 1}})
+        self.later(1.5, self.tell_line, STATIONS[on])
 
     def visiting(self, d: dict) -> None:
         """Going to their place or having them at ours (frontend/src/world/visit.js): says yes, comes in, walks about; as a guest leaves something small."""
