@@ -1,4 +1,4 @@
-// What stands at the places a car ride can go to (world/goals.js) in the streets (streets.js, docs/PLACES.md): the hotel, the café, the dance club and the
+// What stands at the places a car ride can go to (world/goals.js) in the streets (streets.js, docs/PLACES.md): the hotel, the café, the flats one lives in, the dance club and the
 // gates to the beach and the mountains, so that one sees from the car where one is going. In each one's own frame its front looks to +z and y = 0 is the
 // pavement. All of it goes into the kit's few meshes; the signs and the names on the road are one more, with one picture.
 import * as THREE from 'three';
@@ -9,7 +9,7 @@ import { ROAD, leftOf } from '../world/roads.js';
 
 const OUT = ROAD.loop + ROAD.half, HIGH = 0.12, WHITE = '#fff4dc', DARK = '#34324a', WARM = '#ffd58c';
 /** The words, and their colours: letters, board, edge. */
-const SIGNS = { beach: ['BEACH', '#ffffff', '#1f7f9c', '#ffd98a'], mountains: ['MOUNTAINS', '#ffffff', '#2f6a4c', '#d9efd6'], hotel: ['HOTEL', '#ffe9b0', '#7a2140', '#ffc36b'], cafe: ['CAFÉ', '#5a2f1c', '#ffe7bd', '#c8743c'], club: ['CLUB', '#ff7fe0', '#1a1233', '#5fe6ff'] };
+const SIGNS = { beach: ['BEACH', '#ffffff', '#1f7f9c', '#ffd98a'], mountains: ['MOUNTAINS', '#ffffff', '#2f6a4c', '#d9efd6'], hotel: ['HOTEL', '#ffe9b0', '#7a2140', '#ffc36b'], cafe: ['CAFÉ', '#5a2f1c', '#ffe7bd', '#c8743c'], home: ['HOME', '#ffe9c4', '#28483f', '#d9b06a'], club: ['CLUB', '#ff7fe0', '#1a1233', '#5fe6ff'] };
 const NAMES = Object.keys(SIGNS), W = 512, ROW = 128;
 
 /** Left the boards, right the same words as they are painted on the road; only the letters of those are kept (alphaTest). */
@@ -25,8 +25,9 @@ export function namesOnRoad() {
   const out = [];
   for (const [id, g] of Object.entries(GOALS)) {
     const main = Math.hypot(g.x, g.z), before = 21.5; // from the middle of where roads meet: behind the arrows of the lane
-    const ways = id === 'cafe' ? [[-1, 0], [1, 0]] : [[g.x / main, g.z / main, main - before]]; // the café lies beside a road, just past the crossing or just before it; the others at the end of one
-    for (const [dx, dz, far] of ways) { const yaw = Math.atan2(dx, dz), [lx, lz] = leftOf(yaw), along = id === 'cafe' ? -before : far; out.push({ id, x: dx * along + lx * (ROAD.half / 2), z: dz * along + lz * (ROAD.half / 2), yaw }); }
+    // the café and the flats lie beside a road, so there are two ways to them: the café just past the crossing or just before it, the flats behind the zebra of the crossing or of the loop; the others at the end of a road
+    const ways = id === 'cafe' ? [[-1, 0, -before], [1, 0, -before]] : id === 'home' ? [[1, 0, 13.2], [-1, 0, -30.8]] : [[g.x / main, g.z / main, main - before]];
+    for (const [dx, dz, along] of ways) { const yaw = Math.atan2(dx, dz), [lx, lz] = leftOf(yaw); out.push({ id, x: dx * along + lx * (ROAD.half / 2), z: dz * along + lz * (ROAD.half / 2), yaw }); }
   }
   return out;
 }
@@ -86,6 +87,57 @@ export function* goalsInSteps(kit) {
     // over the road, readable for those who come from either side: the café itself is beside them
     const far = GOALS.cafe.at[1], near = far - ROAD.half - 0.7, away = far + ROAD.half + 0.7, over = 4.4; for (const z of [near, away]) put(kit.tube(0.06, 0.08, over + 0.3, 8), DARK, [-4.4, (over + 0.3) / 2, z]);
     bulbs(inside, [-4.4, over + 0.2, near], [-4.4, over + 0.2, away], 12, WARM, 4); board('cafe', 3.2, [-4.4, over - 0.85, far], { turn: Math.PI / 2, both: true }); for (const s of [-1.3, 1.3]) put(kit.box(0.03, 0.5, 0.03), DARK, [-4.4, over - 0.25, far + s]);
+    yield;
+  }
+
+  // ---- home: an elegant block of flats, lit windows, a small roof over the door, a lamp and doorbells ----
+  {
+    const inside = at('home'), put = (g, c, p, o = {}) => kit.add(g, c, { at: p, inside, ...o }), w = 9.2, d = 6.4, F = d / 2, base = 3.5, each = 2.95, floors = 3, high = base + floors * each + 0.2, wall = '#d9977f', trim = '#fff3e0', stone = '#e3d3c2', green = '#28483f', brass = '#d9b06a', iron = '#34324a';
+    put(kit.box(w, high, d), wall, [0, high / 2, 0]);
+    put(kit.box(w + 0.16, base - 0.2, d + 0.16), stone, [0, (base - 0.2) / 2, 0]); for (let i = 1; i < 6; i++) put(kit.box(w + 0.2, 0.035, d + 0.2), '#b7a496', [0, i * 0.54, 0]); // the ground floor in stone
+    for (const [y, out, tall] of [[base - 0.12, 0.42, 0.2], [high, 0.7, 0.26], [high - 0.28, 0.4, 0.14]]) put(kit.box(w + out, tall, d + out), trim, [0, y, 0]);
+    for (const s of [-1, 1]) for (let i = 0; i < 12; i++) put(kit.box(i % 2 ? 0.42 : 0.62, 0.6, 0.1), trim, [s * (w / 2 - (i % 2 ? 0.21 : 0.31)), base + 0.42 + i * 0.735, F + 0.02]); // corner stones
+    /** A window with what one sees of the room: curtains, now and then a lamp. */
+    const pane = (x, y, z, turn, wide, tall, on = r() < 0.78) => {
+      const s = Math.sin(turn), c = Math.cos(turn), spot = (u, v, out) => [x + u * c + out * s, y + v, z - u * s + out * c], flat = (a, b, colour, u, v, out, o) => put(new THREE.PlaneGeometry(a, b), colour, spot(u, v, out), { turn: [0, turn, 0], ...o }), bar = (a, b, u, v) => put(kit.box(a, b, 0.05), trim, spot(u, v, 0.05), { turn: [0, turn, 0] });
+      put(kit.box(wide + 0.22, tall + 0.22, 0.08), trim, [x, y, z], { turn: [0, turn, 0] }); const light = ['#ffd890', '#ffc878', '#ffe6b8'][Math.floor(r() * 3)], cloth = ['#f2b38a', '#ffe9cf', '#e9c48e', '#d98f86'][Math.floor(r() * 4)];
+      flat(wide, tall, on ? light : '#56608a', 0, 0, 0.045, { glow: on ? 1.12 : 0.9 }); if (on) { for (const k of [-1, 1]) flat(wide * 0.2, tall, cloth, k * wide * 0.4, 0, 0.05, { glow: 0.95 }); if (r() < 0.4) { flat(0.3, 0.2, '#fff6df', 0.12 * wide, -0.12 * tall, 0.052, { glow: 1.5 }); flat(0.04, 0.34, '#a86f42', 0.12 * wide, -0.12 * tall - 0.27, 0.052, { glow: 0.8 }); } }
+      bar(0.05, tall, 0, 0); bar(wide, 0.05, 0, tall * 0.22);
+    };
+    for (let f = 0; f < floors; f++) {
+      const y = base + f * each + 1.42;
+      for (const s of [-1, 1]) for (const z of [-1.9, 0.3]) pane(s * (w / 2 + 0.03), y, z, (s * Math.PI) / 2, 1, 1.6);
+      pane(0, y - 0.12, F + 0.03, 0, 1.5, 2.1, f === 1 || r() < 0.8); // the middle: a tall window with a small balcony
+      put(kit.box(2.3, 0.1, 0.75), trim, [0, y - 1.3, F + 0.38]); put(kit.box(2.24, 0.05, 0.05), iron, [0, y - 0.36, F + 0.7]); for (const s of [-1, 1]) put(kit.box(0.05, 0.05, 0.7), iron, [s * 1.1, y - 0.36, F + 0.36]); for (let i = 0; i <= 12; i++) put(kit.box(0.03, 0.9, 0.03), iron, [(i / 6 - 1) * 1.1, y - 0.8, F + 0.7]);
+    }
+    yield;
+    // two bays, three sides each, with flowers under their windows
+    for (const s of [-1, 1]) {
+      const X = s * 2.85, tall = floors * each - 0.15, mid = base + tall / 2, a = 0.62, side = 0.62, out = side * Math.sin(a), half = 0.85 + side * Math.cos(a), shape = new THREE.Shape(); shape.moveTo(-half, 0); shape.lineTo(half, 0); shape.lineTo(0.85, out); shape.lineTo(-0.85, out); shape.closePath();
+      const prism = (deep, y, size, colour) => put(new THREE.ExtrudeGeometry(shape, { depth: deep, bevelEnabled: false }).rotateX(Math.PI / 2).translate(0, deep / 2, 0), colour, [X, y, F], { size: [size, 1, size] });
+      prism(tall, mid, 1, trim); prism(0.2, base + 0.02, 1.14, stone); prism(0.2, base + tall, 1.14, trim);
+      for (let f = 0; f < floors; f++) { const y = base + f * each + 1.5; pane(X, y, F + out + 0.02, 0, 1.36, 1.6); for (const k of [-1, 1]) pane(X + k * (0.85 + half) / 2, y, F + out / 2 + 0.02, k * (Math.PI / 2 - a) * 0.985, 0.4, 1.6, true); // seen from the side they are always lit
+        put(kit.box(1.5, 0.2, 0.22), green, [X, y - 1.02, F + out + 0.14]); for (let i = 0; i < 7; i++) put(new THREE.IcosahedronGeometry(0.12, 0), ['#e8604c', '#5f9a55', '#f7c0cf', '#4d8a50'][(i + f + (s > 0)) % 4], [X + (i - 3) * 0.21, y - 0.88 + 0.04 * (i % 2), F + out + 0.15], { thin: true }); }
+      pane(X, 1.75, F + 0.09, 0, 1.7, 1.7, true); put(kit.box(2.2, 0.12, 0.24), trim, [X, 0.72, F + 0.16]); // the ground floor
+      put(kit.box(2.5, 0.5, 0.5), '#4d8a50', [X, 0.3, F + 0.55], { thin: true }); // a cut hedge
+    }
+    yield;
+    // the door: two leaves with glass, a small roof on brackets, a lamp under it, doorbells beside it
+    put(kit.box(2.5, 2.95, 0.12), trim, [0, 1.48, F + 0.1]); put(kit.box(2.1, 2.75, 0.1), green, [0, 1.38, F + 0.15]);
+    for (const s of [-1, 1]) { put(new THREE.PlaneGeometry(0.6, 1.2), '#ffd890', [s * 0.42, 1.5, F + 0.21], { glow: 1.25 }); for (const k of [-0.2, 0, 0.2]) put(kit.box(0.025, 1.2, 0.02), brass, [s * 0.42 + k, 1.5, F + 0.22]); put(kit.box(0.6, 0.45, 0.04), '#35594e', [s * 0.42, 0.5, F + 0.21]); put(kit.tube(0.02, 0.02, 0.5, 6), brass, [s * 0.07, 1.25, F + 0.27]); }
+    put(new THREE.PlaneGeometry(1.8, 0.36), '#ffe6b8', [0, 2.46, F + 0.21], { glow: 1.25 });
+    put(kit.box(3.3, 0.14, 1.75), green, [0, 3, F + 0.95]); put(kit.box(3.4, 0.07, 1.85), brass, [0, 2.91, F + 0.95]); put(kit.box(2.9, 0.02, 1.4), '#ffe2ac', [0, 2.865, F + 0.95], { glow: 1.1 }); for (const s of [-1, 1]) { put(pipe([[s * 1.45, 2.15, F + 0.12], [s * 1.45, 2.3, F + 0.5], [s * 1.45, 2.85, F + 1.35]], 0.035, 6, 8), iron, [0, 0, 0]); put(kit.box(0.06, 0.8, 0.06), iron, [s * 1.45, 2.48, F + 0.16]); }
+    put(kit.tube(0.015, 0.015, 0.25, 6), brass, [0, 2.75, F + 1]); put(kit.ball(0.17, 12), '#fff0cc', [0, 2.52, F + 1], { glow: 1.5 }); glowAt(inside, [0, 2.5, F + 1.3], 3, '#ffb45e', 0.75); glowAt(inside, [0, 1.2, F + 0.9], 4.5, '#ffb45e', 0.35);
+    put(kit.box(0.34, 0.74, 0.05), brass, [1.5, 1.45, F + 0.12]); put(kit.box(0.26, 0.13, 0.02), iron, [1.5, 1.72, F + 0.15]); for (let i = 0; i < 6; i++) { const y = 1.57 - 0.075 * i; put(kit.box(0.15, 0.045, 0.015), '#fff6e6', [1.46, y, F + 0.15], { glow: 1.15 }); put(kit.box(0.045, 0.045, 0.03), i === 3 ? '#ffb040' : '#8d6a34', [1.59, y, F + 0.155], { glow: i === 3 ? 1.6 : 0 }); } // six names, one bell lit
+    put(kit.box(2.6, 0.16, 0.9), stone, [0, 0.08, F + 0.55]); put(kit.box(2, 0.05, 2.1), '#d3c3b4', [0, 0.045, F + 1.75]); // a step, and the way to the pavement
+    for (const s of [-1, 1]) { put(kit.tube(0.26, 0.2, 0.44, 10), iron, [s * 2, 0.24, F + 1.2]); put(kit.tube(0.03, 0.03, 0.5, 6), '#5b4038', [s * 2, 0.65, F + 1.2]); for (const [y, q] of [[0.98, 0.27], [1.42, 0.19]]) put(new THREE.IcosahedronGeometry(q, 1), '#4d8a50', [s * 2, y, F + 1.2], { thin: true }); }
+    board('home', 2.8, [0, 3.45, F + 1.72]); board('home', 2.3, [-w / 2 - 0.1, 4.6, F + 1.35], { turn: Math.PI / 2, both: true }); put(kit.box(0.07, 0.07, 1.7), iron, [-w / 2 - 0.1, 5.1, F + 0.75]);
+    yield;
+    // the top floor set back, a terrace before it
+    const T = high + 0.13, back = -0.75; put(kit.box(w - 1.6, 2.5, d - 2), '#efe0cc', [0, T + 1.25, back]); put(kit.box(w - 1, 0.18, d - 1.3), green, [0, T + 2.55, back]); for (const x of [-2.5, 0, 2.5]) pane(x, T + 1.2, back + (d - 2) / 2 + 0.03, 0, 1.9, 1.9, x !== 0);
+    for (const z of [F, -F]) put(kit.box(w, 0.06, 0.06), iron, [0, T + 0.85, z]); for (const s of [-1, 1]) put(kit.box(0.06, 0.06, d), iron, [s * w / 2, T + 0.85, 0]); for (let i = 0; i <= 30; i++) put(kit.box(0.03, 0.85, 0.03), iron, [(i / 15 - 1) * (w / 2), T + 0.42, F]); for (const s of [-1, 1]) for (let i = 0; i <= 12; i++) put(kit.box(0.03, 0.85, 0.03), iron, [s * w / 2, T + 0.42, (i / 6 - 1) * F]);
+    for (const s of [-1, 1]) { put(kit.box(0.5, 0.45, 0.5), '#b9683f', [s * 3.9, T + 0.22, F - 0.5]); put(new THREE.IcosahedronGeometry(0.42, 1), '#5f9a55', [s * 3.9, T + 0.8, F - 0.5], { size: [1, 1.2, 1], thin: true }); } bulbs(inside, [-w / 2 + 0.7, T + 2.35, back + (d - 2) / 2 + 0.3], [w / 2 - 0.7, T + 2.35, back + (d - 2) / 2 + 0.3], 9, WARM, 3);
+    put(kit.box(0.7, 1.1, 0.7), wall, [-2.6, T + 3.1, back - 0.8]); put(kit.box(0.86, 0.14, 0.86), trim, [-2.6, T + 3.65, back - 0.8]);
     yield;
   }
 

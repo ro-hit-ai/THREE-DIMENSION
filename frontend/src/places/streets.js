@@ -99,8 +99,8 @@ export function* streetsInSteps() {
   for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { const S = L - B, q = (B + H + 0.45) * Math.SQRT1_2; lamp(a * (S + q), b * (S + q), Math.atan2(-a, -b)); }
 
   // ---- houses: flat roofs with a parapet, some with a balcony or a water tank ----
-  function house(x, z, yaw, w, d, floors) {
-    const inside = { at: [x, HIGH, z], turn: [0, yaw, 0] }, wall = WALLS[Math.floor(r() * WALLS.length)], trim = '#fbf4e6', high = floors * 2.9 + 0.35, put = (g, c, at, o = {}) => kit.add(g, c, { at, inside, ...o });
+  function house(x, z, yaw, w, d, floors, there = true) { // there: false leaves its place free for something else, and all the others as they are
+    const inside = { at: [x, HIGH, z], turn: [0, yaw, 0] }, wall = WALLS[Math.floor(r() * WALLS.length)], trim = '#fbf4e6', high = floors * 2.9 + 0.35, put = (g, c, at, o = {}) => (there ? kit.add(g, c, { at, inside, ...o }) : g.dispose());
     put(kit.box(w, high, d), wall, [0, high / 2, 0]); put(kit.box(w + 0.24, 0.16, d + 0.24), trim, [0, high, 0]);
     for (const [bw, bd, bx, bz] of [[w, 0.14, 0, d / 2 - 0.07], [w, 0.14, 0, 0.07 - d / 2], [0.14, d, w / 2 - 0.07, 0], [0.14, d, 0.07 - w / 2, 0]]) put(kit.box(bw, 0.7, bd), wall, [bx, high + 0.4, bz]);
     const door = (r() < 0.5 ? -1 : 1) * w * 0.27; put(kit.box(1.05, 2.15, 0.08), DOORS[Math.floor(r() * 4)], [door, 1.08, d / 2 + 0.02]); put(kit.box(1.7, 0.1, 0.9), trim, [door, 2.42, d / 2 + 0.4]); put(kit.box(1.5, 0.14, 0.8), '#b9adb6', [door, 0.07, d / 2 + 0.4]);
@@ -111,12 +111,12 @@ export function* streetsInSteps() {
     }
     if (floors > 1 && r() < 0.6) { put(kit.box(w * 0.86, 0.12, 1.1), trim, [0, 2.98, d / 2 + 0.55]); put(kit.box(w * 0.86, 0.07, 0.06), POST, [0, 3.95, d / 2 + 1.05]); for (let i = 0; i <= 10; i++) put(kit.box(0.035, 0.9, 0.035), POST, [(i / 10 - 0.5) * w * 0.85, 3.48, d / 2 + 1.05]); }
     if (r() < 0.55) { put(kit.tube(0.6, 0.6, 1.1, 14), '#3b3a4c', [w * 0.24, high + 1.05, -d * 0.2]); put(kit.box(1.1, 0.4, 1.1), trim, [w * 0.24, high + 0.28, -d * 0.2]); }
-    for (const s of [-1, 1]) if (r() < 0.7) bush(x + Math.cos(yaw) * s * w * 0.42 + Math.sin(yaw) * (d / 2 + 0.55), z - Math.sin(yaw) * s * w * 0.42 + Math.cos(yaw) * (d / 2 + 0.55), 0.5);
+    for (const s of [-1, 1]) if (r() < 0.7 && there) bush(x + Math.cos(yaw) * s * w * 0.42 + Math.sin(yaw) * (d / 2 + 0.55), z - Math.sin(yaw) * s * w * 0.42 + Math.cos(yaw) * (d / 2 + 0.55), 0.5);
   }
   const leaf = (c, p) => c.offsetHSL(0, 0, 0.05 * Math.sin(p.x * 11 + p.y * 13 + p.z * 9));
   function bush(x, z, s) { kit.add(new THREE.IcosahedronGeometry(s, 1), '#4d8a50', { at: [x, HIGH + 0.6 * s, z], size: [1.1, 0.85, 1], thin: true, tint: leaf }); }
-  function tree(x, z, t = 0.9 + 0.4 * r()) {
-    const pink = r() < 0.22, c = pink ? '#e892b6' : ['#4b8a5a', '#5f9a55', '#3f7f58'][Math.floor(r() * 3)], turn = 6 * r(); kit.add(kit.tube(0.1 * t, 0.17 * t, 2.5 * t, 6), '#5b4038', { at: [x, 1.25 * t, z] });
+  function tree(x, z, t = 0.9 + 0.4 * r(), there = true) {
+    const pink = r() < 0.22, c = pink ? '#e892b6' : ['#4b8a5a', '#5f9a55', '#3f7f58'][Math.floor(r() * 3)], turn = 6 * r(); if (!there) return; kit.add(kit.tube(0.1 * t, 0.17 * t, 2.5 * t, 6), '#5b4038', { at: [x, 1.25 * t, z] });
     for (let k = 0; k < 4; k++) { const b = k * 2.1 + turn, e = k ? 0.75 * t : 0; kit.add(new THREE.IcosahedronGeometry((k ? 0.95 : 1.25) * t, 1), c, { at: [x + e * Math.sin(b), (k ? 2.75 + 0.25 * k : 3.5) * t, z + e * Math.cos(b)], turn: [b, k, 0], thin: true, floor: false, tint: leaf }); }
   }
   for (const { a, b } of blocks) {
@@ -130,14 +130,14 @@ export function* streetsInSteps() {
       const x = a * (12 + 10 * i), z = b * (12 + 10 * j), yaw = j === 0 ? (b > 0 ? Math.PI : 0) : j === 2 ? (b > 0 ? 0 : Math.PI) : (a > 0) === (i === 0) ? -Math.PI / 2 : Math.PI / 2;
       if (i === 2 && j === 2) { for (const [p, q] of [[0, 0], [3, -3], [-3, 3], [-1, -3.4]]) tree(x + a * (p - 1), z + b * (q - 1)); continue; } // the round corner: trees
       if (a < 0 && b > 0 && !i && !j) continue; // the café (townGoals.js)
-      house(x, z, yaw, 6.4 + 1.2 * r(), 5.6 + r(), r() < 0.55 ? 2 : r() < 0.6 ? 1 : 3); yield;
+      house(x, z, yaw, 6.4 + 1.2 * r(), 5.6 + r(), r() < 0.55 ? 2 : r() < 0.6 ? 1 : 3, !(a > 0 && i === 1 && !j)); yield; // where the flats are (townGoals.js) no house
     }
     for (const [p, q] of [[20, 22], [24, 21], [22, 25], [17, 17], [27, 17], [17, 27]]) { tree(a * p, b * q); yield; }
   }
   for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let i = -3; i <= 3; i++) { const s = i * 11.2 + 0.8 * (r() - 0.5), far = O + WALK + 5 + r(); if (i) house(a * far + b * s, b * far + a * s, Math.atan2(-a, -b), 7 + 1.6 * r(), 6, r() < 0.5 ? 2 : r() < 0.5 ? 1 : 3); if (i < 3 && i && i !== -1) tree(a * (far - 1) + b * (s + 5.6), b * (far - 1) + a * (s + 5.6)); yield; }
   for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) for (let i = 0; i < 9; i++) { const t = ((i + 0.5) / 9) * (Math.PI / 2), d = B + H + WALK + 1.6 + 5 * (i % 3) * 0.7; tree(a * (L - B + d * Math.cos(t)), b * (L - B + d * Math.sin(t))); yield; }
   // trees along the pavements of the roads that cross
-  for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (const s of [19.5, 31]) for (const side of [1, -1]) { if (a < 0 && s < 20 && side * a > 0) continue; /* not before the café */ tree(a * s + side * b * (H + 1.9), b * s + side * a * (H + 1.9), 0.85); yield; }
+  for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (const s of [19.5, 31]) for (const side of [1, -1]) { if (a < 0 && s < 20 && side * a > 0) continue; /* not before the café */ tree(a * s + side * b * (H + 1.9), b * s + side * a * (H + 1.9), 0.85, !(a > 0 && s < 20 && side < 0)); /* nor before the flats */ yield; }
 
   yield* goalsInSteps(kit);
 
