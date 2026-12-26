@@ -130,7 +130,7 @@ export function createOutfit({ body, head, bones, model, fit = null, changed = n
         const x = place.getX(i), y = place.getY(i), z = place.getZ(i);
         if (isArm(i)) { if (hide === 'torso' || hide === 'back') return false; const [e, h] = arms[x > 0 ? 0 : 1], d = h.clone().sub(e); return V(x, y, z).sub(e).dot(d) / d.lengthSq() < 0.93; }
         if (Math.abs(x) > 0.3 || y < low) return false; // also the top of the trousers
-        if ((hide === 'torso' || hide === 'back') && y > 1.15 && Math.abs(x) > 0.15) return false; // the shirt's shoulders, at the armholes
+        if ((hide === 'back' || hide === 'torso') && y > 1.215 && Math.abs(x) > (hide === 'torso' && y > 1.42 ? 0.115 : 0.065)) return false; // the shirt's shoulders, at the armholes
         return hide === 'all' || hide === 'torso' || (y < 1.44 && (z < (fit ? -0.05 : -0.02) || (y < 1.42 && Math.abs(x) > wide(y) + (wide(y) < 0.004 ? -1 : 0.034))));
       });
       for (let t = 0; t < src.count; t += 3) { const v = [src.getX(t), src.getX(t + 1), src.getX(t + 2)]; if (!v.every((i) => gone[i])) index.push(...v); }
@@ -138,7 +138,7 @@ export function createOutfit({ body, head, bones, model, fit = null, changed = n
     }
     const { index, gone } = covers.get(name), p = position.array; body.geometry.setIndex(index);
     // where a drawn triangle still reaches under the garment it dives below it
-    for (let i = 0; i < position.count; i++) if (!isArm(i) && Math.abs(place.getX(i)) < 0.3 && place.getY(i) > Math.max(0.85, hem) && (gone[i] || place.getY(i) < 1.42)) { const seam = ['torso', 'back'].includes(hide) && place.getY(i) > 1.15 ? 1 - smooth(0.13, 0.165, Math.abs(place.getX(i))) : 1; const deep = (gone[i] ? 0.03 : 0.01 + (fit ? 0.03 : 0.022) * smooth(-0.012, 0.014, Math.abs(place.getX(i)) - wide(place.getY(i)))) * seam, x = place.getX(i), z = place.getZ(i) + (fit ? 0.02 : 0), r = Math.hypot(x, z) || 1; p[3 * i] -= (deep * x) / r; p[3 * i + 2] -= (deep * z) / r; }
+    for (let i = 0; i < position.count; i++) if (!isArm(i) && Math.abs(place.getX(i)) < 0.3 && place.getY(i) > Math.max(0.85, hem) && (gone[i] || place.getY(i) < 1.42)) { const seam = ['torso', 'back'].includes(hide) && place.getY(i) > 1.15 ? 1 - 0.4 * smooth(0.055, 0.09, Math.abs(place.getX(i))) - 0.6 * smooth(0.13, 0.165, Math.abs(place.getX(i))) : 1; const deep = (gone[i] ? 0.03 : 0.01 + (fit ? 0.03 : 0.022) * smooth(-0.012, 0.014, Math.abs(place.getX(i)) - wide(place.getY(i)))) * seam, x = place.getX(i), z = place.getZ(i) + (fit ? 0.02 : 0), r = Math.hypot(x, z) || 1; p[3 * i] -= (deep * x) / r; p[3 * i + 2] -= (deep * z) / r; }
     position.needsUpdate = true;
     if (hem > 0.7) return;
     // the trousers are drawn in under long skirts, or a thigh would come through when it moves; below the hem they are as wide as ever

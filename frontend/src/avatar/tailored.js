@@ -77,6 +77,7 @@ float outOfLeg(vec3 p, vec3 o, vec3 a, vec3 b, float ra, float rb) {
 /** where the skirt's legs are, for LEGS_GLSL, and which way is out for every point */
 function legs({ head, position }, skeleton) {
   const at = (n) => skeleton.bones.findIndex((b) => b.name.endsWith(n)), joint = (n) => new THREE.Vector3().setFromMatrixPosition(skeleton.boneInverses[at(n)].clone().invert()), v4 = (n, r) => new THREE.Vector4(...joint(n), r);
+  if (['L_Thigh', 'R_Thigh', 'L_Calf', 'R_Calf', 'L_Foot', 'R_Foot'].some((n) => at(n) < 0)) return null;
   const from = [], to = [], bone = []; for (const s of ['L', 'R']) { from.push(v4(`${s}_Thigh`, 0.085), v4(`${s}_Calf`, 0.068)); to.push(v4(`${s}_Calf`, 0.068), v4(`${s}_Foot`, 0.066)); bone.push(at(`${s}_Thigh`), at(`${s}_Calf`)); }
   const out = new Float32Array(4 * head.vertices), z = joint('L_Thigh').z;
   for (let i = 0; i < head.vertices; i++) { const x = position.getX(i), d = position.getZ(i) - z, r = Math.hypot(x, d) || 1, y = position.getY(i); out.set([x / r, 0, d / r, Math.abs(x) > 0.42 ? 0 : THREE.MathUtils.smoothstep(-y, -0.95, -0.8)], 4 * i); }
