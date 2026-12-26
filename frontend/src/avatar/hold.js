@@ -4,7 +4,9 @@
 //                                              //   rest: where it stands, { position, quaternion } or a position, as cup.position; without it: where it is now
 //                                              //   meet: a Vector3 in the scene where two cups touch (play('toast')); without it: in front of oneself
 //                                              //   rim: { x, z, y, r }: the middle and the height of the rim and its radius, in the cup's own space; without it: from its shape
+//                                              //   straw: its tip in the cup's own space; then one drinks from there and hardly tilts the cup
 //   avatar.play('sip' | 'raise' | 'toast' | 'lower')   // resolves when it is done; MOMENTS says when what happens
+//   avatar.play('toast', { touch })             // seconds from now until the cups touch (at least avatar.toTouch): the quicker one waits before the chest, so give both the longer of the two
 //   avatar.setHold(null)                       // lets go; the cup stands on the table again and belongs to whoever gave it
 import * as THREE from 'three';
 
@@ -17,7 +19,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THR
 const ELBOW = V(-0.5, -1, -0.15); // the elbow stays low and a little outside
 
 /** The middle, the height and the radius of a cup's rim, and where one takes it, from its shape; steam and other things without a surface do not count. */
-function shapeOf(cup, rim) {
+function shapeOf(cup, rim, straw) {
   let r = rim;
   if (!r) {
     cup.updateMatrixWorld(true); const back = cup.matrixWorld.clone().invert(), box = new THREE.Box3(), one = new THREE.Box3();
@@ -27,7 +29,7 @@ function shapeOf(cup, rim) {
     const k = far > 1e-4 ? (far + long - rad) / far : 0; r = { x: mid.x * k, z: mid.z * k, y: box.max.y, r: rad };
   }
   const to = V(r.x, 0, r.z), far = to.length(), dir = far > 1e-4 ? to.clone().divideScalar(far) : V(1, 0, 0);
-  return { ...r, dir, take: far > 0.8 * r.r ? V() : V(r.x, 0, r.z).addScaledVector(dir, -r.r) }; // a glass without a handle is taken at its side
+  return { ...r, dir, straw, take: far > 0.8 * r.r ? V() : V(r.x, 0, r.z).addScaledVector(dir, -r.r) }; // a glass without a handle is taken at its side
 }
 
 export function createHold({ root, arms, ctx }) {
@@ -45,8 +47,9 @@ export function createHold({ root, arms, ctx }) {
     chest: () => { const { s } = standing(), b = arms.shoulder('r').lerp(arms.shoulder('l'), 0.5), q = yaw(V(0.93, 0, 0.36).normalize()); return { p: V(-0.09, b.y - (ctx.reduced ? 0.16 : 0.09), b.z + 0.33), q, s }; },
     mouth: (k = 0) => {
       const { s } = standing(), ahead = V(0, 0, 1).applyQuaternion(arms.W.head).setY(0).normalize(), left = V().crossVectors(UP, ahead), m = arms.mouth().addScaledVector(ahead, ctx.reduced ? 0.022 : 0.006); if (ctx.reduced) m.y -= 0.02;
-      const turn = yaw(left.clone().multiplyScalar(0.86).addScaledVector(ahead, -0.5).normalize()), q = Q().setFromAxisAngle(left.clone().negate(), (ctx.reduced ? 0.3 : 0.62) * k + 0.08).multiply(turn);
+      const turn = yaw(left.clone().multiplyScalar(0.86).addScaledVector(ahead, -0.5).normalize()), q = Q().setFromAxisAngle(left.clone().negate(), (shape.straw ? 0.1 : ctx.reduced ? 0.3 : 0.62) * k + 0.08).multiply(turn);
       const near = ahead.clone().negate().applyQuaternion(turn.clone().invert()).multiplyScalar(shape.r * 0.94); // the point of the rim at the lips, in the cup's own space
+      if (shape.straw) return { p: m.sub(local(shape.straw.x, shape.straw.y, shape.straw.z, s).applyQuaternion(q)), q, s };
       return { p: m.sub(local(shape.x + near.x, shape.y, shape.z + near.z, s).applyQuaternion(q)), q, s };
     },
     meet: () => {
@@ -74,21 +77,23 @@ export function createHold({ root, arms, ctx }) {
   return {
     own,
     get active() { return w > 0 || steps.length > 0; },
+    /** Seconds until the cup could touch another one, if play('toast') came now. */
+    get toTouch() { return (ctx.reduced ? 0.8 : 1) * ((on ? 0 : REACH * (1 - w) + 0.01) + (up ? 0 : RAISE) + MEET); },
     /** 'up' while the cup is held before the chest. */
     get state() { return up ? 'up' : steps.length ? 'moves' : 'rest'; },
-    set(object, { rest: r = null, meet: m = null, rim = null } = {}) {
+    set(object, { rest: r = null, meet: m = null, rim = null, straw = null } = {}) {
       if (cup) { if (on) stand(); steps = w > 0 ? [step(LET_GO * w, ((w0) => (k) => { w = w0 * (1 - k); })(w), () => { w = 0; })] : []; on = up = false; drinks = lifted = 0; finish(); }
       cup = object ?? null; if (!cup) return;
-      const p = r?.position ?? r ?? cup.position, q = r?.quaternion ?? cup.quaternion; rest = { p: Array.isArray(p) ? V(...p) : V(p.x, p.y, p.z), q: q.clone() }; meet = m?.isVector3 ? m.clone() : Array.isArray(m) ? V(...m) : null; stand(); shape = shapeOf(cup, rim);
+      const p = r?.position ?? r ?? cup.position, q = r?.quaternion ?? cup.quaternion; rest = { p: Array.isArray(p) ? V(...p) : V(p.x, p.y, p.z), q: q.clone() }; meet = m?.isVector3 ? m.clone() : Array.isArray(m) ? V(...m) : null; stand(); shape = shapeOf(cup, rim, straw);
     },
     /** Without a cup nothing happens. A second drink while one is drinking is left out. */
-    play(name) {
+    play(name, { touch = 0 } = {}) {
       if (!cup || (name === 'lower' && !up) || (name === 'raise' && up)) return Promise.resolve();
       if (steps.length && !up && done && name === 'sip') return Promise.resolve();
-      const start = () => { fresh = true; return on ? [] : [reach()]; }, high = up; finish(); up = false;
+      const still = Math.max(0, touch - this.toTouch), start = () => { fresh = true; return on ? [] : [reach()]; }, high = up; finish(); up = false;
       if (name === 'raise') steps = [...start(), go('chest', RAISE), step(0, () => {}, () => { up = true; finish(); })];
       else {
-        const way = name === 'sip' ? [go('mouth', LIFT), drink()] : name === 'toast' ? [...(high ? [] : [go('chest', RAISE)]), go('meet', MEET), step(TOUCH, () => { pose = STATIONS.meet(); })] : [];
+        const way = name === 'sip' ? [go('mouth', LIFT), drink()] : name === 'toast' ? [...(high ? [] : [go('chest', RAISE)]), ...(still > 0 ? [{ seconds: still, t: 0, each: () => { pose = STATIONS.chest(); } }] : []), go('meet', MEET), step(TOUCH, () => { pose = STATIONS.meet(); })] : [];
         steps = [...start(), ...way, go('rest', LOWER), letGo(), step(0, () => {}, finish)];
       }
       return new Promise((resolve) => { done = resolve; });

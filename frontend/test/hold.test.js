@@ -57,6 +57,23 @@ test('two cups touch in the middle, and both go back; a raised cup can also just
     a.play('raise'); run([a], 1.5); const p = a.play('lower'); run([a], 1.6); await p; assert.equal(a.holding, 'rest'); assert.ok(c.position.distanceTo(home[0]) < 1e-6);
   }
 });
+test('cheers answered late, early or in the middle of a sip: the cups still touch at the same moment', async () => {
+  const a = await MAKE.man(), b = await MAKE.woman(), scene = new THREE.Scene(), yaw = 1.15, x = 0.62 * Math.sin(yaw), z = -0.62 * Math.cos(yaw), meet = new THREE.Vector3(0, TABLE + 0.34, 0), c = sits(scene, a, -x, z, yaw, meet), d = sits(scene, b, x, z, -yaw, meet); run([a, b], 1);
+  for (const [first, wait, before] of [['raise', 1.8], ['raise', 0.3], ['raise', 0.9], ['raise', 1.8, 'sip'], ['raise', 0]]) for (const calm of [false, true]) {
+    b.setReducedMotion(calm); if (before) { b.play(before); run([a, b], 0.8); } a.play(first); run([a, b], wait); b.play('raise'); const touch = Math.max(a.toTouch, b.toTouch); a.play('toast', { touch }); b.play('toast', { touch }); let gap = 9, was = at(c);
+    run([a, b], 4.5, () => { scene.updateMatrixWorld(true); const far = at(c, 0.055).distanceTo(at(d, 0.055)) - 2 * R, now = at(c); assert.ok(now.distanceTo(was) < 0.05, 'jumps'); was = now; assert.ok(far > -0.02, `through each other by ${far.toFixed(3)}`); gap = Math.min(gap, far); });
+    assert.ok(gap < 0.012, `${wait} s ${before ?? ''} ${calm}: ${gap.toFixed(3)} apart`); assert.deepEqual([a.holding, b.holding], ['rest', 'rest']);
+  }
+});
+test('every drink of the café comes to the lips, and through a straw the glass stays nearly upright', async () => {
+  const { CUPS, createDoingView } = await import('../src/places/doingView.js');
+  for (const kind of ['man', 'woman']) for (const mine of Object.keys(CUPS)) {
+    const a = await MAKE[kind](), scene = new THREE.Scene(), view = createDoingView({ scene: 'cafe' }), s = view.seats[0]; scene.add(view.group, a.object3d); a.object3d.position.set(s.x, 0, s.z); a.object3d.rotation.y = s.yaw; a.setSit(s.high, null, true);
+    view.set({ phase: 'on', mine, theirs: 'espresso', full: { me: 1, them: 1 } }, true); const c = view.cups[0], { rim, straw } = c.userData.shape; a.setHold(c, c.userData.shape); run([a], 1); a.play('sip'); let near = 9, most = 0;
+    run([a], 2.5, () => { scene.updateMatrixWorld(true); const m = lips(a); near = Math.min(near, straw ? at(c, straw.x, straw.y, straw.z).distanceTo(m) : Math.abs(at(c, rim.x, rim.y, rim.z).distanceTo(m) - rim.r)); most = Math.max(most, tilt(c)); });
+    assert.ok(near < 0.015, `${kind} ${mine}: ${near.toFixed(3)}`); assert.ok(straw ? most < 0.25 : most > 0.35, `${kind} ${mine}: ${most.toFixed(2)}`); view.dispose();
+  }
+});
 test('without a cup nothing happens; taken away in the middle it stands on the table again and the arm comes down softly', async () => {
   const a = await MAKE.man(), scene = new THREE.Scene(); a.setSit(SEAT, null, true); await a.play('sip'); assert.equal(a.holding, 'rest');
   const c = sits(scene, a), home = c.position.clone(); run([a], 1); const calm = a.joints.elbow_r.rotation.x, p = a.play('sip'); run([a], 1.3); assert.ok(c.position.y > home.y + 0.1); a.setHold(null); await p; assert.ok(c.position.distanceTo(home) < 1e-6);

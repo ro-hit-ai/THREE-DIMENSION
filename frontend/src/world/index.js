@@ -119,7 +119,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
   const trip = el('div', { className: 'world-trip', hidden: true });
   // sitting down at the beach, in the mountains and on the rooftop: on a walk for two and in a group (sitting.js)
   const sitting = createSitting({ me: () => rooms.view?.me, send: (d) => rooms.date(d), onChange: () => { drawTrip(); groupRoom.draw(); } });
-  const seatBtn = () => { const b = button('', () => sitting.toggle(), 'world-seat'); b.show = (here) => { b.hidden = !here || !sitting.can || rooms.debug.remote.riding; iconWords(b, sitting.seated ? '[walk] Stand' : '[sofa] Sit'); b.title = sitting.seated ? 'Stand up' : 'Sit down'; }; b.show(false); return b; };
+  const seatBtn = () => { const b = button('', () => sitting.toggle(), 'world-seat'); b.show = (here) => { b.hidden = !here || !sitting.can || rooms.debug.remote.riding || doingStage.on; iconWords(b, sitting.seated ? '[walk] Stand' : '[sofa] Sit'); b.title = sitting.seated ? 'Stand up' : 'Sit down'; }; b.show(false); return b; };
   function settle(go) { sitting.begin(go && !go.date ? SITS[go.place] : null); rooms.debug.remote.lay(go && !go.date ? sitting.tick : null); ground()?.position.set(0, 0, 0); }
   let staged = false; // a ride or a game has the stage: everyone gets up
   function seats() {
@@ -473,7 +473,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
     doing.at(here && !car && !duo.on ? spot() : null); doingStage.draw(here && !car ? spot() : null);
     const w = wordsOf(doing.state, away.with, doing.can), key = JSON.stringify(w); if (key === doingKey) return; doingKey = key; // the buttons stay as they are while nothing changed, for a finger may be on one
     doingRow.hidden = !w; if (!w) return; doingSays.textContent = w.says; doingSays.hidden = !w.says; doingAsk.textContent = w.ask; doingAsk.hidden = !w.ask;
-    doingBtns.classList.toggle('many', w.does.length > 3); doingBtns.replaceChildren(...w.does.map(([words, what, value, primary]) => button(words, () => doing[what](value), primary ? 'primary' : '')));
+    doingBtns.classList.toggle('many', w.does.length > 3); doingBtns.replaceChildren(...w.does.map(([words, what, value, primary, off]) => { const b = button(words, () => doing[what](value), primary ? 'primary' : ''); b.disabled = !!off; return b; }));
   }
   const doingStage = createDoingStage({
     doing, ground, calm: reducedMotion, first: () => String(rooms.view?.me) < String(rooms.view?.peer), avatars: () => ({ me: getAvatar(), them: rooms.debug.remote.avatarOf(rooms.view?.peer) }),
@@ -483,12 +483,13 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
   let gameSeen = false; // a game, or the question for one, has been brought into sight
   const rig = el('div', { className: 'world-rig' }, duo.box, selfieAsk, play, stickers, duo.menu, tools, trouble);
   root.append(map.corner, map.box, picture, groupRoom.easel, groupRoom.hostCard);
-  const petPlay = createPetPlay(() => pets); let lifted = '0 0', signAt = ''; // on a walk; a hangout from Friends has its own (dating/dateView.js)
+  const petPlay = createPetPlay(() => pets); let lifted = '0 0', rise = 0, signAt = ''; // on a walk; a hangout from Friends has its own (dating/dateView.js)
   const over = (panel) => taken(panel.getBoundingClientRect(), root.getBoundingClientRect());
   /** The two stand beside a panel at the side; with pets one sees the ground, so they stand above a panel below. */
-  function lift() {
-    const on = away && !away.group && !away.date && !duo.on, right = on ? over(trip).right : 0, b = on && !right && (rooms.debug.remote.withPets || doingStage.table) ? Math.round((trip.offsetHeight + 24) / 10) * 10 : 0, key = `${right} ${b}`;
-    if (key !== lifted) { lifted = key; rooms.debug.remote.cover(right, b); }
+  function lift(dt) {
+    const on = away && !away.group && !away.date && !duo.on, right = on ? over(trip).right : 0, b = on && !right && (rooms.debug.remote.withPets || doingStage.table) ? Math.round((trip.offsetHeight + 24) / 10) * 10 : 0;
+    rise = b && rise && doingStage.table && !reducedMotion() && Math.abs(b - rise) > 1 ? rise + (b - rise) * (1 - Math.exp(-dt / 0.14)) : b; const up = Math.round(rise), key = `${right} ${up}`; // at the table the panel often gets another line: the picture glides there
+    if (key !== lifted) { lifted = key; rooms.debug.remote.cover(right, up); }
   }
   /** The sign of the live face keeps off the faces. Upright on a phone: a group, or two with pets, stands high, so it goes on top of the panel; two without stand low, and in the car the road is above, so it stays at the top. */
   function putSign() {
@@ -535,7 +536,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
     tick(dt) {
       for (const f of floats) { f.at += dt; f.t.position.set(0, EYES + (away ? 0.3 : 0.62) + 0.1 * f.at, 0); f.t.material.opacity = Math.min(1, (2.6 - f.at) * 2.5); }
       if (floats.some((f) => f.at > 2.6)) { floats.filter((f) => f.at > 2.6).forEach((f) => dropTag(f.t)); floats = floats.filter((f) => f.at <= 2.6); }
-      if (away?.group) groupRoom.tick(dt); else if (away) { together.tick(dt); doing.tick(dt); doingStage.tick(dt); duo.tick(dt); if (drive.ride) { drive.tick(dt, away.met ? steering() : null, rooms.debug.remote.avatarOf(rooms.view?.peer)); if (drive.on) drawStop(dt); } map.tick(dt, drive.on && away.met); bubbles.tick(dt); if (performance.now() / 1000 > heardGoes) { heardGoes = Infinity; heard.hidden = true; } } if (away) { seats(); noted.tick(dt, 1 + (rooms.view?.peers.length ?? 0)); } lift(); putSign();
+      if (away?.group) groupRoom.tick(dt); else if (away) { together.tick(dt); doing.tick(dt); doingStage.tick(dt); duo.tick(dt); if (drive.ride) { drive.tick(dt, away.met ? steering() : null, rooms.debug.remote.avatarOf(rooms.view?.peer)); if (drive.on) drawStop(dt); } map.tick(dt, drive.on && away.met); bubbles.tick(dt); if (performance.now() / 1000 > heardGoes) { heardGoes = Infinity; heard.hidden = true; } } if (away) { seats(); noted.tick(dt, 1 + (rooms.view?.peers.length ?? 0)); } lift(dt); putSign();
       if (!lobby.state.on) return;
       lobby.tick(dt, push()); const asked = lobby.state.ask; if (asked && !asked.date && !coming) { coming = true; prepare('streets'); drive.prepare(); } // a ride may come of it
       const me = lobby.state.me, mine = getAvatar(), g = ground();

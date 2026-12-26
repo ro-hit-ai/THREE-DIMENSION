@@ -91,7 +91,7 @@ export function createAvatar(rig = buildRig()) {
   const blinker = createBlinker(), gaze = createGaze(), moods = createMoodMixer(), stance = createStance(); let room = 0; // what the clothes need between arm and hip
 
   function play(name, opts = {}) {
-    if (HOLD_MOVES.includes(name)) return hold.play(name);
+    if (HOLD_MOVES.includes(name)) return hold.play(name, opts);
     const gesture = ALL_GESTURES[name];
     if (!gesture) return Promise.reject(new Error(`Unknown gesture "${name}"`));
     const quiet = !!opts.quiet;
@@ -270,6 +270,8 @@ export function createAvatar(rig = buildRig()) {
     setHold(object, opts) { hold.set(object, opts); },
     /** 'up' while it is held before the chest, 'moves', or 'rest'. */
     get holding() { return hold.state; },
+    /** Seconds until the cup could touch another one, if play('toast') came now. */
+    get toTouch() { return hold.toTouch; },
     /** Leans back on both hands and looks ahead (lean.js). Only while sitting. */
     setLean(on) { lean.set(on); },
     /** For a picture: no blink while on. */

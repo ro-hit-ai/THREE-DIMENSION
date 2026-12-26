@@ -18,6 +18,7 @@ export const CUPS = {
   iced: { low: 0.03, top: 0.038, tall: 0.15, grip: 0.037, glass: true, drink: '#7b4a2a', milk: '#d9b48c', face: '#c49a6c', float: 'ice', hot: 0 },
   chocolate: { low: 0.036, top: 0.043, tall: 0.094, grip: 0.068, cup: '#d4583f', drink: '#5a2f1b', face: '#7a452a', float: 'sweets', hot: 1.1 },
 };
+const STRAW = [0.034, 0.205 - HOLD, -0.01]; // its tip, from the glass's middle
 const colourOf = (hex) => new THREE.Color(hex);
 
 /** All of a kit's shapes as one mesh; what else it makes for a whole place is not needed here. */
@@ -35,7 +36,7 @@ function createCup(key) {
   const steps = [0, 0.15, 0.4, 0.7, 1], outer = steps.map((h) => [radius(h) + wall, base * (h > 0) + h * d.tall]);
   if (d.glass) {
     kit.add(kit.turned([[0.001, 0], [d.low + wall, 0], [d.low + wall, base], [0.001, base]], WIDE), '#dfeae8', { at, floor: false }).add(kit.ring(d.top + wall / 2, 0.0016, WIDE), '#ffffff', { at: [x, y + base + d.tall, 0], turn: [Math.PI / 2, 0, 0], floor: false });
-    if (d.float === 'ice') kit.add(pipe([[x - 0.012, y + 0.02, 0.006], [x + 0.016, y + 0.13, -0.004], [x + 0.034, y + 0.205, -0.01]], 0.0034, 8, 6), '#e2574a', { floor: false });
+    if (d.float === 'ice') kit.add(pipe([[x - 0.012, y + 0.02, 0.006], [x + 0.016, y + 0.13, -0.004], [x + STRAW[0], STRAW[1], STRAW[2]]], 0.0034, 8, 6), '#e2574a', { floor: false });
   } else {
     kit.add(kit.turned([[0.001, 0], ...outer, ...steps.map((h) => [radius(h), base + h * d.tall]).reverse(), [0.001, base]], WIDE), d.cup, { at, floor: false });
     const h = d.tall, out = d.grip - d.top; kit.add(pipe([[x - radius(0.8), y + h * 0.86, 0], [x - d.top - out * 0.75, y + h * 0.88, 0], [0, y + h * 0.58, 0], [x - d.top - out * 0.5, y + h * 0.3, 0], [x - radius(0.25), y + h * 0.27, 0]], 0.0052, 8, 16), d.cup, { floor: false });
@@ -119,6 +120,7 @@ export function createDoingView({ scene, calm = () => false }) {
     if (now[i]?.group.name === (key ?? undefined)) return;
     now[i]?.dispose(); now[i] = null; drop(dishes[i]); dishes[i] = null; if (!key) return;
     now[i] = createCup(key); cups[i].add(now[i].group); const d = CUPS[key];
+    cups[i].userData.shape = { rim: { x: d.grip, z: 0, y: d.tall + 0.006 - HOLD, r: d.top + 0.0035 }, straw: d.float === 'ice' ? new THREE.Vector3(d.grip + STRAW[0], STRAW[1], STRAW[2]) : null }; // for the hand that holds it
     if (d.saucer) { const s = dishes[i] = saucer(d.saucer), a = SEATS[i].yaw; s.position.set(rest[i].x + d.grip * Math.cos(a), TOP, rest[i].z - d.grip * Math.sin(a)); s.visible = false; group.add(s); }
   }
   return {

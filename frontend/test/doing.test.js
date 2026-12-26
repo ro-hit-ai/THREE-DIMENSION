@@ -33,7 +33,8 @@ test('the panel has words for every moment, and both see the same question', asy
   const { talkOf, wordsOf } = await import('../src/world/doingWords.js'), { a, b } = two('cafe'), of = (x, n) => wordsOf(x.state, n, x.can), does = (x, n) => of(x, n).does.map((d) => d[0]).join();
   const press = (x, n, words) => { const d = of(x, n).does.find((y) => y[0] === words); assert.ok(d, words); x[d[1]](d[2]); };
   press(a, 'Ravi', 'Have a coffee'); assert.match(of(a, 'Ravi').says, /Waiting for Ravi/); assert.equal(of(b, 'Asha').says, 'Asha would like to have a coffee with you.'); press(b, 'Asha', 'Yes'); press(a, 'Ravi', 'Masala chai'); assert.match(of(a, 'Ravi').says, /Ravi is still choosing/); press(b, 'Asha', 'Espresso');
-  assert.equal(does(a, 'Ravi'), 'Take a sip,Cheers,Get up'); const seen = new Set();
+  assert.equal(does(a, 'Ravi'), 'Take a sip,Cheers,Get up');
+  a.cheers(); for (const [x, n] of [[a, 'Ravi'], [b, 'Asha']]) { const w = of(x, n); assert.ok(w.says && w.ask, 'always a line, so the panel keeps its height'); assert.equal(w.does.length, 3, 'and Get up stays where it is'); } assert.equal(of(a, 'Ravi').does[1][4], true); assert.equal(of(b, 'Asha').does[1][3], true); a.tick(7); b.tick(7); const seen = new Set();
   for (let i = 0; i < 6; i++) { press(a, 'Ravi', 'Take a sip'); assert.equal(talkOf(a.state), talkOf(b.state)); press(b, 'Asha', 'Take a sip'); seen.add(talkOf(a.state)); } assert.ok(seen.size >= 4); assert.match(of(a, 'Ravi').says, /empty/); press(a, 'Ravi', 'Get up'); assert.equal(does(b, 'Asha'), 'Have a coffee');
   const none = createDoing({ send() {} }); assert.equal(wordsOf(none.state, 'x', none.can), null);
 });

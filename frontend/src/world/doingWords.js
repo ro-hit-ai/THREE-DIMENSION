@@ -9,7 +9,7 @@ export function talkOf({ thing, phase, full, k }) {
   const all = TALK[thing?.key]; if (!all || phase !== 'on') return '';
   const gone = thing.seconds ? k : (2 - full.me - full.them) / 2; return all[Math.min(all.length - 1, Math.floor(gone * all.length))];
 }
-/** @returns { says, ask, does: [[words, what to call on doing, its value, primary]] } or null when there is nothing to show */
+/** @returns { says, ask, does: [[words, what to call on doing, its value, primary, off]] } or null when there is nothing to show */
 export function wordsOf(state, them, can) {
   const { thing, phase, mine, full, up, k } = state; if (!thing) return null;
   if (phase === 'none') return can ? { says: '', ask: '', does: [[thing.name, 'ask', undefined, true]] } : null;
@@ -19,5 +19,7 @@ export function wordsOf(state, them, can) {
   const ask = talkOf(state);
   if (thing.seconds) return { says: k < 1 ? 'The sun is going down.' : 'The first stars are out. A good moment for a selfie.', ask, does: [['Get up', 'stop']] };
   if (!full.me && !full.them) return { says: 'Both cups are empty. That was nice.', ask, does: [['Get up', 'stop', undefined, true]] };
-  return { says: up.them ? `${them} raises a cup to you.` : up.me ? `You raise your cup to ${them}.` : '', ask, does: [...(full.me ? [['Take a sip', 'sip']] : []), ...(up.me ? [] : [['Cheers', 'cheers', undefined, up.them]]), ['Get up', 'stop']] };
+  // always one line and always the same three buttons: the panel keeps its height, so the picture stands still, and Get up never comes under a finger that pressed something else
+  const cup = thing.choices[mine].toLowerCase(), says = up.them ? `${them} raises a cup to you.` : up.me ? `You raise your cup to ${them}.` : full.me > 0.6 ? `Your ${cup} is here.` : full.me > 0.2 ? `Your ${cup} is half empty.` : full.me ? 'One last sip is left.' : `Your cup is empty, ${them} still has some.`;
+  return { says, ask, does: [['Take a sip', 'sip', undefined, false, !full.me], ['Cheers', 'cheers', undefined, up.them, up.me], ['Get up', 'stop']] };
 }

@@ -2,6 +2,8 @@
 // wrapped, not changed: every call still goes to the avatar as before, and is also reported. Moods (setMood) and mirror mode (setMirror) are
 // followed when the avatar has them; on a page without them nothing is wrapped for them.
 
+/** Told in their own way, so not again as a movement: stroking a pet with the pet (meet.js pet()), a move with the game (games/), a cup with the coffee (world/doing.js; twice would spoil the cheers). */
+const TOLD = ['stroke', 'reach', 'sketch', 'ballhold', 'ballthrow', 'ballreach', 'sip', 'raise', 'toast', 'lower'];
 const WRAPPED = ['play', 'setMouth', 'setSpeaking', 'setMood', 'setMirror', 'feel'];
 
 /**
@@ -16,7 +18,7 @@ export function tapAvatar(avatar, report) {
 
   if (own.play) avatar.play = (name, opts = {}) => {
     const p = own.play(name, opts);
-    if (!['stroke', 'reach', 'sketch', 'ballhold', 'ballthrow', 'ballreach'].includes(name)) report('gesture', { name, strength: opts.strength ?? 1, quiet: !!opts.quiet }); // stroking a pet is told with the pet (meet.js pet()), a move with the game (games/)
+    if (!TOLD.includes(name)) report('gesture', { name, strength: opts.strength ?? 1, quiet: !!opts.quiet });
     return p;
   };
   if (own.setMouth) avatar.setMouth = (m) => { state.mouth = { open: m?.open ?? 0, widthFactor: m?.widthFactor ?? 1, shape: m?.shape ?? 0, exact: !!m?.exact }; return own.setMouth(m); };
