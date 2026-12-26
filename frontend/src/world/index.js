@@ -51,7 +51,7 @@ const button = (text, act, className = '') => { const b = iconWords(el('button',
  * @param abia () -> the engine that learns what this person likes (abia/), or null: then nothing is noted or suggested
  * @param allowed () -> why one cannot go now, or null; say (words) -> our avatar says them; onEnter () puts everything else away
  */
-export function initWorld({ stage, opener, getAvatar, describe, rooms, place, prepare = () => {}, ahead = null, ground, say, pets = null, dating = null, abia = () => null, allowed = () => null, onEnter = () => {}, reducedMotion = () => false, storage = window.localStorage }) {
+export function initWorld({ stage, opener, getAvatar, describe, rooms, place, prepare = () => {}, ahead = null, ground, sunset = () => {}, say, pets = null, dating = null, abia = () => null, allowed = () => null, onEnter = () => {}, reducedMotion = () => false, storage = window.localStorage }) {
   const bodies = new Map(), held = new Set(), canvas = stage.renderer.domElement;
   const noted = createNoted(abia), hidden = new Set(); // hidden: suggestions put away in this visit
   let away = null, down = null, floats = [], allow = null;
@@ -476,7 +476,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
     doingBtns.classList.toggle('many', w.does.length > 3); doingBtns.replaceChildren(...w.does.map(([words, what, value, primary, off]) => { const b = button(words, () => doing[what](value), primary ? 'primary' : ''); b.disabled = !!off; return b; }));
   }
   const doingStage = createDoingStage({
-    doing, ground, calm: reducedMotion, first: () => String(rooms.view?.me) < String(rooms.view?.peer), avatars: () => ({ me: getAvatar(), them: rooms.debug.remote.avatarOf(rooms.view?.peer) }),
+    doing, ground, sunset, calm: reducedMotion, first: () => String(rooms.view?.me) < String(rooms.view?.peer), avatars: () => ({ me: getAvatar(), them: rooms.debug.remote.avatarOf(rooms.view?.peer) }),
     sit(plan, n) { if (plan === null) sitting.begin(away && !away.date && !away.group ? SITS[spot()] : null); else { if (plan) sitting.begin(plan); sitting.sit(n); if (!sitting.seated) sitting.toggle(); if (plan) sitting.take(rooms.view.peer, { sit: 1 - n }); } }, // the table is set for two: both sit down at once. At the beach on the loungers that are there
   });
   function onDoing(what, who) { if (what === 'lower') doingStage.lower(who); else doingStage.step(what, who); }
@@ -487,7 +487,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
   const over = (panel) => taken(panel.getBoundingClientRect(), root.getBoundingClientRect());
   /** The two stand beside a panel at the side; with pets one sees the ground, so they stand above a panel below. */
   function lift(dt) {
-    const on = away && !away.group && !away.date && !duo.on, right = on ? over(trip).right : 0, b = on && !right && (rooms.debug.remote.withPets || doingStage.table) ? Math.round((trip.offsetHeight + 24) / 10) * 10 : 0;
+    const on = away && !away.group && !away.date && !duo.on, right = on ? over(trip).right : 0, b = on && !right && (rooms.debug.remote.withPets || doingStage.on) ? Math.round((trip.offsetHeight + 24) / 10) * 10 : 0;
     rise = b && rise && doingStage.table && !reducedMotion() && Math.abs(b - rise) > 1 ? rise + (b - rise) * (1 - Math.exp(-dt / 0.14)) : b; const up = Math.round(rise), key = `${right} ${up}`; // at the table the panel often gets another line: the picture glides there
     if (key !== lifted) { lifted = key; rooms.debug.remote.cover(right, up); }
   }

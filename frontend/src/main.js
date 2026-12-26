@@ -576,7 +576,7 @@ const mayWalk = () => (isRecording() || recording.drives ? 'Finish the video fir
 function clearStage() { dropStill(); document.getElementById('drawer-close')?.click(); presenter?.leave(); // its slides go now, not after the camera was set
     living?.reveal.end(); speech.stop(); setAutoRotate(false); setFaceView(false); mirror.stop?.(); }
 world = initWorld({
-  stage, pets, opener: document.getElementById('nav-world'), getAvatar: () => avatar, rooms, reducedMotion: () => mq.matches, say: (words) => speech.speakText(words), ground: () => party.place, prepare: party.prepare, ahead: party.ahead,
+  stage, pets, opener: document.getElementById('nav-world'), getAvatar: () => avatar, rooms, reducedMotion: () => mq.matches, say: (words) => speech.speakText(words), ground: () => party.place, sunset: party.sunset, prepare: party.prepare, ahead: party.ahead,
   describe: () => ({ kind: avatar.kind, spec: shown(editor.getSpec()), look: dressing.getLook() }), dating,
   place(name) { datePlace = name; showPlace(); },
   allowed: () => mayWalk(), onEnter: clearStage,

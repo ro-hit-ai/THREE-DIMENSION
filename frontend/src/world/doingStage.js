@@ -1,13 +1,13 @@
 // Puts what two do together (doing.js) on the stage: the table and the cups (places/doingView.js), both on their seats (sitting.js), and their hands (avatar/hold.js).
-import * as THREE from 'three';
 import { createDoingView } from '../places/doingView.js';
 
-/** @param ground () -> the group of the place; avatars () -> { me, them }; first () -> whether we have the first seat; sit (plan, n): both sit down, plan null: as usual again */
-export function createDoingStage({ doing, ground, avatars, first, sit, calm = () => false }) {
-  let view = null, scene = null, held = new Map(), leaning = false;
+/** @param ground () -> the group of the place; avatars () -> { me, them }; first () -> whether we have the first seat; sunset (k): how far the sun is down, 0 to 1; sit (plan, n): both sit down, plan null: as usual again */
+export function createDoingStage({ doing, ground, avatars, first, sit, sunset = () => {}, calm = () => false }) {
+  let view = null, scene = null, held = new Map(), sun = 0, at = null;
+  const shine = (k) => { if (k !== sun) { sun = k; sunset(k); } };
   const seat = (who) => ((who === 'me') === first() ? 0 : 1), act = (who, name, how) => { avatars()[who]?.play?.(name, how)?.catch?.(() => {}); };
   function off() {
-    for (const a of held.keys()) { a.setHold?.(null); a.setLean?.(false); } held.clear(); leaning = false;
+    for (const a of held.keys()) { a.setHold?.(null); a.setLean?.(false); } held.clear();
     if (view) { const own = view.cups.length; view.dispose(); view = null; if (own) sit(null); }
   }
   /** Whoever is on their seat gets their cup; an avatar that comes later or changes too. */
@@ -16,15 +16,15 @@ export function createDoingStage({ doing, ground, avatars, first, sit, calm = ()
     for (const [a] of held) if (a !== all.me && a !== all.them) { a.setHold?.(null); held.delete(a); }
     for (const who of ['me', 'them']) {
       const a = all[who]; if (!a || held.has(a)) continue; held.set(a, who);
-      if (view.cups.length) { const [p, q] = view.rest, g = view.group; g.updateWorldMatrix(true, false); const own = view.cups[seat(who)]; a.setHold?.(own, { ...own.userData.shape, meet: g.localToWorld(new THREE.Vector3((p.x + q.x) / 2, p.y + 0.29, (p.z + q.z) / 2)) }); } else a.setLean?.(true);
+      if (view.cups.length) { const g = view.group; g.updateWorldMatrix(true, false); const own = view.cups[seat(who)]; a.setHold?.(own, { ...own.userData.shape, meet: g.localToWorld(view.meet.clone()) }); } else a.setLean?.(true);
     }
   }
   return {
+    /** Both sit: the picture goes above the panel. */
     get on() { return !!view; },
-    /** There is a table to be seen between the two. */
-    get table() { return !!view?.cups.length; },
     /** After every change. */
     draw(where) {
+      if (where !== at) { at = where; sun = 0; } // another place, and its own sun
       const s = doing.state, wanted = s.phase === 'on' || (s.phase === 'choose' && where === 'cafe');
       if (!wanted || !ground()) { off(); return; }
       if (view && (scene !== where || !view.group.parent)) off();
@@ -38,7 +38,11 @@ export function createDoingStage({ doing, ground, avatars, first, sit, calm = ()
     },
     /** A cup that was raised and not answered goes down again. */
     lower(who) { if (avatars()[who]?.holding === 'up') act(who, 'lower'); },
-    tick(dt) { if (view) { view.tick(dt); hands(); } },
-    end: off,
+    tick(dt) {
+      if (view) { view.tick(dt); hands(); }
+      if (at !== 'beach') return;
+      const to = view ? doing.state.k : 0; if (to === 0) shine(Math.max(0, sun - dt / 2.5)); else if (to - sun > 0.0015 || to === 1) shine(to); // up again within a few seconds when they get up
+    },
+    end() { off(); if (sun) shine(0); at = null; },
   };
 }

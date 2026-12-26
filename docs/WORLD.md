@@ -44,6 +44,10 @@ the town without a goal. A passenger picks a place too; the driver is asked and 
 **Going in.** At the place both go in together while the car waits outside. There one can sit, play, take a selfie and talk as on a walk, with the same small panel on a phone. **Back to the car**, from either one, brings both
 back. Whoever leaves with **To the square** (under **More**) leaves the other one there, and somebody who hops in then comes to the same place. When one sits down, the picture on a phone moves so that both stay in it.
 
+**Something to do for two.** At the café there is **Have a coffee**: the other one says yes or not now, both choose a drink and sit down at a small table. **Take a sip** empties the cup, **Cheers** raises it, and when both do, the cups touch.
+At the beach there is **Watch the sunset**: both sit down and in a little over a minute the sun goes into the sea and the stars come out. Meanwhile both see the same light question, to have something to talk about. **Get up**, from either one, ends it.
+The rules are in `world/doing.js`, the words and questions in `doingWords.js`, table, cups and hands come together in `doingStage.js` (`places/doingView.js`, `places/dusk.js`, `avatar/hold.js`). Another thing to do starts with an entry in `THINGS`.
+
 **Group hangouts.** **Hang out** joins the open one with the most people, or opens one on the rooftop for six. For another place, a topic (an interest) or a size from 3 to 10, start one yourself under **Places**.
 Whoever joins leaves the square and stands with the others. As long as you are alone there you only see that others can join, and **Play a quiz while you wait**; with somebody there, the box to write to everyone,
 **Games**, **Talk** and **Stickers**, and under **More** the rest: **Say it aloud** (your avatar speaks), a
