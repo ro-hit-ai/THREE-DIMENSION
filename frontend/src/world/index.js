@@ -477,7 +477,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
   }
   const doingStage = createDoingStage({
     doing, ground, sunset, calm: reducedMotion, first: () => String(rooms.view?.me) < String(rooms.view?.peer), avatars: () => ({ me: getAvatar(), them: rooms.debug.remote.avatarOf(rooms.view?.peer) }),
-    sit(plan, n) { if (plan === null) sitting.begin(away && !away.date && !away.group ? SITS[spot()] : null); else { if (plan) sitting.begin(plan); sitting.sit(n); if (!sitting.seated) sitting.toggle(); if (plan) sitting.take(rooms.view.peer, { sit: 1 - n }); } }, // the table is set for two: both sit down at once. At the beach on the loungers that are there
+    sit(plan, n) { if (plan === false) { if (sitting.seated) sitting.toggle(); } else if (plan === null) sitting.begin(away && !away.date && !away.group ? SITS[spot()] : null); else { if (plan) sitting.begin(plan); sitting.sit(n); if (!sitting.seated) sitting.toggle(); if (plan) sitting.take(rooms.view.peer, { sit: 1 - n }); } }, // the table is set for two: both sit down at once. At the beach on the loungers that are there
   });
   function onDoing(what, who) { if (what === 'lower') doingStage.lower(who); else doingStage.step(what, who); }
   let gameSeen = false; // a game, or the question for one, has been brought into sight

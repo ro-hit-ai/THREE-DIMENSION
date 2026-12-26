@@ -22,3 +22,7 @@ test('what the hands do with a cup goes to the other page with the coffee only, 
   const a = { play: async () => {} }, told = []; tapAvatar(a, (kind, d) => told.push(d.name)); for (const n of [...HOLD_MOVES, 'wave']) a.play(n); assert.deepEqual(told, ['wave']);
 });
 test('the sunset: both sit back, the sun goes down, and it is day again after they get up', () => { const { all, doing, stage, suns } = set('beach'); doing.ask(); doing.take({ doing: { is: 'sunset', yes: true } }); assert.ok(all.me.lean && all.them.lean); const go = (n) => { for (let i = 0; i < n * 10; i++) { doing.tick(0.1); stage.tick(0.1); } }; go(80); assert.equal(suns.at(-1), 1); assert.ok(suns.every((k, i) => !i || k > suns[i - 1])); doing.stop(); assert.equal(all.me.lean, false); go(1); assert.ok(suns.at(-1) > 0 && suns.at(-1) < 1); go(3); assert.equal(suns.at(-1), 0); });
+test('get up from the sunset: both leave the loungers; and it is day again also for whoever is left alone', () => {
+  const { sits, doing, stage, suns } = set('beach'), go = (n) => { for (let i = 0; i < n * 10; i++) { doing.tick(0.1); stage.tick(0.1); } }; doing.ask(); doing.take({ doing: { is: 'sunset', yes: true } }); go(30); assert.ok(suns.at(-1) > 0.3);
+  doing.at(null); stage.draw(null); assert.equal(sits.at(-1)[0], false); go(3); assert.equal(suns.at(-1), 0);
+});
