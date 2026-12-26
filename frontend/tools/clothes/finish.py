@@ -108,7 +108,9 @@ def finish(B,c,name,hi,lo,out,px=2048):
         d=cent[i]-v; p=v+d*min(1,(.0015 if i in rl else 0)/max(np.linalg.norm(d),1e-9)); co,_,k,_=tree.find_nearest(tuple(p)); a,b,e=HV[HT[k]]; q=np.linalg.lstsq(np.stack([b-a,e-a],1),(v if abs(v[0])<1e-4 else np.array(co))-a,rcond=None)[0]; q=np.clip(q,-.2,1.2); LX[i]=X[HT[k]].T@np.array([1-q.sum(),*q])
     LE=edges(LQ); w=smoothW(B.weights(LV),LE,5); body=sewn(LV)<=0; legs=[i for i,n in enumerate(B.names) if any(q in n for q in('Thigh','Calf','Foot','Toe'))]; w[:,B.ix('Pelvis')]+=w[:,legs].sum(1); w[:,legs]=0
     if c['hem']<.75:
-        k=.55*ss(.1,1,np.clip((1.02-LV[:,1])/(1.02-max(.4,c['hem'])),0,1)); side=ss(-.06,.06,LV[:,0]); sk=np.zeros_like(w); sk[:,B.ix('Pelvis')]=1-k; sk[:,B.ix('L_Thigh')]=k*side; sk[:,B.ix('R_Thigh')]=k*(1-side); m=1-ss(1.0,1.12,LV[:,1])[:,None]; m[~body]=0; w=w*(1-m)+sk*m
+        y=LV[:,1]; k=.88*ss(-1.0,-.74,-y); below=.8*ss(-.58,-.40,-y); m=1-ss(1.0,1.12,y)[:,None]; m[~body]=0; wide=.06+.05*ss(-.9,-.3,-y); side=ss(-1,1,LV[:,0]/wide); sk=np.zeros_like(w); sk[:,B.ix('Pelvis')]=1-k # over the legs the skirt goes with them, below the knee with the shin
+        for q,on in(('L',side),('R',1-side)): sk[:,B.ix(q+'_Thigh')]=k*on*(1-below); sk[:,B.ix(q+'_Calf')]=k*on*below
+        w=w*(1-m)+sk*m
     # sewn on
     r=rims(LQ); r=r[build.neckline(B,c,LV[r])>-.012]; sew=Sewing(B,c,LX,LT,w,LX[r]); sew.sheet=sheet
     if c['front']!='closed':
