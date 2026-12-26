@@ -46,6 +46,7 @@ back. Whoever leaves with **To the square** (under **More**) leaves the other on
 
 **Something to do for two.** At the café there is **Have a coffee**: the other one says yes or not now, both choose a drink and sit down at a small table. **Take a sip** empties the cup, **Cheers** raises it, and when both do, the cups touch.
 On the hotel's rooftop there is **Have dinner**: five dishes at a table with a candle, **Take a bite** (with a fork, chopsticks or the fingers, whatever goes with the dish) and **Cheers** with the glass.
+At the club there is **Dance together**: a lively dance side by side; **Slow dance**, hand in hand, comes only when the other one says yes to it as well, with **Turn** and, for either one at once, **Apart**. Light and music go along (`world/danceMusic.js` makes the music from plain tones); **Music off** is for oneself only.
 At the beach there is **Watch the sunset**: both sit down and in a little over a minute the sun goes into the sea and the stars come out. Meanwhile both see the same light question, to have something to talk about. **Get up**, from either one, ends it.
 The rules are in `world/doing.js`, the words and questions in `doingWords.js`, table, cups and hands come together in `doingStage.js` (`places/doingView.js`, `places/dusk.js`, `avatar/hold.js`). Another thing to do starts with an entry in `THINGS`.
 

@@ -1,12 +1,26 @@
 // Puts what two do together (doing.js) on the stage: the table and the cups (places/doingView.js), both on their seats (sitting.js), and their hands (avatar/hold.js).
+import { danceSpots } from '../avatar/dance.js';
 import { createDoingView } from '../places/doingView.js';
+import { turnTo } from './lobby.js';
 
-/** @param ground () -> the group of the place; avatars () -> { me, them }; first () -> whether we have the first seat; sunset (k): how far the sun is down, 0 to 1; sit (plan, n): both sit down, plan false: both get up and walk back; plan null: as usual again */
-export function createDoingStage({ doing, ground, avatars, first, sit, sunset = () => {}, calm = () => false }) {
-  let view = null, scene = null, held = new Map(), sun = 0, at = null;
+const COMES = 0.9; // seconds to one's spot on the dance floor, and back
+
+/** @param ground () -> the group of the place; avatars () -> { me, them }; first () -> whether we have the first seat; sunset (k): how far the sun is down, 0 to 1; mood (name): how the club is lit; music: danceMusic.js; sit (plan, n): both sit down, plan false: both get up and walk back; plan null: as usual again */
+export function createDoingStage({ doing, ground, avatars, first, sit, sunset = () => {}, mood = () => {}, music = null, calm = () => false }) {
+  let view = null, scene = null, held = new Map(), sun = 0, at = null, dance = null, dancing = new Map(), were = new Map(), from = null, near = 1, loud = true;
   const shine = (k) => { if (k !== sun) { sun = k; sunset(k); } };
   const seat = (who) => ((who === 'me') === first() ? 0 : 1), act = (who, name, how) => { avatars()[who]?.play?.(name, how)?.catch?.(() => {}); };
+  const scales = () => { const all = avatars(), of = [all.me, all.them].map((a) => a?.viewScale ?? 1); return first() ? of : of.reverse(); };
+  /** The dance goes on, changes or ends: the light, and both on their feet. Where they stand says `lay`. */
+  function floor(name) {
+    if (name !== dance) { dance = name; mood(name); from = new Map(were); near = 0; for (const a of dancing.keys()) a.setDance?.(null); dancing.clear(); }
+    if (!dance) return; const all = avatars();
+    for (const [a] of dancing) if (a !== all.me && a !== all.them) { a.setDance?.(null); dancing.delete(a); }
+    const tall = scales(), key = tall.join();
+    for (const who of ['me', 'them']) { const a = all[who]; if (!a || dancing.get(a) === key) continue; dancing.set(a, key); a.setDance?.({ name: dance, role: seat(who), clock: () => doing.state.clock, turn: () => doing.state.turn, scales: tall }); }
+  }
   function off() {
+    floor(null); music?.tick(null);
     for (const a of held.keys()) { a.setHold?.(null); a.setLean?.(false); } held.clear();
     if (view) { const own = view.cups.length; view.dispose(); view = null; sit(own ? null : false); }
   }
@@ -21,12 +35,24 @@ export function createDoingStage({ doing, ground, avatars, first, sit, sunset = 
   }
   return {
     /** Both sit: the picture goes above the panel. */
-    get on() { return !!view; },
+    get on() { return !!view || !!dance; },
+    get loud() { return loud; },
+    toggleMusic() { loud = !loud; },
+    /** Where the two are while they dance, and on the way there and back (rooms/remote.js `lay`); null: as usual. */
+    lay(dt, ids, places) {
+      if (!dance && near >= 1) { were.clear(); return null; }
+      const s = doing.state, spots = dance ? danceSpots(dance, s.clock, { turn: s.turn, scales: scales() }) : null; near = Math.min(1, near + dt / COMES); const k = near * near * (3 - 2 * near);
+      return ids.map((id, i) => {
+        const to = spots?.[seat(id === 'me' ? 'me' : 'them')] ?? places[i], old = from?.get(id) ?? places[i], was = were.get(id) ?? old, p = { x: old.x + (to.x - old.x) * k, z: old.z + (to.z - old.z) * k, yaw: old.yaw + turnTo(old.yaw, to.yaw) * k };
+        were.set(id, p); return { ...p, speed: near < 1 && dt > 0 ? Math.hypot(p.x - was.x, p.z - was.z) / dt : 0, sit: null };
+      });
+    },
     /** After every change. */
     draw(where) {
-      if (where && where !== at) { at = where; sun = 0; } // another place, and its own sun; without a place one is alone there now, and the sun still comes up again
+      if (where && where !== at) { at = where; sun = 0; if (dance) off(); near = 1; } // another place, and its own sun; without a place one is alone there now, and the sun still comes up again
       const s = doing.state, wanted = s.phase === 'on' || (s.phase === 'choose' && !!s.thing.choices);
       if (!wanted || !ground()) { off(); return; }
+      if (s.dance) { floor(s.dance); return; }
       if (view && (scene !== where || !view.group.parent)) off();
       if (!view) { scene = where; view = createDoingView({ scene, calm }); ground().add(view.group); sit(view.cups.length ? { middle: view.middle, seats: view.seats, stand: view.seats } : undefined, first() ? 0 : 1); }
       view.set(s, first()); hands();
@@ -40,10 +66,11 @@ export function createDoingStage({ doing, ground, avatars, first, sit, sunset = 
     /** A cup that was raised and not answered goes down again. */
     lower(who) { if (avatars()[who]?.holding === 'up') act(who, 'lower'); },
     tick(dt) {
+      if (dance) { floor(dance); music?.tick(loud ? dance : null, doing.state.clock); }
       if (view) { view.tick(dt); hands(); }
       if (at !== 'beach') return;
       const to = view ? doing.state.k : 0; if (to === 0) shine(Math.max(0, sun - dt / 2.5)); else if (to - sun > 0.0015 || to === 1) shine(to); // up again within a few seconds when they get up
     },
-    end() { off(); if (sun) shine(0); at = null; },
+    end() { off(); near = 1; if (sun) shine(0); at = null; },
   };
 }

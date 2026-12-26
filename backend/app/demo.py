@@ -436,7 +436,7 @@ class Beside:
     def together(self, d: dict) -> None:
         """Something to do for two (frontend/src/world/doing.js): says yes, picks a drink, sips, raises the cup too."""
         what, pick, say = d.get("is"), self.w.pick, lambda **x: self.tell(type="date", data={"doing": {"is": d["is"], **x}})
-        if what not in ("coffee", "dinner", "sunset"):
+        if what not in ("coffee", "dinner", "sunset", "dance"):
             return
         if d.get("ask") is True:
             self.drinks += 1
@@ -459,6 +459,15 @@ class Beside:
                         self.later(pick.uniform(14, 20), sip, 8 if what == "dinner" else 6)
 
             self.later(pick.uniform(1.5, 3), yes)
+        elif d.get("slow") == "ask":
+            n = self.drinks
+
+            def turn() -> None:
+                if n == self.drinks:
+                    say(turn=True)
+
+            self.later(pick.uniform(1.5, 3), lambda: n == self.drinks and say(slow="yes"))
+            self.later(pick.uniform(14, 20), turn)
         elif d.get("cheers") is True:
             self.later(pick.uniform(0.8, 1.6), lambda: say(cheers=True))
         elif d.get("stop") is True:

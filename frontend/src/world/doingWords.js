@@ -1,5 +1,7 @@
 // What the panel says and offers while two do something together (doing.js). No DOM, so the tests can read it. The questions are light ones, to have something to
 // talk about; both see the same one, for it goes by what both know: how much was drunk, how far the sun is down.
+import { TURN } from './doing.js';
+
 const TALK = {
   coffee: ['What did you want to be when you were small?', 'Which café do you miss, and why?', 'Tea or coffee for the rest of your life?', 'What made you laugh this week?', 'What would you do with a free day tomorrow?'],
   dinner: ['Which dish takes you straight home?', 'Who cooks best in your family?', 'What would you cook for a guest?', 'Which city would you like to eat your way through?', 'What are you looking forward to?'],
@@ -16,12 +18,18 @@ export function talkOf({ thing, phase, full, k }) {
   const gone = thing.seconds ? k : (2 - full.me - full.them) / 2; return all[Math.min(all.length - 1, Math.floor(gone * all.length))];
 }
 /** @returns { says, ask, does: [[words, what to call on doing, its value, primary, off]] } or null when there is nothing to show */
-export function wordsOf(state, them, can) {
+export function wordsOf(state, them, can, music = true) {
   const { thing, phase, mine, full, up, k } = state; if (!thing) return null;
   if (phase === 'none') return can ? { says: '', ask: '', does: [[thing.name, 'ask', undefined, true]] } : null;
   if (phase === 'asked') return { says: `Waiting for ${them}’s yes…`, ask: '', does: [['Never mind', 'stop']] };
   if (phase === 'asks') return { says: `${them} ${thing.asks}`, ask: '', does: [['Not now', 'answer', false], ['Yes', 'answer', true, true]] };
   if (phase === 'choose') return mine ? { says: `${thing.choices[mine]}, coming. ${them} is still choosing…`, ask: '', does: [['Never mind', 'stop']] } : { says: 'What would you like?', ask: '', does: Object.entries(thing.choices).map(([c, words]) => [words, 'choose', c]) };
+  if (thing.dances) {
+    const sound = [music ? 'Music off' : 'Music on', 'music'], { dance, slow, shy, turn, clock } = state;
+    if (slow === 'them') return { says: `${them} would like a slow dance, hand in hand.`, ask: '', does: [['Not now', 'answerSlow', false], ['Yes', 'answerSlow', true, true], ['Stop', 'stop']] };
+    if (dance === 'slow') return { says: `A slow dance with ${them}.`, ask: '', does: [['Turn', 'spin', undefined, false, turn !== null && clock - turn < TURN], ['Apart', 'lively'], sound, ['Stop', 'stop']] };
+    return { says: slow ? `Waiting for ${them}’s yes to a slow dance…` : shy ? `${them} would rather go on like this.` : `Dancing with ${them}.`, ask: '', does: [['Slow dance', 'askSlow', undefined, false, !!slow || shy], sound, ['Stop', 'stop']] };
+  }
   const ask = talkOf(state);
   if (thing.seconds) return { says: k < 1 ? 'The sun is going down.' : 'The first stars are out. A good moment for a selfie.', ask, does: [['Get up', 'stop']] };
   const w = SAYS[thing.key];
