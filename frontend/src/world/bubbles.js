@@ -14,8 +14,8 @@ export function cloudSpots(heads, w, h, gap = 26) {
   return out;
 }
 
-/** On the square there are more than two: each cloud stands over its head. */
-export const overHeads = (heads, w) => Object.fromEntries(Object.entries(heads).map(([id, [x, y]]) => [id, { side: 'over', x: Math.max(80, Math.min(w - 80, x)), y: Math.max(90, y) }]));
+/** On the square there are more than two: each cloud stands over its head, and never under the panel, which ends at top. */
+export const overHeads = (heads, w, top = 42) => Object.fromEntries(Object.entries(heads).map(([id, [x, y]]) => [id, { side: 'over', x: Math.max(80, Math.min(w - 80, x)), y: Math.max(top + 48, y) }]));
 
 /** spots: cloudSpots or overHeads; heads () -> { id: [x, y] } in pixels of root, for 'me' and the other one. */
 export function createBubbles({ root, heads, spots: place = cloudSpots, doc = document }) {
@@ -34,7 +34,7 @@ export function createBubbles({ root, heads, spots: place = cloudSpots, doc = do
     },
     tick(dt) {
       if (!stacks.size) return;
-      for (const [id, s] of stacks) { for (const c of s.clouds) { c.left -= dt; if (c.left < 0.4) c.e.classList.add('going'); } s.clouds = s.clouds.filter((c) => c.left > 0 || c.e.remove()); if (!s.clouds.length) { s.box.remove(); stacks.delete(id); } }
+      for (const [id, s] of stacks) { for (const c of s.clouds) { c.left -= Math.min(dt, 0.25); if (c.left < 0.4) c.e.classList.add('going'); } s.clouds = s.clouds.filter((c) => c.left > 0 || c.e.remove()); if (!s.clouds.length) { s.box.remove(); stacks.delete(id); } }
       if (!stacks.size) return;
       const at = heads(), spots = place(at, root.clientWidth, root.clientHeight);
       for (const [id, s] of stacks) { const p = spots[id]; s.box.hidden = !p; if (!p) continue; s.box.dataset.side = p.side; s.box.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(${p.side === 'left' ? '-100%' : p.side === 'over' ? '-50%' : '0'}, -100%)`; s.box.style.setProperty('--room', `${Math.round(p.side === 'left' ? p.x - 8 : root.clientWidth - p.x - 8)}px`); }

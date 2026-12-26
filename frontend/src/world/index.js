@@ -69,7 +69,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
   let away = null, down = null, floats = [], allow = null;
   const ownServer = () => !storage.getItem('roomServer'); // the key of our profile goes to our own backend only
   const lobby = createLobby({
-    storage, onChange: draw, onGo: goTogether, onGroup: goToGroup, onSign: showSign, onPet: showPet,
+    storage, onChange: draw, onGo: goTogether, onGroup: goToGroup, onSaid: (id, text) => clouds.say(id, text), onSign: showSign, onPet: showPet,
     connect: (on) => createSignal(roomServerUrl(storage.getItem('roomServer') ?? '') ?? roomServerUrl(''), on),
     describe: () => { const d = describe(); return { name: storage.getItem('roomName') ?? '', avatar: { kind: d.kind, spec: d.spec, look: d.look, ...(pets?.pet && { pet: pets.pet }) }, profile: ownServer() ? dating?.me ?? null : null }; },
   });
@@ -517,10 +517,10 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
   } });
   /** How high the eyes are of somebody who stands, or sits on a seat of the square; over: metres above them. */
   const headOf = (a, over = 0, sits = false) => EYES * a.viewScale + (sits ? sitPose(SEAT, a.viewScale).rootY : 0) + over;
-  const clouds = createBubbles({ root, spots: overHeads, heads() {
+  const clouds = createBubbles({ root, spots(at, w) { const wide = side.offsetWidth > w * 0.6; return overHeads(at, w, wide ? side.offsetTop + side.offsetHeight : undefined); }, heads() {
     const c = canvas.getBoundingClientRect(), r = root.getBoundingClientRect(), out = {};
     for (const [id, a] of [['me', getAvatar()], ...[...bodies].map(([id, b]) => [id, b.avatar])]) {
-      if (!a?.object3d) continue; const v = new THREE.Vector3(a.object3d.position.x, headOf(a, 0.42, (id === 'me' ? lobby.state.me?.seat : lobby.people.find((p) => p.id === id)?.seat ?? null) != null), a.object3d.position.z).project(stage.camera);
+      if (!a?.object3d) continue; const v = new THREE.Vector3(a.object3d.position.x, headOf(a, 0.3, (id === 'me' ? lobby.state.me?.seat : lobby.people.find((p) => p.id === id)?.seat ?? null) != null), a.object3d.position.z).project(stage.camera);
       if (v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.3) out[id] = [c.left - r.left + ((v.x + 1) / 2) * c.width, c.top - r.top + ((1 - v.y) / 2) * c.height];
     }
     return out;
