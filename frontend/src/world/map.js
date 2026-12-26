@@ -24,8 +24,8 @@ function town(size) {
   } };
 }
 
-/** @param ride () -> the ride (ride.js) or null; them () -> the other one's name, or '' when one is alone */
-export function createMap({ ride, them = () => '' }) {
+/** @param instead () -> true when the small map does something else than open the big one (a date: evening.js); ride () -> the ride (ride.js) or null; them () -> the other one's name, or '' when one is alone */
+export function createMap({ ride, them = () => '', instead = () => false }) {
   const small = town(54), big = town(62), corner = el('button', { type: 'button', className: 'world-minimap', hidden: true }, small.s, el('span', { textContent: 'Map' }), icon('map')); corner.setAttribute('aria-label', 'Map: choose where to go');
   const says = el('p', { className: 'map-says' }), acts = el('div', { className: 'world-row' }), close = el('button', { type: 'button', textContent: 'Close' });
   const pins = Object.entries(GOALS).map(([k, g]) => { const b = el('button', { type: 'button', className: 'map-pin' }, icon(g.sign), el('span', { textContent: upper(g.name.replace(/^the /, '')) })); b.style.left = `${50 - (g.at[0] * 0.82 * 50) / 62}%`; b.style.top = `${50 - (g.at[1] * 0.82 * 50) / 62}%`; b.addEventListener('click', () => { picked = k; draw(); }); return [k, b]; });
@@ -41,7 +41,7 @@ export function createMap({ ride, them = () => '' }) {
     const g = GOALS[picked]; says.textContent = g ? `${upper(g.name)}, ${metres(lengthOf(routeTo(r.car, [g.x, g.z])))} from here.` : r.driving ? 'Touch a place, or let the car show you the town.' : `Touch a place. ${them()} is driving and is asked.`;
     acts.replaceChildren(...(!r.driving ? (g ? [act(`Ask ${them()}`, () => r.head(picked), true)] : []) : g ? [act('I’ll drive', () => r.head(picked)), act('Take us there', () => r.head(picked, true), true)] : [act('Show me round', () => r.head(null, true), true)]));
   }
-  corner.addEventListener('click', () => show(box.hidden)); close.addEventListener('click', () => show(false));
+  corner.addEventListener('click', () => { if (!instead()) show(box.hidden); }); close.addEventListener('click', () => show(false));
   box.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); show(false); corner.focus(); } });
   return {
     corner, box, open: () => show(true), close: () => { if (!box.hidden) show(false); },

@@ -427,9 +427,10 @@ class Guest(Walker):
 class Beside:
     """One of them in a hangout or a car: seen there, answers what is written, and leaves after a while or when nobody else is left."""
 
+    date = False  # on a date (frontend/src/world/evening.js): they stay until the goodbye
+
     def __init__(self, w: Walker):
         self.w, self.others, self.met = w, set(), False
-        self.date = False  # on a date (frontend/src/world/evening.js): they stay until the goodbye
         self.busy = False  # in the middle of something for two: nobody leaves then
         self.drinks = 0  # which coffee it is: one that is over is drunk no further
         self.visit = 0  # which visit it is
