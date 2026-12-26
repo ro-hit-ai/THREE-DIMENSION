@@ -341,3 +341,21 @@ def test_asked_out_they_come_to_the_car_and_stay_until_the_goodbye(monkeypatch):
         for j in jobs:
             j.cancel()
     asyncio.run(go())
+
+
+def test_on_the_square_the_nearest_of_them_answers_what_somebody_real_wrote(monkeypatch):
+    sent = []
+
+    async def go():
+        monkeypatch.setattr(demo.Walker, "send", lambda self, **m: sent.append((self.p["slot"], m)))
+        monkeypatch.setattr(asyncio.get_running_loop(), "call_later", lambda s, what, *a: what(*a))
+        at = {"a": 1.0, "b": 4.0}
+        people = {i: {"id": i, "name": demo.PEOPLE[n]["slot"] + demo.MARK, "x": x, "z": 0.0} for n, (i, x) in enumerate(at.items())} | {"me": {"id": "me", "name": "Asha", "x": 0.0, "z": 0.0}}
+        for n, i in enumerate(at):
+            g = demo.Walker(demo.PEOPLE[n], ("a" * 32, "k"), 1)
+            g.writer = type("W", (), {"is_closing": lambda self: False})()
+            g.hear({"type": "lobby", "you": dict(people[i]), "people": [dict(p) for k, p in people.items() if k != i]})
+            g.hear({"type": "lobby-said", "id": "me", "text": "Hi, where are you from?"})
+            g.hear({"type": "lobby-said", "id": "b" if i == "a" else "a", "text": "Hi"})  # they do not talk to each other without end
+    asyncio.run(go())
+    assert [(who, m["type"]) for who, m in sent] == [(demo.PEOPLE[0]["slot"], "lobby-say")] and sent[0][1]["text"]

@@ -96,7 +96,7 @@ export function createGroupRoom({ tell = () => {}, rooms, say, getAvatar, float,
   const games = [draws, quiz, truth, ball], playing_ = () => games.find((g) => g.on) ?? null;
   const host = createHostView({ rooms, panel: () => box, games, name: (id) => name(id), line: (text) => add({ who: 'them', id: 'host', name: 'Host', text }), onChange: () => draw(), about: () => ({ about: on.label.toLowerCase(), place: GROUP_PLACES[on.place][1] }) });
   const menu = el('div', { className: 'game-menu', hidden: true }, ...games.map((g) => button(g.label, () => { menu.hidden = true; g.start(); draw(); })), ...host.buttons), playBtn = button('[games] Games', () => { menu.hidden = !menu.hidden; playBtn.setAttribute('aria-expanded', String(!menu.hidden)); }, 'game-start'); playBtn.setAttribute('aria-expanded', 'false');
-  const play = createPetPlay(() => pets), extra = el('div', { className: 'world-row world-tools', hidden: true }, aloud, voiceBtn, sit, play.button, ...(face ? [face.button()] : [])), tools = el('div', { className: 'world-row world-tools' }, playBtn, mic, stickerBtn, moreBtn);
+  const play = createPetPlay(() => pets), extra = el('div', { className: 'world-row world-tools', hidden: true }, mic, voiceBtn, aloud, sit, play.button, ...(face ? [face.button()] : [])), tools = el('div', { className: 'world-row world-tools' }, playBtn, stickerBtn, moreBtn);
   const box = el('aside', { className: 'world-group world-rig', hidden: true }, el('div', { className: 'world-head' }, title, button('Leave', () => { for (const g of games) g.left(); leave(); })), many, ...games.map((g) => g.box), wait, menu, who, log, muted, trouble, stickers, play.row, tools, extra, form);
   box.setAttribute('aria-label', 'Group hangout');
 

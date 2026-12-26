@@ -6,14 +6,14 @@ Nothing is stored here. Where people stand and what they suggest is forgotten wh
 
 More than two can meet in a group hangout about an interest: groups.py. Two with a Dating profile go on a date: when they go, they become a match (lobby_dating.py). If one has none it is only a walk, and neither is told why.
 
-  browser -> server  lobby-enter {key, name, avatar, open, blocked: [tag], met: [tag], profile: {id, key} | null} | lobby-leave | lobby-move {x, z, yaw} | lobby-sign {sign}
+  browser -> server  lobby-enter {key, name, avatar, open, blocked: [tag], met: [tag], profile: {id, key} | null} | lobby-leave | lobby-move {x, z, yaw} | lobby-sign {sign} | lobby-say {text}: to everyone on the square
                      lobby-sit {seat: its number | null: stands up}
                      lobby-pet {act, id: whose pet, when it is stroked}
                      lobby-open {open} | lobby-mute {id, on} | lobby-block {id} | lobby-unblock {tag, id}
                      lobby-answer {yes}
                      lobby-invite {id, place}: asks someone, from afar or when they met; they answer with lobby-answer, or suggest another place with a lobby-invite of their own | lobby-rejoin {room}: back into the car one got out of
                      lobby-report {key, id | room | room and who, reason, note, lines}: someone on the square, whom one went for a walk with, or someone of a group
-  server -> browser  lobby {you, people, dating, signs} | lobby-in {person} | lobby-out {id} | lobby-at {id, x, z, yaw} | lobby-sign {id, sign} | lobby-pet {id, of, act}
+  server -> browser  lobby {you, people, dating, signs} | lobby-in {person} | lobby-out {id} | lobby-at {id, x, z, yaw} | lobby-sign {id, sign} | lobby-said {id, text} | lobby-pet {id, of, act}
                      lobby-sit {id, seat | null, taken}
                      lobby-near {id, date} | lobby-go {room, place, with, tag, date: their profile id | null, and for a drive: driver, profile}
                      lobby-invited {id, place, date, mine} | lobby-no {} (cannot be asked now) | lobby-ride {room | null, with}: the car one got out of is still on the road
@@ -46,6 +46,7 @@ SIGNS = ("wave", "smile", "heart", "laugh", "dance")
 SIT = 1.6  # metres one can be from a seat to sit down on it
 TRICKS = ("sit", "paw", "spin", "jump", "beg", "roll", "speak", "sleep")  # what one tells one's own pet; "love" is stroking it, and that others may do as well
 REACH, PET_EVERY = 3.5, 0.4  # metres one can be from someone whose pet one strokes; seconds between two such messages
+SAY_MOST, SAY_EVERY, SAY_BURST = 200, 1.0, 5  # characters of a line on the square; seconds between two lines, over a few at once
 KEY = re.compile(r"^[\w-]{16,64}$")
 TAG = re.compile(r"^[0-9a-f]{32}$")
 UNSEEN = re.compile(r"[\x00-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2066-\u2069]")
@@ -88,6 +89,7 @@ class Person:
     friends: set[str] = field(default_factory=set)  # profiles they are connected with in Friends: only between these two a profile's id is told
     met: set[str] = field(default_factory=set)  # tags of people they were away with before; only they are told
     petted: float = -math.inf  # when they last did something with a pet
+    said: float = -math.inf  # what they wrote on the square is paid for until then: nobody floods it
 
     def shown(self, to: Person | None = None) -> dict:
         """to: who is told; they hear that they were away with this one before."""
@@ -407,6 +409,15 @@ class Lobby:
         s = msg.get("sign")
         return [(p.id, {"type": "lobby-sign", "id": me.id, "sign": s}) for p in self._seers(me) if me.id not in p.muted] if s in SIGNS else []
 
+    def say(self, me: Person, msg: dict) -> Out:
+        """A line to everyone who sees them and has not muted them. It is passed on and kept nowhere."""
+        text, t = msg.get("text"), self.now()
+        text = " ".join(UNSEEN.sub(" ", text).split())[:SAY_MOST] if isinstance(text, str) else ""
+        if not text or me.said - t > SAY_EVERY * (SAY_BURST - 1):
+            return []
+        me.said = max(me.said, t) + SAY_EVERY
+        return [(p.id, {"type": "lobby-said", "id": me.id, "text": text}) for p in self._seers(me) if me.id not in p.muted]
+
     def pet(self, me: Person, msg: dict) -> Out:
         """A trick of one's own pet, or stroking one: ours, or that of someone we see and stand near. How a pet looks came with its owner's avatar."""
         act, of = msg.get("act"), msg.get("id", me.id)
@@ -451,7 +462,7 @@ class Lobby:
         if kind == "lobby-leave":
             return self.leave(cid)
         me = self.people.get(cid)
-        act = {"lobby-move": self.move, "lobby-sit": self.sit, "lobby-sign": self.sign, "lobby-pet": self.pet, "lobby-open": self.set_open, "lobby-mute": self.mute, "lobby-block": self.block,
+        act = {"lobby-move": self.move, "lobby-sit": self.sit, "lobby-sign": self.sign, "lobby-say": self.say, "lobby-pet": self.pet, "lobby-open": self.set_open, "lobby-mute": self.mute, "lobby-block": self.block,
                "lobby-unblock": self.unblock, "lobby-answer": self.answer, "lobby-invite": self.invite, "lobby-rejoin": self.rejoin,
                **({"lobby-start": self.groups.start, "lobby-join": self.groups.ask, "lobby-hangout": self.groups.hangout} if self.groups else {}),
                **({"lobby-drive": self.cars.start, "lobby-hop": self.cars.hop} if self.cars else {})}.get(kind)
