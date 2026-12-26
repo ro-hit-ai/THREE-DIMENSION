@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { LOG_MOST, SAY_BURST, SAY_MOST, createLobby } from '../src/world/lobby.js';
 import { FADES, SHOWN, seenLines } from '../src/world/squareChat.js';
-import { createBubbles, overHeads } from '../src/world/bubbles.js';
+import { createBubbles, hiddenBehind, overHeads } from '../src/world/bubbles.js';
 
 function square() {
   const kept = new Map(), sent = [], said = []; let on, t = 100;
@@ -29,4 +29,8 @@ test('a cloud stays within the picture, over its head', () => { const s = overHe
 test('a page that stood still for a while does not swallow a cloud', () => {
   const made = () => ({ style: { setProperty() {} }, dataset: {}, classList: { add() {} }, setAttribute() {}, append() {}, remove() {}, clientWidth: 390, clientHeight: 600 });
   const b = createBubbles({ root: made(), spots: overHeads, heads: () => ({ me: [200, 200] }), doc: { createElement: made } }); b.say('me', 'Hi'); b.tick(20); assert.equal(b.count, 1); for (let i = 0; i < 12; i++) b.tick(0.5); assert.equal(b.count, 0);
+});
+test('of clouds that would lie on each other only the newest is seen', () => {
+  const at = (id, n, x, y) => ({ id, n, left: x - 80, right: x + 80, top: y - 40, bottom: y });
+  assert.deepEqual(hiddenBehind([at('a', 1, 200, 210), at('b', 2, 230, 200), at('c', 3, 500, 200)]), ['a']); assert.deepEqual(hiddenBehind([at('a', 5, 200, 210), at('b', 2, 200, 300)]), []);
 });
