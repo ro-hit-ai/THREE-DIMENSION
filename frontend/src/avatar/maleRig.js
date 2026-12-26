@@ -47,7 +47,7 @@ import { BEARD_GLSL, HAIR_BLEND, buildFuzz } from './hairFuzz.js';
 import { HAIR_LIGHT, SILK_LIGHT, darkHairShine, RELIEF_GLSL, SKIN_DETAIL_GLSL, SKIN_LIGHT_GLSL, SKIN_OIL_GLSL, reliefFragment, skinScatter } from './surface.js';
 import { refineFaceModel, roundBody } from './refine.js';
 import { createBuild } from './build.js';
-import { PAINT_GLSL, PAINT_UNIFORMS, faceOf, featureDeltas } from './faces.js';
+import { PAINT_GLSL, PAINT_UNIFORMS, faceOf, featureDeltas, onceFor } from './faces.js';
 import { LANDMARK_NAMES, thinPlateWarp } from './warp.js';
 
 export const MODEL_URL = '/models/male08/';
@@ -1146,10 +1146,12 @@ export function buildMaleRig({ model, textures, faceModel = null }, { renderer =
     if (!photo) setPhotoFace(null);
   }
   function readyShape() {
-    const id = faceModel.c0.map((v, k) => v + (ready.weights?.[k] ?? 0)), moved = shapeDeltas(faceModel, id, 'head', shippedHead), hairMoved = shapeDeltas(faceModel, id, 'hair', shippedHair), balls = [eyes.eyeCentreR.value.toArray(), eyes.eyeCentreL.value.toArray()];
-    const skin = skinMoves(shippedHead, moved);
-    featureDeltas(shippedHead, ready.features, balls, isBall).forEach((v, i) => { moved[i] += v; }); featureDeltas(shippedHair, ready.features, balls, () => false).forEach((v, i) => { hairMoved[i] += v; });
-    return { head: moved, skin, hair: hairMoved };
+    const balls = [eyes.eyeCentreR.value.toArray(), eyes.eyeCentreL.value.toArray()];
+    return onceFor(ready, `male ${shippedHead.length} ${balls}`, () => {
+      const id = faceModel.c0.map((v, k) => v + (ready.weights?.[k] ?? 0)), moved = shapeDeltas(faceModel, id, 'head', shippedHead), hairMoved = shapeDeltas(faceModel, id, 'hair', shippedHair), skin = skinMoves(shippedHead, moved);
+      featureDeltas(shippedHead, ready.features, balls, isBall).forEach((v, i) => { moved[i] += v; }); featureDeltas(shippedHair, ready.features, balls, () => false).forEach((v, i) => { hairMoved[i] += v; });
+      return { head: moved, skin, hair: hairMoved, normals: movedNormals(shippedHead, shippedHead.map((v, i) => v + moved[i]), head.geometry.index.array, headNormals) };
+    });
   }
   function setPhotoFace(opts) {
     photo = opts?.texture && opts?.landmarks ? { ...opts } : null;
@@ -1202,7 +1204,7 @@ export function buildMaleRig({ model, textures, faceModel = null }, { renderer =
     }
     if (!points) { reshape(position.array, shippedHead, null); eyes.mouthOn.value = 0; eyes.irisUnit.value = 0; }
     if (!points && ready) shaped = readyShape();
-    head.geometry.attributes.normal.array.set(!points && shaped ? movedNormals(shippedHead, shippedHead.map((v, i) => v + shaped.head[i]), head.geometry.index.array, headNormals) : headNormals); head.geometry.attributes.normal.needsUpdate = true;
+    head.geometry.attributes.normal.array.set((!points && shaped?.normals) || headNormals); head.geometry.attributes.normal.needsUpdate = true;
     const ears = points && planEars(opts.ears);
     if (shaped) {
       headMoved = fitDeltas(shippedHead, null, ears, forward); // the ears and the side photo's profile, as with the outline

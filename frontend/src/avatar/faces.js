@@ -52,6 +52,14 @@ export function featureDeltas(positions, features, eyes, isBall) {
 }
 
 /** Brows, lips, eye colour and a lash line, painted into the head's picture (both heads' pictures have the same layout). */
+const worked = new WeakMap();
+/** What was worked out for a ready face, once for everybody who wears it on this page (it takes tens of milliseconds). key: the body and where its eyes are. Not to be changed by who gets it. */
+export function onceFor(face, key, make) {
+  if (!worked.has(face)) worked.set(face, new Map());
+  const kept = worked.get(face); if (!kept.has(key)) kept.set(key, make());
+  return kept.get(key);
+}
+
 export const PAINT_UNIFORMS = () => ({ paintOn: { value: 0 }, browPaint: { value: [0, 0, 0, 0] }, browShape: { value: [0, 0] }, lipPaint: { value: [0, 0, 0, 0] }, irisPaint: { value: [0, 0, 0, 0] }, facePaint: { value: [0, 0, 0] } });
 export const PAINT_GLSL = /* glsl */`
   uniform float paintOn; uniform vec4 browPaint, lipPaint, irisPaint; uniform vec2 browShape; uniform vec3 facePaint; // facePaint: lash line, warmth on the cheeks, how far the shade round the eyes is lifted
