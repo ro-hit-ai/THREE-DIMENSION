@@ -23,8 +23,8 @@ export const CURLS = {
   // the ends of an afro lie on a ball round the head, a little uneven
   afro: { curls: 1300, each: 8, segments: 15, width: 0.0021, coil: 0.0046, pitch: 0.019, sink: 0, round: true, droop: 0.5, reach: (d, p, r) => Math.max(0.018, 0.143 + 0.008 * r - Math.hypot(p[0], p[1] - 1.733, p[2] + 0.008)) },
   // hers grow all the way down (hairStyles.js has their hairline): curls that fall over the ears to the jaw, and an afro as round below as above
-  'curly-her': { curls: 560, each: 12, segments: 26, width: 0.0023, coil: 0.0078, pitch: 0.025, sink: 0.13, round: true, droop: 0.2, reach: (d, p, r) => 0.035 + 0.065 * smooth(1.61, 1.72, p[1]) + 0.035 * r + 0.015 * smooth(0.2, 0.9, d[1]) },
-  'afro-her': { curls: 1450, each: 8, segments: 15, width: 0.0022, coil: 0.0048, pitch: 0.019, sink: 0, round: true, droop: 0.75, reach: (d, p, r) => Math.max(0.028, 0.166 + 0.01 * r - Math.hypot(p[0], p[1] - 1.722, p[2] + 0.008)) },
+  'curly-her': { fringe: 0.03, curls: 560, each: 12, segments: 26, width: 0.0023, coil: 0.0078, pitch: 0.025, sink: 0.13, round: true, droop: 0.2, reach: (d, p, r) => 0.035 + 0.065 * smooth(1.61, 1.72, p[1]) + 0.035 * r + 0.015 * smooth(0.2, 0.9, d[1]) },
+  'afro-her': { fringe: 0.02, curls: 1450, each: 8, segments: 15, width: 0.0022, coil: 0.0048, pitch: 0.019, sink: 0, round: true, droop: 0.75, reach: (d, p, r) => Math.max(0.028, 0.166 + 0.01 * r - Math.hypot(p[0], p[1] - 1.722, p[2] + 0.008)) },
 };
 /** What "curly" and "afro" are on her. */
 export const HER_CURLS = { curly: 'curly-her', afro: 'afro-her' };
@@ -55,7 +55,7 @@ const eased = (line) => { for (let k = 0; k < 3; k++) line = line.map((p, i) => 
 /** The middle line of a curl from the head in direction d, evenly spaced points; it stays off the skull and does not come down over the face. */
 function middle(cfg, d, r, rand) {
   const up = norm(d.map((v, i) => v / R[i])), k = skinAlong(d), start = d.map((v, i) => C[i] + v * R[i] * k), n = cfg.segments, h = cfg.reach(d, start, r) / n;
-  const lean = [0, 1, 2].map(() => (rand() - 0.5) * 0.5), brow = Math.min(1.752, start[1]) + (cfg.round ? 0.009 * rand() : 0);
+  const lean = [0, 1, 2].map(() => (rand() - 0.5) * 0.5), brow = Math.min(1.752, start[1]) + (cfg.round ? (cfg.fringe ?? 0.009) * rand() : 0);
   let p = start, way = norm(up.map((v, i) => v + lean[i] + (cfg.sink ? [0.5 * Math.sign(d[0] || 1) * smooth(0.3, 0.9, d[2]), 0, 0][i] : 0))); // at the forehead curls fall to the sides
   if (cfg.round) { // hers: from the crown they fall outwards instead of standing up; the fringe parts little; low ones hang over the ears and the nape
     const turn = Math.atan2(d[0], d[2]) + 2 * (rand() - 0.5), spill = cfg.sink ? (cfg.spill ?? 1) * smooth(0.6, 0.88, d[1]) : 0, part = cfg.sink ? 0.42 * Math.sign(d[0] || 1) * smooth(0.3, 0.9, d[2]) : 0;
@@ -68,6 +68,7 @@ function middle(cfg, d, r, rand) {
     const q = p.map((v, j) => (v - C[j]) / R[j]), l = Math.hypot(...q), least = skinAlong(q.map((v) => v / l)) * 1.07 * (1 + 0.03 * r);
     if (cfg.sink && l < least) p = q.map((v, j) => C[j] + (v / l) * least * R[j]);
     if (p[2] > 0.045 && p[1] < brow && Math.abs(p[0]) < 0.075) p = [p[0], brow, p[2]]; // a fringe ends above the brows; a curl that starts lower does not go below its root
+    if (cfg.fringe && p[2] > 0.142) p = [p[0], p[1], 0.142 + 0.35 * (p[2] - 0.142)]; // and does not stand out before it
     pts.push(p);
   }
   return pts;
@@ -141,7 +142,7 @@ export function buildCurls(style, { seed = 5 } = {}) {
   for (let tries = 0; made < cfg.curls && tries < 40 * cfg.curls; tries++) {
     // spread evenly over the head (a spiral), not by lot: no bald spot, no knot
     const y = 1 - ((tries * 0.754877666) % 1) * 1.45, a = tries * 2.399963, w = Math.sqrt(1 - y * y), d = [Math.sin(a) * w, y, Math.cos(a) * w];
-    if (C[1] + d[1] * R[1] * skinAlong(d) < lineOf(style, d) + 0.004 + (cfg.tip ? (cfg.even ?? 0.012) * ((tries * 0.618034) % 1) : 0) || pastLow(cfg, d) || ((cfg.round || cfg.to) && besideEar(d))) continue; // locks do not start in a row
+    if (C[1] + d[1] * R[1] * skinAlong(d) < lineOf(style, d) + (cfg.fringe && cfg.sink && d[2] > 0.3 ? 0.007 * ((tries * 0.618034) % 1) - 0.002 : 0.004) + (cfg.tip ? (cfg.even ?? 0.012) * ((tries * 0.618034) % 1) : 0) || pastLow(cfg, d) || ((cfg.round || cfg.to) && besideEar(d))) continue; // locks do not start in a row
     const r = rand(), pts = (cfg.tip ? wave : middle)(cfg, d, r, rand), phase = 6.283 * rand(), hand = rand() < 0.5 ? -1 : 1, tone = 0.78 + 0.4 * rand(), coil = cfg.coil * (0.75 + 0.5 * rand()) * (cfg.low && !cfg.tip ? 0.45 + 0.55 * smooth(cfg.low, cfg.low + 0.045, pts[0][1]) : 1); // smaller where the short sides begin
     const long = cfg.tip ? pts.reduce((sum, p, i) => sum + (i ? Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1], p[2] - pts[i - 1][2]) : 0), 0) : cfg.reach(d, pts[0], r), frame = waves ? carried(pts) : null;
     for (let i = 0; i < n; i++) { // two directions across the lock, for all its strands

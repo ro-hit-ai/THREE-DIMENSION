@@ -6,7 +6,7 @@ import { BROW_GLSL, CURVE_GLSL, HEAD_TOP, browOf, curveOf, edgesOf, fuzzOf, hair
 import { HAIR_LIGHT, darkHairShine } from './surface.js';
 
 export const LAYERS = 16;
-const BEARD = { top: 0.004, sides: 0.004, front: 0, higher: 0, sideRise: 0, recede: 0, soft: 0.009, width: 1, comb: [0, -0.7, 0.25], grey: 0.02, full: 0.72 };
+const BEARD = { top: 0.004, sides: 0.004, front: 0, higher: 0, sideRise: 0, recede: 0, soft: 0.012, width: 1, comb: [0, -0.7, 0.25], grey: 0, full: 0.72 };
 /** Soft edges without sorting: the hair's alpha only decides how many samples of a pixel it covers. The picture's own alpha is left alone, or the page would shine through. */
 export const HAIR_BLEND = {
   alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
@@ -43,14 +43,15 @@ export function scalpIndex(position, index) {
  */
 export const BEARD_GLSL = /* glsl */`
   float beardInside(vec3 p) {
-    float upper = mix(1.668, 1.628, smoothstep(0.05, 0.088, p.z)) - 0.012 * smoothstep(0.085, 0.112, p.z), lower = mix(1.609, 1.561, smoothstep(0.035, 0.115, p.z));
-    float back = mix(0.030, 0.041, smoothstep(1.605, 1.64, p.y));
+    float upper = mix(1.694, 1.628, smoothstep(0.036, 0.084, p.z)) - 0.012 * smoothstep(0.085, 0.112, p.z), lower = mix(1.609, 1.561, smoothstep(0.035, 0.115, p.z));
+    float back = mix(0.024, 0.036, smoothstep(1.6, 1.635, p.y)) + 0.012 * smoothstep(1.625, 1.6, p.y);
     float wobble = 0.0015 * sin(p.z * 420.0 + 2.0 * sin(p.y * 310.0));
-    return min(min(upper - p.y, p.y - lower), p.z - back) + wobble;
+    float edge = min(min(upper - p.y, p.y - lower), 0.26 * (1.692 - p.y)), rear = 0.6 * (p.z - back), h = clamp(0.5 + 0.5 * (rear - edge) / 0.012, 0.0, 1.0); // the sideburn thins out upwards, the corner at the jaw is round, and towards the ear it thins out over a finger's width
+    return mix(rear, edge, h) - 0.012 * h * (1.0 - h) + wobble;
   }`;
 /** The jaw and the cheek in front of the ear. */
 export function jawIndex(position, index) {
-  const out = [], ok = (i) => { const x = Math.abs(position.getX(i)), y = position.getY(i), z = position.getZ(i); return y > 1.55 && y < 1.685 && z > 0.015 && (y < 1.6 || (z < 0.125 && x > 0.018)) && !(x > 0.0835 && z < 0.035); };
+  const out = [], ok = (i) => { const x = Math.abs(position.getX(i)), y = position.getY(i), z = position.getZ(i); return y > 1.55 && y < 1.7 && z > 0.01 && (y < 1.6 || (z < 0.125 && x > 0.018)) && !(x > 0.0835 && z < 0.035); };
   for (let i = 0; i < index.count; i += 3) { const t = [index.getX(i), index.getX(i + 1), index.getX(i + 2)]; if (t.every(ok)) out.push(...t); }
   return out;
 }

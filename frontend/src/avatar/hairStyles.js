@@ -349,7 +349,7 @@ export const CURVE_GLSL = /* glsl */`
 const BROW = { corner: 0.014, dip: 0.003, uneven: [[0.0016, 7, 0.9], [0.001, 17, 2]] };
 /** How much of it a style has, 0 to 1: a cut whose corners are cut back deep already (combed back, cropped) gets only a little more, or it looks like hair loss. */
 export function browOf(style) {
-  const c = STYLES[style], own = style === 'photo' || c?.toward ? 0 : c?.fuzz?.recede ?? 0; // toward: tied back, on her head too; that pull makes its own line
+  const c = STYLES[style], own = style === 'photo' || c?.toward ? 0 : Math.max(0, c?.fuzz?.recede ?? 0); // toward: tied back, on her head too; that pull makes its own line
   return Math.min(1, own / 0.013) * (1 - 0.75 * smooth(0.014, 0.018, own));
 }
 export function browRise(style, d) {
@@ -373,8 +373,8 @@ export function lineOf(style, d) {
 }
 export const PROCEDURAL_STYLES = Object.keys(STYLES);
 // Her curls and her afro (curls.js) start at a lower line than his: down to the nape, and close round the ears. After the list, for they are no choices of their own: "curly" and "afro" on her body
-STYLES['curly-her'] = { ...STYLES.curly, higher: 0.004, recede: 0, nape: 0.03, fuzz: { ...STYLES.curly.fuzz, recede: 0, sideRise: 0, soft: 0.006 } };
-STYLES['afro-her'] = { ...STYLES.afro, higher: 0.004, recede: 0, nape: 0.03, fuzz: { ...STYLES.afro.fuzz, recede: 0, sideRise: 0, soft: 0.006 } };
+STYLES['curly-her'] = { ...STYLES.curly, higher: 0.004, recede: -0.008, nape: 0.03, fuzz: { ...STYLES.curly.fuzz, higher: 0.007, recede: -0.012, sideRise: 0, soft: 0.013 } }; // recede below 0: the corners of the forehead are filled, so the line is an arch
+STYLES['afro-her'] = { ...STYLES.afro, higher: 0.004, recede: 0, nape: 0.03, fuzz: { ...STYLES.afro.fuzz, higher: 0.007, recede: -0.012, sideRise: 0, soft: 0.013 } };
 
 /** Whether hair grows at a place on the head: above the hairline, or in the sideburn (the same strip as in hairFuzz.js). */
 function rooted(style, d, margin = 0) {

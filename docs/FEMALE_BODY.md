@@ -88,6 +88,8 @@ the nose within 3 to 8 mm), so hats, a hood and the hair's top fit without chang
 - **Her clothes:** her picture is laid out otherwise than his, so shirt, jeans and shoes are told apart by their colour (pink, blue, nearly black) and by the bones a point moves with.
   Their brightness in the picture (0.27 and 0.06, linear) keeps the folds. Under a skirt her legs are not drawn in: her jeans are narrow already.
 - **Glasses:** her eyes sit 9 mm lower on the head than his, so the glasses are moved down by that.
+- **Edge at the face:** the hair beside the forehead goes out in a round arch before it falls (`arch`), over fine short hairs at the hairline, and some 126 loose single hairs (`wisps`) hang beside the face. Her curls
+  start in an arched line too (a `recede` below 0 fills the corners of the forehead) and their fringe ends at uneven heights (`fringe`).
 - **Short hair on the scalp:** under built hair the man's scalp fuzz is drawn on her head moved into his measures, and her hair gathered at the back (up to 2 cm off his skull)
   is laid down by a shape of the head (`underHair`). The top of the long styles looks as smooth on her as on the man.
 - **Known limits:** a jacket's hem is a little ragged at the back where it meets a skirt; bare legs under a skirt keep the shape of her jeans.

@@ -55,7 +55,7 @@ test('the beard at the sides is fuzz on the jaw with its own shader, not the one
   assert.equal(beard.geometry.attributes.position, p);
   const used = jawIndex(p, head.geometry.index);
   assert.ok(used.length > 0);
-  for (const i of used) assert.ok(p.getY(i) < 1.685 && p.getY(i) > 1.55 && p.getZ(i) > 0.015);
+  for (const i of used) assert.ok(p.getY(i) < 1.7 && p.getY(i) > 1.55 && p.getZ(i) > 0.01); // up to the sideburn in front of the ear
   // both materials are made by the same function: without a key of their own three.js gives the second the shader of the first
   assert.notEqual(beard.material.customProgramCacheKey(), hair.material.customProgramCacheKey());
 });
