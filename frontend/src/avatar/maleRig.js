@@ -250,6 +250,27 @@ const fragmentShader = (ownSkin) => /* glsl */`
     float lips = 1.0 - smoothstep(0.0, 1.0, length((at - vec2(0.0, 1.06)) / vec2(0.42, 0.12)));
     return clamp(max(jaw, moustacheZone(at)), 0.0, 1.0) * (1.0 - lips);
   }
+  // The moustache that is painted when the photo has none: from the middle outwards and down, thinner at the ends, with a small gap under the nose.
+  float moustacheShape(vec2 at) {
+    float mid = 0.845 + 0.02 * smoothstep(0.1, 0.0, at.x) + 0.21 * smoothstep(0.16, 0.6, at.x), half_ = mix(0.085, 0.035, smoothstep(0.12, 0.58, at.x)) * mix(0.72, 1.0, smoothstep(0.0, 0.09, at.x));
+    return (1.0 - smoothstep(half_ * 0.55, half_ * 1.35, abs(at.y - mid))) * (1.0 - smoothstep(0.46, 0.6, at.x)) * mix(0.7, 0.92, smoothstep(0.0, 0.12, at.x));
+  }
+  // A full beard with it: beside the mouth it goes down into the jaw, and under the lip there is a little skin on each side of the middle.
+  float beardShape(vec2 at) {
+    float low = 1.24 - 0.02 * at.x + 0.1 * smoothstep(0.1, 0.24, at.x) * (1.0 - smoothstep(0.3, 0.42, at.x)), cheek = mix(low, 0.68, smoothstep(0.42, 1.0, at.x));
+    float jaw = smoothstep(cheek - 0.06, cheek + 0.2, at.y) * (1.0 - smoothstep(1.62, 1.85, at.y)) * (1.0 - smoothstep(0.95, 1.1, at.x));
+    float beside = smoothstep(0.4, 0.5, at.x) * (1.0 - smoothstep(0.56, 0.68, at.x)) * smoothstep(0.92, 1.04, at.y) * (1.0 - smoothstep(1.3, 1.5, at.y)) * 0.85;
+    float lips = 1.0 - smoothstep(0.6, 1.0, length((at - vec2(0.0, 1.06)) / vec2(0.43, 0.125)));
+    return clamp(max(max(jaw, beside), moustacheShape(at)), 0.0, 1.0) * (1.0 - lips);
+  }
+  // One layer of short painted hairs growing along way: how much hair is here, 0..1. thick: how many of them there are.
+  float beardHairs(vec2 uv, vec2 way, float seed, float thick) {
+    vec2 q = vec2(dot(uv, vec2(way.y, -way.x)) * 620.0, dot(uv, way) * 120.0);
+    float col = floor(q.x); q.y += 7.0 * hash(vec2(col, seed));
+    vec2 id = vec2(col, floor(q.y)); float r = hash(id + seed), along = fract(q.y);
+    float off = abs(fract(q.x) - 0.5 - 0.25 * (hash(id + seed + 5.0) - 0.5));
+    return step(r, thick) * (1.0 - smoothstep(0.18, 0.46, off)) * smoothstep(0.0, 0.2, along) * (1.0 - smoothstep(0.55, 1.0, along));
+  }
   // stubble: from below the nose over the cheeks, jaw and chin, the lips left free
   float stubbleZone(vec2 at) {
     float lips = 1.0 - smoothstep(0.0, 1.0, length((at - vec2(0.0, 1.06)) / vec2(0.42, 0.12)));
@@ -265,7 +286,7 @@ const fragmentShader = (ownSkin) => /* glsl */`
     vec2 atFace = vec2(abs(vAt.x), eye.y - vAt.y) / (2.0 * eye.x);
     float frontOnly = smoothstep(0.0, 0.03, vDepth) * smoothstep(-0.2, 0.1, normalize(vN).z);
     float beardSide = smoothstep(0.0, 0.03, vDepth) * smoothstep(-0.75, -0.25, normalize(vN).z);
-    float growMoustache = (facial > 0.8 && facial > facialPhoto ? moustacheZone(atFace) : 0.0), growBeard = (facial > 1.5 ? mix(smoothstep(-0.005, 0.007, beardInside(vec3(abs(vAt.x), vAt.y, vDepth))), beardZone(atFace), smoothstep(0.085, 0.105, vDepth)) * beardSide : 0.0); // a beard goes round the jaw, so it is not cut off at the front like the rest
+    float growMoustache = (facial > 0.8 && facial > facialPhoto ? moustacheShape(atFace) : 0.0), growBeard = (facial > 1.5 ? mix(smoothstep(-0.005, 0.007, beardInside(vec3(abs(vAt.x), vAt.y, vDepth))), (facialPhoto > 1.5 ? beardZone(atFace) : beardShape(atFace)), smoothstep(0.085, 0.105, vDepth)) * beardSide : 0.0); // a beard goes round the jaw, so it is not cut off at the front like the rest
     float growStubble = (facial > 0.4 && facial < 0.8 && facialPhoto < 0.5) ? stubbleZone(atFace) * ${STUBBLE_STRENGTH.toFixed(2)} : 0.0; // stubble: thin strokes over the whole lower face
     float grow = max(max(growMoustache, growStubble) * frontOnly, growBeard);
     if (facePass && !usePhoto && grow < 0.01) discard; // the face pass without a photo only adds facial hair; the plain pass paints everything
@@ -443,6 +464,12 @@ const fragmentShader = (ownSkin) => /* glsl */`
       float fullness = mix(0.55, 1.0, smoothstep(0.85, 1.45, atFace.y)) * mix(0.7, 1.0, smoothstep(0.55, 0.9, atFace.y)); // thin on the cheeks and above the lip, full at the chin and jaw line
       float coverage = clamp((growBeard * fullness - 0.85 * (1.0 - mix(cell, clump, 0.5))) / 0.5, 0.0, 1.0);
       float strength = mix(grow * 0.88 * density * (1.0 - 0.6 * already), coverage * (1.0 - 0.25 * already), beardOwn);
+      if ((beardOwn > 0.5 || growMoustache > 0.01) && !(usePhoto && facialPhoto > 1.5)) { // a painted beard: hairs in three layers over their own shade, down the chin and outwards beside it
+        float side = vTex.x < 0.5 ? -1.0 : 1.0, thick = clamp(max(growBeard, growMoustache * frontOnly), 0.0, 1.0);
+        vec2 way = normalize(vec2(side * (0.15 + 0.5 * smoothstep(0.05, 0.5, atFace.x)), -1.0));
+        float hairs = max(beardHairs(vTex, way, 1.7, thick), max(beardHairs(vTex, normalize(way + vec2(0.22, 0.0)), 23.1, thick), beardHairs(vTex, normalize(way - vec2(0.22, 0.0)), 51.9, thick)));
+        strand = hairTone * mix(0.9, 1.9, hairs * cell2); strength = clamp(0.8 * smoothstep(0.15, 1.0, thick) + 0.7 * hairs, 0.0, 0.97) * (1.0 - 0.25 * already);
+      }
       if (usePhoto && growBeard > 0.01 && facialPhoto > 1.5) strength = growBeard * beardDensity * mix(0.55, 0.9, cell) * (1.0 - smoothstep(0.45, 0.95, shown)); // the photo's own beard in front; at the sides the skin under the fuzz (hairFuzz.js) is darkened
       base = mix(base, strand, clamp(strength, 0.0, 1.0));
     }
@@ -762,6 +789,12 @@ export function mouthFromPhoto(eyes, geometry, pos, lm, lips, placed) {
 }
 
 /** @param renderer needed for skin tone and photo face on the head; without it (tests) the shipped head texture stays */
+/** The colour of the beard: the hair's, but dyed hair (pink, blue, green) leaves the beard its natural dark brown. */
+export function beardColour(hair) {
+  const { h, s } = new THREE.Color(hair).getHSL({}, THREE.SRGBColorSpace);
+  return s > 0.35 && h > 0.15 && h < 0.97 ? DEFAULT_SPEC.hair_color : hair;
+}
+
 export function buildMaleRig({ model, textures, faceModel = null }, { renderer = null, spec = DEFAULT_SPEC } = {}) {
   const root = new THREE.Group();
   root.name = 'avatar-root';
@@ -1022,7 +1055,7 @@ export function buildMaleRig({ model, textures, faceModel = null }, { renderer =
   /** The sides of a full beard, as hair; the front is the photo's own beard or a painted one. */
   function applyBeard(on) {
     if (on && !beard && textures) head.parent.add(beard = buildFuzz(head, 'beard'));
-    if (beard) { beard.visible = on; beard.material.color.copy(new THREE.Color(hairHex)).multiplyScalar(1.4 + 1.6 * (1 - beardDensity())); beard.userData.density(beardDensity()); }
+    if (beard) { beard.visible = on; beard.material.color.copy(new THREE.Color(beardColour(hairHex))).multiplyScalar(1.4 + 1.6 * (1 - beardDensity())); beard.userData.density(beardDensity()); }
   }
   let widthScale = 1;
   /** Built hair lies on the shipped head: it goes with the skin when the face model reshapes the head. */
@@ -1068,7 +1101,7 @@ export function buildMaleRig({ model, textures, faceModel = null }, { renderer =
     const skinC = photo?.skinMedian ? tintHex(photo.skinMedian, cast) : null;
     const residual = skinC ? colorGains(hexToRgb(skinC), hexToRgb(skinHex), photo.match ?? 1).map((g) => g ** 2.2) : [1, 1, 1];
     const gain = residual.map((g, i) => g * cast[i]);
-    painter.paint({ makeup: ready?.paint, beardDensity: beardDensity(), tone: vec(skinHex), photo: photo?.texture ?? null, gain, photoSkin: skinC && vec(skinC), facial, facialPhoto: { none: 0, moustache: 1, beard: 2 }[photo?.baseline?.facial_hair] ?? 0, hairTone: vec(hairHex), bald: lastSpec.hair_style === 'bald' || !!fuzzOf(lastSpec.hair_style), clean: (!!photo && lastSpec.hair_style === 'photo') || figure === 'female', female: figure === 'female', hardLight: photo?.hardLight ?? 0, sideLight: photo?.sideLight ?? 0 });
+    painter.paint({ makeup: ready?.paint, beardDensity: beardDensity(), tone: vec(skinHex), photo: photo?.texture ?? null, gain, photoSkin: skinC && vec(skinC), facial, facialPhoto: { none: 0, moustache: 1, beard: 2 }[photo?.baseline?.facial_hair] ?? 0, hairTone: vec(beardColour(hairHex)), bald: lastSpec.hair_style === 'bald' || !!fuzzOf(lastSpec.hair_style), clean: (!!photo && lastSpec.hair_style === 'photo') || figure === 'female', female: figure === 'female', hardLight: photo?.hardLight ?? 0, sideLight: photo?.sideLight ?? 0 });
     eyes.eyePhoto.value = photo?.texture ?? null;
     eyes.eyesOn.value = photo ? 1 : 0;
     eyes.eyeSide.value = photo?.sideLight ?? 0;

@@ -9,7 +9,7 @@ import { FACES, faceOf, faceOnBody, standardSpec, startOf } from '../src/avatar/
 import { parseFaceMap } from '../src/avatar/femaleFace.js';
 import { parseFaceModel } from '../src/avatar/faceModel.js';
 import { buildFemaleRig } from '../src/avatar/femaleRig.js';
-import { buildMaleRig } from '../src/avatar/maleRig.js';
+import { beardColour, buildMaleRig } from '../src/avatar/maleRig.js';
 import { FIT_MORPH } from '../src/avatar/headFit.js';
 import { planRefine, spread } from '../src/avatar/refine.js';
 import { BODY_SHAPES, DEFAULT_SPEC, FEMALE_HAIR_STYLES, MALE_HAIR_STYLES, READY_FACES, normalizeSpec } from '../src/avatar/spec.js';
@@ -85,6 +85,11 @@ test('"make me athletic": a build can be asked for', () => {
   const now = { kind: 'male', canWear: true, hairStyles: MALE_HAIR_STYLES.map((h) => [h, h]), spec: DEFAULT_SPEC, look: {} };
   assert.equal(understand('make me athletic', now).spec.body_shape, 'athletic'); assert.equal(understand('I want to be slimmer', now).spec.body_shape, 'slim');
   assert.equal(understand('a muscular body', { ...now, kind: 'female' }).spec.body_shape, 'curvy'); assert.equal(understand('a full beard', now).spec.body_shape, undefined);
+});
+
+test('dyed hair leaves the beard its own colour', () => {
+  for (const c of ['#ff4fa3', '#8b3ff2', '#2f7de0', '#3f9a52']) assert.equal(beardColour(c), DEFAULT_SPEC.hair_color, c);
+  for (const c of ['#17120f', '#a8431f', '#d6b370', '#9c9c9c', '#6b4a2e', '#ececec']) assert.equal(beardColour(c), c);
 });
 
 test('rounding: a bent edge is split once, the corners keep their numbers, and a flat sheet is left alone', () => {
