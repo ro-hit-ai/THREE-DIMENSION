@@ -197,6 +197,7 @@ ROOM_FOR = 5  # with everybody: one of the six places always stays free for some
 MOST = 4
 COMES, LETS = (5, 10), (30, 45)  # seconds before one of them joins somebody who is alone; longer while others who are real could
 DRINKS, SIPS = ("espresso", "cappuccino", "chai", "iced", "chocolate"), (8, 14)  # frontend/src/world/doing.js: a coffee together
+GIFTS = ("vase", "sweets", "candle", "cactus")  # frontend/src/home/gifts.js
 DISHES = ("biryani", "pasta", "sushi", "dosa", "salad")  # and a dinner
 GOALS, WISHES = ("beach", "mountains", "hotel", "cafe", "home", "club"), (15, 25)
 ARRIVES = ["Hey! Can I join you?", "Hi! Good to see you.", "Hello! What are we doing?"]
@@ -389,6 +390,8 @@ class Beside:
         self.w, self.others, self.met = w, set(), False
         self.busy = False  # in the middle of something for two: nobody leaves then
         self.drinks = 0  # which coffee it is: one that is over is drunk no further
+        self.visit = 0  # which visit it is
+        self.host = False  # at our place
         self.asks = False  # riding along, they once say where they would like to go (frontend/src/world/goals.js)
 
     def tell(self, **event) -> None:
@@ -415,6 +418,8 @@ class Beside:
             self.others.add(m["id"])
             self.show()
         elif kind == "peer-left":
+            self.visit += 1
+            self.busy = False
             self.others.discard(m["id"])
         elif kind == "relay" and isinstance(m.get("data"), dict):
             d = m["data"]
@@ -426,12 +431,51 @@ class Beside:
             doing = d["data"].get("doing") if d.get("type") == "date" and isinstance(d.get("data"), dict) else None
             if isinstance(doing, dict):
                 self.together(doing)
+            visit = d["data"].get("visit") if d.get("type") == "date" and isinstance(d.get("data"), dict) else None
+            if isinstance(visit, dict):
+                self.visiting(visit)
             if "rtc" in d and isinstance(d["rtc"], dict) and "sdp" in d["rtc"]:  # no direct line: through the room server
                 self.w.send(type="relay", data={"rtc": {"none": True, "for": m["from"]}}, to=m["from"])
             elif d.get("type") in ("chat", "speech") and isinstance(d.get("text"), str):
                 self.later(pick.uniform(2, 5), self.tell_line, answer(self.w.p, d["text"], pick))
             elif d.get("type") == "gesture" and d.get("name") in ("wave", "laugh", "dance"):
                 self.later(pick.uniform(1, 2), self.act, d["name"])
+
+    def visiting(self, d: dict) -> None:
+        """Going to their place or having them at ours (frontend/src/world/visit.js): says yes, comes in, walks about; as a guest leaves something small."""
+        pick, say = self.w.pick, lambda **x: self.tell(type="date", data={"visit": x})
+        n = self.visit
+
+        def then(low: float, high: float, what) -> None:
+            self.later(pick.uniform(low, high), lambda: n == self.visit and what())
+
+        def about() -> None:
+            self.tell(type="date", data={"walk": {"to": [round(pick.uniform(-3, 3), 2), round(pick.uniform(-1.5, 2), 2)]}})
+            then(9, 18, about)
+
+        if d.get("ask") in ("mine", "yours"):
+            self.visit += 1
+            n, self.host = self.visit, d["ask"] == "yours"
+
+            def yes() -> None:
+                self.busy = True
+                say(yes=True)
+                if self.host:
+                    sample = {"sample": [p["slot"] for p in PEOPLE].index(self.w.p["slot"])}
+                    say(part=0, room=sample, pieces=[])
+                    say(part=1, room=sample, pieces=[])
+                    say(ready=True)
+                then(12, 18, about)
+
+            then(1.5, 3, yes)
+        elif d.get("part") == 1 and not self.host:
+            say(ready=True)
+            then(25, 40, lambda: say(gift=pick.choice(GIFTS)))
+        elif isinstance(d.get("gift"), str) and self.host:
+            say(put={"id": "gift", "kind": d["gift"][:20], "cover": 0, "x": 0.4, "z": 1.6, "turn": 0})
+        elif d.get("stop") is True:
+            self.visit += 1
+            self.busy = False
 
     def together(self, d: dict) -> None:
         """Something to do for two (frontend/src/world/doing.js): says yes, picks a drink, sips, raises the cup too."""

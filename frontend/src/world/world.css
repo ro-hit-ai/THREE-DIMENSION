@@ -238,3 +238,4 @@ body.on-square[data-panel='dating-panel'] #world { left: var(--stage-left); }
   .world-map > .map-town { grid-area: 1 / 1 / span 3; height: 100%; width: auto; aspect-ratio: 1; min-height: 0; } .world-map > .world-head { grid-area: 1 / 2; } .world-map > .map-says { grid-area: 2 / 2; align-self: center; } .world-map > .world-row { grid-area: 3 / 2; flex-direction: column; }
   #world:has(> .world-map:not([hidden])) > :is(.world-trip, .world-pad, .world-minimap) { visibility: hidden; }
 }
+#world .world-row.door { flex-wrap: wrap; } #world .world-row.door > p { flex: 1 0 100%; } #world .world-row.door > button { flex: 1; } /* the question before a house has a line of its own */

@@ -7,9 +7,9 @@ const QUIET = 20, SLOW = 20, PART = MOST / 2; // seconds until one can ask again
 
 /**
  * @param send (data) to the other page; first: whether ours counts when both ask for different places at once; own () -> our plan; keep (plan) keeps it with a gift in it;
- * prepare () -> a promise: what a flat is built with is there; gifts: the kinds a guest may leave; onStep 'on' | 'end' | 'gift' (piece, kind)
+ * prepare () -> a promise: what a flat is built with is there; gifts: the kinds a guest may leave; samples: furnished flats, of which the demo people (backend/app/demo.py) only say the number; onStep 'on' | 'end' | 'gift' (piece, kind)
  */
-export function createVisit({ send, first = () => true, own, keep = () => {}, prepare = async () => {}, gifts = () => [], onChange = () => {}, onStep = () => {} }) {
+export function createVisit({ send, first = () => true, own, keep = () => {}, prepare = async () => {}, gifts = () => [], samples = [], onChange = () => {}, onStep = () => {} }) {
   let phase = 'none', host = null, plan = null, parts = [], quiet = 0, wait = 0, round = 0, gift = null, ready = { me: false, them: false }; // host: me | them
   const say = (d) => send({ visit: d }), at = (k) => Array.from({ length: 2 }, (_, i) => k.slice(i * PART, (i + 1) * PART));
   function over() { const was = phase; round++; phase = 'none'; host = plan = gift = null; parts = []; wait = 0; ready = { me: false, them: false }; if (was === 'on') onStep('end'); }
@@ -19,7 +19,7 @@ export function createVisit({ send, first = () => true, own, keep = () => {}, pr
     phase = 'sending'; wait = SLOW; if (host !== 'me') return;
     plan = readPlan(own()); const { pieces, ...room } = plan; at(pieces).forEach((some, part) => say({ part, room, pieces: some })); loaded();
   }
-  function put(p) { const spot = settle(p, plan.pieces, 0.05); if (!spot) return false; plan = { ...plan, pieces: [...plan.pieces, spot] }; gift = spot.kind; onStep('gift', spot); return true; }
+  function put(p) { const spot = settle(p, plan.pieces, 3); if (!spot) return false; plan = { ...plan, pieces: [...plan.pieces, spot] }; gift = spot.kind; onStep('gift', spot); return true; }
   return {
     get state() { return { phase, host, plan, gift, quiet: quiet > 0 }; },
     get can() { return phase === 'none' && quiet <= 0; },
@@ -40,7 +40,7 @@ export function createVisit({ send, first = () => true, own, keep = () => {}, pr
       } else if (typeof d.yes === 'boolean') { if (phase !== 'asked') return; if (d.yes) agreed(); else { over(); quiet = QUIET; } } else if (d.stop === true) { if (phase === 'none') return; over(); }
       else if (d.part === 0 || d.part === 1) {
         if (phase !== 'sending' || host !== 'them' || plan || !d.room || typeof d.room !== 'object') return;
-        parts[d.part] = d; if (!parts[0] || !parts[1]) return; plan = readPlan({ ...parts[0].room, pieces: parts.every((p) => Array.isArray(p.pieces)) ? parts.flatMap((p) => p.pieces.slice(0, PART)) : null }); parts = []; loaded();
+        parts[d.part] = d; if (!parts[0] || !parts[1]) return; const known = Number.isInteger(parts[0].room.sample) && samples.length ? samples[Math.abs(parts[0].room.sample) % samples.length] : null; plan = readPlan(known ?? { ...parts[0].room, pieces: parts.every((p) => Array.isArray(p.pieces)) ? parts.flatMap((p) => p.pieces.slice(0, PART)) : null }); parts = []; loaded();
       } else if (d.ready === true) { if (phase !== 'sending') return; ready.them = true; begin(); return; }
       else if (typeof d.gift === 'string') { // we are the host: near the guest's hand is a matter for our page
         if (phase !== 'on' || host !== 'me' || gift || !gifts().includes(d.gift)) return;
