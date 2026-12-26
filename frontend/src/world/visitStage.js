@@ -5,6 +5,7 @@ import { DATE_PLACES } from '../party.js';
 import { between } from '../home/between.js';
 import { firstPlan } from '../home/plan.js';
 import { around, openSpot } from '../home/walk.js';
+import { EYE_HEIGHT, lookToward } from '../rooms/remote.js';
 import { turnTo } from './lobby.js';
 
 const TAP = 450, STILL = 7, ROUND = 0.75, MOST = 2; // ms and px: longer or further is turning the view; metres beside each of the two; how much further away the camera goes for both
@@ -12,7 +13,7 @@ const TAP = 450, STILL = 7, ROUND = 0.75, MOST = 2; // ms and px: longer or furt
 /** @param visit visit.js; remote rooms/remote.js; avatars () -> { me, them }; ids () -> the other one's id in the room; send (data) to the other page */
 export function createVisitStage({ stage, visit, remote, avatars, them, send, calm = () => false }) {
   const { controls, camera } = stage, canvas = stage.renderer.domElement, ray = new THREE.Raycaster(), floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3(), aside = new THREE.Vector3(), over = { right: 0, bottom: 0 };
-  let tea = null, seats = null, game = null; // tea: createTea of home/tea.js; seats: the two for it, the host's first; game: where on the floor one is played, or null
+  let tea = null, seats = null, game = null, pets = null, fits = true; // pets: home/pets.js; fits: a selfie can be taken where they have tea; tea: createTea of home/tea.js; seats: the two for it, the host's first; game: where on the floor one is played, or null
   let kit = null, on = false, plan = null, flat = null, company = null, places = [], down = null, looked = '', wide = 1, hello = 0, round = null, sat = null, look = 0, still = 0;
   /** What stands before one of the two is left out for as long as it does. */
   function clear() {
@@ -34,7 +35,9 @@ export function createVisitStage({ stage, visit, remote, avatars, them, send, ca
     for (const id of between(plan, eye, [x, 0.8, z])) flat.away.add(id);
   }
   const findSeats = () => { seats = visit.state.host && company ? kit.teaSeats(plan, company.seats) : null; };
-  const ride = () => remote.ride((id) => places[id === 'me' ? 0 : 1] ?? { x: 0, z: 0, yaw: 0 });
+  const whose = (id) => (id === 'me' ? 'me' : 'them');
+  /** Where each stands, and their pets: those find their own way round the furniture. */
+  const ride = () => remote.ride((id) => ({ ...(places[id === 'me' ? 0 : 1] ?? { x: 0, z: 0, yaw: 0 }), pet: (by) => { const p = pets.at(whose(id), by && whose(by)); return { ...p, x: p.x - company.me.x, z: p.z - company.me.z }; } }), { pets: true });
   function view() { const a = side(), up = camera.aspect < 1, far = up ? 4.6 : 3.9; controls.minDistance = 1.5; controls.maxDistance = 10; wide = 1; aside.set(0, 0, 0); controls.target.set(0, 1.05, 0); camera.position.set(far * Math.sin(a), 1.75, far * Math.cos(a)); controls.update(); }
   function aim(e) { const r = canvas.getBoundingClientRect(); ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), camera); }
   /** The piece under the finger and where: [piece, x, z] in the flat; or the floor: [null, x, z]; or null. */
@@ -50,12 +53,12 @@ export function createVisitStage({ stage, visit, remote, avatars, them, send, ca
   const api = {
     get on() { return on; }, get company() { return company; },
     /** What a flat and two people in it need. Rejects when it cannot be loaded. */
-    async prepare() { if (kit) return; const [{ createFlat }, { createCompany }, { createTea, teaSeats }] = await Promise.all([import('../home/flat.js'), import('../home/company.js'), import('../home/tea.js')]); kit = { createFlat, createCompany, createTea, teaSeats }; },
+    async prepare() { if (kit) return; const [{ createFlat }, { createCompany }, { createTea, teaSeats }, { createHomePets }, { selfieSpot }] = await Promise.all([import('../home/flat.js'), import('../home/company.js'), import('../home/tea.js'), import('../home/pets.js'), import('../home/selfie.js')]); kit = { createFlat, createCompany, createTea, teaSeats, createHomePets, selfieSpot }; },
     /** What must be there before the place is shown. */
     ready() { plan = visit.state.plan ?? firstPlan(); return !!kit; },
     /** The flat is on the stage: both come in. */
     begin() {
-      on = true; looked = ''; company = kit.createCompany({ plan, first: visit.state.host === 'me', send, calm }); places = [];
+      on = true; looked = ''; company = kit.createCompany({ plan, first: visit.state.host === 'me', send, calm }); pets = kit.createHomePets(plan); places = []; fits = true;
       game = tea = null; findSeats(); ride(); view(); hello = 1.2; round = sat = null; still = 0; api.tick(0);
     },
     end() {
@@ -64,18 +67,34 @@ export function createVisitStage({ stage, visit, remote, avatars, them, send, ca
     /** The other one comes in, while we are at home already. */
     arrive() { if (!on) return; company.arrive(); hello = 1.2; },
     /** A gift stands somewhere now. */
-    put(p) { if (!flat) return; plan = visit.state.plan; flat.put(p); company?.settle(plan); findSeats(); },
+    put(p) { if (!flat) return; plan = visit.state.plan; flat.put(p); company?.settle(plan); pets?.settle(plan); findSeats(); },
     /** Whether there is somewhere to have tea. */
     get teaFor() { return on && !!seats; },
     /** Tea for two (doingStage.js, `own`): both walk to their seats, and it is poured when they sit. Both pages find the same seats, for they have the same plan. */
     tea() {
-      if (!on || !seats) return null; const mine = visit.state.host === 'me' ? 0 : 1, both = seats, made = kit.createTea({ plan, seats: both, calm }), at = company; flat.group.add(made.group); tea = made;
-      at.sit(both[mine].id); at.take({ walk: { seat: both[1 - mine].id } }); return { ...made, mine, ready: () => at.me.seat?.id === both[mine].id && at.them.seat?.id === both[1 - mine].id, dispose() { made.dispose(); if (tea === made) tea = null; } };
+      if (!on || !seats) return null; const mine = visit.state.host === 'me' ? 0 : 1, both = seats, made = kit.createTea({ plan, seats: both, calm }), at = company; flat.group.add(made.group); tea = made; fits = (kit.selfieSpot(plan, { ...both[0], seat: both[0] }, { ...both[1], seat: both[1] })?.me.sit ?? null) !== null;
+      at.sit(both[mine].id); at.take({ walk: { seat: both[1 - mine].id } }); return { ...made, mine, ready: () => at.me.seat?.id === both[mine].id && at.them.seat?.id === both[1 - mine].id, dispose() { made.dispose(); if (tea === made) { tea = null; fits = true; } } };
+    },
+    /** Whether a selfie can be taken now: at tea only where they sit. */
+    get selfieFor() { return on && !!them() && fits; },
+    /** A picture of the two (home/selfie.js): they take their places for it, `cam` is put there, draw() takes it, and they are back before anybody sees it. False: there is no place for one. */
+    photo(cam, draw) {
+      if (!on || !flat || !company) return false; const spot = kit.selfieSpot(plan, company.me, company.them); if (!spot) return false;
+      const { me } = company, [fx, fy, fz] = spot.from, all = avatars(), who = [[all.me, spot.me, places[0]], [all.them, spot.them, places[1]]].filter(([a, , p]) => a && p), settle = (a) => { for (let i = 0; i < 20; i++) a.update(0.1); };
+      cam.fov = spot.fov; cam.position.set(fx - me.x, fy, fz - me.z); cam.lookAt(spot.to[0] - me.x, spot.to[1], spot.to[2] - me.z); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+      const was = who.map(([a]) => [a.object3d.position.x, a.object3d.position.z, a.object3d.rotation.y]), away = flat.away; flat.away = new Set();
+      for (const [a, s] of who) {
+        const x = s.x - me.x, z = s.z - me.z, o = a.object3d; o.position.x = x; o.position.z = z; o.rotation.y = s.yaw; a.setWalk?.(0); a.setSit?.(s.sit);
+        a.setLookAt?.(lookToward([x, (s.sit === null ? EYE_HEIGHT : s.sit + 0.74) * a.viewScale, z], s.yaw, cam.position.toArray())); settle(a);
+      }
+      flat.update(0, cam); // the walls as the picture sees them
+      try { draw(); } finally { flat.away = away; who.forEach(([a, , p], i) => { const o = a.object3d; [o.position.x, o.position.z, o.rotation.y] = was[i]; a.setWalk?.(p.speed); a.setSit?.(p.sit ?? null); a.setLookAt?.(null); settle(a); }); }
+      return true;
     },
     /** A game for two begins or is over. */
     play(yes) {
-      if (!on || yes === !!game) return; if (yes) { game = openSpot(plan); looked = ''; if (camera.view?.enabled) camera.clearViewOffset(); return; }
-      game = null; ride(); view(); sat = null;
+      if (!on || yes === !!game) return; if (yes) { game = openSpot(plan); company.gather(game); looked = ''; if (camera.view?.enabled) camera.clearViewOffset(); return; }
+      company.gather(game); game = null; places = company.lay(['me', 'them']); ride(); view(); sat = null; // whoever strayed is back too
     },
     take(data) { company?.take(data); },
     get seated() { return !!company?.me.seat; },
@@ -87,7 +106,7 @@ export function createVisitStage({ stage, visit, remote, avatars, them, send, ca
       if (!on || !flat) return; if (game) { flat.group.position.set(-game[0], 0, -game[1]); company.tick(dt); if ((look -= dt) <= 0) { look = 0.15; clearGame(); } return; }
       let way = null; if (tea) push = null; if (hello > 0 && (hello -= dt) <= 0 && them()) avatars().me?.play?.('wave')?.catch?.(() => {}); // each page greets for itself; the room line shows it to the other one
       if (push) { const a = Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z), c = Math.cos(a), s = Math.sin(a), l = Math.hypot(...push); way = [(push[0] * c + push[1] * s) / l, (push[1] * c - push[0] * s) / l]; }
-      company.tick(dt, way); places = company.lay(['me', 'them']); const { me } = company, all = avatars(); flat.group.position.set(-me.x, 0, -me.z);
+      company.tick(dt, way); pets.tick(dt, company, { me: remote.hasPet('me'), them: remote.hasPet(them()) }, [camera.position.x - flat.group.position.x, camera.position.z - flat.group.position.z]); places = company.lay(['me', 'them']); const { me } = company, all = avatars(); flat.group.position.set(-me.x, 0, -me.z);
       for (const [a, p] of [[all.me, places[0]], [all.them, places[1]]]) if (a && p) { a.setWalk?.(p.speed); a.setSit?.(p.sit ?? null); }
       if (!them() && all.me) { all.me.object3d.position.set(0, 0, 0); all.me.object3d.rotation.y = places[0].yaw; } // alone at home there is nobody to stand beside (rooms/remote.js)
       if (sat !== me.seat) { sat = me.seat; round = sat ? sat.yaw + 0.55 * (turnTo(sat.yaw, Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z)) < 0 ? -1 : 1) : null; } // sitting, one is seen from the front

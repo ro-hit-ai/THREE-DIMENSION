@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createCompany } from '../src/home/company.js';
 import { firstPlan } from '../src/home/plan.js';
+import { openSpot } from '../src/home/walk.js';
 import { SAMPLES as FLATS } from '../src/home/samples.js';
 
 const SAMPLES = FLATS.map((f) => f.plan ?? f);
@@ -31,4 +32,10 @@ test('a page that comes late, a new thing in the room, and rubbish', () => {
 test('one is at home alone, and somebody comes in at the door, also a second time after sitting', () => {
   const plan = firstPlan(), a = createCompany({ plan, first: true, send() {} }), s = a.seats[0], door = [a.them.x, a.them.z]; a.sit(s.id); for (let i = 0; i < 300; i++) a.tick(1 / 30); assert.equal(a.me.seat.id, s.id);
   const other = a.seats[1]; a.take({ walk: { seat: other.id } }); for (let i = 0; i < 300; i++) a.tick(1 / 30); assert.ok(a.them.seat); a.arrive(); assert.equal(a.them.seat, null); assert.equal(a.theirSeat, null); assert.ok(Math.hypot(a.them.x - door[0], a.them.z - door[1]) < 0.01); a.tick(1 / 30); assert.ok(!a.them.seat); assert.equal(a.me.seat.id, s.id);
+});
+test('after a game both stand where they played, on both pages, also out of their seats', () => {
+  for (const plan of [firstPlan(), EMPTY, ...SAMPLES]) {
+    const w = two(plan), at = openSpot(plan); const s = w.a.seats[0]; if (s) w.a.sit(s.id); w.b.go(2, 1); w.run(4); w.a.gather(at); w.b.gather(at); same(w, 'at once'); w.run(5); same(w, 'and later');
+    const { me, them } = w.a; assert.equal(me.seat ?? null, null); assert.ok(Math.hypot(me.x - them.x, me.z - them.z) > 0.55 && Math.hypot(me.x - at[0], me.z - at[1]) < 0.9);
+  }
 });

@@ -47,6 +47,11 @@ export function createCompany({ plan, first, send }) {
     stand() { if (goal.seat === undefined) return; const s = seats.find((q) => q.id === goal.seat), to = beside(s ? besideSeat(mine.floor, s) : [me.x, me.z], them, me).map((v) => +v.toFixed(2)); goal = { to }; mine.go(...to); tell(); },
     /** The other one comes in at the door, now or again. */
     arrive() { them.seat = null; [them.x, them.z] = mine.floor.ground(...door); them.yaw = Math.atan2(me.x - them.x, me.z - them.z); their = { to: spot(them) }; theirs.go(them.x, them.z); tell(); },
+    /** Both stand beside each other at a spot, at once, without walking there: where they play a game. */
+    gather([x, z]) {
+      const at = [-0.45, 0.45].map((d) => mine.floor.ground(x + d, z).map((v) => +v.toFixed(2))); if (Math.hypot(at[0][0] - at[1][0], at[0][1] - at[1][1]) < APART) return; if (!first) at.reverse();
+      [[mine, me], [theirs, them]].forEach(([w, who], i) => { who.seat = null; [who.x, who.z] = at[i]; w.go(...at[i]); }); goal = { to: at[0] }; their = { to: at[1] }; me.yaw = Math.atan2(them.x - me.x, them.z - me.z); them.yaw = Math.atan2(me.x - them.x, me.z - them.z); tell();
+    },
     /** The flat has something new in it. */
     settle(next) { know(next); if (goal.seat && !me.seat) { const s = seats.find((q) => q.id === goal.seat); if (s) mine.sit(s); } else if (goal.to) mine.go(...goal.to); if (their.seat && !them.seat) { const s = seats.find((q) => q.id === their.seat); if (s) theirs.sit(s); } else if (their.to) theirs.go(...their.to); },
     take(data) {

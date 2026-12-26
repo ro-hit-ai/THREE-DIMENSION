@@ -384,6 +384,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
   const selfieBtn = button('[camera] Selfie', () => together.wantSelfie()), selfieAsk = el('div', { className: 'world-row' }), trouble = el('p', { className: 'world-trouble' }); trouble.setAttribute('role', 'status');
   const picture = el('div', { className: 'world-photo', hidden: true });
   function takeSelfie() {
+    if (visitStage.on && !duo.on && !visitStage.selfieFor) return;
     const size = 1080, cam = new THREE.PerspectiveCamera(30, 1, 0.1, 60), c = document.createElement('canvas'); c.width = c.height = size; // its own camera: both of them, whatever the window's shape
     const both = [getAvatar(), rooms.debug.remote.avatarOf(rooms.view?.peer)].filter(Boolean), high = both.reduce((t, a) => t + EYES * a.viewScale, 0) / both.length;
     if (rooms.debug.remote.withPets) { cam.position.set(0, high - 0.1, 4.7); cam.lookAt(0, high - 0.72, 0); } else { cam.position.set(0, high + 0.02, 3.15); cam.lookAt(0, high - 0.3, 0); } // with their pets: down to the ground
@@ -392,8 +393,8 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
       cam.position.set(mid, low + 0.1, far); cam.lookAt(mid, low - 0.25, 0);
     }
     if (drive.on) drive.aim(cam); else if (duo.on) duo.aim(cam);
-    cam.updateMatrixWorld(); floats.forEach((f) => { f.t.visible = false; }); rooms.debug.remote.plainPets(true);
-    stage.picture(size, size, (renderer, scene) => { renderer.render(scene, cam); c.getContext('2d').drawImage(renderer.domElement, 0, 0, size, size); }); floats.forEach((f) => { f.t.visible = true; }); rooms.debug.remote.plainPets(false); drive.plain(false);
+    cam.updateMatrixWorld(); floats.forEach((f) => { f.t.visible = false; }); rooms.debug.remote.plainPets(true); let taken = true;
+    stage.picture(size, size, (renderer, scene) => { const draw = () => { renderer.render(scene, cam); c.getContext('2d').drawImage(renderer.domElement, 0, 0, size, size); }; if (visitStage.on && !duo.on) taken = visitStage.photo(cam, draw); else draw(); }); floats.forEach((f) => { f.t.visible = true; }); rooms.debug.remote.plainPets(false); drive.plain(false); if (!taken) { trouble.textContent = 'There is no room for a selfie here. Try another spot.'; return; }
     c.toBlob((blob) => {
       if (!blob || !away) return;
       dropPhoto(); shot = URL.createObjectURL(blob);
@@ -413,7 +414,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
     duo.draw(here && !drive.on); tools.hidden = !here; seat.show(here && !away.date); if (!here) { stickers.hidden = true; if (k !== 'none') together.noSelfie(); if (note_) { note_.stop(false); note_ = null; } }
     iconWords(voiceBtn, note_ ? '[stop] Send' : together.sending ? 'Sending…' : '[mic] Voice'); voiceBtn.title = 'Send a voice message'; voiceBtn.disabled = together.sending; voiceBtn.classList.toggle('recording', !!note_);
     play.hidden = !theirs; if (theirs) iconWords(play, theirs.audio.paused || theirs.audio.ended ? `▶ ${them}’s voice message, ${theirs.seconds} s` : '[stop] Stop');
-    selfieBtn.disabled = k !== 'none'; selfieBtn.hidden = visitStage.on; // the picture is taken from the front, where a wall may stand
+    selfieBtn.disabled = k !== 'none'; selfieBtn.hidden = visitStage.on && !duo.on && !visitStage.selfieFor;
     const key = `${k} ${k === 'count' ? together.count : ''}`;
     if (selfieAsk.dataset.key !== key) {
       if (k === 'asks') showAsk();

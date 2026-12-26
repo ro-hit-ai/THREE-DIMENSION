@@ -290,3 +290,24 @@ def test_one_of_them_puts_on_music_once_and_only_while_nobody_has(monkeypatch):
     assert on in demo.STATIONS and music["data"]["music"] == {"on": on, "at": 0, "n": 1} and line["text"] == demo.STATIONS[on]
     assert ride_with(trip, {"music": {"on": "jazz", "at": 2, "n": 1}}) == []
     assert ride_with({"ride": {"at": [0, 0, 0, 0, 0], "trip": {"to": None, "auto": False, "in": "beach"}}}) == [] and ride_with() == []
+
+
+def test_one_of_them_plays_a_whole_game_and_says_yes_to_a_selfie():
+    w = demo.Walker(demo.PEOPLE[0], ("i", "k"), 0)
+    sent = []
+    w.send = lambda **m: sent.append(m["data"]["data"])
+    b = demo.Beside(w)
+    b.later = lambda s, what, *a: what(*a)
+    hear = lambda **d: b.hear({"type": "relay", "from": "p2", "data": {"k": "e", "type": "date", "data": d}})  # noqa: E731
+    hear(together={"selfie": "ask"})
+    hear(ttt={"ask": 1})
+    assert sent == [{"together": {"selfie": "yes"}}, {"ttt": {"yes": 1}}]
+    for r in range(4):
+        while not b.over():
+            n = len(b.game)
+            assert n % 2 == r % 2, "it is our turn"
+            hear(ttt={"cell": next(c for c in range(9) if c not in b.game), "n": n, "round": r})
+        assert sent[-1]["ttt"]["round"] == r and len(set(b.game)) == len(b.game)
+        hear(ttt={"again": r + 1})
+    hear(ttt={"no": 1})
+    assert b.game is None

@@ -14,7 +14,8 @@ import { ANIMALS, LOVE } from '../pets/pet.js';
 import { pickFront, PAIR, byArrival, frameFor, keepBoth, looksFor, panFor, petAside, petSpot, placeAll } from './group.js';
 
 export const PLACE = PAIR;
-const LOOK_SHARE = 0.45, MAX_YAW = 0.8, EYE_HEIGHT = 1.686; // eye height of the man at standard height; viewScale scales it
+const LOOK_SHARE = 0.45, MAX_YAW = 0.8;
+export const EYE_HEIGHT = 1.686; // eye height of the man at standard height; viewScale scales it
 const ME = 'me', BEFORE = { side: -1, gap: 0.16, ahead: 0.66 }; // where someone else's pet comes to be stroked: before one, as one's own is at one's side
 
 /** Where each one stands in a room of two: ours on the left as we see it (-x), theirs on the right. */
@@ -174,6 +175,7 @@ export function createRemoteStage({ stage, reducedMotion = () => false, pets = (
     petOn(ray) { let on = null; for (const id of front) { const far = petOf(id)?.touched(ray) ?? null; if (far !== null && (!on || far < on.far)) on = { id, far }; } return on; },
     /** For a photo: the pets without their names. */
     plainPets(on) { for (const id of [ME, ...front]) petOf(id)?.plain(on); },
+    hasPet: (id) => !!petOf(id),
     get withPets() { return front.length > 0 && withPets(); },
     get riding() { return !!riding; },
     /** When someone sits (world/sitting.js): fn (dt, ids, places) -> { x, z, yaw, speed, sit: height | null } for each, and home: { x, z, yaw, seat: 0 | 1 } where the pet waits meanwhile; null = everyone stands in their place. */

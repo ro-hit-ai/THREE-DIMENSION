@@ -214,6 +214,7 @@ STATIONS = {  # frontend/src/world/carMusic.js: riding along, one of them may pu
     "evening": "I put on something for the evening. Too loud?", "jazz": "A little jazz for the road. Okay with you?",
     "lofi": "I like quiet beats in the car.", "desi": "I put on some desi beats. Now it is a real drive!"}
 MUSIC = (45, 75)
+LINES = ((0, 1, 2), (3, 4, 5), (6, 7, 8), (0, 3, 6), (1, 4, 7), (2, 5, 8), (0, 4, 8), (2, 4, 6))  # frontend/src/games/tictactoe.js
 ARRIVES = ["Hey! Can I join you?", "Hi! Good to see you.", "Hello! What are we doing?"]
 STAY = (120, 300)  # seconds one of them stays before another comes
 INNER, OUTER, PACE, TICK = 3.0, 7.4, 1.05, 0.25  # they walk round the fountain, not through it
@@ -431,6 +432,8 @@ class Beside:
         self.tea = False  # at tea at home: they stay on their seat
         self.host = False  # at our place
         self.knocks = False  # invited to theirs, and the door is not open yet
+        self.game: list[int] | None = None  # tic-tac-toe: the fields in the order they were taken; the other one asked, so they begin the even rounds
+        self.round = 0
         self.radio = False  # somebody chose the music already
         self.driving = False  # both sit in the car, and in no place
         self.asks = False  # riding along, they once say where they would like to go (frontend/src/world/goals.js)
@@ -461,6 +464,7 @@ class Beside:
         elif kind == "peer-left":
             self.visit += 1
             self.busy = self.tea = False
+            self.game = None
             self.others.discard(m["id"])
         elif kind == "relay" and isinstance(m.get("data"), dict):
             d = m["data"]
@@ -477,6 +481,11 @@ class Beside:
             doing = d["data"].get("doing") if d.get("type") == "date" and isinstance(d.get("data"), dict) else None
             if isinstance(doing, dict):
                 self.together(doing)
+            data = d["data"] if d.get("type") == "date" and isinstance(d.get("data"), dict) else {}
+            if isinstance(data.get("ttt"), dict):
+                self.plays(data["ttt"])
+            if isinstance(data.get("together"), dict) and data["together"].get("selfie") == "ask":
+                self.later(pick.uniform(1.5, 3), lambda: self.tell(type="date", data={"together": {"selfie": "yes"}}))
             visit = d["data"].get("visit") if d.get("type") == "date" and isinstance(d.get("data"), dict) else None
             if isinstance(visit, dict):
                 self.visiting(visit)
@@ -486,6 +495,39 @@ class Beside:
                 self.later(pick.uniform(2, 5), self.tell_line, answer(self.w.p, d["text"], pick))
             elif d.get("type") == "gesture" and d.get("name") in ("wave", "laugh", "dance"):
                 self.later(pick.uniform(1, 2), self.act, d["name"])
+
+    def plays(self, t: dict) -> None:
+        """Tic-tac-toe (frontend/src/games/tictactoe.js): says yes and plays, not perfectly."""
+        pick, wait = self.w.pick, lambda what: self.later(self.w.pick.uniform(1.6, 3.2), what)
+        if t.get("ask"):
+            self.game, self.round = [], 0
+            wait(lambda: self.tell(type="date", data={"ttt": {"yes": 1}}))
+        elif t.get("no"):
+            self.game = None
+        elif self.game is None:
+            return
+        elif "again" in t:
+            self.game, self.round = [], self.round + 1
+            if self.round % 2:
+                wait(self.puts)
+        elif t.get("cell") in range(9) and t["cell"] not in self.game:
+            self.game.append(t["cell"])
+            if not self.over():
+                wait(self.puts)
+
+    def over(self) -> bool:
+        return len(self.game) == 9 or any(set(line) <= set(side) for side in (self.game[::2], self.game[1::2]) for line in LINES)
+
+    def puts(self) -> None:
+        if self.game is None or self.over() or len(self.game) % 2 == self.round % 2:
+            return  # not their turn
+        free, pick = [c for c in range(9) if c not in self.game], self.w.pick
+        mine, theirs = self.game[len(self.game) % 2 :: 2], self.game[(len(self.game) + 1) % 2 :: 2]
+        wins = lambda side: [c for c in free if any(c in ln and set(ln) - {c} <= set(side) for ln in LINES)]  # noqa: E731
+        cell = pick.choice(wins(mine) or (pick.random() < 0.7 and wins(theirs)) or free)
+        n = len(self.game)
+        self.game.append(cell)
+        self.tell(type="date", data={"ttt": {"cell": cell, "n": n, "round": self.round}})
 
     def tune(self) -> None:
         """Puts on a station, when nobody has and they are still driving."""
@@ -504,7 +546,7 @@ class Beside:
             self.later(pick.uniform(low, high), lambda: n == self.visit and what())
 
         def about() -> None:
-            if not self.tea:
+            if not self.tea and self.game is None:
                 self.tell(type="date", data={"walk": {"to": [round(pick.uniform(-3, 3), 2), round(pick.uniform(-1.5, 2), 2)]}})
             then(9, 18, about)
 
