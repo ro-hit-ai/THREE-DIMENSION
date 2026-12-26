@@ -2,7 +2,7 @@
 // measured surface, in the rest pose; clothes are bound to the same bones as the body, hard things hang on one bone.
 import * as THREE from 'three';
 import { ARM, clothMaterial } from './cloth.js';
-import { loadTailored, sewTailored } from './tailored.js';
+import { loadTailored, sewTailored, wearing } from './tailored.js';
 import { METALS } from './wardrobe.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
@@ -16,6 +16,11 @@ export const LAYERS = {
   waistcoat: { off: 0.006, cut: [0.006, 0.05, 0, 0.955], neck: 1.5, trim: 0.004 },
   hoodie: { off: 0.013, cut: [0, 0, 0.53, 0.92], neck: 1.53, trim: 0.022, closed: true, hood: true },
   kurta: { off: 0.008, cut: [0, 0, 0.52, 0.93], neck: 1.525, trim: 0.012, closed: true, skirt: [0.5, 0.05] },
+  overcoat: { off: 0.015, cut: [0.022, 0.062, 0.535, 0.93], neck: 1.53, lapel: 0.055, skirt: [0.4, 0.05] },
+  denim: { off: 0.013, cut: [0.03, 0.055, 0.535, 0.93], neck: 1.53, trim: 0.012 },
+  nehru: { off: 0.009, cut: [0, 0, 0, 0.94], neck: 1.54, trim: 0.006, closed: true, buttons: true },
+  sweater: { off: 0.014, cut: [0, 0, 0.53, 0.92], neck: 1.54, trim: 0.02, closed: true },
+  anarkali: { off: 0.007, cut: [0, 0, 0.535, 0.93], neck: 1.53, trim: 0.014, closed: true, skirt: [0.27, 0.16] },
   sherwani: { off: 0.01, cut: [0, 0, 0.535, 0.93], neck: 1.545, trim: 0.016, closed: true, skirt: [0.48, 0.04], buttons: true },
 };
 
@@ -24,6 +29,8 @@ export const LAYERS = {
  * { place: her body's vertices in his rest pose, part: 0 body, 1 arm, 2 leg per vertex, solid: what rays meet (her body and head in his pose),
  *   skeleton: her bones bound as his, jointTo(bone), boneAt(bone): his }
  */
+/** Garments that also exist as cloth (public/models/clothes, tools/clothes). */
+export const TAILORED = ['sherwani', 'kurta', 'anarkali', 'blazer', 'overcoat', 'jacket', 'denim', 'waistcoat', 'nehru', 'hoodie', 'sweater'];
 /** changed(): a garment that had to be fetched is here; wear the look again */
 export function createOutfit({ body, head, bones, model, fit = null, changed = null }) {
   const position = body.geometry.attributes.position, uv = body.geometry.attributes.uv, joints = {};
@@ -103,31 +110,44 @@ export function createOutfit({ body, head, bones, model, fit = null, changed = n
     m.bind(fit && !own ? fit.skeleton : body.skeleton, body.bindMatrix); m.frustumCulled = false; m.castShadow = m.receiveShadow = true;
     return m;
   }
-  // ---- clothes made as cloth (tailored.js), for the man's own body: until the file is here, on her, and with a pattern or a print, the drawn one ----
-  let hisShape = true; const allOfBody = body.geometry.index, ready = new Map();
-  function tailored(look, print) {
-    if (fit || !changed || !hisShape || look.layer !== 'sherwani' || look.layerPattern !== 'plain' || print) return null;
-    const kept = ready.get(look.layer);
-    if (kept === undefined) { ready.set(look.layer, null); loadTailored(look.layer).then((k) => { ready.set(look.layer, k); changed(); }, (e) => console.warn('The drawn coat stays:', e.message)); }
+  // ---- clothes made as cloth (tailored.js), for the man's own body and for hers: until the file is here, and on another shape, the drawn one ----
+  let hisShape = true; const allOfBody = body.geometry.index, ready = new Map(), covers = new Map();
+  function tailored(layer) {
+    if (!changed || !hisShape || !TAILORED.includes(layer)) return null;
+    const name = `${layer}-${fit ? 'her' : 'him'}`, kept = ready.get(name);
+    if (kept === undefined) { ready.set(name, null); loadTailored(name).then((k) => { ready.set(name, k); changed(); }, (e) => { ready.delete(name); console.warn('The drawn clothes stay:', e.message); }); }
     return kept ?? null;
   }
-  let underCoat = null;
-  /** The shirt under a closed coat is not drawn: its collar and rolled cuffs would show through. */
-  function hideShirt() {
-    if (!underCoat) {
-      const under = Array.from({ length: position.count }, (_, i) => isArm(i) || (isBody(i) && position.getY(i) > 0.9)), src = allOfBody, index = [], arms = ['L', 'R'].map((s) => ['Forearm', 'Hand'].map((n) => V(0, 0, 0).setFromMatrixPosition(body.skeleton.boneInverses[boneAt(`${s}_${n}`)].clone().invert())));
-      const sleeve = (i) => { const [e, h] = arms[position.getX(i) > 0 ? 0 : 1], d = h.clone().sub(e); return V().fromBufferAttribute(position, i).sub(e).dot(d) / d.lengthSq() < 0.93; };
-      const gone = under.map((u, i) => u && (!isArm(i) || sleeve(i)));
+  /**
+   * What lies wholly under a garment is not drawn, or the shirt's folds, collar and rolled cuffs would come through. how: 'all' the shirt, 'most' all but the
+   * front and the collar, 'torso' all but the sleeves, 'back' only behind.
+   */
+  function hideUnder({ hide, hem, open }) {
+    const name = `${hide} ${hem} ${open}`, wide = (y) => { const k = open.findIndex(([h]) => h >= y); if (k <= 0) return open.at(k)[1]; const [a, b] = [open[k - 1], open[k]]; return a[1] + ((b[1] - a[1]) * (y - a[0])) / (b[0] - a[0]); }; // open: how far the front stands open at some heights
+    if (!covers.has(name)) {
+      const inv = (fit?.skeleton ?? body.skeleton).boneInverses, src = allOfBody, index = [], arms = ['L', 'R'].map((s) => ['Forearm', 'Hand'].map((n) => V(0, 0, 0).setFromMatrixPosition(inv[boneAt(`${s}_${n}`)].clone().invert()))), low = Math.max(0.85, hem);
+      const gone = Array.from({ length: position.count }, (_, i) => {
+        const x = place.getX(i), y = place.getY(i), z = place.getZ(i);
+        if (isArm(i)) { if (hide === 'torso' || hide === 'back') return false; const [e, h] = arms[x > 0 ? 0 : 1], d = h.clone().sub(e); return V(x, y, z).sub(e).dot(d) / d.lengthSq() < 0.93; }
+        if (Math.abs(x) > 0.3 || y < low) return false; // also the top of the trousers
+        if ((hide === 'torso' || hide === 'back') && y > 1.15 && Math.abs(x) > 0.15) return false; // the shirt's shoulders, at the armholes
+        return hide === 'all' || hide === 'torso' || (y < 1.44 && (z < (fit ? -0.05 : -0.02) || (y < 1.42 && Math.abs(x) > wide(y) + (wide(y) < 0.004 ? -1 : 0.034))));
+      });
       for (let t = 0; t < src.count; t += 3) { const v = [src.getX(t), src.getX(t + 1), src.getX(t + 2)]; if (!v.every((i) => gone[i])) index.push(...v); }
-      underCoat = new THREE.Uint16BufferAttribute(index, 1);
+      covers.set(name, { index: new THREE.Uint16BufferAttribute(index, 1), gone });
     }
-    body.geometry.setIndex(underCoat);
-    // the trousers are drawn in under the skirts of the coat, or a thigh would come through when it moves; below the hem they are as wide as ever
-    const p = position.array;
-    for (let i = 0; i < position.count; i++) {
-      const y = p[3 * i + 1]; if (y < 0.4 || y > 1.05 || isArm(i) || Math.abs(p[3 * i]) > 0.3) continue;
-      const k = 1 - 0.4 * smooth(0.4, 0.5, y), s = Math.sign(p[3 * i]) * 0.085 * smooth(1.0, 0.86, y);
-      p[3 * i] = s + (p[3 * i] - s) * k; p[3 * i + 2] = 0.002 + (p[3 * i + 2] - 0.002) * k - 0.022 * smooth(0.4, 0.5, y) * smooth(0.95, 0.8, y);
+    const { index, gone } = covers.get(name), p = position.array; body.geometry.setIndex(index);
+    // where a drawn triangle still reaches under the garment it dives below it
+    for (let i = 0; i < position.count; i++) if (!isArm(i) && Math.abs(place.getX(i)) < 0.3 && place.getY(i) > Math.max(0.85, hem) && (gone[i] || place.getY(i) < 1.42)) { const seam = ['torso', 'back'].includes(hide) && place.getY(i) > 1.15 ? 1 - smooth(0.13, 0.165, Math.abs(place.getX(i))) : 1; const deep = (gone[i] ? 0.03 : 0.01 + (fit ? 0.03 : 0.022) * smooth(-0.012, 0.014, Math.abs(place.getX(i)) - wide(place.getY(i)))) * seam, x = place.getX(i), z = place.getZ(i) + (fit ? 0.02 : 0), r = Math.hypot(x, z) || 1; p[3 * i] -= (deep * x) / r; p[3 * i + 2] -= (deep * z) / r; }
+    position.needsUpdate = true;
+    if (hem > 0.7) return;
+    // the trousers are drawn in under long skirts, or a thigh would come through when it moves; below the hem they are as wide as ever
+    const a = hem - (hem < 0.35 ? 0.14 : 0.06), b = hem + 0.04, side = (i) => (place.getX(i) > 0 ? 1 : 0), slice = (y) => Math.round(y / 0.04), middle = new Map(); // of each leg, at every 4 cm
+    const legs = Array.from({ length: position.count }, (_, i) => i).filter((i) => { const y = place.getY(i); return y > a - 0.08 && y < 1.05 && !isArm(i) && Math.abs(place.getX(i)) < 0.3; });
+    for (const i of legs) for (const d of [-1, 0, 1]) { const k = `${side(i)} ${slice(place.getY(i)) + d}`, x = place.getX(i), z = place.getZ(i), m = middle.get(k); if (m) { m[0] = Math.min(m[0], x); m[1] = Math.max(m[1], x); m[2] = Math.min(m[2], z); m[3] = Math.max(m[3], z); } else middle.set(k, [x, x, z, z]); }
+    for (const i of legs) {
+      const x = place.getX(i), y = place.getY(i), z = place.getZ(i), m = middle.get(`${side(i)} ${slice(y)}`), k = 0.5 * smooth(a, b, y), up = smooth(1.0, 0.86, y);
+      p[3 * i] -= (x - ((m[0] + m[1]) / 2) * up) * k; p[3 * i + 2] -= (z - (m[2] + m[3]) / 2) * k + 0.03 * smooth(0.42, 0.58, y) * smooth(0.95, 0.8, y);
     }
     position.needsUpdate = true;
   }
@@ -286,10 +306,11 @@ export function createOutfit({ body, head, bones, model, fit = null, changed = n
   const clothMaterialFor = (c) => paint(c, 0.55);
 
   const group = { list: [], add(joint, ...objects) { const g = new THREE.Group(); g.name = 'wardrobe'; g.matrixAutoUpdate = false; g.matrix.copy(joints[joint].to); g.add(...objects); joints[joint].bone.add(g); this.list.push(g); return g; }, skin(m) { m.name = 'wardrobe'; body.parent.add(m); this.list.push(m); } };
+  let inUse = null;
   function clear() {
-    if (body.geometry.index !== allOfBody) { body.geometry.setIndex(allOfBody); position.array.set(shippedLegs.position); position.needsUpdate = true; } // see hideShirt
+    if (body.geometry.index !== allOfBody) { body.geometry.setIndex(allOfBody); position.array.set(shippedLegs.position); position.needsUpdate = true; } // see hideUnder
     for (const o of group.list) { o.removeFromParent(); o.traverse((m) => { if (!m.isMesh) return; m.geometry.dispose(); m.material.dispose(); m.dispose?.(); }); }
-    group.list = [];
+    group.list = []; inUse?.off(); inUse = null;
   }
 
   /** hair: { top, wide }: how far the hair stands off the skull above and at the sides (metres). grow: size of the head against the shipped one. */
@@ -413,14 +434,14 @@ export function createOutfit({ body, head, bones, model, fit = null, changed = n
    * @returns {{hatPlane: THREE.Vector4, covered: boolean}} the plane above which hair is hidden, and whether an outer garment carries the print
    */
   function wear(look, { at, hair = { top: 0.01, wide: 0.01 }, print = null } = {}) {
-    clear(); slimLegs(false); let hidden = false; // garments are measured on the shipped body
+    clear(); slimLegs(false); let under = null; // garments are measured on the shipped body
     const def = LAYERS[look.layer], closed = def?.closed ? def.off : 0;
     if (def) {
       const material = (o) => clothMaterial({ a: look.layerColor, b: look.layerColor2, kind: look.layerPattern, rough: look.layer === 'jacket' ? 0.55 : 0.85, cut: def.cut, neck: def.neck, trim: def.trim, lapel: def.lapel, print: def.closed ? print : null, ...o });
-      const coat = tailored(look, print);
-      if (coat) { for (const m of sewTailored(coat, body, { a: look.layerColor, b: look.layerColor2, metal: METALS.gold })) group.skin(m); hidden = true; } else group.skin(garment(def, material()));
+      const coat = tailored(look.layer);
+      if (coat) { for (const m of sewTailored(coat, body, { a: look.layerColor, b: look.layerColor2, metal: METALS.gold, kind: look.layerPattern, print: def.closed ? print : null, skeleton: fit?.skeleton })) group.skin(m); under = coat.data.head; inUse = wearing(coat); } else group.skin(garment(def, material()));
       if (def.skirt && !coat) group.skin(skirt(0.975, def.skirt[0], def.skirt[1], def.off + 0.004, material({ cut: [0, 0, 1, def.skirt[0]], neck: 9 }), 0.002));
-      if (def.hood) { // the hood lies on the back, its edge comes round the neck
+      if (def.hood && !coat) { // the hood lies on the back, its edge comes round the neck
         const g = new THREE.SphereGeometry(1, 28, 18); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); p.setXYZ(i, x * 0.105, 1.475 + y * 0.075, -0.105 + z * 0.05 + 0.03 * (y > 0 ? y : 0)); } g.computeVertexNormals(); clothPart(g, 3);
         const rim = tube(Array.from({ length: 20 }, (_, i) => { const a = (i / 20) * 2 * Math.PI; return V(Math.sin(a) * 0.092, 1.522 - 0.026 * Math.cos(a), -0.012 + Math.cos(a) * 0.092); }), 0.0155, true, 60, 12); clothPart(rim, 3);
         const cords = [1, -1].map((s) => tube([1.485, 1.44, 1.39, 1.35].map((y) => V(s * 0.028, y, frontZ(s * 0.028, y) + def.off + 0.004)), 0.0022, false, 20, 6));
@@ -445,7 +466,7 @@ export function createOutfit({ body, head, bones, model, fit = null, changed = n
     let grow = 1;
     if (at) { let a = 0, b = 0; for (let i = 0; i < shipped.length; i += 3) if (shipped[i + 1] > 1.72) { a = Math.max(a, Math.abs(shipped[i])); b = Math.max(b, Math.abs(at[i])); } grow = Math.max(0.95, Math.min(1.12, b / a)); }
     slimLegs(look.bottom !== 'trousers' && look.legs !== 'trousers');
-    if (hidden) hideShirt(); // last: things are measured on the whole body
+    if (under) hideUnder(under); // last: things are measured on the whole body
     return { grow, hatPlane: wearHat(look.hat, look.hatColor, hair, grow), covered: !!def?.closed };
   }
   /** Before the body's vertices change (another figure, female.js): takes everything off and gives the legs back their own shape. */

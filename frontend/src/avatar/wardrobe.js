@@ -7,7 +7,7 @@ export const WARDROBE = {
     ['zigzag', 'Zigzag', '⚡'], ['camo', 'Camo', '🪖'], ['tiedye', 'Tie-dye', '🌀'], ['rainbow', 'Rainbow', '🌈'], ['galaxy', 'Galaxy', '🌌'], ['sequins', 'Sequins', '✨']],
   bottom: [['trousers', 'Trousers', '👖'], ['skirt', 'Skirt', '🩳'], ['longskirt', 'Long skirt', '👗']],
   legs: [['bare', 'Bare legs', '🦵'], ['leggings', 'Leggings', '🧦'], ['trousers', 'Trousers', '👖']], // under a skirt
-  layer: [['none', 'None', '🚫'], ['jacket', 'Jacket', '🧥'], ['blazer', 'Blazer', '🤵'], ['waistcoat', 'Waistcoat', '🦺'], ['hoodie', 'Hoodie', '🐻'], ['kurta', 'Kurta', '🪔'], ['sherwani', 'Sherwani', '👑'], ['cape', 'Cape', '🦸']],
+  layer: [['none', 'None', '🚫'], ['jacket', 'Jacket', '🧥'], ['blazer', 'Blazer', '🤵'], ['overcoat', 'Overcoat', '🧥'], ['denim', 'Denim', '👖'], ['waistcoat', 'Waistcoat', '🦺'], ['nehru', 'Nehru jacket', '🦺'], ['sweater', 'Sweater', '🧶'], ['hoodie', 'Hoodie', '🐻'], ['kurta', 'Kurta', '🪔'], ['sherwani', 'Sherwani', '👑'], ['anarkali', 'Anarkali', '💃'], ['cape', 'Cape', '🦸']],
   neckwear: [['none', 'None', '🚫'], ['tie', 'Tie', '👔'], ['bowtie', 'Bow tie', '🎀'], ['scarf', 'Scarf', '🧣']],
   hat: [['none', 'None', '🚫'], ['cap', 'Cap', '🧢'], ['beanie', 'Beanie', '🧶'], ['tophat', 'Top hat', '🎩'], ['cowboy', 'Cowboy', '🤠'], ['turban', 'Turban', '👳'], ['graduate', 'Graduate', '🎓'], ['party', 'Party', '🥳'],
     ['crown', 'Crown', '👑'], ['flowers', 'Flowers', '🌸'], ['headphones', 'Headphones', '🎧'], ['cat', 'Cat ears', '🐱'], ['bunny', 'Bunny', '🐰'], ['halo', 'Halo', '😇']],
@@ -61,6 +61,9 @@ export const LOOKS = [
   { name: 'Leather', group: 'Everyday', icon: '🧥', look: { topColor: '#d9d6cf', bottomColor: '#2c3644', shoeColor: '#2a211c', layer: 'jacket', layerColor: '#241f1d', layerColor2: '#8d8a84' } },
   { name: 'Linen', group: 'Everyday', icon: '☀️', look: { topColor: '#d8cdb8', bottomColor: '#8b7d68', shoeColor: '#6b4a32', wrist: 'watch' } },
   { name: 'Autumn', group: 'Everyday', icon: '🍂', look: { topColor: '#e4ddcf', bottomColor: '#2d3138', shoeColor: '#4a3222', layer: 'jacket', layerColor: '#46523f', layerColor2: '#2e372a' } },
+  { name: 'Denim', group: 'Everyday', icon: '👖', look: { topColor: '#e9e6df', bottomColor: '#23262c', shoeColor: '#6b4a32', layer: 'denim', layerColor: '#3f5f86', layerColor2: '#c98f4a', wrist: 'watch', metal: 'silver' } },
+  { name: 'Roll neck', group: 'Everyday', icon: '🧶', look: { topColor: '#e2d8c3', bottomColor: '#39404c', shoeColor: '#4a3222', layer: 'sweater', layerColor: '#e2d8c3', layerColor2: '#a9833f', wrist: 'watch' } },
+  { name: 'Overcoat', group: 'Work and evening', icon: '🧥', look: { topColor: '#e8e4da', bottomColor: '#23262c', shoeColor: '#2a1f1a', layer: 'overcoat', layerColor: '#b08a5c', layerColor2: '#5e4d3b', wrist: 'watch' } },
   { name: 'Office', group: 'Work and evening', icon: '💼', look: { topColor: '#cdd8e3', bottomColor: '#3a3f47', shoeColor: '#2a1f1a', layer: 'blazer', layerColor: '#3a3f47', layerColor2: '#2a2e34', neckwear: 'tie', neckColor: '#26354d', wrist: 'watch', metal: 'silver' } },
   { name: 'Boss', group: 'Work and evening', icon: '💼', look: { topColor: '#ffffff', bottomColor: '#20283a', shoeColor: '#5b2f18', layer: 'blazer', layerColor: '#20283a', layerColor2: '#151b29', neckwear: 'tie', neckColor: '#6a1f2c', wrist: 'watch' } },
   { name: 'Dinner', group: 'Work and evening', icon: '🍷', look: { topColor: '#2a2d33', bottomColor: '#15171b', shoeColor: '#14110f', layer: 'blazer', layerColor: '#17191d', layerColor2: '#0d0e10', wrist: 'watch', metal: 'silver' } },
@@ -69,6 +72,8 @@ export const LOOKS = [
   { name: 'Kurta', group: 'Celebrations', icon: '🪔', look: { topColor: '#efe8da', bottomColor: '#efe8da', shoeColor: '#6b4a2f', layer: 'kurta', layerColor: '#e6dcc6', layerColor2: '#a9833f', wrist: 'watch' } },
   { name: 'Sherwani', group: 'Celebrations', icon: '👑', look: { topColor: '#efe6d2', bottomColor: '#efe6d2', shoeColor: '#7a5631', layer: 'sherwani', layerColor: '#d9ccb0', layerColor2: '#a9833f', rings: 'band' } },
   { name: 'Bandhgala', group: 'Celebrations', icon: '✨', look: { topColor: '#1c2738', bottomColor: '#1c2738', shoeColor: '#2a1f1a', layer: 'sherwani', layerColor: '#1c2738', layerColor2: '#b39a63', wrist: 'watch' } },
+  { name: 'Nehru jacket', group: 'Celebrations', icon: '✨', look: { topColor: '#efe8da', bottomColor: '#efe8da', shoeColor: '#6b4a2f', layer: 'nehru', layerColor: '#6a1f2c', layerColor2: '#c09a52', wrist: 'watch' } },
+  { name: 'Anarkali', group: 'Celebrations', icon: '💃', look: { topColor: '#efe8da', bottomColor: '#efe8da', shoeColor: '#7a5631', layer: 'anarkali', layerColor: '#14595a', layerColor2: '#d0a04e', earrings: 'jhumka', wrist: 'bangles' } },
   { name: 'Festive', group: 'Celebrations', icon: '🪔', look: { topColor: '#f3ecdd', bottomColor: '#f3ecdd', shoeColor: '#6b4a2f', layer: 'kurta', layerColor: '#b9822f', layerColor2: '#6a1f2c', wrist: 'watch' } },
   { name: 'Diwali', group: 'Celebrations', icon: '✨', look: { topColor: '#f0e7d3', bottomColor: '#f0e7d3', shoeColor: '#7a5631', layer: 'sherwani', layerColor: '#1f4038', layerColor2: '#b8934f', wrist: 'watch' } },
   { name: 'Royal', group: 'Celebrations', icon: '👑', look: { topColor: '#f1e6cf', bottomColor: '#f1e6cf', shoeColor: '#8a6a35', layer: 'sherwani', layerColor: '#5c1626', layerColor2: '#c09a52', hat: 'turban', hatColor: '#c8b48c', necklace: 'pearls', rings: 'gem' } },
@@ -95,7 +100,7 @@ const TOGETHER = [
 ];
 /** A random outfit one could go out in: colours that go together, at most one thing over the shirt, and few extras. rand() gives 0..1. */
 export function surpriseLook(rand = Math.random) {
-  const [top, over, trim, bottom, shoes, neck] = pick(TOGETHER, rand), layer = pick(['none', 'jacket', 'blazer', 'blazer', 'waistcoat', 'hoodie', 'kurta'], rand), smart = ['blazer', 'waistcoat'].includes(layer);
+  const [top, over, trim, bottom, shoes, neck] = pick(TOGETHER, rand), layer = pick(['none', 'jacket', 'blazer', 'overcoat', 'denim', 'waistcoat', 'hoodie', 'sweater', 'kurta', 'nehru'], rand), smart = ['blazer', 'waistcoat'].includes(layer);
   return normalizeLook({
     topColor: top, bottomColor: bottom, shoeColor: shoes, layer, layerColor: over, layerColor2: trim, topPattern: layer === 'none' && rand() < 0.3 ? 'pinstripe' : 'plain', topColor2: over,
     neckwear: smart && rand() < 0.4 ? 'tie' : 'none', neckColor: neck, neckColor2: trim,

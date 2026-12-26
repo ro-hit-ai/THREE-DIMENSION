@@ -28,7 +28,7 @@ import { BIPED, createRetarget, proxyJoints } from './retarget.js';
 import { DEFAULT_SPEC, SHAPE_REACH, fullnessOf, normalizeSpec, shapeWeights } from './spec.js';
 import { LENGTH_REACH, addShapeMorphs } from './headShape.js';
 import { bodyDress } from './cloth.js';
-import { createOutfit, planShades, printTexture } from './outfit.js';
+import { LAYERS, createOutfit, planShades, printTexture } from './outfit.js';
 import { DEFAULT_LOOK, WARDROBE, normalizeLook } from './wardrobe.js';
 import { buildGlasses, planGlasses, sideFinder } from './glasses.js';
 import { FEATURE_POINTS, featurePairs, placeFeatures, planProfile, profileOffset } from './faceProfile.js';
@@ -950,7 +950,7 @@ export function buildMaleRig({ model, textures, faceModel = null }, { renderer =
     u.topKind.value = kinds.indexOf(worn.topPattern); u.legKind.value = kinds.indexOf(worn.bottomPattern);
     if (headMoved) for (let i = 0; i < at.length; i++) at[i] += headMoved[i];
     hairDye.hairFx.value = WARDROBE.hairFx.findIndex(([v]) => v === worn.hairFx); hairDye.hairFxColor.value.set(worn.hairFxColor);
-    const c = new THREE.Color(worn.layer === 'hoodie' || worn.layer === 'kurta' || worn.layer === 'sherwani' ? worn.layerColor : worn.topColor ?? '#a0b8cc'), ink = 0.3 * c.r + 0.59 * c.g + 0.11 * c.b > 0.3 ? '#1b1d24' : '#ffffff';
+    const c = new THREE.Color(LAYERS[worn.layer]?.closed ? worn.layerColor : worn.topColor ?? '#a0b8cc'), ink = 0.3 * c.r + 0.59 * c.g + 0.11 * c.b > 0.3 ? '#1b1d24' : '#ffffff';
     if (printed?.text !== worn.print || printed?.ink !== ink) { printed?.map?.dispose(); printed = { text: worn.print, ink, map: printTexture(worn.print, ink) }; }
     const { hatPlane, grow } = outfit.wear(worn, { at, hair: hairSize(), print: printed.map });
     hairDye.hatPlane.value.copy(hatPlane); hairDye.hatPress.value = hatPlane.w < 9 && lastSpec?.hair_style !== 'ponytail' ? grow : 0; // a tail stays a tail

@@ -19,7 +19,7 @@ import { createFingers } from './fingers.js';
 import { BIPED, createRetarget, proxyJoints } from './retarget.js';
 import { DEFAULT_SPEC, FEMALE_HAIR, FEMALE_HAIR_STYLES, normalizeSpec } from './spec.js';
 import { bodyDress } from './cloth.js';
-import { createOutfit, planShades, printTexture } from './outfit.js';
+import { LAYERS, createOutfit, planShades, printTexture } from './outfit.js';
 import { DEFAULT_LOOK, WARDROBE, normalizeLook } from './wardrobe.js';
 import { buildGlasses, sideFinder } from './glasses.js';
 import { HEAD_TOP, buildHair, buildScalp, capGrow, fuzzOf, fuzzOnly, hairHigher, hairTint, scalpDarkness, skinAlong } from './hairStyles.js';
@@ -188,7 +188,7 @@ export function buildFemaleRig({ model, textures, faceModel = null, faceMap = nu
   const bare = headIndex.bare.array, rays = new Uint32Array(body.geometry.index.count + bare.length);
   rays.set(body.geometry.index.array); for (let i = 0; i < bare.length; i++) rays[body.geometry.index.count + i] = bare[i] + body.geometry.attributes.position.count;
   solid.setAttribute('position', new THREE.BufferAttribute(both, 3)); solid.setIndex(new THREE.BufferAttribute(rays, 1));
-  const outfit = createOutfit({ body, head, bones: follow.bones, model, fit: { place, part, solid, skeleton: manSkeleton, jointTo: fit.jointTo, boneAt: (n) => fit.boneAt(n) } });
+  const outfit = createOutfit({ body, head, bones: follow.bones, model, changed: () => dressUp(), fit: { place, part, solid, skeleton: manSkeleton, jointTo: fit.jointTo, boneAt: (n) => fit.boneAt(n) } });
   head.userData.shippedPosition = headPlace;
   let worn = { ...DEFAULT_LOOK }, printed = null, glasses = null;
   /** How far the hair stands off the skull, for hats: { top, wide } in metres (as on the man). */
@@ -224,7 +224,7 @@ export function buildFemaleRig({ model, textures, faceModel = null, faceMap = nu
     u.legC.value.set(worn.legs === 'leggings' ? worn.legColor : worn.bottomColor ?? '#34405a').multiplyScalar(worn.legs === 'leggings' ? 1 : 0.35); if (worn.shoeColor) u.shoeA.value.set(worn.shoeColor);
     u.topKind.value = kinds.indexOf(worn.topPattern); u.legKind.value = kinds.indexOf(worn.bottomPattern);
     hairDye.hairFx.value = WARDROBE.hairFx.findIndex(([v]) => v === worn.hairFx); hairDye.hairFxColor.value.set(worn.hairFxColor);
-    const c = new THREE.Color(worn.layer === 'hoodie' || worn.layer === 'kurta' || worn.layer === 'sherwani' ? worn.layerColor : worn.topColor ?? '#c4687e'), ink = 0.3 * c.r + 0.59 * c.g + 0.11 * c.b > 0.3 ? '#1b1d24' : '#ffffff';
+    const c = new THREE.Color(LAYERS[worn.layer]?.closed ? worn.layerColor : worn.topColor ?? '#c4687e'), ink = 0.3 * c.r + 0.59 * c.g + 0.11 * c.b > 0.3 ? '#1b1d24' : '#ffffff';
     if (printed?.text !== worn.print || printed?.ink !== ink) { printed?.map?.dispose(); printed = { text: worn.print, ink, map: printTexture(worn.print, ink) }; }
     const { hatPlane, grow } = outfit.wear(worn, { at: headPlace, hair: hairSize(), print: printed.map });
     hairDye.hatPlane.value.copy(hatPlane); hairDye.hatPress.value = hatPlane.w < 9 && style !== 'ponytail' ? grow : 0;
