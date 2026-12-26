@@ -28,7 +28,7 @@ import { BIPED, createRetarget, proxyJoints } from './retarget.js';
 import { DEFAULT_SPEC, SHAPE_REACH, fullnessOf, normalizeSpec, shapeWeights } from './spec.js';
 import { LENGTH_REACH, addShapeMorphs } from './headShape.js';
 import { bodyDress } from './cloth.js';
-import { createOutfit, planShades, printTexture } from './outfit.js';
+import { LAYERS, createOutfit, planShades, printTexture } from './outfit.js';
 import { DEFAULT_LOOK, WARDROBE, normalizeLook } from './wardrobe.js';
 import { buildGlasses, planGlasses, sideFinder } from './glasses.js';
 import { FEATURE_POINTS, featurePairs, placeFeatures, planProfile, profileOffset } from './faceProfile.js';
@@ -39,6 +39,7 @@ import { tintHex, validGains } from './colourCast.js';
 import { hairFor, kindOf } from './hairAhead.js';
 import { buildScalp, curveOf, hairHigher, hairTint, capGrow, scalpDarkness, fuzzOf, fuzzOnly, hangsOf, setPhotoStyle, PROCEDURAL_STYLES } from './hairStyles.js';
 import { withHead } from './hairHang.js';
+import { hairOver } from './hairOver.js';
 import { FEMALE_FACE, movedNormals, planFemaleBody } from './female.js';
 import { LOCKS } from './curls.js';
 import { HIS_HAIR } from './herHair.js';
@@ -880,7 +881,7 @@ export function buildMaleRig({ model, textures, faceModel = null }, { renderer =
       capMesh.visible = false;
       strandMesh.visible = !fuzzOnly(style);
     }
-    return (made[key] = { group, strands, scalp, fuzz, capMesh, strandMesh, hangs: strandMesh.isSkinnedMesh, lying: [cg, g].map((geo) => ({ geo, built: geo.attributes.position.array.slice() })), skin: null, width: 1 });
+    return (made[key] = { group, strands, scalp, fuzz, capMesh, strandMesh, hangs: strandMesh.isSkinnedMesh, lying: [cg, g].map((geo) => ({ geo, built: geo.attributes.position.array.slice() })), skin: null, width: 1, over: null, dress: strandMesh.isSkinnedMesh ? hairOver(strandMesh, h.strands) : null });
   }
   /** Shows or hides one style's hair. */
   const showMade = (m, on) => { m.group.visible = on; if (m.hangs) m.strandMesh.visible = on && !(m.fuzz && fuzzOnly(m.style)); if (m.fuzz) m.fuzz.visible = on; };
@@ -930,8 +931,8 @@ export function buildMaleRig({ model, textures, faceModel = null }, { renderer =
     glasses.add(frame, lenses); bone.add(glasses);
   }
   // ---- dress-up: clothes, hats and jewellery (outfit.js), chosen in the browser, not read from the photo ----
-  let worn = { ...DEFAULT_LOOK }, printed = null, hairShape = null;
-  const outfit = createOutfit({ body, head, bones: follow.bones, model });
+  let worn = { ...DEFAULT_LOOK }, printed = null, hairShape = null, cloth = null; // cloth: the garment that long hair lies on
+  const outfit = createOutfit({ body, head, bones: follow.bones, model, changed: () => dressUp() });
   head.userData.shippedPosition = shippedHead;
   /** How far the hair stands off the skull, for hats: { top, wide } in metres. */
   function hairSize() {
@@ -950,9 +951,10 @@ export function buildMaleRig({ model, textures, faceModel = null }, { renderer =
     u.topKind.value = kinds.indexOf(worn.topPattern); u.legKind.value = kinds.indexOf(worn.bottomPattern);
     if (headMoved) for (let i = 0; i < at.length; i++) at[i] += headMoved[i];
     hairDye.hairFx.value = WARDROBE.hairFx.findIndex(([v]) => v === worn.hairFx); hairDye.hairFxColor.value.set(worn.hairFxColor);
-    const c = new THREE.Color(worn.layer === 'hoodie' || worn.layer === 'kurta' || worn.layer === 'sherwani' ? worn.layerColor : worn.topColor ?? '#a0b8cc'), ink = 0.3 * c.r + 0.59 * c.g + 0.11 * c.b > 0.3 ? '#1b1d24' : '#ffffff';
+    const c = new THREE.Color(LAYERS[worn.layer]?.closed ? worn.layerColor : worn.topColor ?? '#a0b8cc'), ink = 0.3 * c.r + 0.59 * c.g + 0.11 * c.b > 0.3 ? '#1b1d24' : '#ffffff';
     if (printed?.text !== worn.print || printed?.ink !== ink) { printed?.map?.dispose(); printed = { text: worn.print, ink, map: printTexture(worn.print, ink) }; }
-    const { hatPlane, grow } = outfit.wear(worn, { at, hair: hairSize(), print: printed.map });
+    const { hatPlane, grow, sewn } = outfit.wear(worn, { at, hair: hairSize(), print: printed.map });
+    cloth = sewn; const long = made[keyOf(lastSpec?.hair_style)]; if (long?.hangs) layHair(long);
     hairDye.hatPlane.value.copy(hatPlane); hairDye.hatPress.value = hatPlane.w < 9 && lastSpec?.hair_style !== 'ponytail' ? grow : 0; // a tail stays a tail
     u.printMap.value = printed.map; u.printOn.value = printed.map ? 1 : 0;
   }
@@ -1016,12 +1018,14 @@ export function buildMaleRig({ model, textures, faceModel = null }, { renderer =
   /** Built hair lies on the shipped head: it goes with the skin when the face model reshapes the head. */
   function layHair(m) {
     const skin = shaped?.skin ?? null, width = m.hangs ? widthScale : 1; // long hair is not in the scaled group: the part on the head is made wider in place
-    if (m.skin === skin && m.width === width) return;
-    m.skin = skin; m.width = width;
+    const over = m.hangs ? cloth : null;
+    if (m.skin === skin && m.width === width && m.over === over) return;
+    m.skin = skin; m.width = width; m.over = over;
     for (const { geo, built } of m.lying) {
       const p = geo.attributes.position.array;
       p.set(skin ? moveWithSkin(built, skin) : built);
       if (m.hangs && geo === m.strandMesh.geometry && width !== 1) for (let i = 0; i < p.length; i += 3) p[i] *= 1 + (width - 1) * withHead(p[i + 1]);
+      if (m.hangs && geo === m.strandMesh.geometry) m.dress(over, p);
       geo.attributes.position.needsUpdate = true;
     }
   }

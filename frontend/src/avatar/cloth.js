@@ -73,7 +73,7 @@ export const CLOTH_GLSL = /* glsl */`
   }`;
 
 /** The words or picture on the chest: 14 cm wide, on the front only. */
-const PRINT_GLSL = /* glsl */`
+export const PRINT_GLSL = /* glsl */`
   uniform sampler2D printMap; uniform float printOn;
   vec3 withPrint(vec3 c, vec3 p) {
     vec2 at = vec2(p.x / 0.17 + 0.5, (p.y - 1.215) / 0.17);

@@ -1,0 +1,9 @@
+const {chromium}=require('playwright');const fs=require('fs');const her=process.argv[2]==='her';
+(async()=>{const b=await chromium.launch({args:['--disable-dev-shm-usage','--ignore-gpu-blocklist','--enable-unsafe-swiftshader']});const c=await b.newContext({viewport:{width:500,height:700},reducedMotion:'reduce'});
+await c.addInitScript(()=>{localStorage.helloOff='1';localStorage.makerSeen='1';localStorage.studioWelcomed='1'});const p=await c.newPage();
+await p.route('**/avatar/outfit.js*',async r=>{const x=await r.fetch();let t=await x.text();t=t.replace("const position = body.geometry.attributes.position,","(globalThis.__o ??= []).push({body,head,fit}); const position = body.geometry.attributes.position,");await r.fulfill({response:x,body:t})});
+await p.goto('http://localhost:5173/');await p.waitForTimeout(9000);await p.evaluate(()=>document.querySelector('#nav-avatar').click());if(her)await p.evaluate(()=>document.querySelector('#kind-female').click());await p.waitForTimeout(9000);
+const o=await p.evaluate(her=>{const o=__o.filter(o=>!!o.fit===her).at(-1),{body,head,fit}=o,g=body.geometry,sk=fit?fit.skeleton:body.skeleton;body.updateMatrixWorld(true);
+ const inv=sk.boneInverses.map(m=>[...m.elements]),st=sk.bones.map((x,i)=>[...x.matrixWorld.clone().multiply(sk.boneInverses[i]).elements]);const bi=body.bindMatrix.elements;
+ return{names:sk.bones.map(x=>x.name),parent:sk.bones.map(x=>sk.bones.indexOf(x.parent)),inv,st,bind:[...bi],p:[...(fit?fit.place:g.attributes.position.array)],f:[...g.index.array],j:[...g.attributes.skinIndex.array],w:[...g.attributes.skinWeight.array],wt:g.attributes.skinWeight.array.constructor.name,uv:[...g.attributes.uv.array],hp:[...(fit?head.userData.place:head.geometry.attributes.position.array)],hf:[...head.geometry.index.array]}},her);
+fs.writeFileSync(`${her?'her':'him'}.json`,JSON.stringify(o));console.log(her,o.p.length/3,o.names.length,o.wt,o.bind.slice(0,5));await b.close()})()

@@ -34,7 +34,7 @@ The bodies are modelled with spread fingers. The sixth number of a hand (`finger
 index. Resting hands are closed; a gesture that moves an arm without naming its fingers opens that hand, any other leaves it at rest.
 Under a skirt the trousers' own surface is drawn in to legs (`slimLegs` in `outfit.js`), with other measures for him and for her; her hem is sewn to her
 low shoes, so it stays on the shoe's edge and rises into the instep. Shoes are found by their place in the body's picture, never by colour.
-Over a skirt, a kurta or a sherwani the arms hang further out (`armRoom`): a new wide garment needs a line there.
+Over a skirt, a kurta, a sherwani, an anarkali or an overcoat the arms hang further out (`armRoom`): a new wide garment needs a line there.
 
 ## Hairline
 

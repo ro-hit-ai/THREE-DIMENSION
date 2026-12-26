@@ -8,7 +8,7 @@ const FEET = { l: { forward: -0.02, out: 0.05 }, r: { forward: 0.07, out: 0.13 }
 export const REST_FINGERS = { l: [0.04, 0, 0.06, 0.1, 0.14, 1], r: [0.1, 0.07, 0.12, 0.15, 0.17, 0.95] };
 
 /** How far out the arms hang over these clothes (wardrobe.js), or the hands are in the cloth. */
-export const armRoom = (look) => (look?.bottom === 'longskirt' ? 0.12 : look?.bottom === 'skirt' ? 0.105 : ['kurta', 'sherwani'].includes(look?.layer) ? 0.09 : 0);
+export const armRoom = (look) => (look?.bottom === 'longskirt' ? 0.12 : look?.bottom === 'skirt' ? 0.105 : ['kurta', 'sherwani', 'anarkali', 'overcoat'].includes(look?.layer) ? 0.09 : 0);
 
 const ease = (x) => x * x * x * (x * (6 * x - 15) + 10);
 

@@ -111,5 +111,5 @@ test('looks: grown-up clothes first, every one in a group and with its pictures;
   for (const g of LOOK_GROUPS) assert.ok(LOOKS.some((l) => l.group === g), g);
   assert.equal(new Set(LOOKS.map((l) => l.name)).size, LOOKS.length);
   for (const l of LOOKS) for (const k of ['male', 'female']) assert.ok(fs.existsSync(new URL(`../public/ui/outfit-${k}-${l.name.toLowerCase().replace(/[^a-z]+/g, '')}.webp`, import.meta.url)), `${k} ${l.name}`);
-  for (let i = 1; i < 300; i++) { const l = surpriseLook(seeded(i)); assert.deepEqual([l.hat, l.print, l.hairFx, l.backdrop, l.bottom], ['none', '', 'none', 'studio', 'trousers']); assert.ok(!['cape', 'sherwani'].includes(l.layer) && !['heart', 'star'].includes(l.eyewear)); }
+  for (let i = 1; i < 300; i++) { const l = surpriseLook(seeded(i)); assert.deepEqual([l.hat, l.print, l.hairFx, l.backdrop, l.bottom], ['none', '', 'none', 'studio', 'trousers']); assert.ok(!['cape', 'sherwani', 'anarkali'].includes(l.layer) && !['heart', 'star'].includes(l.eyewear)); }
 });

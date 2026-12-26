@@ -2,7 +2,7 @@
 // Run it again after the avatars or the studio light change:  node tools/make-pictures.mjs http://localhost:5173/ [chrome] [more flags for it]
 // On Linux without a screen Chrome may need --use-angle=gl-egl to have 3D graphics.
 // PICTURES=wear in front makes only the clothes, PICTURES=look only the realistic and the stylized look, PICTURES=outfits the ready-made looks of Dress up,
-// PICTURES=hair the characters, hair and beards; KIND=male or KIND=female: outfits on that body only, FROM=12 from the 13th on, NAMES=Office,Linen only these.
+// PICTURES=hair the characters, hair and beards; KIND=male or KIND=female: clothes and outfits on that body only, FROM=12 from the 13th on, NAMES=Office,Linen only these.
 // It drives Google Chrome directly (no packages), with a fresh profile, so nothing of yours is in the pictures.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -47,14 +47,14 @@ const styles = () => run("[...document.querySelectorAll('.picture-choices')][0].
 
 // clothes, on the man and on the woman: what is worn over the shirt, and trousers or a skirt
 async function clothes() {
-  for (const kind of ['male', 'female']) {
+  for (const kind of ['male', 'female'].filter((k) => (process.env.KIND ?? k) === k)) {
     await run(`document.getElementById('kind-${kind}').click()`);
     await ready();
     await run("document.getElementById('dress-panel').hidden && document.getElementById('dress-toggle').click(); [...document.querySelectorAll('.dress-tab')].find((b) => b.title === 'Clothes').click()");
     await sleep(900);
     for (const [what, label, clip] of [['layer', 'layer', [198, 96, 204, 204]], ['bottom', 'bottom', [165, 265, 270, 270]]]) {
       const tiles = await run(`[...document.querySelectorAll('.dress-grid[aria-label="${label}"] button')].map((b) => b.title)`), values = WARDROBE[what].map(([v]) => v);
-      for (let i = 0; i < values.length; i++) { await run(`document.querySelectorAll('.dress-grid[aria-label="${label}"] button')[${i}].click()`); await sleep(600); await shoot(`wear-${kind}-${what}-${values[i]}`, clip, 132); }
+      for (let i = 0; i < values.length; i++) { await run(`document.querySelectorAll('.dress-grid[aria-label="${label}"] button')[${i}].click()`); await sleep(what === 'layer' ? 3000 : 600); await shoot(`wear-${kind}-${what}-${values[i]}`, clip, 132); }
       if (tiles.length !== values.length) throw new Error(`${label}: ${tiles.length} tiles for ${values.length} choices`);
       await run(`document.querySelectorAll('.dress-grid[aria-label="${label}"] button')[0].click()`);
     }
