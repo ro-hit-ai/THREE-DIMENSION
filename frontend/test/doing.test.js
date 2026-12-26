@@ -1,0 +1,31 @@
+// Something to do for two: two pages against each other.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { THINGS, createDoing } from '../src/world/doing.js';
+
+function two(scene) {
+  const steps = { a: [], b: [] }; let a, b; const wire = (to) => (d) => to().take(JSON.parse(JSON.stringify(d)));
+  a = createDoing({ send: wire(() => b), onStep: (...s) => steps.a.push(s.filter(Boolean).join(' ')) }); b = createDoing({ send: wire(() => a), onStep: (...s) => steps.b.push(s.filter(Boolean).join(' ')) });
+  a.at(scene); b.at(scene); return { a, b, steps };
+}
+test('a coffee: asked, agreed, each picks, both drink, and the cups meet', () => {
+  const { a, b, steps } = two('cafe'); a.ask(); assert.deepEqual([a.state.phase, b.state.phase], ['asked', 'asks']); b.answer(true); a.choose('tea'); assert.equal(a.state.mine, null); a.choose('chai');
+  assert.deepEqual([a.state.phase, b.state.theirs], ['choose', 'chai']); b.choose('espresso'); assert.deepEqual([a.state.phase, b.state.phase, a.state.theirs], ['on', 'on', 'espresso']);
+  a.sip(); assert.ok(b.state.full.them < 1 && b.state.full.me === 1); a.cheers(); assert.ok(b.state.up.them); a.cheers(); b.cheers(); assert.ok(!a.state.up.me && !b.state.up.me);
+  assert.deepEqual(steps.a, ['begin', 'sip me', 'raise me', 'raise them', 'toast']); assert.deepEqual(steps.b, ['begin', 'sip them', 'raise them', 'raise me', 'toast']);
+  for (let i = 0; i < 9; i++) { a.sip(); b.sip(); } assert.deepEqual([a.state.full, b.state.full], [{ me: 0, them: 0 }, { me: 0, them: 0 }]); assert.equal(steps.a.filter((s) => s === 'empty').length, 1);
+  b.stop(); assert.deepEqual([a.state.phase, b.state.phase, steps.a.at(-1)], ['none', 'none', 'end']);
+});
+test('a no is a no for a while; a raised cup is put down again; asking at once is two yeses', () => {
+  const { a, b } = two('cafe'); a.ask(); b.answer(false); assert.equal(a.can, false); a.ask(); assert.equal(b.state.phase, 'none'); a.tick(21); assert.ok(a.can);
+  a.ask(); b.answer(true); a.choose('iced'); b.choose('iced'); a.cheers(); a.tick(7); b.tick(7); assert.ok(!a.state.up.me && !b.state.up.them);
+  const line = []; const c = createDoing({ send: (d) => line.push(d) }); c.at('cafe'); c.ask(); c.take({ doing: { is: 'coffee', ask: true } }); assert.equal(c.state.phase, 'choose');
+});
+test('the sunset goes down by itself for both, and ends when they leave', () => {
+  const { a, b, steps } = two('beach'); b.ask(); a.answer(true); for (let i = 0; i < 80; i++) { a.tick(1); b.tick(1); } assert.deepEqual([a.state.k, b.state.k], [1, 1]); assert.deepEqual(steps.a, ['begin', 'dark']);
+  a.sip(); a.cheers(); assert.equal(steps.a.length, 2, 'nothing to drink here'); a.at(null); assert.equal(steps.a.at(-1), 'end'); b.alone(); assert.equal(b.state.phase, 'none');
+});
+test('nonsense changes nothing', () => {
+  const { a } = two('cafe'); for (const d of [null, 5, {}, { doing: 1 }, { doing: { is: 'sunset', ask: true } }, { doing: { is: 'coffee', yes: true } }, { doing: { is: 'coffee', sip: true } }, { doing: { is: 'coffee', choice: 'constructor' } }]) a.take(d);
+  assert.equal(a.state.phase, 'none'); a.at('streets'); assert.equal(a.can, false); assert.ok(THINGS.cafe.choices.chai);
+});
