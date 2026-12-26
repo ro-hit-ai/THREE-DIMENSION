@@ -27,6 +27,8 @@ export function createSitting({ me, send, onChange = () => {} }) {
     get seated() { return taken.has('me'); },
     get any() { return taken.size > 0; },
     toggle() { if (!plan) return; const n = free(); if (taken.has('me')) put('me', null); else if (n >= 0) put('me', n); else return; tell(); },
+    /** On a certain seat, if it is free: for a table set for two. */
+    sit(n) { if (!plan?.seats[n] || whose(n, 'me') !== undefined || taken.get('me') === n) return; put('me', n); tell(); },
     take(id, data) {
       if (!plan || !data || !('sit' in data)) return;
       const n = data.sit; if (n === null) { if (taken.has(id)) put(id, null); return; }

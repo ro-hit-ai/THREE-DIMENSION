@@ -196,6 +196,7 @@ def friends_step(s: Settings, pick: random.Random) -> int:
 ROOM_FOR = 5  # with everybody: one of the six places always stays free for somebody real
 MOST = 4
 COMES, LETS = (5, 10), (30, 45)  # seconds before one of them joins somebody who is alone; longer while others who are real could
+DRINKS, SIPS = ("espresso", "cappuccino", "chai", "iced", "chocolate"), (8, 14)  # frontend/src/world/doing.js: a coffee together
 GOALS, WISHES = ("beach", "mountains", "hotel", "cafe", "club"), (15, 25)
 ARRIVES = ["Hey! Can I join you?", "Hi! Good to see you.", "Hello! What are we doing?"]
 STAY = (120, 300)  # seconds one of them stays before another comes
@@ -385,6 +386,7 @@ class Beside:
 
     def __init__(self, w: Walker):
         self.w, self.others, self.met = w, set(), False
+        self.drinks = 0  # which coffee it is: one that is over is drunk no further
         self.asks = False  # riding along, they once say where they would like to go (frontend/src/world/goals.js)
 
     def tell(self, **event) -> None:
@@ -419,12 +421,42 @@ class Beside:
                 self.asks = True
                 if not ride["trip"].get("to") and not ride["trip"].get("auto") and not ride["trip"].get("in"):
                     self.later(pick.uniform(*WISHES), lambda: self.tell(type="date", data={"ride": {"wish": pick.choice(GOALS)}}))
+            doing = d["data"].get("doing") if d.get("type") == "date" and isinstance(d.get("data"), dict) else None
+            if isinstance(doing, dict):
+                self.together(doing)
             if "rtc" in d and isinstance(d["rtc"], dict) and "sdp" in d["rtc"]:  # no direct line: through the room server
                 self.w.send(type="relay", data={"rtc": {"none": True, "for": m["from"]}}, to=m["from"])
             elif d.get("type") in ("chat", "speech") and isinstance(d.get("text"), str):
                 self.later(pick.uniform(2, 5), self.tell_line, answer(self.w.p, d["text"], pick))
             elif d.get("type") == "gesture" and d.get("name") in ("wave", "laugh", "dance"):
                 self.later(pick.uniform(1, 2), self.act, d["name"])
+
+    def together(self, d: dict) -> None:
+        """Something to do for two (frontend/src/world/doing.js): says yes, picks a drink, sips, raises the cup too."""
+        what, pick, say = d.get("is"), self.w.pick, lambda **x: self.tell(type="date", data={"doing": {"is": d["is"], **x}})
+        if what not in ("coffee", "sunset"):
+            return
+        if d.get("ask") is True:
+            self.drinks += 1
+            n = self.drinks
+
+            def sip(left: int) -> None:
+                if n == self.drinks and left:
+                    say(sip=True)
+                    self.later(pick.uniform(*SIPS), sip, left - 1)
+
+            def yes() -> None:
+                if n == self.drinks:
+                    say(yes=True)
+                    if what == "coffee":
+                        self.later(pick.uniform(2, 4), lambda: n == self.drinks and say(choice=pick.choice(DRINKS)))
+                        self.later(pick.uniform(14, 20), sip, 6)
+
+            self.later(pick.uniform(1.5, 3), yes)
+        elif d.get("cheers") is True:
+            self.later(pick.uniform(0.8, 1.6), lambda: say(cheers=True))
+        elif d.get("stop") is True:
+            self.drinks += 1
 
     def tell_line(self, text: str) -> None:
         self.tell(type="chat", text=text)
