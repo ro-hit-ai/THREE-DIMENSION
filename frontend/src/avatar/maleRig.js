@@ -931,7 +931,7 @@ export function buildMaleRig({ model, textures, faceModel = null }, { renderer =
   }
   // ---- dress-up: clothes, hats and jewellery (outfit.js), chosen in the browser, not read from the photo ----
   let worn = { ...DEFAULT_LOOK }, printed = null, hairShape = null;
-  const outfit = createOutfit({ body, head, bones: follow.bones, model });
+  const outfit = createOutfit({ body, head, bones: follow.bones, model, changed: () => dressUp() });
   head.userData.shippedPosition = shippedHead;
   /** How far the hair stands off the skull, for hats: { top, wide } in metres. */
   function hairSize() {
