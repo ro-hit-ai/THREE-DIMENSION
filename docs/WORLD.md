@@ -4,8 +4,8 @@ A city square in the evening, with lit cafés all round, where people walk about
 
 ## Using it
 
-1. Press **World** in the menu. On a phone **People** opens and closes the list with your name and who is there. A short guide in it says how to walk, meet someone and say hello. You stand on the square. Walk with the arrow keys or W A S D, or click or touch the ground. Drag to look round.
-2. The two big buttons need nobody's yes: **Hang out** takes you to the rooftop, to whoever is there already, and **Drive** sets off in a car at once.
+1. Press **World** in the menu. You stand on the square, and the picture is nearly all of the page: at the left one line says who is here, at the right are the round buttons (**Hang out**, **Drive**, **Places**, and **Friends** with a profile), at the bottom is the line to write in. The line at the left opens the list with your name, who is there, *Don't approach me* and a short guide. Walk with the arrow keys or W A S D, or click or touch the ground. Drag to look round.
+2. The two bright round buttons need nobody's yes: **Hang out** takes you to the rooftop, to whoever is there already, and **Drive** sets off in a car at once.
 3. Everybody on the square sees under them what is going on now ("Asha: out for a drive, a seat is free") and gets there with one press, **Join** or **Hop in**. So nobody has to find the other one first.
 4. Come near someone, touch them, or press **Go** beside their name, and suggest a place: the beach, the mountains, a car ride or, if both have a profile, a candlelit table. They say **Yes, let's go**, **Not now**, or
    suggest something else, which you answer in the same way. Walking on ends it, and the same two are not asked again for a minute.

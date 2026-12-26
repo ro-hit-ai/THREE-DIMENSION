@@ -5,5 +5,5 @@ button.primary:hover:not(:disabled) { box-shadow: 0 4px 18px color-mix(in srgb, 
 #topbar, #rail { background: var(--bg); } #topbar h1 { font-weight: 600; } #topbar h1 svg { border-radius: 50%; }
 .nav-btn { font-weight: 500; } .nav-btn:is([aria-expanded='true'], [aria-current='page'], [aria-pressed='true']) { font-weight: 650; }
 #drawer-title, .world-side h2 { font-weight: 600; }
-.world-side, .world-card, .world-trip, .world-group, .world-signs, #view-tools, #maker, #hello { backdrop-filter: blur(14px); border-color: rgb(255 255 255 / 0.09); }
+.world-side.open, .world-card, .world-trip, .world-group, .world-report, .world-map, .world-signs, #view-tools, #maker, #hello { backdrop-filter: blur(14px); border-color: rgb(255 255 255 / 0.09); }
 .dress-surprise, .dress-surprise:hover:not(:disabled) { background: var(--accent-soft); border-color: transparent; color: var(--accent-ink); }
