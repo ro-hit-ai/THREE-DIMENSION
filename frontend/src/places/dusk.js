@@ -47,7 +47,7 @@ export function eveningSky(kit, clouds, radius) {
         }
         float disk = length(vec2(a * cos(asin(d.y)), up - high)); c = mix(c, sun * vec3(1.7, 1.5, 1.2) * (0.92 + 0.3 * clamp((up - high) / 0.03, -1.0, 1.0) * vec3(0.1, 0.45, 0.6)), smoothstep(${(SUN * 1.06).toFixed(4)}, ${(SUN * 0.94).toFixed(4)}, disk));
         vec3 lit = mix(cloud, under, clamp((cover - below) * 2.6 + 0.55 * exp(-2.4 * abs(a)), 0.0, 1.0)); c = mix(c, lit + 0.4 * glowing(a, max(up, 0.0)), cover * 0.82);
-        c = mix(c, near * 0.9, smoothstep(-0.03, -0.07, up)); // through the shallow water at the shore one looks as far as here
+        c = mix(c, near * 0.9, (1.0 - smoothstep(-0.07, -0.03, up))); // through the shallow water at the shore one looks as far as here
         gl_FragColor = vec4(c, much);
         ${FINISH}
       }`,

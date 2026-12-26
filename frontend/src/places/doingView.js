@@ -44,10 +44,10 @@ export function createSteam(wide, high = 0.2) {
     transparent: true, depthWrite: false, uniforms: { time: { value: 0 }, much: { value: 0 }, wide: { value: wide } },
     vertexShader: 'uniform float wide; varying vec2 at; void main() { at = uv; vec4 o = modelMatrix * vec4(0.0, 0.0, 0.0, 1.0); o.y += position.y; vec4 p = viewMatrix * o; p.x += position.x * wide * (0.8 + 0.7 * uv.y); gl_Position = projectionMatrix * p; }',
     fragmentShader: `uniform float time, much; varying vec2 at;
-      float wisp(float x, float y, float n) { float bend = 0.2 * sin(y * 5.0 - time * 1.1 + n * 2.1) * (0.25 + y) + 0.09 * sin(y * 11.0 - time * 1.7 + n); return smoothstep(0.24, 0.0, abs(x - bend)) * (0.55 + 0.45 * sin(y * 7.0 - time * 1.5 + n * 3.0)); }
+      float wisp(float x, float y, float n) { float bend = 0.2 * sin(y * 5.0 - time * 1.1 + n * 2.1) * (0.25 + y) + 0.09 * sin(y * 11.0 - time * 1.7 + n); return (1.0 - smoothstep(0.0, 0.24, abs(x - bend))) * (0.55 + 0.45 * sin(y * 7.0 - time * 1.5 + n * 3.0)); }
       void main() {
         float x = at.x * 2.0 - 1.0, y = at.y, a = wisp(x + 0.32, y, 0.0) + wisp(x - 0.3, y, 2.0) + 0.7 * wisp(x, y, 4.0);
-        gl_FragColor = vec4(vec3(1.0, 0.985, 0.96), clamp(a, 0.0, 1.0) * much * smoothstep(0.0, 0.14, y) * pow(1.0 - y, 1.3) * smoothstep(1.0, 0.7, abs(x))); ${FINISH}
+        gl_FragColor = vec4(vec3(1.0, 0.985, 0.96), clamp(a, 0.0, 1.0) * much * smoothstep(0.0, 0.14, y) * pow(1.0 - y, 1.3) * (1.0 - smoothstep(0.7, 1.0, abs(x)))); ${FINISH}
       }`,
   });
   const g = new THREE.PlaneGeometry(2, high, 1, 6).translate(0, high / 2, 0), mesh = new THREE.Mesh(g, m); mesh.name = 'steam'; mesh.renderOrder = 5; mesh.frustumCulled = false; mesh.visible = false;

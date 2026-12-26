@@ -103,7 +103,7 @@ export function festival({ calm = () => false } = {}) {
         float c = hash(k + 4.0); tone = c < 0.25 ? vec3(1.0, 0.3, 0.45) : c < 0.5 ? vec3(1.0, 0.72, 0.25) : c < 0.75 ? vec3(0.35, 0.8, 1.0) : vec3(0.55, 1.0, 0.5); tone = mix(vec3(1.0, 0.95, 0.8), tone, smoothstep(0.0, 0.7, t));
         vec4 v = viewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * v; gl_PointSize = left > 0.0 ? 0.34 * projectionMatrix[1][1] * 420.0 / -v.z + 1.0 : 0.0;
       }`,
-    fragmentShader: `varying vec3 tone; varying float left; void main() { float d = length(gl_PointCoord - 0.5); gl_FragColor = vec4(tone * left * 2.6 * smoothstep(0.5, 0.05, d), 1.0); ${FINISH} }`,
+    fragmentShader: `varying vec3 tone; varying float left; void main() { float d = length(gl_PointCoord - 0.5); gl_FragColor = vec4(tone * left * 2.6 * (1.0 - smoothstep(0.05, 0.5, d)), 1.0); ${FINISH} }`,
   }))); sparks.name = 'fireworks'; sparks.frustumCulled = false; kit.group.add(sparks);
 
   kit.done(); let t = 0; float(0);

@@ -16,7 +16,7 @@ const DOTS = `uniform float time, slow, lively;
     vec2 q = vec2(fract(col), fract(row)) - 0.5; float on = step(0.52, hash(cell)), k = hash(cell + 7.0);
     vec3 c = k < 0.34 ? vec3(1.0, 0.45, 0.8) : k < 0.62 ? vec3(0.4, 0.8, 1.0) : vec3(1.0, 0.93, 0.8);
     c = mix(c, vec3(1.0, 0.72, 0.44), slow); // candle colours
-    return c * on * smoothstep(0.24, 0.1, length(q)) * (0.55 + 0.45 * sin(time * 1.3 + k * 40.0)) * 3.4 / (1.0 + 0.16 * far * far);
+    return c * on * (1.0 - smoothstep(0.1, 0.24, length(q))) * (0.55 + 0.45 * sin(time * 1.3 + k * 40.0)) * 3.4 / (1.0 + 0.16 * far * far);
   }`;
 const HERE = 'varying vec3 at; void main() { vec4 w = modelMatrix * vec4(position, 1.0); at = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }';
 /** pace: how fast everything goes, 1 = as always. Nothing on the floor or the walls gets brighter and darker more than three times a second, at any pace here (disco.test.js).
@@ -39,7 +39,7 @@ export function disco({ calm = () => false } = {}) {
       float up = at.y / ${H.toFixed(1)}, side = smoothstep(${(X - 0.02).toFixed(2)}, ${X.toFixed(2)}, abs(at.x)), along = side > 0.5 ? at.z : at.x;
       vec3 c = mix(vec3(0.03, 0.009, 0.062), vec3(0.01, 0.008, 0.032), up);
       c *= 0.75 + 0.25 * smoothstep(0.0, 0.03, abs(fract(along / 1.05) - 0.5) - 0.02); // panels
-      if (up < 0.995) c += vec3(1.0, 0.13, 0.55) * 0.34 * exp(-at.y * 2.6) + vec3(0.16, 0.3, 1.0) * 0.28 * exp(-(${H.toFixed(1)} - at.y) * 2.2) + vec3(1.0, 0.45, 0.75) * smoothstep(0.03, 0.015, abs(at.y - 0.1)) + vec3(0.45, 0.7, 1.0) * smoothstep(0.03, 0.015, abs(at.y - ${(H - 0.12).toFixed(2)}));
+      if (up < 0.995) c += vec3(1.0, 0.13, 0.55) * 0.34 * exp(-at.y * 2.6) + vec3(0.16, 0.3, 1.0) * 0.28 * exp(-(${H.toFixed(1)} - at.y) * 2.2) + vec3(1.0, 0.45, 0.75) * (1.0 - smoothstep(0.015, 0.03, abs(at.y - 0.1))) + vec3(0.45, 0.7, 1.0) * (1.0 - smoothstep(0.015, 0.03, abs(at.y - ${(H - 0.12).toFixed(2)})));
       c *= mix(vec3(1.0), vec3(0.62, 0.4, 0.22), slow);
       gl_FragColor = vec4(c + dots(at) * 0.55, 1.0); ${FINISH} }`,
   }), 'room').renderOrder = 6;
@@ -57,7 +57,7 @@ export function disco({ calm = () => false } = {}) {
           float on = mix(hash(cell + step_), hash(cell + step_ + 1.0), turn), ripple = 0.5 + 0.5 * sin(length(cell + 0.5) * 1.25 - time * 2.3);
           vec3 lit = tone(h * 0.35 + 0.04 * time + 0.07 * length(cell)) * (0.1 + 0.62 * on * on + 0.24 * ripple) * (1.0 + 0.3 * lively);
           lit = mix(lit, mix(vec3(1.0, 0.24, 0.12), vec3(1.0, 0.5, 0.16), h) * (0.03 + 0.13 * on * on + 0.04 * ripple), slow);
-          float glass = smoothstep(0.485, 0.455, max(q.x, q.y)); c = mix(vec3(0.012), lit * (0.72 + 0.5 * smoothstep(0.62, 0.0, length(q))), glass);
+          float glass = (1.0 - smoothstep(0.455, 0.485, max(q.x, q.y))); c = mix(vec3(0.012), lit * (0.72 + 0.5 * (1.0 - smoothstep(0.0, 0.62, length(q)))), glass);
         } else c += tone(0.1 + 0.04 * time) * 0.28 * exp(-(d - 3.1) * 2.6) * (1.0 - 0.7 * slow);
         c *= mix(vec3(1.0), vec3(1.0, 0.7, 0.5), slow); c += vec3(1.0, 0.56, 0.27) * 0.42 * slow * exp(-0.95 * dot(at.xz, at.xz)); // the soft spot the two dance in
         gl_FragColor = vec4(c + dots(at) * 0.42, 1.0); ${FINISH}

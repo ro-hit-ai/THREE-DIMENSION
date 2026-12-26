@@ -20,7 +20,7 @@ const SHOW = `uniform float time; varying vec2 at;
     vec3 c = mix(violet, blue, 0.5 + 0.5 * sin(p.x * 3.0 + time * 0.35 + 1.4 * sin(p.y * 2.6 - time * 0.22)));
     c = mix(c, pink, 0.5 + 0.5 * sin(p.x * 2.1 - time * 0.27 + p.y * 3.3));
     c *= 0.34 + 0.5 * pow(0.5 + 0.5 * cos(a * 14.0 + time * 0.28), 3.0) * smoothstep(0.1, 0.5, d);
-    c += vec3(1.0, 0.72, 0.9) * 0.6 * smoothstep(0.03, 0.0, abs(d - 0.36 - 0.012 * sin(time * 2.1))) + mix(pink, vec3(1.0, 0.8, 0.9), 0.5) * 0.35 * smoothstep(0.42, 0.0, d);
+    c += vec3(1.0, 0.72, 0.9) * 0.6 * (1.0 - smoothstep(0.0, 0.03, abs(d - 0.36 - 0.012 * sin(time * 2.1)))) + mix(pink, vec3(1.0, 0.8, 0.9), 0.5) * 0.35 * (1.0 - smoothstep(0.0, 0.42, d));
     float n = floor(p.x * 48.0), beat = 0.10 + 0.17 * pow(abs(sin(n * 1.7 + time * (1.1 + 0.4 * sin(n)))), 2.0) * (0.6 + 0.4 * sin(time * 3.9 + n * 0.3));
     c += mix(blue, pink, p.x) * 1.35 * step(p.y, beat) * step(0.18, fract(p.x * 48.0)) * step(0.25, fract(p.y * 34.0));
     return c;
@@ -47,7 +47,7 @@ export function concert({ calm = () => false } = {}) {
   }), 'screen'); screen.position.set(0, 0.55 + SCREEN[1] / 2, BACK);
   const shine = kit.mesh(new THREE.PlaneGeometry(SCREEN[0], 3.4).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
     uniforms: { time }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: 'varying vec2 at; void main() { at = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `${SHOW} void main() { vec3 c = vec3(0.0); for (int i = 0; i < 2; i++) c += show(vec2(at.x + (float(i) - 0.5) * 0.02, (1.0 - at.y) * 0.55 + 0.04 * float(i))); gl_FragColor = vec4(c * 0.5 * 0.34 * pow(at.y, 1.6) * smoothstep(0.0, 0.06, at.x) * smoothstep(1.0, 0.94, at.x), 1.0); ${FINISH} }`,
+    fragmentShader: `${SHOW} void main() { vec3 c = vec3(0.0); for (int i = 0; i < 2; i++) c += show(vec2(at.x + (float(i) - 0.5) * 0.02, (1.0 - at.y) * 0.55 + 0.04 * float(i))); gl_FragColor = vec4(c * 0.5 * 0.34 * pow(at.y, 1.6) * smoothstep(0.0, 0.06, at.x) * (1.0 - smoothstep(0.94, 1.0, at.x)), 1.0); ${FINISH} }`,
   }), 'shine'); shine.position.set(0, 0.006, BACK + 1.7); shine.renderOrder = -3;
   for (const [w, h, x, y] of [[SCREEN[0] + 0.2, 0.1, 0, 0.5], [SCREEN[0] + 0.2, 0.1, 0, 0.6 + SCREEN[1]], [0.1, SCREEN[1] + 0.2, -SCREEN[0] / 2 - 0.05, 0.55 + SCREEN[1] / 2], [0.1, SCREEN[1] + 0.2, SCREEN[0] / 2 + 0.05, 0.55 + SCREEN[1] / 2]]) kit.add(kit.box(w, h, 0.14), '#1a1a24', { at: [x, y, BACK] });
   kit.add(kit.box(12, 0.5, 0.2), '#17161f', { at: [0, 0.25, BACK - 0.02] });

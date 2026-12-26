@@ -50,9 +50,9 @@ function sea(kit) {
         c = mix(c, haze, 0.16 + 0.34 * smoothstep(0.45, 0.8, wave) * calm);
         c += shine * vec3(1.0, 0.97, 0.86) * smoothstep(0.76, 0.86, a * 0.5 + b * 0.5 + 0.12 * noise(at.xz * 9.0 + time)) * 0.7;
         float wide = beside / (0.035 + 0.35 / (1.0 + far * 0.35)); c += path * exp(-wide * wide) * (0.12 + smoothstep(0.42, 0.72, wave)) * smoothstep(0.0, 5.0, out_); // the low sun on the waves
-        float lace = noise(at.xz * vec2(5.0, 7.0) + time * 0.25), foam = smoothstep(0.34, 0.0, out_ - 0.16 * lace) + 0.75 * smoothstep(0.55, 0.75, lace) * smoothstep(1.5, 0.2, out_);
+        float lace = noise(at.xz * vec2(5.0, 7.0) + time * 0.25), foam = (1.0 - smoothstep(0.0, 0.34, out_ - 0.16 * lace)) + 0.75 * smoothstep(0.55, 0.75, lace) * (1.0 - smoothstep(0.2, 1.5, out_));
         float roll = fract(time * 0.075 + 0.04 * sin(at.x * 0.5)), line = 1.2 + (1.0 - roll) * 5.0; // a low wave coming in
-        foam += smoothstep(0.5, 0.0, abs(out_ - line)) * smoothstep(0.35, 0.7, lace) * smoothstep(0.0, 0.25, roll) * (1.0 - smoothstep(0.8, 1.0, roll));
+        foam += (1.0 - smoothstep(0.0, 0.5, abs(out_ - line))) * smoothstep(0.35, 0.7, lace) * smoothstep(0.0, 0.25, roll) * (1.0 - smoothstep(0.8, 1.0, roll));
         c = mix(c, vec3(0.98) * shine, clamp(foam, 0.0, 0.95));
         c = mix(c, edge_, smoothstep(12.0, 46.0, far) * (1.0 - clear)); // in the evening the sea stays darker than the sky, so one sees where the sun goes down
         gl_FragColor = vec4(c, mix(0.55, 1.0, smoothstep(0.0, 1.6, out_ + foam)));
