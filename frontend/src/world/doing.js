@@ -9,6 +9,7 @@
 /** By scene (places/). choices: what each picks for themselves; sips: until it is empty; seconds: how long it takes by itself. */
 export const THINGS = {
   cafe: { key: 'coffee', name: 'Have a coffee', asks: 'would like to have a coffee with you.', sips: 6, choices: { espresso: 'Espresso', cappuccino: 'Cappuccino', chai: 'Masala chai', iced: 'Iced coffee', chocolate: 'Hot chocolate' } },
+  rooftop: { key: 'dinner', name: 'Have dinner', asks: 'would like to have dinner with you.', sips: 8, choices: { biryani: 'Biryani', pasta: 'Pasta', sushi: 'Sushi', dosa: 'Masala dosa', salad: 'Salad' } },
   beach: { key: 'sunset', name: 'Watch the sunset', asks: 'would like to watch the sunset with you.', seconds: 75 },
 };
 const QUIET = 20, CLINK = 6; // seconds: until one can ask again after a no; how long a raised cup waits for the other one

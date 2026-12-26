@@ -25,7 +25,7 @@ export function createDoingStage({ doing, ground, avatars, first, sit, sunset = 
     /** After every change. */
     draw(where) {
       if (where !== at) { at = where; sun = 0; } // another place, and its own sun
-      const s = doing.state, wanted = s.phase === 'on' || (s.phase === 'choose' && where === 'cafe');
+      const s = doing.state, wanted = s.phase === 'on' || (s.phase === 'choose' && !!s.thing.choices);
       if (!wanted || !ground()) { off(); return; }
       if (view && (scene !== where || !view.group.parent)) off();
       if (!view) { scene = where; view = createDoingView({ scene, calm }); ground().add(view.group); sit(view.cups.length ? { middle: view.middle, seats: view.seats, stand: view.seats } : undefined, first() ? 0 : 1); }

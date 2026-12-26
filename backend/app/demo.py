@@ -197,6 +197,7 @@ ROOM_FOR = 5  # with everybody: one of the six places always stays free for some
 MOST = 4
 COMES, LETS = (5, 10), (30, 45)  # seconds before one of them joins somebody who is alone; longer while others who are real could
 DRINKS, SIPS = ("espresso", "cappuccino", "chai", "iced", "chocolate"), (8, 14)  # frontend/src/world/doing.js: a coffee together
+DISHES = ("biryani", "pasta", "sushi", "dosa", "salad")  # and a dinner
 GOALS, WISHES = ("beach", "mountains", "hotel", "cafe", "club"), (15, 25)
 ARRIVES = ["Hey! Can I join you?", "Hi! Good to see you.", "Hello! What are we doing?"]
 STAY = (120, 300)  # seconds one of them stays before another comes
@@ -434,7 +435,7 @@ class Beside:
     def together(self, d: dict) -> None:
         """Something to do for two (frontend/src/world/doing.js): says yes, picks a drink, sips, raises the cup too."""
         what, pick, say = d.get("is"), self.w.pick, lambda **x: self.tell(type="date", data={"doing": {"is": d["is"], **x}})
-        if what not in ("coffee", "sunset"):
+        if what not in ("coffee", "dinner", "sunset"):
             return
         if d.get("ask") is True:
             self.drinks += 1
@@ -451,9 +452,9 @@ class Beside:
                     if what == "sunset":  # beside them, on a free lounger
                         self.later(1, lambda: self.tell(type="date", data={"sit": 1}))
                         self.later(2, lambda: self.tell(type="date", data={"sit": 1}))
-                    if what == "coffee":
-                        self.later(pick.uniform(2, 4), lambda: n == self.drinks and say(choice=pick.choice(DRINKS)))
-                        self.later(pick.uniform(14, 20), sip, 6)
+                    if what in ("coffee", "dinner"):
+                        self.later(pick.uniform(2, 4), lambda: n == self.drinks and say(choice=pick.choice(DISHES if what == "dinner" else DRINKS)))
+                        self.later(pick.uniform(14, 20), sip, 8 if what == "dinner" else 6)
 
             self.later(pick.uniform(1.5, 3), yes)
         elif d.get("cheers") is True:

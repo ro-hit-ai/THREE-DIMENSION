@@ -38,3 +38,8 @@ test('the panel has words for every moment, and both see the same question', asy
   for (let i = 0; i < 6; i++) { press(a, 'Ravi', 'Take a sip'); assert.equal(talkOf(a.state), talkOf(b.state)); press(b, 'Asha', 'Take a sip'); seen.add(talkOf(a.state)); } assert.ok(seen.size >= 4); assert.match(of(a, 'Ravi').says, /empty/); press(a, 'Ravi', 'Get up'); assert.equal(does(b, 'Asha'), 'Have a coffee');
   const none = createDoing({ send() {} }); assert.equal(wordsOf(none.state, 'x', none.can), null);
 });
+test('dinner has its own words', async () => {
+  const { wordsOf } = await import('../src/world/doingWords.js'), { a, b } = two('rooftop'), of = () => wordsOf(a.state, 'Ravi', a.can);
+  assert.equal(of().does[0][0], 'Have dinner'); a.ask(); b.answer(true); assert.equal(of().does.length, 5); a.choose('dosa'); assert.match(of().says, /^Masala dosa, coming/); b.choose('pasta');
+  assert.equal(of().does.map((d) => d[0]).join(), 'Take a bite,Cheers,Get up'); b.cheers(); assert.match(of().says, /raises a glass/); for (let i = 0; i < 8; i++) { a.sip(); b.sip(); } assert.match(of().says, /Both plates are empty/);
+});
