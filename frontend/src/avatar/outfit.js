@@ -2,7 +2,7 @@
 // measured surface, in the rest pose; clothes are bound to the same bones as the body, hard things hang on one bone.
 import * as THREE from 'three';
 import { ARM, clothMaterial } from './cloth.js';
-import { loadTailored, sewTailored, wearing } from './tailored.js';
+import { insideOf, loadTailored, sewTailored, tailoredHere, wearing } from './tailored.js';
 import { METALS } from './wardrobe.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
@@ -31,6 +31,12 @@ export const LAYERS = {
  */
 /** Garments that also exist as cloth (public/models/clothes, tools/clothes). */
 export const TAILORED = ['sherwani', 'kurta', 'anarkali', 'blazer', 'overcoat', 'jacket', 'denim', 'waistcoat', 'nehru', 'hoodie', 'sweater'];
+/** Fetches the sewn garment of a look before it is put on, for a picture that is taken once. @returns {Promise<boolean>} false: it did not come in time, so the drawn one would show */
+export function clothesHere(kind, look, most = 8000) {
+  if (!TAILORED.includes(look?.layer) || !['male', 'female'].includes(kind)) return Promise.resolve(true);
+  let t; const late = new Promise((r) => { t = setTimeout(r, most, false); });
+  return Promise.race([loadTailored(`${look.layer}-${kind === 'female' ? 'her' : 'him'}`).then(() => true, () => false), late]).finally(() => clearTimeout(t));
+}
 /** changed(): a garment that had to be fetched is here; wear the look again */
 export function createOutfit({ body, head, bones, model, fit = null, changed = null }) {
   const position = body.geometry.attributes.position, uv = body.geometry.attributes.uv, joints = {};
@@ -111,12 +117,12 @@ export function createOutfit({ body, head, bones, model, fit = null, changed = n
     return m;
   }
   // ---- clothes made as cloth (tailored.js), for the man's own body and for hers: until the file is here, and on another shape, the drawn one ----
-  let hisShape = true; const allOfBody = body.geometry.index, ready = new Map(), covers = new Map();
+  let hisShape = true; const allOfBody = body.geometry.index, waiting = new Set(), covers = new Map();
   function tailored(layer) {
     if (!changed || !hisShape || !TAILORED.includes(layer)) return null;
-    const name = `${layer}-${fit ? 'her' : 'him'}`, kept = ready.get(name);
-    if (kept === undefined) { ready.set(name, null); loadTailored(name).then((k) => { ready.set(name, k); changed(); }, (e) => { ready.delete(name); console.warn('The drawn clothes stay:', e.message); }); }
-    return kept ?? null;
+    const name = `${layer}-${fit ? 'her' : 'him'}`, kept = tailoredHere(name);
+    if (!kept && !waiting.has(name)) { waiting.add(name); loadTailored(name).then(() => { waiting.delete(name); changed(); }, (e) => { waiting.delete(name); console.warn('The drawn clothes stay:', e.message); }); }
+    return kept;
   }
   /**
    * What lies wholly under a garment is not drawn, or the shirt's folds, collar and rolled cuffs would come through. how: 'all' the shirt, 'most' all but the
@@ -172,16 +178,19 @@ export function createOutfit({ body, head, bones, model, fit = null, changed = n
     if (!girths.has(k)) girths.set(k, Array.from({ length: 48 }, (_, i) => { const a = (i / 48) * 2 * Math.PI, d = V(Math.sin(a), 0, Math.cos(a)), p = hit(V(0, y, 0), d, 0.27, true); return p ? Math.hypot(p.x, p.z) : 0; }));
     return girths.get(k);
   }
-  /** Cloth hanging from the waist: a tube round the body that only widens on its way down. The knees move it a little. */
-  function skirt(top, bottom, flare, off, material, wave = 0) {
-    const ROWS = 14, N = 48, p = [], part = [], si = [], sw = [], index = [], pelvis = boneAt('Pelvis'), legs = [boneAt('L_Thigh'), boneAt('R_Thigh')];
-    let wide = girth(top).map(() => 0);
+  /** Cloth hanging from the waist: a tube round the body that only widens on its way down. The knees move it a little. over: what is worn over it (tailored.js); it stays inside that and comes to its own width below the hem. */
+  function skirt(top, bottom, flare, off, material, wave = 0, over = null) {
+    const ROWS = over ? 40 : 14, N = 48, p = [], part = [], si = [], sw = [], index = [], pelvis = boneAt('Pelvis'), legs = [boneAt('L_Thigh'), boneAt('R_Thigh')];
+    let wide = girth(top).map(() => 0), held = null;
     for (let j = 0; j <= ROWS; j++) {
       const t = j / ROWS, y = top + (bottom - top) * t, g = girth(Math.max(0.35, y));
       wide = wide.map((v, i) => Math.max(v, g[i])); wide = wide.map((v, i) => Math.max(v, (wide[(i + 47) % 48] + v + wide[(i + 1) % 48]) / 3));
+      const inside = over && insideOf(over, y), past = over ? over.head.hem - y : 0, short = over?.head.hem > 0.7, free = !over ? 1 : inside ? 0 : smooth(0, short ? 0.06 : 0.16, past), fall = !over || short || !free ? free : Math.min(1, past / (over.head.hem - bottom)); // below a garment: free, how far it moves by itself again; fall, how far it is at its own width
+      if (inside) held = inside.map((v, i) => ({ ...v, r: v.open ? Math.max(v.r - 0.012, g[i] + 0.003) : v.r - 0.014 }));
       for (let i = 0; i <= N; i++) {
-        const a = (i / N) * 2 * Math.PI, r = wide[i % N] + off + flare * t + wave * t * Math.sin(a * 12), x = Math.sin(a) * r, side = smooth(-0.06, 0.06, x), k = 0.55 * smooth(0.1, 1, t);
-        p.push(x, y, Math.cos(a) * r); part.push(0); si.push(pelvis, legs[0], legs[1], 0); sw.push(1 - k, k * side, k * (1 - side), 0);
+        const a = (i / N) * 2 * Math.PI, h = held?.[i % N], own = wide[i % N] + off + flare * t + wave * t * Math.sin(a * 12), r = h ? Math.min(own, Math.max(h.r + (own - h.r) * fall, inside ? 0 : g[i % N] + 0.008)) : own, x = Math.sin(a) * r, side = smooth(-0.06, 0.06, x), k = 0.55 * smooth(0.1, 1, t);
+        let left = k * side, right = k * (1 - side); if (h) { left = h.l + (left - h.l) * free; right = h.t + (right - h.t) * free; } // under a garment it moves with that
+        p.push(x, y, Math.cos(a) * r); part.push(0); si.push(pelvis, legs[0], legs[1], 0); sw.push(1 - left - right, left, right, 0);
       }
     }
     for (let j = 0; j < ROWS; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i, b = a + N + 1; index.push(a, b, a + 1, a + 1, b, b + 1); }
@@ -456,7 +465,7 @@ export function createOutfit({ body, head, bones, model, fit = null, changed = n
     }
     if (look.bottom !== 'trousers') {
       const long = look.bottom === 'longskirt';
-      group.skin(skirt(0.985, long ? 0.12 : 0.5, long ? 0.16 : 0.1, 0.004, clothMaterial({ a: look.bottomColor ?? '#34405a', b: look.bottomColor2, kind: look.bottomPattern, trim: 0.012, cut: [0, 0, 1, long ? 0.12 : 0.5] }), long ? 0.012 : 0.009));
+      group.skin(skirt(0.985, long ? 0.12 : 0.5, long ? 0.16 : 0.1, 0.004, clothMaterial({ a: look.bottomColor ?? '#34405a', b: look.bottomColor2, kind: look.bottomPattern, trim: 0.012, cut: [0, 0, 1, long ? 0.12 : 0.5] }), long ? 0.012 : 0.009, sewn));
     }
     wearNeck(look, closed);
     /** The point of the head as it is now that was at x, y, z on the shipped one. */

@@ -6,7 +6,7 @@ import { CLOTH_GLSL, PRINT_GLSL } from './cloth.js';
 import { PATTERNS } from './wardrobe.js';
 
 export const CLOTHES_URL = '/models/clothes/';
-const coming = new Map();
+const coming = new Map(), here = new Map();
 
 /** The file: a length, a JSON head, then positions, normals, uvs, bones, weights and triangles, each starting at a multiple of 4. */
 export function readGarment(buffer) {
@@ -23,10 +23,29 @@ export function loadTailored(name) {
   if (!coming.has(name)) {
     const picture = (end) => new THREE.TextureLoader().loadAsync(`${CLOTHES_URL}${name}-${end}.webp`).then((t) => { t.anisotropy = 8; return t; });
     const file = fetch(`${CLOTHES_URL}${name}.bin`).then((r) => { if (!r.ok) throw new Error(`${name}: ${r.status}`); return r.arrayBuffer(); });
-    coming.set(name, Promise.all([file, picture('normal'), picture('cloth')]).then(([b, folds, cloth]) => ({ data: readGarment(b), folds, cloth })));
+    coming.set(name, Promise.all([file, picture('normal'), picture('cloth')]).then(([b, folds, cloth]) => { const k = { data: readGarment(b), folds, cloth }; here.set(name, k); return k; }));
     coming.get(name).catch(() => coming.delete(name));
   }
   return coming.get(name);
+}
+
+/** The garment when its files are here already, else null: then it is on at once. */
+export const tailoredHere = (name) => here.get(name) ?? null;
+
+/**
+ * The garment from inside, for what is worn under it: for 48 directions round the body (0 = front) at a height, how far out it is (r) and how much each
+ * thigh moves it there (l, t: 0..1). Where the front stands open it is what is beside it (open: true). null: below the hem.
+ */
+export function insideOf({ head, position, bones, weight }, y) {
+  if (y < head.hem - 0.004) return null;
+  const least = new Array(48).fill(null), thigh = [head.bones.findIndex((b) => b.endsWith('L_Thigh')), head.bones.findIndex((b) => b.endsWith('R_Thigh'))];
+  for (let i = 0; i < head.vertices; i++) {
+    const x = position[3 * i], z = position[3 * i + 2]; if (Math.abs(position[3 * i + 1] - y) > 0.016 || Math.abs(x) > 0.3) continue;
+    const a = ((Math.atan2(x, z) / (2 * Math.PI)) * 48 + 48) % 48, r = Math.hypot(x, z); for (const k of [Math.floor(a) % 48, Math.ceil(a) % 48]) if (!least[k] || r < least[k].r) least[k] = { r, i };
+  }
+  if (!least.some(Boolean)) return null;
+  const pull = (i, bone) => { let w = 0; for (let c = 0; c < 4; c++) if (bones[4 * i + c] === bone) w += weight[4 * i + c] / 255; return w; };
+  return least.map((_, k) => { let d = 0; while (!least[(k + d) % 48] && !least[(k - d + 48) % 48]) d++; const { r, i } = least[(k + d) % 48] ?? least[(k - d + 48) % 48]; return { r, l: pull(i, thigh[0]), t: pull(i, thigh[1]), open: d > 0 }; });
 }
 
 /** Says that someone has the garment on. When nobody has had it on for a while its pictures leave the graphics memory; they go back by themselves. */
