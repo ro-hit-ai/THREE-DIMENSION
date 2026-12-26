@@ -37,7 +37,7 @@ Who makes what (the three parts meet only in these lines):
   `first`: whether we are the host, who comes in first. `send({ walk: { to: [x, z] } | { seat: id } | { up: true }, at: [x, z] })` goes to the other page, `take` is given what comes from there. `lay(ids)` gives
   `[{ x, z, yaw, speed, sit }]` for `rooms/remote.js`, with ourselves in the middle of the stage; the flat goes to `(-me.x, 0, -me.z)`. No DOM and no three.js.
 - `places/townGoals.js`, the house in the town (`GOALS.home`), and `home/gifts.js` + shapes: what a guest can leave: `GIFTS = { key: { name, kind } }`, each `kind` a small piece of `PIECES` that stands on the floor or on a table.
-- `home/samples.js`: `SAMPLES`, some furnished flats, for the demo people.
+- `home/samples.js`: `SAMPLES`, five furnished flats, for the demo people: `[{ name, plan }]`, each `plan` as `readPlan` gives it. The test checks that one can walk to every free spot and sit on every seat, and that each has a table with room for a gift.
 
 ## What it costs
 
