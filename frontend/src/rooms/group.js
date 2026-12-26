@@ -63,6 +63,12 @@ export function frameFor(n) {
   return { target: [0, 1.2, 0], position: [0, 1.42 + 0.06 * Math.max(0, n - 2), back] };
 }
 
+/** Upright on a phone the picture is narrow, and whoever sits down leaves its middle: how far it moves aside (x) and back (z) so that both are in it from shoulder to shoulder. half: half the picture's width one metre before the camera; back: how far the camera is. */
+export function keepBoth(places, half, back) {
+  const xs = places.map((p) => p.x), left = Math.min(...xs) - 0.42, right = Math.max(...xs) + 0.42, near = Math.max(...places.map((p) => p.z));
+  return { x: (left + right) / 2, z: Math.max(0, (right - left) / 2 / half + near - back) };
+}
+
 /** -1 (left) .. 1 (right): from which side a voice of someone standing at x is played, for the places of n people. */
 export function panFor(x, n) {
   if (n <= 1) return 0;

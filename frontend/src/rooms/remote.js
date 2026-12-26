@@ -11,7 +11,7 @@ import { normalizeSpec } from '../avatar/spec.js';
 import { normalizeLook } from '../avatar/wardrobe.js';
 import { TURN, createCompanion } from '../pets/companion.js';
 import { ANIMALS, LOVE } from '../pets/pet.js';
-import { pickFront, PAIR, byArrival, frameFor, looksFor, panFor, petAside, petSpot, placeAll } from './group.js';
+import { pickFront, PAIR, byArrival, frameFor, keepBoth, looksFor, panFor, petAside, petSpot, placeAll } from './group.js';
 
 export const PLACE = PAIR;
 const LOOK_SHARE = 0.45, MAX_YAW = 0.8, EYE_HEIGHT = 1.686; // eye height of the man at standard height; viewScale scales it
@@ -104,7 +104,7 @@ export function createRemoteStage({ stage, reducedMotion = () => false, pets = (
     const { clientWidth: w, clientHeight: h } = stage.renderer.domElement, { right, bottom } = covered, off = n > 1 && (right || bottom) && w && h;
     const key = `${n} ${tall()} ${low} ${right} ${bottom} ${off || low ? `${w} ${h}` : ''}`;
     if (key === framedFor) { if (off && !stage.camera.view?.enabled) stage.camera.setViewOffset(w, h, right / 2, bottom / 2, w, h); return; } // the stage drops it when it changes the picture's quality, and after a photo
-    framedFor = key;
+    framedFor = key; aside = { x: 0, z: 0 };
     if (off) stage.camera.setViewOffset(w, h, right / 2, bottom / 2, w, h); else if (stage.camera.view?.enabled) stage.camera.clearViewOffset();
     if (low) { // all in view with their pets, from head to paw, above whatever lies over the picture below
       const half = Math.tan((stage.camera.fov * Math.PI) / 360), wide = Math.max(...placeAll(n).map((p) => p.x)) + (n === 2 && !tall() ? 1.0 : 0.5), up = Math.min(0.55, off && h ? bottom / h : 0);
@@ -117,6 +117,14 @@ export function createRemoteStage({ stage, reducedMotion = () => false, pets = (
       stage.camera.position.set(f.position[0], f.position[1], n > 2 ? Math.max(f.position[2], back) : f.position[2]);
       stage.controls.update();
     } else stage.resetView();
+  }
+
+  let aside = { x: 0, z: 0 }; // how far the picture went aside and back for two who sit, upright on a phone
+  function follow(dt, places) {
+    const { camera, controls } = stage, f = frameFor(2).position[2], to = places && places.length === 2 && tall() ? keepBoth(places, Math.tan((camera.fov * Math.PI) / 360) * camera.aspect, f) : { x: 0, z: 0 };
+    if (!to.x && !to.z && Math.hypot(aside.x, aside.z) < 1e-3) return;
+    const k = 1 - Math.exp(-3 * dt), dx = (to.x - aside.x) * k, dz = (to.z - aside.z) * k; aside.x += dx; aside.z += dz;
+    controls.target.x += dx; camera.position.x += dx; camera.position.z += dz;
   }
 
   function stand(a, place) { a.object3d.position.x = place.x; a.object3d.position.z = place.z; a.object3d.rotation.y = place.yaw; }
@@ -226,7 +234,7 @@ export function createRemoteStage({ stage, reducedMotion = () => false, pets = (
       frame();
       if (ours && ours !== mine) release(ours); // our body changed
       ours = mine;
-      const usual = placeAll(ids.length), places = (!riding && laying?.(dt, ids, usual)) || usual, byId = new Map();
+      const usual = placeAll(ids.length), places = (!riding && laying?.(dt, ids, usual)) || usual, byId = new Map(); if (!riding) follow(dt, places === usual ? null : places);
       ids.forEach((id, i) => {
         const a = id === ME ? mine : them.get(id).avatar;
         if (!a) return;
