@@ -24,7 +24,7 @@ export function createDoing({ send, onChange = () => {}, onStep = () => {} }) {
   const say = (d) => send({ doing: { is: thing?.key, ...d } }), has = (c) => (typeof c === 'string' && !!thing?.choices && Object.hasOwn(thing.choices, c) ? c : null);
   function blank() { mine = theirs = null; full = { me: 1, them: 1 }; up = { me: 0, them: 0 }; k = 0; dance = slow = turn = null; clock = shy = 0; }
   /** The lively dance is there at once; the slow one, hand in hand, only when both say yes to it. */
-  function step(name) { dance = name; slow = turn = null; clock = 0; onStep('dance', name); }
+  function step(name) { dance = name; slow = turn = null; clock = 0; if (name === 'slow') shy = 0; onStep('dance', name); }
   function spin() { if (phase !== 'on' || dance !== 'slow' || (turn !== null && clock - turn < TURN)) return false; turn = clock; onStep('turn'); return true; }
   function on() { phase = 'on'; onStep('begin'); if (thing.dances) step('lively'); }
   function agreed() { blank(); if (thing.choices) phase = 'choose'; else on(); }

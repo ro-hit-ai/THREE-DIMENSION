@@ -86,9 +86,10 @@ export function createDance({ arms, ctx }) {
       const joined = mid.clone().addScaledVector(out, 0.4 * mean).setY(1.24 * mean + 0.012 * Math.sin((TAU * t) / SWAY)), raised = V(spots[who].x, 0, spots[who].z).addScaledVector(line, who ? -0.13 : 0.13).setY(1.8 * tall[who] + 0.06), high = lerp(joined.y, raised.y, smoothstep(0, 0.75, up)), J = joined.lerp(raised, smoothstep(0.35, 1, up)).setY(high); // first up beside the face, then over the head
       const side = on.role ? 1 : -1, hand = on.role ? 'r' : 'l', faces = line.clone().multiplyScalar(on.role ? -1 : 1).multiplyScalar(1 - up).add(V(0, up * (on.role ? 1 : 1), 0)).addScaledVector(UP, on.role ? -0.35 * (1 - up) : 0.35 * (1 - up)).normalize();
       arms.put(hand, { point: inMe(J.addScaledVector(line, side * 0.014)), part: 'palm', faces: way(faces), fingers: way(out.clone().multiplyScalar(0.5 * (1 - up)).addScaledVector(UP, 0.75).addScaledVector(line, -side * 0.35 * (1 - up)).normalize()), straight: 0.6, pole: V(on.role ? -0.6 : 0.6, -0.8 + 0.8 * up, -0.1) }, own.hands);
-      const rests = own.hands * (1 - free); if (!(rests > 0)) return;
-      if (on.role) arms.put('l', { point: inMe(on_(-0.165, 1.475, 0.03)), part: 'palm', faces: V(-0.25, -0.95, 0.1), fingers: V(-0.1, -0.05, 1), straight: 0.45, pole: V(0.8, -0.7, 0) }, rests);
-      else arms.put('r', { point: inMe(on_(0.225, 1.2, 0)), part: 'palm', faces: V(0.95, 0.1, 0.15), fingers: V(0.15, 0.15, 1), straight: 0.5, pole: V(-0.7, -0.8, 0) }, rests);
+      const rests = own.hands * (1 - smoothstep(0.55, 1, free)), back = smoothstep(0, 0.6, free); if (!(rests > 0)) return; // for a turn the hand first comes back to one's own side, then hangs down
+      const home = (p, x) => p.lerp(V(x, 1.06, 0.2), back);
+      if (on.role) arms.put('l', { point: home(inMe(on_(-0.165, 1.475, 0.03)), 0.24), part: 'palm', faces: V(-0.25, -0.95, 0.1), fingers: V(-0.1, -0.05, 1), straight: 0.45, pole: V(0.8, -0.7, 0) }, rests);
+      else arms.put('r', { point: home(inMe(on_(0.225, 1.2, 0)), -0.24), part: 'palm', faces: V(0.95, 0.1, 0.15), fingers: V(0.15, 0.15, 1), straight: 0.5, pole: V(-0.7, -0.8, 0) }, rests);
     },
   };
 }

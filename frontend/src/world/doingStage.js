@@ -3,18 +3,18 @@ import { danceSpots } from '../avatar/dance.js';
 import { createDoingView } from '../places/doingView.js';
 import { turnTo } from './lobby.js';
 
-const COMES = 0.9; // seconds to one's spot on the dance floor, and back
+const COMES = 0.9, ROUND = 1.8, ASIDE = 0.45; // seconds to one's spot on the dance floor, and back; the same when they change sides, and how far each goes out of the way then, metres
 
 /** @param ground () -> the group of the place; avatars () -> { me, them }; first () -> whether we have the first seat; sunset (k): how far the sun is down, 0 to 1; mood (name): how the club is lit; music: danceMusic.js; sit (plan, n): both sit down, plan false: both get up and walk back; plan null: as usual again */
 export function createDoingStage({ doing, ground, avatars, first, sit, sunset = () => {}, mood = () => {}, music = null, calm = () => false }) {
-  let view = null, scene = null, held = new Map(), sun = 0, at = null, dance = null, dancing = new Map(), were = new Map(), from = null, near = 1, loud = true;
+  let view = null, scene = null, held = new Map(), sun = 0, at = null, dance = null, dancing = new Map(), were = new Map(), from = null, near = 1, round = false, loud = true;
   const shine = (k) => { if (k !== sun) { sun = k; sunset(k); } };
   const seat = (who) => ((who === 'me') === first() ? 0 : 1), act = (who, name, how) => { avatars()[who]?.play?.(name, how)?.catch?.(() => {}); };
   const scales = () => { const all = avatars(), of = [all.me, all.them].map((a) => a?.viewScale ?? 1); return first() ? of : of.reverse(); };
   /** The dance goes on, changes or ends: the light, and both on their feet. Where they stand says `lay`. */
   function floor(name) {
-    if (name !== dance) { dance = name; mood(name); from = new Map(were); near = 0; for (const a of dancing.keys()) a.setDance?.(null); dancing.clear(); }
-    if (!dance) return; const all = avatars();
+    if (name !== dance) { dance = name; mood(name); from = new Map(were); near = 0; round = null; for (const a of dancing.keys()) a.setDance?.(null); dancing.clear(); }
+    if (!dance || (round && near < 0.6)) return; const all = avatars(); // walking round each other: first there, then the arms
     for (const [a] of dancing) if (a !== all.me && a !== all.them) { a.setDance?.(null); dancing.delete(a); }
     const tall = scales(), key = tall.join();
     for (const who of ['me', 'them']) { const a = all[who]; if (!a || dancing.get(a) === key) continue; dancing.set(a, key); a.setDance?.({ name: dance, role: seat(who), clock: () => doing.state.clock, turn: () => doing.state.turn, scales: tall }); }
@@ -41,10 +41,14 @@ export function createDoingStage({ doing, ground, avatars, first, sit, sunset = 
     /** Where the two are while they dance, and on the way there and back (rooms/remote.js `lay`); null: as usual. */
     lay(dt, ids, places) {
       if (!dance && near >= 1) { were.clear(); return null; }
-      const s = doing.state, spots = dance ? danceSpots(dance, s.clock, { turn: s.turn, scales: scales() }) : null; near = Math.min(1, near + dt / COMES); const k = near * near * (3 - 2 * near);
+      const s = doing.state, spots = dance ? danceSpots(dance, s.clock, { turn: s.turn, scales: scales() }) : null; const ways = ids.map((id, i) => [from?.get(id) ?? places[i], spots?.[seat(id === 'me' ? 'me' : 'them')] ?? places[i]]);
+      round ??= ways.length === 2 && (ways[0][0].x - ways[1][0].x) * (ways[0][1].x - ways[1][1].x) < 0; // on one of the two pages they stand the other way round: they walk round each other, not through
+      if (round && near === 0) { for (const a of dancing.keys()) a.setDance?.(null); dancing.clear(); }
+      near = Math.min(1, near + dt / (round ? ROUND : COMES)); const k = near * near * (3 - 2 * near), bow = round ? Math.sin(Math.PI * k) : 0, ahead = Math.min(1, 1.6 * bow);
       return ids.map((id, i) => {
-        const to = spots?.[seat(id === 'me' ? 'me' : 'them')] ?? places[i], old = from?.get(id) ?? places[i], was = were.get(id) ?? old, p = { x: old.x + (to.x - old.x) * k, z: old.z + (to.z - old.z) * k, yaw: old.yaw + turnTo(old.yaw, to.yaw) * k };
-        were.set(id, p); return { ...p, speed: near < 1 && dt > 0 ? Math.hypot(p.x - was.x, p.z - was.z) / dt : 0, sit: null };
+        const [old, to] = ways[i], was = were.get(id) ?? old, yaw = old.yaw + turnTo(old.yaw, to.yaw) * k, p = { x: old.x + (to.x - old.x) * k, z: old.z + (to.z - old.z) * k + (i ? -ASIDE : ASIDE) * bow, yaw: yaw + turnTo(yaw, to.x > old.x ? Math.PI / 2 : -Math.PI / 2) * ahead };
+        were.set(id, p); const n = seat(id === 'me' ? 'me' : 'them'), home = dance ? { x: n ? 0.5 : -0.5, z: 0, yaw: n ? -0.28 : 0.28, seat: n } : undefined; // a pet watches from the side, not between their feet
+        return { home, ...p, speed: near < 1 && dt > 0 ? Math.hypot(p.x - was.x, p.z - was.z) / dt : 0, sit: null };
       });
     },
     /** After every change. */
