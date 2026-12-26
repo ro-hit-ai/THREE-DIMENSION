@@ -51,6 +51,10 @@ test('the page: one large button and two small ones, four in the menu, and every
   const tabs = part('id="avatar-tabs"', 'id="talk-tabs"'); for (const id of ['nav-character', 'dress-toggle', 'nav-moves', 'nav-photo']) assert.match(tabs, new RegExp(`id="${id}"`));
 });
 
+test('somebody new finds the way on under the editor', () => {
+  const html = at('index.html'), drawer = html.slice(html.indexOf('<div id="drawer">')); assert.match(drawer, /<button id="drawer-on" class="primary" type="button" hidden>Enter the World</);
+  assert.match(at('src/ui/shell.js'), /\$\('drawer-on'\)\.hidden = !\(own && made && !went\)/);
+});
 test('the tour: every step has its button in the menu, and the card stays on the screen', () => {
   const html = at('index.html'); assert.equal(STEPS.length, 4); for (const [id, title, text] of STEPS) { assert.match(html, new RegExp(`id="${id}" class="nav-btn"`)); assert.ok(title && text); }
   const rect = (left, top, width, height) => ({ left, top, width, height, right: left + width, bottom: top + height }), card = { width: 330, height: 170 };
