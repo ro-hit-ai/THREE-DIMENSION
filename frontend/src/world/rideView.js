@@ -33,10 +33,10 @@ export function createRideView({ stage, remote, ground, getAvatar, send, onChang
     age += dt; const s = ride.target; mark.position.set(s.x, 0, s.z); mark.children[0].scale.setScalar(1 + 0.06 * Math.sin(age * 3));
   }
   /** The car stands beside the panel, or over it on a phone. */
-  function aside() { const { clientWidth: w, clientHeight: h } = stage.renderer.domElement; stage.standAt(w < h * 0.8 ? { x: 0, y: -0.1 } : { x: w < 1200 ? 0.17 : 0.1 }); }
+  function aside() { const { clientWidth: w, clientHeight: h } = stage.renderer.domElement; stage.standAt(w < h * 0.8 ? { x: 0, y: 0.02 } : { x: w < 1200 ? 0.17 : 0.1 }); }
   function behind() {
     const { camera, controls } = stage, tall = camera.aspect < 0.8; controls.minDistance = 2.2; controls.maxDistance = 11;
-    looked = ride.car.yaw; controls.target.copy(middle()); camera.position.set(0.5, tall ? 2.7 : 1.95, tall ? -7.6 : -5.2).applyAxisAngle(UP, looked).add(controls.target); controls.update();
+    looked = ride.car.yaw; controls.target.copy(middle()); camera.position.set(0.5, tall ? 1.75 : 1.95, tall ? -7.4 : -5.2).applyAxisAngle(UP, looked).add(controls.target); controls.update();
   }
   return {
     get on() { return !!ride && !out; },
@@ -55,7 +55,7 @@ export function createRideView({ stage, remote, ground, getAvatar, send, onChang
     tick(dt, push, theirs) {
       if (out) { ride?.tick(dt); return; }
       const g = ground(); if (!ride || !g) return;
-      const old = middle(); ride.tick(dt, push); goal(g, dt);
+      const old = middle(); ride.tick(dt, push); if (!ride || out) return; goal(g, dt); // in that moment they may have gone into a place: the stage is no longer the car's
       const c = ride.car, mine = at(car.seats[ride.driving ? 0 : 1], c), me = getAvatar();
       g.position.set(-mine[0], -CAR.floor, -mine[1]); car.group.position.set(c.x - mine[0], -CAR.floor, c.z - mine[1]); car.group.rotation.y = c.yaw; car.group.visible = true;
       car.steer(c.steer); car.roll(c.rolled); me.object3d.rotation.y = c.yaw;
