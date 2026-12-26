@@ -26,6 +26,7 @@ import { HEAD_TOP, buildHair, buildScalp, capGrow, fuzzOf, fuzzOnly, hairHigher,
 import { buildFuzz } from './hairFuzz.js';
 import { CURLS, HER_CURLS, buildCurls } from './curls.js';
 import { HER_HAIR, buildHerHair } from './herHair.js';
+import { buildHerFineHairs, buildHerTail, buildTailCore } from './hairTail.js';
 import { hairOver } from './hairOver.js';
 import { createWomanFit, manBone } from './womanFit.js';
 import { RELIEF_GLSL, darkHairShine, reliefFragment, skinScatter } from './surface.js';
@@ -131,8 +132,8 @@ export function buildFemaleRig({ model, textures, faceModel = null, faceMap = nu
   const face = createFemaleFace({ head, hair, model, textures, renderer, faceModel, faceMap, shipped: HEAD_SKIN, hairGain: headHair, roughness: 0.6 }), { eyes } = face;
 
   // ---- hair: her own (tied back), or long hair or a bob built in code (hairStyles.js, in the man's measures) ----
-  const ownTail = herTail(head), headIndex = { all: head.geometry.index, bare: dropTriangles(head.geometry.index, (i) => ownTail[i]) }; // under built hair her own ponytail goes
-  const lashesOnly = hair.geometry.attributes.uv ? dropTriangles(hair.geometry.index, (i) => !isLash(hair.geometry.attributes.uv, i)) : hair.geometry.index, looseIndex = hair.geometry.index;
+  const ownTail = herTail(head), headIndex = { tied: dropTriangles(head.geometry.index, (i) => ownTail[i], (i) => isTie(head, i)), bare: dropTriangles(head.geometry.index, (i) => ownTail[i]) }; // under built hair her own ponytail goes
+  const lashesOnly = hair.geometry.attributes.uv ? dropTriangles(hair.geometry.index, (i) => !isLash(hair.geometry.attributes.uv, i)) : hair.geometry.index;
   const headPlace = head.userData.place = fit.inMan(head), headBone = model.getObjectByName('Bip01_Head'), onHead = fit.jointTo('Bip01_Head'), manSkeleton = fit.skeleton(body.skeleton);
   const under = underHair(head, headPlace, ownTail, fit.toHer('Bip01_Head', head.skeleton)); // her tied-back hair stands off her scalp: under built hair it lies down
   // her head in his measures, for the short hair on the scalp (hairFuzz.js): his hairline, her skin
@@ -173,11 +174,27 @@ export function buildFemaleRig({ model, textures, faceModel = null, faceMap = nu
     if (!m?.lying || m.over === cloth) return;
     m.over = cloth; m.dress(cloth, m.lying);
   }
+  let tail = null, fine = null, core = null; // her ponytail as strands (hairTail.js), on her head's bone in her own measures; the painted sheets of her model stay hidden
+  function showTail(on) {
+    if (on && !tail) {
+      const fx = { ...hairDye, hatPlane: { value: new THREE.Vector4(0, 0, 0, 9) }, hatPress: { value: 0 } }; // no hat hides it
+      tail = new THREE.Mesh(strandGeometry(buildHerTail()), strandMaterial(fx, { silky: true }));
+      tail.name = 'hair-ponytail'; tail.castShadow = true; tail.frustumCulled = false; tail.matrixAutoUpdate = false;
+      fine = new THREE.Mesh(strandGeometry(buildHerFineHairs(head.geometry.attributes.position.array, headIndex.bare.array)), strandMaterial(fx)); // the fine hairs at her forehead
+      fine.name = 'hair-fine'; fine.frustumCulled = false; tail.add(fine);
+      const inside = buildTailCore(), cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.BufferAttribute(inside.positions, 3)); cg.setIndex(new THREE.BufferAttribute(inside.indices, 1)); cg.computeVertexNormals();
+      core = new THREE.Mesh(cg, new THREE.MeshStandardMaterial({ roughness: 1, envMapIntensity: 0.3, side: THREE.DoubleSide, alphaToCoverage: true })); core.name = 'hair-core'; core.frustumCulled = false; core.renderOrder = -1; tail.add(core); // drawn first; alphaToCoverage: no ink line round it (drawing.js)
+      tail.matrix.multiplyMatrices(head.skeleton.boneInverses[head.skeleton.bones.indexOf(headBone)], head.bindMatrix); headBone.add(tail);
+    }
+    if (!tail) return;
+    tail.visible = on; fine.visible = !face.photo; // a photo brings its own hairline
+    fine.material.color.copy(tail.material.color.set(hairHex).multiplyScalar(0.72)); // as light as the hair painted on her head
+    core.material.color.copy(tail.material.color).multiplyScalar(0.75);
+  }
   function showHair(name) {
     style = FEMALE_HAIR_STYLES.includes(name) && name !== 'ponytail' ? name : 'ponytail';
     const own = style === 'ponytail';
-    head.geometry.setIndex(own ? headIndex.all : headIndex.bare);
-    hair.geometry.setIndex(own ? looseIndex : lashesOnly);
+    head.geometry.setIndex(own ? headIndex.tied : headIndex.bare); hair.geometry.setIndex(lashesOnly); showTail(own);
     if (under !== null) head.morphTargetInfluences[under] = own ? 0 : 1;
     for (const [n, m] of Object.entries(made)) { const on = n === style; m.group.visible = on; m.strandMesh.visible = on && !m.only; if (m.fuzz) m.fuzz.visible = on; }
     if (own) return;
@@ -276,7 +293,7 @@ export function buildFemaleRig({ model, textures, faceModel = null, faceMap = nu
 
   return { root, joints, rest, kind: 'female', poses: THINK, setFingers: fingers.set, shift: (x) => { model.position.x = x; }, faceHeight: FACE_HEIGHT, applySpec, setExpression, wear, bones: follow.bones, parts: { head, body, hair }, colours: { tone, headHair, looseHair },
     get hairStyle() { return style; }, outfit,
-    setPhotoFace: face.setPhoto, setPhotoMatch: face.setMatch, setPhotoCast: face.setCast, faceShape: face.faceShape, get hasPhoto() { return !!face.photo; } };
+    setPhotoFace(photo) { face.setPhoto(photo); showTail(style === 'ponytail'); }, setPhotoMatch: face.setMatch, setPhotoCast: face.setCast, faceShape: face.faceShape, get hasPhoto() { return !!face.photo; } };
 }
 
 const UNDER_HAIR = 'underHair';
@@ -322,10 +339,12 @@ function strandGeometry(h) {
   return g;
 }
 const isLash = (uv, i) => uv.getX(i) > 0.74 && uv.getY(i) < 0.15; // the lashes' corner of the hair picture (hairMaterial)
-/** The triangles of an index, without those whose three corners all pass `gone`. */
-function dropTriangles(index, gone) {
+/** The black tie her ponytail comes out of: the first part of the same two pieces. */
+const isTie = (head, i) => { const p = head.geometry.attributes.position; return p.getZ(i) > -0.1835 && p.getY(i) > 1.624; };
+/** The triangles of an index, without those whose three corners all pass `gone` (but with those whose corners all pass `kept`). */
+function dropTriangles(index, gone, stays = () => false) {
   const a = index.array, kept = [];
-  for (let t = 0; t < a.length; t += 3) if (!(gone(a[t]) && gone(a[t + 1]) && gone(a[t + 2]))) kept.push(a[t], a[t + 1], a[t + 2]);
+  for (let t = 0; t < a.length; t += 3) if (!(gone(a[t]) && gone(a[t + 1]) && gone(a[t + 2])) || (stays(a[t]) && stays(a[t + 1]) && stays(a[t + 2]))) kept.push(a[t], a[t + 1], a[t + 2]);
   return new THREE.BufferAttribute(a instanceof Uint32Array || a.length > 65535 ? Uint32Array.from(kept) : Uint16Array.from(kept), 1);
 }
 /** Her left eye's height once her head is moved into the man's measures. */
