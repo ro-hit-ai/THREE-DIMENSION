@@ -42,3 +42,13 @@ test('the pet itself goes where it is led, and its own way again afterwards', ()
 test('what is in the way: feet, the other pet, the camera and the line from it, but not the metre beside somebody', () => {
   const w = [{ x: 0, z: 0, yaw: Math.PI / 2, seat: null }], eye = { x: 0, z: 4 }; assert.ok(lies({ x: -0.6, z: 0 }, w, null, eye)); assert.ok(!lies({ x: 0.2, z: 0.2 }, w, null, eye)); assert.ok(!lies({ x: 0, z: 2 }, w, null, eye)); assert.ok(!lies({ x: 0.9, z: 3.6 }, w, null, eye)); assert.ok(lies({ x: 0, z: 0.55 }, w, null, eye)); assert.ok(!lies({ x: -0.6, z: 0 }, w, { x: -0.9, z: 0.2 }, eye));
 });
+test("a pet comes to rest right beside its owner, as at a game's table, from wherever it comes, and still goes round them", () => {
+  for (const side of [-1, 1]) for (const [x, z] of [[2, 1], [-2, 1], [0.3, -2], [-1.2, 0.6], [1.2, 0.2], [0.1, 0.9]]) {
+    const owner = { x: 0, z: 0, yaw: 0.4, speed: 0, spot: { side, gap: 0.42, ahead: 0.16 } }, f = createFollower(); f.update(0.03, { x, z, yaw: 0, speed: 0, spot: { gap: 0, ahead: 0 } }); let near = 9;
+    for (let i = 0; i < 240; i++) { f.update(1 / 30, owner); near = Math.min(near, Math.hypot(f.state.x, f.state.z)); } assert.equal(f.state.speed, 0, `${side}, ${x}, ${z}: still walking`); assert.ok(near > 0.3, `${side}, ${x}, ${z}: through its owner, ${near.toFixed(2)}`);
+  }
+});
+test('after a game they are beside their owners again', () => {
+  const { plan } = FLATS[0], pets = createHomePets(plan), me = { x: -3, z: 2, yaw: 0, speed: 0, seat: null }, them = { x: -2.2, z: 2, yaw: 0, speed: 0, seat: null }; pets.tick(1 / 30, { me, them }); Object.assign(me, { x: 1.2, z: 0.6 }); Object.assign(them, { x: 0.4, z: 0.6 });
+  pets.forget(); pets.tick(1 / 30, { me, them }); assert.ok(far(pets.at('me'), me) < 1.2 && far(pets.at('them'), them) < 1.2);
+});

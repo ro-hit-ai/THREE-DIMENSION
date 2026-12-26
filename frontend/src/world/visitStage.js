@@ -8,7 +8,7 @@ import { around, openSpot } from '../home/walk.js';
 import { EYE_HEIGHT, lookToward } from '../rooms/remote.js';
 import { turnTo } from './lobby.js';
 
-const TAP = 450, STILL = 7, ROUND = 0.75, MOST = 2; // ms and px: longer or further is turning the view; metres beside each of the two; how much further away the camera goes for both
+const TAP = 450, STILL = 7, ROUND = 0.75, MOST = 2, HEAD = 0.95, SAT = 0.55; // ms and px: longer or further is turning the view; metres beside each of the two; how much further away the camera goes for both; from the middle of the picture to over a head, standing and sitting
 
 /** @param visit visit.js; remote rooms/remote.js; avatars () -> { me, them }; ids () -> the other one's id in the room; send (data) to the other page */
 export function createVisitStage({ stage, visit, remote, avatars, them, send, calm = () => false }) {
@@ -94,7 +94,7 @@ export function createVisitStage({ stage, visit, remote, avatars, them, send, ca
     /** A game for two begins or is over. */
     play(yes) {
       if (!on || yes === !!game) return; if (yes) { game = openSpot(plan); company.gather(game); looked = ''; if (camera.view?.enabled) camera.clearViewOffset(); return; }
-      company.gather(game); game = null; places = company.lay(['me', 'them']); ride(); view(); sat = null; // whoever strayed is back too
+      company.gather(game); game = null; pets.forget(); places = company.lay(['me', 'them']); ride(); view(); sat = null; // whoever strayed is back too
     },
     take(data) { company?.take(data); },
     get seated() { return !!company?.me.seat; },
@@ -115,7 +115,7 @@ export function createVisitStage({ stage, visit, remote, avatars, them, send, ca
       aside.x += x * e; aside.z += z * e; controls.target.x += x * e; controls.target.z += z * e; camera.position.x += x * e; camera.position.z += z * e;
       const dx = camera.position.x - controls.target.x, dy = camera.position.y - controls.target.y, dz = camera.position.z - controls.target.z, flatly = Math.hypot(dx, dz) || 1, apart = o ? Math.abs(o.x * dz - o.z * dx) / flatly : 0; // as seen from here
       const was = still; still = o && !me.speed && !company.them.speed ? still + dt : 0; if (still >= 0.5 && was < 0.5 && !me.seat && round === null && Math.hypot(o.x, o.z) < 2.2 && apart < 0.5) round = side(); // they stopped to talk and one hides the other: once, from the side
-      const free = camera.aspect * (1 - over.right / (canvas.clientWidth || 1)), need = (apart / 2 + ROUND) / (Math.tan((camera.fov * Math.PI) / 360) * free) + (o ? Math.abs(o.x * dx + o.z * dz) / flatly / 2 : 0), own = Math.hypot(dx, dy, dz) / wide, to = Math.max(1, Math.min(MOST, need / own)), now = wide + (to - wide) * e, grow = now / wide; wide = now;
+      const free = camera.aspect * (1 - over.right / (canvas.clientWidth || 1)), need = (apart / 2 + ROUND) / (Math.tan((camera.fov * Math.PI) / 360) * free) + (o ? Math.abs(o.x * dx + o.z * dz) / flatly / 2 : 0), clear_ = Math.max(0.35, 1 - over.bottom / (canvas.clientHeight || 1)), tall = (me.seat && (!o || company.them.seat) ? SAT : HEAD) / (Math.tan((camera.fov * Math.PI) / 360) * clear_), own = Math.hypot(dx, dy, dz) / wide, to = Math.max(1, Math.min(MOST, Math.max(need, tall) / own)), now = wide + (to - wide) * e, grow = now / wide; wide = now;
       camera.position.set(controls.target.x + dx * grow, controls.target.y + dy * grow, controls.target.z + dz * grow); cover(); if ((look -= dt) <= 0) { look = 0.15; clear(); }
     },
   };
