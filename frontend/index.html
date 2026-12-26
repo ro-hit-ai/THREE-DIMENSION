@@ -58,17 +58,18 @@
         <button type="button" data-go="world"><img src="/ui/home-world.webp?v=5" alt="" width="360" height="200" /><strong>Walk in the World</strong><span>Meet people and have fun</span></button>
         <button type="button" data-go="friends"><img src="/ui/home-friends.webp?v=4" alt="" width="360" height="200" /><strong>Find friends</strong><span>See who shares your interests</span></button>
         <button type="button" data-go="talk"><img src="/ui/home-talk.webp?v=4" alt="" width="360" height="200" /><strong>Chat with your avatar</strong><span>It answers you out loud</span></button>
+        <button type="button" data-go="place"><img src="/ui/home-place.webp?v=1" alt="" width="900" height="320" /><strong>My place</strong><span>Furnish a home of your own and live in it</span></button>
       </div>
     </section>
 
     <div id="stage" aria-label="3D avatar stage. Drag to rotate, scroll to zoom.">
       <!-- the avatar as a picture, exactly where it will stand, until the real one is drawn (src/early.js, docs/LOADING.md). Whoever chose other hair or clothes sees only its shade -->
-      <div id="still"><img src="/ui/first-avatar.webp?v=4" alt="" width="600" height="1000" fetchpriority="high" /><span>Getting ready…</span></div>
+      <div id="still"><img src="/ui/first-avatar.webp?v=5" alt="" width="600" height="1000" fetchpriority="high" /><span>Getting ready…</span></div>
       <script>
         try {
-          const s = localStorage, body = JSON.parse(s.getItem('avatar-studio-body')), own = ['avatar-studio-look', 'avatar-studio-hair', 'avatar-studio-figure'].some((k) => s.getItem(k)) || (body && !body.plain) || s.getItem('avatarDrawing') === 'stylized';
+          const s = localStorage, body = JSON.parse(s.getItem('avatar-studio-body')), own = ['avatar-studio-look', 'avatar-studio-hair', 'avatar-studio-figure'].some((k) => s.getItem(k)) || (body && !body.first) || s.getItem('avatarDrawing') === 'stylized';
           document.getElementById('still').classList.toggle('shade', !!own);
-          if (body?.kind === 'female') document.querySelector('#still img').src = '/ui/first-avatar-woman.webp?v=4';
+          if (body?.kind === 'female') document.querySelector('#still img').src = '/ui/first-avatar-woman.webp?v=5';
         } catch { /* nothing is kept */ }
       </script>
     </div>
@@ -112,13 +113,13 @@
     <aside id="spec-panel" aria-label="Character" hidden>
       <section id="my-avatars" aria-label="My avatars"></section>
       <div class="row" role="group" aria-label="Character type">
-        <button id="kind-male" type="button" aria-pressed="true"><img src="/ui/kind-male.webp" alt="" />Male</button>
-        <button id="kind-female" type="button" aria-pressed="false"><img src="/ui/kind-female.webp" alt="" />Female</button>
+        <button id="kind-male" type="button" aria-pressed="true"><img src="/ui/kind-male.webp?v=5" alt="" />Male</button>
+        <button id="kind-female" type="button" aria-pressed="false"><img src="/ui/kind-female.webp?v=5" alt="" />Female</button>
       </div>
       <p class="look-title">Look</p>
       <div id="drawing" role="group" aria-label="How the avatar is drawn">
-        <button id="drawing-realistic" type="button" aria-pressed="true"><img src="/ui/look-male-realistic.webp" alt="" />Realistic</button>
-        <button id="drawing-stylized" type="button" aria-pressed="false"><img src="/ui/look-male-stylized.webp" alt="" />Stylized</button>
+        <button id="drawing-realistic" type="button" aria-pressed="true"><img src="/ui/look-male-realistic.webp?v=5" alt="" />Realistic</button>
+        <button id="drawing-stylized" type="button" aria-pressed="false"><img src="/ui/look-male-stylized.webp?v=5" alt="" />Stylized</button>
       </div>
       <p id="drawing-hint" class="hint help">Stylized draws the same avatar as a warm cartoon. The face keeps its shape. Everyone you see is drawn this way, and so are recordings and share cards.</p>
       <button id="photo-face" type="button" aria-pressed="false">Use my own face: add a photo</button>

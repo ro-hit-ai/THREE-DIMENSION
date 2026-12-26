@@ -2,7 +2,8 @@
 import { createJump } from './ui/jump.js';
 import { hairPicture, outfitPicture, picture, wearPicture } from './ui/pictures.js';
 import { icon, label as withIcon } from './ui/icons.js';
-import { DEFAULT_SPEC, FEMALE_HAIR, FIGURES, MALE_HAIR_STYLES, normalizeSpec } from './avatar/spec.js';
+import { standardSpec } from './avatar/faces.js';
+import { FIGURES, MALE_HAIR_STYLES, normalizeSpec } from './avatar/spec.js';
 import { DEFAULT_LOOK, LOOKS, LOOK_GROUPS, PRINT_LENGTH, WARDROBE, normalizeLook, surpriseLook } from './avatar/wardrobe.js';
 
 const KEY = 'avatar-studio-look', SAVED = 'avatar-studio-looks', MOST_SAVED = 12;
@@ -26,17 +27,25 @@ const FIGURE = 'avatar-studio-figure';
 export function keepFigure(storage, { figure }) { if (FIGURES.includes(figure)) keep(storage, FIGURE, figure); }
 export function keptFigure(storage) { const f = kept(storage, FIGURE, null); return FIGURES.includes(f) ? { figure: f } : {}; }
 
-const BODY = 'avatar-studio-body', TONES = ['skin_tone', 'hair_color', 'shirt_color', 'trouser_color'], PARTS = ['hair_style', 'facial_hair', 'build', 'height'];
+const BODY = 'avatar-studio-body', TONES = ['skin_tone', 'hair_color', 'shirt_color', 'trouser_color'], PARTS = ['ready_face', 'body_shape', 'hair_style', 'facial_hair', 'build', 'height'];
 /** The body somebody chose, a man or a woman with its colours, hair and build, so that the page starts with it again. Never for an avatar from a photo: that belongs to the photo. */
 export function keepBody(storage, { kind, spec }) {
   if (!KINDS.includes(kind) || spec.hair_style === 'photo') return;
-  const own = Object.fromEntries([...TONES, ...PARTS].map((k) => [k, spec[k]])), hers = kind === 'female', usual = { ...DEFAULT_SPEC, ...(hers && { hair_color: FEMALE_HAIR }) };
-  keep(storage, BODY, { kind, spec: own, plain: Object.keys(own).every((k) => own[k] === usual[k] || (hers && k === 'hair_style' && own[k] === 'ponytail')) }); // plain: the first picture shows just this one (index.html)
+  const own = Object.fromEntries([...TONES, ...PARTS].map((k) => [k, spec[k]])), usual = standardSpec(kind);
+  keep(storage, BODY, { kind, spec: own, first: Object.keys(own).every((k) => own[k] === usual[k]) }); // first: the first picture shows just this one (index.html)
 }
 /** { kind, spec }, every part checked, or null when nobody chose one. */
 export function keptBody(storage) {
   const b = kept(storage, BODY, null); if (!KINDS.includes(b?.kind)) return null;
   const s = normalizeSpec(b.spec ?? {}); return { kind: b.kind, spec: Object.fromEntries([...TONES, ...PARTS].filter((k) => b.spec?.[k] !== undefined && !(k === 'hair_style' && s[k] === 'photo')).map((k) => [k, s[k]])) };
+}
+
+const FRESH = 'avatar-studio-fresh';
+/** Whether this browser first came when there were ready faces: it starts with one. Who was here before and kept clothes, hair or a figure keeps the classic face. */
+export function startsFresh(storage) {
+  if (kept(storage, FRESH, false)) return true;
+  if ([KEY, SAVED, HAIR, FIGURE, BODY].some((k) => kept(storage, k, null) !== null)) return false;
+  keep(storage, FRESH, true); return true;
 }
 
 /** What the browser kept, or `otherwise` when there is none or it cannot be read. */

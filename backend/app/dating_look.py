@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 from typing import get_args
 
-from .spec import RANGES, FacialHair, HairStyle
+from .spec import RANGES, BodyShape, FacialHair, HairStyle, ReadyFace
 
 KINDS = ("male", "female", "styled")
 HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
@@ -33,6 +33,9 @@ def clean_look(look: dict) -> dict | None:
         out["hair_style"] = look["hair_style"]
     if look.get("facial_hair") in get_args(FacialHair):
         out["facial_hair"] = look["facial_hair"]
+    for k, known in (("ready_face", ReadyFace), ("body_shape", BodyShape)):
+        if look.get(k) in get_args(known):
+            out[k] = look[k]
     for k in ("build", "height"):
         v = look.get(k)
         if isinstance(v, (int, float)) and not isinstance(v, bool) and RANGES[k][0] <= v <= RANGES[k][1]:

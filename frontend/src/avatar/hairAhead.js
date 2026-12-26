@@ -9,7 +9,14 @@ export function kindOf(style, figure = 'male') {
   const locks = style in LOCKS && figure === 'male', coiled = locks || style in CURLS;
   return { coiled, combed: !coiled && style in (figure === 'male' ? HIS_HAIR : HER_HAIR) };
 }
-export function buildFor(style, figure = 'male') {
+const before = new Map();
+/** Hair that was built once on this page, for the next person with the same cut: the points are a copy of its own, for they are moved. */
+export function sharedHair(key, make) {
+  const h = before.get(key) ?? make(); before.set(key, h);
+  return { ...h, positions: h.positions.slice() };
+}
+export const buildFor = (style, figure = 'male') => sharedHair(`${figure} ${style}`, () => buildNow(style, figure));
+function buildNow(style, figure) {
   const { coiled, combed } = kindOf(style, figure);
   return combed ? buildHerHair(style, { figure }) : coiled ? buildCurls(style) : buildHair(style, { figure });
 }

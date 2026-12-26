@@ -96,7 +96,7 @@ test('spec and photo calls are safe: height scales, odd landmarks keep the shipp
   r.setPhotoFace({ texture: new THREE.Texture(), landmarks: { ...lm, nose: undefined } });
   assert.ok(!r.hasPhoto);
   r.setPhotoFace(null);
-  assert.deepEqual(EDITABLE.male, ['figure', 'skin_tone', 'colour_cast', 'hair_color', 'hair_style', 'facial_hair', 'height', 'face_ratio', 'jaw_width', 'chin', 'chin_shorten', 'eye_spacing', 'nose_width', 'mouth_width']);
+  assert.deepEqual(EDITABLE.male, ['ready_face', 'body_shape', 'figure', 'skin_tone', 'colour_cast', 'hair_color', 'hair_style', 'facial_hair', 'height', 'face_ratio', 'jaw_width', 'chin', 'chin_shorten', 'eye_spacing', 'nose_width', 'mouth_width']);
 });
 
 test('the head takes the proportions of the photo, within limits, and goes back when the photo is off', async () => {

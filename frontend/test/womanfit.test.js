@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createAvatar } from '../src/avatar/index.js';
 import { buildFemaleRig, herTail } from '../src/avatar/femaleRig.js';
+import { buildHerFineHairs, buildHerTail, buildTailCore, herLine } from '../src/avatar/hairTail.js';
 import { createWomanFit } from '../src/avatar/womanFit.js';
 import { MALE_BONES } from '../src/avatar/maleBones.js';
 import { surfaceAt } from '../src/avatar/hairHang.js';
@@ -52,11 +53,12 @@ test('her own ponytail is found: 200 vertices behind her head, nothing of her fa
 
 test('long hair, long wavy hair and a bob: her own tail goes under them and comes back', async () => {
   assert.deepEqual(FEMALE_HAIR_STYLES, ['ponytail', 'long', 'longwavy', 'bob', 'curly', 'afro']);
-  const r = buildFemaleRig({ model: await load() }), { head, hair } = r.parts, all = head.geometry.index.count, loose = hair.geometry.index.count;
+  const r = buildFemaleRig({ model: await load() }), { head, hair } = r.parts, tail = r.root.getObjectByName('hair-ponytail'), tied = head.geometry.index.count, lashes = hair.geometry.index.count;
+  assert.ok(tail?.visible, 'her own tail is made of strands');
   r.applySpec({ ...DEFAULT_SPEC, hair_style: 'long' });
   assert.equal(r.hairStyle, 'long');
-  assert.equal(all - head.geometry.index.count, 320 * 3);
-  assert.ok(hair.geometry.index.count < loose && hair.geometry.index.count > 0, 'the lashes stay');
+  const tie = (tied - head.geometry.index.count) / 3; assert.ok(tie > 20 && tie < 160, `${tie} triangles of the tie go with the tail, the painted sheets are never drawn`);
+  assert.ok(!tail.visible && lashes > 0 && hair.geometry.index.count === lashes, 'the lashes stay');
   const long = r.root.getObjectByName('hair-long-long');
   assert.ok(long?.isSkinnedMesh && long.visible);
   // drawn on her: from the top of her head down past her shoulders, never in front of her face
@@ -65,8 +67,20 @@ test('long hair, long wavy hair and a bob: her own tail goes under them and come
   assert.ok(b.max.y > top - 0.03 && b.max.y < top + 0.04, `hair top ${b.max.y.toFixed(3)}, head ${top.toFixed(3)}`);
   assert.ok(b.min.y < 1.3, `hair ends at ${b.min.y.toFixed(3)}`);
   for (const style of ['longwavy', 'bob', 'short']) { r.applySpec({ ...DEFAULT_SPEC, hair_style: style }); assert.equal(r.hairStyle, style === 'short' ? 'ponytail' : style); }
-  assert.equal(head.geometry.index.count, all); assert.equal(hair.geometry.index.count, loose);
+  assert.equal(head.geometry.index.count, tied); assert.equal(hair.geometry.index.count, lashes); assert.ok(tail.visible);
   assert.ok(!long.visible);
+});
+
+test('her ponytail: from the tie down, round, ending in a point, and the fine hairs lie on her forehead', async () => {
+  const h = buildHerTail(), v = h.positions.length / 3; assert.deepEqual(buildHerTail().positions, h.positions);
+  for (const [k, n] of [['normals', 3], ['along', 3], ['card', 3], ['shade', 1], ['silver', 1], ['hairs', 1]]) assert.ok(h[k].length === n * v && h[k].every(Number.isFinite), k);
+  const at = (y, k) => { const a = []; for (let i = 0; i < v; i++) if (Math.abs(h.positions[3 * i + 1] - y) < 0.012) a.push(h.positions[3 * i + k]); return Math.max(...a) - Math.min(...a); };
+  assert.ok(at(1.55, 0) > 0.07 && at(1.55, 2) > 0.045, 'as a rope, not as a sheet'); assert.ok(at(1.37, 0) < 0.7 * at(1.55, 0));
+  for (let i = 0; i < v; i++) assert.ok(h.positions[3 * i + 2] < -0.13 && h.positions[3 * i + 1] > 1.33);
+  const core = buildTailCore(); assert.ok(core.positions.every(Number.isFinite) && core.indices.every((i) => i < core.positions.length / 3));
+  const head = (await load()).getObjectByName('head'), f = buildHerFineHairs(head.geometry.attributes.position.array, head.geometry.index.array);
+  assert.ok(f.strands > 400, `${f.strands} fine hairs`);
+  for (let i = 0; i < f.positions.length; i += 3) { const [x, y, z] = f.positions.subarray(i, i + 3); assert.ok(y > herLine(Math.atan2(x, z)) - 0.012 && y < 1.75, 'none on the forehead itself'); }
 });
 
 test('long hair lies on her body: front and back measured in his measures (tools/measure-her-body.py)', () => {

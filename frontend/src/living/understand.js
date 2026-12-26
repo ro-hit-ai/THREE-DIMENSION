@@ -3,6 +3,8 @@
 //
 //   understand('make my hair red and take off the hat', { kind, canWear, hairStyles, spec, look })
 //     -> { spec: { hair_color }, look: { hat: 'none' }, mood, plays: [], commands: [], say: null, kind: null, words: ['Red hair', 'No hat'], problems: [], last }
+import { COUNTERPART } from '../avatar/build.js';
+import { BODY_SHAPES } from '../avatar/spec.js';
 import { DEFAULT_LOOK, LOOKS, WARDROBE } from '../avatar/wardrobe.js';
 import { CLOTH, HAIR, SKIN } from './choices.js';
 
@@ -83,7 +85,7 @@ learn('no', Object.fromEntries(['no', 'remove', 'without', 'take off', 'lose', '
 learn('yes', Object.fromEntries(['add', 'put on', 'put', 'wear', 'wearing', 'give', 'make', 'change', 'turn', 'try', 'get', 'have', 'be'].map((w) => [w, true])));
 learn('a', { a: true, an: true });
 learn('length', { long: 'long', longer: 'long', short: 'short', shorter: 'short' });
-learn('taller', { taller: 0.04, tall: 0.04 }); learn('size', { bigger: 0.04, larger: 0.04, smaller: -0.04 });
+learn('taller', { taller: 0.04, tall: 0.04 }); learn('shape', { slim: 'slim', slimmer: 'slim', slender: 'slim', thinner: 'slim', skinny: 'slim', lean: 'slim', athletic: 'athletic', sporty: 'athletic', toned: 'athletic', strong: 'strong', stronger: 'strong', muscular: 'strong', buff: 'strong', curvy: 'curvy', curvier: 'curvy', plump: 'full', chubby: 'full', chubbier: 'full', heavier: 'full' }); learn('size', { bigger: 0.04, larger: 0.04, smaller: -0.04 });
 learn('tone', { darker: -0.18, lighter: 0.2, brighter: 0.14 });
 learn('it', { it: true, that: true, them: true, this: true });
 learn('backdrop', { background: true, backdrop: true, scene: true });
@@ -250,6 +252,10 @@ export function understand(text, now) {
       out.commands.push(t.value); out.words.push(COMMAND_WORDS[t.value]);
     } else if (t.type === 'kind') { if (no) { instead(); continue; } out.kind = t.value; out.last = null; out.words.push(KIND_WORDS[t.value]); }
     else if (t.type === 'size' && (p.thing || p.style || p.it || ahead(i + 1) >= 0)) { p.size = true; if (!p.thing && !p.style && !p.it) p.length = null; }
+    else if (t.type === 'shape' && !p.thing) {
+      const own = BODY_SHAPES[out.kind ?? now.kind]; if (!own) { out.problems.push('This body has one build.'); continue; }
+      const v = no ? 'standard' : own.includes(t.value) ? t.value : COUNTERPART[t.value]; no = null; out.spec.body_shape = v; out.words.push(v === 'standard' ? 'Standard build' : `${cap(v)} build`); out.parts.add('all');
+    }
     else if ((t.type === 'taller' || t.type === 'size') && !p.thing) { if (no) { instead(); continue; } out.spec.height = (out.spec.height ?? now.spec.height) + t.value; out.words.push(t.value > 0 ? 'Taller' : 'Smaller'); out.parts.add('all'); }
     else if (t.type === 'backdrop') {
       const after = i + 1; let coloured = p.colours.length > 0;

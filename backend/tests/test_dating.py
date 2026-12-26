@@ -293,3 +293,12 @@ def test_the_hello_on_the_card(client, sign_up):
 def test_a_hello_that_is_refused(sign_up, intro):
     r = sign_up(intro=intro)
     assert r.status_code == 422 and "intro" in r.json()["fields"]
+
+
+def test_a_card_keeps_the_ready_face_and_the_build_and_nothing_unknown():
+    from app.dating_look import clean_look
+
+    out = clean_look({"kind": "male", "ready_face": "arjun", "body_shape": "slim"})
+    assert out["ready_face"] == "arjun" and out["body_shape"] == "slim"
+    odd = clean_look({"kind": "male", "ready_face": "<b>", "body_shape": ["slim"]})
+    assert "ready_face" not in odd and "body_shape" not in odd

@@ -1,8 +1,9 @@
 // First of all (main.js imports it before anything else): asks for the files of the body the page starts with (loadMaleBody, loadFemaleBody), so they
 // come while the page is still being set up. Not in index.html: there they took the line from the script, and on a phone the buttons came a second later.
 import { startHair } from './avatar/hairAhead.js';
+import { standardSpec } from './avatar/faces.js';
 import { DEFAULT_SPEC } from './avatar/spec.js';
-import { keptBody, keptFigure, keptHair } from './dressUp.js';
+import { keptBody, keptFigure, keptHair, startsFresh } from './dressUp.js';
 
 const FACE = [['/models/face-model/face-model.json', 'fetch'], ['/models/face-model/face-model.bin', 'fetch']];
 export const FIRST = { male: [
@@ -15,7 +16,7 @@ export const FIRST = { male: [
 if (typeof document !== 'undefined') {
   const own = keptBody(localStorage), kind = own?.kind ?? 'male';
   for (const [href, as] of FIRST[kind]) document.head.append(Object.assign(document.createElement('link'), { rel: 'preload', as, crossOrigin: 'anonymous', href })); // crossOrigin: as three.js asks for them, or they would be fetched twice
-  const { hair_style, figure } = { ...DEFAULT_SPEC, ...keptHair(localStorage), ...keptFigure(localStorage), ...own?.spec }; // as main.js starts
+  const { hair_style, figure } = { ...(!own && startsFresh(localStorage) ? standardSpec(kind) : DEFAULT_SPEC), ...keptHair(localStorage), ...keptFigure(localStorage), ...own?.spec }; // as main.js starts
   if (kind === 'male') startHair(hair_style, figure, () => new Worker(new URL('./avatar/hair.worker.js', import.meta.url), { type: 'module' }));
 }
 

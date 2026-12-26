@@ -213,7 +213,8 @@ export function skinMoves(shipped, deltas) {
   for (let e = 0; e < ELS; e++) for (let a = 0; a < AZS; a++) {
     const el = EL0 + e * STEP, az = a * STEP * 2, d = [Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)], g = 3 * (e * AZS + a);
     let sum = 0;
-    for (const [x, y, z, i] of dirs) { const w = Math.exp(((x * d[0] + y * d[1] + z * d[2]) - 1) * 90) + 1e-12; sum += w; for (let k = 0; k < 3; k++) grid[g + k] += w * deltas[i + k]; }
+    for (const [x, y, z, i] of dirs) { const near = x * d[0] + y * d[1] + z * d[2] - 1, w = near < -0.3 ? 1e-12 : Math.exp(near * 90) + 1e-12; sum += w; // further off than 45 degrees it counts for nothing: not worked out
+      for (let k = 0; k < 3; k++) grid[g + k] += w * deltas[i + k]; }
     for (let k = 0; k < 3; k++) grid[g + k] /= sum;
   }
   return grid;
