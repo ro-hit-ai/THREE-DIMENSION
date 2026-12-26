@@ -26,6 +26,7 @@ import { HEAD_TOP, buildHair, buildScalp, capGrow, fuzzOf, fuzzOnly, hairHigher,
 import { buildFuzz } from './hairFuzz.js';
 import { CURLS, HER_CURLS, buildCurls } from './curls.js';
 import { HER_HAIR, buildHerHair } from './herHair.js';
+import { hairOver } from './hairOver.js';
 import { createWomanFit, manBone } from './womanFit.js';
 import { RELIEF_GLSL, darkHairShine, reliefFragment, skinScatter } from './surface.js';
 
@@ -165,7 +166,12 @@ export function buildFemaleRig({ model, textures, faceModel = null, faceMap = nu
     group.add(capMesh); headBone.add(group);
     let fuzz = null;
     if (fuzzOf(cut) && textures) { fuzz = buildFuzz(scalpHead, cut); head.parent.add(fuzz); capMesh.visible = name in CURLS; } // short hair on her scalp in place of the cap, as on the man; between curls the gap her own tail leaves in her head would show, so there the cap stays
-    return (made[name] = { group, strands, scalp, strandMesh, fuzz, only: fuzzOnly(name) });
+    return (made[name] = { group, strands, scalp, strandMesh, fuzz, only: fuzzOnly(name), over: null, lying: strandMesh.isSkinnedMesh ? h.positions.slice() : null, dress: strandMesh.isSkinnedMesh ? hairOver(strandMesh, h.strands) : null });
+  }
+  let cloth = null; // the garment that long hair lies on
+  function layHair(m) {
+    if (!m?.lying || m.over === cloth) return;
+    m.over = cloth; m.dress(cloth, m.lying);
   }
   function showHair(name) {
     style = FEMALE_HAIR_STYLES.includes(name) && name !== 'ponytail' ? name : 'ponytail';
@@ -176,7 +182,7 @@ export function buildFemaleRig({ model, textures, faceModel = null, faceMap = nu
     for (const [n, m] of Object.entries(made)) { const on = n === style; m.group.visible = on; m.strandMesh.visible = on && !m.only; if (m.fuzz) m.fuzz.visible = on; }
     if (own) return;
     const m = built(style), target = new THREE.Color(hairHex);
-    m.group.visible = true; m.strandMesh.visible = !m.only;
+    m.group.visible = true; m.strandMesh.visible = !m.only; layHair(m);
     if (m.fuzz) { m.fuzz.visible = true; m.fuzz.material.color.copy(target).multiplyScalar(1.4); }
     m.strands.color.copy(target).multiplyScalar(hairTint(style));
     m.scalp.color.copy(target).multiplyScalar(scalpDarkness(style) * hairTint(style));
@@ -226,7 +232,8 @@ export function buildFemaleRig({ model, textures, faceModel = null, faceMap = nu
     hairDye.hairFx.value = WARDROBE.hairFx.findIndex(([v]) => v === worn.hairFx); hairDye.hairFxColor.value.set(worn.hairFxColor);
     const c = new THREE.Color(LAYERS[worn.layer]?.closed ? worn.layerColor : worn.topColor ?? '#c4687e'), ink = 0.3 * c.r + 0.59 * c.g + 0.11 * c.b > 0.3 ? '#1b1d24' : '#ffffff';
     if (printed?.text !== worn.print || printed?.ink !== ink) { printed?.map?.dispose(); printed = { text: worn.print, ink, map: printTexture(worn.print, ink) }; }
-    const { hatPlane, grow } = outfit.wear(worn, { at: headPlace, hair: hairSize(), print: printed.map });
+    const { hatPlane, grow, sewn } = outfit.wear(worn, { at: headPlace, hair: hairSize(), print: printed.map });
+    cloth = sewn; layHair(made[style]);
     hairDye.hatPlane.value.copy(hatPlane); hairDye.hatPress.value = hatPlane.w < 9 && style !== 'ponytail' ? grow : 0;
     u.printMap.value = printed.map; u.printOn.value = printed.map ? 1 : 0;
     // a hat that covers the head hides her own tied-back hair on top; the tail stays
