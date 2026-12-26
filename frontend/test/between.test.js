@@ -9,3 +9,8 @@ test('a shelf in the way is found, from both sides and turned; beside or behind 
   assert.deepEqual(between(plan(shelf), [0, 1.1, -1], [0, 1.6, 3]), ['s']); assert.deepEqual(between(plan(shelf), [3, 1.6, 3], [3, 1.1, 0]), []); assert.deepEqual(between(plan(shelf), [0, 1.6, 5], [0, 1.1, 2]), []);
 });
 test('a low table one looks over stays, and so does the seat one sits on', () => { assert.deepEqual(between(plan(table), [0, 1.75, 4], [0, 1.1, 0]), []); assert.deepEqual(between(plan(shelf), [0, 1.6, 3], [0, 1.1, 0], ['s']), []); });
+test('a game finds the free part of the floor in every flat', async () => {
+  const { around, openSpot } = await import('../src/home/walk.js'), { firstPlan, ROOM } = await import('../src/home/plan.js'), { SAMPLES } = await import('../src/home/samples.js');
+  for (const p of [plan(), firstPlan(), ...SAMPLES.map((f) => f.plan)]) { const [x, z] = openSpot(p); assert.ok(Math.abs(x) <= ROOM.x - 1.15 && Math.abs(z) <= ROOM.z - 1.15); assert.ok(around(p, x, z, 1.05).length <= 3, `${around(p, x, z, 1.05)}`); }
+  assert.deepEqual(around(plan(shelf), 0, 1, 0.5), ['s']); assert.deepEqual(around(plan(shelf), 0, -2, 0.5), []);
+});

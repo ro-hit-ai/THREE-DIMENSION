@@ -254,6 +254,16 @@ def test_a_friend_invited_home_says_yes_and_comes_to_that_room(monkeypatch):
         await asyncio.sleep(0.3)
         assert {"ready": True} in visits() and any("gift" in v for v in visits()) and not g.beside.knocks
         assert any("walk" in (m.get("data", {}).get("data") or {}) for m in sent)
+        do = lambda **d: g.hear({"type": "relay", "from": "p1", "data": {"k": "e", "type": "date", "data": {"doing": {"is": "tea", **d}}}})  # noqa: E731
+        do(ask=True)
+        await asyncio.sleep(0.3)
+        said = [m["data"]["data"]["doing"] for m in sent if "doing" in (m.get("data", {}).get("data") or {})]
+        assert said[0] == {"is": "tea", "yes": True} and any(d.get("choice") in demo.TEAS for d in said)
+        n = sum("walk" in (m.get("data", {}).get("data") or {}) for m in sent)
+        await asyncio.sleep(0.25)
+        assert sum("walk" in (m.get("data", {}).get("data") or {}) for m in sent) == n, "they stay on their seat"
+        do(stop=True)
+        assert g.beside.busy and not g.beside.tea, "the tea is over, the visit is not"
         for j in jobs:
             j.cancel()
     asyncio.run(go())

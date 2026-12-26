@@ -6,10 +6,13 @@
 //   places/doingView.js          what one sees: table, chairs, cups, steam; the sun going down (places/beach.js). It is given `state` and shows it
 //   avatar/ (hold, sip, toast)   how the people move; index.js of the world calls it when `onStep` says so
 
-/** By scene (places/). choices: what each picks for themselves; sips: until it is empty; seconds: how long it takes by itself. */
+import { TEA_CHOICES } from '../home/gifts.js';
+
+/** By scene (places/); visit: at one of the two's home (visit.js). choices: what each picks for themselves; sips: until it is empty; seconds: how long it takes by itself. */
 export const THINGS = {
   cafe: { key: 'coffee', name: 'Have a coffee', asks: 'would like to have a coffee with you.', sips: 6, choices: { espresso: 'Espresso', cappuccino: 'Cappuccino', chai: 'Masala chai', iced: 'Iced coffee', chocolate: 'Hot chocolate' } },
   rooftop: { key: 'dinner', name: 'Have dinner', asks: 'would like to have dinner with you.', sips: 8, choices: { biryani: 'Biryani', pasta: 'Pasta', sushi: 'Sushi', dosa: 'Masala dosa', salad: 'Salad' } },
+  visit: { key: 'tea', name: 'Have tea together', asks: 'would like to have tea with you.', sips: 6, choices: TEA_CHOICES },
   beach: { key: 'sunset', name: 'Watch the sunset', asks: 'would like to watch the sunset with you.', seconds: 75 },
   disco: { key: 'dance', name: 'Dance together', asks: 'would like to dance with you.', dances: true },
 };

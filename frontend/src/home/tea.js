@@ -22,8 +22,7 @@ export const TEAS = {
   black: { low: 0.027, top: 0.047, tall: 0.06, grip: 0.071, cup: '#fbf4e6', drink: '#7a3214', face: '#a8481c', ring: '#c4662b', saucer: 0.08, hot: 1 },
   coffee: { low: 0.032, top: 0.04, tall: 0.084, grip: 0.065, cup: '#34506a', drink: '#3a2013', face: '#5b3520', hot: 1 },
 };
-/** What each may pick, for THINGS.visit in world/doing.js. */
-export const TEA_CHOICES = { chai: 'Masala chai', green: 'Green tea', black: 'Black tea', coffee: 'Coffee' };
+export { TEA_CHOICES } from './gifts.js';
 
 const AHEAD = 0.41, ASIDE = 0.1, HANDLE = -0.4, UP = 0.24; // as avatar/hold.js needs it: the cup before one and to one's right, its handle a little toward one; how high over the seat its table is
 const NEAR = 1.3, TRAY = 0.118, FAR = 2.2; // metres: so near two cups can touch; half the pot's tray; so far away a table still counts as theirs

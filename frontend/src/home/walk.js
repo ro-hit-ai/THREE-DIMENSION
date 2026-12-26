@@ -14,6 +14,15 @@ const solid = (plan) => plan.pieces.filter((p) => !['rug', 'wall', 'high'].inclu
 });
 const hits = (b, x, z, r) => { const dx = x - b.x, dz = z - b.z, s = Math.sin(b.turn), c = Math.cos(b.turn), a = Math.max(0, Math.abs(dx * c - dz * s) - b.w / 2), d = Math.max(0, Math.abs(dx * s + dz * c) - b.d / 2); return a * a + d * d < r * r; };
 
+/** The ids of what stands within r metres of a spot. */
+export const around = (plan, x, z, r) => plan.pieces.filter((p) => solid({ pieces: [p] }).some((b) => hits(b, x, z, r))).map((p) => p.id);
+/** Where there is most room on the floor, for a game: [x, z]; of two alike the one nearer to the middle. */
+export function openSpot(plan) {
+  const blocks = solid(plan); let best = [0, 0], most = -Infinity;
+  for (let x = 1.2 - ROOM.x; x <= ROOM.x - 1.2; x += 0.2) for (let z = 1.2 - ROOM.z; z <= ROOM.z - 1.2; z += 0.2) { let r = 0.2; while (r < 1.3 && !blocks.some((b) => hits(b, x, z, r))) r += 0.1; const good = r - 0.03 * Math.hypot(x, z); if (good > most) { most = good; best = [x, z]; } }
+  return best;
+}
+
 /** What the room lets one do, for one plan: made anew when something was moved. */
 export function createFloor(plan) {
   const blocks = solid(plan), open = new Uint8Array(NX * NZ);

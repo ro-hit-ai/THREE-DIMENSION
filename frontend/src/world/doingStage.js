@@ -5,11 +5,11 @@ import { turnTo } from './lobby.js';
 
 const COMES = 0.9, ROUND = 1.8, ASIDE = 0.45; // seconds to one's spot on the dance floor, and back; the same when they change sides, and how far each goes out of the way then, metres
 
-/** @param ground () -> the group of the place; avatars () -> { me, them }; first () -> whether we have the first seat; sunset (k): how far the sun is down, 0 to 1; mood (name): how the club is lit; music: danceMusic.js; sit (plan, n): both sit down, plan false: both get up and walk back; plan null: as usual again */
-export function createDoingStage({ doing, ground, avatars, first, sit, sunset = () => {}, mood = () => {}, music = null, calm = () => false }) {
+/** @param ground () -> the group of the place; own (scene) -> what is shown there in place of doingView.js, with `mine`: which seat is ours, and ready (): both sit (visitStage.js), or null; avatars () -> { me, them }; first () -> whether we have the first seat; sunset (k): how far the sun is down, 0 to 1; mood (name): how the club is lit; music: danceMusic.js; sit (plan, n): both sit down, plan false: both get up and walk back; plan null: as usual again */
+export function createDoingStage({ own = () => null, doing, ground, avatars, first, sit, sunset = () => {}, mood = () => {}, music = null, calm = () => false }) {
   let view = null, scene = null, held = new Map(), sun = 0, at = null, dance = null, dancing = new Map(), were = new Map(), from = null, near = 1, round = false, loud = true;
   const shine = (k) => { if (k !== sun) { sun = k; sunset(k); } };
-  const seat = (who) => ((who === 'me') === first() ? 0 : 1), act = (who, name, how) => { avatars()[who]?.play?.(name, how)?.catch?.(() => {}); };
+  const seat = (who) => (view?.mine === undefined ? ((who === 'me') === first() ? 0 : 1) : who === 'me' ? view.mine : 1 - view.mine), act = (who, name, how) => { avatars()[who]?.play?.(name, how)?.catch?.(() => {}); };
   const scales = () => { const all = avatars(), of = [all.me, all.them].map((a) => a?.viewScale ?? 1); return first() ? of : of.reverse(); };
   /** The dance goes on, changes or ends: the light, and both on their feet. Where they stand says `lay`. */
   function floor(name) {
@@ -22,17 +22,20 @@ export function createDoingStage({ doing, ground, avatars, first, sit, sunset = 
   function off() {
     floor(null); music?.tick(null);
     for (const a of held.keys()) { a.setHold?.(null); a.setLean?.(false); } held.clear();
-    if (view) { const own = view.cups.length; view.dispose(); view = null; sit(own ? null : false); }
+    if (view) { const cups = view.cups.length, at_ = view.mine; view.dispose(); view = null; if (at_ === undefined) sit(cups ? null : false); }
   }
   /** Whoever is on their seat gets their cup; an avatar that comes later or changes too. */
   function hands() {
-    const all = avatars(), on = doing.state.phase === 'on'; if (!on || !view) return;
+    const all = avatars(), on = doing.state.phase === 'on'; if (!on || !view || (view.ready && !view.ready())) return;
     for (const [a] of held) if (a !== all.me && a !== all.them) { a.setHold?.(null); held.delete(a); }
     for (const who of ['me', 'them']) {
       const a = all[who]; if (!a || held.has(a)) continue; held.set(a, who);
-      if (view.cups.length) { const g = view.group; g.updateWorldMatrix(true, false); const own = view.cups[seat(who)]; a.setHold?.(own, { ...own.userData.shape, meet: g.localToWorld(view.meet.clone()) }); const t = view.tools[seat(who)]; if (t) a.setBite?.(t.object, t); } else a.setLean?.(true);
+      if (view.cups.length) { const g = view.group; g.updateWorldMatrix(true, false); const cup = view.cups[seat(who)]; a.setHold?.(cup, { ...cup.userData.shape, meet: (view.meets ? g.parent : g).localToWorld((view.meets?.[seat(who)] ?? view.meet).clone()) }); const t = view.tools[seat(who)]; if (t) a.setBite?.(t.object, t); } else a.setLean?.(true);
     }
   }
+  /** Nothing is poured before both sit. */
+  const show = () => { const s = doing.state, waits = s.phase === 'on' && view.ready && !view.ready(); view.set(waits ? { ...s, phase: 'choose' } : s, seat('me') === 0); return waits; };
+  let waits = false;
   return {
     /** Both sit: the picture goes above the panel. */
     get on() { return !!view || !!dance; },
@@ -58,8 +61,9 @@ export function createDoingStage({ doing, ground, avatars, first, sit, sunset = 
       if (!wanted || !ground()) { off(); return; }
       if (s.dance) { floor(s.dance); return; }
       if (view && (scene !== where || !view.group.parent)) off();
+      if (!view && (view = own(where))) scene = where;
       if (!view) { scene = where; view = createDoingView({ scene, calm }); ground().add(view.group); sit(view.cups.length ? { middle: view.middle, seats: view.seats, stand: view.seats } : undefined, first() ? 0 : 1); }
-      view.set(s, first()); hands();
+      waits = show(); hands();
     },
     /** The moments of doing.js. */
     step(what, who) {
@@ -71,7 +75,7 @@ export function createDoingStage({ doing, ground, avatars, first, sit, sunset = 
     lower(who) { if (avatars()[who]?.holding === 'up') act(who, 'lower'); },
     tick(dt) {
       if (dance) { floor(dance); music?.tick(loud ? dance : null, doing.state.clock); }
-      if (view) { view.tick(dt); hands(); }
+      if (view) { if (waits) waits = show(); view.tick(dt); hands(); }
       if (at !== 'beach') return;
       const to = view ? doing.state.k : 0; if (to === 0) shine(Math.max(0, sun - dt / 2.5)); else if (to - sun > 0.0015 || to === 1) shine(to); // up again within a few seconds when they get up
     },

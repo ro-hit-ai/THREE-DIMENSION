@@ -6,3 +6,5 @@ export const GIFTS = {
   candle: { name: 'A scented candle', kind: 'candle' },
   cactus: { name: 'A little cactus', kind: 'cactus' },
 };
+/** What each may pick for tea at home (world/doing.js THINGS.visit); what it looks like: tea.js. */
+export const TEA_CHOICES = { chai: 'Masala chai', green: 'Green tea', black: 'Black tea', coffee: 'Coffee' };

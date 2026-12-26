@@ -60,6 +60,8 @@ export function createDuo({ stage, rooms, remote, getAvatar, theirs, them, send,
     /** here: whether the other one is with us */
     draw(here) { opener.hidden = !here; if (!here) { shut(); ttt.alone(); for (const g of games) if (g.on) g.end(); } draw(); },
     take(id, data) { ttt.take(data); for (const g of games) g.take(id, data); },
+    /** In somebody's home: only what is played at a table or standing still. */
+    indoors(yes) { games.forEach((g, i) => { menu.children[i + 1].hidden = yes && g !== truth; }); },
     /** We press Back or Get out while a game goes on. */
     left() { quit(); for (const g of games) g.left(); },
     end() { ttt.stop(); for (const g of games) g.end(); shut(); },

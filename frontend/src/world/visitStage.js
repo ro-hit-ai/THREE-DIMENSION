@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { DATE_PLACES } from '../party.js';
 import { between } from '../home/between.js';
 import { firstPlan } from '../home/plan.js';
+import { around, openSpot } from '../home/walk.js';
 import { turnTo } from './lobby.js';
 
 const TAP = 450, STILL = 7, ROUND = 0.75, MOST = 2; // ms and px: longer or further is turning the view; metres beside each of the two; how much further away the camera goes for both
@@ -11,11 +12,12 @@ const TAP = 450, STILL = 7, ROUND = 0.75, MOST = 2; // ms and px: longer or furt
 /** @param visit visit.js; remote rooms/remote.js; avatars () -> { me, them }; ids () -> the other one's id in the room; send (data) to the other page */
 export function createVisitStage({ stage, visit, remote, avatars, them, send, calm = () => false }) {
   const { controls, camera } = stage, canvas = stage.renderer.domElement, ray = new THREE.Raycaster(), floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3(), aside = new THREE.Vector3(), over = { right: 0, bottom: 0 };
+  let tea = null, seats = null, game = null; // tea: createTea of home/tea.js; seats: the two for it, the host's first; game: where on the floor one is played, or null
   let kit = null, on = false, plan = null, flat = null, company = null, places = [], down = null, looked = '', wide = 1, hello = 0, round = null, sat = null, look = 0, still = 0;
   /** What stands before one of the two is left out for as long as it does. */
   function clear() {
-    const g = flat.group.position, eye = [camera.position.x - g.x, camera.position.y, camera.position.z - g.z], two = them() ? [company.me, company.them] : [company.me], seats = [company.me, company.them].map((w) => w.seat?.piece);
-    flat.away = new Set(two.flatMap((w) => [w.seat ? 0.85 : 1, w.seat ? 1.2 : 1.55].flatMap((y) => between(plan, eye, [w.x, y, w.z], seats))));
+    const g = flat.group.position, eye = [camera.position.x - g.x, camera.position.y, camera.position.z - g.z], two = them() ? [company.me, company.them] : [company.me], sat_ = [company.me, company.them].map((w) => w.seat?.piece);
+    flat.away = new Set(two.flatMap((w) => [w.seat ? 0.85 : 1, w.seat ? 1.2 : 1.55].flatMap((y) => between(plan, eye, [w.x, y, w.z], [...sat_, ...(tea?.tables ?? [])]))));
   }
   /** From the side of the two, out of the room and not from the wall, so both faces are seen. */
   function side() { const { me, them: o } = company, a = Math.atan2(o.x - me.x, o.z - me.z), mx = (me.x + o.x) / 2, mz = (me.z + o.z) / 2, room = (b) => Math.hypot(mx + 2 * Math.sin(b), mz + 2 * Math.cos(b)); return [a + Math.PI / 2, a - Math.PI / 2].sort((p, q) => room(p) - room(q))[0]; }
@@ -25,6 +27,14 @@ export function createVisitStage({ stage, visit, remote, avatars, them, send, ca
     const { clientWidth: w, clientHeight: h } = canvas, key = `${w} ${h} ${over.right} ${over.bottom}`; if (key === looked && (camera.view?.enabled || !(over.right || over.bottom))) return; looked = key;
     if ((over.right || over.bottom) && w && h) camera.setViewOffset(w, h, over.right / 2, over.bottom / 2, w, h); else if (camera.view?.enabled) camera.clearViewOffset();
   }
+  /** While a game has the stage (games/), the flat stands so that its free spot is where the game is, and what is in the way there steps aside. */
+  function clearGame() {
+    const [x, z] = game, eye = [camera.position.x + x, camera.position.y, camera.position.z + z], all = avatars(); flat.away = new Set(around(plan, x, z, 1.05));
+    for (const a of [all.me, all.them]) if (a) for (const y of [0.9, 1.4]) for (const id of between(plan, eye, [a.object3d.position.x + x, y, a.object3d.position.z + z])) flat.away.add(id);
+    for (const id of between(plan, eye, [x, 0.8, z])) flat.away.add(id);
+  }
+  const findSeats = () => { seats = visit.state.host && company ? kit.teaSeats(plan, company.seats) : null; };
+  const ride = () => remote.ride((id) => places[id === 'me' ? 0 : 1] ?? { x: 0, z: 0, yaw: 0 });
   function view() { const a = side(), up = camera.aspect < 1, far = up ? 4.6 : 3.9; controls.minDistance = 1.5; controls.maxDistance = 10; wide = 1; aside.set(0, 0, 0); controls.target.set(0, 1.05, 0); camera.position.set(far * Math.sin(a), 1.75, far * Math.cos(a)); controls.update(); }
   function aim(e) { const r = canvas.getBoundingClientRect(); ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), camera); }
   /** The piece under the finger and where: [piece, x, z] in the flat; or the floor: [null, x, z]; or null. */
@@ -34,35 +44,48 @@ export function createVisitStage({ stage, visit, remote, avatars, them, send, ca
   }
   canvas.addEventListener('pointerdown', (e) => { down = on && e.isPrimary && !e.button ? [e.clientX, e.clientY, performance.now()] : null; });
   canvas.addEventListener('pointerup', (e) => {
-    const d = down; down = null; if (!on || !d || !company || Math.hypot(e.clientX - d[0], e.clientY - d[1]) > STILL || performance.now() - d[2] > TAP) return;
+    const d = down; down = null; if (!on || tea || game || !d || !company || Math.hypot(e.clientX - d[0], e.clientY - d[1]) > STILL || performance.now() - d[2] > TAP) return;
     aim(e); const at = under(); if (!at) return; const [piece, x, z] = at, s = piece && company.seats.filter((q) => q.piece === piece).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0]; if (s) company.sit(s.id); else company.go(x, z);
   });
   const api = {
     get on() { return on; }, get company() { return company; },
     /** What a flat and two people in it need. Rejects when it cannot be loaded. */
-    async prepare() { if (kit) return; const [{ createFlat }, { createCompany }] = await Promise.all([import('../home/flat.js'), import('../home/company.js')]); kit = { createFlat, createCompany }; },
+    async prepare() { if (kit) return; const [{ createFlat }, { createCompany }, { createTea, teaSeats }] = await Promise.all([import('../home/flat.js'), import('../home/company.js'), import('../home/tea.js')]); kit = { createFlat, createCompany, createTea, teaSeats }; },
     /** What must be there before the place is shown. */
     ready() { plan = visit.state.plan ?? firstPlan(); return !!kit; },
     /** The flat is on the stage: both come in. */
     begin() {
       on = true; looked = ''; company = kit.createCompany({ plan, first: visit.state.host === 'me', send, calm }); places = [];
-      remote.ride((id) => places[id === 'me' ? 0 : 1] ?? { x: 0, z: 0, yaw: 0 }); view(); hello = 1.2; round = sat = null; still = 0; api.tick(0);
+      game = tea = null; findSeats(); ride(); view(); hello = 1.2; round = sat = null; still = 0; api.tick(0);
     },
     end() {
-      if (!on) return; on = false; company = null; flat = null; down = null; controls.maxDistance = 7; if (camera.view?.enabled) camera.clearViewOffset(); remote.ride(null); const a = avatars(); for (const who of [a.me, a.them]) { who?.setSit?.(null); who?.setWalk?.(0); }
+      if (!on) return; on = false; tea?.dispose(); tea = game = null; company = null; flat = null; down = null; controls.maxDistance = 7; if (camera.view?.enabled) camera.clearViewOffset(); remote.ride(null); const a = avatars(); for (const who of [a.me, a.them]) { who?.setSit?.(null); who?.setWalk?.(0); }
     },
     /** The other one comes in, while we are at home already. */
     arrive() { if (!on) return; company.arrive(); hello = 1.2; },
     /** A gift stands somewhere now. */
-    put(p) { if (!flat) return; plan = visit.state.plan; flat.put(p); company?.settle(plan); },
+    put(p) { if (!flat) return; plan = visit.state.plan; flat.put(p); company?.settle(plan); findSeats(); },
+    /** Whether there is somewhere to have tea. */
+    get teaFor() { return on && !!seats; },
+    /** Tea for two (doingStage.js, `own`): both walk to their seats, and it is poured when they sit. Both pages find the same seats, for they have the same plan. */
+    tea() {
+      if (!on || !seats) return null; const mine = visit.state.host === 'me' ? 0 : 1, both = seats, made = kit.createTea({ plan, seats: both, calm }), at = company; flat.group.add(made.group); tea = made;
+      at.sit(both[mine].id); at.take({ walk: { seat: both[1 - mine].id } }); return { ...made, mine, ready: () => at.me.seat?.id === both[mine].id && at.them.seat?.id === both[1 - mine].id, dispose() { made.dispose(); if (tea === made) tea = null; } };
+    },
+    /** A game for two begins or is over. */
+    play(yes) {
+      if (!on || yes === !!game) return; if (yes) { game = openSpot(plan); looked = ''; if (camera.view?.enabled) camera.clearViewOffset(); return; }
+      game = null; ride(); view(); sat = null;
+    },
     take(data) { company?.take(data); },
     get seated() { return !!company?.me.seat; },
-    sitOrStand() { if (!company) return; if (company.me.seat) { company.stand(); return; } const { me } = company, bed = (q) => (plan.pieces.find((p) => p.id === q.piece)?.kind === 'bed' ? 50 : 0), far = (q) => Math.hypot(q.x - me.x, q.z - me.z) + bed(q), s = [...company.seats].sort((a, b) => far(a) - far(b))[0]; if (s) company.sit(s.id); },
+    sitOrStand() { if (!company || tea || game) return; if (company.me.seat) { company.stand(); return; } const { me } = company, bed = (q) => (plan.pieces.find((p) => p.id === q.piece)?.kind === 'bed' ? 50 : 0), far = (q) => Math.hypot(q.x - me.x, q.z - me.z) + bed(q), s = [...company.seats].sort((a, b) => far(a) - far(b))[0]; if (s) company.sit(s.id); },
     /** How much of the picture the panel lies over, in pixels. */
     cover(right, bottom) { over.right = right; over.bottom = bottom; },
     /** Every frame, before the avatars are drawn. push: [to the right, back] from the keys, or null. */
     tick(dt, push = null) {
-      if (!on || !flat) return; let way = null; if (hello > 0 && (hello -= dt) <= 0 && them()) avatars().me?.play?.('wave')?.catch?.(() => {}); // each page greets for itself; the room line shows it to the other one
+      if (!on || !flat) return; if (game) { flat.group.position.set(-game[0], 0, -game[1]); company.tick(dt); if ((look -= dt) <= 0) { look = 0.15; clearGame(); } return; }
+      let way = null; if (tea) push = null; if (hello > 0 && (hello -= dt) <= 0 && them()) avatars().me?.play?.('wave')?.catch?.(() => {}); // each page greets for itself; the room line shows it to the other one
       if (push) { const a = Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z), c = Math.cos(a), s = Math.sin(a), l = Math.hypot(...push); way = [(push[0] * c + push[1] * s) / l, (push[1] * c - push[0] * s) / l]; }
       company.tick(dt, way); places = company.lay(['me', 'them']); const { me } = company, all = avatars(); flat.group.position.set(-me.x, 0, -me.z);
       for (const [a, p] of [[all.me, places[0]], [all.them, places[1]]]) if (a && p) { a.setWalk?.(p.speed); a.setSit?.(p.sit ?? null); }

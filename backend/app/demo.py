@@ -207,6 +207,7 @@ MOST = 4
 COMES, LETS = (5, 10), (30, 45)  # seconds before one of them joins somebody who is alone; longer while others who are real could
 DRINKS, SIPS = ("espresso", "cappuccino", "chai", "iced", "chocolate"), (8, 14)  # frontend/src/world/doing.js: a coffee together
 GIFTS = ("flowers", "sweets", "candle", "cactus")  # frontend/src/home/gifts.js
+TEAS = ("chai", "green", "black", "coffee")  # tea at home (frontend/src/home/gifts.js)
 DISHES = ("biryani", "pasta", "sushi", "dosa", "salad")  # and a dinner
 GOALS, WISHES = ("beach", "mountains", "hotel", "cafe", "home", "club"), (15, 25)
 ARRIVES = ["Hey! Can I join you?", "Hi! Good to see you.", "Hello! What are we doing?"]
@@ -423,6 +424,7 @@ class Beside:
         self.busy = False  # in the middle of something for two: nobody leaves then
         self.drinks = 0  # which coffee it is: one that is over is drunk no further
         self.visit = 0  # which visit it is
+        self.tea = False  # at tea at home: they stay on their seat
         self.host = False  # at our place
         self.knocks = False  # invited to theirs, and the door is not open yet
         self.asks = False  # riding along, they once say where they would like to go (frontend/src/world/goals.js)
@@ -452,7 +454,7 @@ class Beside:
             self.show()
         elif kind == "peer-left":
             self.visit += 1
-            self.busy = False
+            self.busy = self.tea = False
             self.others.discard(m["id"])
         elif kind == "relay" and isinstance(m.get("data"), dict):
             d = m["data"]
@@ -483,7 +485,8 @@ class Beside:
             self.later(pick.uniform(low, high), lambda: n == self.visit and what())
 
         def about() -> None:
-            self.tell(type="date", data={"walk": {"to": [round(pick.uniform(-3, 3), 2), round(pick.uniform(-1.5, 2), 2)]}})
+            if not self.tea:
+                self.tell(type="date", data={"walk": {"to": [round(pick.uniform(-3, 3), 2), round(pick.uniform(-1.5, 2), 2)]}})
             then(9, 18, about)
 
         if d.get("ask") in ("mine", "yours"):
@@ -516,7 +519,7 @@ class Beside:
     def together(self, d: dict) -> None:
         """Something to do for two (frontend/src/world/doing.js): says yes, picks a drink, sips, raises the cup too."""
         what, pick, say = d.get("is"), self.w.pick, lambda **x: self.tell(type="date", data={"doing": {"is": d["is"], **x}})
-        if what not in ("coffee", "dinner", "sunset", "dance"):
+        if what not in ("coffee", "tea", "dinner", "sunset", "dance"):
             return
         if d.get("ask") is True:
             self.drinks += 1
@@ -534,8 +537,9 @@ class Beside:
                     if what == "sunset":  # beside them, on a free lounger
                         self.later(1, lambda: self.tell(type="date", data={"sit": 1}))
                         self.later(2, lambda: self.tell(type="date", data={"sit": 1}))
-                    if what in ("coffee", "dinner"):
-                        self.later(pick.uniform(2, 4), lambda: n == self.drinks and say(choice=pick.choice(DISHES if what == "dinner" else DRINKS)))
+                    if what in ("coffee", "tea", "dinner"):
+                        self.later(pick.uniform(2, 4), lambda: n == self.drinks and say(choice=pick.choice({"dinner": DISHES, "tea": TEAS}.get(what, DRINKS))))
+                        self.tea = what == "tea"
                         self.later(pick.uniform(14, 20), sip, 8 if what == "dinner" else 6)
 
             self.later(pick.uniform(1.5, 3), yes)
@@ -551,7 +555,8 @@ class Beside:
         elif d.get("cheers") is True:
             self.later(pick.uniform(0.8, 1.6), lambda: say(cheers=True))
         elif d.get("stop") is True:
-            self.busy = False
+            self.busy = self.tea  # after tea they are still at home
+            self.tea = False
             self.drinks += 1
 
     def tell_line(self, text: str) -> None:
