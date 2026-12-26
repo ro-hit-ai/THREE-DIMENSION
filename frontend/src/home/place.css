@@ -1,0 +1,39 @@
+/* One's own place (home/index.js): a bar to live with, and a panel to furnish with; on a phone the panel is a sheet under the picture. */
+#my-place { position: fixed; z-index: 11; inset: var(--top) 0 0 var(--rail); pointer-events: none; }
+#my-place > * { pointer-events: auto; }
+#my-place button { min-height: 44px; padding: 8px 14px; border: 1px solid var(--line); border-radius: var(--r-small); background: var(--soft); color: var(--ink); font: inherit; cursor: pointer; }
+#my-place button:hover:not(:disabled) { background: var(--softer); } #my-place button:disabled { opacity: 0.45; cursor: default; }
+#my-place button.primary { background: var(--accent); border-color: transparent; border-radius: var(--r-pill); color: var(--on-accent); font-weight: 650; } #my-place button.primary:hover { background: var(--accent-hover); }
+#my-place button[aria-pressed='true'] { background: var(--chosen); color: var(--on-chosen); } #my-place :focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; } #my-place h2:focus { outline: none; }
+#my-place .line-icon { width: 20px; height: 20px; flex: none; } #my-place .with-icon { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.place-bar, .place-side, .place-card { background: rgb(var(--glass) / 0.93); border: 1px solid rgb(255 255 255 / 0.09); border-radius: var(--r-sheet); backdrop-filter: blur(14px); }
+.place-bar { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; gap: 6px; padding: 7px; max-width: calc(100% - 16px); } .place-bar button { white-space: nowrap; } #my-place .place-bar button:not(.primary) { background: none; border-color: transparent; } #my-place .place-bar button:not(.primary):hover { background: var(--softer); }
+.place-note { position: absolute; left: 50%; top: 16px; transform: translateX(-50%); margin: 0; padding: 8px 16px; border-radius: var(--r-pill); background: rgb(var(--glass) / 0.88); width: max-content; max-width: calc(100% - 24px); text-align: center; text-wrap: balance; pointer-events: none !important; } .place-note:empty { display: none; }
+.place-side { position: absolute; left: 0; top: 0; bottom: 0; width: 330px; border-radius: 0; border-width: 0 1px 0 0; background: var(--surface); display: flex; flex-direction: column; gap: 10px; padding: 14px; }
+.place-head, .place-row { display: flex; align-items: center; gap: 8px; } .place-head h2 { margin: 0 auto 0 0; font-size: var(--t-title); font-weight: 600; } .place-row > button { flex: 1; } #my-place .place-x { flex: none; width: 44px; padding: 0; font-size: 20px; border-color: transparent; background: none; }
+.place-tabs { display: flex; flex-wrap: wrap; gap: 6px; } #my-place .place-tabs button { min-height: 36px; padding: 5px 12px; border-radius: var(--r-pill); font-size: var(--t-small); font-weight: 600; white-space: nowrap; flex: none; }
+.place-tiles { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-content: start; scrollbar-width: thin; scrollbar-color: var(--softer) transparent; padding: 2px; }
+#my-place .place-tiles > button { display: grid; gap: 6px; justify-items: center; padding: 6px 6px 9px; border-radius: var(--r-card); font-size: var(--t-small); font-weight: 600; } .place-tiles img { width: 100%; height: auto; aspect-ratio: 1.2; object-fit: cover; border-radius: var(--r-small); background: #2b2723; }
+.place-tiles section { grid-column: 1 / -1; display: grid; gap: 8px; margin-bottom: 8px; } .place-tiles h3 { margin: 0; font-size: var(--t-strong); font-weight: 700; } .place-looks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } #my-place .place-looks button { display: flex; align-items: center; gap: 9px; padding: 6px 8px; text-align: left; font-size: var(--t-small); font-weight: 600; } .place-looks i { flex: none; width: 34px; height: 34px; border-radius: 8px; }
+.place-card { position: absolute; left: calc(330px + (100% - 330px) / 2); bottom: 20px; transform: translateX(-50%); width: min(446px, calc(100% - 330px - 24px)); padding: 10px 14px 14px; display: grid; grid-template: 'name x' 'covers covers' 'acts acts' / 1fr auto; align-items: center; gap: 10px; }
+.place-card.up { bottom: auto; top: 64px; }
+.place-card > strong { font-size: var(--t-strong); } .place-card > .place-x { grid-area: x; } .place-covers { grid-area: covers; min-width: 0; } .place-acts { grid-area: acts; }
+.place-covers { display: flex; flex-wrap: wrap; gap: 7px; } #my-place .place-swatch { width: 44px; min-height: 44px; padding: 0; border-radius: 50%; border: 2px solid rgb(255 255 255 / 0.18); } #my-place .place-swatch[aria-pressed='true'] { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+body.furnishing { --stage-left: calc(var(--rail) + 330px); } body.furnishing .place-note { left: calc(330px + (100% - 330px) / 2); max-width: calc(100% - 330px - 24px); }
+body.in-place #world-no { display: none; }
+@media (max-width: 560px), (max-width: 1100px) and (orientation: portrait) {
+  #my-place { inset: var(--top) 0 var(--nav-h) 0; } .place-bar { bottom: 10px; gap: 2px; padding: 5px; } #my-place .place-bar button { display: grid; justify-items: center; gap: 2px; min-width: 62px; min-height: 52px; padding: 5px 9px; font-size: var(--t-small); } #my-place .place-bar button.primary { border-radius: var(--r-card); }
+  body.furnishing { --stage-left: 0px; --stage-bottom: calc(var(--nav-h) + 218px); } body.furnishing .place-note { left: 50%; max-width: calc(100% - 24px); }
+  .place-side { top: auto; left: 0; right: 0; width: auto; height: 218px; border-width: 1px 0 0; border-radius: 20px 20px 0 0; padding: 8px 12px 10px; gap: 7px; } #my-place .place-head button { min-height: 44px; padding-block: 4px; }
+  .place-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -12px; padding-inline: 12px; } #my-place .place-tabs button { min-height: 44px; }
+  .place-tiles { display: flex; overflow: auto hidden; scrollbar-width: none; } #my-place .place-tiles > button { flex: 0 0 98px; padding: 4px 4px 5px; gap: 2px; align-content: start; white-space: nowrap; overflow: hidden; } .place-tiles img { height: 60px; aspect-ratio: auto; }
+  .place-tiles[data-tab='Room'] { display: grid; overflow: hidden auto; }
+  .place-card { left: 50%; bottom: 226px; width: calc(100% - 20px); max-width: 430px; padding: 4px 10px 8px; gap: 4px; } .place-covers { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 4px; } .place-covers > button { flex: none; }
+}
+/* a phone held sideways */
+@media (max-height: 520px) and (min-width: 561px) and (orientation: landscape) {
+  .place-side { width: 250px; padding: 8px 10px; gap: 6px; } body.furnishing { --stage-left: calc(var(--rail) + 250px); } body.furnishing .place-note { left: calc(250px + (100% - 250px) / 2); max-width: calc(100% - 274px); }
+  .place-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } #my-place .place-tabs button { min-height: 44px; } .place-card { left: calc(250px + (100% - 250px) / 2); bottom: 6px; width: min(430px, calc(100% - 266px)); padding: 2px 10px 6px; gap: 0 4px; } .place-covers { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 4px; } .place-covers > button { flex: none; } .place-bar { bottom: 8px; }
+}
+/* on both the buttons of a piece stand beside its name, as icons: the room keeps the height */
+@media (max-width: 560px), (max-width: 1100px) and (orientation: portrait), (max-height: 520px) and (min-width: 561px) and (orientation: landscape) { .place-card { grid-template: 'name acts x' 'covers covers covers' / 1fr auto auto; } #my-place .place-acts button { width: 48px; padding: 0; gap: 0; font-size: 0; } }
