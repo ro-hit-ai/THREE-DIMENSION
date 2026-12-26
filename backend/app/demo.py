@@ -483,6 +483,11 @@ class Beside:
         await asyncio.sleep(0.3)
 
 
+def whose_turn(inside: dict) -> list[str]:
+    """Who may leave the square, whose time is up first. Not those who are out with somebody: they leave by themselves (Beside.stay)."""
+    return sorted((k for k in inside if not inside[k][1].beside), key=lambda k: inside[k][2])
+
+
 async def world(s: Settings) -> None:
     """Keeps the right number of them on the square, a different few every time."""
     inside: dict[str, tuple[asyncio.Task, Walker, float]] = {}
@@ -501,7 +506,7 @@ async def world(s: Settings) -> None:
                     del inside[slot]
             real = max((w.real() for _, w, _ in inside.values()), default=0)
             most, now = wanted(real), clock()
-            leaving = sorted(inside, key=lambda k: inside[k][2])  # whose time is up first
+            leaving = whose_turn(inside)
             for slot in leaving[:max(0, len(inside) - most)] or [k for k in leaving[:1] if inside[k][2] < now]:
                 inside.pop(slot)[0].cancel()
             if full:

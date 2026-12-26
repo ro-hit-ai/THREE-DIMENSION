@@ -212,3 +212,8 @@ def test_nobody_leaves_in_the_middle_of_a_coffee(monkeypatch):
         await asyncio.wait_for(t, 3)
         assert Me.sent[-1] == "leave"
     asyncio.run(go())
+
+
+def test_nobody_is_called_away_from_a_ride():
+    who = lambda beside: type("W", (), {"beside": beside})()  # noqa: E731
+    assert demo.whose_turn({"a": (None, who(None), 9), "b": (None, who(object()), 1), "c": (None, who(None), 5)}) == ["c", "a"]
