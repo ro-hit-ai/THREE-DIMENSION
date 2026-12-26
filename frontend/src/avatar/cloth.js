@@ -63,7 +63,7 @@ export const CLOTH_GLSL = /* glsl */`
     if (kind == ${PATTERNS.indexOf('galaxy')}) {
       float n = 0.6 * clothNoise(p / 0.08) + 0.4 * clothNoise(p / 0.03 + 3.0); vec2 c = p / 0.012, id = floor(c); float h = clothHash(id);
       vec3 col = mix(vec3(0.006, 0.006, 0.035), mix(a, b, clothNoise(p / 0.1 + 9.0)) * 0.7, smoothstep(0.4, 0.8, n));
-      return col + step(0.82, h) * smoothstep(0.32, 0.0, length(fract(c) - 0.5)) * vec3(0.9, 0.95, 1.0);
+      return col + step(0.82, h) * (1.0 - smoothstep(0.0, 0.32, length(fract(c) - 0.5))) * vec3(0.9, 0.95, 1.0);
     }
     if (kind == ${PATTERNS.indexOf('sequins')}) {
       vec2 c = p / 0.009; c.x += 0.5 * mod(floor(c.y), 2.0); vec2 id = floor(c); float h = clothHash(id), r = length(fract(c) - 0.5);

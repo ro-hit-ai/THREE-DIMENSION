@@ -252,7 +252,7 @@ const fragmentShader = (ownSkin) => /* glsl */`
   }
   // The moustache that is painted when the photo has none: from the middle outwards and down, thinner at the ends, with a small gap under the nose.
   float moustacheShape(vec2 at) {
-    float mid = 0.845 + 0.02 * smoothstep(0.1, 0.0, at.x) + 0.21 * smoothstep(0.16, 0.6, at.x), half_ = mix(0.085, 0.035, smoothstep(0.12, 0.58, at.x)) * mix(0.72, 1.0, smoothstep(0.0, 0.09, at.x));
+    float mid = 0.845 + 0.02 * (1.0 - smoothstep(0.0, 0.1, at.x)) + 0.21 * smoothstep(0.16, 0.6, at.x), half_ = mix(0.085, 0.035, smoothstep(0.12, 0.58, at.x)) * mix(0.72, 1.0, smoothstep(0.0, 0.09, at.x));
     return (1.0 - smoothstep(half_ * 0.55, half_ * 1.35, abs(at.y - mid))) * (1.0 - smoothstep(0.46, 0.6, at.x)) * mix(0.7, 0.92, smoothstep(0.0, 0.12, at.x));
   }
   // A full beard with it: beside the mouth it goes down into the jaw, and under the lip there is a little skin on each side of the middle.

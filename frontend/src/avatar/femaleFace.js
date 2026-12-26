@@ -74,7 +74,7 @@ export function faceModelForHer(model, map) {
 
 // Dark tied-back hair in the stylized look: a soft light on the crown and a band across the tail, both in streaks along the strands. The hair runs to the
 // tie at the back of the head, so there a streak is a direction seen from the tie; the tail hangs down from it, darker towards its tip. Places in the man's measures.
-const TAIL = 'smoothstep(-0.115, -0.135, vHeadP.z)', ON_HAIR = '(isEye ? 0.0 : 1.0 - bare)';
+const TAIL = '(1.0 - smoothstep(-0.135, -0.115, vHeadP.z))', ON_HAIR = '(isEye ? 0.0 : 1.0 - bare)';
 const TIED_SHINE = darkHairShine({ how: 'round', share: `${ON_HAIR} * (1.0 - ${TAIL})`, vary: '(0.45 + 1.1 * smoothstep(0.3, 0.75, reliefNoise(vec2(atan(vHeadP.x, vHeadP.y - 1.77) * 14.0, vHeadP.z * 9.0))))', most: 0.075 })
   + darkHairShine({ how: 'along', way: 'mat3(vEyeX, vEyeY, vEyeZ) * vec3(0.0, -1.0, -0.15)', share: `${ON_HAIR} * ${TAIL}`, vary: '(0.35 + 1.3 * smoothstep(0.3, 0.75, reliefNoise(vec2(vHeadP.x * 260.0, vHeadP.y * 7.0)))) * mix(0.15, 1.0, smoothstep(1.55, 1.67, vHeadP.y))', most: 0.17 });
 const HAIR_AT = 'texture2D(skinMask, vMapUv).b';

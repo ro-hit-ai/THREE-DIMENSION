@@ -44,7 +44,7 @@ export function scalpIndex(position, index) {
 export const BEARD_GLSL = /* glsl */`
   float beardInside(vec3 p) {
     float upper = mix(1.694, 1.628, smoothstep(0.036, 0.084, p.z)) - 0.012 * smoothstep(0.085, 0.112, p.z), lower = mix(1.609, 1.561, smoothstep(0.035, 0.115, p.z));
-    float back = mix(0.024, 0.036, smoothstep(1.6, 1.635, p.y)) + 0.012 * smoothstep(1.625, 1.6, p.y);
+    float back = mix(0.024, 0.036, smoothstep(1.6, 1.635, p.y)) + 0.012 * (1.0 - smoothstep(1.6, 1.625, p.y));
     float wobble = 0.0015 * sin(p.z * 420.0 + 2.0 * sin(p.y * 310.0));
     float edge = min(min(upper - p.y, p.y - lower), 0.26 * (1.692 - p.y)), rear = 0.6 * (p.z - back), h = clamp(0.5 + 0.5 * (rear - edge) / 0.012, 0.0, 1.0); // the sideburn thins out upwards, the corner at the jaw is round, and towards the ear it thins out over a finger's width
     return mix(rear, edge, h) - 0.012 * h * (1.0 - h) + wobble;
