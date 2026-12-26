@@ -195,7 +195,7 @@ def friends_step(s: Settings, pick: random.Random) -> int:
 
 ROOM_FOR = 5  # with everybody: one of the six places always stays free for somebody real
 MOST = 4
-COMES = (5, 10)  # seconds before one of them joins somebody who is alone
+COMES, LETS = (5, 10), (30, 45)  # seconds before one of them joins somebody who is alone; longer while others who are real could
 ARRIVES = ["Hey! Can I join you?", "Hi! Good to see you.", "Hello! What are we doing?"]
 STAY = (120, 300)  # seconds one of them stays before another comes
 INNER, OUTER, PACE, TICK = 3.0, 7.4, 1.05, 0.25  # they walk round the fountain, not through it
@@ -323,7 +323,7 @@ class Walker:
                 continue
             Walker.coming.add(room)
             try:
-                await asyncio.sleep(self.pick.uniform(*COMES))  # nobody jumps in at once
+                await asyncio.sleep(self.pick.uniform(*(LETS if self.real() else COMES)))
                 if how := self.lonely.get(room):
                     self.send(type=f"lobby-{how}", room=room)
                     await asyncio.sleep(2)
@@ -425,7 +425,7 @@ class Beside:
     async def stay(self) -> None:
         for n in range(int(self.w.pick.uniform(*STAY))):
             await asyncio.sleep(1)
-            if self.met and not self.others:
+            if not self.others and (self.met or n > 10):  # they have gone, or never got in
                 break
             if n % 15 == 14:
                 self.w.send(type="ping")

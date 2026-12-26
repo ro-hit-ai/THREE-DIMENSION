@@ -137,14 +137,14 @@ export function createGroupRoom({ tell = () => {}, rooms, say, getAvatar, float,
     iconWords(mic, rooms.micOn ? '[mic] On' : '[mic] Talk'); mic.setAttribute('aria-pressed', String(!!rooms.micOn)); mic.title = rooms.micOn ? 'Turn your microphone off' : 'Talk with your microphone';
     iconWords(voiceBtn, note ? '[stop] Send' : mine.sending ? 'Sending…' : '[mic] Voice note'); voiceBtn.disabled = !here || hushed || mine.sending; voiceBtn.classList.toggle('recording', !!note);
     host.menu(); const game = playing_(); for (const g of games) if (g !== game && g.on) { g.end(); } // two began at once
-    const alone = here && !v.peers.length; wait.hidden = !alone || !!game; tools.hidden = form.hidden = who.hidden = !here || alone; if (alone) stickers.hidden = play.row.hidden = true; extra.hidden = tools.hidden || !more; moreBtn.textContent = more ? 'Less' : 'More'; moreBtn.setAttribute('aria-expanded', String(more));
+    const alone = here && !v.peers.length; wait.hidden = !alone || !!game; tools.hidden = form.hidden = who.hidden = !here || alone; if (alone) stickers.hidden = play.row.hidden = true; extra.hidden = tools.hidden || !more; iconWords(moreBtn, more ? '✕ Less' : '⋯ More'); moreBtn.setAttribute('aria-expanded', String(more));
     box.classList.toggle('playing', !!game); playBtn.hidden = !here || !!game; playBtn.disabled = !draws.can; if (playBtn.hidden || playBtn.disabled) { menu.hidden = true; playBtn.setAttribute('aria-expanded', 'false'); } playBtn.title = v?.peers.length ? '' : 'It takes two people or more';
     words.placeholder = draws.guesses ? 'What is it? Write your guess' : 'Write to everyone'; send.textContent = draws.guesses ? 'Guess' : 'Send'; aloud.hidden = draws.on && draws.dg.state.step === 'draw'; // the answer is not said out loud
     if (here && !alone && !game) for (const g of games) g.hello(); // we came later: is there a game?
     const all = lines(), key = JSON.stringify([here && v.peers, g, open, sure, here && v.peers.map((p) => rooms.hushed(p.id)), all.length, all.at(-1)?.at, all.map((l) => l.sound && !l.sound.audio.paused)]);
     if (key === was) return;
     was = key;
-    who.firstChild.textContent = here ? `People (${v.peers.length + 1})` : 'People';
+    who.firstChild.textContent = here ? `People: ${v.peers.length + 1} of ${g.size}` : 'People';
     const kept = document.activeElement?.closest?.('.world-group') ? document.activeElement.textContent : null;
     people.replaceChildren(...(here ? [el('li', {}, el('span', { textContent: runs ? 'You run this hangout' : 'You' })), ...v.peers.map((p) => person(p, g, runs))] : []));
     if (kept && document.activeElement === document.body) [...people.querySelectorAll('button')].find((b) => b.textContent === kept)?.focus();

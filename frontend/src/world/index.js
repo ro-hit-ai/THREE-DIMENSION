@@ -172,7 +172,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
   }
   function draw() {
     const s = lobby.state, people = lobby.people;
-    if (!s.on) return;
+    if (!s.on) { note.textContent = ''; return; }
     sync();
     count.textContent = s.error ? s.error : !s.ready ? 'Coming in…' : people.length ? whoIsHere(people.map((p) => p.name)) : 'Nobody else is here yet. Whoever comes in appears by the fountain.';
     count.dataset.kind = s.error ? 'error' : ''; findBtn.hidden = !s.ready || !!s.error || !people.length;

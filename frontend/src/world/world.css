@@ -204,3 +204,14 @@ body.on-square[data-panel='dating-panel'] #world { left: var(--stage-left); }
 /* the next stop of a ride: the one line that counts, so the largest */
 .world-stop[hidden], .world-ask[hidden] { display: none !important; } .world-stop strong { color: var(--ink); font-size: var(--t-title); } #world .world-trip .world-ask { padding: 8px 12px; border-radius: var(--r-card); background: var(--soft); color: var(--ink); }
 .world-trip > .world-safety[hidden] { display: none; }
+/* a phone: one row for the square's buttons and one for a group's, so that people are seen and not panels */
+@media (max-width: 560px), (max-width: 1100px) and (orientation: portrait) {
+  #world .world-ways { display: flex; flex-wrap: nowrap; } #world .world-ways > button { flex: 1 1 0; min-width: 0; min-height: 56px; display: grid; justify-items: center; align-content: center; gap: 3px; padding: 6px 2px !important; font-size: var(--t-small) !important; line-height: 1.2; } #world .world-ways > button[hidden] { display: none; }
+  .world-group:not(:has(> .world-wait:not([hidden]))) > .world-count { display: none; } /* People (3) says it */
+  .world-group > .world-tools:not([hidden]) { flex-wrap: nowrap; } #world .world-group > .world-tools > button { flex: 1 1 0; min-width: 0; min-height: 52px; display: grid; justify-items: center; align-content: center; gap: 2px; padding: 4px 2px; font-size: var(--t-small); line-height: 1.2; white-space: normal; } #world .world-group > .world-tools > button[hidden] { display: none; }
+  .world-group > :not(.world-log) { flex-shrink: 0; } .world-group .world-log { max-height: 96px; min-height: 44px; flex: 0 1 auto; } .world-group { max-height: 52%; } .world-group:is(.playing, :has(> .game-menu:not([hidden]))) { max-height: 58%; }
+}
+.world-group > .world-tools[hidden], .world-group > form[hidden] { display: none; }
+.world-card .world-places { display: flex; } .world-card .world-places > button { flex: 1 1 0; min-width: 0; }
+@media (min-width: 561px) and (orientation: landscape), (min-width: 1101px) { #world .world-ways > button:nth-child(3):not(:has(~ button:not([hidden]))) { grid-column: 1 / -1; } }
+.world-group:not(:has(> .world-wait:not([hidden]))) > .world-count { display: none; } /* "People: 2 of 6" says it */

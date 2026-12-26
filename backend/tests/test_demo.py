@@ -152,3 +152,31 @@ def test_on_the_real_square(client, s, monkeypatch):
         server.close()
 
     asyncio.run(go())
+
+
+def test_one_of_them_comes_to_somebody_alone_and_answers(monkeypatch):
+    """In a hangout or a car: told of it on the square, asks to come along, shows themself, answers, and never goes to one of their own."""
+    import asyncio
+    from app import demo
+
+    class Line:
+        def is_closing(self):
+            return False
+
+    async def go():
+        monkeypatch.setattr(demo, "COMES", (0, 0)); monkeypatch.setattr(demo, "STAY", (3, 3))
+        w = demo.Walker(demo.PEOPLE[0], ("i", "k"), 0); sent = []
+        w.send, w.writer, w.me = (lambda **m: sent.append(m)), Line(), "p1"
+        w.hear({"type": "lobby-groups", "groups": [{"room": "OWN", "names": ["Mei (demo)"]}, {"room": "TWO", "names": ["A", "B"]}]})
+        w.hear({"type": "lobby-cars", "cars": [{"room": "CAR", "name": "Asha"}]})
+        assert w.lonely == {"CAR": "hop"}
+        t = asyncio.create_task(w.company()); await asyncio.sleep(1.3)
+        assert sent == [{"type": "lobby-hop", "room": "CAR"}] and demo.Walker.coming == {"CAR"}
+        w.hear({"type": "lobby-go", "room": "CAR", "ticket": "t"}); w.hear({"type": "joined", "peers": ["p2"]})
+        assert sent[1] == {"type": "join", "room": "CAR", "ticket": "t"} and sent[2]["data"]["profile"]["name"].endswith("(demo)")
+        monkeypatch.setattr(w.pick, "uniform", lambda a, b: 0.1)
+        w.hear({"type": "relay", "from": "p2", "data": {"k": "e", "type": "chat", "text": "Are you real?"}}); await asyncio.sleep(0.3)
+        assert "demo person" in sent[-1]["data"]["text"]
+        w.hear({"type": "peer-left", "id": "p2"}); await asyncio.wait_for(t, 6)
+        assert sent[-1] == {"type": "leave"} and not demo.Walker.coming
+    asyncio.run(go())

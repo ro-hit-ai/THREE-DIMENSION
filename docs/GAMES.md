@@ -24,6 +24,8 @@ Games the avatars play while people are away together. They need no server of th
 - On a wide screen the board stands between the avatars, on a phone above them. Its picture is painted only when a line comes in.
 
 ## Quiz night
+
+Alone in a hangout one can play it too, while waiting (**Play a quiz while you wait**). Whoever joins meanwhile plays along.
 - Eight questions, 20 seconds each, everyone answers at once. A right answer is worth 5, 4 or 3 points, the quicker the more.
 - The questions are our own, about facts that do not change. The local model was measured first: 6 to 17 seconds for one question, the right answer left out both times, and the same question twice. So it does not write the questions.
 - It is the host instead: the page of whoever started asks it, one question ahead of the other, for a sentence that announces the answer. If that is late, does not name the answer, or there is no AI (as on the friends' page), one of our own sentences is used.
