@@ -10,7 +10,7 @@ A city square in the evening, with lit cafés all round, where people walk about
 4. Come near someone, touch them, or press **Go** beside their name, and suggest a place: the beach, the mountains, a car ride or, if both have a profile, a candlelit table. They say **Yes, let's go**, **Not now**, or
    suggest something else, which you answer in the same way. Walking on ends it, and the same two are not asked again for a minute.
 5. To hang out makes you connected in Friends the moment you both go (not before: until then a yes can be taken back), and the Friends panel opens with the question
-   cards and games (docs/DATING_DATE.md). On a walk nothing is kept: talk, or type and your avatar says it.
+   cards and games (docs/DATING_DATE.md). On a walk nothing is kept: write, and it shows in a cloud beside your head and in the panel. **Talk** (your microphone) is under **More**.
    There are also stickers, voice messages (up to 30 seconds, played when one presses them), and **Selfie**: a picture of you both, taken only when both
    say yes. Each keeps it or throws it away on their own page. **Block** ends it and hides you from each other; **Back** goes to the square.
 
@@ -24,7 +24,7 @@ is connected with stand on the square now; in a chat there is **Go to them** for
 in a chat, inviting to one, or changing the profile needs the stage, so then one leaves the square first. Walking about with somebody, the panel is closed. Whether a friend is in the World is only seen from the square itself.
 
 **Getting out and back in.** **Get out** ends the ride for you only: the other one drives on, and on the square you see **Hop back in** for as long as they do (at most an hour). After a block there is no way back in.
-What you type in the car shows in a cloud beside your head, and your avatar says it.
+What you type in the car shows in a cloud beside your head. No computer voice reads it aloud.
 
 **A phone held sideways.** The walk's panel stands beside the two (in the car on the left, with the pad on the right), so nobody is hidden (`src/world/beside.js`).
 
@@ -54,8 +54,7 @@ The rules are in `world/doing.js`, the words and questions in `doingWords.js`, t
 
 **Group hangouts.** **Hang out** joins the open one with the most people, or opens one on the rooftop for six. For another place, a topic (an interest) or a size from 3 to 10, start one yourself under **Places**.
 Whoever joins leaves the square and stands with the others. As long as you are alone there you only see that others can join, and **Play a quiz while you wait**; with somebody there, the box to write to everyone,
-**Games**, **Talk** and **Stickers**, and under **More** the rest: **Say it aloud** (your avatar speaks), a
-voice message, **Sit** and your own face. Whoever started it can mute someone for everyone, or remove them; a removed person cannot come back. When they leave, whoever has
+**Games** and **Stickers**, and under **More** the rest: **Talk** (your microphone), a voice message, **Say it aloud** (your avatar speaks), **Sit** and your own face. Whoever started it can mute someone for everyone, or remove them; a removed person cannot come back. When they leave, whoever has
 been there longest takes over. Anyone can mute someone for themselves, block and report. After a block the two no longer see, hear or read each other, and the others
 notice nothing; if one of the two runs the hangout, the other one leaves it. A hangout with someone you blocked, or who blocked you, is not in your list.
 
@@ -64,7 +63,12 @@ computer (docs/MIRROR_MODE.md).
 
 **The menu.** On the square it works as everywhere: press Home, My avatar, Talk or Present and you leave the square for it; Friends opens beside the square. Away with somebody the menu is dimmed until you go back.
 
-The signs at the bottom (wave, smile, heart, laugh, dance) are seen by everyone on the square.
+**Writing on the square.** The line at the bottom writes to everyone there. The words stand in a cloud over the head of whoever wrote them, and the last three lines over the box for a quarter of a minute; the
+speech bubble on the left opens the whole chat since one came (at most 60 lines). Three short beginnings help whoever does not know what to say. A line has at most 200 characters, and after five at once one a
+second gets through. Whoever is blocked or muted is not read. The server passes a line on and keeps it nowhere; only a **Report** sends that person's last lines, and one's own, along.
+Code: `world/squareChat.js`, `bubbles.js`, `lobby.js`; `lobby-say` in `backend/app/lobby.py`.
+
+The signs (wave, smile, heart, laugh, dance) are behind the smiling face in that line, and are seen by everyone on the square.
 
 **Sitting.** Click a couch or a bench, or press **Sit** near one: four of each stand round the square, two places on each. Your avatar walks there, turns round and sits; waving and talking go
 on. **Stand**, or walking, gets it up. Someone sitting beside you counts as near, so you may both be asked as usual.

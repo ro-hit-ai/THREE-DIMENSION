@@ -72,7 +72,7 @@ start() {
   local bad=0
   [ -x "$PY" ] && [ -d "$HERE/frontend/node_modules" ] || { echo "Not set up yet: see Requirements in README.md"; return 1; }
   mkdir -p "$RUN" && chmod 700 "$RUN"
-  up backend "$API" "backend and live rooms" "$HERE/backend" "$PY" -m uvicorn app.main:app --reload --port "$API" || bad=1
+  up backend "$API" "backend and live rooms" "$HERE/backend" "$PY" -m uvicorn app.main:app --reload --reload-dir app --port "$API" || bad=1
   up app "$APP" "the app: http://localhost:$APP" "$HERE/frontend" npm run dev -- --port "$APP" --strictPort || bad=1
   if command -v ollama >/dev/null; then up chat "$CHAT" "the AI chat's model program" "$HERE" env OLLAMA_HOST="127.0.0.1:$CHAT" ollama serve || bad=1; fi
   if [ "$1" = all ]; then

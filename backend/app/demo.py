@@ -273,6 +273,8 @@ class Walker:
             self.seated = m.get("seat")
         elif kind == "lobby-sign" and who in self.people and not self.people[who]["name"].endswith(MARK) and self.pick.random() < 0.8:
             asyncio.get_running_loop().call_later(self.pick.uniform(0.8, 2.5), self.sign, m["sign"])
+        elif kind == "lobby-said" and who in self.people and not self.people[who]["name"].endswith(MARK) and self.nearest(who):
+            asyncio.get_running_loop().call_later(self.pick.uniform(1.5, 4), self.say, answer(self.p, str(m["text"]), self.pick))
         elif kind == "lobby-groups":
             self.lonely = {k: v for k, v in self.lonely.items() if v != "join"} | {g["room"]: "join" for g in m["groups"] if len(g["names"]) == 1 and not g["names"][0].endswith(MARK)}
         elif kind == "lobby-cars":
@@ -284,6 +286,16 @@ class Walker:
             self.beside.hear(m)
         elif kind == "error" and m.get("code") == "lobby_full":
             self.full = True
+
+    def nearest(self, who: str) -> bool:
+        """Whether we stand nearest to them of all the demo people: one answers, not all at once."""
+        o = self.people[who]
+        far = lambda p: math.hypot((number(p.get("x")) or 0) - (number(o.get("x")) or 0), (number(p.get("z")) or 0) - (number(o.get("z")) or 0))  # noqa: E731
+        return self.me is not None and self.beside is None and all((far(self.me), self.me["id"]) < (far(p), i) for i, p in self.people.items() if p["name"].endswith(MARK))
+
+    def say(self, text: str) -> None:
+        if not self.writer.is_closing() and self.beside is None:
+            self.send(type="lobby-say", text=text)
 
     def sign(self, s: str) -> None:
         if not self.writer.is_closing():
@@ -334,6 +346,7 @@ class Walker:
                 self.greeted.add(n[1])
                 self.go(self.me["x"], self.me["z"], math.atan2(n[2]["x"] - self.me["x"], n[2]["z"] - self.me["z"]))
                 self.sign("wave")
+                self.say(self.p["intro"])
             await asyncio.sleep(0.5)
 
     async def company(self) -> None:
