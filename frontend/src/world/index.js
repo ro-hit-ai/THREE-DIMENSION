@@ -4,7 +4,7 @@
 import { icon, label as withIcon, iconWords } from '../ui/icons.js';
 import * as THREE from 'three';
 import './world.css';
-import { createLobby, EDGE, GROUP_PLACES, leavesSquare, onGround, SIGNS, nameList, turnTo, WHERE, whoIsHere } from './lobby.js';
+import { createLobby, EDGE, GROUP_PLACES, leavesSquare, onGround, SIGNS, nameList, nobodyHere, turnTo, WHERE, whoIsHere } from './lobby.js';
 import { createGroupList, createGroupRoom } from './groups.js';
 import { STICKERS, createTogether } from './together.js';
 import { createDanceMusic } from './danceMusic.js';
@@ -181,7 +181,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
     const s = lobby.state, people = lobby.people;
     if (!s.on) { note.textContent = ''; return; }
     sync();
-    count.textContent = s.error ? s.error : !s.ready ? 'Coming in…' : people.length ? whoIsHere(people.map((p) => p.name)) : 'Nobody else is here yet. Whoever comes in appears by the fountain.';
+    count.textContent = s.error ? s.error : !s.ready ? 'Coming in…' : people.length ? whoIsHere(people.map((p) => p.name)) : nobodyHere(s.cars, s.groups.filter((g) => g.names.length < g.size));
     count.dataset.kind = s.error ? 'error' : ''; findBtn.hidden = !s.ready || !!s.error || !people.length;
     drawFriends(); hopIn.hidden = !s.ride; if (s.ride) iconWords(hopIn, `[car] Hop back in with ${s.ride.with}`);
     note.textContent = s.note; nameRow.hidden = s.dating; join.hidden = !s.ready || s.dating || !dating || !ownServer();
