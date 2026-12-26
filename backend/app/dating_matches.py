@@ -369,3 +369,15 @@ def meet_again(user_id: str, other_id: str, body: AgainIn, s: Settings = Depends
         con.execute("INSERT INTO dating_again (from_id, to_id, again, at) VALUES (?,?,?,?)"
                     " ON CONFLICT (from_id, to_id) DO UPDATE SET again = excluded.again, at = excluded.at", (user_id, other_id, int(body.again), _now()))
         return {"again": body.again, "both": _again(con, user_id, other_id)}
+
+
+@router.delete("/again/{other_id}", status_code=204)
+def new_evening(user_id: str, other_id: str, s: Settings = Depends(get_settings), x_profile_key: str | None = Header(None)):
+    """The two are together again: this person's answer after the last time is put aside, for they are asked anew. Each page does it for its own person.
+    Otherwise an old yes of the one would be told as if it were about today. How good the last time was stays, as one number (dating_learn.py)."""
+    with db.connect(s.storage_dir) as con:
+        if (err := _owner(con, user_id, x_profile_key) or _not_matched(con, user_id, other_id)) is not None:
+            return err
+        dating_learn.keep(con, user_id, other_id, dating_learn.outcome_now(con, user_id, other_id))
+        con.execute("DELETE FROM dating_again WHERE from_id = ? AND to_id = ?", (user_id, other_id))
+    return Response(status_code=204)

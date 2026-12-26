@@ -30,12 +30,18 @@ class Say(BaseModel):
     how: Literal["photo", "camera"] | None = None  # with yes: how they show themselves
 
 
+def _photo(con, a: str, b: str) -> dict | None:
+    """The photo a could show b. None with somebody who came with an invite (friends.py): no saved photo goes to or comes from another computer, so there it is the camera."""
+    away = con.execute("SELECT 1 FROM dating_invites WHERE user_id IN (?, ?)", (a, b)).fetchone()
+    return None if away else _photo_of(con, a)
+
+
 def _how(con, a: str, b: str, now: float) -> str | None:
     """How a shows themselves to b while their yes counts, else None. A yes with a photo counts for the photo it was given for."""
     r = con.execute("SELECT how, avatar_id FROM dating_reveal WHERE from_id = ? AND to_id = ? AND until > ?", (a, b, now)).fetchone()
     if r is None:
         return None
-    if r["how"] == "photo" and ((photo := _photo_of(con, a)) is None or photo["id"] != r["avatar_id"]):
+    if r["how"] == "photo" and ((photo := _photo(con, a, b)) is None or photo["id"] != r["avatar_id"]):
         return None
     return r["how"]
 
@@ -44,7 +50,7 @@ def _state(con, a: str, b: str, now: float) -> dict:
     """What a may know: their own yes, whether they have a photo to show, and whether both are ready. Never that the other alone is."""
     mine, theirs = _how(con, a, b, now), _how(con, b, a, now)
     both = mine is not None and theirs is not None
-    return {"mine": mine is not None, "both": both, "my_photo": _photo_of(con, a) is not None} | ({"theirs_how": theirs} if both else {})
+    return {"mine": mine is not None, "both": both, "my_photo": _photo(con, a, b) is not None} | ({"theirs_how": theirs} if both else {})
 
 
 @router.get("/{other_id}")
@@ -61,11 +67,11 @@ def say(user_id: str, other_id: str, body: Say, s: Settings = Depends(get_settin
             return err
         was = _state(con, user_id, other_id, now)
         if body.say == "yes":
-            photo = _photo_of(con, user_id)
+            photo = _photo(con, user_id, other_id)
             if body.how is None:
                 return _error(422, "how", "Choose your photo or your camera first.")
             if body.how == "photo" and photo is None:
-                return _error(409, "no_photo", "You have no avatar made from a photo. You can still use your camera.")
+                return _error(409, "no_photo", "There is no photo to show here. You can use your camera.")
             con.execute("INSERT INTO dating_reveal (from_id, to_id, until, how, avatar_id) VALUES (?,?,?,?,?) ON CONFLICT (from_id, to_id)"
                         " DO UPDATE SET until = excluded.until, how = excluded.how, avatar_id = excluded.avatar_id",
                         (user_id, other_id, now + LEASE, body.how, photo["id"] if body.how == "photo" else None))
@@ -85,7 +91,7 @@ def their_photo(user_id: str, other_id: str, s: Settings = Depends(get_settings)
         if (err := _check(con, user_id, other_id, x_profile_key)) is not None:
             return err
         shown = _state(con, user_id, other_id, time.time()).get("theirs_how") == "photo"
-        photo = _photo_of(con, other_id) if shown else None
+        photo = _photo(con, other_id, user_id) if shown else None
     return _jpeg(picture(s.storage_dir, photo, STEPS)) if photo else _error(403, "not_yet", "A face shows only while you are both ready.")
 
 
@@ -95,5 +101,5 @@ def preview(user_id: str, other_id: str, s: Settings = Depends(get_settings), x_
     with db.connect(s.storage_dir) as con:
         if (err := _check(con, user_id, other_id, x_profile_key)) is not None:
             return err
-        photo = _photo_of(con, user_id)
+        photo = _photo(con, user_id, other_id)
     return _jpeg(picture(s.storage_dir, photo, STEPS) if photo else None)

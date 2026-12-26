@@ -38,6 +38,9 @@ from .dating import ProfileIn, SignUp, _error, _now, sign_up, update_profile
 from .dating import router as dating_router
 from .dating_matches import router as matches_router
 from .dating_reports import router as reports_router
+from .dating_reveal import Say as Ready
+from .dating_reveal import router as reveal_router
+from .dating_reveal import say as say_ready
 from .dating_video import router as video_router
 
 MAX_BODY = 64 * 1024  # a whole profile is about 10 KB
@@ -308,7 +311,17 @@ def create_app(page: Path) -> FastAPI:
         body.avatar_id = None
         return update_profile(user_id, body, s, x_profile_key)
 
-    for router in (dating_router, matches_router, reports_router, video_router):
+    # the face reveal with the camera only: its picture goes from page to page and never comes here; no photo is offered, taken or sent
+    @app.get("/api/dating/profiles/{user_id}/reveal/{other_id}/photo")
+    @app.get("/api/dating/profiles/{user_id}/reveal/{other_id}/preview")
+    def no_photos(user_id: str, other_id: str):
+        return _error(404, "not_here", "Photos are not shown here.")
+
+    @app.put("/api/dating/profiles/{user_id}/reveal/{other_id}")
+    def ready(user_id: str, other_id: str, body: Ready, s: Settings = Depends(get_settings), x_profile_key: str | None = Header(None)):
+        return _error(409, "no_photo", "There is no photo to show here. You can use your camera.") if body.how == "photo" else say_ready(user_id, other_id, body, s, x_profile_key)
+
+    for router in (dating_router, matches_router, reports_router, video_router, reveal_router):
         app.include_router(router)
 
     app.get("/api/speech/voices")(speech.list_voices)

@@ -28,6 +28,7 @@ API (version 23), with the owner's key and only for two who are connected:
 Page: `dating/reveal.js` has the rules, `dating/revealView.js` the row and the faces; its head says how to use it. Call `tick(dt)` every frame, `cover(right, bottom)` with
 what the panel hides of the stage, and `end()` on leaving, Block and Report: after `end()` make a new one.
 
-Not on the friends' page yet: `backend/app/friends.py` does not offer it, and `friends.css` hides the row.
+With somebody who came with an invite (FRIENDS_ONLINE.md) there is only the camera, for both of the two: `dating_reveal.py` offers no photo then, and `app/friends.py` refuses one
+as well and has no address that sends one.
 
 Tests: `backend/tests/test_dating_reveal.py`, `frontend/test/dating_reveal.test.js`.
