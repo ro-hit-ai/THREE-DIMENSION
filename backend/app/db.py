@@ -128,6 +128,11 @@ CREATE TABLE IF NOT EXISTS dating_visits (  -- app/friends.py: the browsers an i
     at TEXT NOT NULL,
     last_at TEXT                  -- when it was last here, for the owner's page (app/admin.py)
 );
+CREATE TABLE IF NOT EXISTS dating_demo (    -- app/demo.py: the made-up people for testing. Their keys are kept, for a program of this computer plays them
+    slot    TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    key     TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS dating_dates (   -- app/dating_learn.py: the last date as from_id's page measured it, for their own suggestions only
     from_id TEXT NOT NULL,
     to_id   TEXT NOT NULL,

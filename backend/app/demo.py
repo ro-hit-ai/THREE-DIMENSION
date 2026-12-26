@@ -1,0 +1,417 @@
+"""Ten made-up people to test with while nobody else is there (docs/DEMO_PEOPLE.md): four men and six women, in Friends and in the avatar world.
+
+    ./start.sh demo        they come, and are there again after every start
+    ./start.sh demo off    they go, and everything written with them
+
+They are marked: every name ends in "(demo)", in Friends and over their heads. In Friends only profiles made on this computer meet them; people who came with an
+invite are never shown one, for they would like and write to somebody who does not exist. The answers are ready-made sentences: no AI, nothing leaves the computer.
+
+    python -m app.demo add | run | remove
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import math
+import os
+import random
+import struct
+import sys
+from datetime import date, datetime, timezone
+
+from . import db
+from . import dating_options as opt
+from .config import Settings, get_settings
+from .dating import Answer, SignUp, _now, erase, sign_up
+from .dating_matches import _blocked, _likes, _matched
+from .lobby import SEATS, number
+
+MARK = " (demo)"
+LANGUAGES = ["en", "hi", "te"]  # every one of them, so that they share one with whoever tests
+
+# id, gender, age, city, intent, interests, hello, how they look (the names of frontend/src/avatar), what they wear, what they say about themselves
+_P = lambda *a: dict(zip(("slot", "gender", "age", "city", "intent", "interests", "intro", "look", "wear", "says"), a, strict=True))  # noqa: E731
+PEOPLE = [
+    _P("Rahul", "man", 27, "Hyderabad", "friends_first", ["cricket", "road_trips", "street_food", "bikes", "movies"], "Hi, I am Rahul. Ask me where the best biryani is.",
+       {"ready_face": "mateo", "body_shape": "athletic"},
+       {"layer": "denim", "topColor": "#e9e6df", "bottomColor": "#23262c", "shoeColor": "#6b4a32", "layerColor": "#3f5f86", "layerColor2": "#c98f4a", "wrist": "watch", "metal": "silver"},
+       ["I went for a ride to Vikarabad last weekend.", "Biryani first, everything else later.", "I bowl better than I bat, honestly."]),
+    _P("Imran", "man", 31, "Bengaluru", "serious", ["coding", "coffee", "chess", "podcasts", "running"], "Hello, Imran here. Coffee and a long talk, any day.",
+       {"ready_face": "kabir", "body_shape": "standard"},
+       {"layer": "blazer", "topColor": "#e8e4da", "bottomColor": "#2b2f36", "shoeColor": "#4a3222", "layerColor": "#7a6650", "layerColor2": "#5e4d3b", "wrist": "watch"},
+       ["I build apps for a living and break them for fun.", "I run in the mornings, slowly.", "Filter coffee beats everything."]),
+    _P("Daniel", "man", 25, "Kochi", "casual", ["music", "beaches", "photography", "football", "travel"], "Hey, I am Daniel. I take my camera everywhere.",
+       {"ready_face": "leo", "body_shape": "slim"},
+       {"layer": "hoodie", "topColor": "#e9e6df", "bottomColor": "#2f3a48", "shoeColor": "#e6e3dc", "layerColor": "#4a4e52", "layerColor2": "#23262a"},
+       ["The light at Fort Kochi this morning was unreal.", "I am learning the guitar. My neighbours know.", "I would rather be at the beach."]),
+    _P("Tenzin", "man", 29, "Guwahati", "friends_first", ["trekking", "nature", "tea", "badminton", "board_games"], "Hi, Tenzin. Mountains, tea and bad jokes.",
+       {"ready_face": "kenji", "body_shape": "strong"},
+       {"layer": "jacket", "topColor": "#e4ddcf", "bottomColor": "#2d3138", "shoeColor": "#4a3222", "layerColor": "#46523f", "layerColor2": "#2e372a"},
+       ["I am planning a trek for the next long weekend.", "Tea is the answer. What was the question?", "I never lose at board games. Almost never."]),
+    _P("Priya", "woman", 26, "Hyderabad", "friends_first", ["dancing", "movies", "cooking", "festivals", "coffee"], "Hi, I am Priya. I dance even when nobody asks.",
+       {"ready_face": "meera", "body_shape": "standard"},
+       {"layer": "anarkali", "topColor": "#efe8da", "bottomColor": "#efe8da", "shoeColor": "#7a5631", "layerColor": "#14595a", "layerColor2": "#d0a04e", "earrings": "jhumka", "wrist": "bangles"},
+       ["I have a dance class on Saturdays.", "I just watched a film and cried, as usual.", "I make a very good dal."]),
+    _P("Kavya", "woman", 24, "Chennai", "casual", ["music", "singing", "fashion", "travel", "animals"], "Hello, Kavya here. Tell me your favourite song.",
+       {"ready_face": "ananya", "body_shape": "slim"},
+       {"layer": "denim", "topColor": "#f3e9e4", "bottomColor": "#2c3644", "shoeColor": "#e6e3dc", "layerColor": "#5b7ea6", "layerColor2": "#c98f4a", "earrings": "hoops", "metal": "gold"},
+       ["I have the same song on repeat since Monday.", "My cat runs this house.", "I sing in the car, loudly."]),
+    _P("Maria", "woman", 30, "Goa", "serious", ["beaches", "yoga", "baking", "live_music", "photography"], "Hi, I am Maria. Sunsets, bread and good company.",
+       {"ready_face": "sofia", "body_shape": "curvy"},
+       {"topColor": "#c9775b", "bottom": "longskirt", "bottomColor": "#efe3cd", "shoeColor": "#7a5631", "necklace": "pendant", "earrings": "drops"},
+       ["I baked bread today and the whole street noticed.", "Yoga at six, sea at seven.", "There is live music here tonight."]),
+    _P("Elena", "woman", 28, "Mumbai", "friends_first", ["reading", "museums", "theatre", "tea", "design"], "Hello, I am Elena. I am always in the middle of a book.",
+       {"ready_face": "elena", "body_shape": "standard"},
+       {"layer": "overcoat", "topColor": "#e8e4da", "bottomColor": "#23262c", "shoeColor": "#2a1f1a", "layerColor": "#b08a5c", "layerColor2": "#5e4d3b", "earrings": "studs"},
+       ["I am reading three books at once, badly.", "I design posters for a small theatre.", "Rain, tea and a window seat."]),
+    _P("Grace", "woman", 32, "Pune", "serious", ["gym", "running", "startups", "podcasts", "cooking"], "Hi, Grace. Early runs, late laughs.",
+       {"ready_face": "amara", "body_shape": "athletic"},
+       {"layer": "sweater", "topColor": "#e2d8c3", "bottomColor": "#39404c", "shoeColor": "#4a3222", "layerColor": "#8c3b2e", "layerColor2": "#a9833f", "earrings": "hoops", "wrist": "watch"},
+       ["Ten kilometres before breakfast. I am proud of it.", "I started a small company last year.", "I cook on Sundays for the whole week."]),
+    _P("Mei", "woman", 23, "Kolkata", "casual", ["anime", "video_games", "painting", "street_food", "karaoke"], "Hey, I am Mei. Beat me at a game and we are friends.",
+       {"ready_face": "yuna", "body_shape": "slim"},
+       {"layer": "hoodie", "topColor": "#ffffff", "bottom": "skirt", "bottomColor": "#2b2f3a", "legs": "leggings", "shoeColor": "#ffffff", "layerColor": "#8f9fc4", "layerColor2": "#3b4668"},
+       ["I drew all night and slept at noon.", "Karaoke is a sport.", "The rolls near College Street are the best."]),
+]
+# how the ready faces come (start in frontend/src/avatar/faces.js; test/demo.test.js holds them together)
+STARTS = {
+    "mateo": {"skin_tone": "#cf9a72", "hair_color": "#2a1b13", "hair_style": "curlytop", "facial_hair": "stubble"},
+    "kabir": {"skin_tone": "#9c6a48", "hair_color": "#120d0b", "hair_style": "swept", "facial_hair": "beard"},
+    "leo": {"skin_tone": "#e2b594", "hair_color": "#6b4a2e", "hair_style": "sidepart", "facial_hair": "none"},
+    "kenji": {"skin_tone": "#e3b88f", "hair_color": "#120f0e", "hair_style": "sidepart", "facial_hair": "none"},
+    "meera": {"skin_tone": "#c08a62", "hair_color": "#16100e", "hair_style": "longwavy"},
+    "ananya": {"skin_tone": "#9a6748", "hair_color": "#100b0a", "hair_style": "long"},
+    "sofia": {"skin_tone": "#dda57e", "hair_color": "#4a2e1d", "hair_style": "longwavy"},
+    "elena": {"skin_tone": "#ecc3a4", "hair_color": "#a87f52", "hair_style": "bob"},
+    "amara": {"skin_tone": "#744a34", "hair_color": "#0f0b0a", "hair_style": "curly"},
+    "yuna": {"skin_tone": "#ecc49e", "hair_color": "#14100f", "hair_style": "long"},
+}
+
+LIKES_BACK = 0.8  # the others never answer a like: that has to be seen in the test as well
+AFTER_LIKE, AFTER_TEXT = (15, 60), (5, 20)  # seconds before they like back and answer
+READY = {
+    ("how are you", "how r u", "how's it going", "how is it going"): ["I am good, thank you! And you?", "A bit tired, but good. How about you?"],
+    ("your name", "who are you"): ["I am {name}. And I am a demo person, made for testing."],
+    ("real", "bot", "fake", "robot", "are you human"): ["No, I am a demo person: made up, so this app can be tested."],
+    ("where", "city", "from"): ["I am in {city}. Where are you?"],
+    ("hobby", "hobbies", "free time", "like to do", "interests"): ["Mostly {interest} and {interest2}. What about you?"],
+    ("meet", "world", "walk"): ["Come to the World! I walk about there now and then.", "Look for me in the World, I like the fountain."],
+    ("bye", "good night", "see you"): ["Talk soon!", "Good night! Write to me tomorrow."],
+    ("thank", "thanks"): ["Any time!", "You are welcome."],
+    ("hello", "hi", "hey", "namaste", "hii"): ["Hey! Good to hear from you.", "Hi! How is your day going?", "Hello! I was hoping you would write."],  # last: a question behind the greeting is answered
+}
+FIRST = ["Hi! I liked your card.", "Hey, nice to meet you!", "Hello! What are you up to today?"]
+
+
+def look_of(p: dict) -> dict:
+    return {"kind": "male" if p["gender"] == "man" else "female", **STARTS[p["look"]["ready_face"]], **p["look"], "wear": p["wear"]}
+
+
+def avatar_of(p: dict) -> dict:
+    """As a page sends it to the avatar world."""
+    look = look_of(p)
+    return {"kind": look["kind"], "spec": {k: v for k, v in look.items() if k not in ("kind", "wear")}, "look": p["wear"]}
+
+
+def sheet(p: dict, today: date) -> SignUp:
+    pick = random.Random(p["slot"])  # the same answers every time
+    ask = [q for q in opt.QUESTIONS if q["id"] not in opt.PERSONAL]
+    said = [Answer(question_id=q["id"], answer=pick.choice(q["answers"])["id"], accepted=[a["id"] for a in q["answers"]], importance="a_little") for q in pick.sample(ask, 14)]
+    return SignUp(consent=True, display_name=p["slot"] + MARK, birth_date=date(today.year - p["age"], 1, 1), gender=p["gender"], wants_genders=list(opt.GENDERS), age_min=opt.MIN_AGE,
+                  age_max=opt.MAX_AGE, city=p["city"], travel_km=opt.MAX_TRAVEL_KM, languages=LANGUAGES, intent=p["intent"], interests=p["interests"], intro=p["intro"],
+                  avatar_look=look_of(p), answers=said)
+
+
+def here(s: Settings) -> dict[str, tuple[str, str]]:
+    """slot -> (profile id, key) of those there are."""
+    with db.connect(s.storage_dir) as con:
+        return {r["slot"]: (r["user_id"], r["key"]) for r in con.execute("SELECT d.* FROM dating_demo d JOIN users u ON u.id = d.user_id")}
+
+
+def add(s: Settings) -> int:
+    """Makes those who are missing."""
+    there, made = here(s), 0
+    for p in PEOPLE:
+        if p["slot"] in there:
+            continue
+        r = sign_up(sheet(p, date.today()), s)
+        if not isinstance(r, dict):
+            raise RuntimeError(f"{p['slot']}: {r.body.decode()}")
+        with db.connect(s.storage_dir) as con:
+            con.execute("INSERT OR REPLACE INTO dating_demo (slot, user_id, key) VALUES (?,?,?)", (p["slot"], r["profile"]["id"], r["key"]))
+        made += 1
+    return made
+
+
+def remove(s: Settings) -> int:
+    """Only those this file made: they are known by dating_demo, not by their names."""
+    with db.connect(s.storage_dir) as con:
+        ids = [r[0] for r in con.execute("SELECT user_id FROM dating_demo")]
+        for i in ids:
+            erase(con, i)
+        con.execute("DELETE FROM dating_demo")
+    return len(ids)
+
+
+# ---------- Friends: liking back and answering ----------
+
+def answer(p: dict, text: str, pick: random.Random) -> str:
+    words = " " + " ".join("".join(c if c.isalnum() or c == "'" else " " for c in text.lower()).split()) + " "
+    for keys, lines in READY.items():
+        if any(f" {k} " in words for k in keys):
+            return pick.choice(lines).format(name=p["slot"], city=p["city"], interest=opt.INTERESTS[p["interests"][0]].lower(), interest2=opt.INTERESTS[p["interests"][1]].lower())
+    return pick.choice(p["says"]) + (" And you?" if text.rstrip().endswith("?") else "")
+
+
+def _age(at: str) -> float:
+    return (datetime.now(timezone.utc) - datetime.fromisoformat(at)).total_seconds()
+
+
+def friends_step(s: Settings, pick: random.Random) -> int:
+    """One look at what people did with the demo people. How long each waits, and who never likes back, follow from the two ids: the same however often it is asked."""
+    there, did = here(s), 0
+    who = {there[p["slot"]][0]: p for p in PEOPLE if p["slot"] in there}
+    with db.connect(s.storage_dir) as con:
+        for i, p in who.items():
+            for r in con.execute("SELECT from_id, at FROM dating_choices WHERE to_id = ? AND choice = 'like'", (i,)).fetchall():
+                other, fixed = r["from_id"], random.Random(f"{i}{r['from_id']}")
+                if other in who or _likes(con, i, other) or _blocked(con, i, other) or fixed.random() >= LIKES_BACK or _age(r["at"]) < fixed.uniform(*AFTER_LIKE):
+                    continue
+                con.execute("INSERT OR REPLACE INTO dating_choices (from_id, to_id, choice, at) VALUES (?,?,'like',?)", (i, other, _now()))
+                if fixed.random() < 0.5:
+                    con.execute("INSERT INTO dating_messages (from_id, to_id, at, text) VALUES (?,?,?,?)", (i, other, _now(), fixed.choice(FIRST)))
+                did += 1
+            for r in con.execute("SELECT from_id, MAX(id) AS last FROM dating_messages WHERE to_id = ? AND seen = 0 GROUP BY from_id", (i,)).fetchall():
+                m = con.execute("SELECT * FROM dating_messages WHERE id = ?", (r["last"],)).fetchone()
+                if not _matched(con, i, m["from_id"]) or _age(m["at"]) < random.Random(m["id"]).uniform(*AFTER_TEXT):
+                    continue
+                con.execute("UPDATE dating_messages SET seen = 1 WHERE from_id = ? AND to_id = ?", (m["from_id"], i))
+                con.execute("INSERT INTO dating_messages (from_id, to_id, at, text) VALUES (?,?,?,?)", (i, m["from_id"], _now(), answer(p, m["text"], pick)))
+                did += 1
+    return did
+
+
+# ---------- the avatar world ----------
+
+ROOM_FOR = 5  # with everybody: one of the six places always stays free for somebody real
+MOST = 4
+STAY = (120, 300)  # seconds one of them stays before another comes
+INNER, OUTER, PACE, TICK = 3.0, 7.4, 1.05, 0.25  # they walk round the fountain, not through it
+
+
+def wanted(real: int) -> int:
+    """How many demo people may be in the world with so many real ones."""
+    return max(0, min(MOST, ROOM_FOR - real))
+
+
+def frame(data: bytes, opcode: int = 1) -> bytes:
+    """One frame as a browser sends it: masked."""
+    n, mask = len(data), os.urandom(4)
+    size = bytes([0x80 | n]) if n < 126 else bytes([0x80 | 126]) + struct.pack("!H", n)
+    return bytes([0x80 | opcode]) + size + mask + bytes(b ^ mask[i & 3] for i, b in enumerate(data))
+
+
+async def read(reader: asyncio.StreamReader) -> tuple[int, bytes]:
+    a, n = await reader.readexactly(2)
+    if n == 126:
+        (n,) = struct.unpack("!H", await reader.readexactly(2))
+    elif n == 127:
+        (n,) = struct.unpack("!Q", await reader.readexactly(8))
+    return a & 15, await reader.readexactly(n)
+
+
+class Walker:
+    """One of them on the square: strolls, stands, sits down, waves back. Never open to being asked, for nobody is there to go away with."""
+
+    def __init__(self, p: dict, profile: tuple[str, str], port: int):
+        self.p, self.profile, self.port, self.pick = p, profile, port, random.Random()
+        self.me, self.people, self.seated, self.full, self.greeted = None, {}, None, False, set()
+
+    def real(self) -> int:
+        return sum(1 for o in self.people.values() if not o["name"].endswith(MARK))
+
+    def send(self, **msg) -> None:
+        self.writer.write(frame(json.dumps(msg).encode()))
+
+    def hear(self, m: dict) -> None:
+        kind, who = m.get("type"), m.get("id")
+        if kind == "lobby":
+            self.me, self.people = m["you"], {p["id"]: p for p in m["people"]}
+        elif kind == "lobby-in":
+            self.people[m["person"]["id"]] = m["person"]
+        elif kind == "lobby-out":
+            self.people.pop(who, None)
+        elif kind == "lobby-at" and who in self.people:
+            self.people[who].update(x=m["x"], z=m["z"])
+        elif kind == "lobby-sit" and self.me and who == self.me["id"]:
+            self.seated = m.get("seat")
+        elif kind == "lobby-sign" and who in self.people and not self.people[who]["name"].endswith(MARK) and self.pick.random() < 0.8:
+            asyncio.get_running_loop().call_later(self.pick.uniform(0.8, 2.5), self.sign, m["sign"])
+        elif kind == "error" and m.get("code") == "lobby_full":
+            self.full = True
+
+    def sign(self, s: str) -> None:
+        if not self.writer.is_closing():
+            self.send(type="lobby-sign", sign=s)
+
+    async def listen(self) -> None:
+        while True:
+            opcode, data = await read(self.reader)
+            if opcode == 8:
+                return
+            if opcode == 9:
+                self.writer.write(frame(data, 10))
+            elif opcode == 1:
+                self.hear(json.loads(data))
+
+    def step_to(self, x: float, z: float, most: float) -> bool:
+        """A step nearer, round the fountain. True once there."""
+        mx, mz = self.me["x"], self.me["z"]
+        r, a, to_r, to_a = math.hypot(mx, mz), math.atan2(mx, mz), math.hypot(x, z), math.atan2(x, z)
+        turn = math.remainder(to_a - a, math.tau)
+        if abs(turn) > 0.5:  # along the round of the square; near the goal straight on
+            r, a = r + max(-most / 3, min(most / 3, min(max(to_r, INNER), OUTER) - r)), a + math.copysign(most / max(r, 1), turn)
+            nx, nz = r * math.sin(a), r * math.cos(a)
+        else:
+            d = math.hypot(x - mx, z - mz)
+            if d < 0.05:
+                return True
+            k = min(1, most / d)
+            nx, nz = mx + (x - mx) * k, mz + (z - mz) * k
+        self.go(nx, nz, math.atan2(nx - mx, nz - mz))
+        return False
+
+    def go(self, x: float, z: float, yaw: float) -> None:
+        self.me.update(x=x, z=z, yaw=yaw)
+        self.send(type="lobby-move", x=round(x, 3), z=round(z, 3), yaw=round(yaw, 3))
+
+    async def walk(self, x: float, z: float) -> None:
+        for _ in range(240):
+            if self.step_to(x, z, PACE * TICK):
+                break
+            await asyncio.sleep(TICK)
+
+    async def stand(self, seconds: float) -> None:
+        """Looks at somebody real who comes near, and greets them once."""
+        for _ in range(int(seconds / 0.5)):
+            near = [(math.hypot(o["x"] - self.me["x"], o["z"] - self.me["z"]), i, o) for i, o in self.people.items() if not o["name"].endswith(MARK) and number(o.get("x")) is not None]
+            if near and (n := min(near, key=lambda t: t[0]))[0] < 2.6 and n[1] not in self.greeted and self.seated is None:
+                self.greeted.add(n[1])
+                self.go(self.me["x"], self.me["z"], math.atan2(n[2]["x"] - self.me["x"], n[2]["z"] - self.me["z"]))
+                self.sign("wave")
+            await asyncio.sleep(0.5)
+
+    async def live(self) -> None:
+        while self.me is None:
+            await asyncio.sleep(0.1)
+        while True:
+            if self.pick.random() < 0.25:
+                n = self.pick.randrange(len(SEATS))
+                x, z, yaw = SEATS[n]
+                await self.walk(x + 0.6 * math.sin(yaw), z + 0.6 * math.cos(yaw))
+                self.send(type="lobby-sit", seat=n)
+                await self.stand(self.pick.uniform(20, 50))
+                if self.seated is not None:
+                    self.send(type="lobby-sit", seat=None)
+                    self.seated = None
+                    self.me.update(x=x, z=z)
+            else:
+                a, r = self.pick.uniform(0, math.tau), self.pick.uniform(INNER + 0.4, OUTER)
+                await self.walk(r * math.sin(a), r * math.cos(a))
+                if self.pick.random() < 0.15:
+                    self.sign(self.pick.choice(["smile", "laugh", "dance"]))
+                await self.stand(self.pick.uniform(4, 16))
+
+    async def run(self) -> None:
+        """Until cancelled, or the room server goes away."""
+        self.reader, self.writer = await asyncio.open_connection("127.0.0.1", self.port)
+        try:
+            self.writer.write(f"GET /rooms HTTP/1.1\r\nHost: 127.0.0.1:{self.port}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\n"
+                              "Sec-WebSocket-Key: ZGVtby1wZW9wbGUtaGVyZQ==\r\n\r\n".encode())
+            if b" 101 " not in await self.reader.readuntil(b"\r\n\r\n"):
+                return
+            self.send(type="lobby-enter", key=self.profile[0], name=self.p["slot"] + MARK, avatar=avatar_of(self.p), open=False, blocked=[], met=[],
+                      profile={"id": self.profile[0], "key": self.profile[1]})
+            parts = [asyncio.create_task(self.listen()), asyncio.create_task(self.live())]
+            try:
+                done, _ = await asyncio.wait(parts, return_when=asyncio.FIRST_COMPLETED)
+                for t in done:
+                    t.result()
+            finally:
+                for t in parts:
+                    t.cancel()
+        finally:
+            self.writer.close()
+
+
+async def world(s: Settings) -> None:
+    """Keeps the right number of them on the square, a different few every time."""
+    inside: dict[str, tuple[asyncio.Task, Walker, float]] = {}
+    clock, queue = asyncio.get_running_loop().time, [p["slot"] for p in PEOPLE]
+    random.shuffle(queue)
+    by = {p["slot"]: p for p in PEOPLE}
+    try:
+        while True:
+            full = False
+            for slot, (task, w, _) in list(inside.items()):
+                if w.full or task.done():
+                    full = True  # no place, or no server: not again at once
+                    task.cancel()
+                    if task.done() and not task.cancelled():
+                        task.exception()
+                    del inside[slot]
+            real = max((w.real() for _, w, _ in inside.values()), default=0)
+            most, now = wanted(real), clock()
+            leaving = sorted(inside, key=lambda k: inside[k][2])  # whose time is up first
+            for slot in leaving[:max(0, len(inside) - most)] or [k for k in leaving[:1] if inside[k][2] < now]:
+                inside.pop(slot)[0].cancel()
+            if full:
+                await asyncio.sleep(20)
+            elif len(inside) < most and (profiles := await asyncio.to_thread(here, s)):
+                slot = next((k for k in queue if k not in inside and k in profiles), None)
+                if slot:
+                    queue.remove(slot)
+                    queue.append(slot)
+                    w = Walker(by[slot], profiles[slot], s.rooms_port)
+                    inside[slot] = (asyncio.create_task(w.run()), w, now + random.uniform(*STAY))
+            await asyncio.sleep(2)
+    finally:
+        for task, _, _ in inside.values():
+            task.cancel()
+
+
+async def friends(s: Settings) -> None:
+    pick = random.Random()
+    while True:
+        try:
+            await asyncio.to_thread(friends_step, s, pick)
+        except db.sqlite3.OperationalError:  # somebody else is writing: next time
+            pass
+        await asyncio.sleep(3)
+
+
+async def both(s: Settings) -> None:
+    await asyncio.gather(world(s), friends(s))
+
+
+def main() -> int:
+    s, what = get_settings(), (sys.argv[1:] or [""])[0]
+    if what == "add":
+        print(f"{add(s)} demo people made, {len(here(s))} there now.")
+    elif what == "remove":
+        print(f"{remove(s)} demo people are gone, with everything written with them.")
+    elif what == "run":
+        add(s)
+        try:
+            asyncio.run(both(s))
+        except KeyboardInterrupt:
+            pass
+    else:
+        print(__doc__, file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

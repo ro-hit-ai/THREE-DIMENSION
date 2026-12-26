@@ -82,6 +82,7 @@ def people(storage: Path, now: datetime | None = None) -> dict:
             " MAX(v.last_at) AS last_at FROM dating_invites i LEFT JOIN users u ON u.id = i.user_id LEFT JOIN dating_visits v ON v.invite_id = i.id"
             " GROUP BY i.id ORDER BY i.id").fetchall()
         home = con.execute("SELECT display_name, created_at FROM users WHERE id NOT IN (SELECT user_id FROM dating_invites WHERE user_id IS NOT NULL)"
+                           " AND id NOT IN (SELECT user_id FROM dating_demo)"
                            " ORDER BY created_at").fetchall()
         reports = con.execute("SELECT COUNT(*) FROM dating_reports WHERE done = 0").fetchone()[0]
 
