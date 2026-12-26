@@ -56,9 +56,8 @@ function onWay(x, z) {
   WAYS.forEach(([i, j], way) => { const [ax, az] = SPOTS[i], dx = SPOTS[j][0] - ax, dz = SPOTS[j][1] - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1), at = [ax + dx * t, az + dz * t], off = dist(at, [x, z]); if (!best || off < best.off) best = { way, at, off }; });
   return best;
 }
-const TURN = 30; // turning round is worth this many metres of going on
-/** The shortest way along the roads from a car { x, z, yaw } to [x, z]: the points of the middle lines, from beside the car to there. */
-export function routeTo(car, [gx, gz]) {
+/** The shortest way along the roads from a car { x, z, yaw } to [x, z]: the points of the middle lines, from beside the car to there. TURN: turning round is worth this many metres of going on. */
+export function routeTo(car, [gx, gz], TURN = 30) {
   const from = onWay(car.x, car.z), to = onWay(gx, gz), back = (p) => { const dx = p[0] - from.at[0], dz = p[1] - from.at[1], d = Math.hypot(dx, dz); return d > 1 && (dx * Math.sin(car.yaw) + dz * Math.cos(car.yaw)) / d < -0.3 ? TURN : 0; };
   const cost = SPOTS.map(() => Infinity), via = SPOTS.map(() => -1), left = new Set(SPOTS.keys());
   for (const i of WAYS[from.way]) cost[i] = dist(from.at, SPOTS[i]) + back(SPOTS[i]);

@@ -22,7 +22,8 @@ export const askAt = (n) => ASKS[(n - 1) % ASKS.length]; // n: how many were rea
 export const atStop = (car, n) => Math.hypot(stopAt(n).x - car.x, stopAt(n).z - car.z) < REACH;
 const LOOK = 16; // metres ahead: a turn is shown before one is at the corner
 /** The way to the next one along the roads: its points, how far it is, and where to go now as seen from the driver's seat: '↑' ahead, '←', '→' or '↓'. */
-export function toStop(car, n) {
-  const { x, z } = stopAt(n), way = routeTo(car, [x, z]), next = along(way, LOOK), a = turnTo(car.yaw, Math.atan2(next.x - car.x, next.z - car.z));
+export const toStop = (car, n) => wayTo(car, stopAt(n));
+export function wayTo(car, { x, z }, turn) {
+  const way = routeTo(car, [x, z], turn), next = along(way, LOOK), a = turnTo(car.yaw, Math.atan2(next.x - car.x, next.z - car.z));
   return { points: way, far: lengthOf(way), way: Math.abs(a) < 0.45 ? '↑' : Math.abs(a) > 2.4 ? '↓' : a > 0 ? '←' : '→' };
 }

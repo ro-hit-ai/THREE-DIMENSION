@@ -7,12 +7,12 @@ import { createRide } from './ride.js';
 import { turnTo } from './lobby.js';
 import { sitPose } from '../avatar/sit.js';
 import { LANE, START, along, leftOf, lengthOf, onRoad } from './roads.js';
-import { stopAt, toStop } from './stops.js';
 
 const UP = new THREE.Vector3(0, 1, 0), ARROWS = 4, EVERY = 5, NEAR = 6; // arrows on the road: how many, how far apart, and how far ahead of the car they begin (metres)
 
 /** @param remote rooms/remote.js: the other one's avatar; ground () -> the streets' group, or null while they are not up */
 export function createRideView({ stage, remote, ground, getAvatar, send, onChange, onStop = () => {}, ahead = null }) {
+  let out = false; // the two are in a place (goals.js) and the car waits outside
   let mark = null, arrows = null, age = 0, car = null, making = null, ride = null, looked = 0, seen = false, sat = null; // the car is made once and kept
   const at = (seat, c) => { const s = Math.sin(c.yaw), k = Math.cos(c.yaw); return [c.x + seat.x * k + seat.z * s, c.z - seat.x * s + seat.z * k]; };
   const place = (id) => { const c = ride.car, mine = at(car.seats[ride.driving ? 0 : 1], c), them = at(car.seats[ride.driving ? 1 : 0], c); return id === 'me' ? { x: 0, z: 0, yaw: c.yaw, ahead: ride.driving } : { x: them[0] - mine[0], z: them[1] - mine[1], yaw: c.yaw, ahead: !ride.driving }; };
@@ -28,9 +28,9 @@ export function createRideView({ stage, remote, ground, getAvatar, send, onChang
     }
     if (mark.parent !== g) g.add(mark, arrows);
     // they lie still on the road, counted back from the stop, and go out one after the other as the car comes to them
-    const { points } = toStop(ride.car, ride.stops), all = lengthOf(points), first = Math.floor((all - NEAR) / EVERY);
+    const { points } = ride.way(), all = lengthOf(points), first = Math.floor((all - NEAR) / EVERY);
     arrows.children.forEach((a, i) => { const back = (first - i) * EVERY; a.visible = back > 2; if (!a.visible) return; const p = along(points, all - back), [lx, lz] = leftOf(p.yaw); a.position.x = p.x + lx * LANE; a.position.z = p.z + lz * LANE; a.rotation.y = p.yaw; });
-    age += dt; const s = stopAt(ride.stops); mark.position.set(s.x, 0, s.z); mark.children[0].scale.setScalar(1 + 0.06 * Math.sin(age * 3));
+    age += dt; const s = ride.target; mark.position.set(s.x, 0, s.z); mark.children[0].scale.setScalar(1 + 0.06 * Math.sin(age * 3));
   }
   /** The car stands beside the panel, or over it on a phone. */
   function aside() { const { clientWidth: w, clientHeight: h } = stage.renderer.domElement; stage.standAt(w < h * 0.8 ? { x: 0, y: -0.1 } : { x: w < 1200 ? 0.17 : 0.1 }); }
@@ -39,14 +39,21 @@ export function createRideView({ stage, remote, ground, getAvatar, send, onChang
     looked = ride.car.yaw; controls.target.copy(middle()); camera.position.set(0.5, tall ? 2.7 : 1.95, tall ? -7.6 : -5.2).applyAxisAngle(UP, looked).add(controls.target); controls.update();
   }
   return {
-    get on() { return !!ride; },
+    get on() { return !!ride && !out; },
     get ride() { return ride; },
     /** The car is built while the two still choose where to go. */
     prepare() { if (!car && ahead) making ??= ahead.start(carInSteps(), (c) => warm(stage, c.group)); },
-    begin(first) { car ??= making?.take() ?? createCar({}); making = null; ride = createRide({ send, first, start: START, onRoad, onChange, onStop }); seen = false; car.group.visible = false; stage.scene.add(car.group); remote.ride(place); aside(); },
-    end() { if (!ride) return; ride = null; mark?.removeFromParent(); arrows?.removeFromParent(); stage.standAt(null); car.group.removeFromParent(); remote.ride(null); const a = getAvatar(); a.setSit?.(null); a.setLookAt?.(null); a.object3d.rotation.y = 0; },
+    /** In a place the stage is as on a walk; the ride itself goes on being told (ride.js). Back in the car the streets are there again. */
+    inside(on) {
+      if (!ride || on === out) return; out = on; seen = false;
+      if (on) { mark?.removeFromParent(); arrows?.removeFromParent(); mark = arrows = null; stage.standAt(null); car.group.removeFromParent(); remote.ride(null); const a = getAvatar(); a.setSit?.(null); a.setLookAt?.(null); a.object3d.rotation.y = 0; sat = null; }
+      else { car.group.visible = false; stage.scene.add(car.group); remote.ride(place); aside(); }
+    },
+    begin(first) { out = false; car ??= making?.take() ?? createCar({}); making = null; ride = createRide({ send, first, start: START, onRoad, onChange, onStop }); seen = false; car.group.visible = false; stage.scene.add(car.group); remote.ride(place); aside(); },
+    end() { if (!ride) return; if (out) { ride = null; out = false; return; } ride = null; mark?.removeFromParent(); arrows?.removeFromParent(); stage.standAt(null); car.group.removeFromParent(); remote.ride(null); const a = getAvatar(); a.setSit?.(null); a.setLookAt?.(null); a.object3d.rotation.y = 0; },
     /** Every frame, before our avatar's update. theirs: their avatar, or null. */
     tick(dt, push, theirs) {
+      if (out) { ride?.tick(dt); return; }
       const g = ground(); if (!ride || !g) return;
       const old = middle(); ride.tick(dt, push); goal(g, dt);
       const c = ride.car, mine = at(car.seats[ride.driving ? 0 : 1], c), me = getAvatar();

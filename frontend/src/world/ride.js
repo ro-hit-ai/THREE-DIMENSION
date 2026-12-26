@@ -1,7 +1,9 @@
 // A car ride for two (docs/WORLD.md): one drives, the other rides along, and the wheel can be handed over. Goes over the room's line for two, as
 // together.js does. What arrives is checked here. No DOM and no three.js, so the tests play two pages against each other.
 import { turnTo } from './lobby.js';
-import { atStop } from './stops.js';
+import { NO_TURN, autopilot } from './autopilot.js';
+import { GOALS } from './goals.js';
+import { REACH, atStop, stopAt, wayTo } from './stops.js';
 
 export const TOP = 9, BACK = 2.5, BASE = 2.32, MOST = 0.55, RADIUS = 0.95; // metres a second forwards and backwards; between the axles; radians of the front wheels; what the car needs round its middle
 const SEND = 0.125, PULL = 3, BRAKE = 8, ROLL = 1.4, ALONG = 1.5; // ALONG: how fast a kerb turns the car, radians a second
@@ -12,9 +14,15 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), fine = (v, most) => type
  */
 export function createRide({ send, first, start, onRoad, onChange = () => {}, onStop = () => {} }) {
   const car = { x: start.x, z: start.z, yaw: start.yaw, v: 0, steer: 0, rolled: 0 }; // rolled: metres in the last frame, for the wheels
-  let driving = first, ask = 'none', handing = false, wait = 0, sent = '', to = null, stops = 0; // stops: how many were reached. ask: none | asked (by us) | asks (they do)
+  let driving = first, ask = 'none', handing = false, wait = 0, sent = '', to = null, stops = 0;
+  let goal = null, auto = false, inside = null, wish = null; // goal: where it goes (goals.js), or null: round the town; auto: by itself; inside: the place both are in, the car waits outside; wish: where the other one would like to go
+  // stops: how many were reached. ask: none | asked (by us) | asks (they do)
   const say = (d) => send({ ride: d }), where = () => [car.x, car.z, car.yaw, car.v, car.steer].map((v) => +v.toFixed(3));
   const set = (what) => { ask = what; onChange(); };
+  const known = (k) => typeof k === 'string' && Object.hasOwn(GOALS, k) ? k : null, trip = () => ({ to: goal, auto, in: inside });
+  /** Something about where we go is different: both pages show it at once. */
+  const now = () => { sent = ''; wait = 0; onChange(); };
+  function enter(k) { inside = k; goal = null; auto = false; car.v = car.rolled = 0; now(); }
   function drive(dt, push) {
     const [side, up] = push && !handing ? push : [0, 0], go = -up, slow = handing || (go && Math.sign(go) !== Math.sign(car.v) && Math.abs(car.v) > 0.1);
     if (slow || !go) { const less = (slow ? BRAKE : ROLL) * dt; car.v = Math.abs(car.v) <= less ? 0 : car.v - Math.sign(car.v) * less; } else car.v = clamp(car.v + go * PULL * dt, -BACK, TOP);
@@ -28,7 +36,7 @@ export function createRide({ send, first, start, onRoad, onChange = () => {}, on
       car.yaw = turnTo(0, car.yaw + clamp(d, -ALONG * dt, ALONG * dt));
     }
     car.rolled = (rx - car.x) * s + (rz - car.z) * c; car.x = rx; car.z = rz;
-    if (handing && car.v === 0) { handing = false; driving = false; to = null; say({ yours: where(), n: stops }); set('none'); }
+    if (handing && car.v === 0) { handing = false; driving = false; to = null; say({ yours: where(), n: stops, trip: trip() }); set('none'); }
   }
   function follow(dt) { // between two messages the car goes on as it did
     if (!to) { car.v = car.rolled = 0; return; }
@@ -45,28 +53,49 @@ export function createRide({ send, first, start, onRoad, onChange = () => {}, on
     get ask() { return ask; },
     /** They said yes, or we did: the car stops, then the other one drives. */
     get handing() { return handing; },
+    get goal() { return goal; },
+    get auto() { return auto; },
+    get inside() { return inside; },
+    get wish() { return wish; },
+    /** Where it goes now, and the way there: by itself the car does not turn round. */
+    get target() { return goal ? GOALS[goal] : stopAt(stops); },
+    way() { return wayTo(car, this.target, auto ? NO_TURN : 150); }, // on one's own one is seldom told to turn round either
+    /** The place is reached, and one can go in. */
+    get near() { return goal && !inside && Math.hypot(GOALS[goal].x - car.x, GOALS[goal].z - car.z) < REACH ? goal : null; },
+    /** The driver chooses a place, or null for a round through the town; self: the car drives. Riding along one can only wish for it. */
+    head(k, self = false) { if (inside || (k !== null && !known(k))) return; if (!driving) { if (k) say({ wish: k }); return; } goal = k; auto = !!self && !handing; wish = null; now(); },
+    /** The driver's answer to a wish. */
+    grant(yes) { const k = wish; wish = null; if (yes && k) this.head(k, true); else onChange(); },
+    /** Back to one's own hands. */
+    takeOver() { if (driving && auto) { auto = false; now(); } },
+    /** Into the place, once the car is there; and out again, which either of the two may say. */
+    enter() { if (driving && this.near) enter(goal); },
+    back() { if (!inside) return; if (driving) { inside = null; now(); } else say({ back: true }); },
     /** Riding along: may we drive? Or not any more. */
     want(yes = true) { if (driving || (ask === 'asked') === yes) return; say({ ask: yes }); set(yes ? 'asked' : 'none'); },
     /** The driver's answer. */
-    answer(yes) { if (!driving || ask !== 'asks') return; if (yes) handing = true; else say({ no: true }); set('none'); },
+    answer(yes) { if (!driving || ask !== 'asks') return; if (yes) { handing = true; auto = false; } else say({ no: true }); set('none'); },
     /** The other one is gone: whoever is left has the wheel. */
-    alone() { if (!driving) { driving = true; handing = false; to = null; set('none'); } else if (ask !== 'none' || handing) { handing = false; set('none'); } },
+    alone() { wish = null; if (!driving) { driving = true; handing = false; to = null; set('none'); } else if (ask !== 'none' || handing) { handing = false; set('none'); } },
     take(data) {
       const r = data?.ride; if (!r || typeof r !== 'object') return;
-      if (driving) { if (typeof r.ask === 'boolean' && !handing) set(r.ask ? 'asks' : 'none'); return; }
+      if (driving) { if (known(r.wish) && !inside) { wish = r.wish; onChange(); } if (r.back === true && inside) { inside = null; now(); } if (typeof r.ask === 'boolean' && !handing) set(r.ask ? 'asks' : 'none'); return; }
       const s = read(r.at ?? r.yours);
       if (Number.isInteger(r.n) && r.n >= 0 && r.n < 1e4 && r.n !== stops) { const more = r.n === stops + 1; stops = r.n; if (more) onStop(stops); onChange(); }
+      if (r.trip && typeof r.trip === 'object') { const g = known(r.trip.to), i = known(r.trip.in), a = r.trip.auto === true; if (g !== goal || i !== inside || a !== auto) { goal = g; inside = i; auto = a; onChange(); } }
       if (r.yours && s) { Object.assign(car, { x: s.x, z: s.z, yaw: s.yaw, v: 0, steer: s.steer }); driving = true; to = null; sent = ''; set('none'); } else if (s) to = s;
       if (r.no === true && ask === 'asked') set('no');
     },
     /** Every frame. push: [to the right, back], each -1..1, or null. */
     tick(dt, push = null) {
       if (!driving) { follow(dt); return; }
-      drive(dt, push); wait -= dt;
-      if (driving && atStop(car, stops)) { stops++; sent = ''; wait = 0; onStop(stops); onChange(); }
+      if (push && auto) this.takeOver();
+      if (inside) car.rolled = 0; else { const by = auto && !handing ? autopilot(car, [this.target.x, this.target.z], !!goal) : null; if (by?.arrived) enter(goal); else drive(dt, by ? by.push : push); }
+      wait -= dt;
+      if (driving && !goal && !inside && atStop(car, stops)) { stops++; sent = ''; wait = 0; onStop(stops); onChange(); }
       if (!driving || wait > 0) return;
       const at = where(), key = at.join(); if (key === sent && wait > -2) return; // standing still is said again now and then, for someone who came later
-      wait = SEND; sent = key; say({ at, n: stops });
+      wait = SEND; sent = key; say({ at, n: stops, trip: trip() });
     },
   };
 }
