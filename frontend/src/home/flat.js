@@ -117,6 +117,8 @@ export function createFlat(plan) {
   const drop = (id) => { const b = pieces.get(id); if (b) { b.group.removeFromParent(); b.dispose(); pieces.delete(id); } };
   function put(p) { drop(p.id); const b = buildPiece(p, { light, material, lit: !day() }); pieces.set(p.id, b); b.plan = p; group.add(b.group); return b; }
   const api = {
+    /** Ids left out of the picture, because they stand before somebody (between.js). */
+    away: new Set(),
     group, background: AIR[plan().light].back, fog: [AIR[plan().light].back, 30, 60], get light() { return AIR[plan().light].light; }, pieces,
     /** All of it anew: other walls, another floor, another light, or a lamp stands elsewhere. */
     build() {
@@ -133,7 +135,7 @@ export function createFlat(plan) {
       const s = uniforms.shift.value.copy(group.position); if (room.shade) room.shade.position.set(-s.x, 0.017, -s.z); if (!camera) return;
       camera.getWorldPosition(eye).sub(s); const out = [eye.z < -Z, eye.x > X, eye.z > Z, eye.x < -X]; room.walls.forEach((w, i) => { w.visible = !out[i]; });
       const roof = eye.y > H - 0.05; // from above and from outside one looks past what would stand before everything
-      for (const b of pieces.values()) { const k = PIECES[b.plan.kind], g = b.group.position; b.group.visible = b.id === held || (k.on === 'wall' ? !out[b.plan.wall] : !(k.on === 'high' && roof) && !(b.high > 1.2 && ((out[0] && g.z < -Z + 0.9) || (out[1] && g.x > X - 0.9) || (out[2] && g.z > Z - 0.9) || (out[3] && g.x < -X + 0.9)))); }
+      for (const b of pieces.values()) { const k = PIECES[b.plan.kind], g = b.group.position; b.group.visible = b.id === held || !api.away.has(b.plan.id) && (k.on === 'wall' ? !out[b.plan.wall] : !(k.on === 'high' && roof) && !(b.high > 1.2 && ((out[0] && g.z < -Z + 0.9) || (out[1] && g.x > X - 0.9) || (out[2] && g.z > Z - 0.9) || (out[3] && g.x < -X + 0.9)))); }
     },
     dispose() { for (const id of [...pieces.keys()]) drop(id); room.kit.dispose(); pictures.forEach((m) => m.dispose()); material.dispose(); group.removeFromParent(); },
   };

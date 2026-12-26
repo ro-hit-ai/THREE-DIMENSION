@@ -187,6 +187,17 @@ def test_one_of_them_comes_to_somebody_alone_and_answers(monkeypatch):
         doing(ask=True); await asyncio.sleep(0.45); doing(cheers=True); await asyncio.sleep(0.25)
         assert said()[0] == {"is": "coffee", "yes": True} and any(d.get("choice") in demo.DRINKS for d in said()) and {"is": "coffee", "cheers": True} in said() and {"is": "coffee", "sip": True} in said()
         doing(stop=True); n = len(said()); await asyncio.sleep(0.25); assert len(said()) == n, "over is over"
+        def visit(**d):
+            w.hear({"type": "relay", "from": "p2", "data": {"k": "e", "type": "date", "data": {"visit": d}}})
+        heard = lambda: [m["data"]["data"]["visit"] for m in sent if "visit" in (m.get("data", {}).get("data") or {})]  # noqa: E731
+        walks = lambda: [m for m in sent if "walk" in (m.get("data", {}).get("data") or {})]  # noqa: E731
+        visit(ask="yours"); await asyncio.sleep(0.35)
+        assert heard()[0] == {"yes": True} and [d.get("part") for d in heard()[1:3]] == [0, 1] and heard()[3] == {"ready": True} and isinstance(heard()[1]["room"]["sample"], int) and walks()
+        visit(gift="candle"); assert heard()[-1]["put"]["kind"] == "candle"
+        visit(stop=True); n = len(walks()); await asyncio.sleep(0.25); assert len(walks()) == n, "home again"
+        n = len(heard()); visit(ask="mine"); await asyncio.sleep(0.15); visit(part=0, room={}, pieces=[]); visit(part=1, room={}, pieces=[]); await asyncio.sleep(0.25)
+        assert [d for d in heard()[n:] if "part" in d] == [] and heard()[n:][1] == {"ready": True} and heard()[-1]["gift"] in demo.GIFTS
+        visit(stop=True)
         w.hear({"type": "peer-left", "id": "p2"}); await asyncio.wait_for(t, 6)
         assert sent[-1] == {"type": "leave"} and not demo.Walker.coming
     asyncio.run(go())

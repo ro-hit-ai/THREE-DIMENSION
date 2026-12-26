@@ -36,7 +36,7 @@ Whoever drives into a kerb is turned along it.
 **May I drive?** asks for the wheel: after a yes the car stops and the other one has it. **Get out** is there for both; whoever stays keeps the car and the count of stops, and somebody else can hop in.
 On a phone the panel is small, so that the road, the car and both people can be seen: **Write** opens the line to type in, and stickers, voice messages, the selfie, Block and Report are under **More**.
 
-**The map and the car that drives itself.** The small map in the corner shows the car and the way. Press it, or **Where to?**, and pick the beach, the mountains, the hotel's rooftop, the café or the dance club.
+**The map and the car that drives itself.** The small map in the corner shows the car and the way. Press it, or **Where to?**, and pick the beach, the mountains, the hotel's rooftop, the café, the dance club or **Home**: there one visits the other in their own flat (docs/MY_PLACE.md).
 Whoever drives picks the car (Classic, Sport, Luxury, Off-road: our own shapes in `places/carModels.js`, no real maker's) and its paint under **Your car** (with somebody beside them it is under **More**; `world/paints.js`). While they choose, the panel shows only that, so the car is seen; **Done** closes it. Both see it, it stays when the wheel changes hands, and the browser remembers it.
 The driver chooses **I'll drive** (the arrows lead there) or **Take us there**: the car then drives by itself, and touching the round pad, an arrow key or **I'll drive** gives the wheel back. **Show me round** drives through
 the town without a goal. A passenger picks a place too; the driver is asked and says **Take us there** or **Not now**.

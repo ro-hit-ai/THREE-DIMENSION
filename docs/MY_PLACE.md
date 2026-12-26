@@ -30,14 +30,15 @@ larger than it says, and that all of it can be walked round.
 On a car ride (docs/WORLD.md) the map has **Home**. In front of the house one asks the other: to my place, or to yours? Only with a yes does the plan of that flat go to the other page, over the line
 for two, and only for this visit: the guest's page keeps nothing of it, and the server does not know what is in it. Then both are in the same flat. Only its owner furnishes it, and not during a visit.
 
-Who makes what (the three parts meet only in these lines):
+Both walk by touching the floor (or with the keys) and sit down by touching a seat or with **Sit**. A seat is one person's. The guest can leave one small gift, flowers, sweets, a candle or a cactus: it stands on a
+table where there is room, the owner keeps it, and can move it or put it away like anything else. Either one ends the visit with **Back to the car**.
 
-- `world/visit.js`, the rules: who asks, whose place, the yes, the plan in two parts, a gift. `visit.state` is `{ phase: none | asked | asks | sending | on, host: me | them, plan, gift }`.
-- `home/company.js`, two people walking in one flat: `createCompany({ plan, first, send, calm })` returns `{ me, them, seats, go(x, z), sit(seatId), stand(), take(data), tick(dt, push), lay(ids), near }`.
-  `first`: whether we are the host, who comes in first. `send({ walk: { to: [x, z] } | { seat: id } | { up: true }, at: [x, z] })` goes to the other page, `take` is given what comes from there. `lay(ids)` gives
-  `[{ x, z, yaw, speed, sit }]` for `rooms/remote.js`, with ourselves in the middle of the stage; the flat goes to `(-me.x, 0, -me.z)`. No DOM and no three.js.
-- `places/townGoals.js`, the house in the town (`GOALS.home`), and `home/gifts.js` + shapes: what a guest can leave: `GIFTS = { key: { name, kind } }`, each `kind` a small piece of `PIECES` that stands on the floor or on a table.
-- `home/samples.js`: `SAMPLES`, five furnished flats, for the demo people: `[{ name, plan }]`, each `plan` as `readPlan` gives it. The test checks that one can walk to every free spot and sit on every seat, and that each has a table with room for a gift.
+- `world/visit.js`, the rules: who asks, whose place, the yes, the plan in two parts, the gift. `visit.state` is `{ phase: none | asked | asks | sending | on, host: me | them, plan, gift }`.
+- `home/company.js`, two people walking in one flat. Only where somebody wants to go is sent, `{ walk: { to: [x, z] } | { seat: id } }`, and said again every two seconds, so both pages show the same. If both want one seat at once, the host has it.
+- `world/visitStage.js`, the picture: the camera goes along between the two and keeps both in sight; `home/between.js` leaves out furniture that stands before one of them.
+- `places/townGoals.js`, the house in the town; `home/gifts.js`, the gifts; `home/samples.js`, five furnished flats for the demo people (`backend/app/demo.py`), who only say its number.
+
+Not in a visit yet: pets, games, selfies, and more than one guest.
 
 ## What it costs
 

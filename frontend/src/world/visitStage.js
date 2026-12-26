@@ -2,6 +2,7 @@
 // Like the furniture, all of it is loaded only when somebody says yes to a visit.
 import * as THREE from 'three';
 import { DATE_PLACES } from '../party.js';
+import { between } from '../home/between.js';
 import { firstPlan } from '../home/plan.js';
 import { turnTo } from './lobby.js';
 
@@ -10,7 +11,12 @@ const TAP = 450, STILL = 7, ROUND = 0.75, MOST = 2; // ms and px: longer or furt
 /** @param visit visit.js; remote rooms/remote.js; avatars () -> { me, them }; ids () -> the other one's id in the room; send (data) to the other page */
 export function createVisitStage({ stage, visit, remote, avatars, them, send, calm = () => false }) {
   const { controls, camera } = stage, canvas = stage.renderer.domElement, ray = new THREE.Raycaster(), floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3(), aside = new THREE.Vector3(), over = { right: 0, bottom: 0 };
-  let kit = null, on = false, plan = null, flat = null, company = null, places = [], down = null, looked = '', wide = 1, hello = 0, round = null, sat = null;
+  let kit = null, on = false, plan = null, flat = null, company = null, places = [], down = null, looked = '', wide = 1, hello = 0, round = null, sat = null, look = 0;
+  /** What stands before one of the two is left out for as long as it does. */
+  function clear() {
+    const g = flat.group.position, eye = [camera.position.x - g.x, camera.position.y, camera.position.z - g.z], two = them() ? [company.me, company.them] : [company.me], seats = [company.me, company.them].map((w) => w.seat?.piece);
+    flat.away = new Set(two.flatMap((w) => [w.seat ? 0.85 : 1, w.seat ? 1.2 : 1.55].flatMap((y) => between(plan, eye, [w.x, y, w.z], seats))));
+  }
   /** From the side of the two, out of the room and not from the wall, so both faces are seen. */
   function side() { const { me, them: o } = company, a = Math.atan2(o.x - me.x, o.z - me.z), mx = (me.x + o.x) / 2, mz = (me.z + o.z) / 2, room = (b) => Math.hypot(mx + 2 * Math.sin(b), mz + 2 * Math.cos(b)); return [a + Math.PI / 2, a - Math.PI / 2].sort((p, q) => room(p) - room(q))[0]; }
   controls.addEventListener('start', () => { round = null; }); // whoever turns the picture has it their way
@@ -49,7 +55,7 @@ export function createVisitStage({ stage, visit, remote, avatars, them, send, ca
     put(p) { if (!flat) return; plan = visit.state.plan; flat.put(p); company?.settle(plan); },
     take(data) { company?.take(data); },
     get seated() { return !!company?.me.seat; },
-    sitOrStand() { if (!company) return; if (company.me.seat) { company.stand(); return; } const { me } = company, s = [...company.seats].sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0]; if (s) company.sit(s.id); },
+    sitOrStand() { if (!company) return; if (company.me.seat) { company.stand(); return; } const { me } = company, bed = (q) => (plan.pieces.find((p) => p.id === q.piece)?.kind === 'bed' ? 50 : 0), far = (q) => Math.hypot(q.x - me.x, q.z - me.z) + bed(q), s = [...company.seats].sort((a, b) => far(a) - far(b))[0]; if (s) company.sit(s.id); },
     /** How much of the picture the panel lies over, in pixels. */
     cover(right, bottom) { over.right = right; over.bottom = bottom; },
     /** Every frame, before the avatars are drawn. push: [to the right, back] from the keys, or null. */
@@ -64,7 +70,7 @@ export function createVisitStage({ stage, visit, remote, avatars, them, send, ca
       aside.x += x * e; aside.z += z * e; controls.target.x += x * e; controls.target.z += z * e; camera.position.x += x * e; camera.position.z += z * e;
       const dx = camera.position.x - controls.target.x, dy = camera.position.y - controls.target.y, dz = camera.position.z - controls.target.z, flatly = Math.hypot(dx, dz) || 1, apart = o ? Math.abs(o.x * dz - o.z * dx) / flatly : 0; // as seen from here
       const free = camera.aspect * (1 - over.right / (canvas.clientWidth || 1)), need = (apart / 2 + ROUND) / (Math.tan((camera.fov * Math.PI) / 360) * free), own = Math.hypot(dx, dy, dz) / wide, to = Math.max(1, Math.min(MOST, need / own)), now = wide + (to - wide) * e, grow = now / wide; wide = now;
-      camera.position.set(controls.target.x + dx * grow, controls.target.y + dy * grow, controls.target.z + dz * grow); cover();
+      camera.position.set(controls.target.x + dx * grow, controls.target.y + dy * grow, controls.target.z + dz * grow); cover(); if ((look -= dt) <= 0) { look = 0.15; clear(); }
     },
   };
   return api;
