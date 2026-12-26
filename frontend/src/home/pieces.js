@@ -9,11 +9,14 @@ export const COVERS = {
   lamp: [['Brass', '#b08a4a', 'metal'], ['Black steel', '#26241f', 'metal'], ['Chalk white', '#e6dfd2', 'plain']],
   rug: [['Wool, cream', '#ddd0b8', 'boucle', '#8d7a5e'], ['Wool, clay', '#b06a48', 'boucle', '#e3cfae'], ['Wool, moss', '#6f7452', 'boucle', '#d9cda9'], ['Wool, ink', '#34445a', 'boucle', '#c9bda2']],
   pot: [['Chalk white', '#ddd5c6', 'stone'], ['Terracotta', '#b9683f', 'plain'], ['Charcoal', '#35322f', 'plain']],
+  bloom: [['Red tulips', '#cf4a3c', 'leaf'], ['Pink peonies', '#e79aa8', 'leaf'], ['White daisies', '#f4eddd', 'leaf']],
+  box: [['Deep red box', '#8e2f33', 'linen'], ['Ivory box', '#e9dcc3', 'linen'], ['Night blue box', '#2f4059', 'linen']],
+  jar: [['Amber and vanilla', '#a9632a', 'glaze'], ['Fig and moss', '#5c6b48', 'glaze'], ['Fresh linen', '#ddd6c8', 'glaze']],
   art: [['Two suns', '#e6dac3', 'art'], ['Still hills', '#d8cdb8', 'art'], ['Ink', '#efe8da', 'art']],
 };
 
 const seat = (x, z, high = 0.44, yaw = 0) => ({ x, z, yaw, high });
-/** size: [wide, deep, high]; on: 'floor' | 'rug' (others may stand on it) | 'wall' | 'high' (hangs from the ceiling); from: how high it begins; lamp: { at, power, reach } */
+/** size: [wide, deep, high]; on: 'floor' | 'rug' (others may stand on it) | 'wall' | 'high' (hangs from the ceiling) | 'small' (on a table or on the floor); from: how high it begins; top: { high, free: [[x0, z0, x1, z1]] } where small things can stand on it; lamp: { at, power, reach } */
 export const PIECES = {
   sofa: { name: 'Deep sofa', group: 'Seats', size: [2.35, 0.98, 0.88], cover: 'cloth', seats: [seat(-0.7, 0.1), seat(0, 0.1), seat(0.7, 0.1)] },
   loveseat: { name: 'Small sofa', group: 'Seats', size: [1.62, 0.9, 0.88], cover: 'cloth', seats: [seat(-0.36, 0.08), seat(0.36, 0.08)] },
@@ -24,11 +27,11 @@ export const PIECES = {
   bed: { name: 'Bed', group: 'Bedroom', size: [1.76, 2.16, 1.0], cover: 'cloth', seats: [{ x: -0.62, z: 0.35, yaw: -Math.PI / 2, high: 0.5 }, { x: 0.62, z: 0.35, yaw: Math.PI / 2, high: 0.5 }] },
   sidelamp: { name: 'Side table and lamp', group: 'Bedroom', size: [0.44, 0.42, 1.0], cover: 'wood', lamp: { at: [0, 0.82, 0], power: 0.75, reach: 0.75 } },
   screen: { name: 'Slatted screen', group: 'Bedroom', size: [1.7, 0.1, 2.1], cover: 'wood' },
-  coffee: { name: 'Round tables', group: 'Tables', size: [1.12, 0.76, 0.77], cover: 'table' },
-  low: { name: 'Low table', group: 'Tables', size: [1.2, 0.62, 0.82], cover: 'table' },
-  dining: { name: 'Dining table', group: 'Tables', size: [1.6, 0.92, 0.85], cover: 'table' },
-  desk: { name: 'Desk', group: 'Tables', size: [1.25, 0.58, 1.12], cover: 'wood', lamp: { at: [-0.42, 1.0, 0.06], power: 0.45, reach: 0.6 } },
-  sideboard: { name: 'Sideboard', group: 'Storage', size: [1.6, 0.44, 1.16], cover: 'wood' },
+  coffee: { name: 'Round tables', group: 'Tables', size: [1.12, 0.76, 0.77], cover: 'table', top: { high: 0.4, free: [[-0.15, 0, 0.09, 0.25]] } },
+  low: { name: 'Low table', group: 'Tables', size: [1.2, 0.62, 0.82], cover: 'table', top: { high: 0.36, free: [[-0.2, -0.27, 0.16, 0.27]] } },
+  dining: { name: 'Dining table', group: 'Tables', size: [1.6, 0.92, 0.85], cover: 'table', top: { high: 0.75, free: [[-0.62, -0.25, -0.2, 0.25], [0.2, -0.25, 0.62, 0.25]] } },
+  desk: { name: 'Desk', group: 'Tables', size: [1.25, 0.58, 1.12], cover: 'wood', top: { high: 0.75, free: [[-0.32, -0.04, 0.22, 0.26]] }, lamp: { at: [-0.42, 1.0, 0.06], power: 0.45, reach: 0.6 } },
+  sideboard: { name: 'Sideboard', group: 'Storage', size: [1.6, 0.44, 1.16], cover: 'wood', top: { high: 0.69, free: [[-0.42, -0.19, -0.13, 0.19], [0.14, -0.19, 0.4, 0.19]] } },
   shelf: { name: 'Bookshelf', group: 'Storage', size: [1.3, 0.34, 1.96], cover: 'wood' },
   arc: { name: 'Arc lamp', group: 'Lamps', size: [1.5, 0.42, 2.06], cover: 'lamp', lamp: { at: [0.55, 1.62, 0], power: 0.95, reach: 1.15 } },
   lantern: { name: 'Paper lantern', group: 'Lamps', size: [0.42, 0.42, 1.36], cover: 'lamp', lamp: { at: [0, 0.98, 0], power: 0.7, reach: 1.0 } },
@@ -41,6 +44,10 @@ export const PIECES = {
   wide: { name: 'Wide picture', group: 'Walls', on: 'wall', size: [1.4, 0.05, 0.86], cover: 'art' },
   mirror: { name: 'Round mirror', group: 'Walls', on: 'wall', size: [0.8, 0.05, 0.8], cover: 'lamp' },
   ledge: { name: 'Wall shelf', group: 'Walls', on: 'wall', size: [1.1, 0.24, 0.42], cover: 'wood' },
+  flowers: { name: 'Vase of flowers', group: 'Gifts', on: 'small', size: [0.24, 0.24, 0.42], cover: 'bloom' },
+  sweets: { name: 'Box of sweets', group: 'Gifts', on: 'small', size: [0.24, 0.22, 0.1], cover: 'box' },
+  candle: { name: 'Scented candle', group: 'Gifts', on: 'small', size: [0.14, 0.14, 0.14], cover: 'jar' },
+  cactus: { name: 'Little cactus', group: 'Gifts', on: 'small', size: [0.14, 0.14, 0.22], cover: 'pot' },
 };
 export const GROUPS = [...new Set(Object.values(PIECES).map((p) => p.group))];
 

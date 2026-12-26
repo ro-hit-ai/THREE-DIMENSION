@@ -5,7 +5,7 @@ import './place.css';
 import { icon, label } from '../ui/icons.js';
 import { DATE_PLACES } from '../party.js';
 import { COVERS, FLOORS, GROUPS, LIGHTS, PIECES, WALLS } from './pieces.js';
-import { MOST, ROOM, firstPlan, fresh, inside, keepPlan, keptPlan, onWall, readPlan, settle, stand, trouble, turnBy, writePlan } from './plan.js';
+import { MOST, ROOM, firstPlan, fresh, inside, keepPlan, keptPlan, onWall, putIn, readPlan, rest, settle, stand, takeOut, trouble, turnBy, writePlan } from './plan.js';
 import { canSit, createWalker, seatFor, seatsOf } from './walk.js';
 import { createFlat } from './flat.js';
 import { picturesOf } from './thumbs.js';
@@ -68,21 +68,26 @@ export function initPlace({ stage, getAvatar, place, pets = null, onEnter = () =
 
   // ---- changing it ----
   const piece = (id) => plan.pieces.find((p) => p.id === id) ?? null;
+  const small = (p) => PIECES[p.kind].on === 'small';
   const lights = (p) => !!p && !!PIECES[p.kind].lamp && plan.light !== 'day'; // it lights the others: everything's light is made anew
   function remember() { past.push(writePlan(plan)); if (past.length > BACK) past.shift(); undoBtn.disabled = false; }
   function changed() { if (!keepPlan(storage, plan)) say('This browser keeps nothing, so your place is gone when you close the page.'); walker.settle(plan); drawBar(); drawCard(); }
   /** One piece, moved, turned or covered anew. */
   function put(p, note = '') {
-    const was = piece(p.id); if (was && JSON.stringify(was) === JSON.stringify(p)) { if (note) say(note); flat.put(p); return; }
-    remember(); plan = { ...plan, pieces: was ? plan.pieces.map((q) => (q.id === p.id ? p : q)) : [...plan.pieces, p] };
-    if (lights(p)) flat.relight(); else flat.put(p); changed(); mark(); if (note) say(note);
+    const was = piece(p.id); if (was && JSON.stringify(was) === JSON.stringify(p)) { if (note) say(note); for (const q of plan.pieces) if (q.id === p.id || small(q)) flat.put(q); return; }
+    p = rest(p, plan.pieces); remember(); swap(putIn(plan.pieces, p), lights(p)); changed(); mark(); if (note) say(note);
+  }
+  /** Another list of pieces; only what is new or elsewhere in it is made anew. all: everything, for a lamp was moved. */
+  function swap(pieces, all) {
+    const old = plan.pieces; plan = { ...plan, pieces }; for (const o of old) if (!pieces.some((q) => q.id === o.id)) flat.drop(o.id);
+    if (all) flat.relight(); else for (const q of pieces) if (!old.includes(q)) flat.put(q);
   }
   function add(kind) {
     const c = controls.target, p = fresh(kind, plan, [c.x + walker.me.x, c.z + walker.me.z]);
     if (!p) { say(plan.pieces.length >= MOST ? `A place can have ${MOST} things. Remove one first.` : 'There is no room left for it. Move or remove something first.'); return; }
     put(p); choose(p.id); say(`${PIECES[kind].name}: drag it to where you want it.`);
   }
-  function remove(id) { const p = piece(id); if (!p) return; remember(); plan = { ...plan, pieces: plan.pieces.filter((q) => q.id !== id) }; choose(null); flat.drop(id); if (lights(p)) flat.relight(); changed(); say(`${PIECES[p.kind].name} removed.`); }
+  function remove(id) { const p = piece(id); if (!p) return; remember(); choose(null); swap(takeOut(plan.pieces, id), lights(p)); changed(); say(`${PIECES[p.kind].name} removed.`); }
   /** Walls, floor, light, or all of the furniture. */
   function change(patch, note = '') { const other = 'light' in patch && patch.light !== plan.light; remember(); plan = { ...plan, ...patch }; rebuilt(other); if (note) say(note); }
   function rebuilt(light) { choose(null); if (light) { place(null); place('flat'); } else flat.build(); changed(); if (furnishing) drawTiles(); }
@@ -96,7 +101,7 @@ export function initPlace({ stage, getAvatar, place, pets = null, onEnter = () =
     const b = stand(p), wall = PIECES[p.kind].on === 'wall', a = b.w / 2 + 0.05, c = (wall ? b.top - b.low : b.d) / 2 + 0.05, t = 0.022, at = []; for (const [x, y] of [[a, c], [-a, c], [-a, -c], [a, -c]]) at.push(x, y, 0, x - Math.sign(x) * t, y - Math.sign(y) * t, 0);
     const index = []; for (let i = 0; i < 4; i++) { const q = 2 * i, n = (q + 2) % 8; index.push(q, q + 1, n, q + 1, n + 1, n); }
     frame.geometry.dispose(); frame.geometry = new THREE.BufferGeometry(); frame.geometry.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); frame.geometry.setIndex(index);
-    frame.position.set(b.x, wall ? (b.top + b.low) / 2 : 0.02, b.z); frame.rotation.set(wall ? 0 : -Math.PI / 2, wall ? b.turn : 0, wall ? 0 : b.turn, 'YXZ'); frame.material.color.copy(ok ? FINE : BAD); flat.group.add(frame);
+    frame.position.set(b.x, wall ? (b.top + b.low) / 2 : (small(p) ? b.low : 0) + 0.02, b.z); frame.rotation.set(wall ? 0 : -Math.PI / 2, wall ? b.turn : 0, wall ? 0 : b.turn, 'YXZ'); frame.material.color.copy(ok ? FINE : BAD); flat.group.add(frame);
   }
   function choose(id) { chosen = piece(id) ? id : null; mark(); drawCard(); }
 
@@ -127,8 +132,9 @@ export function initPlace({ stage, getAvatar, place, pets = null, onEnter = () =
     if (!grab || e.pointerId !== grab.id) return; if (!grab.moved && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < STILL) return;
     if (!grab.moved) { grab.moved = true; choose(grab.p.id); card.hidden = true; flat.hold(grab.p.id); }
     aim(e); const { p, wall, off, y } = grab, to = wall ? onAWall() : onFloor(y); if (!to) return;
-    const q = inside(wall ? { ...p, wall: to.wall, u: to.u + (to.wall === p.wall ? off[0] : 0), y: to.y + off[1] } : { ...p, x: to[0] + off[0], z: to[1] + off[1] }), b = stand(q), g = flat.pieces.get(p.id).group;
-    grab.at = q; grab.ok = !trouble(q, plan.pieces); g.position.set(b.x, wall ? q.y : 0, b.z); g.rotation.y = b.turn; mark(q, grab.ok);
+    const q = rest(inside(wall ? { ...p, wall: to.wall, u: to.u + (to.wall === p.wall ? off[0] : 0), y: to.y + off[1] } : { ...p, x: to[0] + off[0], z: to[1] + off[1] }), plan.pieces), b = stand(q), g = flat.pieces.get(p.id).group;
+    grab.at = q; grab.ok = !trouble(q, plan.pieces); g.position.set(b.x, wall || small(p) ? q.y : 0, b.z); g.rotation.y = b.turn; mark(q, grab.ok);
+    if (PIECES[p.kind].top) for (const o of putIn(plan.pieces, q)) if (small(o)) { const s = flat.pieces.get(o.id).group; s.position.set(o.x, o.y, o.z); s.rotation.y = o.turn; } // what stands on it comes along
   });
   function letGo(stay = true) {
     if (!grab) return; const { p, at, moved } = grab; grab = null; controls.enabled = true; flat.hold(null); if (!moved) return;
