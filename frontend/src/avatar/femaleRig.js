@@ -24,6 +24,7 @@ import { DEFAULT_LOOK, WARDROBE, normalizeLook } from './wardrobe.js';
 import { buildGlasses, sideFinder } from './glasses.js';
 import { HEAD_TOP, buildHair, buildScalp, capGrow, fuzzOf, fuzzOnly, hairHigher, hairTint, scalpDarkness, skinAlong } from './hairStyles.js';
 import { buildFuzz } from './hairFuzz.js';
+import { sharedHair } from './hairAhead.js';
 import { CURLS, HER_CURLS, buildCurls } from './curls.js';
 import { HER_HAIR, buildHerHair } from './herHair.js';
 import { buildHerFineHairs, buildHerTail, buildTailCore } from './hairTail.js';
@@ -154,7 +155,7 @@ export function buildFemaleRig({ model, textures, faceModel = null, faceMap = nu
   let style = 'ponytail', hairHex = spec.hair_color;
   function built(name) {
     if (made[name]) return made[name];
-    const cut = HER_CURLS[name] ?? name, h = name in HER_HAIR ? buildHerHair(name) : cut in CURLS ? buildCurls(cut) : buildHair(name, { figure: 'her' }), cap = buildScalp(capGrow(cut), hairHigher(cut) + (cut in CURLS ? 0.028 : 0), cut), // under curls it ends well behind the hairline: it only closes the gap of the tail
+    const cut = HER_CURLS[name] ?? name, h = sharedHair(`her own ${name}`, () => (name in HER_HAIR ? buildHerHair(name) : cut in CURLS ? buildCurls(cut) : buildHair(name, { figure: 'her' }))), cap = buildScalp(capGrow(cut), hairHigher(cut) + (cut in CURLS ? 0.028 : 0), cut), // under curls it ends well behind the hairline: it only closes the gap of the tail
       g = strandGeometry(h);
     const cg = new THREE.BufferGeometry();
     cg.setAttribute('position', new THREE.BufferAttribute(cap.positions, 3)); cg.setIndex(new THREE.BufferAttribute(cap.indices, 1)); cg.computeVertexNormals();

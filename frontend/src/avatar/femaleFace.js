@@ -5,7 +5,7 @@
 // her hair is painted on her head. How the numbers were measured: docs/FEMALE_BODY.md.
 import { refineFaceModel } from './refine.js';
 import * as THREE from 'three';
-import { featureDeltas } from './faces.js';
+import { featureDeltas, onceFor } from './faces.js';
 import { movedNormals } from './female.js';
 import { refineEyesIn } from './findEyes.js';
 import { IRIS_RADIUS, eyeballRadius, inEyeUv, irisLift } from './eyes.js';
@@ -160,10 +160,14 @@ export function createFemaleFace({ head, hair, model, textures, renderer, faceMo
     at.array.set(male);
     if (photo) try { wear(opts); } catch { photo = state = null; at.array.set(male); eyes.mouthOn.value = 0; eyes.irisUnit.value = 0; } // unusable landmarks: her own face
     if (!photo) {
-      const more = ready && shapeDeltas(shapes, shapes.c0.map((v, k) => v + (ready.weights?.[k] ?? 0)), 'head', male), balls = [eyes.eyeCentreR.value, eyes.eyeCentreL.value].map((c) => toMale(c.x, c.y, c.z));
-      if (more) featureDeltas(male, ready.features, balls, (i) => inEyeUv(geometry.attributes.uv.getX(i), geometry.attributes.uv.getY(i))).forEach((v, i) => { more[i] += v; });
-      place(more ? male : null, more, more && featureDeltas(hairMale, ready.features, balls, () => false));
-      geometry.attributes.normal.array.set(more ? movedNormals(male, male.map((v, i) => v + more[i]), geometry.index.array, ownNormals) : ownNormals);
+      const balls = [eyes.eyeCentreR.value, eyes.eyeCentreL.value].map((c) => toMale(c.x, c.y, c.z));
+      const its = ready && onceFor(ready, `female ${male.length} ${balls}`, () => {
+        const more = shapeDeltas(shapes, shapes.c0.map((v, k) => v + (ready.weights?.[k] ?? 0)), 'head', male), uv = geometry.attributes.uv;
+        featureDeltas(male, ready.features, balls, (i) => inEyeUv(uv.getX(i), uv.getY(i))).forEach((v, i) => { more[i] += v; });
+        return { more, lashes: featureDeltas(hairMale, ready.features, balls, () => false), normals: movedNormals(male, male.map((v, i) => v + more[i]), geometry.index.array, ownNormals) };
+      });
+      place(its ? male : null, its?.more ?? null, its?.lashes ?? null);
+      geometry.attributes.normal.array.set(its?.normals ?? ownNormals);
     } else geometry.attributes.normal.array.set(ownNormals);
     geometry.attributes.normal.needsUpdate = true;
     at.needsUpdate = true;

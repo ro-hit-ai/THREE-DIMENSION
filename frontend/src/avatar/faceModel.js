@@ -245,12 +245,12 @@ export function shapeDeltas(model, id, part, positions, { symmetric = true, from
   const e = [0, 1].map((side) => [0, 1, 2].map((a) => { let v = eyeFronts[side][a]; for (let k = 0; k < K; k++) v += dc[k] * eyes[(k * 2 + side) * 3 + a]; return v; }));
   const want = eyeFronts, apart = (p) => Math.hypot(p[1][0] - p[0][0], p[1][1] - p[0][1], p[1][2] - p[0][2]);
   const k = apart(want) / apart(e), mid = [0, 1, 2].map((a) => (e[0][a] + e[1][a]) / 2), wantMid = [0, 1, 2].map((a) => (want[0][a] + want[1][a]) / 2);
-  const out = new Float32Array(positions.length);
+  const out = new Float32Array(positions.length), all = Float64Array.from(positions); // one shape after the other over the whole head: the numbers of a shape lie side by side
+  for (let c = 0; c < K; c++) { const d = dc[c], at = 3 * c * N; if (d) for (let i = 0; i < all.length; i++) all[i] += d * basis[at + i]; }
   for (let i = 0; i < N; i++) {
     const p = [positions[3 * i], positions[3 * i + 1], positions[3 * i + 2]];
-    const f = [0, 1, 2].map((a) => { let v = p[a]; for (let c = 0; c < K; c++) v += dc[c] * basis[(c * N + i) * 3 + a]; return v; });
     const w = reach(p, part === 'hair' ? null : headEyes);
-    for (let a = 0; a < 3; a++) out[3 * i + a] = (wantMid[a] + k * (f[a] - mid[a]) - p[a]) * w[a];
+    for (let a = 0; a < 3; a++) out[3 * i + a] = (wantMid[a] + k * (all[3 * i + a] - mid[a]) - p[a]) * w[a];
   }
   if (!symmetric) return out;
   const sym = new Float32Array(out.length);
