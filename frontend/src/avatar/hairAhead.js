@@ -44,6 +44,13 @@ export function startHerHair(name, start, most = 10000) {
   return inThread(start, { style: name, own: true }, most).then((hair) => { if (hair && !before.has(`her own ${name}`)) before.set(`her own ${name}`, hair); });
 }
 
+/** The hair of somebody else, before their body is built (rooms/remote.js): built beside the page, then kept for everybody with the same cut. */
+export function startTheirHair(kind, style, start, most = 10000) {
+  if (kind === 'female') return startHerHair(style, start, most);
+  const key = `male ${style}`; if (kind !== 'male' || before.has(key) || style === 'photo' || !(PROCEDURAL_STYLES.includes(style) || kindOf(style).coiled || kindOf(style).combed)) return Promise.resolve();
+  return inThread(start, { style, figure: 'male' }, most).then((hair) => { if (hair && !before.has(key)) before.set(key, hair); });
+}
+
 let made = null, coming = Promise.resolve(); // made: { style, figure, hair }, one at most
 /** Starts building. A photo's hair is not known here yet. @param start () -> Worker @param most milliseconds: a thread that never answers must not keep the avatar away */
 export function startHair(style, figure, start, most = 10000) {

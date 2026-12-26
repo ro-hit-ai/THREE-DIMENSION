@@ -204,18 +204,22 @@ const CROWN = [0, 1.7, 0.01], STEP = Math.PI / 24, EL0 = -Math.PI / 3, ELS = 21,
  * Strands lie on the shipped head's skin; moved by this they lie on the reshaped one (a head that grew would swallow them, one that shrank would shed them).
  */
 export function skinMoves(shipped, deltas) {
-  const dirs = [], grid = new Float32Array(ELS * AZS * 3);
+  const dirs = [], grid = new Float32Array(ELS * AZS * 3), all = [0, 0, 0];
   for (let i = 0; i < shipped.length; i += 3) {
     const x = shipped[i], y = shipped[i + 1], z = shipped[i + 2], v = [x - CROWN[0], y - CROWN[1], z - CROWN[2]], l = Math.hypot(...v);
     if (y < 1.58 || l < 0.07 || (Math.abs(x) > MODEL_EARS.from && y < 1.7 && z > -0.05 && z < 0.045)) continue; // the neck, the inside of the mouth, the ears
-    dirs.push([v[0] / l, v[1] / l, v[2] / l, i]);
+    dirs.push(v[0] / l, v[1] / l, v[2] / l, deltas[i], deltas[i + 1], deltas[i + 2]);
+    for (let k = 0; k < 3; k++) all[k] += deltas[i + k];
   }
+  const n = dirs.length, each = Float64Array.from(dirs), least = 1e-12; // plain numbers in a row: this runs over a thousand directions for everybody who comes into view
   for (let e = 0; e < ELS; e++) for (let a = 0; a < AZS; a++) {
     const el = EL0 + e * STEP, az = a * STEP * 2, d = [Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)], g = 3 * (e * AZS + a);
-    let sum = 0;
-    for (const [x, y, z, i] of dirs) { const near = x * d[0] + y * d[1] + z * d[2] - 1, w = near < -0.3 ? 1e-12 : Math.exp(near * 90) + 1e-12; sum += w; // further off than 45 degrees it counts for nothing: not worked out
-      for (let k = 0; k < 3; k++) grid[g + k] += w * deltas[i + k]; }
-    for (let k = 0; k < 3; k++) grid[g + k] /= sum;
+    const [dx, dy, dz] = d; let sum = (least * n) / 6, mx = least * all[0], my = least * all[1], mz = least * all[2]; // everything counts for next to nothing, so there is always something to divide by
+    for (let i = 0; i < n; i += 6) {
+      const near = each[i] * dx + each[i + 1] * dy + each[i + 2] * dz - 1; if (near < -0.3) continue; // further off than 45 degrees it counts for nothing: not worked out
+      const w = Math.exp(near * 90); sum += w; mx += w * each[i + 3]; my += w * each[i + 4]; mz += w * each[i + 5];
+    }
+    grid[g] = mx / sum; grid[g + 1] = my / sum; grid[g + 2] = mz / sum;
   }
   return grid;
 }

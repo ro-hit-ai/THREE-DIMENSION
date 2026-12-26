@@ -5,6 +5,8 @@
 // name tag floats over each of theirs once there are three or more of us. Talks to the avatars only through their interface (avatar/index.js).
 import * as THREE from 'three';
 import { createAvatar, createStyledAvatar } from '../avatar/index.js';
+import { startTheirHair } from '../avatar/hairAhead.js';
+import { buildInSteps } from '../avatar/inSteps.js';
 import { buildMaleRig, loadMaleBody } from '../avatar/maleRig.js';
 import { buildFemaleRig, loadFemaleBody } from '../avatar/femaleRig.js';
 import { normalizeSpec } from '../avatar/spec.js';
@@ -67,9 +69,12 @@ export function nameTag(text) {
 export function dropTag(tag) { if (!tag) return; tag.removeFromParent(); tag.material.map?.dispose(); tag.material.dispose(); }
 
 /** A body of its own of this kind: one loaded model cannot be shown twice. */
+const hairThread = () => new Worker(new URL('../avatar/hair.worker.js', import.meta.url), { type: 'module' });
 export async function buildBody(kind, spec, renderer) {
-  if (kind === 'male') return createAvatar(buildMaleRig(await loadMaleBody(), { renderer, spec }));
-  if (kind === 'female') return createAvatar(buildFemaleRig(await loadFemaleBody(), { renderer, spec }));
+  await startTheirHair(kind, spec.hair_style, hairThread);
+  // a piece at a time, so the page goes on moving while others come into view (inSteps.js)
+  if (kind === 'male') { const assets = await loadMaleBody(); return buildInSteps((s) => createAvatar(buildMaleRig(assets, { renderer, spec: s })), spec); }
+  if (kind === 'female') { const assets = await loadFemaleBody(); return buildInSteps((s) => createAvatar(buildFemaleRig(assets, { renderer, spec: s })), spec); }
   if (kind === 'styled') return createStyledAvatar(spec);
   return createAvatar();
 }
