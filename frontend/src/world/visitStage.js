@@ -3,19 +3,23 @@
 import * as THREE from 'three';
 import { DATE_PLACES } from '../party.js';
 import { firstPlan } from '../home/plan.js';
+import { turnTo } from './lobby.js';
 
 const TAP = 450, STILL = 7, ROUND = 0.75, MOST = 2; // ms and px: longer or further is turning the view; metres beside each of the two; how much further away the camera goes for both
 
 /** @param visit visit.js; remote rooms/remote.js; avatars () -> { me, them }; ids () -> the other one's id in the room; send (data) to the other page */
 export function createVisitStage({ stage, visit, remote, avatars, them, send, calm = () => false }) {
   const { controls, camera } = stage, canvas = stage.renderer.domElement, ray = new THREE.Raycaster(), floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3(), aside = new THREE.Vector3(), over = { right: 0, bottom: 0 };
-  let kit = null, on = false, plan = null, flat = null, company = null, places = [], down = null, looked = '', wide = 1;
+  let kit = null, on = false, plan = null, flat = null, company = null, places = [], down = null, looked = '', wide = 1, hello = 0, round = null, sat = null;
+  /** From the side of the two, out of the room and not from the wall, so both faces are seen. */
+  function side() { const { me, them: o } = company, a = Math.atan2(o.x - me.x, o.z - me.z), mx = (me.x + o.x) / 2, mz = (me.z + o.z) / 2, room = (b) => Math.hypot(mx + 2 * Math.sin(b), mz + 2 * Math.cos(b)); return [a + Math.PI / 2, a - Math.PI / 2].sort((p, q) => room(p) - room(q))[0]; }
+  controls.addEventListener('start', () => { round = null; }); // whoever turns the picture has it their way
   DATE_PLACES.visit = { real: () => (flat = kit.createFlat(() => plan)) };
   function cover() {
     const { clientWidth: w, clientHeight: h } = canvas, key = `${w} ${h} ${over.right} ${over.bottom}`; if (key === looked && (camera.view?.enabled || !(over.right || over.bottom))) return; looked = key;
     if ((over.right || over.bottom) && w && h) camera.setViewOffset(w, h, over.right / 2, over.bottom / 2, w, h); else if (camera.view?.enabled) camera.clearViewOffset();
   }
-  function view() { const a = company.me.yaw + 0.5, up = camera.aspect < 1, far = up ? 4.6 : 3.9; controls.minDistance = 1.5; controls.maxDistance = 10; wide = 1; aside.set(0, 0, 0); controls.target.set(0, 1.05, 0); camera.position.set(far * Math.sin(a), 1.75, far * Math.cos(a)); controls.update(); }
+  function view() { const a = side(), up = camera.aspect < 1, far = up ? 4.6 : 3.9; controls.minDistance = 1.5; controls.maxDistance = 10; wide = 1; aside.set(0, 0, 0); controls.target.set(0, 1.05, 0); camera.position.set(far * Math.sin(a), 1.75, far * Math.cos(a)); controls.update(); }
   function aim(e) { const r = canvas.getBoundingClientRect(); ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), camera); }
   /** The piece under the finger and where: [piece, x, z] in the flat; or the floor: [null, x, z]; or null. */
   function under() {
@@ -36,7 +40,7 @@ export function createVisitStage({ stage, visit, remote, avatars, them, send, ca
     /** The flat is on the stage: both come in. */
     begin() {
       on = true; looked = ''; company = kit.createCompany({ plan, first: visit.state.host === 'me', send, calm }); places = [];
-      remote.ride((id) => places[id === 'me' ? 0 : 1] ?? { x: 0, z: 0, yaw: 0 }); view(); api.tick(0);
+      remote.ride((id) => places[id === 'me' ? 0 : 1] ?? { x: 0, z: 0, yaw: 0 }); view(); hello = 1.2; round = sat = null; api.tick(0);
     },
     end() {
       if (!on) return; on = false; company = null; flat = null; down = null; controls.maxDistance = 7; if (camera.view?.enabled) camera.clearViewOffset(); remote.ride(null); const a = avatars(); for (const who of [a.me, a.them]) { who?.setSit?.(null); who?.setWalk?.(0); }
@@ -50,10 +54,12 @@ export function createVisitStage({ stage, visit, remote, avatars, them, send, ca
     cover(right, bottom) { over.right = right; over.bottom = bottom; },
     /** Every frame, before the avatars are drawn. push: [to the right, back] from the keys, or null. */
     tick(dt, push = null) {
-      if (!on || !flat) return; let way = null;
+      if (!on || !flat) return; let way = null; if (hello > 0 && (hello -= dt) <= 0) avatars().me?.play?.('wave')?.catch?.(() => {}); // each page greets for itself; the room line shows it to the other one
       if (push) { const a = Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z), c = Math.cos(a), s = Math.sin(a), l = Math.hypot(...push); way = [(push[0] * c + push[1] * s) / l, (push[1] * c - push[0] * s) / l]; }
       company.tick(dt, way); places = company.lay(['me', 'them']); const { me } = company, all = avatars(); flat.group.position.set(-me.x, 0, -me.z);
       for (const [a, p] of [[all.me, places[0]], [all.them, places[1]]]) if (a && p) { a.setWalk?.(p.speed); a.setSit?.(p.sit ?? null); }
+      if (sat !== me.seat) { sat = me.seat; round = sat ? sat.yaw + 0.55 * (turnTo(sat.yaw, Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z)) < 0 ? -1 : 1) : null; } // sitting, one is seen from the front
+      if (round !== null) { const x = camera.position.x - controls.target.x, z = camera.position.z - controls.target.z, left = turnTo(Math.atan2(x, z), round), a = left * (calm() ? 1 : 1 - Math.exp(-1.6 * dt)), c = Math.cos(a), s = Math.sin(a); camera.position.x = controls.target.x + x * c + z * s; camera.position.z = controls.target.z + z * c - x * s; if (Math.abs(left) < 0.02) round = null; }
       const o = them() ? places[1] : null, e = 1 - Math.exp(-2.5 * dt), x = (o ? o.x / 2 : 0) - aside.x, z = (o ? o.z / 2 : 0) - aside.z; // the picture goes along between the two, however one has turned it
       aside.x += x * e; aside.z += z * e; controls.target.x += x * e; controls.target.z += z * e; camera.position.x += x * e; camera.position.z += z * e;
       const dx = camera.position.x - controls.target.x, dy = camera.position.y - controls.target.y, dz = camera.position.z - controls.target.z, flatly = Math.hypot(dx, dz) || 1, apart = o ? Math.abs(o.x * dz - o.z * dx) / flatly : 0; // as seen from here
