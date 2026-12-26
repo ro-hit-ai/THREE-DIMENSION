@@ -5,7 +5,8 @@ import * as THREE from 'three';
 import { createParty } from '../src/party.js';
 import { beach } from '../src/places/beach.js';
 import { eveningAt } from '../src/places/dusk.js';
-import { CUPS, createDoingView } from '../src/places/doingView.js';
+import { DISHES } from '../src/places/dinner.js';
+import { CUPS, GLASSES, createDoingView } from '../src/places/doingView.js';
 import { THINGS } from '../src/world/doing.js';
 
 const state = (phase, mine = null, theirs = null, me = 1, them = 1) => ({ phase, mine, theirs, full: { me, them }, up: { me: false, them: false }, k: 0 });
@@ -61,4 +62,22 @@ test('the stage gets the evening: its sky, haze and lamps; elsewhere nothing hap
   const scene = new THREE.Scene(), lights = []; scene.background = new THREE.Color(0x111111); scene.fog = new THREE.Fog(0x363b49, 8, 20); scene.add(new THREE.Mesh(new THREE.CircleGeometry(1, 8), new THREE.MeshStandardMaterial()));
   const party = createParty({ scene }, { onPlace: (l) => lights.push(l) }); party.sunset(1); party.backdrop('cafe'); party.sunset(1); assert.equal(lights.length, 1); party.backdrop('beach'); const day = scene.fog.color.getHex();
   party.sunset(0.6); assert.notEqual(scene.fog.color.getHex(), day); assert.equal(scene.background.getHex(), scene.fog.color.getHex()); assert.equal(lights.length, 3); party.backdrop('studio'); assert.equal(scene.fog.color.getHex(), 0x363b49); party.backdrop('beach'); assert.equal(scene.fog.color.getHex(), day, 'the next visit begins by day');
+});
+test('dinner on the rooftop: five dishes, each with its drink, light enough, and eaten bit by bit', () => {
+  assert.deepEqual(Object.keys(DISHES).sort(), ['biryani', 'dosa', 'pasta', 'salad', 'sushi']); const food = (v) => shown(v.group).filter((o) => o.name === 'food');
+  for (const [i, a] of Object.keys(DISHES).entries()) {
+    assert.ok(GLASSES[DISHES[a].drink]); const b = Object.keys(DISHES)[(i + 1) % 5], v = createDoingView({ scene: 'rooftop' }), run = () => { for (let k = 0; k < 300; k++) v.tick(1 / 60); };
+    v.set(state('choose', a)); assert.equal(food(v).length, 0); v.set(state('on', a, b)); run(); assert.deepEqual(v.cups.map((c) => c.children[0].name), [DISHES[a].drink, DISHES[b].drink]); assert.ok(v.rims.every((q) => q.r > 0) && v.meet && v.cups[0].userData.shape.rim);
+    const n = shown(v.group).reduce((s, o) => s + (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3, 0); assert.ok(n < 25000, `${a}, ${b}: ${n} triangles`); v.group.traverse((o) => { const p = o.geometry?.attributes.position.array; if (p) assert.ok(p.every(Number.isFinite), `${a}: ${o.name}`); });
+    const [mine, theirs] = food(v), all = mine.geometry.index.count; let was = Infinity; assert.equal(mine.geometry.drawRange.count, all);
+    for (const f of [5, 4, 3, 2, 1]) { v.set(state('on', a, b, f / 6, 1)); run(); assert.ok(mine.geometry.drawRange.count < was && mine.geometry.drawRange.count > 0, a); was = mine.geometry.drawRange.count; } assert.ok(was < 0.55 * all, `${a}: ${was} of ${all} left at the end`);
+    v.set(state('on', a, b, 0, 1)); run(); assert.equal(mine.visible, false); assert.ok(theirs.visible && theirs.geometry.drawRange.count === theirs.geometry.index.count); v.dispose();
+  }
+});
+test('dinner: the plates are on the table and not in the glasses, one\'s own before one\'s own seat, and nothing is left behind', () => {
+  const v = createDoingView({ scene: 'rooftop' }), scene = new THREE.Scene(), things = new Set(), gone = new Set(), plates = () => v.group.children.filter((o) => DISHES[o.name]); scene.add(v.group);
+  const note = () => v.group.traverse((o) => { for (const x of [o.geometry, o.material, o.material?.map]) if (x && !things.has(x)) { things.add(x); x.addEventListener('dispose', () => gone.add(x)); } });
+  v.set(state('on', 'sushi', 'salad'), false); note(); assert.deepEqual(plates().map((o) => o.name), ['salad', 'sushi']);
+  plates().forEach((p, i) => { assert.ok(Math.hypot(p.position.x - v.meet.x, p.position.z - v.meet.z) + 0.104 < 0.345, 'on the table'); assert.ok(Math.hypot(p.position.x - v.seats[i].x, p.position.z - v.seats[i].z) < 0.5); v.rest.forEach((q, k) => { const g = v.cups[k].localToWorld(new THREE.Vector3(v.rims[k].x, 0, 0)); assert.ok(Math.hypot(g.x - p.position.x, g.z - p.position.z) > 0.104 + 0.034, 'beside the glass'); }); });
+  assert.ok(plates()[0].position.distanceTo(plates()[1].position) > 0.21); v.set(state('on', 'dosa', 'biryani'), false); note(); v.dispose(); assert.equal(gone.size, things.size); assert.equal(scene.children.length, 0);
 });
