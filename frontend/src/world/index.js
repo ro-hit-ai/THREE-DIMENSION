@@ -39,6 +39,8 @@ import { taken } from './beside.js';
 import { createDuo } from '../games/duo.js';
 import { createSignal } from '../rooms/signal.js';
 import { roomServerUrl } from '../rooms/protocol.js';
+import { breath, createQueue } from '../avatar/inSteps.js';
+import { clothesHere } from '../avatar/outfit.js';
 import { buildBody, dropTag, lookToward, nameTag } from '../rooms/remote.js';
 import { forbidRecording } from '../record/hooks.js';
 import { linesOf, reportForm } from '../dating/report.js';
@@ -225,6 +227,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
   }
 
   // ---- everyone's avatars ----
+  const inTurn = createQueue();
   function sync() {
     const here = new Set(lobby.people.map((p) => p.id));
     for (const [id, b] of bodies) if (!here.has(id)) { bodies.delete(id); b.gone = true; if (b.avatar) stage.scene.remove(b.avatar.object3d); dropTag(b.tag); b.pet?.dispose(); }
@@ -232,9 +235,15 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
       if (bodies.has(p.id)) continue;
       const b = { avatar: null, tag: null, pet: null, gone: false }; bodies.set(p.id, b);
       const spec = normalizeSpec(p.avatar.spec);
-      buildBody(['male', 'female', 'styled'].includes(p.avatar.kind) ? p.avatar.kind : 'male', spec, stage.renderer).then((a) => {
-        if (b.gone) return;
-        a.applySpec(spec); a.wear(normalizeLook(p.avatar.look)); a.setReducedMotion(reducedMotion());
+      // one person after the other, each a piece at a time, and drawn once the graphics chip has them ready: all at once held the page up for many seconds
+      inTurn(async () => {
+        if (b.gone) return null;
+        const look = normalizeLook(p.avatar.look), kind = ['male', 'female', 'styled'].includes(p.avatar.kind) ? p.avatar.kind : 'male', [a] = await Promise.all([buildBody(kind, spec, stage.renderer), clothesHere(kind, look)]);
+        if (b.gone) return null;
+        a.wear(look); await breath(); await stage.renderer.compileAsync(a.object3d, stage.camera, stage.scene).catch(() => {}); return a;
+      }).then((a) => {
+        if (b.gone || !a) return;
+        a.setReducedMotion(reducedMotion());
         b.avatar = a; b.tag = nameTag(p.name); b.tag.scale.multiplyScalar(0.75); b.tag.position.set(0, EYES + 0.36, 0); a.object3d.add(b.tag); stage.scene.add(a.object3d);
         const pet = normalizePet(p.avatar.pet); // after their avatar: making both at once would hold up the picture
         if (pet) setTimeout(() => { if (b.gone) return; b.pet = createCompanion(pet, { ground: onGround, named: true }); b.pet.rig.setReducedMotion(reducedMotion()); stage.scene.add(b.pet.object3d); }, 60);

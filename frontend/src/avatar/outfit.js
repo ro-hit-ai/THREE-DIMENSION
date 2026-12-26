@@ -1,5 +1,6 @@
 // Puts a look (wardrobe.js) on the realistic body: outer clothes, neckwear, hats and jewellery. Everything is built in code and laid on the body's
 // measured surface, in the rest pose; clothes are bound to the same bones as the body, hard things hang on one bone.
+import { alongRay, reachAround } from './slice.js';
 import * as THREE from 'three';
 import { ARM, clothMaterial } from './cloth.js';
 import { insideOf, loadTailored, sewTailored, tailoredHere, wearing } from './tailored.js';
@@ -52,11 +53,9 @@ export function createOutfit({ body, head, bones, model, fit = null, changed = n
 
   // ---- the body's surface in the rest pose ----
   const solid = new THREE.Mesh(fit?.solid ?? new THREE.BufferGeometry().setAttribute('position', position).setIndex(body.geometry.index), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
-  const ray = new THREE.Raycaster();
   /** Where a ray meets the body: the nearest point, or the last one within `far` (the outside, seen from inside). */
   function hit(from, dir, far, last = false) {
-    ray.set(from, dir.clone().normalize()); ray.far = far;
-    const h = ray.intersectObject(solid); return h.length ? h[last ? h.length - 1 : 0].point : null;
+    const d = dir.clone().normalize(), r = alongRay(solid.geometry.attributes.position, solid.geometry.index, from, d, far, last); return r < 0 ? null : d.multiplyScalar(r).add(from);
   }
   // ---- legs under a skirt: the trousers' surface drawn in to the size of a leg, round the bones; the hem goes round the ankle into the shoe ----
   const shippedLegs = { position: new Float32Array(position.array.length), normal: Float32Array.from(body.geometry.attributes.normal.array) };
@@ -188,7 +187,7 @@ export function createOutfit({ body, head, bones, model, fit = null, changed = n
   /** How far the body reaches in 48 directions at a height, hands and gaps between the legs left out. */
   function girth(y) {
     const k = y.toFixed(3);
-    if (!girths.has(k)) girths.set(k, Array.from({ length: 48 }, (_, i) => { const a = (i / 48) * 2 * Math.PI, d = V(Math.sin(a), 0, Math.cos(a)), p = hit(V(0, y, 0), d, 0.27, true); return p ? Math.hypot(p.x, p.z) : 0; }));
+    if (!girths.has(k)) girths.set(k, reachAround(solid.geometry.attributes.position, solid.geometry.index, y));
     return girths.get(k);
   }
   /** Cloth hanging from the waist: a tube round the body that only widens on its way down. The knees move it a little. over: what is worn over it (tailored.js); it stays inside that and comes to its own width below the hem. */
