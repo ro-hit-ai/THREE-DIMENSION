@@ -2,6 +2,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { firstPlan, readPlan, writePlan } from '../src/home/plan.js';
+import fs from 'node:fs';
+import { GIFTS } from '../src/home/gifts.js';
+import { PIECES } from '../src/home/pieces.js';
 import { createVisit, visitWords } from '../src/world/visit.js';
 
 const soon = () => new Promise((r) => setTimeout(r, 0));
@@ -25,4 +28,8 @@ test('a gift stays with the host, and only one', async () => {
 test('what makes no sense is ignored, and a plan that never comes ends it', async () => {
   const out = [], v = createVisit({ send: (d) => out.push(d), own: firstPlan, gifts: () => ['round'] }), take = (visit) => v.take({ visit }); for (const d of [null, 5, {}, { yes: true }, { ready: true }, { gift: 'round' }, { part: 0, room: {}, pieces: [] }, { ask: 'theirs' }, { put: {} }]) take(d); v.take(null); assert.equal(v.state.phase, 'none');
   v.ask('yours'); take({ yes: true }); take({ part: 0, room: { wall: 99, light: 'x' }, pieces: [{ kind: 'constructor' }, 7, null] }); assert.equal(v.state.plan, null); take({ part: 1, room: {}, pieces: Array(500).fill({ kind: 'sofa', x: 1e9 }) }); assert.deepEqual([v.state.plan.pieces.length, v.state.plan.wall], [0, 0]); take({ put: { kind: 'round' } }); await soon(); v.tick(21); assert.equal(v.state.phase, 'none'); assert.deepEqual(out.at(-1), { visit: { stop: true } });
+});
+test('the real gifts: all four find the same place in both flats, and the demo people know them', async () => {
+  const kinds = Object.values(GIFTS).map((g) => g.kind), py = fs.readFileSync(new URL('../../backend/app/demo.py', import.meta.url), 'utf8'); assert.deepEqual([...py.match(/^GIFTS = \(([^)]+)\)/m)[1].matchAll(/"(\w+)"/g)].map((m) => m[1]), kinds);
+  for (const kind of kinds) { assert.ok(Object.hasOwn(PIECES, kind)); const { a, b, kept } = two({ gifts: kinds }); a.ask('mine'); b.answer(true); await soon(); b.give(kind); assert.equal(kept.length, 1, kind); assert.equal(writePlan(a.state.plan), writePlan(b.state.plan), kind); }
 });
