@@ -190,3 +190,25 @@ def test_one_of_them_comes_to_somebody_alone_and_answers(monkeypatch):
         w.hear({"type": "peer-left", "id": "p2"}); await asyncio.wait_for(t, 6)
         assert sent[-1] == {"type": "leave"} and not demo.Walker.coming
     asyncio.run(go())
+
+
+def test_nobody_leaves_in_the_middle_of_a_coffee(monkeypatch):
+    class Me:
+        sent = []
+        pick = type("P", (), {"uniform": lambda self, a, b: 0, "choice": lambda self, x: x[0]})()
+
+        def send(self, **m):
+            self.sent.append(m["type"])
+
+    async def go():
+        real = asyncio.sleep
+        monkeypatch.setattr(demo.asyncio, "sleep", lambda s: real(0.001))
+        b = demo.Beside.__new__(demo.Beside)
+        b.w, b.busy, b.others, b.met, b.tell = Me(), True, {"p2"}, True, lambda **m: None
+        t = asyncio.create_task(b.stay())
+        await real(0.05)
+        assert "leave" not in Me.sent
+        b.busy = False
+        await asyncio.wait_for(t, 3)
+        assert Me.sent[-1] == "leave"
+    asyncio.run(go())

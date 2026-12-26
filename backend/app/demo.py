@@ -387,6 +387,7 @@ class Beside:
 
     def __init__(self, w: Walker):
         self.w, self.others, self.met = w, set(), False
+        self.busy = False  # in the middle of something for two: nobody leaves then
         self.drinks = 0  # which coffee it is: one that is over is drunk no further
         self.asks = False  # riding along, they once say where they would like to go (frontend/src/world/goals.js)
 
@@ -448,6 +449,7 @@ class Beside:
 
             def yes() -> None:
                 if n == self.drinks:
+                    self.busy = True
                     say(yes=True)
                     if what == "sunset":  # beside them, on a free lounger
                         self.later(1, lambda: self.tell(type="date", data={"sit": 1}))
@@ -460,13 +462,17 @@ class Beside:
         elif d.get("cheers") is True:
             self.later(pick.uniform(0.8, 1.6), lambda: say(cheers=True))
         elif d.get("stop") is True:
+            self.busy = False
             self.drinks += 1
 
     def tell_line(self, text: str) -> None:
         self.tell(type="chat", text=text)
 
     async def stay(self) -> None:
-        for n in range(int(self.w.pick.uniform(*STAY))):
+        ends = int(self.w.pick.uniform(*STAY))
+        for n in range(ends + 600):  # at most ten minutes longer for a coffee, a dinner or a sunset
+            if n >= ends and not self.busy:
+                break
             await asyncio.sleep(1)
             if not self.others and (self.met or n > 10):  # they have gone, or never got in
                 break
