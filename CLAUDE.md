@@ -37,5 +37,5 @@ Do only the milestone you are asked for.
   hair, eyes or a shape cut out in the shader say so in `material.userData.cartoon`. Not the same as the `styled` body.
 - Any rig (mannequin or styled) must keep the joint names in `JOINT_NAMES` and the mannequin's joint positions/rest pose; tests enforce it.
 - Browser checks: headless Chrome via DevTools (no packages) with a harness kept in `D:\avatar_tmp\harness`, outside the repo.
-- Frontend tests: `npm test` (node's built-in test runner, no extra packages).
+- Frontend tests: `npm test` (node's built-in test runner, no extra packages). While working only the files concerned (`npm test -- hair`); all of them once, before a merge, not again on a commit that has passed (docs/TESTS.md).
 - Dev: backend on 127.0.0.1:8000, frontend on 5173 with `/api` proxied to the backend.

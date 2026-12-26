@@ -8,7 +8,7 @@
     "build": "vite build",
     "build:friends": "vite build --mode friends --outDir dist-friends --emptyOutDir",
     "preview": "vite preview",
-    "test": "node --test test/*.test.js"
+    "test": "node tools/test.mjs"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "0.10.35",

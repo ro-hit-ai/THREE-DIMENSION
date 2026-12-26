@@ -56,7 +56,7 @@ export function surfaceAt(x, y, figure = 'male') {
  * behind (`front`), `lay` metres off it, and keeps clear of the arms. Points about every `step` metres, smoothed so it bends over the shoulder.
  */
 export function hangDown(from, tipY, { front = false, lay = 0.006, figure = 'male', spread = 0.3, step = 0.006 } = {}) {
-  const pts = [], side = Math.sign(from[0]) || 1;
+  const pts = [], body = [], side = Math.sign(from[0]) || 1; // body: its surface at each point, worked out once
   let z = from[2];
   for (let y = from[1] - step; y > tipY; y -= step) {
     const x = side * Math.min(Math.abs(from[0]) * (1 + spread * smooth(1.58, 1.44, y)), 0.17); // hair spreads over the shoulders, not further down; the arms start beside the chest
@@ -64,10 +64,10 @@ export function hangDown(from, tipY, { front = false, lay = 0.006, figure = 'mal
     if (ahead) z += ((front ? ahead.front + lay : ahead.back - lay) - z) * (front ? 0.08 : 0.15) * (front ? z < ahead.front + lay : z > ahead.back - lay);
     const s = surfaceAt(x, y, figure);
     if (s) z = front ? Math.max(z, s.front + lay) : Math.min(z, s.back - lay);
-    pts.push([x, y, z]);
+    pts.push([x, y, z]); body.push(s);
   }
   for (let pass = 0; pass < 4; pass++) for (let i = 1; i < pts.length - 1; i++) { // smoothed, but never into the body
-    const p = pts[i], k = (pts[i - 1][2] + pts[i + 1][2]) / 2, s = surfaceAt(p[0], p[1], figure);
+    const p = pts[i], k = (pts[i - 1][2] + pts[i + 1][2]) / 2, s = body[i];
     p[2] = s ? (front ? Math.max(k, s.front + lay) : Math.min(k, s.back - lay)) : k;
   }
   return pts;
