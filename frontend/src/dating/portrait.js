@@ -5,6 +5,7 @@ import { createAvatar, createStyledAvatar } from '../avatar/index.js';
 import { buildFemaleRig, loadFemaleBody } from '../avatar/femaleRig.js';
 import { buildMaleRig, loadMaleBody } from '../avatar/maleRig.js';
 import { createDrawing } from '../avatar/drawing.js';
+import { clothesHere } from '../avatar/outfit.js';
 import { addStudioLights } from '../studio.js';
 import { lookToAvatar } from './look.js';
 
@@ -86,10 +87,11 @@ export function createPortraits({ stage, reducedMotion = () => false }) {
       if (!kept.has(key)) {
         if (kept.size >= KEPT) kept.delete(kept.keys().next().value);
         const a = lookToAvatar(look);
-        kept.set(key, !a ? Promise.resolve(null) : body(a).then(() => queue(async () => {
+        kept.set(key, !a ? Promise.resolve(null) : Promise.all([clothesHere(a.kind, a.wear), body(a)]).then(([whole]) => queue(async () => {
           await dress(a, hue, name);
           const out = {};
           for (const view of Object.keys(VIEWS)) { const c = blank(view); shoot(c, view); out[view] = c.toDataURL('image/webp', 0.9); }
+          if (!whole) kept.delete(key); // the sewn clothes did not come: the next one who asks gets a new picture
           await new Promise((r) => setTimeout(r)); // several in a row leave the page time to answer
           return out;
         })).catch((e) => { kept.delete(key); throw e; }));
@@ -103,7 +105,7 @@ export function createPortraits({ stage, reducedMotion = () => false }) {
     async live(look, hue, canvas, job) {
       const a = lookToAvatar(look);
       if (!a || reducedMotion()) return;
-      await body(a);
+      await Promise.all([clothesHere(a.kind, a.wear), body(a)]);
       await queue(() => act(a, hue, canvas, job));
     },
   };
