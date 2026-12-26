@@ -8,7 +8,7 @@ import { around, openSpot } from '../home/walk.js';
 import { EYE_HEIGHT, lookToward } from '../rooms/remote.js';
 import { turnTo } from './lobby.js';
 
-const TAP = 450, STILL = 7, ROUND = 0.75, MOST = 2; // ms and px: longer or further is turning the view; metres beside each of the two; how much further away the camera goes for both
+const TAP = 450, STILL = 7, ROUND = 0.75, OVER = 0.95, MOST = 2, WELL = 1.5; // ms and px: longer or further is turning the view; metres beside each of the two, and above the middle for their heads; how much further away the camera goes for both, and up to where that looks well
 
 /** @param visit visit.js; remote rooms/remote.js; avatars () -> { me, them }; ids () -> the other one's id in the room; send (data) to the other page */
 export function createVisitStage({ stage, visit, remote, avatars, them, send, calm = () => false }) {
@@ -114,8 +114,11 @@ export function createVisitStage({ stage, visit, remote, avatars, them, send, ca
       const o = them() ? places[1] : null, e = 1 - Math.exp(-2.5 * dt), x = (o ? o.x / 2 : 0) - aside.x, z = (o ? o.z / 2 : 0) - aside.z; // the picture goes along between the two, however one has turned it
       aside.x += x * e; aside.z += z * e; controls.target.x += x * e; controls.target.z += z * e; camera.position.x += x * e; camera.position.z += z * e;
       const dx = camera.position.x - controls.target.x, dy = camera.position.y - controls.target.y, dz = camera.position.z - controls.target.z, flatly = Math.hypot(dx, dz) || 1, apart = o ? Math.abs(o.x * dz - o.z * dx) / flatly : 0; // as seen from here
+      const half = Math.tan((camera.fov * Math.PI) / 360), free = camera.aspect * (1 - over.right / (canvas.clientWidth || 1)), high = Math.max(0.2, 1 - over.bottom / (canvas.clientHeight || 1)), own = Math.hypot(dx, dy, dz) / wide, up = me.seat && (!o || company.them.seat) ? 0.4 : OVER;
+      const need = (a) => { const s = Math.sin(a), c = Math.cos(a), deep = o ? Math.abs(o.x * s + o.z * c) / 2 : 0, wideOf = o ? Math.abs(o.x * c - o.z * s) / 2 : 0; return deep + Math.max((wideOf + ROUND) / (half * free), up / (half * high)); }, from = Math.atan2(dx, dz); // how far away the camera has to be to have both in the free part of the picture, from the side a
       const was = still; still = o && !me.speed && !company.them.speed ? still + dt : 0; if (still >= 0.5 && was < 0.5 && !me.seat && round === null && Math.hypot(o.x, o.z) < 2.2 && apart < 0.5) round = side(); // they stopped to talk and one hides the other: once, from the side
-      const free = camera.aspect * (1 - over.right / (canvas.clientWidth || 1)), need = (apart / 2 + ROUND) / (Math.tan((camera.fov * Math.PI) / 360) * free) + (o ? Math.abs(o.x * dx + o.z * dz) / flatly / 2 : 0), own = Math.hypot(dx, dy, dz) / wide, to = Math.max(1, Math.min(MOST, need / own)), now = wide + (to - wide) * e, grow = now / wide; wide = now;
+      else if (still >= 0.5 && was < 0.5 && !me.seat && round === null && o && (need(from) > WELL * own || apart < 0.5)) { const [best] = Array.from({ length: 48 }, (_, i) => (i / 24 - 1) * Math.PI).map((t) => [Math.max(0, need(from + t) / own - WELL) * 9 + Math.max(0, 0.9 - Math.abs(o.x * Math.cos(from + t) - o.z * Math.sin(from + t))) * 9 + Math.abs(t), from + t]).sort((p, q) => p[0] - q[0]); round = best[1]; } // they stopped far apart, more than a narrow screen holds: once, from where both are in it and neither hides the other
+      const to = Math.max(1, Math.min(MOST, need(from) / own)), now = wide + (to - wide) * e, grow = now / wide; wide = now;
       camera.position.set(controls.target.x + dx * grow, controls.target.y + dy * grow, controls.target.z + dz * grow); cover(); if ((look -= dt) <= 0) { look = 0.15; clear(); }
     },
   };

@@ -21,5 +21,6 @@
 #world .pet-play button, .pet-play button { display: grid; justify-items: center; align-content: center; gap: 1px; min-height: 40px; padding: 4px 2px; font-size: 13px; white-space: nowrap; color: var(--muted); background: none; border-color: transparent; }
 #world .pet-play button:hover, .pet-play button:hover { background: var(--softer); }
 .pet-play-open { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; } .pet-play-open b { font-weight: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pet-play-open[aria-expanded='true'] { background: var(--accent-soft); }
+@media (max-width: 560px) { #world .world-trip .pet-play-open { gap: 4px; padding-inline: 5px; } } /* five letters fit beside the paw */
 #world .world-group .pet-play-open { flex: none; width: 44px; padding: 0; } .world-group .pet-play-open b { display: none; } /* four in one row: its name is in the label */
 .pet-animals .dress-icon .line-icon { width: 30px; height: 30px; color: var(--muted); }
