@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { createKit, dome, fade, grain, paint, seeded, soft } from './kit.js';
 import { whole } from './ahead.js';
+import { farAway, goalsInSteps, hillsAt } from './townGoals.js';
 import { MEETS, ROAD, START, leftOf } from '../world/roads.js';
 
 const { half: H, loop: L, bend: B, kerb: K } = ROAD, WALK = 2.5, HIGH = 0.12, WHITE = '#efeade', POST = '#34324a'; // WALK: how wide the pavement is, HIGH: its kerb
@@ -12,7 +13,8 @@ function sky(g, w, h, r) {
   g.fillStyle = fade(g, 0, 0, 0, h, [[0, '#141a4c'], [0.25, '#363a86'], [0.38, '#7a549f'], [0.46, '#dd7f9a'], [0.5, '#ffbd8e'], [1, '#6a567c']]); g.fillRect(0, 0, w, h);
   for (let i = 0; i < 300; i++) { const y = h * 0.34 * r(); g.fillStyle = `rgba(255,255,255,${(0.2 + 0.7 * r() ** 3) * (1 - y / (h * 0.36))})`; g.beginPath(); g.arc(r() * w, y, 0.5 + 1.1 * r() ** 4, 0, 7); g.fill(); }
   for (let i = 0; i < 16; i++) { const cx = r() * w, cy = h * (0.36 + 0.09 * r()), parts = Array.from({ length: 9 }, () => [r(), r(), r()]); for (const off of [-w, 0, w]) for (const [a, b, c] of parts) { g.save(); g.translate(cx + off + (a - 0.5) * 240, cy + b * 10); g.scale(3.8, 1); soft(g, 0, 0, 9 + 11 * c, '255,180,175', 0.16); g.restore(); } }
-  g.fillStyle = '#8a6d9e'; g.beginPath(); g.moveTo(0, h); for (let i = 0; i <= 90; i++) { const a = (i / 90) * 2 * Math.PI; g.lineTo((i / 90) * w, h * (0.487 - 0.01 * Math.sin(a * 5) - 0.006 * Math.sin(a * 13))); } g.lineTo(w, h); g.fill();
+  g.fillStyle = '#8a6d9e'; g.beginPath(); g.moveTo(0, h); for (let i = 0; i <= 90; i++) { const a = (i / 90) * 2 * Math.PI; g.lineTo((i / 90) * w, h * (0.5 - (0.013 + 0.01 * Math.sin(a * 5) + 0.006 * Math.sin(a * 13)) * hillsAt(i / 90))); } g.lineTo(w, h); g.fill();
+  farAway(g, w, h, 0.5);
 }
 const asphalt = (g, w, h, r) => { g.fillStyle = '#6d6b7c'; g.fillRect(0, 0, w, h); grain(g, w, h, r, 9000, 0.22, 0.16, 2); };
 
@@ -127,14 +129,17 @@ export function* streetsInSteps() {
     for (const [i, j] of [[0, 0], [1, 0], [2, 0], [0, 1], [2, 1], [0, 2], [1, 2], [2, 2]]) { // eight round a garden, each with its front to a street
       const x = a * (12 + 10 * i), z = b * (12 + 10 * j), yaw = j === 0 ? (b > 0 ? Math.PI : 0) : j === 2 ? (b > 0 ? 0 : Math.PI) : (a > 0) === (i === 0) ? -Math.PI / 2 : Math.PI / 2;
       if (i === 2 && j === 2) { for (const [p, q] of [[0, 0], [3, -3], [-3, 3], [-1, -3.4]]) tree(x + a * (p - 1), z + b * (q - 1)); continue; } // the round corner: trees
+      if (a < 0 && b > 0 && !i && !j) continue; // the café (townGoals.js)
       house(x, z, yaw, 6.4 + 1.2 * r(), 5.6 + r(), r() < 0.55 ? 2 : r() < 0.6 ? 1 : 3); yield;
     }
     for (const [p, q] of [[20, 22], [24, 21], [22, 25], [17, 17], [27, 17], [17, 27]]) { tree(a * p, b * q); yield; }
   }
-  for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let i = -3; i <= 3; i++) { const s = i * 11.2 + 0.8 * (r() - 0.5), far = O + WALK + 5 + r(); house(a * far + b * s, b * far + a * s, Math.atan2(-a, -b), 7 + 1.6 * r(), 6, r() < 0.5 ? 2 : r() < 0.5 ? 1 : 3); if (i < 3) tree(a * (far - 1) + b * (s + 5.6), b * (far - 1) + a * (s + 5.6)); yield; }
+  for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let i = -3; i <= 3; i++) { const s = i * 11.2 + 0.8 * (r() - 0.5), far = O + WALK + 5 + r(); if (i) house(a * far + b * s, b * far + a * s, Math.atan2(-a, -b), 7 + 1.6 * r(), 6, r() < 0.5 ? 2 : r() < 0.5 ? 1 : 3); if (i < 3 && i && i !== -1) tree(a * (far - 1) + b * (s + 5.6), b * (far - 1) + a * (s + 5.6)); yield; }
   for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) for (let i = 0; i < 9; i++) { const t = ((i + 0.5) / 9) * (Math.PI / 2), d = B + H + WALK + 1.6 + 5 * (i % 3) * 0.7; tree(a * (L - B + d * Math.cos(t)), b * (L - B + d * Math.sin(t))); yield; }
   // trees along the pavements of the roads that cross
-  for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (const s of [19.5, 31]) for (const side of [1, -1]) { tree(a * s + side * b * (H + 1.9), b * s + side * a * (H + 1.9), 0.85); yield; }
+  for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (const s of [19.5, 31]) for (const side of [1, -1]) { if (a < 0 && s < 20 && side * a > 0) continue; /* not before the café */ tree(a * s + side * b * (H + 1.9), b * s + side * a * (H + 1.9), 0.85); yield; }
+
+  yield* goalsInSteps(kit);
 
   // the light of the lamps on the ground, all in one
   const spot = new THREE.BufferGeometry(), at = [], uv = [], index = []; pools.forEach(([x, z, w], i) => { for (const [p, q] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { at.push(x + (p * w) / 2, 0.16, z + (q * w) / 2); uv.push((p + 1) / 2, (q + 1) / 2); } index.push(4 * i, 4 * i + 2, 4 * i + 1, 4 * i, 4 * i + 3, 4 * i + 2); });

@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { LANE, MEETS, ROAD, START, leftOf, onRoad } from '../src/world/roads.js';
 import { streets } from '../src/places/streets.js';
+import { hillsAt, namesOnRoad } from '../src/places/townGoals.js';
+import { GOALS } from '../src/world/goals.js';
 
 const near = (a, b, e = 1e-6) => Math.hypot(a[0] - b[0], a[1] - b[1]) <= e, R = 0.95, { half: H, loop: L, bend: B, kerb: K } = ROAD;
 test('on the road one stays where one is; beside it one comes to the edge', () => {
@@ -36,4 +38,17 @@ test('the place: light enough, nothing stands on the road, flat at 0, and gone c
   assert.ok(lines > 1000); assert.equal(MEETS.length, 5);
   const camera = new THREE.PerspectiveCamera(); camera.position.set(3, 1.5, -4); camera.updateMatrixWorld(); place.group.position.set(-30, 0, 12); place.update(0.1, camera); const sky = all.find((o) => o.name === 'sky'); assert.deepEqual([sky.position.x, sky.position.z], [33, -16]);
   const things = new Set(all.flatMap((o) => [o.geometry, o.material, o.material.map].filter(Boolean))), gone = new Set(); for (const x of things) x.addEventListener('dispose', () => gone.add(x)); place.dispose(); assert.equal(gone.size, things.size);
+});
+test('what one drives to stands there: its board looks at the road, its name lies in the lane that leads there, and nothing hides it', () => {
+  const place = streets(), find = (n) => place.group.children.find((o) => o.name === n), signs = find('signs').geometry, p = signs.attributes.position, uv = signs.attributes.uv, n = signs.attributes.normal, ids = Object.keys(GOALS);
+  const quads = Array.from({ length: p.count / 4 }, (_, q) => { const all = [0, 1, 2, 3].map((i) => 4 * q + i), mean = (a, f) => all.reduce((s, i) => s + a[f](i), 0) / 4; return { at: [mean(p, 'getX'), mean(p, 'getY'), mean(p, 'getZ')], n: [n.getX(4 * q), n.getY(4 * q), n.getZ(4 * q)], id: ids[Math.floor((1 - mean(uv, 'getY')) * ids.length)], road: mean(uv, 'getX') > 0.5 }; });
+  for (const [id, g] of Object.entries(GOALS)) {
+    const own = quads.filter((q) => q.id === id), front = own.find((q) => !q.road && Math.hypot(q.at[0] - g.at[0], q.at[2] - g.at[1]) < 8 && q.n[0] * Math.sin(g.yaw) + q.n[2] * Math.cos(g.yaw) > 0.99);
+    assert.ok(front && front.at[1] > 2.4 && front.at[1] < 5, `${id}: its board, low enough to be seen from the car`); assert.ok(own.some((q) => q.road), `${id}: its name on the road`);
+  }
+  for (const { id, x, z, yaw } of namesOnRoad()) { const s = Math.sin(yaw), c = Math.cos(yaw); for (const [a, b] of [[1.5, 1.3], [-1.5, 1.3], [1.5, -1.3], [-1.5, -1.3]]) assert.ok(near(onRoad(x + a * c + b * s, z - a * s + b * c, 0), [x + a * c + b * s, z - a * s + b * c], 1e-6), `${id} lies on the road`);
+    const [lx, lz] = leftOf(yaw), g = GOALS[id]; assert.ok(x * lx + z * lz > 1, `${id}: on the left`); assert.ok((g.x - x) * s + (g.z - z) * c > 8, `${id}: before the stop`); }
+  // through the gates: nothing between knee and board for 20 metres
+  const { position: at } = find('things').geometry.attributes; for (const id of ['beach', 'mountains']) for (let i = 0; i < at.count; i++) { const out = Math.sign(GOALS[id].x) * at.getX(i); assert.ok(!(out > 48 && out < 76 && Math.abs(at.getZ(i)) < 2.6 && at.getY(i) > 0.4 && at.getY(i) < 2.6), `${id}: something in the way`); }
+  assert.equal(hillsAt(0.5), 0); assert.equal(hillsAt(0), 1); place.dispose();
 });
