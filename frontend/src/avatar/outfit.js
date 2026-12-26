@@ -59,7 +59,7 @@ export function createOutfit({ body, head, bones, model, fit = null, changed = n
     const h = ray.intersectObject(solid); return h.length ? h[last ? h.length - 1 : 0].point : null;
   }
   // ---- legs under a skirt: the trousers' surface drawn in to the size of a leg, round the bones; the hem goes round the ankle into the shoe ----
-  const shippedLegs = { position: Float32Array.from(position.array), normal: Float32Array.from(body.geometry.attributes.normal.array) };
+  const shippedLegs = { position: new Float32Array(position.array.length), normal: Float32Array.from(body.geometry.attributes.normal.array) };
   const LEG = [[0.06, 0.121, -0.01, 0], [0.115, 0.118, -0.012, 0.041], [0.2, 0.115, -0.012, 0.045], [0.34, 0.112, -0.012, 0.058], [0.44, 0.109, 0.004, 0.054], [0.5, 0.108, 0.012, 0.056], [0.7, 0.098, 0.008, 0.077], [0.84, 0.09, 0.005, 0]]; // height, middle x and z, radius (0: as shipped)
   // hers, in her own rest pose: the ankle stands further back
   const HER_LEG = [[-0.02, 0.12, -0.07, 0.036], [0.05, 0.119, -0.066, 0.036], [0.1, 0.118, -0.063, 0.035], [0.17, 0.116, -0.063, 0.038], [0.34, 0.11, -0.06, 0.053], [0.44, 0.106, -0.042, 0.048], [0.5, 0.104, -0.03, 0.051], [0.7, 0.096, -0.015, 0.07], [0.84, 0.09, -0.01, 0]];
@@ -67,6 +67,18 @@ export function createOutfit({ body, head, bones, model, fit = null, changed = n
   const onLeg = fit ? (u, v) => u < 0.33 && v > 0.56 : (u, v) => u < 0.305 && v < 0.465; // where the trousers are in the picture; v: from the edge that LEG was measured from
   /** Her shoes are low and sewn to the hem: the hem stays on the shoe's edge (low at the heel, high in front) and rises from there into the ankle, as a foot does. 0 on the edge, 1 on the leg. */
   const offShoe = (y, z) => smooth(0.004, 0.085, y - 0.017 - 0.04 * smooth(-0.09, 0.05, z));
+  /** Trousers that follow the leg: from the knee down their cloth lies halfway between how wide it was cut and the leg in it. */
+  function taper(p) {
+    for (let i = 0; i < position.count; i++) {
+      const y = p[3 * i + 1], u = Math.min(uv.getX(i), 1 - uv.getX(i)), v = 1 - uv.getY(i);
+      if (!onLeg(u, v) || y >= 0.7 || y <= low) continue;
+      const k = shape.findIndex(([h]) => h > y), a = shape[k - 1], b = shape[k], t = (y - a[0]) / (b[0] - a[0]), s = Math.sign(p[3 * i]) || 1, mx = s * (a[1] + (b[1] - a[1]) * t), mz = a[2] + (b[2] - a[2]) * t;
+      const dx = p[3 * i] - mx, dz = p[3 * i + 2] - mz, r = Math.hypot(dx, dz) || 1e-6, leg = 1.12 * ((a[3] || 0.045) + ((b[3] || 0.045) - (a[3] || 0.045)) * t);
+      if (r <= leg) continue;
+      const q = 1 - ((r - leg) / r) * 0.55 * (1 - smooth(0.3, 0.7, y)) * (fit ? offShoe(y, p[3 * i + 2]) : smooth(0.09, 0.22, y)); p[3 * i] = mx + dx * q; p[3 * i + 2] = mz + dz * q;
+    }
+  }
+  taper(position.array); position.needsUpdate = true; shippedLegs.position.set(position.array);
   let slim = false;
   function slimLegs(on) {
     if (on === slim) return;
@@ -136,8 +148,9 @@ export function createOutfit({ body, head, bones, model, fit = null, changed = n
         const x = place.getX(i), y = place.getY(i), z = place.getZ(i);
         if (isArm(i)) { if (hide === 'torso' || hide === 'back') return false; const [e, h] = arms[x > 0 ? 0 : 1], d = h.clone().sub(e); return V(x, y, z).sub(e).dot(d) / d.lengthSq() < 0.93; }
         if (Math.abs(x) > 0.3 || y < low) return false; // also the top of the trousers
-        if ((hide === 'back' || hide === 'torso') && y > 1.215 && Math.abs(x) > (hide === 'torso' && y > 1.42 ? 0.115 : 0.065)) return false; // the shirt's shoulders, at the armholes
-        return hide === 'all' || hide === 'torso' || (y < 1.44 && (z < (fit ? -0.05 : -0.02) || (y < 1.42 && Math.abs(x) > wide(y) + (wide(y) < 0.004 ? -1 : 0.034))));
+        if ((hide === 'back' || hide === 'torso') && y > (fit ? 1.29 : 1.265) && Math.abs(x) > (hide === 'torso' && y > 1.42 ? 0.115 : 0.065)) return false; // the shirt's shoulders, at the armholes
+        if (hide === 'most' && y < 1.52 && (Math.abs(x) > 0.105 || (z < -0.05 && y < 1.49))) return true; // the shoulders under a sleeved garment, or they come through when an arm goes up
+        return hide === 'all' || hide === 'torso' || (y < 1.44 && (z < (fit ? -0.05 : -0.02) || (y < 1.42 && Math.abs(x) > wide(y) + (wide(y) < 0.004 ? -1 : 0.034 + 0.03 * smooth(1.2, 1.3, y)))));
       });
       for (let t = 0; t < src.count; t += 3) { const v = [src.getX(t), src.getX(t + 1), src.getX(t + 2)]; if (!v.every((i) => gone[i])) index.push(...v); }
       covers.set(name, { index: new THREE.Uint16BufferAttribute(index, 1), gone });

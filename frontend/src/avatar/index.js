@@ -134,7 +134,7 @@ export function createAvatar(rig = buildRig()) {
 
     const base = idle(time, ctx);
     // standing (stand.js), as far as one does: not while walking, sitting, or in a gesture that has its own legs
-    const legs = layers.reduce((most, l) => Math.max(most, l.legs ? easeInOutCubic(clamp(l.k, 0, 1)) : 0), 0), stands = (1 - walk.k) * (1 - easeInOutCubic(sit.k)) * (1 - legs) * (1 - dance.own.k), stand = standPose(stance.update(dt, ctx.reduced), room);
+    const legs = layers.reduce((most, l) => Math.max(most, l.legs ? easeInOutCubic(clamp(l.k, 0, 1)) : 0), 0), stands = (1 - walk.k) * (1 - easeInOutCubic(sit.k)) * (1 - legs) * (1 - dance.own.k), stand = standPose(stance.update(dt, ctx.reduced), room, rig.kind);
     for (const n in stand.rot) if (n !== 'spine' && n !== 'neck') { const b = (base.rot[n] ??= [0, 0, 0]); for (let i = 0; i < 3; i++) b[i] += stands * stand.rot[n][i]; }
     shifted = stands * stand.shift + dance.own.k * dance.own.shift; rig.shift?.(shifted);
     const rot = {};
@@ -158,7 +158,7 @@ export function createAvatar(rig = buildRig()) {
     walk.k += ((walk.speed > 0.05 ? 1 : 0) - walk.k) * (1 - Math.exp(-dt / 0.12));
     if (walk.k > 0.005) { // under the gestures: one can wave while walking
       walk.gone += walk.speed * dt / root.scale.y;
-      const step = walkPose(walk.gone, walk.k, ctx.reduced);
+      const step = walkPose(walk.gone, walk.k, ctx.reduced, rig.kind);
       for (const n in step.rot) for (let i = 0; i < 3; i++) rot[n][i] += step.rot[n][i];
       rootY += step.rootY * root.scale.y;
     } else if (walk.speed <= 0.05) walk.gone = 0;

@@ -2,7 +2,7 @@
 // fabric in another, once for the man (him) and once for the woman (her, in the man's rest pose). Colours, patterns and prints are still the person's
 // own. Bound to the body's bones like every other garment (outfit.js).
 import * as THREE from 'three';
-import { CLOTH_GLSL, PRINT_GLSL } from './cloth.js';
+import { ARM, CLOTH_GLSL, PRINT_GLSL } from './cloth.js';
 import { PATTERNS } from './wardrobe.js';
 
 export const CLOTHES_URL = '/models/clothes/';
@@ -15,7 +15,26 @@ export function readGarment(buffer) {
   const take = (Type, count) => { const a = new Type(buffer, at, count); at += Math.ceil(a.byteLength / 4) * 4; return a; };
   const packed = take(Uint16Array, 3 * n), normal = take(Int8Array, 4 * n), uv = take(Uint16Array, 2 * n), bones = take(Uint8Array, 4 * n), weight = take(Uint8Array, 4 * n), index = take(Uint16Array, head.indices);
   const position = Float32Array.from(packed, (v, i) => head.min[i % 3] + (v / 65535) * (head.max[i % 3] - head.min[i % 3]));
+  takeIn(position);
   return { head, position, normal, uv, bones, weight, index };
+}
+
+const [SHOULDER, ELBOW, HAND] = [ARM.shoulder, ARM.elbow, ARM.hand].map((a) => new THREE.Vector3(...a)), step = THREE.MathUtils.smoothstep;
+/** Taken in by a tailor: the clothes were cut wide, which reads as a box on a small picture. Sleeves go closer to the arm, a jacket follows the waist, a collar lies nearer to the neck. Changes the positions (metres, the man's rest pose). */
+export function takeIn(position) {
+  const q = new THREE.Vector3(), a = new THREE.Vector3(), d1 = ELBOW.clone().sub(SHOULDER), d2 = HAND.clone().sub(ELBOW), l1 = d1.length(), l2 = d2.length(); d1.divideScalar(l1); d2.divideScalar(l2);
+  for (let i = 0; i < position.length / 3; i++) {
+    const x = position[3 * i], side = Math.sign(x) || 1; q.set(Math.abs(x), position[3 * i + 1], position[3 * i + 2]);
+    const sleeve = step(q.x, 0.215, 0.29) * step(q.y, 0.98, 1.05); // from its place alone, so that both sides of a seam move alike
+    if (sleeve > 0) {
+      let h = q.clone().sub(SHOULDER).dot(d1); const low = h > l1; if (low) { h = q.clone().sub(ELBOW).dot(d2); a.copy(ELBOW).addScaledVector(d2, h); } else a.copy(SHOULDER).addScaledVector(d1, h);
+      q.sub(a).multiplyScalar(1 - 0.17 * sleeve).add(a);
+    } else {
+      const waist = step(q.y, 0.93, 1.1) * (1 - step(q.y, 1.16, 1.34)); q.x *= 1 - 0.07 * waist; q.z *= 1 - 0.04 * waist;
+      const up = step(q.y, 1.47, 1.53) * (1 - step(q.x, 0.115, 0.16)); if (up > 0) { const r = Math.hypot(q.x, q.z + 0.01), most = 0.088 - 0.012 * step(q.y, 1.5, 1.58), k = r > most ? (most + (r - most) * (1 - (0.5 - 0.35 * step(-q.z, 0, 0.04)) * up)) / r : 1; q.x *= k; q.z = (q.z + 0.01) * k - 0.01; }
+    }
+    position[3 * i] = side * q.x; position[3 * i + 1] = q.y; position[3 * i + 2] = q.z;
+  }
 }
 
 /** @returns {Promise<{data, folds: THREE.Texture, cloth: THREE.Texture}>} loaded once; a failed load may be tried again */
@@ -57,14 +76,15 @@ export function wearing(kept) {
 /** cloth picture: red = trim (embroidery, stitching, cords), green = light that reaches into folds and seams, blue = metal (zips, snaps) */
 function material({ folds, cloth, data: { head } }, { a, b, kind, print }, skirt) {
   const m = new THREE.MeshStandardMaterial({ color: a, roughness: head.rough, normalMap: folds, side: THREE.DoubleSide });
-  const uniforms = { clothMap: { value: cloth }, clothA: { value: m.color }, clothB: { value: new THREE.Color(b) }, clothKind: { value: Math.max(0, PATTERNS.indexOf(kind)) }, trimIs: { value: new THREE.Vector2(head.metal, head.trimRough) }, printMap: { value: print }, printOn: { value: print ? 1 : 0 } };
+  const uniforms = { clothMap: { value: cloth }, clothA: { value: m.color }, clothB: { value: new THREE.Color(b) }, clothKind: { value: Math.max(0, PATTERNS.indexOf(kind)) }, trimIs: { value: new THREE.Vector2(head.metal, head.trimRough) }, printMap: { value: print }, printOn: { value: print ? 1 : 0 }, sleeveless: { value: ['torso', 'back'].includes(head.hide) } };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms, skirt?.uniforms);
     s.vertexShader = `varying vec3 vCloth;\n${s.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\n vCloth = position;');
     if (skirt) s.vertexShader = s.vertexShader.replace('#include <skinning_pars_vertex>', `#include <skinning_pars_vertex>${LEGS_GLSL}`).replace('#include <skinning_vertex>', `#include <skinning_vertex>${LEGS_MAIN}`);
-    s.fragmentShader = `uniform sampler2D clothMap; uniform vec3 clothA, clothB; uniform int clothKind; uniform vec2 trimIs; float clothShine = 0.0;\n${CLOTH_GLSL}\n${PRINT_GLSL}\n${s.fragmentShader}`
+    s.fragmentShader = `uniform sampler2D clothMap; uniform vec3 clothA, clothB; uniform int clothKind; uniform vec2 trimIs; uniform bool sleeveless; float clothShine = 0.0;\n${CLOTH_GLSL}\n${PRINT_GLSL}\n${s.fragmentShader}`
       .replace('#include <color_fragment>', `#include <color_fragment>
-        vec3 sewn = texture2D(clothMap, vNormalMapUv).rgb; float outside = gl_FrontFacing ? 1.0 : 0.0, thread = outside * smoothstep(0.2, 0.7, sewn.r), glint = outside * smoothstep(0.15, 0.6, sewn.b);
+        vec3 sewn = texture2D(clothMap, vNormalMapUv).rgb; float outside = gl_FrontFacing ? 1.0 : 0.0; if (sleeveless && !gl_FrontFacing && vCloth.y > 1.41 && abs(vCloth.x) > 0.08) discard; // its lining at the armhole, which stood over the shirt as a black edge
+        float thread = outside * smoothstep(0.2, 0.7, sewn.r), glint = outside * smoothstep(0.15, 0.6, sewn.b);
         int part = vNormalMapUv.x > 0.765 ? 1 : 0; // the sleeves lie at the right of the picture
         vec3 made = clothPattern(clothKind, clothAt(vCloth, part), clothA, clothB, clothShine);
         if (part == 0) made = withPrint(made, vCloth);
