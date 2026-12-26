@@ -83,7 +83,7 @@ function material({ folds, cloth, data: { head } }, { a, b, kind, print }, skirt
     if (skirt) s.vertexShader = s.vertexShader.replace('#include <skinning_pars_vertex>', `#include <skinning_pars_vertex>${LEGS_GLSL}`).replace('#include <skinning_vertex>', `#include <skinning_vertex>${LEGS_MAIN}`);
     s.fragmentShader = `uniform sampler2D clothMap; uniform vec3 clothA, clothB; uniform int clothKind; uniform vec2 trimIs; uniform bool sleeveless; float clothShine = 0.0;\n${CLOTH_GLSL}\n${PRINT_GLSL}\n${s.fragmentShader}`
       .replace('#include <color_fragment>', `#include <color_fragment>
-        vec3 sewn = texture2D(clothMap, vNormalMapUv).rgb; float outside = gl_FrontFacing ? 1.0 : 0.0; if (sleeveless && !gl_FrontFacing && vCloth.y > 1.28 && abs(vCloth.x) > 0.08) discard; // its lining at the armhole, which stood over the shirt as a black edge
+        vec3 sewn = texture2D(clothMap, vNormalMapUv).rgb; float outside = gl_FrontFacing ? 1.0 : 0.0; if (sleeveless && !gl_FrontFacing && vCloth.y > 1.41 && abs(vCloth.x) > 0.08) discard; // its lining at the armhole, which stood over the shirt as a black edge
         float thread = outside * smoothstep(0.2, 0.7, sewn.r), glint = outside * smoothstep(0.15, 0.6, sewn.b);
         int part = vNormalMapUv.x > 0.765 ? 1 : 0; // the sleeves lie at the right of the picture
         vec3 made = clothPattern(clothKind, clothAt(vCloth, part), clothA, clothB, clothShine);

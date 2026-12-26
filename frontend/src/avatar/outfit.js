@@ -148,7 +148,7 @@ export function createOutfit({ body, head, bones, model, fit = null, changed = n
         const x = place.getX(i), y = place.getY(i), z = place.getZ(i);
         if (isArm(i)) { if (hide === 'torso' || hide === 'back') return false; const [e, h] = arms[x > 0 ? 0 : 1], d = h.clone().sub(e); return V(x, y, z).sub(e).dot(d) / d.lengthSq() < 0.93; }
         if (Math.abs(x) > 0.3 || y < low) return false; // also the top of the trousers
-        if ((hide === 'back' || hide === 'torso') && y > 1.215 && Math.abs(x) > (hide === 'torso' && y > 1.42 ? 0.115 : 0.065)) return false; // the shirt's shoulders, at the armholes
+        if ((hide === 'back' || hide === 'torso') && y > (fit ? 1.29 : 1.265) && Math.abs(x) > (hide === 'torso' && y > 1.42 ? 0.115 : 0.065)) return false; // the shirt's shoulders, at the armholes
         if (hide === 'most' && y < 1.52 && (Math.abs(x) > 0.105 || (z < -0.05 && y < 1.49))) return true; // the shoulders under a sleeved garment, or they come through when an arm goes up
         return hide === 'all' || hide === 'torso' || (y < 1.44 && (z < (fit ? -0.05 : -0.02) || (y < 1.42 && Math.abs(x) > wide(y) + (wide(y) < 0.004 ? -1 : 0.034 + 0.03 * smooth(1.2, 1.3, y)))));
       });

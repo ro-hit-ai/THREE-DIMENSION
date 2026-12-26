@@ -28,6 +28,7 @@ Conventions: avatar faces +Z, its left is +X, limbs hang along -Y. Details at th
 Someone who stands has the weight on one leg: hips tipped, the other knee soft, shoulders levelled, arms close, fingers a little curled
 (`REST_FINGERS`). `standPose(side)` works the legs out from the feet, so the soles stay flat and in their places while the weight goes over;
 `createStance` does that every 9 to 21 seconds, and not at all with reduced motion. It gives way to walking, sitting and gestures that use the legs.
+`MANNER` holds what differs between a man and a woman.
 The lean of spine and neck is added after the gestures, or a raised hand would tilt with it. A rig that can go sideways has `shift(x)` (metres).
 
 The bodies are modelled with spread fingers. The sixth number of a hand (`fingers.js`) closes it: the fingers side by side, the thumb beside the
