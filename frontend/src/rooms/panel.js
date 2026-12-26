@@ -264,6 +264,7 @@ export function initRooms({ stage, speech, getAvatar, describe, reducedMotion = 
     open: showPanel,
     /** In a group hangout of the avatar world (world/groups.js). */
     group(what, detail) { meet?.group(what, detail); },
+    ride(what) { meet?.ride(what); },
     hush(id, on) { meet?.hush(id, on); },
     hushed: (id) => meet?.hushed(id) ?? false,
     chat(text) { return meet?.chat(text) ?? false; },

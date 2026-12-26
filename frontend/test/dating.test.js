@@ -35,7 +35,7 @@ test('age in whole years, birthday or not', () => {
 test('a filled draft passes; each missing part is named, under 18 is refused', () => {
   assert.deepEqual(checkDraft(filled(), OPTIONS, { today: TODAY }), {});
   const empty = checkDraft(emptyDraft(), OPTIONS, { today: TODAY });
-  for (const f of ['display_name', 'birth_date', 'gender', 'city', 'languages', 'consent', 'wants_genders', 'intent', 'answers']) assert.ok(empty[f], f);
+  for (const f of ['display_name', 'birth_date', 'gender', 'city', 'languages', 'consent', 'wants_genders', 'answers']) assert.ok(empty[f], f);
   assert.match(checkDraft({ ...filled(), birth_date: '2008-12-25' }, OPTIONS, { today: TODAY }).birth_date, /18 or older/);
   assert.equal(checkDraft({ ...filled(), birth_date: '2008-12-24' }, OPTIONS, { today: TODAY }).birth_date, undefined);
   assert.ok(checkDraft({ ...filled(), age_min: 40, age_max: 30 }, OPTIONS, { today: TODAY }).age_range);
@@ -82,7 +82,7 @@ test('the body has the answers in question order, private fields only when on, a
   const b = toBody(d, OPTIONS, { currentAvatar: 'f'.repeat(32) });
   assert.equal(b.display_name, 'Asha');
   assert.deepEqual(b.answers.map((a) => a.question_id), QUESTIONS.slice(0, 20).map((x) => x.id));
-  assert.deepEqual(b.answers[3].accepted, ['a', 'c']);
+  assert.deepEqual([b.answers[3].accepted, b.answers[3].importance], [['a', 'b', 'c'], 'somewhat'], 'one tap: nothing else is asked');
   assert.deepEqual(b.sensitive, [{ question_id: 'religion', answer: 'x', accepted: ['x', 'y'], importance: 'very' }]);
   assert.equal(b.avatar_id, 'f'.repeat(32));
   assert.equal(b.consent, true);

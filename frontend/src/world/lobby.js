@@ -35,6 +35,8 @@ function keptJson(storage, key) { try { return JSON.parse(storage.getItem(key));
 
 /** The line on the square: up to two names, then how many more. */
 export const whoIsHere = (names) => (names.length === 1 ? `${names[0]} is here` : names.length === 2 ? `${names[0]} and ${names[1]} are here` : `${names[0]}, ${names[1]} and ${names.length - 2} more are here`);
+/** 'Asha', 'Asha and Ravi', 'Asha, Ravi and 2 more' */
+export const nameList = (names) => (names.length < 3 ? names.join(' and ') : `${names[0]}, ${names[1]} and ${names.length - 2} more`);
 /** Whether a press on this button of the menu leaves the square: all but Friends, which stands beside it, and World, which leaves by itself. */
 export const leavesSquare = (id, on) => on && id !== 'nav-dating' && id !== 'nav-world';
 
@@ -45,7 +47,7 @@ export const leavesSquare = (id, on) => on && id !== 'nav-dating' && id !== 'nav
 export function createLobby({ connect, describe, storage, onChange = () => {}, onGo = () => {}, onGroup = () => {}, onSign = () => {}, onPet = () => {}, random = () => crypto.randomUUID() }) {
   let link = null, sendIn = 0, sent = '';
   const people = new Map();
-  const s = { on: false, ready: false, error: '', me: null, open: storage.getItem(KEEP.open) !== 'false', ask: null, starting: false, note: '', dating: false, groups: [], refused: '', ride: null }; // ask: { step: near | wait | pick | differ | invite, id, ... }; ride: { room, with }: the car we got out of, while they still drive it
+  const s = { on: false, ready: false, error: '', me: null, open: storage.getItem(KEEP.open) !== 'false', ask: null, starting: false, note: '', dating: false, groups: [], cars: [], refused: '', ride: null }; // ask: { step: near | invite, id, ... }; ride: { room, with }: the car we got out of, while they still drive it
   let goal = null, toward = null; // the seat we walk to; or the person
   let met = keptJson(storage, KEEP.met); met = (Array.isArray(met) ? met : []).filter((t) => /^[0-9a-f]{32}$/.test(t)).slice(-MET_MOST); // whom we were away with, as the server's tags of them: it says who of those here it is
   const keepMet = () => storage.setItem(KEEP.met, JSON.stringify(met));
@@ -81,18 +83,16 @@ export function createLobby({ connect, describe, storage, onChange = () => {}, o
       case 'lobby-sign': if (people.has(m.id) && SIGNS[m.sign]) onSign(m.id, m.sign); return;
       case 'lobby-pet': { const of = m.of === s.me?.id ? 'me' : m.of; if (people.has(m.id) && (of === 'me' || people.has(of)) && (m.act === LOVE || (of === m.id && Object.hasOwn(TRICKS, m.act)))) onPet(m.id, m.act, of); return; }
       case 'lobby-near': if (people.has(m.id)) { s.ask = { step: 'near', id: m.id, name: people.get(m.id).name, date: m.date === true }; s.note = ''; if (goal === null) target = null; toward = null; } break; // on the way to a seat beside them one goes on
-      case 'lobby-waiting': if (s.ask) s.ask = { ...s.ask, wait: true }; break;
-      case 'lobby-pick': if (s.ask) s.ask = { id: s.ask.id, name: s.ask.name, date: s.ask.date, step: 'pick', again: m.again === true, places: Object.keys(WHERE).filter((k) => !Array.isArray(m.places) || m.places.includes(k)) }; break;
-      case 'lobby-differ': if (s.ask && WHERE[m.yours] && WHERE[m.theirs]) s.ask = { id: s.ask.id, name: s.ask.name, date: s.ask.date, step: 'differ', yours: m.yours, theirs: m.theirs }; break;
       case 'lobby-invited': if (people.has(m.id) && WHERE[m.place]) { s.ask = { step: 'invite', id: m.id, name: people.get(m.id).name, date: m.date === true, place: m.place, mine: m.mine === true, left: PATIENCE }; s.note = ''; toward = null; } break;
-      case 'lobby-no': s.note = 'That does not work just now. Try again in a minute, or ask someone else.'; break;
+      case 'lobby-no': s.note = m.why === 'car' ? 'Someone else got in first, or that ride is over.' : 'That does not work just now. Try again in a minute, or ask someone else.'; break;
       case 'lobby-ride': { const was = s.ride; s.ride = typeof m.room === 'string' ? { room: m.room, with: cleanName(m.with) || 'Guest' } : null; if (was && !s.ride) s.note = `${was.with} has finished the ride.`; break; }
       case 'lobby-over': s.note = !s.ask ? '' : m.why === 'apart' ? 'You walked on.' : 'Not this time. There are others to meet.'; s.ask = null; break;
-      case 'lobby-go': if (WHERE[m.place] && typeof m.room === 'string') { const go = { chosen: s.ask?.step !== 'invite' || s.ask.mine, room: m.room, place: m.place, with: cleanName(m.with) || 'Guest', tag: String(m.tag ?? ''), date: PROFILE.test(m.date) ? m.date : null, ...(m.place === 'drive' && { driver: m.driver === true, profile: PROFILE.test(m.profile) ? m.profile : null }) }; if (/^[0-9a-f]{32}$/.test(go.tag)) { met = [...met.filter((t) => t !== go.tag), go.tag].slice(-MET_MOST); keepMet(); } api.leave(); onGo(go); return; } break;
+      case 'lobby-go': if (WHERE[m.place] && typeof m.room === 'string') { const go = { chosen: s.ask?.step !== 'invite' || s.ask.mine, room: m.room, place: m.place, with: cleanName(m.with) || 'Guest', tag: String(m.tag ?? ''), date: PROFILE.test(m.date) ? m.date : null, ...(m.place === 'drive' && { ...(m.open === true && { open: true, with: cleanName(m.with), ticket: String(m.ticket ?? '') }), driver: m.driver === true, profile: PROFILE.test(m.profile) ? m.profile : null }) }; api.remember(go.tag); api.leave(); onGo(go); return; } break;
       case 'lobby-groups':
         s.groups = (Array.isArray(m.groups) ? m.groups : []).slice(0, 50).filter((g) => g && typeof g.room === 'string' && GROUP_PLACES[g.place] && Array.isArray(g.names))
           .map((g) => ({ room: g.room, label: cleanName(g.label), place: g.place, size: num(g.size, 10), names: g.names.slice(0, 10).map((n) => cleanName(n) || 'Guest') }));
         break;
+      case 'lobby-cars': s.cars = (Array.isArray(m.cars) ? m.cars : []).slice(0, 20).filter((c) => c && typeof c.room === 'string').map((c) => ({ room: c.room, name: cleanName(c.name) || 'Guest' })); break;
       case 'lobby-refused': s.refused = typeof m.message === 'string' ? m.message.slice(0, 200) : ''; break;
       case 'lobby-group': if (GROUP_PLACES[m.place] && typeof m.room === 'string' && typeof m.ticket === 'string') { const go = { started: s.starting, room: m.room, ticket: m.ticket, place: m.place, label: cleanName(m.label) }; api.leave(); onGroup(go); return; } break;
       case 'lobby-blocked': api.blockTag(String(m.tag), m.name, m.id); return;
@@ -114,19 +114,19 @@ export function createLobby({ connect, describe, storage, onChange = () => {}, o
     },
     leave() {
       if (!s.on) return;
-      post('leave'); s.on = s.ready = false; s.ask = null; s.me = null; s.ride = null; target = null; toward = null; sent = ''; s.groups = []; s.refused = ''; people.clear();
+      post('leave'); s.on = s.ready = false; s.ask = null; s.me = null; s.ride = null; target = null; toward = null; sent = ''; s.groups = []; s.cars = []; s.refused = ''; people.clear();
       const l = link; link = null; l?.close(); onChange();
     },
     /** Walk to this spot. */
-    go(x, z) { if (s.me && s.ask?.step !== 'pick' && s.ask?.step !== 'differ') { api.stand(); target = onGround(num(x, 50), num(z, 50)); } },
+    go(x, z) { if (s.me) { api.stand(); target = onGround(num(x, 50), num(z, 50)); } },
     /** Walk up to someone, also when they walk on meanwhile. */
     goTo(id) { if (s.me && people.has(id) && !s.ask) { api.stand(); toward = id; faced = null; } },
-    /** Ask someone to come along, from where we stand. */
-    invite(id, place) { if (s.ready && !s.ask && people.has(id) && WHERE[place]) { toward = null; s.note = ''; post('invite', { id, place }); onChange(); } },
+    /** Suggest a place to someone: from where we stand, on meeting them, or instead of what they suggested. */
+    invite(id, place) { if (s.ready && (!s.ask || (s.ask.id === id && !s.ask.mine)) && people.has(id) && WHERE[place]) { toward = null; s.note = ''; post('invite', { id, place }); onChange(); } },
     /** Back into the car we got out of. */
     rejoin() { if (s.ready && s.ride) post('rejoin', { room: s.ride.room }); },
     /** Walk to this seat (seats.js) and sit down, when the server says it is free. */
-    sit(n) { if (!s.me || !SEATS[n] || s.me.seat === n || s.ask?.step === 'pick' || s.ask?.step === 'differ') return; api.stand(); toward = null; goal = n; target = [...SEATS[n].front]; s.note = ''; onChange(); },
+    sit(n) { if (!s.me || !SEATS[n] || s.me.seat === n) return; api.stand(); toward = null; goal = n; target = [...SEATS[n].front]; s.note = ''; onChange(); },
     stand() { goal = null; toward = null; if (s.me && s.me.seat !== null) { target = [...SEATS[s.me.seat].front]; s.me.seat = null; post('sit', { seat: null }); onChange(); } },
     /** The nearest seat nobody we see sits on, or null. */
     seatBy: (x, z, reach) => seatNear(x, z, reach, free),
@@ -138,15 +138,15 @@ export function createLobby({ connect, describe, storage, onChange = () => {}, o
     tick(dt, push = null) {
       const me = s.me;
       if (!me || !s.ready) return;
-      const held = s.ask && (s.ask.step === 'pick' || s.ask.step === 'differ'), facing = (s.ask && people.get(s.ask.id)) || faced;
+      const facing = (s.ask && people.get(s.ask.id)) || faced;
       let way = null;
       if (s.ask?.step === 'invite' && s.ask.mine && (s.ask.left -= dt) <= 0) { s.ask.left = Infinity; api.answer(false); } // no answer: they are free for others again
-      const p = toward !== null && people.get(toward); if (toward !== null && !p) { toward = null; target = null; } else if (p && !held) {
+      const p = toward !== null && people.get(toward); if (toward !== null && !p) { toward = null; target = null; } else if (p) {
         const dx = me.x - p.x, dz = me.z - p.z, d = Math.hypot(dx, dz) || 1;
         if (d <= BESIDE + 0.08) { toward = null; target = null; faced = { x: p.x, z: p.z }; } else target = onGround(p.x + (dx / d) * BESIDE, p.z + (dz / d) * BESIDE);
       }
-      if (push && !held && Math.hypot(...push) > 0.05) api.stand();
-      if (push && !held && Math.hypot(...push) > 0.05) { target = null; toward = null; way = push; } else if (target && !held) {
+      if (push && Math.hypot(...push) > 0.05) api.stand();
+      if (push && Math.hypot(...push) > 0.05) { target = null; toward = null; way = push; } else if (target) {
         const dx = target[0] - me.x, dz = target[1] - me.z, d = Math.hypot(dx, dz);
         if (d < 0.06) { target = null; if (goal !== null) { tellWhere(); post('sit', { seat: goal }); goal = null; } } else { const slow = Math.min(1, d / 0.35 + 0.25); way = [(dx / d) * slow, (dz / d) * slow]; }
       }
@@ -179,9 +179,14 @@ export function createLobby({ connect, describe, storage, onChange = () => {}, o
     pet(act, id = 'me') { if (s.ready && (act === LOVE || (id === 'me' && TRICKS[act]))) { post('pet', { act, ...(id !== 'me' && { id }) }); onPet('me', act, id); } },
     startGroup(interest, place, size) { s.refused = ''; s.starting = true; post('start', { interest, place, size }); },
     joinGroup(room) { s.refused = ''; s.starting = false; post('join', { room }); },
+    /** One press: into the group where most people are, or a new one. place: beach | mountains | rooftop, or null for any. */
+    hangout(place = null) { if (!s.ready) return; s.refused = ''; s.starting = !s.groups.some((g) => g.names.length < g.size && (!place || g.place === place)); post('hangout', { place }); },
+    /** One press: off in a car of our own, which others can get into; or into someone's. */
+    drive() { if (s.ready) post('drive'); },
+    hop(room) { if (s.ready) post('hop', { room }); },
+    /** Whom we were away with, by the server's tag of them. */
+    remember(tag) { if (/^[0-9a-f]{32}$/.test(tag)) { met = [...met.filter((t) => t !== tag), tag].slice(-MET_MOST); keepMet(); } },
     answer(yes) { if (s.ask) post('answer', { yes: !!yes }); },
-    pick(place) { if (s.ask?.step === 'pick' && !s.ask.wait) { s.ask = { ...s.ask, mine: place }; post('pick', { place }); } },
-    agree(yes) { if (s.ask?.step === 'differ') post('agree', { yes: !!yes }); },
     setOpen(open) { s.open = !!open; storage.setItem(KEEP.open, String(s.open)); post('open', { open: s.open }); onChange(); },
     mute(id, on) { const p = people.get(id); if (p) { p.muted = !!on; post('mute', { id, on: !!on }); onChange(); } },
     block(id) { post('block', { id }); },

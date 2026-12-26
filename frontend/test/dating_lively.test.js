@@ -23,12 +23,11 @@ test('delicate questions get only a plain reply', () => {
   for (const q of ['children', 'marriage', 'drinking', 'smoking', 'diet', 'living_family', 'friends_gender', 'family_time', 'relocate', 'chores']) assert.ok(!REPLY_KEYS.some((k) => k.startsWith(`${q}.`)), q);
 });
 
-test('a small party every fourth answer, and one when it is enough', () => {
-  assert.deepEqual([1, 3, 5, 7].map((n) => partyAt(n, 8)), [null, null, null, null]);
-  assert.match(partyAt(4, 8).title + partyAt(4, 8).text, /Halfway.*4 to go/); assert.equal(partyAt(8, 8).enough, true); assert.equal(partyAt(12, 8).enough, false); assert.doesNotMatch(partyAt(12, 8).text, /to go/);
+test('a short pause only when all five are answered', () => {
+  assert.deepEqual([1, 2, 3, 4, 6].map((n) => partyAt(n, 5)), [null, null, null, null, null]); assert.equal(partyAt(5, 5).enough, true);
 });
 
-test('another place every four questions, each of them there', () => {
-  assert.deepEqual([0, 3, 4, 8, 23, 24].map(placeFor), ['rooftop', 'rooftop', 'beach', 'cafe', 'stage', 'rooftop']);
+test('another place every two questions, each of them there', () => {
+  assert.deepEqual([0, 1, 2, 4, 11, 12].map(placeFor), ['rooftop', 'rooftop', 'beach', 'cafe', 'stage', 'rooftop']);
   const party = at('src/party.js'); for (const p of PLACES) assert.match(party, new RegExp(`\\b${p}: \\{ real:`), p);
 });

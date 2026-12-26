@@ -11,9 +11,9 @@ const LATE = 8; // seconds after its time a silent leader counts as gone
 
 /**
  * @param key the game's name on the line; send (data) to all others; me () -> our id; others () -> ids of who else is here; able (id) -> false for someone muted
- * check (state) -> the state from another page, checked, or null; onState (fresh): it changed, fresh: another step or turn; onOver (why); onAsk (id, message): what anyone sent that is not about leading; onTell: see teller.js
+ * check (state) -> the state from another page, checked, or null; onState (fresh): it changed, fresh: another step or turn; onOver (why); alone: it can be played by oneself, and others may join in. onAsk (id, message): what anyone sent that is not about leading; onTell: see teller.js
  */
-export function createLead({ key, send, me, others, able = () => true, check, onState = () => {}, onOver = () => {}, onAsk = () => {}, onTell }) {
+export function createLead({ key, send, me, others, able = () => true, alone = false, check, onState = () => {}, onOver = () => {}, onAsk = () => {}, onTell }) {
   let s = null, boss = null, asked = -9, time = 0, games = 0;
   const say = (m) => send({ [key]: m }), leads = () => boss !== null && boss === me(), running = () => !!s && s.step !== 'end', mark = () => (s ? `${s.game} ${s.turn} ${s.step}` : '');
   const teller = createTeller(onTell), which = () => `${boss} ${s?.game}`; // one game, the same on every page
@@ -23,7 +23,7 @@ export function createLead({ key, send, me, others, able = () => true, check, on
     /** Everyone here, us first. */
     here: () => [me(), ...others()], able,
     /** We begin a game. own: it was our own idea, not the host's. */
-    begin(state, own = true) { if (running() || !others().length || !able(me())) return false; boss = me(); s = { game: (games = (games + 1) % 1e6), turn: 0, left: 0, ...state }; if (own) teller.joined(which(), true); return true; },
+    begin(state, own = true) { if (running() || (!alone && !others().length) || !able(me())) return false; boss = me(); s = { game: (games = (games + 1) % 1e6), turn: 0, left: 0, ...state }; if (own) teller.joined(which(), true); return true; },
     /** We did something in it: enough, for a game without an end, of so many things. */
     did(enough = 0) { if (!running()) return; teller.joined(which()); if (enough) teller.did(which(), enough); },
     /** We press Leave while it goes on. */
@@ -50,7 +50,7 @@ export function createLead({ key, send, me, others, able = () => true, check, on
     /** Returns true when the leader's page has to go on: the time of this step is up. */
     tick(dt) {
       time += dt; if (!running()) return false; s.left -= dt;
-      if (leads()) { if (!able(me())) { say({ stop: 1 }); over('The game is over.'); return false; } if (!others().length) { over('Everyone else has left, so the game is over.'); return false; } return s.left <= 0; }
+      if (leads()) { if (!able(me())) { say({ stop: 1 }); over('The game is over.'); return false; } if (!alone && !others().length) { over('Everyone else has left, so the game is over.'); return false; } return s.left <= 0; }
       if (!others().includes(boss)) over('The one who led the game has left, so it is over.'); else if (s.left < -LATE) over('The game stopped: nothing more came from the one who led it.');
       return false;
     },

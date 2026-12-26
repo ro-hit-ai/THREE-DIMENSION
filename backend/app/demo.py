@@ -116,8 +116,7 @@ def avatar_of(p: dict) -> dict:
 
 def sheet(p: dict, today: date) -> SignUp:
     pick = random.Random(p["slot"])  # the same answers every time
-    ask = [q for q in opt.QUESTIONS if q["id"] not in opt.PERSONAL]
-    said = [Answer(question_id=q["id"], answer=pick.choice(q["answers"])["id"], accepted=[a["id"] for a in q["answers"]], importance="a_little") for q in pick.sample(ask, 14)]
+    said = [Answer(question_id=q["id"], answer=pick.choice(q["answers"])["id"], accepted=[a["id"] for a in q["answers"]], importance="somewhat") for q in map(opt.QUESTION_IDS.get, opt.ASKED)]
     return SignUp(consent=True, display_name=p["slot"] + MARK, birth_date=date(today.year - p["age"], 1, 1), gender=p["gender"], wants_genders=list(opt.GENDERS), age_min=opt.MIN_AGE,
                   age_max=opt.MAX_AGE, city=p["city"], travel_km=opt.MAX_TRAVEL_KM, languages=LANGUAGES, intent=p["intent"], interests=p["interests"], intro=p["intro"],
                   avatar_look=look_of(p), answers=said)
@@ -196,6 +195,8 @@ def friends_step(s: Settings, pick: random.Random) -> int:
 
 ROOM_FOR = 5  # with everybody: one of the six places always stays free for somebody real
 MOST = 4
+COMES = (5, 10)  # seconds before one of them joins somebody who is alone
+ARRIVES = ["Hey! Can I join you?", "Hi! Good to see you.", "Hello! What are we doing?"]
 STAY = (120, 300)  # seconds one of them stays before another comes
 INNER, OUTER, PACE, TICK = 3.0, 7.4, 1.05, 0.25  # they walk round the fountain, not through it
 
@@ -222,11 +223,13 @@ async def read(reader: asyncio.StreamReader) -> tuple[int, bytes]:
 
 
 class Walker:
-    """One of them on the square: strolls, stands, sits down, waves back. Never open to being asked, for nobody is there to go away with."""
+    """One of them on the square: strolls, stands, sits down, waves back. When somebody real is alone in a hangout or out in a car, one of them comes along (Beside)."""
+    coming: set[str] = set()  # rooms one of them is on the way to, for all of them
 
     def __init__(self, p: dict, profile: tuple[str, str], port: int):
         self.p, self.profile, self.port, self.pick = p, profile, port, random.Random()
         self.me, self.people, self.seated, self.full, self.greeted = None, {}, None, False, set()
+        self.beside, self.lonely = None, {}
 
     def real(self) -> int:
         return sum(1 for o in self.people.values() if not o["name"].endswith(MARK))
@@ -248,6 +251,15 @@ class Walker:
             self.seated = m.get("seat")
         elif kind == "lobby-sign" and who in self.people and not self.people[who]["name"].endswith(MARK) and self.pick.random() < 0.8:
             asyncio.get_running_loop().call_later(self.pick.uniform(0.8, 2.5), self.sign, m["sign"])
+        elif kind == "lobby-groups":
+            self.lonely = {k: v for k, v in self.lonely.items() if v != "join"} | {g["room"]: "join" for g in m["groups"] if len(g["names"]) == 1 and not g["names"][0].endswith(MARK)}
+        elif kind == "lobby-cars":
+            self.lonely = {k: v for k, v in self.lonely.items() if v != "hop"} | {c["room"]: "hop" for c in m["cars"] if not c["name"].endswith(MARK)}
+        elif kind == "lobby-group" or (kind == "lobby-go" and m.get("ticket")):
+            self.beside = Beside(self)
+            self.send(type="join", room=m["room"], ticket=m["ticket"])
+        elif self.beside:
+            self.beside.hear(m)
         elif kind == "error" and m.get("code") == "lobby_full":
             self.full = True
 
@@ -302,10 +314,32 @@ class Walker:
                 self.sign("wave")
             await asyncio.sleep(0.5)
 
+    async def company(self) -> None:
+        """Goes to somebody real who is alone, one of them at a time. Ends when they are back from it."""
+        while True:
+            await asyncio.sleep(1)
+            room = next((r for r in self.lonely if r not in Walker.coming), None)
+            if not room or self.me is None:
+                continue
+            Walker.coming.add(room)
+            try:
+                await asyncio.sleep(self.pick.uniform(*COMES))  # nobody jumps in at once
+                if how := self.lonely.get(room):
+                    self.send(type=f"lobby-{how}", room=room)
+                    await asyncio.sleep(2)
+                if self.beside:
+                    await self.beside.stay()
+                    return
+            finally:
+                Walker.coming.discard(room)
+
     async def live(self) -> None:
         while self.me is None:
             await asyncio.sleep(0.1)
         while True:
+            if self.beside:  # away from the square
+                await asyncio.sleep(1)
+                continue
             if self.pick.random() < 0.25:
                 n = self.pick.randrange(len(SEATS))
                 x, z, yaw = SEATS[n]
@@ -333,7 +367,7 @@ class Walker:
                 return
             self.send(type="lobby-enter", key=self.profile[0], name=self.p["slot"] + MARK, avatar=avatar_of(self.p), open=False, blocked=[], met=[],
                       profile={"id": self.profile[0], "key": self.profile[1]})
-            parts = [asyncio.create_task(self.listen()), asyncio.create_task(self.live())]
+            parts = [asyncio.create_task(self.listen()), asyncio.create_task(self.live()), asyncio.create_task(self.company())]
             try:
                 done, _ = await asyncio.wait(parts, return_when=asyncio.FIRST_COMPLETED)
                 for t in done:
@@ -343,6 +377,61 @@ class Walker:
                     t.cancel()
         finally:
             self.writer.close()
+
+
+class Beside:
+    """One of them in a hangout or a car: seen there, answers what is written, and leaves after a while or when nobody else is left."""
+
+    def __init__(self, w: Walker):
+        self.w, self.others, self.met = w, set(), False
+
+    def tell(self, **event) -> None:
+        self.w.send(type="relay", data={"k": "e", **event})
+
+    def show(self) -> None:
+        a = avatar_of(self.w.p)
+        self.tell(type="profile", profile={"kind": a["kind"], "name": self.w.p["slot"] + MARK, "spec": a["spec"], "look": a["look"], "photo": None})
+
+    def later(self, seconds: float, what, *a) -> None:
+        asyncio.get_running_loop().call_later(seconds, lambda: None if self.w.writer.is_closing() else what(*a))
+
+    def act(self, name: str) -> None:
+        self.tell(type="gesture", t=None, name=name, strength=1, quiet=False)
+
+    def hear(self, m: dict) -> None:
+        kind, pick = m.get("type"), self.w.pick
+        if kind == "joined":
+            self.others, self.met = set(m["peers"]), bool(m["peers"])
+            self.show()
+            self.later(2.5, self.act, "wave")
+            self.later(4, self.tell_line, pick.choice(ARRIVES))
+        elif kind == "peer-joined":
+            self.others.add(m["id"])
+            self.show()
+        elif kind == "peer-left":
+            self.others.discard(m["id"])
+        elif kind == "relay" and isinstance(m.get("data"), dict):
+            d = m["data"]
+            if "rtc" in d and isinstance(d["rtc"], dict) and "sdp" in d["rtc"]:  # no direct line: through the room server
+                self.w.send(type="relay", data={"rtc": {"none": True, "for": m["from"]}}, to=m["from"])
+            elif d.get("type") in ("chat", "speech") and isinstance(d.get("text"), str):
+                self.later(pick.uniform(2, 5), self.tell_line, answer(self.w.p, d["text"], pick))
+            elif d.get("type") == "gesture" and d.get("name") in ("wave", "laugh", "dance"):
+                self.later(pick.uniform(1, 2), self.act, d["name"])
+
+    def tell_line(self, text: str) -> None:
+        self.tell(type="chat", text=text)
+
+    async def stay(self) -> None:
+        for n in range(int(self.w.pick.uniform(*STAY))):
+            await asyncio.sleep(1)
+            if self.met and not self.others:
+                break
+            if n % 15 == 14:
+                self.w.send(type="ping")
+                self.act(self.w.pick.choice(["nod", "laugh", "wave"]))
+        self.w.send(type="leave")
+        await asyncio.sleep(0.3)
 
 
 async def world(s: Settings) -> None:

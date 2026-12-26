@@ -1,6 +1,7 @@
 // A car ride for two (docs/WORLD.md): one drives, the other rides along, and the wheel can be handed over. Goes over the room's line for two, as
 // together.js does. What arrives is checked here. No DOM and no three.js, so the tests play two pages against each other.
 import { turnTo } from './lobby.js';
+import { REACH, toStop } from './stops.js';
 
 export const TOP = 9, BACK = 2.5, BASE = 2.32, MOST = 0.55, RADIUS = 0.95; // metres a second forwards and backwards; between the axles; radians of the front wheels; what the car needs round its middle
 const SEND = 0.125, PULL = 3, BRAKE = 8, ROLL = 1.4;
@@ -9,9 +10,9 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), fine = (v, most) => type
 /**
  * @param send (data) to the other page; first: whether we drive at first; start { x, z, yaw }; onRoad (x, z, r) -> [x, z], where the car may be (roads.js)
  */
-export function createRide({ send, first, start, onRoad, onChange = () => {} }) {
+export function createRide({ send, first, start, onRoad, onChange = () => {}, onStop = () => {} }) {
   const car = { x: start.x, z: start.z, yaw: start.yaw, v: 0, steer: 0, rolled: 0 }; // rolled: metres in the last frame, for the wheels
-  let driving = first, ask = 'none', handing = false, wait = 0, sent = '', to = null; // ask: none | asked (by us) | asks (they do)
+  let driving = first, ask = 'none', handing = false, wait = 0, sent = '', to = null, stops = 0; // stops: how many were reached. ask: none | asked (by us) | asks (they do)
   const say = (d) => send({ ride: d }), where = () => [car.x, car.z, car.yaw, car.v, car.steer].map((v) => +v.toFixed(3));
   const set = (what) => { ask = what; onChange(); };
   function drive(dt, push) {
@@ -23,7 +24,7 @@ export function createRide({ send, first, start, onRoad, onChange = () => {} }) 
     const s = Math.sin(car.yaw), c = Math.cos(car.yaw), x = car.x + s * step, z = car.z + c * step, [rx, rz] = onRoad(x, z, RADIUS), off = Math.hypot(rx - x, rz - z);
     if (off > 1e-4 && step) car.v *= Math.max(0, 1 - (off / Math.abs(step)) * 6 * dt - (off > Math.abs(step) * 0.7 ? 12 * dt : 0)); // along a kerb one slows down, head on one stops
     car.rolled = (rx - car.x) * s + (rz - car.z) * c; car.x = rx; car.z = rz;
-    if (handing && car.v === 0) { handing = false; driving = false; to = null; say({ yours: where() }); set('none'); }
+    if (handing && car.v === 0) { handing = false; driving = false; to = null; say({ yours: where(), n: stops }); set('none'); }
   }
   function follow(dt) { // between two messages the car goes on as it did
     if (!to) { car.v = car.rolled = 0; return; }
@@ -36,6 +37,7 @@ export function createRide({ send, first, start, onRoad, onChange = () => {} }) 
   return {
     car,
     get driving() { return driving; },
+    get stops() { return stops; },
     get ask() { return ask; },
     /** They said yes, or we did: the car stops, then the other one drives. */
     get handing() { return handing; },
@@ -49,6 +51,7 @@ export function createRide({ send, first, start, onRoad, onChange = () => {} }) 
       const r = data?.ride; if (!r || typeof r !== 'object') return;
       if (driving) { if (typeof r.ask === 'boolean' && !handing) set(r.ask ? 'asks' : 'none'); return; }
       const s = read(r.at ?? r.yours);
+      if (Number.isInteger(r.n) && r.n >= 0 && r.n < 1e4 && r.n !== stops) { const more = r.n === stops + 1; stops = r.n; if (more) onStop(stops); onChange(); }
       if (r.yours && s) { Object.assign(car, { x: s.x, z: s.z, yaw: s.yaw, v: 0, steer: s.steer }); driving = true; to = null; sent = ''; set('none'); } else if (s) to = s;
       if (r.no === true && ask === 'asked') set('no');
     },
@@ -56,9 +59,10 @@ export function createRide({ send, first, start, onRoad, onChange = () => {} }) 
     tick(dt, push = null) {
       if (!driving) { follow(dt); return; }
       drive(dt, push); wait -= dt;
+      if (driving && toStop(car, stops).far < REACH) { stops++; sent = ''; wait = 0; onStop(stops); onChange(); }
       if (!driving || wait > 0) return;
       const at = where(), key = at.join(); if (key === sent && wait > -2) return; // standing still is said again now and then, for someone who came later
-      wait = SEND; sent = key; say({ at });
+      wait = SEND; sent = key; say({ at, n: stops });
     },
   };
 }

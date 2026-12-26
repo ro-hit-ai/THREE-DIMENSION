@@ -2,7 +2,7 @@
 // shows what others will see. Which screens there are: screens.js. What is saved, and when: panel.js.
 import './guide.css';
 import { ROUND, partyAt, placeFor, replyTo } from './lively.js';
-import { ageOn, countAnswered, setAnswer, toggle } from './profile.js';
+import { ageOn, agesAround, countAnswered, setAnswer, toggle } from './profile.js';
 import { PARTS, birthFrom, daysIn, goOnAt, preview, progress, screenOf, screens, wrongOn } from './screens.js';
 
 function el(tag, props = {}, ...kids) {
@@ -67,7 +67,7 @@ export function createGuide({ options, draft, isNew, problems, extra, become, sa
   /** An answer to a question: the avatar replies, and after every fourth new one there is a small party. */
   function answered(q, id, first) {
     body.querySelector('.guide-dots i:not(.on)')?.classList.add('on');
-    const n = countAnswered(draft()), p = first ? partyAt(n, options().limits.min_answers) : null, r = replyTo(q.id, id, turn++);
+    const n = countAnswered(draft()), p = first ? partyAt(n, options().questions.length) : null, r = replyTo(q.id, id, turn++);
     speak(r.say); scene.act(p ? 'nod' : r.act);
     if (!p) { onward(REPLY); return; }
     party.replaceChildren(el('strong', { textContent: p.title }), el('span', { textContent: p.text })); party.hidden = false; root.classList.add('partying'); ahead = p.enough ? list.findIndex((s) => s.id === 'interests') : null;
@@ -126,7 +126,7 @@ export function createGuide({ options, draft, isNew, problems, extra, become, sa
       const upTo = (n) => Array.from({ length: n }, (_, i) => i + 1);
       const day = pick('Day', upTo(31).map((n) => [n, n]), 'day'), month = pick('Month', MONTHS.map((m, i) => [i + 1, m]), 'month'), year = pick('Year', upTo(L.max_age - L.min_age + 2).map((n) => [now - L.min_age - n + 1, now - L.min_age - n + 1]), 'year');
       const tell = () => { const age = ageOn(d.birth_date); tells.textContent = age === null ? '' : age < L.min_age ? `You must be ${L.min_age} or older.` : `You are ${age}. That is all others see.`; };
-      function set() { v.day = Math.min(v.day, daysIn(v.year, v.month)); day.value = v.day; for (const o of day.options) o.hidden = o.value > daysIn(v.year, v.month); d.birth_date = birthFrom(v); tell(); touched(); }
+      function set() { v.day = Math.min(v.day, daysIn(v.year, v.month)); day.value = v.day; for (const o of day.options) o.hidden = o.value > daysIn(v.year, v.month); d.birth_date = birthFrom(v); if (isNew()) agesAround(d, L); tell(); touched(); }
       tell();
       return [el('div', { className: 'guide-birth' }, day, month, year), tells];
     },
@@ -153,21 +153,8 @@ export function createGuide({ options, draft, isNew, problems, extra, become, sa
     },
     intent: () => [choices(options().intents, { name: 'What you are hoping for', has: (id) => draft().intent === id, pick(id) { draft().intent = id; } })],
     question(s) {
-      const d = draft(), q = s.question, more = el('details', { className: 'guide-more' }, el('summary', { textContent: 'Does a friend have to answer the same?' }), el('div'));
-      const fill = () => {
-        const e = d.answers[q.id]; more.hidden = !e?.answer; if (more.hidden) return;
-        const strict = el('p', { textContent: e.importance === 'dealbreaker' ? 'Dealbreaker: you and someone whose answer you do not accept are never suggested to each other.' : '' });
-        more.lastChild.replaceChildren(el('h2', { textContent: 'Answers you are fine with' }), choices(q.answers, { many: true, small: true, name: 'Answers you are fine with', has: (id) => e.accepted.includes(id), pick: (id) => toggle(e.accepted, id, !e.accepted.includes(id)) }),
-          el('h2', { textContent: 'How much it matters' }), choices(options().importance, { many: true, small: true, name: 'How much it matters', has: (id) => e.importance === id, pick(id) { e.importance = id; fill(); } }), strict);
-      };
-      more.addEventListener('toggle', () => { if (more.open) { clearTimeout(timer); body.firstChild?.classList.remove('gone'); endParty(); ahead = null; } });
-      fill();
-      let first = false;
-      const box = choices(q.answers, { name: q.text, has: (id) => d.answers[q.id]?.answer === id, pick(id) { first = !d.answers[q.id]?.answer; setAnswer(d.answers, q, id); fill(); }, then(id) { if (more.open) speak(replyTo(q.id, id, turn++).say); else answered(q, id, first); } });
-      if (!q.personal) return [box, more];
-      const rather = el('button', { type: 'button', className: 'guide-rather', textContent: 'Prefer not to say' }); // also takes an answer back that was given before
-      rather.addEventListener('click', () => { setAnswer(d.answers, q, null); for (const b of box.children) b.setAttribute('aria-pressed', 'false'); box.classList.remove('picked'); fill(); touched(); onward(); });
-      return [box, rather, more];
+      const d = draft(), q = s.question; let first = false;
+      return [choices(q.answers, { name: q.text, has: (id) => d.answers[q.id]?.answer === id, pick(id) { first = !d.answers[q.id]?.answer; setAnswer(d.answers, q, id); }, then(id) { answered(q, id, first); } })];
     },
     interests: () => [several(options().interests, 'interests', options().limits.max_interests, 'Interests', true)],
     card: () => extra.card(), hello: () => extra.hello(), private: () => extra.private(),
@@ -182,9 +169,9 @@ export function createGuide({ options, draft, isNew, problems, extra, become, sa
   };
 
   function draw() {
-    const s = list[at], title = el('h1', { id: 'guide-title', textContent: words(s.title), tabIndex: -1 }), n = s.question ? countAnswered(draft()) : 0, need = options().limits.min_answers;
-    const note = s.question ? `${n >= need ? `${n} of ${options().questions.length} answered. Each one more makes your suggestions better.` : `${n} of ${need} answered.`} Only used to suggest people, never shown.${s.question.personal ? ' Leaving this one out does not count against you.' : ''}` : words(s.note);
-    const dots = s.question ? el('div', { className: 'guide-dots', ariaHidden: 'true' }, ...Array.from({ length: ROUND }, (_, i) => el('i', { className: i < (n % ROUND || (n && draft().answers[s.question.id]?.answer ? ROUND : 0)) ? 'on' : '' }))) : null;
+    const s = list[at], title = el('h1', { id: 'guide-title', textContent: words(s.title), tabIndex: -1 });
+    const note = s.question ? 'Only used to suggest people, never shown.' : words(s.note);
+    const dots = s.question ? el('div', { className: 'guide-dots', ariaHidden: 'true' }, ...options().questions.map((q) => el('i', { className: draft().answers[q.id]?.answer ? 'on' : '' }))) : null;
     body.replaceChildren(el('div', { className: `guide-screen guide-${s.kind}${back2 ? ' back' : ''}` }, dots, title, note ? el('p', { className: 'guide-note', textContent: note }) : null, ...KINDS[s.kind](s)));
     if (s.say || !s.question) speak(s.say); // else what it answered stays a while
     root.querySelector('main').scrollTop = 0; root.dataset.kind = s.kind;
@@ -212,7 +199,7 @@ export function createGuide({ options, draft, isNew, problems, extra, become, sa
     get on() { return !root.hidden; },
     /** where: the id of a screen, a part (0 to 4), or nothing: the first that misses something. */
     open(where = null) {
-      list = screens(options()); opener = document.activeElement;
+      list = screens(options(), { signingUp: isNew(), privately: extra.privately() }); opener = document.activeElement;
       const i = typeof where === 'number' ? startOf(where) : list.findIndex((s) => s.id === where);
       root.hidden = false; document.body.classList.add('dating-full'); scene.on();
       go(i >= 0 ? i : goOnAt(list, draft(), problems()));

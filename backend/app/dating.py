@@ -149,7 +149,7 @@ def validate(p: ProfileIn, today: date) -> tuple[dict, dict]:
     _subset(p.interests, opt.INTERESTS, "interests", problems, 0, opt.MAX_INTERESTS, "interest")
     _check_answers(p.answers, opt.QUESTION_IDS, "answers", problems)
     if not opt.MIN_ANSWERS <= len(p.answers) <= len(opt.QUESTIONS) and "answers" not in problems:
-        problems["answers"] = f"Answer at least {opt.MIN_ANSWERS} of the {len(opt.QUESTIONS)} questions."
+        problems["answers"] = f"Answer at least {opt.MIN_ANSWERS} of the {len(opt.ASKED)} questions."
     _check_answers(p.sensitive, opt.SENSITIVE_IDS, "sensitive", problems)
     if p.avatar_id is not None and not ID_RE.match(p.avatar_id):
         problems["avatar_id"] = "That is not an avatar id."

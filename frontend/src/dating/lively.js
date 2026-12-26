@@ -1,8 +1,7 @@
-// What keeps the questions of a Friends profile lively (dating/guide.js, docs/DATING_PROFILES.md): the avatar answers what one picked, the place around it changes, and every
-// fourth answer there is a short pause that says how far one is. Never says that an answer is good or bad. No DOM here, so the tests run it.
+// What keeps the questions of a Friends profile lively (dating/guide.js, docs/DATING_PROFILES.md): the avatar answers what one picked and the place around it changes. Never says that an answer is good or bad. No DOM here, so the tests run it.
 
-/** Answers since the last party, and after how many there is one. */
-export const ROUND = 4;
+/** After how many questions the place around the avatar changes. */
+export const ROUND = 2;
 export const PLACES = ['rooftop', 'beach', 'cafe', 'candle', 'festival', 'stage'];
 /** The place for the nth question on the screens: another every round. */
 export const placeFor = (n) => PLACES[Math.floor(Math.max(0, n) / ROUND) % PLACES.length];
@@ -26,10 +25,5 @@ const ANY = [['nod', 'Understood.'], ['yes', 'Noted.'], ['open', 'Good to know.'
 export function replyTo(question, answer, turn = 0) { const [act, say] = REPLIES[`${question}.${answer}`] ?? ANY[turn % ANY.length]; return { act, say }; }
 export const REPLY_KEYS = Object.keys(REPLIES);
 
-const PARTY = { 4: ['Four answered', 'Thank you.'], 8: ['Eight answered', 'I am starting to know you.'], 12: ['Twelve answered', 'This helps a lot.'], 16: ['Sixteen answered', 'The picture gets clearer.'], 20: ['Twenty answered', 'Better matches already.'], 24: ['Twenty-four answered', 'Almost everything.'], 28: ['Twenty-eight answered', 'Nearly all of them.'], 30: ['All thirty answered', 'Few people do that.'] };
-/** The short pause after the nth answer, { title, text, enough }, or null. need: how many are needed; when they are reached, the questions are over for now. */
-export function partyAt(n, need) {
-  if (n === need) return { title: 'That is all I need', text: 'More questions wait in My profile, for better suggestions.', enough: true };
-  const [title, text] = PARTY[n] ?? []; if (!title) return null;
-  return { title: n * 2 === need ? 'Halfway there' : title, text: n < need ? `${text} ${need - n} to go.` : text, enough: false };
-}
+/** The short pause once all are answered, { title, text, enough }, or null. need: how many there are. */
+export const partyAt = (n, need) => (n === need ? { title: 'That was it', text: 'Now, what do you love?', enough: true } : null);

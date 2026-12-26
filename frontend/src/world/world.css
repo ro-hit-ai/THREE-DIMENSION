@@ -56,7 +56,7 @@ body.in-world:not(.on-square) #rail .nav-btn:not(#nav-world) { opacity: 0.35; po
 @media (max-width: 560px), (max-width: 1100px) and (orientation: portrait) {
   #world { inset: var(--top) 0 var(--nav-h) 0; }
   .world-side { left: 10px; right: 10px; top: 10px; width: auto; padding: 8px 12px; gap: 6px; max-height: 60%; }
-  .world-side:not(.open) > :not(.world-head, .world-present, .world-ways, .world-hop-in) { display: none; } #world .world-more { display: block; }
+  .world-side:not(.open) > :not(.world-head, .world-present, .world-ways, .world-hop-in, .world-going) { display: none; } #world .world-more { display: block; }
   .world-note { top: 146px; } .world-card { bottom: 82px; } .world-hint { bottom: 86px; } .world-signs, .world-trip { bottom: 10px; }
   #rail .nav-btn span { letter-spacing: -0.03em; white-space: nowrap; } #rail .nav-btn { padding-inline: 0; min-width: 0; flex: 1 1 0; }
 }
@@ -188,3 +188,15 @@ body.on-square[data-panel='dating-panel'] #world { left: var(--stage-left); }
 .host-sign { color: var(--on-accent); } #world .world-person { padding-inline: 0; }
 @media (max-width: 560px) { #world .world-group .world-tools > button { flex: 1 1 30%; } } /* three and two, not four and one */
 .world-groups:empty { display: none; }
+/* the square: what one can do at once, and what goes on now (index.js drawGoing) */
+#world .world-ways { display: grid; grid-template-columns: 1fr 1fr; } #world .world-ways > button { justify-content: center; }
+.world-going { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; } .world-going[hidden] { display: none; }
+.world-going li { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 12px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--soft); } .world-going li > span { flex: 1; min-width: 0; display: grid; } .world-going small { color: var(--muted); font-size: var(--t-small); }
+#world .world-going button { flex: none; } .world-going.news li:last-child { animation: world-news 1.2s 2; } @keyframes world-news { 50% { border-color: var(--accent-hover); } } @media (prefers-reduced-motion: reduce) { .world-going.news li:last-child { animation: none; } }
+.world-side:not(.open) > .world-going > li:nth-child(n + 3) { display: none; }
+/* first in a group: one thing to do, and nothing that needs others */
+.world-wait { display: grid; gap: 10px; } .world-wait[hidden] { display: none; } .world-wait p { margin: 0; color: var(--ink); } .world-log:empty { display: none; }
+.world-group:has(> .world-wait:not([hidden])) { bottom: auto; } @media (max-width: 560px), (max-width: 1100px) and (orientation: portrait) { .world-group:has(> .world-wait:not([hidden])) { bottom: 10px; } .world-ways { grid-column: 1 / -1; } }
+/* the next stop of a ride */
+.world-stop { display: grid; gap: 6px; } .world-stop[hidden], .world-stop > [hidden] { display: none; } .world-stop strong { color: var(--ink); } #world .world-trip .world-ask { padding: 8px 12px; border-radius: var(--r-card); background: var(--soft); color: var(--ink); }
+.world-trip > .world-safety[hidden] { display: none; }

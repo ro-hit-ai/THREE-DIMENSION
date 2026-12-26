@@ -23,7 +23,7 @@ def said(answer, accepted, importance="somewhat"):
     return {"answer": answer, "accepted": accepted, "importance": importance}
 
 
-ORDINARY = [q for q in opt.QUESTIONS if q["id"] not in opt.PERSONAL]
+ORDINARY = opt.QUESTIONS  # the rules hold for any number of questions; five are asked
 
 
 # ---------- the rules ----------
@@ -60,16 +60,16 @@ def test_the_fit_is_the_same_both_ways_and_weighs_what_matters():
     qs = [q["id"] for q in ORDINARY[:20]]
     all_good = {q: said("x", ["x"]) for q in qs}
     a, b = person(answers=all_good), man(answers=dict(all_good))
-    assert score(a, b) == pytest.approx(0.6 * 20 / 25 + 0.1 + 0.1), "20 questions in common, no interests, the same city and wish"
-    assert fit(a, b) == fit(b, a) == 70
+    assert score(a, b) == pytest.approx(0.4 * 20 / 21 + 0.1 + 0.1), "20 questions in common, no interests, the same city and wish"
+    assert fit(a, b) == fit(b, a) == 60
     little = {**all_good, qs[0]: said("y", ["x"], "a_little")}
     b["answers"] = little
-    assert score(a, b) == score(b, a) == pytest.approx(0.48 * (190 / 200) ** 0.5 + 0.2)
+    assert score(a, b) == score(b, a) == pytest.approx(0.4 * 20 / 21 * (190 / 200) ** 0.5 + 0.2)
     a["answers"] = {**all_good, qs[0]: said("x", ["x"], "very")}  # the same difference, now one that matters a lot to her
-    assert score(a, b) == score(b, a) == pytest.approx(0.48 * (190 / 240) ** 0.5 + 0.2) and fit(a, b) == 65
+    assert score(a, b) == score(b, a) == pytest.approx(0.4 * 20 / 21 * (190 / 240) ** 0.5 + 0.2) and fit(a, b) == 55
     assert fit(person(), man()) is None
     dont_care = {q: said("x", ["x"], "not_at_all") for q in qs}
-    assert fit(person(answers=dont_care), man(answers={q: said("y", ["y"], "not_at_all") for q in qs})) == 70
+    assert fit(person(answers=dont_care), man(answers={q: said("y", ["y"], "not_at_all") for q in qs})) == 60
 
 
 def test_one_tap_answers_count_too():
@@ -78,23 +78,10 @@ def test_one_tap_answers_count_too():
     me = person(answers=tapped(8))
     fits = [score(me, man(answers=tapped(n))) for n in range(9)]
     assert fits == sorted(fits) and len(set(fits)) == 9, "the more answers are the same, the better"
-    assert fits[0] == pytest.approx(0.6 * 0.5 * 8 / 13 + 0.2) and fits[8] == pytest.approx(0.6 * 8 / 13 + 0.2)
+    assert fits[0] == pytest.approx(0.4 * 0.5 * 8 / 9 + 0.2) and fits[8] == pytest.approx(0.4 * 8 / 9 + 0.2)
     q, a = next(iter(ids.items()))
     narrowed = person(answers={q: said(a[0], [a[0], a[1]])})
-    assert score(narrowed, man(answers={q: said(a[1], [a[0], a[1]])})) == pytest.approx(0.6 / 6 + 0.2), "an answer someone said is fine is as good as their own"
-
-
-def test_leaving_out_a_personal_question_costs_nothing():
-    ids = {q["id"]: q["answers"][0]["id"] for q in opt.QUESTIONS}
-    ordinary = {q["id"]: said(ids[q["id"]], [ids[q["id"]]]) for q in ORDINARY[:8]}
-    full = {**ordinary, **{q: said(ids[q], [ids[q]], "very") for q in opt.PERSONAL}}
-    strict = {**ordinary, **{q: said(ids[q], [ids[q]], "dealbreaker") for q in opt.PERSONAL}}
-    best = score(person(answers=full), man(answers=full))
-    for one, other in ((ordinary, full), (full, ordinary), (ordinary, ordinary)):
-        assert score(person(answers=one), man(answers=other)) == pytest.approx(best) and fit(person(answers=one), man(answers=other)) == fit(person(answers=full), man(answers=full))
-    assert suits(person(answers=strict), man(answers=ordinary)) and suits(person(answers=ordinary), man(answers=strict)), "not answered: not left out"
-    only = {q: said(ids[q], [ids[q]]) for q in opt.PERSONAL}
-    assert fit(person(answers=only), man(answers=only)) is None and score(person(answers={}), man(answers=full)) == pytest.approx(0.2)
+    assert score(narrowed, man(answers={q: said(a[1], [a[0], a[1]])})) == pytest.approx(0.4 / 2 + 0.2), "an answer someone said is fine is as good as their own"
 
 
 def test_nothing_is_taken_for_granted_about_private_fields():
@@ -111,7 +98,7 @@ def test_a_shared_language_is_needed():
 def test_interests_distance_and_wishes_count_a_little():
     base = score(person(), man())
     assert base == pytest.approx(0.2), "no answers: the same city and wish"
-    assert score(person(interests=["chess", "music"]), man(interests=["music", "yoga"])) == pytest.approx(base + 0.2 / 3)
+    assert score(person(interests=["chess", "music"]), man(interests=["music", "yoga"])) == pytest.approx(base + 0.4 / 3)
     assert score(person(), man(intent="friends_first")) == pytest.approx(base - 0.05)
     assert score(person(), man(intent="casual")) == pytest.approx(base - 0.1)
     assert score(person(), man(city="Karimnagar", lat=None, lon=None)) == pytest.approx(base - 0.05), "an unknown place is neither near nor far"
@@ -197,7 +184,7 @@ def test_people_need_the_key(client, asha, ravi):
 
 def test_a_suggestion_shows_the_public_part_and_what_they_share(asha, ravi):
     [card] = asha.people()["suggestions"]
-    assert card["id"] == ravi.id and card["fit"] == 55 and card["distance_km"] == 0
+    assert card["id"] == ravi.id and card["fit"] == 65 and card["distance_km"] == 0
     assert card["shared_interests"] == ["trekking"] and card["shared_languages"] == ["te"]
     assert not {"answers", "sensitive", "birth_date", "wants_genders", "age_min", "travel_km"} & card.keys()
 
@@ -205,7 +192,7 @@ def test_a_suggestion_shows_the_public_part_and_what_they_share(asha, ravi):
 def test_best_fit_first_and_opposite_wishes_last(client, asha):
     man_ = {"gender": "man", "wants_genders": ["woman"]}
     other = [{**a, "accepted": [a["answer"]]} for a in answers()]
-    other[0] = {**other[0], "answer": "no", "accepted": ["no"]}
+    other[0] = {**other[0], "answer": "home", "accepted": ["home"]}
     worse = Who(client, display_name="Worse", answers=other, **man_)
     casual = Who(client, display_name="Casual", intent="casual", **man_)
     good = Who(client, display_name="Good", **man_)

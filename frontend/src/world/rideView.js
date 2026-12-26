@@ -7,16 +7,26 @@ import { createRide } from './ride.js';
 import { turnTo } from './lobby.js';
 import { sitPose } from '../avatar/sit.js';
 import { START, onRoad } from './roads.js';
+import { stopAt } from './stops.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 
 /** @param remote rooms/remote.js: the other one's avatar; ground () -> the streets' group, or null while they are not up */
-export function createRideView({ stage, remote, ground, getAvatar, send, onChange, ahead = null }) {
-  let car = null, making = null, ride = null, looked = 0, seen = false, sat = null; // the car is made once and kept
+export function createRideView({ stage, remote, ground, getAvatar, send, onChange, onStop = () => {}, ahead = null }) {
+  let mark = null, age = 0, car = null, making = null, ride = null, looked = 0, seen = false, sat = null; // the car is made once and kept
   const at = (seat, c) => { const s = Math.sin(c.yaw), k = Math.cos(c.yaw); return [c.x + seat.x * k + seat.z * s, c.z - seat.x * s + seat.z * k]; };
   const place = (id) => { const c = ride.car, mine = at(car.seats[ride.driving ? 0 : 1], c), them = at(car.seats[ride.driving ? 1 : 0], c); return id === 'me' ? { x: 0, z: 0, yaw: c.yaw, ahead: ride.driving } : { x: them[0] - mine[0], z: them[1] - mine[1], yaw: c.yaw, ahead: !ride.driving }; };
   /** The middle of the car between the two, as it stands on the stage. */
   const middle = (z = 0.1) => { const m = at(car.seats[ride.driving ? 0 : 1], ride.car), c = at({ x: 0, z }, ride.car); return new THREE.Vector3(c[0] - m[0], 0.72, c[1] - m[1]); };
+  /** The next stop: a ring on the road and a light over it. */
+  function goal(g, dt) {
+    if (!mark) {
+      const lit = (geometry, opacity) => new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color: '#ffd27a', transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false }));
+      const ring = lit(new THREE.RingGeometry(2.3, 2.9, 40).rotateX(-Math.PI / 2), 0.85), beam = lit(new THREE.CylinderGeometry(1.1, 1.6, 14, 24, 1, true), 0.16); ring.position.y = 0.06; beam.position.y = 7; mark = new THREE.Group(); mark.name = 'next stop'; mark.add(ring, beam);
+    }
+    if (mark.parent !== g) g.add(mark);
+    age += dt; const s = stopAt(ride.stops); mark.position.set(s.x, 0, s.z); mark.children[0].scale.setScalar(1 + 0.06 * Math.sin(age * 3));
+  }
   /** The car stands beside the panel, or over it on a phone. */
   function aside() { const { clientWidth: w, clientHeight: h } = stage.renderer.domElement; stage.standAt(w < h * 0.8 ? { x: 0, y: -0.1 } : { x: w < 1200 ? 0.17 : 0.1 }); }
   function behind() {
@@ -28,12 +38,12 @@ export function createRideView({ stage, remote, ground, getAvatar, send, onChang
     get ride() { return ride; },
     /** The car is built while the two still choose where to go. */
     prepare() { if (!car && ahead) making ??= ahead.start(carInSteps(), (c) => warm(stage, c.group)); },
-    begin(first) { car ??= making?.take() ?? createCar({}); making = null; ride = createRide({ send, first, start: START, onRoad, onChange }); seen = false; car.group.visible = false; stage.scene.add(car.group); remote.ride(place); aside(); },
-    end() { if (!ride) return; ride = null; stage.standAt(null); car.group.removeFromParent(); remote.ride(null); const a = getAvatar(); a.setSit?.(null); a.setLookAt?.(null); a.object3d.rotation.y = 0; },
+    begin(first) { car ??= making?.take() ?? createCar({}); making = null; ride = createRide({ send, first, start: START, onRoad, onChange, onStop }); seen = false; car.group.visible = false; stage.scene.add(car.group); remote.ride(place); aside(); },
+    end() { if (!ride) return; ride = null; mark?.removeFromParent(); stage.standAt(null); car.group.removeFromParent(); remote.ride(null); const a = getAvatar(); a.setSit?.(null); a.setLookAt?.(null); a.object3d.rotation.y = 0; },
     /** Every frame, before our avatar's update. theirs: their avatar, or null. */
     tick(dt, push, theirs) {
       const g = ground(); if (!ride || !g) return;
-      const old = middle(); ride.tick(dt, push);
+      const old = middle(); ride.tick(dt, push); goal(g, dt);
       const c = ride.car, mine = at(car.seats[ride.driving ? 0 : 1], c), me = getAvatar();
       g.position.set(-mine[0], -CAR.floor, -mine[1]); car.group.position.set(c.x - mine[0], -CAR.floor, c.z - mine[1]); car.group.rotation.y = c.yaw; car.group.visible = true;
       car.steer(c.steer); car.roll(c.rolled); me.object3d.rotation.y = c.yaw;

@@ -47,8 +47,9 @@ def together(w, a="p1", b="p2"):
 
 
 def picking(w):
+    """They met, and p1 suggested the beach."""
     together(w)
-    w.say("p1", "answer", yes=True); w.say("p2", "answer", yes=True)
+    w.say("p1", "invite", id="p2", place="beach")
     w.take("p1"); w.take("p2")
 
 
@@ -80,14 +81,15 @@ def test_nobody_jumps_or_leaves_the_ground(w):
         assert w.say("p1", "move", **bad) == []
 
 
-def test_both_are_asked_and_the_same_pick_takes_them_there(w):
+def test_one_suggests_a_place_and_a_yes_takes_both_there(w):
     together(w)
     assert w.kinds("p1")[-1] == "lobby-near" and w.kinds("p2")[-1] == "lobby-near"
-    assert w.say("p1", "answer", yes=True) == [("p1", {"type": "lobby-waiting"})]
-    w.say("p2", "answer", yes=True)
-    assert w.say("p1", "pick", place="beach") == [("p1", {"type": "lobby-waiting"})]  # the other learns nothing
+    assert w.say("p1", "answer", yes=True) == [], "nothing is suggested yet"
+    w.say("p1", "invite", id="p2", place="beach")
+    assert w.take("p2")[-1] == {"type": "lobby-invited", "id": "p1", "place": "beach", "date": False, "mine": False} and w.take("p1")[-1]["mine"] is True
+    assert w.say("p1", "answer", yes=True) == [], "nobody says yes for the other one"
     w.enter("p3"); w.take("p3")
-    out = dict(w.say("p2", "pick", place="beach"))
+    out = dict(w.say("p2", "answer", yes=True))
     assert out["p1"]["type"] == out["p2"]["type"] == "lobby-go" and out["p1"]["place"] == "beach"
     assert out["p1"]["room"] == out["p2"]["room"] and out["p1"]["with"] == "p2"
     assert w.kinds("p3") == ["lobby-out", "lobby-out"] and list(w.hub.lobby.people) == ["p3"]
@@ -95,16 +97,14 @@ def test_both_are_asked_and_the_same_pick_takes_them_there(w):
 
 def test_one_can_block_whom_one_was_away_with(w):
     picking(w)
-    w.say("p1", "pick", place="beach")
-    tag = dict(w.say("p2", "pick", place="beach"))["p1"]["tag"]
+    tag = dict(w.say("p2", "answer", yes=True))["p1"]["tag"]
     w.enter("p2"); w.take("p2")
     assert [m["type"] for to, m in w.enter("p1", blocked=[tag]) if to == "p2"] == [] and w.take("p1")[-1]["people"] == []
 
 
 def test_the_room_is_for_two_and_is_forgotten_when_unused(w):
     picking(w)
-    w.say("p1", "pick", place="beach")
-    room = w.say("p2", "pick", place="beach")[0][1]["room"]
+    room = w.say("p2", "answer", yes=True)[0][1]["room"]
     for p in ("p1", "p2"):
         assert w.hub.join(p, room)[0][1]["type"] == "joined"
     assert w.hub.join("p9", room)[0][1]["code"] == "room_full"
@@ -116,15 +116,15 @@ def test_the_room_is_for_two_and_is_forgotten_when_unused(w):
     assert unused not in w.hub.rooms
 
 
-def test_different_picks_are_told_and_need_a_yes(w):
+def test_the_other_one_can_suggest_something_else_or_the_same(w):
     picking(w)
-    w.say("p1", "pick", place="beach")
-    out = dict(w.say("p2", "pick", place="mountains"))
-    assert out["p1"] == {"type": "lobby-differ", "yours": "beach", "theirs": "mountains"} and out["p2"]["theirs"] == "beach"
-    w.say("p1", "agree", yes=False)
-    assert [m["type"] for _, m in w.say("p2", "agree", yes=False)] == ["lobby-pick", "lobby-pick"]  # both kept theirs: again
-    w.say("p1", "pick", place="beach"); w.say("p2", "pick", place="mountains")
-    assert dict(w.say("p1", "agree", yes=True))["p2"]["place"] == "mountains"
+    assert w.say("p1", "invite", id="p2", place="drive") == [], "it is the other one's turn"
+    out = dict(w.say("p2", "invite", id="p1", place="mountains"))
+    assert out["p1"]["place"] == "mountains" and out["p1"]["mine"] is False and out["p2"]["mine"] is True
+    assert w.say("p1", "invite", id="p2", place="candle") == [] == w.say("p1", "invite", id="p2", place=["x"]) == w.say("p1", "invite", id="p9", place="beach")
+    assert dict(w.say("p1", "answer", yes=True))["p2"]["place"] == "mountains"
+    w = World(); picking(w)
+    assert dict(w.say("p2", "invite", id="p1", place="beach"))["p1"]["type"] == "lobby-go", "both want the same"
 
 
 def test_a_no_ends_it_at_any_stage_and_is_not_repeated_at_once(w):
@@ -134,9 +134,9 @@ def test_a_no_ends_it_at_any_stage_and_is_not_repeated_at_once(w):
     assert "lobby-near" not in [m["type"] for _, m in w.stand("p1", 0.1, 0)]
     w.t = 61
     assert "lobby-near" in [m["type"] for _, m in w.stand("p1", 0.1, 0)]
-    w.say("p1", "answer", yes=True); w.say("p2", "answer", yes=True); w.say("p1", "pick", place="beach")
+    w.say("p1", "invite", id="p2", place="beach")
     assert w.say("p2", "answer", yes=False)[0][1]["type"] == "lobby-over"
-    assert w.say("p2", "pick", place="beach") == []
+    assert w.say("p1", "answer", yes=True) == []
 
 
 def test_walking_away_or_closing_the_page_ends_the_question(w):

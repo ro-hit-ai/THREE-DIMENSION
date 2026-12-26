@@ -154,6 +154,9 @@ export function initDating({ currentAvatarId = () => null, rooms = null, pets = 
     tabs.append(b);
   }
 
+  /** Answers to questions that are no longer asked are left behind. */
+  const ours = (d) => { for (const id of Object.keys(d.answers)) if (!options.questions.some((q) => q.id === id)) delete d.answers[id]; return d; };
+
   async function start() {
     say('Loading…'); form.replaceChildren();
     const o = await getDatingOptions();
@@ -161,12 +164,12 @@ export function initDating({ currentAvatarId = () => null, rooms = null, pets = 
     options = o.body;
     if (me) {
       const r = await getProfile(me.id, me.key);
-      if (r.ok) { draft = fromProfile(r.body); saved = asSent(); say(''); }
+      if (r.ok) { draft = ours(fromProfile(r.body)); saved = asSent(); say(''); }
       else if (r.status === 403 || r.status === 404) { forgetMe(storage); me = null; say('Your saved profile is no longer on this computer, so you can sign up again.'); }
       else { options = null; away(r.body?.error?.message ?? 'Your profile could not be loaded.'); return; }
     } else say('');
     const kept = !me && keptDraft(session);
-    if (kept) { draft = kept.draft; begun = kept.at; say('Welcome back. What you filled in is still here.'); }
+    if (kept) { draft = ours(kept.draft); draft.intent ||= emptyDraft().intent; begun = kept.at; say('Welcome back. What you filled in is still here.'); }
     draw();
     people.show();
   }
@@ -181,7 +184,7 @@ export function initDating({ currentAvatarId = () => null, rooms = null, pets = 
 
   const guide = createGuide({
     options: () => options, draft: () => draft, isNew: () => !me, problems: problemsNow, save: submit, changed: () => asSent() !== saved,
-    extra: { consent: consentText(), private: privateFields, card: () => [...(portraits && onStage ? cardAvatar() : []), photoAvatar()], hello: () => (intro ? cardHello() : []) },
+    extra: { privately: () => privately(), consent: consentText(), private: privateFields, card: () => [...(portraits && onStage ? cardAvatar() : []), photoAvatar()], hello: () => (intro ? cardHello() : []) },
     /** Signing up, the avatar beside the questions becomes a woman or a man too; one made from a photo stays. */
     become(gender) {
       if (me || currentAvatarId()) return;
@@ -197,7 +200,9 @@ export function initDating({ currentAvatarId = () => null, rooms = null, pets = 
     },
   });
 
-  /** Religion and politics: each off until it is turned on. */
+  /** Religion and politics are not asked any more; whoever turned one on before can still see it and turn it off. */
+  const privately = () => !!me && Object.values(draft.sensitive).some((s) => s?.on);
+  /** Each off until it is turned on. */
   function privateFields() {
     const out = [], entries = draft.sensitive, fresh = (sq, on) => ({ on, accepted: sq.answers.map((a) => a.id), importance: 'somewhat' });
     for (const sq of options.sensitive) {
@@ -219,7 +224,7 @@ export function initDating({ currentAvatarId = () => null, rooms = null, pets = 
     drawTabs();
     if (guide.on) { guide.redraw(); return; }
     if (form.hidden) return;
-    const see = preview(draft, options), list = screens(options), far = progress(list, draft, problemsNow(), list.length, options.limits), dirty = asSent() !== saved;
+    const see = preview(draft, options), list = screens(options, { privately: privately() }), far = progress(list, draft, problemsNow(), list.length, options.limits), dirty = asSent() !== saved;
     const holds = [see.city, options.intents.find((i) => i.id === draft.intent)?.label, `${countAnswered(draft)} of ${options.questions.length} questions answered`, `${draft.interests.length} picked`, draft.intro ? 'Your avatar, and a hello' : 'Your avatar; no hello yet'];
     const out = [];
     mine = null;
@@ -306,7 +311,7 @@ export function initDating({ currentAvatarId = () => null, rooms = null, pets = 
     if (r.ok) {
       const made = !me, profile = made ? r.body.profile : r.body;
       if (made) { me = { id: profile.id, key: r.body.key }; saveMe(storage, me); dropDraft(session); begun = null; tab = 'people'; stage?.confetti?.(); if (draft.look && avatarBody?.wear && !currentAvatarId() && !sameLook(draft.look, lookFromStage(onStage()))) avatarBody.wear(lookToAvatar(draft.look)); }
-      draft = fromProfile(profile); saved = asSent();
+      draft = ours(fromProfile(profile)); saved = asSent();
       if (made) await people.load(); else people.refresh(); // new: drawn when the questions are gone, for a portrait takes a moment
       say(!made ? 'Saved.' : people.waiting ? 'Your profile is made. Here is who fits you; change your profile in My profile.' : 'Your profile is made. People who fit you show up here.', 'good', !made);
       draw(); if (made) panel.scrollTop = 0; // the first person, from the beginning

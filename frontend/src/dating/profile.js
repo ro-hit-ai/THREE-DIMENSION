@@ -27,7 +27,7 @@ export function keptDraft(session) {
 export function emptyDraft() {
   return {
     display_name: '', birth_date: '', gender: '', city: '', languages: [], consent: false,
-    wants_genders: [], age_min: 18, age_max: 35, travel_km: 25, intent: '',
+    wants_genders: [], age_min: 18, age_max: 99, travel_km: 1000, intent: 'friends_first',
     answers: {}, // question id -> { answer, accepted: [...], importance }
     interests: [],
     sensitive: {}, // field id -> { on, answer, accepted, importance }; only those with on go to the backend
@@ -54,6 +54,9 @@ export function ageOn(birth, today = new Date()) {
   const t = [today.getFullYear(), today.getMonth() + 1, today.getDate()];
   return t[0] - y - (t[1] < mo || (t[1] === mo && t[2] < d) ? 1 : 0);
 }
+
+/** Signing up one is not asked for ages: people up to fifteen years younger or older, to be changed in My profile. */
+export function agesAround(draft, L) { const age = ageOn(draft.birth_date); if (age !== null && age >= L.min_age) { draft.age_min = Math.max(L.min_age, age - 15); draft.age_max = Math.min(L.max_age, age + 15); } }
 
 /** Adds or removes `id` in `list`; adding stops at `max`. Returns whether the list now holds it. */
 export function toggle(list, id, on, max = Infinity) {
@@ -111,7 +114,7 @@ export function toBody(draft, options, { currentAvatar = null, signingUp = true 
     display_name: draft.display_name.trim(), birth_date: draft.birth_date, gender: draft.gender,
     wants_genders: [...draft.wants_genders], age_min: Number(draft.age_min), age_max: Number(draft.age_max),
     city: draft.city.trim(), travel_km: Number(draft.travel_km), languages: [...draft.languages], intent: draft.intent,
-    answers: options.questions.filter((q) => draft.answers[q.id]?.answer).map((q) => shape(q, draft.answers[q.id])),
+    answers: options.questions.filter((q) => draft.answers[q.id]?.answer).map((q) => shape(q, { answer: draft.answers[q.id].answer, accepted: q.answers.map((a) => a.id), importance: 'somewhat' })), // one tap each: nothing else is asked
     interests: [...draft.interests],
     sensitive: options.sensitive.filter((q) => draft.sensitive[q.id]?.on && draft.sensitive[q.id].answer).map((q) => shape(q, draft.sensitive[q.id])),
     avatar_id: draft.link_avatar ? currentAvatar ?? draft.avatar_id ?? null : null,

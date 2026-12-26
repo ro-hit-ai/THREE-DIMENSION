@@ -106,6 +106,7 @@ export function createMeet({ url, iceServers = [], getAvatar, describe, name = (
       }
       case 'group-out': api.leave(); onGroup('out', msg); break;
       case 'group-blocked': onGroup('blocked', msg); break;
+      case 'ride-with': onGroup('beside', msg); break; // who hopped into our car (backend/app/cars.py)
       case 'error': view.error = msg.message ?? 'Something went wrong.'; changed(); break;
       case 'relay': {
         const d = msg.data, m = members.get(msg.from);
@@ -339,6 +340,7 @@ export function createMeet({ url, iceServers = [], getAvatar, describe, name = (
     leave() { if (!signal) return; signal.leave(); partWithAll(); view.room = view.group = null; hushed.clear(); changed(); },
     /** In a group hangout: mute { id, on } and remove { id } by who runs it, block { id } by anyone. The server decides. */
     group(what, detail) { signal?.send({ type: `group-${what}`, ...detail }); },
+    ride(what) { signal?.send({ type: `ride-${what}` }); },
     /** Not to hear or read someone, on this page only. */
     hush(id, on) { if (on) hushed.add(id); else hushed.delete(id); hush(); changed(); },
     hushed: (id) => hushed.has(id),

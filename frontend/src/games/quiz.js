@@ -13,7 +13,7 @@ const RIGHT = ['Right!', 'Exactly.', 'That was it.', 'Well known by some!'], NON
 export function createQuiz({ send, me, others, able, random = Math.random, comment = null, onStep = () => {}, onChange = () => {}, onTell }) {
   let note = '', mine = null, list = [], lines = new Map(), run = 0, clock = 0;
   const lead = createLead({
-    key: 'quiz', send, me, others, able, onTell,
+    key: 'quiz', alone: true, send, me, others, able, onTell,
     check: (v) => (['ask', 'show', 'end'].includes(v.step) && whole(v.q, 0, QUIZ.length - 1) && mixed(v.mix) && whole(v.turns, 1, 50) ? { step: v.step, q: v.q, mix: v.mix, turns: v.turns, score: numbers(v.score), told: numbers(v.told, 1), got: numbers(v.got), host: line(v.host) } : null),
     onState(fresh) { if (fresh) { note = ''; if (lead.state.step === 'ask') mine = null; onStep(lead.state); } onChange(); }, onOver(why) { note = why; onChange(); }, onAsk: (id, m) => answer(id, m),
   });

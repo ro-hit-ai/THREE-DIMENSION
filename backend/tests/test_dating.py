@@ -1,6 +1,7 @@
 """Dating profiles (app/dating.py, docs/DATING_PROFILES.md): sign-up with the 18+ check, what is stored and what others see, the key, the
 optional sensitive fields, the link to the avatar, and deleting everything."""
 
+import json
 import sqlite3
 from datetime import date
 
@@ -22,7 +23,7 @@ def years_ago(n: int, days: int = 0) -> str:
 
 def answers(n=opt.MIN_ANSWERS):
     out = []
-    for q in opt.QUESTIONS[:n]:
+    for q in sorted(opt.QUESTIONS, key=lambda q: opt.ASKED.index(q["id"]) if q["id"] in opt.ASKED else 99)[:n]:  # those that are asked first
         ids = [a["id"] for a in q["answers"]]
         out.append({"question_id": q["id"], "answer": ids[0], "accepted": ids[:2], "importance": "somewhat"})
     return out
@@ -55,8 +56,8 @@ def rows(storage, table):
 
 def test_options_lists_questions_and_limits(client):
     o = client.get("/api/dating/options").json()
-    assert 20 <= len(o["questions"]) <= 40
-    assert o["limits"]["min_answers"] == 8 and o["limits"]["max_interests"] == 15 and o["limits"]["min_age"] == 18
+    assert len(o["questions"]) == 5
+    assert o["limits"]["min_answers"] == 3 and o["limits"]["max_interests"] == 15 and o["limits"]["min_age"] == 18
     assert [i["id"] for i in o["importance"]] == ["not_at_all", "a_little", "somewhat", "very", "dealbreaker"]
     assert {i["id"] for i in o["intents"]} == {"serious", "casual", "friends_first"}
     assert "Hyderabad" in o["cities"] and len(o["interests"]) >= 15
@@ -67,18 +68,14 @@ def test_options_lists_questions_and_limits(client):
     assert not {q["id"] for q in o["questions"]} & {q["id"] for q in o["sensitive"]}
 
 
-def test_the_personal_questions_may_be_left_out_and_taken_back(client):
-    o = client.get("/api/dating/options").json()
-    assert {q["id"] for q in o["questions"] if q["personal"]} == {"children", "marriage", "living_family"} == set(opt.PERSONAL)
-    every = answers(len(opt.QUESTIONS))
-    without = [a for a in every if a["question_id"] not in opt.PERSONAL]
-    assert client.post("/api/dating/profiles", json=body(answers=without[:opt.MIN_ANSWERS])).status_code == 201
-    r = client.post("/api/dating/profiles", json=body(answers=every)).json()
-    url, key = f"/api/dating/profiles/{r['profile']['id']}", {"X-Profile-Key": r["key"]}
-    assert client.put(url, json=body(answers=without), headers=key).status_code == 200
-    kept = client.get(url, headers=key).json()
-    kept = kept.get("profile", kept)["answers"]
-    assert [a["question_id"] for a in kept] and not {a["question_id"] for a in kept} & set(opt.PERSONAL) and len(kept) == len(without)
+def test_five_are_asked_and_an_old_answer_still_saves_but_no_longer_counts(client):
+    from app.dating_matches import _said
+    assert [q["id"] for q in client.get("/api/dating/options").json()["questions"]] == list(opt.ASKED) and len(opt.ASKED) == 5
+    assert client.post("/api/dating/profiles", json=body(answers=answers(len(opt.QUESTIONS)))).status_code == 201, "a page from before sends more"
+    row = lambda q, a: {"question_id": q, "answer": a, "accepted": json.dumps([a]), "importance": "dealbreaker"}  # noqa: E731
+    assert _said(row("smoking", "never")) is None and _said(row("marriage", "soon")) is None
+    now = _said(row("sleep", "night"))
+    assert now["importance"] == "somewhat" and len(now["accepted"]) == 3, "a wish that can no longer be seen or changed does not leave anybody out"
 
 
 def test_nothing_rates_or_describes_looks():

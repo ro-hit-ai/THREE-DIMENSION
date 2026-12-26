@@ -29,8 +29,8 @@ router = APIRouter(prefix="/api/dating/profiles/{user_id}", tags=["dating"])
 
 MESSAGE_MAX = 1000
 FIT_STEP = 5  # the fit is shown in steps of 5 %, so changing one answer of your own does not tell what someone else answered
-SHARES = {"answers": 0.6, "interests": 0.2, "distance": 0.1, "intent": 0.1}  # what the score is made of
-FEW_QUESTIONS = 5  # n questions in common count for n / (n + this): little is known from a few
+SHARES = {"answers": 0.4, "interests": 0.4, "distance": 0.1, "intent": 0.1}  # what the score is made of
+FEW_QUESTIONS = 1  # n questions in common count for n / (n + this): little is known from a few
 OTHER_ANSWER = 0.5  # someone who did not say which answers they are fine with: another answer than their own counts half, the same one whole
 NEAR_KM = 20  # the distance counts for e^(-km / this)
 A_DAY = 5  # people a day, the last of them a wildcard; the page can still show the others when asked
@@ -95,15 +95,10 @@ def _alike(a: dict, b: dict) -> float:
     return len(mine & theirs) / len(mine | theirs) if mine | theirs else 0.0
 
 
-def _ordinary(questions: set[str]) -> set[str]:
-    """Without the personal ones: who leaves one of those out is not less known for it."""
-    return questions - set(opt.PERSONAL)
-
-
 def score(a: dict, b: dict) -> float:
-    """0..1, the same both ways: the answers (the geometric mean of the two shares, less the fewer questions in common, where the personal ones do not count), interests, distance and intent."""
+    """0..1, the same both ways: the answers (the geometric mean of the two shares, less the fewer questions in common), interests, distance and intent."""
     both, km = a["answers"].keys() & b["answers"].keys(), distance_km(a, b)
-    known = len(_ordinary(both))
+    known = len(both)
     parts = {
         "answers": math.sqrt(_satisfied(a, b, both) * _satisfied(b, a, both)) * known / (known + FEW_QUESTIONS),
         "interests": _alike(a, b),
@@ -114,8 +109,15 @@ def score(a: dict, b: dict) -> float:
 
 
 def fit(a: dict, b: dict) -> int | None:
-    """The score as it is shown: 0..100 in steps. None without an ordinary question in common."""
-    return FIT_STEP * round(100 * score(a, b) / FIT_STEP) if _ordinary(a["answers"].keys() & b["answers"].keys()) else None
+    """The score as it is shown: 0..100 in steps. None without a question in common."""
+    return FIT_STEP * round(100 * score(a, b) / FIT_STEP) if a["answers"].keys() & b["answers"].keys() else None
+
+
+def _said(a) -> dict | None:
+    """A stored answer as it counts. The five questions: only the answer, for the page no longer asks what one accepts of others or how much it matters. Older questions: not at all."""
+    if a["question_id"] in opt.ASKED:
+        return {"answer": a["answer"], "accepted": [x["id"] for x in opt.QUESTION_IDS[a["question_id"]]["answers"]], "importance": "somewhat"}
+    return {"answer": a["answer"], "accepted": json.loads(a["accepted"]), "importance": a["importance"]} if a["question_id"] in opt.SENSITIVE_IDS else None
 
 
 def _apart(a: dict, b: dict) -> bool:
@@ -153,7 +155,7 @@ def _person(con, user_id: str, today: date) -> dict | None:
         "intent": r["intent"], "interests": json.loads(r["interests"]), "languages": json.loads(r["languages"]),
         "invited": con.execute("SELECT 1 FROM dating_invites WHERE user_id = ?", (user_id,)).fetchone() is not None,
         "demo": con.execute("SELECT 1 FROM dating_demo WHERE user_id = ?", (user_id,)).fetchone() is not None,
-        "answers": {a["question_id"]: {"answer": a["answer"], "accepted": json.loads(a["accepted"]), "importance": a["importance"]} for a in rows},
+        "answers": {q: v for a in rows if (q := a["question_id"], v := _said(a))[1]},
     }
 
 

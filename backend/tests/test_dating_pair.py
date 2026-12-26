@@ -13,7 +13,7 @@ def test_the_pair_can_like_each_other_and_goes_again(client, storage):
         return client.request(method, f"/api/dating/profiles/{who['id']}/{path}", headers={"X-Profile-Key": who["key"]}, **kw)
 
     [card] = [p for p in do(asha, "GET", "people").json()["suggestions"] if p["id"] == ravi["id"]]
-    assert card["display_name"] == "Ravi (test)" and card["fit"] >= 80 and card["avatar_look"]["kind"] == "male" and card["intro"]
+    assert card["display_name"] == "Ravi (test)" and card["fit"] >= 75 and card["avatar_look"]["kind"] == "male" and card["intro"]
     assert do(asha, "PUT", f"choices/{ravi['id']}", json={"choice": "like"}).json()["matched"] is False
     assert do(ravi, "PUT", f"choices/{asha['id']}", json={"choice": "like"}).json()["matched"] is True
     assert {p["id"] for p in add(s)}.isdisjoint({asha["id"], ravi["id"]}) and count(storage, "users") == 3, "a new pair in place of the old one"

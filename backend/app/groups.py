@@ -3,7 +3,7 @@
 A group is a room of rooms.py that only opens with a ticket, which the square gives out. As in lobby.py: only the rules, every call returns the
 (browser id, message) pairs to send, and what protects people is decided here, because a page can be changed by whoever runs it. Nothing is stored.
 
-  on the square  browser -> server  lobby-start {interest, place, size} | lobby-join {room}
+  on the square  browser -> server  lobby-start {interest, place, size} | lobby-join {room} | lobby-hangout {place | null}: into the fullest one with room, or a new one: nobody has to choose
                  server -> browser  lobby-groups {groups: [{room, interest, label, place, size, names}]} | lobby-group {room, ticket, place, label} | lobby-refused {message}
   in the room    browser -> server  join {room, ticket} | group-mute {id, on} | group-remove {id}, both only from who runs it | group-block {id}
                  server -> browser  group {room, label, place, size, host: id | null, names: {id: name}, muted: [id]} at every change
@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from .dating_options import INTERESTS
 
 SMALLEST, LARGEST = 3, 10
+TOPICS = {"hangout": "Hangout", **INTERESTS}  # what a group is about; the first is about nothing in particular
 PLACES = ("beach", "mountains", "rooftop")  # not the disco and the festival: the camera stands far back for a group, and things there would be in the way
 GROUPS = 20  # at once
 SEAT_KEPT = 60.0  # seconds a place is kept for someone on the way, or whose connection dropped
@@ -86,7 +87,7 @@ class Groups:
 
     def list_for(self, p) -> Out:
         """A group with someone they blocked, or who blocked them, is not in it."""
-        shown = [{"room": g.room, "interest": g.interest, "label": INTERESTS[g.interest], "place": g.place, "size": g.size, "names": [s.name for s in g.here()]}
+        shown = [{"room": g.room, "interest": g.interest, "label": TOPICS[g.interest], "place": g.place, "size": g.size, "names": [s.name for s in g.here()]}
                  for g in self.all.values() if g.here() and self._open_to(g, p)]
         return [(p.id, {"type": "lobby-groups", "groups": shown})]
 
@@ -95,7 +96,7 @@ class Groups:
 
     def start(self, me, msg: dict) -> Out:
         interest, place, size = msg.get("interest"), msg.get("place"), msg.get("size")
-        if not isinstance(interest, str) or interest not in INTERESTS or place not in PLACES or type(size) is not int or not SMALLEST <= size <= LARGEST:
+        if not isinstance(interest, str) or interest not in TOPICS or place not in PLACES or type(size) is not int or not SMALLEST <= size <= LARGEST:
             return []
         self.tidy()
         if len(self.all) >= GROUPS:
@@ -104,6 +105,15 @@ class Groups:
         self.hub.rooms[room] = []
         self.all[room] = Group(room, interest, place, size)
         return self._sit(me, self.all[room], me.parted, True)
+
+    def hangout(self, me, msg: dict) -> Out:
+        """One press: to where most people are, else a new one."""
+        self.tidy()
+        place = msg.get("place") if msg.get("place") in PLACES else None
+        there = [g for g in self.all.values() if g.here() and len(g.seats) < g.size and (not place or g.place == place) and self._open_to(g, me)]
+        if there:
+            return self.ask(me, {"room": max(there, key=lambda g: len(g.here())).room})
+        return self.start(me, {"interest": "hangout", "place": place or "rooftop", "size": 6})
 
     def ask(self, me, msg: dict) -> Out:
         """Someone on the square wants to join."""
@@ -127,7 +137,7 @@ class Groups:
     def _sit(self, me, g: Group, parted: set[str], starter: bool) -> Out:
         s = Seat(secrets.token_urlsafe(16), me.tag, me.name, me.profile, set(me.blocked), set(parted), self.hub.now(), starter)
         g.seats[s.ticket] = s
-        go = {"type": "lobby-group", "room": g.room, "ticket": s.ticket, "place": g.place, "label": INTERESTS[g.interest]}
+        go = {"type": "lobby-group", "room": g.room, "ticket": s.ticket, "place": g.place, "label": TOPICS[g.interest]}
         return [(me.id, go), *self.hub.lobby.leave(me.id)]
 
     # ---- in the room ----
@@ -154,7 +164,7 @@ class Groups:
         host, out = g.host(), []
         for s in g.here():
             known = [o for o in g.here() if o is s or not apart(s, o)]
-            out.append((s.cid, {"type": "group", "room": g.room, "label": INTERESTS[g.interest], "place": g.place, "size": g.size, "host": host.cid if host in known else None,
+            out.append((s.cid, {"type": "group", "room": g.room, "label": TOPICS[g.interest], "place": g.place, "size": g.size, "host": host.cid if host in known else None,
                                 "names": {o.cid: o.name for o in known}, "muted": [o.cid for o in known if o.muted]}))
         return out
 

@@ -2,15 +2,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { checkDraft, emptyDraft, setAnswer, toBody } from '../src/dating/profile.js';
+import { agesAround, checkDraft, emptyDraft, setAnswer, toBody } from '../src/dating/profile.js';
 import { PARTS, birthFrom, daysIn, goOnAt, preview, progress, screenOf, screens, wrongOn } from '../src/dating/screens.js';
 
 const at = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const python = at('../backend/app/dating_options.py'); // the real questions
-const QUESTIONS = [...python.split('QUESTIONS = [')[1].split('\n]')[0].concat('\n').matchAll(/_q\("(\w+)", "([^"]+)",([\s\S]*?)\),?\n(?=    _q|$)/g)].map(([, id, text, rest]) => ({ id, text, answers: [...rest.matchAll(/\("(\w+)", "([^"]+)"\)/g)].map(([, a, label]) => ({ id: a, label })) }));
+const ASKED = [...python.split('\nASKED = (')[1].split(')')[0].matchAll(/"(\w+)"/g)].map((m) => m[1]);
+const QUESTIONS = ASKED.map((id) => [...python.split('QUESTIONS = [')[1].split('\n]')[0].concat('\n').matchAll(/_q\("(\w+)", "([^"]+)",([\s\S]*?)\),?\n(?=    _q|$)/g)].map(([, id, text, rest]) => ({ id, text, answers: [...rest.matchAll(/\("(\w+)", "([^"]+)"\)/g)].map(([, a, label]) => ({ id: a, label })) })).find((q) => q.id === id));
 const pairs = (name) => [...python.split(`\n${name} = {`)[1].split('}')[0].matchAll(/"(\w+)": "([^"]+)"/g)].map(([, id, label]) => ({ id, label }));
 const OPTIONS = { genders: pairs('GENDERS'), intents: pairs('INTENTS'), interests: pairs('INTERESTS'), languages: pairs('LANGUAGES'), importance: pairs('IMPORTANCE'), cities: ['Hyderabad'], questions: QUESTIONS, sensitive: [],
-  limits: { min_age: 18, max_age: 99, min_answers: Number(/MIN_ANSWERS = (\d+)/.exec(python)[1]), max_answers: 30, max_interests: 15, max_languages: 8, max_travel_km: 1000 } };
+  limits: { min_age: 18, max_age: 99, min_answers: Number(/MIN_ANSWERS = (\d+)/.exec(python)[1]), max_answers: 5, max_interests: 15, max_languages: 8, max_travel_km: 1000 } };
 const list = screens(OPTIONS), today = new Date(2026, 11, 24), problems = (d) => checkDraft(d, OPTIONS, { today });
 function filled() {
   const d = Object.assign(emptyDraft(), { display_name: 'Asha', birth_date: '1998-04-12', gender: 'woman', city: 'Hyderabad', languages: ['te'], consent: true, wants_genders: ['man'], intent: 'casual', interests: ['music'] });
@@ -18,12 +19,13 @@ function filled() {
   return d;
 }
 
-test('every question has its own screen, the easy ones first, and one added later comes too', () => {
-  const asked = list.filter((s) => s.question).map((s) => s.question.id);
-  assert.equal(QUESTIONS.length, 30); assert.equal(asked.length, 30); assert.equal(new Set(asked).size, 30);
-  assert.equal(asked[0], 'weekend'); assert.equal(asked.at(-1), 'children');
-  assert.equal(screens({ ...OPTIONS, questions: [{ id: 'brand_new', text: '?', answers: [] }, ...QUESTIONS] }).filter((s) => s.question).at(-1).question.id, 'brand_new');
-  assert.deepEqual([...new Set(list.map((s) => s.part))], PARTS.map((_, i) => i));
+test('five questions, one screen each, and signing up asks only what it needs', () => {
+  assert.deepEqual(list.filter((s) => s.question).map((s) => s.question.id), ['weekend', 'social', 'humour', 'sleep', 'planning']);
+  const first = screens(OPTIONS, { signingUp: true, privately: false }).map((s) => s.id);
+  assert.deepEqual(first, ['name', 'birth', 'gender', 'city', 'languages', 'wants', 'q:weekend', 'q:social', 'q:humour', 'q:sleep', 'q:planning', 'interests', 'card', 'done']);
+  assert.ok(!screens(OPTIONS, { privately: false }).some((s) => s.id === 'private')); assert.deepEqual([...new Set(list.map((s) => s.part))], PARTS.map((_, i) => i));
+  const d = emptyDraft(); d.birth_date = '1998-04-12'; assert.deepEqual(['intent', 'age_range', 'travel_km', 'intro', 'sensitive'].filter((f) => problems(d)[f]), [], 'what is not asked has a sensible answer');
+  agesAround(d, OPTIONS.limits); assert.ok(d.age_min === 18 && d.age_max > 40 && d.age_max < 50);
 });
 
 test('all that the backend asks for is asked on some screen', () => {
@@ -51,7 +53,7 @@ test('the bar: empty at the start, full at the end, questions by the number need
   const none = emptyDraft(), d = filled(), P = (x, i) => progress(list, x, problems(x), i, OPTIONS.limits);
   assert.deepEqual(P(none, 0), [0, 0, 0, 0, 0]);
   assert.deepEqual(P(d, list.length), [1, 1, 1, 1, 1]);
-  delete d.answers[QUESTIONS[0].id]; assert.equal(P(d, 0)[2], 7 / 8);
+  delete d.answers[QUESTIONS[0].id]; assert.equal(P(d, 0)[2], 2 / 3);
 });
 
 test('a birth date from three lists is always a real day', () => {

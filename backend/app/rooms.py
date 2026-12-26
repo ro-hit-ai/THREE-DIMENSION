@@ -35,6 +35,7 @@ import time
 from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
+from .cars import Cars
 from .groups import LARGEST, Groups
 from .lobby import Lobby
 
@@ -81,6 +82,7 @@ class Hub:
     def __post_init__(self):
         self.lobby = self.lobby or Lobby(self.reserve, now=self.now, dating=self.dating)
         self.groups = self.lobby.groups = Groups(self)
+        self.cars = self.lobby.cars = Cars(self)
         self.lobby.inside = lambda room: len(self.rooms.get(room, []))
 
     def reserve(self) -> str:
@@ -119,6 +121,8 @@ class Hub:
             return [(cid, error("bad_code", f"A room code is {CODE_LEN} letters and digits, like K7P2QX."))]
         if code in self.groups.all:
             return self.groups.join(cid, self.groups.all[code], ticket)
+        if code in self.cars.all:
+            return self.cars.join(cid, self.cars.all[code], ticket)
         if ticket is not None:  # a group that is over
             return [(cid, {"type": "group-out", "why": "over"})]
         if self.where.get(cid) == code:
@@ -145,6 +149,8 @@ class Hub:
             members.remove(cid)
         if code in self.groups.all:
             return self.groups.left(cid, self.groups.all[code], gone)
+        if code in self.cars.all:
+            return self.cars.left(cid, self.cars.all[code], gone)
         if not members:
             self.rooms.pop(code, None)
             self.reserved.pop(code, None)
@@ -179,6 +185,8 @@ class Hub:
             return self.lobby.handle(cid, msg)
         if isinstance(kind, str) and kind.startswith("group-"):
             return self.groups.handle(cid, msg)
+        if isinstance(kind, str) and kind.startswith("ride-"):
+            return self.cars.handle(cid, msg)
         return [(cid, error("bad_message", "Unknown message."))]
 
 

@@ -36,7 +36,7 @@ export function createTravel({ lobby, sit, groups, onOpen = () => {}, ideas = ()
   const form = el('form', { className: 'world-row' }, line, el('button', { type: 'submit', className: 'primary', textContent: 'Go' })), said = el('p', { className: 'world-trouble' }), body = el('div', { className: 'travel-body' }), title = el('h3', { tabIndex: -1 });
   said.setAttribute('role', 'status');
   const box = el('div', { className: 'world-report world-travel', role: 'dialog', hidden: true }, el('div', { className: 'world-head' }, title, closeBtn(() => close())), form, said, body); box.setAttribute('aria-label', 'Where to?');
-  const opener = label(button('', () => (box.hidden ? open() : close()), 'world-travel-open primary'), 'compass', 'Where to?');
+  const opener = label(button('', () => (box.hidden ? open() : close()), 'world-travel-open'), 'compass', 'Places');
   function open(what = null) { onOpen(); picked = what; said.textContent = ''; line.value = ''; box.hidden = false; drawn = ''; draw(); (matchMedia('(pointer: coarse)').matches ? title : line).focus({ preventScroll: true }); } // on a phone the keyboard would cover the choices
   function close() { box.hidden = true; picked = null; }
   const done = (act) => { close(); act(); };
@@ -73,13 +73,15 @@ export function createTravel({ lobby, sit, groups, onOpen = () => {}, ideas = ()
       const k = picked.place, [, name] = placeName(k), open_ = people.filter((p) => p.open), there = lobby.state.groups.filter((g) => g.place === k); title.textContent = upper(name);
       const list = there.map((g) => { const full = g.names.length >= g.size, b = button(full ? 'Full' : 'Join', () => done(() => lobby.joinGroup(g.room)), 'primary'); b.disabled = full; b.setAttribute('aria-label', full ? `${g.label} is full` : `Join ${g.label}`); return el('li', {}, el('span', {}, el('strong', { textContent: g.label }), el('small', { textContent: `${g.names.length} of ${g.size}: ${g.names.join(', ')}` })), b); });
       body.replaceChildren(...[
-        ...(TOGETHER.includes(k) ? [head('Who do you want to ask?'), open_.length ? el('div', { className: 'travel-people' }, ...open_.map((p) => button(p.name, () => ask(p.id, k)))) : hint('Nobody here can be asked just now.')] : []),
-        ...(GROUP_PLACES[k] ? [head(list.length ? 'Already there' : 'With more people'), list.length && el('ul', { className: 'world-people world-groups' }, ...list), button('[people] Start a hangout there', () => done(() => groups(k)))] : []), back].filter(Boolean));
+        k === 'drive' ? button('[car] Drive off now', () => done(() => lobby.drive()), 'primary') : button('[people] Hang out there', () => done(() => lobby.hangout(k)), 'primary'),
+        hint(k === 'drive' ? 'Others in the World can hop in on the way.' : 'With whoever is there. If you are the first, the others see it and can join you.'),
+        ...(TOGETHER.includes(k) ? [head('Or ask someone'), open_.length ? el('div', { className: 'travel-people' }, ...open_.map((p) => button(p.name, () => ask(p.id, k)))) : hint('Nobody here can be asked just now.')] : []),
+        ...(GROUP_PLACES[k] ? [list.length && head('Already there'), list.length && el('ul', { className: 'world-people world-groups' }, ...list), button('Start one about something', () => done(() => groups(k)), 'travel-back')] : []), back].filter(Boolean));
     } else {
       title.textContent = 'Where to?';
       body.replaceChildren(...[
         ...ideas().map(idea),
-        tiles(...['drive', 'beach', 'mountains', 'rooftop'].map((k) => tile(placeName(k)[0], upper(placeName(k)[1]), () => go({ place: k }))), tile('sofa', 'Sit down', () => go({ sit: true })), tile('people', 'Group hangouts', () => go({ groups: true }))),
+        tiles(...['drive', 'beach', 'mountains', 'rooftop'].map((k) => tile(placeName(k)[0], upper(placeName(k)[1]), () => go({ place: k }))), tile('sofa', 'Sit down', () => go({ sit: true })), tile('people', 'By topic', () => go({ groups: true }))),
         people.length ? head('Or go to someone') : null, people.length ? el('div', { className: 'travel-people' }, ...people.map((p) => button(p.met ? `${p.name} · met before` : p.name, () => go({ who: p.id })))) : null].filter(Boolean));
     }
   }

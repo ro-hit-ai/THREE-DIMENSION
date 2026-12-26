@@ -47,7 +47,7 @@ def remove(s: Settings) -> int:
 
 def add(s: Settings) -> list[dict]:
     remove(s)
-    first = [{"question_id": q["id"], "answer": q["answers"][0]["id"], "accepted": [a["id"] for a in q["answers"]], "importance": "somewhat"} for q in opt.QUESTIONS]
+    first = [{"question_id": q["id"], "answer": q["answers"][0]["id"], "accepted": [a["id"] for a in q["answers"]], "importance": "somewhat"} for q in map(opt.QUESTION_IDS.get, opt.ASKED)]
     pair = []
     for name, gender, wants, interests, hello in PAIR:
         r = sign_up(SignUp(display_name=f"{name} (test)", birth_date=date(date.today().year - 27, 1, 1), gender=gender, wants_genders=wants, age_min=opt.MIN_AGE,

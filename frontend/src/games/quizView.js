@@ -49,7 +49,7 @@ export function createQuizView({ stage, rooms, getAvatar, name, cover, onChange,
   }
   return {
     box, game, label: 'Quiz night',
-    get on() { return !!game.state; }, get can() { return !game.state && ids().length > 0 && !muted(view()?.me); },
+    get on() { return !!game.state; }, get can() { return !game.state && !muted(view()?.me); },
     start(own) { game.start(own); }, left() { game.lead.left(); }, take(id, data) { game.take(id, data); }, hello() { game.hello(); }, end() { game.end(); if (board.on) board.end(); box.hidden = true; drawn = painted = ''; },
     aim(cam) { cam.position.set(0, 1.5, 5.6); cam.lookAt(0, 1.15, 0); },
     tick(dt) { game.tick(dt); const s = game.state; if (!s) return; board.tick(1 + ids().length); bar.style.width = `${Math.max(0, Math.min(100, (100 * s.left) / ASK))}%`; },

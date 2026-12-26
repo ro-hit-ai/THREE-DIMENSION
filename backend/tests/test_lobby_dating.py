@@ -50,8 +50,8 @@ class World:
         return dict(self.say("p1", "move", x=0, z=5, yaw=0))
 
     def go(self, place="beach"):
-        self.say("p1", "answer", yes=True); self.say("p2", "answer", yes=True); self.say("p1", "pick", place=place)
-        return {to: m for to, m in self.say("p2", "pick", place=place) if m["type"] in ("lobby-go", "lobby-over")}
+        self.say("p1", "invite", id="p2", place=place)
+        return {to: m for to, m in self.say("p2", "answer", yes=True) if m["type"] in ("lobby-go", "lobby-over")}
 
     def rows(self, sql):
         with db.connect(self.s.storage_dir) as con:
@@ -67,14 +67,10 @@ def test_two_with_profiles_become_a_match_when_they_go(w):
     assert w.meet()["p1"]["date"] is True
     with db.connect(w.s.storage_dir) as con:
         con.execute("INSERT INTO dating_choices VALUES (?,?,'pass','x')", (a["id"], b["id"]))
-    w.say("p1", "answer", yes=True)
-    assert w.got["p2"][-1]["type"] == "lobby-near" and b["id"] not in str(w.got), "one yes is not told"
-    assert w.rows("SELECT choice FROM dating_choices") == [("pass",)]
-    w.say("p2", "answer", yes=True)
-    assert w.got["p1"][-1]["places"] == ["beach", "mountains", "candle", "drive"]
-    assert w.rows("SELECT choice FROM dating_choices") == [("pass",)], "either can still take the yes back"
-    w.say("p1", "pick", place="candle")
-    go = dict(w.say("p2", "pick", place="candle"))
+    w.say("p1", "invite", id="p2", place="candle")
+    assert w.got["p2"][-1]["place"] == "candle" and w.got["p2"][-1]["date"] is True and b["id"] not in str(w.got)
+    assert w.rows("SELECT choice FROM dating_choices") == [("pass",)], "asked is not yet a yes"
+    go = dict(w.say("p2", "answer", yes=True))
     assert (go["p1"]["date"], go["p2"]["date"]) == (b["id"], a["id"]) and go["p1"]["room"] == go["p2"]["room"]
     assert sorted(w.rows("SELECT from_id, to_id, choice FROM dating_choices")) == sorted([(a["id"], b["id"], "like"), (b["id"], a["id"], "like")])
 
@@ -83,11 +79,9 @@ def test_without_a_profile_it_is_a_walk(w):
     a = w.sign_up("Asha")
     w.enter("p1", a); w.enter("p2")
     assert w.meet()["p1"]["date"] is False
-    w.say("p1", "answer", yes=True); w.say("p2", "answer", yes=True)
-    assert w.got["p1"][-1]["places"] == ["beach", "mountains", "drive"]
-    assert w.say("p1", "pick", place="candle") == []
-    w.say("p1", "pick", place="beach")
-    go = dict(w.say("p2", "pick", place="beach"))
+    assert w.say("p1", "invite", id="p2", place="candle") == []
+    w.say("p1", "invite", id="p2", place="beach")
+    go = dict(w.say("p2", "answer", yes=True))
     assert go["p1"]["date"] is None and go["p2"]["date"] is None and a["id"] not in str(w.got)
     assert w.rows("SELECT * FROM dating_choices") == []
 

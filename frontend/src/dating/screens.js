@@ -4,16 +4,16 @@ import { FRIENDS } from '../friends.js';
 import { ageOn, countAnswered } from './profile.js';
 
 export const PARTS = ['You', 'People', 'Your life', 'Likes', 'Finish'];
-/** Easy ones first; the big questions when one is in the swing. One the backend adds later comes at the end. */
-const ORDER = ['weekend', 'social', 'humour', 'sleep', 'planning', 'travel_style', 'pets', 'diet', 'texting', 'phone', 'punctuality', 'tidiness', 'exercise', 'alone_time', 'social_media',
-  'split_costs', 'money', 'career', 'conflict', 'politics_talk', 'traditions', 'family_time', 'friends_gender', 'drinking', 'smoking', 'chores', 'relocate', 'living_family', 'marriage', 'children'];
-const SAYS = { weekend: 'One tap each. It goes quickly.', humour: 'Mine is mostly waving.', sleep: 'I never sleep, honestly.', pets: 'I would love a dog.', diet: 'I am easy to cook for.', exercise: 'I dance. Does that count?', conflict: 'Getting deeper now.' };
+const SAYS = { weekend: 'Five quick ones. One tap each.', humour: 'Mine is mostly waving.', sleep: 'I never sleep, honestly.', planning: 'Last one.' };
+/** Asked only of someone who changes their profile: signing up, these have a sensible answer already or can wait. */
+const LATER = ['range', 'intent', 'hello', 'private'];
 
-/** @returns [{ id, part, kind, title, note, say, fields, question }]: fields: what it asks for, by the backend's names */
-export function screens(options) {
-  const L = options.limits, rank = (id) => (ORDER.indexOf(id) + ORDER.length + 1) % (ORDER.length + 1);
+/** signingUp: only what a new profile needs, so it takes about a minute.
+ * @returns [{ id, part, kind, title, note, say, fields, question }]: fields: what it asks for, by the backend's names */
+export function screens(options, { signingUp = false, privately = true } = {}) {
+  const L = options.limits;
   const s = (part, id, kind, title, note, say, ...fields) => ({ part, id, kind, title, note, say, fields });
-  return [
+  const all = [
     s(0, 'name', 'name', 'What should we call you?', 'A first name or a nickname is enough. Others see it.', 'Hello! Let us find you some friends.', 'display_name'),
     s(0, 'birth', 'birth', (d) => `Nice to meet you${d.display_name.trim() ? `, ${d.display_name.trim()}` : ''}. When were you born?`, `You must be ${L.min_age} or older. Others see only your age.`, 'I will keep the date to myself.', 'birth_date'),
     s(0, 'gender', 'gender', 'You are a', '', 'I can change to look more like you.', 'gender'),
@@ -22,13 +22,14 @@ export function screens(options) {
     s(1, 'wants', 'wants', 'Who would you like to meet?', 'Pick as many as you like.', 'Now, your people.', 'wants_genders'),
     s(1, 'range', 'range', 'How old, and how far away?', FRIENDS ? 'People outside these ages are not suggested to you. Those near you come first.' : 'People outside this are not suggested to you. Friends who came with an invitation can live anywhere.', 'Nearby, or a train ride away?', 'age_range', 'travel_km'),
     s(1, 'intent', 'intent', 'What are you hoping for?', '', 'All of these are fine.', 'intent'),
-    ...[...options.questions].sort((a, b) => rank(a.id) - rank(b.id)).map((q) => ({ ...s(2, `q:${q.id}`, 'question', q.text, '', SAYS[q.id] ?? ''), fields: ['answers'], question: q })),
+    ...options.questions.map((q) => ({ ...s(2, `q:${q.id}`, 'question', q.text, '', SAYS[q.id] ?? ''), fields: ['answers'], question: q })),
     s(3, 'interests', 'interests', 'What do you love?', `Pick up to ${L.max_interests}. These are on your card.`, 'The more you pick, the easier the first hello.', 'interests'),
     s(4, 'card', 'card', 'Your avatar on your card', 'This is what others see first. No photo is needed.', 'Do I look good?', 'avatar_look', 'avatar_id'),
     s(4, 'hello', 'hello', 'Say hello', 'Optional. Your avatar says it on your card.', 'Give me something nice to say.', 'intro', 'intro_voice'),
     s(4, 'private', 'private', 'Two private questions', 'Optional, and off unless you turn one on. Used only to suggest people, never shown to anyone. Turning one off deletes your answer.', 'You can skip this one.', 'sensitive'),
     s(4, 'done', 'done', (d) => `All set${d.display_name.trim() ? `, ${d.display_name.trim()}` : ''}.`, '', 'Ready when you are.', 'consent'),
   ];
+  return all.filter((x) => !(signingUp && LATER.includes(x.id)) && (privately || x.id !== 'private'));
 }
 
 /** Where a field of checkDraft or of the backend's answer is asked for: 'answers.3' -> the first question without an answer. */
@@ -47,7 +48,7 @@ export function progress(list, draft, problems, at, limits) {
   return PARTS.map((_, part) => {
     if (part === 2) return Math.min(1, countAnswered(draft) / limits.min_answers);
     const own = list.map((s, i) => [s, i]).filter(([s]) => s.part === part);
-    return own.filter(([s, i]) => !wrongOn(s, problems) && (i < at || (part < 2 && s.id !== 'range'))).length / own.length;
+    return own.filter(([s, i]) => !wrongOn(s, problems) && (i < at || (part < 2 && !LATER.includes(s.id)))).length / own.length;
   });
 }
 

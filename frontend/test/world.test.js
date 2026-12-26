@@ -31,14 +31,21 @@ test('others walk to where they are said to be, and stop there', () => {
   const w = start(), p = w.lobby.people[0]; w.say('lobby-at', { id: 'p2', x: 2, z: 5, yaw: 1 }); w.run(0.3); assert.ok(p.speed > 0.4 && p.x > 1 && p.x < 2); w.run(2); assert.ok(Math.abs(p.x - 2) < 0.02 && p.speed === 0);
   w.say('lobby-at', { id: 'p2', x: 'far', z: 1e9, yaw: null }); assert.deepEqual(p.to, { x: 0, z: 20, yaw: 0 });
 });
-test('two meet, pick, differ, agree, and go', () => {
+test('two meet: one suggests a place, the other says yes or suggests another, and they go', () => {
   const w = start(), s = w.lobby.state; w.say('lobby-near', { id: 'p2' }); assert.deepEqual(s.ask, { step: 'near', id: 'p2', name: 'Ravi', date: false });
-  w.lobby.answer(true); assert.deepEqual(last(w), { type: 'lobby-answer', yes: true }); w.say('lobby-waiting'); assert.ok(s.ask.wait);
-  w.say('lobby-pick', { again: false }); w.lobby.pick('beach'); assert.deepEqual(last(w), { type: 'lobby-pick', place: 'beach' }); const n = w.sent.length; w.say('lobby-waiting'); w.lobby.pick('candle'); assert.equal(w.sent.length, n);
-  const x = s.me.x; w.run(0.5, [1, 0]); assert.equal(s.me.x, x, 'nobody walks off while picking');
-  w.say('lobby-differ', { yours: 'beach', theirs: 'mountains' }); w.lobby.agree(true); assert.deepEqual(last(w), { type: 'lobby-agree', yes: true });
-  const tag = 'b'.repeat(32); w.say('lobby-go', { room: 'K7P2QX', place: 'mountains', with: 'Ravi', tag }); assert.deepEqual(w.went, [{ chosen: true, room: 'K7P2QX', place: 'mountains', with: 'Ravi', tag, date: null }]); assert.equal(s.on, false);
+  const x = s.me.x; w.run(0.5, [1, 0]); assert.notEqual(s.me.x, x, 'one can simply walk on');
+  w.lobby.invite('p2', 'beach'); assert.deepEqual(last(w), { type: 'lobby-invite', id: 'p2', place: 'beach' }); w.say('lobby-invited', { id: 'p2', place: 'beach', mine: true });
+  const n = w.sent.length; w.lobby.invite('p2', 'drive'); assert.equal(w.sent.length, n, 'it is their turn');
+  w.say('lobby-invited', { id: 'p2', place: 'mountains', mine: false }); assert.equal(s.ask.mine, false); w.lobby.invite('p2', 'drive'); assert.equal(last(w).place, 'drive', 'something else instead'); w.lobby.answer(true); assert.deepEqual(last(w), { type: 'lobby-answer', yes: true });
+  const tag = 'b'.repeat(32); w.say('lobby-go', { room: 'K7P2QX', place: 'mountains', with: 'Ravi', tag }); assert.deepEqual(w.went, [{ chosen: false, room: 'K7P2QX', place: 'mountains', with: 'Ravi', tag, date: null }]); assert.equal(s.on, false);
   w.lobby.blockTag('nonsense', 'x'); w.lobby.blockTag(tag, 'Ravi'); assert.deepEqual(w.lobby.blocked, [{ tag, name: 'Ravi' }]);
+});
+test('one press: off in a car, into someone’s, or to where the others are', () => {
+  const w = start(), s = w.lobby.state; w.lobby.hangout(); assert.deepEqual([last(w), s.starting], [{ type: 'lobby-hangout', place: null }, true]);
+  w.say('lobby-groups', { groups: [{ room: 'AAAAAA', label: 'Hangout', place: 'rooftop', size: 6, names: ['Mia'] }] }); w.lobby.hangout('rooftop'); assert.equal(s.starting, false);
+  w.say('lobby-cars', { cars: [{ room: 'BBBBBB', name: 'Leo' }, { room: 5 }, null] }); assert.deepEqual(s.cars, [{ room: 'BBBBBB', name: 'Leo' }]); w.lobby.hop('BBBBBB'); assert.deepEqual(last(w), { type: 'lobby-hop', room: 'BBBBBB' });
+  w.say('lobby-no', { why: 'car' }); assert.match(s.note, /got in first/); w.lobby.drive(); assert.equal(last(w).type, 'lobby-drive');
+  w.say('lobby-go', { room: 'CCCCCC', ticket: 't', place: 'drive', open: true, driver: true, with: '', tag: '' }); assert.deepEqual(w.went, [{ chosen: true, room: 'CCCCCC', place: 'drive', with: '', tag: '', date: null, open: true, ticket: 't', driver: true, profile: null }]);
 });
 test('a no is told kindly, without saying whose it was', () => {
   const w = start(); w.say('lobby-near', { id: 'p2' }); w.say('lobby-over', { why: 'no' }); assert.equal(w.lobby.state.ask, null); assert.ok(!/Ravi|said no/i.test(w.lobby.state.note)); assert.ok(w.lobby.state.note);
@@ -52,12 +59,12 @@ test('after a dropped connection one comes in again', () => {
   const w = start(); w.on.state('lost', 'The connection dropped.'); assert.equal(w.lobby.people.length, 0); assert.equal(w.lobby.state.error, 'The connection dropped.'); w.sent.length = 0; w.run(1, [1, 0]); assert.equal(w.sent.length, 0); w.on.state('open'); assert.equal(w.sent[0].type, 'lobby-enter');
 });
 test('what is not right does nothing', () => {
-  const w = start(); for (const m of [{ type: 'lobby-near', id: 'p9' }, { type: 'lobby-go', room: 5, place: 'moon' }, { type: 'lobby-sign', id: 'p2', sign: '<b>' }, { type: 'lobby-in' }, { type: 'lobby-differ' }, { type: 'x' }]) w.on.message(m); assert.deepEqual([w.lobby.state.ask, w.went, w.signs], [null, [], []]);
+  const w = start(); for (const m of [{ type: 'lobby-near', id: 'p9' }, { type: 'lobby-go', room: 5, place: 'moon' }, { type: 'lobby-sign', id: 'p2', sign: '<b>' }, { type: 'lobby-in' }, { type: 'x' }]) w.on.message(m); assert.deepEqual([w.lobby.state.ask, w.went, w.signs], [null, [], []]);
 });
 
 test('a date: the places the server allows, the profile of the other one, and a block that Dating knows', () => {
   const w = start(), s = w.lobby.state, id = 'c'.repeat(32), tag = 'd'.repeat(32);
-  w.say('lobby-near', { id: 'p2', date: true }); assert.equal(s.ask.date, true); w.say('lobby-pick', { again: false, places: ['beach', 'mountains', 'moon'] }); assert.deepEqual(s.ask.places, ['beach', 'mountains']); assert.equal(s.ask.date, true);
+  w.say('lobby-near', { id: 'p2', date: true }); assert.equal(s.ask.date, true); w.say('lobby-invited', { id: 'p2', place: 'candle', date: true, mine: true }); assert.deepEqual([s.ask.place, s.ask.date], ['candle', true]);
   w.say('lobby-blocked', { tag, name: 'Ravi', id }); assert.deepEqual(w.lobby.blocked, [{ tag, name: 'Ravi', id }]); w.lobby.unblock(tag); assert.deepEqual(last(w), { type: 'lobby-unblock', tag, id });
   w.say('lobby-go', { room: 'K7P2QX', place: 'candle', with: 'Ravi', tag, date: id }); assert.equal(w.went[0].date, id);
 });

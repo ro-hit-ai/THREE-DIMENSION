@@ -14,7 +14,7 @@ IMPORTANCE = {"not_at_all": "Not at all", "a_little": "A little", "somewhat": "S
 IMPORTANCE_WEIGHT = {"not_at_all": 0, "a_little": 1, "somewhat": 10, "very": 50, "dealbreaker": 50}
 
 MIN_AGE, MAX_AGE = 18, 99
-MIN_ANSWERS = 8  # questions a profile must answer: about a minute; the others are there for whoever wants better suggestions
+MIN_ANSWERS = 3  # of the five in ASKED; each is one tap
 # Why someone is reported (dating_reports.py); the ids are stored
 REPORT_REASONS = {"rude": "Rude or insulting", "sexual": "Sexual talk or gestures I did not want", "threat": "Threats or pressure", "unsafe": "I felt unsafe", "minor": "Seems to be under 18",
                   "fake": "Not who they say they are", "money": "Asks for money or sells something", "other": "Something else"}
@@ -112,8 +112,9 @@ SENSITIVE = [
 ]
 
 QUESTION_IDS = {q["id"]: q for q in QUESTIONS}
-# Close to home for many: the page offers "Prefer not to say", and leaving one out costs nobody any fit (dating_matches.py score)
-PERSONAL = ("children", "marriage", "living_family")
+# What the page asks, in this order: five light ones, one tap each. The rest of QUESTIONS was asked before 26 December 2026 (thirty were far too many, and children, marriage or
+# housework are not what one asks a new friend): saved answers to them stay valid, but are no longer asked, shown or counted.
+ASKED = ("weekend", "social", "humour", "sleep", "planning")
 SENSITIVE_IDS = {q["id"]: q for q in SENSITIVE}
 
 
@@ -122,8 +123,8 @@ def options() -> dict:
     pairs = lambda d: [{"id": k, "label": v} for k, v in d.items()]  # noqa: E731
     return {
         "genders": pairs(GENDERS), "intents": pairs(INTENTS), "importance": pairs(IMPORTANCE), "languages": pairs(LANGUAGES),
-        "interests": pairs(INTERESTS), "cities": sorted(CITIES), "questions": [{**q, "personal": q["id"] in PERSONAL} for q in QUESTIONS], "sensitive": SENSITIVE,
+        "interests": pairs(INTERESTS), "cities": sorted(CITIES), "questions": [QUESTION_IDS[q] for q in ASKED], "sensitive": SENSITIVE,
         "report_reasons": pairs(REPORT_REASONS),
-        "limits": {"min_age": MIN_AGE, "max_age": MAX_AGE, "min_answers": MIN_ANSWERS, "max_answers": len(QUESTIONS),
+        "limits": {"min_age": MIN_AGE, "max_age": MAX_AGE, "min_answers": MIN_ANSWERS, "max_answers": len(ASKED),
                    "max_interests": MAX_INTERESTS, "max_languages": MAX_LANGUAGES, "max_travel_km": MAX_TRAVEL_KM, "max_intro": MAX_INTRO},
     }

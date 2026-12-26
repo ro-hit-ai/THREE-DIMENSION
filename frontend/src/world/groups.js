@@ -83,11 +83,12 @@ export function createGroupRoom({ tell = () => {}, rooms, say, getAvatar, float,
     } catch { trouble.textContent = 'The microphone could not be used.'; }
     starting = false; draw();
   }); voiceBtn.title = 'Send a voice message';
-  const mic = button('', () => rooms.mic());
+  const mic = button('', () => rooms.mic()), quizBtn = button('[games] Play a quiz while you wait', () => { quiz.start(); draw(); }, 'primary'), wait = el('div', { className: 'world-wait', hidden: true }, el('p', { textContent: 'You are the first one here. Everyone in the World sees it and can join you with one press.' }), quizBtn);
+  let more = false; const moreBtn = button('More', () => { more = !more; draw(); }); moreBtn.setAttribute('aria-expanded', 'false');
   const words = el('input', { type: 'text', maxLength: 300, placeholder: 'Write to everyone', autocomplete: 'off' }); words.setAttribute('aria-label', 'Your message');
   const take = () => { const t = words.value.trim(); words.value = ''; return t; };
-  const aloud = button('Say it', () => { const t = take(); if (t) { say(t); add({ who: 'me', id: 'me', text: t }); } }); aloud.title = 'Your avatar says it out loud'; const send = el('button', { type: 'submit', className: 'primary', textContent: 'Send' });
-  const form = el('form', { className: 'world-row' }, words, send, aloud); form.addEventListener('submit', (e) => { e.preventDefault(); const t = take(); if (t && !draws.guess(t)) rooms.chat(t); });
+  const aloud = button('[message] Say it aloud', () => { const t = take(); if (t) { say(t); add({ who: 'me', id: 'me', text: t }); } else { words.placeholder = 'Type what your avatar says'; words.focus(); } }); aloud.title = 'Your avatar says it out loud'; const send = el('button', { type: 'submit', className: 'primary', textContent: 'Send' });
+  const form = el('form', { className: 'world-row' }, words, send); form.addEventListener('submit', (e) => { e.preventDefault(); const t = take(); if (t && !draws.guess(t)) rooms.chat(t); });
   // the games (games/): each has its part of the panel; only one goes on at a time
   const covered = () => { const [r, b] = lies(); return { right: r, bottom: b }; };
   const draws = createDrawView({ tell, stage, rooms, getAvatar, name: (id) => name(id), line: (l) => add(l), onChange: () => draw(), cover: covered });
@@ -95,8 +96,8 @@ export function createGroupRoom({ tell = () => {}, rooms, say, getAvatar, float,
   const games = [draws, quiz, truth, ball], playing_ = () => games.find((g) => g.on) ?? null;
   const host = createHostView({ rooms, panel: () => box, games, name: (id) => name(id), line: (text) => add({ who: 'them', id: 'host', name: 'Host', text }), onChange: () => draw(), about: () => ({ about: on.label.toLowerCase(), place: GROUP_PLACES[on.place][1] }) });
   const menu = el('div', { className: 'game-menu', hidden: true }, ...games.map((g) => button(g.label, () => { menu.hidden = true; g.start(); draw(); })), ...host.buttons), playBtn = button('[games] Games', () => { menu.hidden = !menu.hidden; playBtn.setAttribute('aria-expanded', String(!menu.hidden)); }, 'game-start'); playBtn.setAttribute('aria-expanded', 'false');
-  const play = createPetPlay(() => pets), tools = el('div', { className: 'world-row world-tools' }, stickerBtn, voiceBtn, mic, sit, play.button, ...(face ? [face.button()] : []));
-  const box = el('aside', { className: 'world-group world-rig', hidden: true }, el('div', { className: 'world-head' }, title, button('Leave', () => { for (const g of games) g.left(); leave(); })), many, ...games.map((g) => g.box), playBtn, menu, who, log, muted, trouble, stickers, play.row, tools, form);
+  const play = createPetPlay(() => pets), extra = el('div', { className: 'world-row world-tools', hidden: true }, aloud, voiceBtn, sit, play.button, ...(face ? [face.button()] : [])), tools = el('div', { className: 'world-row world-tools' }, playBtn, mic, stickerBtn, moreBtn);
+  const box = el('aside', { className: 'world-group world-rig', hidden: true }, el('div', { className: 'world-head' }, title, button('Leave', () => { for (const g of games) g.left(); leave(); })), many, ...games.map((g) => g.box), wait, menu, who, log, muted, trouble, stickers, play.row, tools, extra, form);
   box.setAttribute('aria-label', 'Group hangout');
 
   function from(id) {
@@ -126,18 +127,20 @@ export function createGroupRoom({ tell = () => {}, rooms, say, getAvatar, float,
   function draw() {
     if (!on) return;
     const v = rooms.view, g = v?.group, here = !!(v?.room && g);
-    title.textContent = on.label; box.setAttribute('aria-label', `Group hangout: ${on.label}`);
-    many.textContent = here ? `${v.peers.length + 1} of ${g.size} people${v.peers.length ? '' : '. Others in the World can join you now.'}` : v?.error || 'On the way…';
+    title.textContent = on.label === 'Hangout' ? upper(GROUP_PLACES[on.place][1]) : on.label; box.setAttribute('aria-label', `Group hangout: ${on.label}`);
+    many.textContent = here ? `${v.peers.length + 1} of ${g.size} people` : v?.error || 'On the way…';
     const me = v?.me, hushed = here && g.muted.includes(me), runs = here && g.host === me;
     if (hushed) { if (rooms.micOn) rooms.mic(); note?.stop(false); note = null; stickers.hidden = true; }
     muted.textContent = hushed ? 'You are muted here by the person who runs this hangout. You can still listen and read.' : '';
     sit.show(here && v.peers.length > 0); sit.disabled = hushed; play.draw(); play.button.disabled = !here || hushed; if (hushed) play.row.hidden = true;
-    for (const b of [words, ...form.querySelectorAll('button'), stickerBtn, mic]) b.disabled = !here || hushed;
+    for (const b of [words, ...form.querySelectorAll('button'), aloud, stickerBtn, mic]) b.disabled = !here || hushed;
     iconWords(mic, rooms.micOn ? '[mic] On' : '[mic] Talk'); mic.setAttribute('aria-pressed', String(!!rooms.micOn)); mic.title = rooms.micOn ? 'Turn your microphone off' : 'Talk with your microphone';
-    iconWords(voiceBtn, note ? '[stop] Send' : mine.sending ? 'Sending…' : '[mic] Voice'); voiceBtn.disabled = !here || hushed || mine.sending; voiceBtn.classList.toggle('recording', !!note);
+    iconWords(voiceBtn, note ? '[stop] Send' : mine.sending ? 'Sending…' : '[mic] Voice note'); voiceBtn.disabled = !here || hushed || mine.sending; voiceBtn.classList.toggle('recording', !!note);
     host.menu(); const game = playing_(); for (const g of games) if (g !== game && g.on) { g.end(); } // two began at once
+    const alone = here && !v.peers.length; wait.hidden = !alone || !!game; tools.hidden = form.hidden = who.hidden = !here || alone; if (alone) stickers.hidden = play.row.hidden = true; extra.hidden = tools.hidden || !more; moreBtn.textContent = more ? 'Less' : 'More'; moreBtn.setAttribute('aria-expanded', String(more));
     box.classList.toggle('playing', !!game); playBtn.hidden = !here || !!game; playBtn.disabled = !draws.can; if (playBtn.hidden || playBtn.disabled) { menu.hidden = true; playBtn.setAttribute('aria-expanded', 'false'); } playBtn.title = v?.peers.length ? '' : 'It takes two people or more';
-    words.placeholder = draws.guesses ? 'What is it? Write your guess' : 'Write to everyone'; send.textContent = draws.guesses ? 'Guess' : 'Send'; aloud.hidden = draws.on && draws.dg.state.step === 'draw'; // the answer is not said out loud if (here && !game) for (const g of games) g.hello();
+    words.placeholder = draws.guesses ? 'What is it? Write your guess' : 'Write to everyone'; send.textContent = draws.guesses ? 'Guess' : 'Send'; aloud.hidden = draws.on && draws.dg.state.step === 'draw'; // the answer is not said out loud
+    if (here && !alone && !game) for (const g of games) g.hello(); // we came later: is there a game?
     const all = lines(), key = JSON.stringify([here && v.peers, g, open, sure, here && v.peers.map((p) => rooms.hushed(p.id)), all.length, all.at(-1)?.at, all.map((l) => l.sound && !l.sound.audio.paused)]);
     if (key === was) return;
     was = key;
@@ -166,7 +169,7 @@ export function createGroupRoom({ tell = () => {}, rooms, say, getAvatar, float,
   });
   return {
     box, draw, hostCard: host.card, host: host.host, easel: draws.easel, draws, truth, ball, quiz,
-    begin(go) { on = { ...go, since: now() }; own = []; others.clear(); open = sure = null; was = ''; trouble.textContent = ''; who.open = !matchMedia('(max-width: 760px)').matches; box.hidden = false; draw(); },
+    begin(go) { on = { ...go, since: now() }; own = []; others.clear(); more = false; open = sure = null; was = ''; trouble.textContent = ''; who.open = false; box.hidden = false; draw(); },
     end() { host.end(); for (const g of games) g.end(); menu.hidden = true; note?.stop(false); note = null; own.forEach((l) => l.sound?.free()); own = []; playing = null; others.clear(); on = null; covers = ''; rooms.debug.remote.cover(); stickers.hidden = true; box.hidden = true; },
     tick(dt) { mine.tick(dt); if (on) { for (const g of games) g.tick(dt); const now_ = `${sent} ${rooms.view?.log.findLast((l) => l.who !== 'note')?.at}`; if (now_ !== heard || rooms.speaker) { heard = now_; host.heard(); } host.tick(); } for (const o of others.values()) o.tick(dt); light(); cover(); },
   };

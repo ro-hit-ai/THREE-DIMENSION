@@ -97,7 +97,7 @@ def add(storage: Path) -> int:
             con.execute("INSERT INTO dating_profiles (user_id, gender, wants_genders, age_min, age_max, city, lat, lon, travel_km, languages, intent, interests, avatar_look, intro)"
                         " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)", (i, gender, json.dumps(list(opt.GENDERS)), opt.MIN_AGE, opt.MAX_AGE, city, lat, lon, opt.MAX_TRAVEL_KM,
                                                              json.dumps(languages.split()), intent, json.dumps(interests.split()), look_of(name), INTROS.get(name, "")))
-            for q in rnd.sample(opt.QUESTIONS, 26):
+            for q in map(opt.QUESTION_IDS.get, opt.ASKED):
                 ids = [a["id"] for a in q["answers"]]
                 answer = rnd.choice(ids)
                 accepted = [a for a in ids if a == answer or rnd.random() < 0.6]
