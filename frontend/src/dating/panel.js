@@ -4,7 +4,7 @@
 // that opens the profile stays in this browser (localStorage), so the profile can be changed only from here.
 import { icon } from '../ui/icons.js';
 import './dating.css';
-import { askVideo, blockPerson, deleteProfile, getDatingOptions, getProfile, meetAgain, reportPerson, saveProfile, signUpProfile, tellDate } from '../api.js';
+import { askVideo, blockPerson, choosePerson, deleteProfile, getDatingOptions, getProfile, meetAgain, reportPerson, saveProfile, signUpProfile, tellDate } from '../api.js';
 import { FRIENDS, consentText, keptWhere, storedOn } from '../friends.js';
 import { createDateView } from './dateView.js';
 import { createFigure } from './figure.js';
@@ -14,7 +14,7 @@ import { buildControls } from './build.js';
 import { lookFromStage, lookToAvatar, sameLook } from './look.js';
 import { createPeople } from './people.js';
 import { createPortraits } from './portrait.js';
-import { homeInvitation, invitation } from './talk.js';
+import { dateNow, datePlan, homeInvitation, invitation } from './talk.js';
 import { PARTS, preview, progress, screens } from './screens.js';
 import { checkDraft, countAnswered, dropDraft, emptyDraft, forgetMe, fromProfile, introProblem, keepDraft, keptDraft, loadMe, saveMe, setAnswer, toBody, toggle } from './profile.js';
 
@@ -142,7 +142,17 @@ export function initDating({ currentAvatarId = () => null, rooms = null, pets = 
       back() { if (panel.hidden) document.getElementById('nav-dating')?.click(); showTab('matches'); people.open(c.id); } });
     if (no) say(no, 'error');
   }
-  const people = createPeople({ box: peopleBox, dates, visits: dates && { invite: (c) => visit(c, null), join: visit }, portraits, intro, say, me: () => me, options: () => options, shown: () => !panel.hidden && tab !== 'profile' && !dates?.on, view: () => tab, go: (t) => showTab(t), change: () => guide.open(1), onCount() { drawTabs(); onNews(); }, square: () => (square?.on ? square : null) });
+  const ourPhoto = (id) => () => people.photoStep(id) >= 3 && !!draft.avatar_id && currentAvatarId() === draft.avatar_id;
+  const backTo = (id) => () => { if (panel.hidden) document.getElementById('nav-dating')?.click(); showTab('matches'); people.open(id); };
+  /** On a date (world/index.js, goOut): with the code of their invitation, or we ask them out. -> null, or why not. */
+  async function evening(c, { code = null, place = 'cafe' }) {
+    if (dates?.on || !square?.evening) return 'Come back from where you are first.';
+    if (!code) { const theirs = await people.asked(c.id, 15 * 60000); if (theirs) ({ code, place } = theirs); } // they are waiting in the car already
+    return square.evening({ code, place, with: c.display_name, profile: c.id, name: draft.display_name, photo: ourPhoto(c.id), invite: (made) => people.write(c.id, dateNow(made, place)), async report(r) { return (await reportPerson(me, c.id, r)).ok; },
+      async again(yes) { const r = await meetAgain(me, c.id, yes); return r.ok ? r.body : null; }, dated(total) { tellDate(me, c.id, total); }, back: backTo(c.id) });
+  }
+  const outWith = async (c, how) => { const no = await evening(c, how); if (no) say(no, 'error'); };
+  const people = createPeople({ evenings: dates && { out: (c, place) => outWith(c, { place }), join: outWith }, box: peopleBox, dates, visits: dates && { invite: (c) => visit(c, null), join: visit }, portraits, intro, say, me: () => me, options: () => options, shown: () => !panel.hidden && tab !== 'profile' && !dates?.on, view: () => tab, go: (t) => showTab(t), change: () => guide.open(1), onCount() { drawTabs(); onNews(); }, square: () => (square?.on ? square : null) });
   function drawTabs() {
     tabs.hidden = !me || !options;
     const news = people.news;
@@ -362,6 +372,16 @@ export function initDating({ currentAvatarId = () => null, rooms = null, pets = 
     here: () => people.here(),
     get news() { return me ? people.news : 0; },
     get friends() { return me ? people.friends : null; },
+    /** Asks somebody out (tonight.js). at: ISO string for later, null for now. -> { state: 'going' | 'planned' | 'waiting' | 'no', why }; waiting: they have not said yet that they would like to know us. */
+    async askOut(person, { place = 'cafe', at = null } = {}) {
+      const no = (why) => ({ state: 'no', why }); if (!dates) return no('Dates are not possible here.'); if (!started) { started = true; await start(); } if (!me) return no('Make your profile first.');
+      if (!people.knows(person.id)) {
+        const r = await choosePerson(me, person.id, 'like'); if (!r.ok) return no(r.body?.error?.message ?? 'That could not be sent. Please try again in a moment.');
+        await people.refresh(); if (!r.body.matched) return { state: 'waiting', why: `We’ll tell you when ${person.display_name} says yes.` };
+      }
+      if (at) return await people.write(person.id, datePlan(at, place)) ? { state: 'planned', why: '' } : no('The invitation could not be sent. Please try again in a moment.');
+      const why = await evening(person, { place }); return why ? no(why) : { state: 'going', why: '' };
+    },
     /** A date with someone who became a match in the avatar world: opens the panel. from: see dateView.js join. */
     async meet(who, code, from) {
       if (!dates || !me) return false;

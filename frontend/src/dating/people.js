@@ -7,7 +7,8 @@ import { FRIENDS } from '../friends.js';
 import { createFigure } from './figure.js';
 import { createPhotos } from './photos.js';
 import { reportForm } from './report.js';
-import { INVITED_FOR, countNews, fitText, invitedHome, invitedTo, openers, timeText, turnOf } from './talk.js';
+import { DATE_NO, DATE_YES, EARLY, INVITED_FOR, LATE, askedFor, askedNow, countNews, dayText, fitText, invitedHome, invitedTo, openers, planWords, timeText, turnOf } from './talk.js';
+import { EVENINGS } from '../world/evening.js';
 
 const LOOK = 20000, LOOK_CHAT = 4000; // ms between looks for something new: everywhere, and in an open chat
 const SEEN = 'datingSeenMatches';
@@ -29,7 +30,7 @@ const p = (text, className = 'hint') => el('p', { textContent: text, className }
  * @param square () -> while we stand on the square of the World, { here (id), go (id), blocked (id) }: which of our friends stand there too; else null
  * @param go (tab) opens a tab; say (text, kind) the line under the panel; onCount () when `news` changed
  */
-export function createPeople({ box, me, options, dates, visits = null, portraits = null, intro = null, say, view, shown, go, change = () => go('profile'), onCount = () => {}, square = () => null, storage = window.localStorage }) {
+export function createPeople({ box, me, options, dates, evenings = null, visits = null, portraits = null, intro = null, say, view, shown, go, change = () => go('profile'), onCount = () => {}, square = () => null, storage = window.localStorage }) {
   let data = null, chat = null, lastPass = null, busy = false, asked = 0, sure = null, reporting = false, allOn = ''; // allOn: the day on which Show more was pressed; chat: { id, last, list }; sure: the button that waits for a second press
   const seen = () => { try { return JSON.parse(storage.getItem(SEEN) ?? '[]'); } catch { return []; } };
   const label = (list, id) => options()?.[list]?.find((x) => x.id === id)?.label ?? id;
@@ -208,17 +209,24 @@ export function createPeople({ box, me, options, dates, visits = null, portraits
     look();
   }
   function line(m, c) {
-    const still = Date.now() - new Date(m.at) < INVITED_FOR, code = still ? invitedTo(m.text) : null, home = still && !m.mine && visits ? invitedHome(m.text) : null; // our own place we open anew
-    return el('li', { className: m.mine ? 'mine' : 'theirs' }, el('span', { textContent: m.text }),
+    const still = Date.now() - new Date(m.at) < INVITED_FOR, code = still ? invitedTo(m.text) : null, home = still && !m.mine && visits ? invitedHome(m.text) : null, date = still && !m.mine && evenings ? askedNow(m.text) : null, plan = evenings ? askedFor(m.text) : null; // our own place we open anew
+    return el('li', { className: m.mine ? 'mine' : 'theirs' }, el('span', { textContent: plan ? planWords(plan) : m.text }), plan ? planned(plan, m, c) : null, date ? button('Go on the date', () => evenings.join(c, date), 'primary dating-go') : null,
       code && dates ? button(m.mine ? 'Go back to the hangout' : 'Go to the hangout', () => dates.join(c, code), 'primary dating-go') : null, home ? button('Go to their place', () => visits.join(c, home), 'primary dating-go') : null, el('small', { textContent: timeText(m.at) }));
+  }
+  /** Under a planned date: yes or no while it is not answered, and when it is time the way there, for either of the two. */
+  function planned(plan, m, c) {
+    const box = el('div', { className: 'dating-plan' }), draw = () => {
+      const left = +plan.at - Date.now(), key = left < -LATE ? 'past' : left < EARLY ? 'now' : !m.mine && !chat?.said ? 'ask' : 'wait'; if (key === box.dataset.key) return; box.dataset.key = key;
+      box.replaceChildren(...(key === 'now' ? [button('Go on the date', () => evenings.out(c, plan.place), 'primary')] : key === 'ask' ? [button('Not this time', () => once(() => chat.post(DATE_NO))), button('Yes, gladly', () => once(() => chat.post(DATE_YES)), 'primary')] : key === 'wait' ? [el('small', { textContent: `Come back ${dayText(plan.at)}.` })] : []));
+    }; box.draw = draw; draw(); return box;
   }
   function add(list) {
     if (!chat?.list) return;
     const fresh = list.filter((m) => m.id > chat.last); // the answer to sending and a look for new ones may bring the same message
     if (!fresh.length) return;
-    chat.last = fresh.at(-1).id;
+    chat.last = fresh.at(-1).id; for (const m of fresh) { if (!m.mine && askedFor(m.text)) chat.said = false; else if (m.mine && [DATE_YES, DATE_NO].includes(m.text)) chat.said = true; }
     chat.list.append(...fresh.map((m) => line(m, chat.who)));
-    if (fresh.some((m) => invitedTo(m.text) || invitedHome(m.text))) for (const b of [...chat.list.querySelectorAll('.dating-go')].slice(0, -1)) b.remove(); // an older invitation leads to an empty room
+    chat.list.querySelectorAll('.dating-plan').forEach((b) => b.draw()); if (fresh.some((m) => invitedTo(m.text) || invitedHome(m.text) || askedNow(m.text))) for (const b of [...chat.list.querySelectorAll('.dating-go')].slice(0, -1)) b.remove(); // an older invitation leads to an empty room
     chat.ideas.hidden = true;
     chat.list.scrollTop = chat.list.scrollHeight;
   }
@@ -241,12 +249,13 @@ export function createPeople({ box, me, options, dates, visits = null, portraits
     Object.assign(chat, { here, post, list, ideas, last: 0, who: c, again });
     onSquare(); chat.photos?.close();
     chat.photos = createPhotos({ c, photos: c.photos, me, button, twice, once, say, go, suggest(t) { input.value = t; input.focus(); }, onStep(now) { const m = data?.matches.find((x) => x.id === c.id); if (m) m.photos = now; } });
+    const out = evenings && button('[car] Go on a date', () => { say(''); choose.hidden = !choose.hidden; out.setAttribute('aria-expanded', String(!choose.hidden)); }, 'primary'), choose = el('div', { className: 'row dating-where', hidden: true }, ...Object.entries(EVENINGS).map(([k, e]) => button(e.name, () => { say(''); choose.hidden = true; evenings.out(c, k); }))); out?.setAttribute('aria-expanded', 'false');
     const meet = dates && button('Invite to hang out', () => { say(''); dates.invite(c); }), over = visits && button('[sofa] Invite to my place', () => { say(''); visits.invite(c); });
     const backBtn = button('\u2039', () => { chat.photos.close(); chat = null; say(''); draw(); }, 'round dating-back'); backBtn.setAttribute('aria-label', 'All my friends'); backBtn.title = 'All my friends';
     return [
       chat.fresh ? el('p', { className: 'dating-news', role: 'status', textContent: `You are friends now! ${c.display_name} wants to connect too.` }) : null,
       el('div', { className: 'dating-top' }, backBtn, about(c)), here,
-      chat.again, list, ideas, write, el('div', { className: 'row' }, meet, over), chat.photos.box,
+      chat.again, list, ideas, write, el('div', { className: 'row' }, out), choose, el('div', { className: 'row' }, meet, over), chat.photos.box,
       el('details', {}, el('summary', { textContent: `About ${c.display_name}` }), el('div', { className: 'dating-card' }, ...hello(c), ...facts(c)),
         el('div', { className: 'row' }, twice('End this friendship', 'Press again: your messages are deleted', async () => {
           const r = await choosePerson(me(), c.id, 'pass'); if (!r.ok) { problem(r); return; }
@@ -305,6 +314,11 @@ export function createPeople({ box, me, options, dates, visits = null, portraits
     /** How far the photos of a match are shown (0 to 3), as far as known here. */
     photoStep: (id) => data?.matches.find((m) => m.id === id)?.photos.step ?? 0,
     /** How many are connected with us, or null while that is not known. */
+    /** Whether this person is a friend already: only then one can write to them. */
+    knows: (id) => !!data?.matches.some((m) => m.id === id),
+    async refresh() { await load(); draw(); },
+    /** The newest invitation to a date they sent within so many ms, { code, place }, or null. */
+    async asked(id, within) { const r = await getMessages(me(), id); return r.ok ? r.body.messages.filter((m) => !m.mine && Date.now() - new Date(m.at) < within).map((m) => askedNow(m.text)).filter(Boolean).at(-1) ?? null : null; },
     get friends() { return data ? data.matches.length : null; },
     /** How many people are suggested now. */
     get waiting() { return data?.suggestions.length ?? 0; },

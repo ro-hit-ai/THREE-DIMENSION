@@ -311,3 +311,33 @@ def test_one_of_them_plays_a_whole_game_and_says_yes_to_a_selfie():
         hear(ttt={"again": r + 1})
     hear(ttt={"no": 1})
     assert b.game is None
+
+
+def test_asked_out_they_come_to_the_car_and_stay_until_the_goodbye(monkeypatch):
+    talk = (Path(__file__).parents[2] / "frontend/src/dating/talk.js").read_text("utf-8")
+    assert "Would you go on a date with me" in talk
+    m = demo.DATE.search("Would you go on a date with me? A drive, then chai at the café. The code is K7P 2QX.")
+    assert "".join(m.groups()) == "K7P2QX" and not demo.PLANNED.search(m.string)
+    later = "Would you go on a date with me on 26 Dec 2026 at 20:00 (UTC+05:30)? A drive, then chai at the café."
+    assert demo.PLANNED.search(later) and not demo.DATE.search(later)
+    sent = []
+
+    async def go():
+        monkeypatch.setattr(demo.Walker, "send", lambda self, **m: sent.append(m))
+        g = demo.Guest(demo.PEOPLE[0], ("a" * 32, "k"), 1, "K7P2QX", True)
+        g.writer = type("W", (), {"is_closing": lambda self: False})()
+        jobs = [asyncio.create_task(c) for c in g.arrive()]
+        b = g.beside
+        assert b.date and not b.knocks and b.asks, "they do not ask to go elsewhere"
+        b.later = lambda s, what, *a: what(*a)
+        g.hear({"type": "joined", "peers": ["p1"]})
+        hear = lambda **d: g.hear({"type": "relay", "from": "p1", "data": {"k": "e", "type": "date", "data": d}})  # noqa: E731
+        n = len(sent)
+        for step in (1, 1, 2, 3, 4):
+            hear(evening={"step": step, "place": "cafe", "rev": 0})
+        assert sum(m.get("data", {}).get("type") == "chat" for m in sent[n:]) == 3 and b.date
+        hear(evening={"step": 5, "place": "cafe", "rev": 0})
+        assert not b.date and not any("visit" in (m.get("data", {}).get("data") or {}) for m in sent)
+        for j in jobs:
+            j.cancel()
+    asyncio.run(go())

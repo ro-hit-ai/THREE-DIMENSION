@@ -169,12 +169,15 @@ def _age(at: str) -> float:
 
 
 HOME = re.compile(r"come over to my place\? The code is ([A-Z0-9]{3}) ?([A-Z0-9]{3})\.")  # frontend/src/dating/talk.js, homeInvitation
+DATE = re.compile(r"go on a date with me\? A drive, then [^.]+\. The code is ([A-Z0-9]{3}) ?([A-Z0-9]{3})\.$")  # talk.js, dateNow
+PLANNED = re.compile(r"go on a date with me on \d")  # talk.js, datePlan
+OUT = ("Yes! I'll be at the door in a minute.", "I'd love to. Pick me up!", "Finally! Let me find my shoes.")
 COMING = ("I'd love to. On my way!", "With pleasure! I'll be there in a minute.", "Yes! I'll bring something small.")
 
 
 def friends_step(s: Settings, pick: random.Random, invited: list | None = None) -> int:
     """One look at what people did with the demo people. How long each waits, and who never likes back, follow from the two ids: the same however often it is asked.
-    invited: who is asked to somebody's home is put in there, as (who, the room's code)."""
+    invited: who is asked to somebody's home or on a date is put in there, as (who, the room's code, whether it is a date)."""
     there, did = here(s), 0
     who = {there[p["slot"]][0]: p for p in PEOPLE if p["slot"] in there}
     with db.connect(s.storage_dir) as con:
@@ -191,11 +194,11 @@ def friends_step(s: Settings, pick: random.Random, invited: list | None = None) 
                 m = con.execute("SELECT * FROM dating_messages WHERE id = ?", (r["last"],)).fetchone()
                 if not _matched(con, i, m["from_id"]) or _age(m["at"]) < random.Random(m["id"]).uniform(*AFTER_TEXT):
                     continue
-                home = HOME.search(m["text"]) if invited is not None else None
+                home, out = (r.search(m["text"]) if invited is not None else None for r in (HOME, DATE))
                 con.execute("UPDATE dating_messages SET seen = 1 WHERE from_id = ? AND to_id = ?", (m["from_id"], i))
-                con.execute("INSERT INTO dating_messages (from_id, to_id, at, text) VALUES (?,?,?,?)", (i, m["from_id"], _now(), pick.choice(COMING) if home else answer(p, m["text"], pick)))
-                if home:
-                    invited.append((p, "".join(home.groups())))
+                con.execute("INSERT INTO dating_messages (from_id, to_id, at, text) VALUES (?,?,?,?)", (i, m["from_id"], _now(), pick.choice(COMING) if home else pick.choice(OUT) if out else "I would love to. See you then!" if PLANNED.search(m["text"]) else answer(p, m["text"], pick)))
+                if home or out:
+                    invited.append((p, "".join((home or out).groups()), bool(out)))
                 did += 1
     return did
 
@@ -402,15 +405,15 @@ class Walker:
 
 
 class Guest(Walker):
-    """One of them who was invited home in the Friends chat: straight to that room, not over the square."""
+    """One of them who was invited home, or asked out, in the Friends chat: straight to that room, not over the square."""
 
-    def __init__(self, p: dict, profile: tuple[str, str], port: int, code: str):
+    def __init__(self, p: dict, profile: tuple[str, str], port: int, code: str, date: bool = False):
         super().__init__(p, profile, port)
-        self.code = code
+        self.code, self.date = code, date
 
     def arrive(self) -> list:
         self.beside = Beside(self)
-        self.beside.knocks = True
+        self.beside.knocks, self.beside.date, self.beside.asks = not self.date, self.date, self.date
         self.send(type="join", room=self.code)
         return [self.knock(), self.beside.stay()]
 
@@ -426,12 +429,14 @@ class Beside:
 
     def __init__(self, w: Walker):
         self.w, self.others, self.met = w, set(), False
+        self.date = False  # on a date (frontend/src/world/evening.js): they stay until the goodbye
         self.busy = False  # in the middle of something for two: nobody leaves then
         self.drinks = 0  # which coffee it is: one that is over is drunk no further
         self.visit = 0  # which visit it is
         self.tea = False  # at tea at home: they stay on their seat
         self.host = False  # at our place
         self.knocks = False  # invited to theirs, and the door is not open yet
+        self.step = 0  # of the date
         self.game: list[int] | None = None  # tic-tac-toe: the fields in the order they were taken; the other one asked, so they begin the even rounds
         self.round = 0
         self.radio = False  # somebody chose the music already
@@ -486,6 +491,8 @@ class Beside:
                 self.plays(data["ttt"])
             if isinstance(data.get("together"), dict) and data["together"].get("selfie") == "ask":
                 self.later(pick.uniform(1.5, 3), lambda: self.tell(type="date", data={"together": {"selfie": "yes"}}))
+            if self.date and isinstance(data.get("evening"), dict):
+                self.evening(data["evening"])
             visit = d["data"].get("visit") if d.get("type") == "date" and isinstance(d.get("data"), dict) else None
             if isinstance(visit, dict):
                 self.visiting(visit)
@@ -495,6 +502,20 @@ class Beside:
                 self.later(pick.uniform(2, 5), self.tell_line, answer(self.w.p, d["text"], pick))
             elif d.get("type") == "gesture" and d.get("name") in ("wave", "laugh", "dance"):
                 self.later(pick.uniform(1, 2), self.act, d["name"])
+
+    def evening(self, e: dict) -> None:
+        """How far the date is (frontend/src/world/evening.js): a word about each step, and goodbye."""
+        step = e.get("step")
+        if step not in range(6) or step <= self.step:
+            return
+        self.step = step
+        line = {1: ["Nice car! I was looking forward to this.", "Hi! I like your music already."], 3: ["It is lovely here.", "Good choice, I like this place."],
+                4: ["This is nice. Tell me something you never tell anyone.", "I could stay here a while."], 5: ["That was a lovely evening. Thank you!", "Good night! I had a really good time."]}.get(step)
+        if line:
+            self.later(self.w.pick.uniform(2, 5), self.tell_line, self.w.pick.choice(line))
+        if step == 5:
+            self.later(3, self.act, "wave")
+            self.later(40, lambda: setattr(self, "date", False))
 
     def plays(self, t: dict) -> None:
         """Tic-tac-toe (frontend/src/games/tictactoe.js): says yes and plays, not perfectly."""
@@ -625,8 +646,8 @@ class Beside:
 
     async def stay(self) -> None:
         ends = int(self.w.pick.uniform(*STAY))
-        for n in range(ends + 600):  # at most ten minutes longer for a coffee, a dinner or a sunset
-            if n >= ends and not self.busy:
+        for n in range(ends + (3600 if self.date else 600)):  # at most ten minutes longer for a coffee, a dinner or a sunset
+            if n >= ends and not self.busy and not self.date:
                 break
             await asyncio.sleep(1)
             if not self.others and (self.met or n > 10):  # they have gone, or never got in
@@ -687,8 +708,8 @@ async def friends(s: Settings) -> None:
         except db.sqlite3.OperationalError:  # somebody else is writing: next time
             pass
         while invited:
-            p, code = invited.pop()
-            t = asyncio.create_task(visit_home(Guest(p, here(s)[p["slot"]], s.rooms_port, code)))
+            p, code, date = invited.pop()
+            t = asyncio.create_task(visit_home(Guest(p, here(s)[p["slot"]], s.rooms_port, code, date)))
             guests.add(t)
             t.add_done_callback(guests.discard)
         await asyncio.sleep(3)

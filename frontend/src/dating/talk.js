@@ -1,5 +1,6 @@
 // The words around a match (docs/DATING_MATCHES.md): how a fit reads, ideas for a first message, and the invitation to a date inside a
 // message. No DOM here, so the tests run it.
+import { EVENINGS, eveningOf } from '../world/evening.js';
 import { normalizeCode, showCode, validCode } from '../rooms/protocol.js';
 
 /** What to ask about an interest both have. Interests without one of their own get a general question. */
@@ -43,6 +44,31 @@ function codeAfter(words, text) {
   const m = new RegExp(`${words}\\? The code is ([A-Z0-9]{3} ?[A-Z0-9]{3})\\.`).exec(text ?? ''), code = m && normalizeCode(m[1]);
   return code && validCode(code) ? code : null;
 }
+
+// ---- a date (world/evening.js): asked for now, with the code of the room, or planned for later ----
+const DATE = 'Would you go on a date with me', then = (place) => `A drive, then ${EVENINGS[place].then}.`, placeIn = (words) => Object.keys(EVENINGS).find((k) => words === EVENINGS[k].then) ?? null;
+const two = (n) => String(n).padStart(2, '0'), MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+export const dateNow = (code, place) => `${DATE}? ${then(eveningOf(place) ?? 'cafe')} The code is ${showCode(normalizeCode(code))}.`;
+/** For later: the time is in the text with its distance from UTC, so it is the same moment for somebody in another country. offset: minutes ahead of UTC. */
+export function datePlan(at, place, offset = -new Date(at).getTimezoneOffset()) {
+  const d = new Date(+new Date(at) + offset * 60000), o = Math.abs(offset);
+  return `${DATE} on ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()} at ${two(d.getUTCHours())}:${two(d.getUTCMinutes())} (UTC${offset < 0 ? '-' : '+'}${two(Math.floor(o / 60))}:${two(o % 60)})? ${then(eveningOf(place) ?? 'cafe')}`;
+}
+/** { code, place } of an invitation for now, or null. */
+export function askedNow(text) { const m = /go on a date with me\? A drive, then ([^.]+)\. The code is ([A-Z0-9]{3} ?[A-Z0-9]{3})\.$/.exec(text ?? ''), code = m && normalizeCode(m[2]), place = m && placeIn(m[1]); return place && code && validCode(code) ? { code, place } : null; }
+/** { at: Date, place } of a planned one, or null. */
+export function askedFor(text) {
+  const m = /go on a date with me on (\d{1,2}) ([A-Z][a-z]{2}) (\d{4}) at (\d\d):(\d\d) \(UTC([+-])(\d\d):(\d\d)\)\? A drive, then ([^.]+)\.$/.exec(text ?? ''), month = m ? MONTHS.indexOf(m[2]) : -1, place = m && placeIn(m[9]);
+  if (!place || month < 0) return null; const at = new Date(Date.UTC(+m[3], month, +m[1], +m[4], +m[5]) - (m[6] === '-' ? -1 : 1) * (+m[7] * 60 + +m[8]) * 60000); return Number.isNaN(+at) ? null : { at, place };
+}
+export const EARLY = 10 * 60000, LATE = 3 * 3600000; // ms before and after the time during which one can set out
+/** How a plan reads for whoever looks at it, in their own time: "today at 20:00", "tomorrow at 20:00", "Fri 1 Jan at 20:00". */
+export function dayText(at, now = new Date()) {
+  const next = new Date(now); next.setDate(now.getDate() + 1); const day = at.toDateString() === now.toDateString() ? 'today' : at.toDateString() === next.toDateString() ? 'tomorrow' : at.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
+  return `${day} at ${at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+}
+export const planWords = ({ at, place }, now) => `${DATE} ${dayText(at, now)}? ${then(place)}`;
+export const DATE_YES = 'I would love to. See you then!', DATE_NO = 'Not this time, but thank you for asking.';
 
 /** "14:05" today, else "24 Dec". */
 export function timeText(iso, now = new Date()) {
