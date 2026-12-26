@@ -87,6 +87,12 @@ test('"make me athletic": a build can be asked for', () => {
   assert.equal(understand('a muscular body', { ...now, kind: 'female' }).spec.body_shape, 'curvy'); assert.equal(understand('a full beard', now).spec.body_shape, undefined);
 });
 
+test('who kept clothes or hair before there were ready faces keeps the classic face; a new visitor starts with a ready one, also after changing clothes', async () => {
+  const { startsFresh } = await import('../src/dressUp.js'), storage = (o) => { const m = new Map(Object.entries(o)); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) }; };
+  for (const k of ['look', 'hair', 'figure', 'body', 'looks']) assert.equal(startsFresh(storage({ [`avatar-studio-${k}`]: '{}' })), false, k);
+  const s = storage({}); assert.equal(startsFresh(s), true); s.setItem('avatar-studio-look', '{}'); assert.equal(startsFresh(s), true);
+});
+
 test('dyed hair leaves the beard its own colour', () => {
   for (const c of ['#ff4fa3', '#8b3ff2', '#2f7de0', '#3f9a52']) assert.equal(beardColour(c), DEFAULT_SPEC.hair_color, c);
   for (const c of ['#17120f', '#a8431f', '#d6b370', '#9c9c9c', '#6b4a2e', '#ececec']) assert.equal(beardColour(c), c);

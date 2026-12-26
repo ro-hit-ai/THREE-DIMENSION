@@ -40,6 +40,14 @@ export function keptBody(storage) {
   const s = normalizeSpec(b.spec ?? {}); return { kind: b.kind, spec: Object.fromEntries([...TONES, ...PARTS].filter((k) => b.spec?.[k] !== undefined && !(k === 'hair_style' && s[k] === 'photo')).map((k) => [k, s[k]])) };
 }
 
+const FRESH = 'avatar-studio-fresh';
+/** Whether this browser first came when there were ready faces: it starts with one. Who was here before and kept clothes, hair or a figure keeps the classic face. */
+export function startsFresh(storage) {
+  if (kept(storage, FRESH, false)) return true;
+  if ([KEY, SAVED, HAIR, FIGURE, BODY].some((k) => kept(storage, k, null) !== null)) return false;
+  keep(storage, FRESH, true); return true;
+}
+
 /** What the browser kept, or `otherwise` when there is none or it cannot be read. */
 export function kept(storage, key, otherwise) { try { return JSON.parse(storage.getItem(key)) ?? otherwise; } catch { return otherwise; } }
 const keep = (storage, key, v) => { try { storage.setItem(key, JSON.stringify(v)); } catch { /* private window: it just is not kept */ } };
