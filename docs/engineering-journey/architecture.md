@@ -71,3 +71,12 @@ A border held whenever it stood *where change came* and was *small*.
 - **`avatars.db`** holds photos' data and friends' data in one file. Before anything public, sign-in and separation must come. The documents say so.
 
 Next: [frontend](frontend.md) · [backend](backend.md) · [decisions](decisions.md)
+
+## The same table a day later
+
+| Commit | Day | JavaScript files | Lines | Python files | Lines | Documents |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| `f7f842c` | 26 Dec, late evening | 281 | 30,963 | 45 | 9,198 | 49 |
+
+A sixth shape: **reasons to stay** (chapters 14 to 18). It needed hardly any new server code. The line between two pages, `protocol.js`, carried coffees, dances and visits as it had carried games, and `readPlan` became the guard for flats that come from others.
+`main.js` grew from 641 to 665 lines, because the new things hang on the World and not on the page.

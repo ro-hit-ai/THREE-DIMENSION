@@ -40,6 +40,13 @@ Codes such as `9886a2d` are commits. `git show 9886a2d` shows one; `git show 988
 | 11 | [ABIA: the design journey](features/11-abia.md) | written |
 | 12 | [Testing and debugging as a system](features/12-testing.md) | written |
 | 13 | [How the AI agents worked together](features/13-ai-agents.md) | written |
+| 14 | [Real cloth, softer hair and ready faces](features/14-cloth-hair-faces.md) | written |
+| 15 | [My place, a home to furnish](features/15-my-place.md) | written |
+| 16 | [A ride with a goal: map, autopilot, cars](features/16-a-ride-with-a-goal.md) | written |
+| 17 | [Things to do together, and visiting each other](features/17-together.md) | written |
+| 18 | [When nobody is there: demo people, fewer questions, faster tests](features/18-when-nobody-is-there.md) | written |
+
+Chapters 1 to 13 describe the project up to `9cc4344`, chapters 14 to 18 up to `f7f842c` (both 26 December 2026). Later work is not in the book yet.
 
 ## Overviews and journals
 

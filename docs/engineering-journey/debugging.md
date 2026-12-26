@@ -225,3 +225,41 @@ Each entry goes from symptom to cause to fix. If a step has no record, the entry
 - **How to check:** `git rev-parse --is-shallow-repository` says it plainly.
 - **Fix:** a complete copy: 610 commits.
 - **Lesson:** before you count, ask whether you have everything.
+
+<a id="b-023"></a>
+### B-023: A card shows yesterday's clothes
+
+- **Status:** fixed in `bbd47d6`, 26 December.
+- **Symptom:** a person wears the new hoodie of cloth, and their card in Friends shows the old drawn one. It stays so.
+- **Cause:** the card's picture is taken once and kept. The garment's files came a moment later.
+- **Fix:** the picture waits up to eight seconds for the clothes. A picture taken without them is not kept.
+- **Lesson:** when something begins to load later, look for everybody who assumed it was there. And never *keep* an unfinished result.
+
+<a id="b-024"></a>
+### B-024: A failing test takes 15 GB and the laptop with it
+
+- **Status:** fixed in `38093ea` and `f6c15ef`, 26 December.
+- **Symptom:** the laptop stopped, twice, and with it the app and the friends' page.
+- **Cause:** a test compared a whole garment with "nothing". When it failed, the test program tried to write out the garment, number by number, for the error message.
+- **Fix:** the test asks yes or no instead; long lists are counted, not printed; each test file has a memory limit and each test two minutes.
+- **Limit:** the limit does not count the memory of typed arrays (`docs/TESTS.md`).
+- **Lesson:** the way of failing is code too. And do not let experiments share a machine with something people use.
+
+<a id="b-025"></a>
+### B-025: The car that changes its mind
+
+- **Status:** fixed in `10ab7ac`, 26 December.
+- **Symptom:** the autopilot missed a turn now and then and went round the block.
+- **Cause:** it worked out the shortest way anew in *every* picture. In the middle of a turn the car stands differently on the road, another way looks shorter for a moment, and the car follows that one.
+- **Fix:** it keeps to the way it chose.
+- **Lesson:** a decision that is repeated needs a reason to change. Engineers call this *hysteresis*; a thermostat has it too.
+
+<a id="b-026"></a>
+### B-026: The guest who leaves in the middle of dinner
+
+- **Status:** fixed in `6c1df80`, 26 December, after a first fix (`f575883`) that was only half.
+- **Symptom:** a demo person vanished from the table after some minutes.
+- **First suspicion:** their time in the *car* was up. True, and repaired. It happened again.
+- **Cause:** a second clock, that of the *square*, also decided when somebody's turn was over, and did not know that they were with someone.
+- **Fix:** whoever is with someone is not on the square's list. Checked by sitting at the table for 346 seconds.
+- **Lesson:** after a fix, wait longer than the bug needed. And ask: who else may end this?

@@ -162,3 +162,45 @@ One entry per decision that later work depended on. "Reason" says whether it was
 - **Reason:** recorded in part: the owner asked for communication between the running sessions.
 - **What followed:** 111 commits on one day, 211 on the next.
 - **Price:** coordination becomes work of its own, and some things are built twice.
+
+### D-028: Cloth is computed once, by the maker
+- **When:** 26 December, `fdc1d28`.
+- **Reason:** recorded in part: a light mesh, the folds in a normal map. That live cloth would be too much for phones is inferred.
+- **What followed:** twenty-two garments in 9.3 MB, fetched only when worn.
+- **Price:** folds stay as they are when one moves, and making a garment needs a tool of about 430 MB.
+
+### D-029: No real car makers
+- **When:** 26 December, `9d315e0`.
+- **Reason:** recorded: "our own shapes, no real maker's". Names, badges and shapes of real cars belong to somebody.
+- **What followed:** four cars of the project's own, each in ten paints.
+- **Price:** nobody recognises their dream car.
+
+### D-030: The autopilot uses the driver's controls
+- **When:** 26 December, `1eefca5`.
+- **Reason:** recorded in the file: "so the car's own rules hold".
+- **What followed:** one can take the wheel at any moment, and new roads needed no new rules.
+- **Price:** it can make a driver's mistakes (B-025).
+
+### D-031: Demo people are marked and come in by the front door
+- **When:** 26 December, `7c74fba`; the owner asked for them.
+- **Reason:** recorded: nobody should write to a person who does not exist without knowing it.
+- **What followed:** they test the real line, and every feature for two can be tried alone.
+- **Price:** each new feature needs its lines for them, and a busy square is not proof of interest.
+
+### D-032: Five questions instead of thirty
+- **When:** 26 December, `4ba0ee6`; the owner's decision after trying it.
+- **Reason:** recorded: people would leave.
+- **What followed:** older answers stay stored but no longer count.
+- **Price:** the fit between two people says less than before.
+
+### D-033: Movement for two follows from one clock
+- **When:** 26 December, `98c72f4`.
+- **Reason:** recorded in `avatar/dance.js`: both people and both screens are always in step.
+- **What followed:** hands meet within a few centimetres on both screens (measured by the check before `b0c9296`).
+- **Price:** nobody can step out of the dance's figures by themselves.
+
+### D-034: A home is shown only after a yes, and leaves nothing behind
+- **When:** 26 December, `8941eb0`, before the first line of code.
+- **Reason:** recorded in `docs/MY_PLACE.md`.
+- **What followed:** the plan goes over the line for two, for this visit only; the server does not know what is in it.
+- **Price:** one can visit only somebody who is there.

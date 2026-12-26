@@ -1,6 +1,6 @@
 # Timeline
 
-Source: the Git history of `main` up to `9cc4344`, 610 commits, 221 of them merges. Dates are the ones in the commits. Two time zones are mixed
+Source: the Git history of `main` up to `f7f842c`, 736 commits, 262 of them merges. Dates are the ones in the commits. Two time zones are mixed
 (the laptop at +05:30, cloud sessions at UTC), so the order within a day can be off by some hours.
 
 ## The days in numbers
@@ -17,7 +17,7 @@ Source: the Git history of `main` up to `9cc4344`, 610 commits, 221 of them merg
 | 23 | 111 | A woman's body, moods, conversation, mirror mode, AI chat, live rooms |
 | 24 | 211 | Dating becomes Friends; places, the World, phones and tablets |
 | 25 | 139 | Pets, rides, games, live face, ABIA, faster loading, the grown-up style |
-| 26 | 24 | Natural stance, hands, hairline, legs |
+| 26 | 150 | Natural stance and hands; real cloth, ready faces, a home; map, autopilot and cars; coffee, sunset, dinner, dance, visits |
 
 ## Turning points
 
@@ -44,9 +44,16 @@ Source: the Git history of `main` up to `9cc4344`, 610 commits, 221 of them merg
 | `cee9697` | 25 Dec | The first games in the World. [Chapter 10](features/10-games-and-interactions.md) |
 | `65269b8` | 25 Dec | The World can talk to ABIA. [Chapter 11](features/11-abia.md) |
 | `e7c504b` | 25 Dec | The grown-up style on every screen. [Chapter 13](features/13-ai-agents.md) |
+| `fdc1d28` | 26 Dec | The first garment made as real cloth. [Chapter 14](features/14-cloth-hair-faces.md) |
+| `d2f1ce2` | 26 Dec | My place: a home to furnish. [Chapter 15](features/15-my-place.md) |
+| `7c74fba` | 26 Dec | Ten demo people: the app can be tried alone. [Chapter 18](features/18-when-nobody-is-there.md) |
+| `4ba0ee6` | 26 Dec | Five questions instead of thirty. [Chapter 18](features/18-when-nobody-is-there.md) |
+| `1eefca5` | 26 Dec | The car ride gets a map, places and an autopilot. [Chapter 16](features/16-a-ride-with-a-goal.md) |
+| `0f20df4` | 26 Dec | The first thing to do for two. [Chapter 17](features/17-together.md) |
+| `1a04284` | 26 Dec | Friends visit each other at home. [Chapter 17](features/17-together.md) |
 
 ## What the shape of it says
 
-*Inferred.* The work has three phases. First one avatar that looks right (16 to 22 December). Then an avatar that does things with others
-(23 and 24 December). Then the places, games and polish around it (24 to 26 December). The commit counts jump on the 23rd, when several pieces of
+*Inferred.* The work has four phases. First one avatar that looks right (16 to 22 December). Then an avatar that does things with others
+(23 and 24 December). Then the places, games and polish around it (24 and 25 December). Then reasons to stay: a home, a goal, something to do for two (26 December). The commit counts jump on the 23rd, when several pieces of
 work begin to run on branches of their own. More commits do not mean more progress: from the 23rd on, many of them are merges.

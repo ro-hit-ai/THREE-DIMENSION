@@ -4,16 +4,19 @@ Words are added with the chapter that first needs them. The number is that chapt
 
 | Word | Meaning here | Ch. |
 | --- | --- | ---: |
+| **`lerp`** | "Linear interpolation": the value a given share of the way from one number to another. | 1 |
 | **Agent** | A program with a language model that acts, looks at the result and goes on. | 13 |
 | **Allow-list** | A list of what is permitted; everything else is refused. | 11 |
 | **API schema number** | A number the page compares with the backend's, so an old backend is noticed instead of causing odd errors. | 2 |
 | **Authoritative server** | The server's version of the truth counts; pages only ask. | 7 |
+| **Autopilot** | A program that uses the car's own controls to follow a way. | 16 |
 | **Backend** | The Python program that answers the page's requests and keeps data. Started as one address, `/api/health`. | 1 |
 | **Blendshape score** | A number from 0 to 1 for one expression, such as `jawOpen`. MediaPipe gives 52. | 5 |
 | **Branch** | A line of work of its own in Git. | 13 |
 | **Calibration** | Finding out what a tool shows for a known or resting state, and correcting for it. | 5 |
 | **CC0, MIT** | Licences. CC0 gives up all rights; MIT allows nearly everything as long as the licence text stays with the work. | 4 |
 | **CI, workflow** | A computer at GitHub that runs checks when code arrives. | 12 |
+| **Cloth simulation** | Working out how cloth falls, by treating it as many points tied together. | 14 |
 | **Codec, WebCodecs** | A way to pack pictures or sound; WebCodecs is the browser's direct access to it. | 3 |
 | **Confidence** | How much evidence stands behind an estimate, from 0 to 1. | 11 |
 | **Cookie** | A small text the browser keeps for a site and sends along with each request. | 8 |
@@ -29,6 +32,7 @@ Words are added with the chapter that first needs them. The number is that chapt
 | **Full mesh** | Everyone is connected to everyone else directly. | 6 |
 | **Geometric mean** | The root of the product of two numbers. It is low as soon as one of them is low. | 8 |
 | **Glare** | Both sides make an offer at the same moment. | 6 |
+| **Graph** | Points joined by lines, such as crossings and roads. Used to find ways. | 16 |
 | **Half-life** | The time after which something counts half. | 11 |
 | **Hash (sha256)** | A fingerprint of a text. Easy to make, practically impossible to turn back. | 8 |
 | **Headless browser** | A real browser without a window. | 12 |
@@ -42,7 +46,6 @@ Words are added with the chapter that first needs them. The number is that chapt
 | **Landmarks** | Named points on a face, such as the eye corners or the tip of the chin. | 2 |
 | **Language model** | A program that continues text, one piece at a time, from what it learned in training. | 9 |
 | **Leader (games)** | The one page that keeps the time and score of a game. | 10 |
-| **`lerp`** | "Linear interpolation": the value a given share of the way from one number to another. | 1 |
 | **Lobby** | The square's rules on the server: who is there, near whom, asked by whom. | 7 |
 | **Material** | How a surface answers to light: its colour, how rough, how metallic. | 1 |
 | **Median** | The middle value of a sorted list. One extreme value does not move it. | 2 |
@@ -55,16 +58,20 @@ Words are added with the chapter that first needs them. The number is that chapt
 | **Moving average** | An average in which new values count more than old ones. | 11 |
 | **Mutation testing** | Breaking the code on purpose to see whether a test notices. | 11 |
 | **Neutral (retargeting)** | How a foreign bone is turned when the model stands in our zero pose. | 4 |
+| **Normal map** | A picture that tells the light which way a surface faces, so it seems to have folds. | 14 |
 | **Offer, answer** | The two messages with which two browsers agree on a direct line. | 6 |
 | **Ollama** | A program that runs open language models on one's own computer. | 9 |
 | **One Euro filter** | Smoothing that is strong for slow movement and weak for fast movement. | 5 |
 | **Orbit controls** | The Three.js helper that turns the camera around a point when you drag. | 1 |
 | **Origin check** | The server looks at which web site a page came from and refuses strangers. | 6 |
+| **Oscillator** | The part of the browser's sound that makes a plain tone. | 17 |
+| **Path finding** | Looking for a way round what stands in the way, often over a grid. | 15 |
 | **Pinning** | Asking for exactly one version of a package. | 5 |
 | **Promise** | JavaScript's "I will tell you when it is done". `play('wave')` gives one. | 1 |
 | **Prompt** | The text given to a language model, with the instructions. | 9 |
 | **Proxy (Vite)** | The page's server passes `/api` on to the backend, so the browser sees one address. | 1 |
 | **Pure function** | Same input, same output, no memory and no side effects. | 1 |
+| **Pure pursuit** | Steering toward a point a little ahead on the way. | 16 |
 | **Radian** | A unit for angles: 3.14 is half a turn, 1.57 a right angle. | 1 |
 | **Reduced motion** | A setting in the user's system asking for less movement. The avatar obeys it. | 1 |
 | **Regression** | Something that worked before and is broken by a change. | 12 |
@@ -83,6 +90,7 @@ Words are added with the chapter that first needs them. The number is that chapt
 | **Signalling** | Passing on the first messages until two browsers can talk directly. | 6 |
 | **Skinning** | Points of the skin follow several bones, each with a share, so elbows bend softly. | 4 |
 | **Spec** | The short list of measurements that describes an avatar: colours, proportions, hair. | 2 |
+| **Stand-in part** | A simple piece that takes the place of one somebody else is still making. | 17 |
 | **State** | Everything one must know to go on from here. | 10 |
 | **Streaming** | Passing an answer on piece by piece instead of at the end. | 9 |
 | **STUN, TURN** | Helpers across the internet: one tells you your public address, the other passes everything on. | 6 |
