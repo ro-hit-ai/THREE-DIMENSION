@@ -434,12 +434,12 @@ export function createOutfit({ body, head, bones, model, fit = null, changed = n
    * @returns {{hatPlane: THREE.Vector4, covered: boolean}} the plane above which hair is hidden, and whether an outer garment carries the print
    */
   function wear(look, { at, hair = { top: 0.01, wide: 0.01 }, print = null } = {}) {
-    clear(); slimLegs(false); let under = null; // garments are measured on the shipped body
+    clear(); slimLegs(false); let under = null, sewn = null; // garments are measured on the shipped body
     const def = LAYERS[look.layer], closed = def?.closed ? def.off : 0;
     if (def) {
       const material = (o) => clothMaterial({ a: look.layerColor, b: look.layerColor2, kind: look.layerPattern, rough: look.layer === 'jacket' ? 0.55 : 0.85, cut: def.cut, neck: def.neck, trim: def.trim, lapel: def.lapel, print: def.closed ? print : null, ...o });
       const coat = tailored(look.layer);
-      if (coat) { for (const m of sewTailored(coat, body, { a: look.layerColor, b: look.layerColor2, metal: METALS.gold, kind: look.layerPattern, print: def.closed ? print : null, skeleton: fit?.skeleton })) group.skin(m); under = coat.data.head; inUse = wearing(coat); } else group.skin(garment(def, material()));
+      if (coat) { for (const m of sewTailored(coat, body, { a: look.layerColor, b: look.layerColor2, metal: METALS.gold, kind: look.layerPattern, print: def.closed ? print : null, skeleton: fit?.skeleton })) group.skin(m); under = coat.data.head; sewn = coat.data; inUse = wearing(coat); } else group.skin(garment(def, material()));
       if (def.skirt && !coat) group.skin(skirt(0.975, def.skirt[0], def.skirt[1], def.off + 0.004, material({ cut: [0, 0, 1, def.skirt[0]], neck: 9 }), 0.002));
       if (def.hood && !coat) { // the hood lies on the back, its edge comes round the neck
         const g = new THREE.SphereGeometry(1, 28, 18); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); p.setXYZ(i, x * 0.105, 1.475 + y * 0.075, -0.105 + z * 0.05 + 0.03 * (y > 0 ? y : 0)); } g.computeVertexNormals(); clothPart(g, 3);
@@ -467,7 +467,7 @@ export function createOutfit({ body, head, bones, model, fit = null, changed = n
     if (at) { let a = 0, b = 0; for (let i = 0; i < shipped.length; i += 3) if (shipped[i + 1] > 1.72) { a = Math.max(a, Math.abs(shipped[i])); b = Math.max(b, Math.abs(at[i])); } grow = Math.max(0.95, Math.min(1.12, b / a)); }
     slimLegs(look.bottom !== 'trousers' && look.legs !== 'trousers');
     if (under) hideUnder(under); // last: things are measured on the whole body
-    return { grow, hatPlane: wearHat(look.hat, look.hatColor, hair, grow), covered: !!def?.closed };
+    return { grow, hatPlane: wearHat(look.hat, look.hatColor, hair, grow), covered: !!def?.closed, sewn }; // sewn: the garment made as cloth, for hair that lies on it (hairOver.js)
   }
   /** Before the body's vertices change (another figure, female.js): takes everything off and gives the legs back their own shape. */
   function release() { clear(); slimLegs(false); }
