@@ -5,16 +5,16 @@ A city square in the evening, with lit cafés all round, where people walk about
 ## Using it
 
 1. Press **World** in the menu. On a phone **People** opens and closes the list with your name and who is there. A short guide in it says how to walk, meet someone and say hello. You stand on the square. Walk with the arrow keys or W A S D, or click or touch the ground. Drag to look round.
-2. Come near someone. Two with a profile are both asked whether they would like to **hang out**; if one has none, whether they would
-   like to go **for a walk**. Walking on, or **Not now**, ends it; the same two are not asked again for a minute.
-3. If both say yes, each picks the beach, the mountains, a car ride or, on a hangout, a candlelit table. Neither sees the other's pick before both have picked.
-4. Different picks: each is told the other's, and can go there instead or keep their own. If both keep theirs, both pick again.
+2. The two big buttons need nobody's yes: **Hang out** takes you to the rooftop, to whoever is there already, and **Drive** sets off in a car at once.
+3. Everybody on the square sees under them what is going on now ("Asha: out for a drive, a seat is free") and gets there with one press, **Join** or **Hop in**. So nobody has to find the other one first.
+4. Come near someone, touch them, or press **Go** beside their name, and suggest a place: the beach, the mountains, a car ride or, if both have a profile, a candlelit table. They say **Yes, let's go**, **Not now**, or
+   suggest something else, which you answer in the same way. Walking on ends it, and the same two are not asked again for a minute.
 5. To hang out makes you connected in Friends the moment you both go (not before: until then a yes can be taken back), and the Friends panel opens with the question
    cards and games (docs/DATING_DATE.md). On a walk nothing is kept: talk, or type and your avatar says it.
    There are also stickers, voice messages (up to 30 seconds, played when one presses them), and **Selfie**: a picture of you both, taken only when both
    say yes. Each keeps it or throws it away on their own page. **Block** ends it and hides you from each other; **Back** goes to the square.
 
-**Where to?** The quick way to get about: press it and type what you want ("the beach", "a car ride with Asha", "sit down", someone's name), or press a picture. Your avatar walks to a person, a seat or the
+**Places.** The quick way to get about: press it and type what you want ("the beach", "a car ride with Asha", "sit down", someone's name), or press a picture. Your avatar walks to a person, a seat or the
 fountain by itself, also when the person walks on. For the beach, the mountains or a car ride you pick someone, and they are asked wherever they stand; for the beach, the mountains and the rooftop the group
 hangouts there are shown too. Touching someone's avatar, or **Go** beside their name, opens it with that person. They can always say no, and are then not asked again by you for a minute. An invitation nobody
 answers ends after 45 seconds. *Don't approach me* and *Mute* keep invitations away as well; whoever asked hears only that it does not work just now. People you were away with before are marked **met before**.
@@ -31,9 +31,10 @@ What you type in the car shows in a cloud beside your head, and your avatar says
 **The car ride.** One of the two drives through the streets, the other rides along and sees the same. Arrow keys (or W A S D) on a computer, the round pad on a phone. **May I drive?** asks for the
 wheel: after a yes the car stops and the other one has it. Talking, stickers, voice messages, the selfie, Block and Report are as on a walk (on a phone under **More**). If one leaves, the other can drive on.
 
-**Group hangouts.** Press **Group hangouts** on the square to see the ones that are open, or start one: pick what it is about (an interest), where (beach, mountains,
-rooftop) and for how many (3 to 10). Whoever joins leaves the square and stands with the others. **Send** writes to everyone, **Say it** lets your avatar say it, and there are
-stickers, voice messages and **Talk**. Whoever started it can mute someone for everyone, or remove them; a removed person cannot come back. When they leave, whoever has
+**Group hangouts.** **Hang out** joins the open one with the most people, or opens one on the rooftop for six. For another place, a topic (an interest) or a size from 3 to 10, start one yourself under **Places**.
+Whoever joins leaves the square and stands with the others. As long as you are alone there you only see that others can join, and **Play a quiz while you wait**; with somebody there, the box to write to everyone,
+**Games**, **Talk** and **Stickers**, and under **More** the rest: **Say it aloud** (your avatar speaks), a
+voice message, **Sit** and your own face. Whoever started it can mute someone for everyone, or remove them; a removed person cannot come back. When they leave, whoever has
 been there longest takes over. Anyone can mute someone for themselves, block and report. After a block the two no longer see, hear or read each other, and the others
 notice nothing; if one of the two runs the hangout, the other one leaves it. A hangout with someone you blocked, or who blocked you, is not in your list.
 
@@ -61,7 +62,7 @@ began) and on a hangout; read with `scripts/dating_reports.py` (docs/DATING_SAFE
 ## How it works
 
 - `backend/app/lobby.py` has the rules; it runs in the room server (docs/ROOMS.md), one square per server, six people at once. Everything that protects people is decided there: who sees
-  whom, who may be asked, how far one can move at a time, and that a pick is secret. Nothing is stored.
+  whom, who may be asked, how far one can move at a time, and that nobody says yes for the other one. Nothing is stored.
 - When two agree, the server makes a room for exactly two, and both pages join it as they would any live room.
 - `backend/app/lobby_dating.py` is what the lobby asks Friends: whether the key opens the profile, who blocked whom, the connection, a report. A page is given the other's profile id only when
   the two are connected or it blocks them. The key goes to one's own backend only: with another room server set in Live rooms, there are walks and no hangouts.
@@ -74,8 +75,7 @@ began) and on a hangout; read with `scripts/dating_reports.py` (docs/DATING_SAFE
 - `frontend/src/world/ride.js` is the driving: whoever has the wheel moves the car and says eight times a second where it is; the other page checks that and follows. `rideView.js` puts it on the
   stage, `roads.js` says where a car may be, `places/car.js` and `places/streets.js` are the car and the streets. The server only says who drives first. Two with a profile are connected by a ride
   as by any hangout, but it is shown here and not in Friends, so Block in the car blocks in Friends too.
-- `frontend/src/world/travel.js` is "Where to?": what was typed is read in the page itself, by simple rules in English. An invitation (`lobby-invite`) is a meeting like any other on the server, only that the first
-  pick is no secret. `lobby-rejoin` lets someone back into a car: the server checks that they were in it, that exactly one person still is, and that neither blocked the other.
+- `frontend/src/world/travel.js` is "Places": what was typed is read in the page itself, by simple rules in English. An invitation (`lobby-invite`) is a meeting like any other on the server. `lobby-rejoin` lets someone back into a car: the server checks that they were in it, that exactly one person still is, and that neither blocked the other.
 - **Friends on the square**: `lobby_dating.py` friends () says who is connected. Only between two who are does the server tell a profile's id (`friend`), so the page can find them in the Friends panel
   (`dating/people.js` square). It is looked up when somebody comes in. Blocking someone in the panel blocks them on the square as well.
 - **Met before**: a browser keeps the server's tags of the people it was away with (`worldMet`, as `worldBlocked` for blocks) and says them on coming in; only that browser is told who it is. Blocking someone forgets them.
@@ -91,7 +91,7 @@ began) and on a hangout; read with `scripts/dating_reports.py` (docs/DATING_SAFE
 ## Checked, and not
 
 Checked: the rules (`backend/tests/test_lobby.py`, `test_lobby_dating.py`), our side (`frontend/test/world.test.js`), the walk (`frontend/test/walk.test.js`), and two real Chrome windows on one computer that
-met, picked different places, agreed and went, one of them of phone size.
+met, suggested places and went, one of them of phone size.
 
 Measured on a laptop with integrated graphics (window 1366 x 768), six people walking: 60 pictures a second in both looks, 15 ms for one picture; alone on the square 10 ms.
 Before far avatars were drawn more simply (docs/CARTOON_LOOK.md), the stylized look came to 26 with six.
