@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import * as THREE from 'three';
 import { TAILORED } from '../src/avatar/outfit.js';
-import { insideOf, readGarment, sewTailored } from '../src/avatar/tailored.js';
+import { FABRICS, MADE_OF, closeHood, insideOf, readGarment, sewTailored } from '../src/avatar/tailored.js';
 import { WARDROBE } from '../src/avatar/wardrobe.js';
 
 const folder = new URL('../public/models/clothes/', import.meta.url), load = (name) => { const f = readFileSync(new URL(`${name}.bin`, folder)); return readGarment(f.buffer.slice(f.byteOffset, f.byteOffset + f.length)); };
@@ -56,4 +56,15 @@ test('what is worn under a garment is told how much room there is, all round and
     for (let i = 0; i < data.head.vertices; i++) { const x = data.position[3 * i], z = data.position[3 * i + 2]; if (Math.abs(data.position[3 * i + 1] - 0.9) > 0.01 || Math.abs(x) > 0.3) continue; const k = Math.round(((Math.atan2(x, z) / (2 * Math.PI)) * 48 + 48) % 48) % 48; assert.ok(insideOf(data, 0.9)[k].r <= Math.hypot(x, z) + 1e-9, name); }
   }
   assert.ok(insideOf(load('jacket-her'), 0.9).some((v) => v.open), 'the jacket stands open'); assert.ok(insideOf(load('hoodie-her'), 0.9).every((v) => !v.open), 'the hoodie does not');
+});
+
+test('every garment is made of a cloth the shader knows, and the hood closes at the throat', () => {
+  for (const n of TAILORED) assert.ok(FABRICS.includes(MADE_OF[n]), n);
+  for (const w of ['him', 'her']) {
+    const { position } = load(`hoodie-${w}`), before = position.slice(); closeHood(position);
+    for (let i = 0; i < position.length; i += 3) {
+      assert.equal(position[i + 1], before[i + 1]); assert.ok(Math.abs(position[i] - before[i]) < 0.012);
+      if (before[i + 1] < 1.42 || before[i + 2] < 0.02) assert.equal(position[i], before[i], 'only at the throat');
+    }
+  }
 });

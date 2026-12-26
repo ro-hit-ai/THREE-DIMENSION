@@ -114,3 +114,18 @@ test('looks: grown-up clothes first, every one in a group and with its pictures;
   for (const l of LOOKS) for (const k of ['male', 'female']) assert.ok(fs.existsSync(new URL(`../public/ui/outfit-${k}-${l.name.toLowerCase().replace(/[^a-z]+/g, '')}.webp`, import.meta.url)), `${k} ${l.name}`);
   for (let i = 1; i < 300; i++) { const l = surpriseLook(seeded(i)); assert.deepEqual([l.hat, l.print, l.hairFx, l.backdrop, l.bottom], ['none', '', 'none', 'studio', 'trousers']); assert.ok(!['cape', 'sherwani', 'anarkali'].includes(l.layer) && !['heart', 'star'].includes(l.eyewear)); }
 });
+
+test('a skirt goes with the legs, so that it lies over them when someone sits, and a plain one has no white hem', async () => {
+  const r = await rig(), bones = r.parts.body.skeleton.bones.map((b) => b.name);
+  for (const bottom of ['skirt', 'longskirt']) {
+    r.wear({ bottom, bottomColor: '#6a1f2c' });
+    const m = worn(r).at(-1), g = m.geometry.attributes, moves = (i, part) => { let w = 0; for (let k = 0; k < 4; k++) if (bones[g.skinIndex.getComponent(i, k)].endsWith(part)) w += g.skinWeight.getComponent(i, k); return w; };
+    assert.ok(g.outward, 'kept off the legs');
+    for (let i = 0; i < g.position.count; i++) {
+      const y = g.position.getY(i), w = g.skinWeight; assert.ok(Math.abs(w.getX(i) + w.getY(i) + w.getZ(i) + w.getW(i) - 1) < 1e-5);
+      if (y < 0.7) assert.ok(moves(i, 'Thigh') + moves(i, 'Calf') > 0.99, `${bottom} at ${y}`);
+      if (y < 0.35) assert.ok(moves(i, 'Calf') > 0.7, 'below the knee with the shins');
+    }
+    const s = { uniforms: {}, vertexShader: '', fragmentShader: '' }; m.material.onBeforeCompile(s); assert.notEqual(s.uniforms.clothB.value.getHexString(), 'ffffff');
+  }
+});

@@ -26,9 +26,9 @@ function rng(seed) {
  * locks: on each side; gather: how far a lock draws together at its tips (0..1); uneven: how much shorter a lock may be; frame: how much shorter the layers beside the face are
  */
 export const HER_HAIR = {
-  long: { across: 60, high: 30, arch: 0.09, lift: 0.3, wisps: 0.3, strands: 9000, segments: 26, width: 0.0034, body: 0.02, part: 0.012, tip: (u, r) => 1.285 - 0.05 * u - 0.05 * r * r, wave: 0.0065, waveLength: 0.2, forward: 0.24, tuck: 0.012, locks: 22, gather: 0.8, uneven: 0.06, frame: 0.095, point: 0.045, depth: 0.5 },
-  longwavy: { across: 60, high: 30, arch: 0.095, lift: 0.3, wisps: 0.3, strands: 9000, segments: 34, width: 0.0034, body: 0.024, part: 0.024, tip: (u, r) => 1.3 - 0.05 * u - 0.05 * r * r, wave: 0.0125, waveLength: 0.135, forward: 0.27, tuck: 0.004, locks: 20, gather: 0.78, uneven: 0.06, frame: 0.09, point: 0.05, depth: 0.55 },
-  bob: { across: 60, high: 30, arch: 0.095, lift: 0.3, wisps: 0.3, strands: 8000, segments: 22, width: 0.0034, body: 0.021, part: 0.026, tip: (u, r) => 1.556 + 0.02 * u + 0.012 * r * r, wave: 0.006, waveLength: 0.13, forward: 0, tuck: 0.02, locks: 20, gather: 0.72, uneven: 0.014, frame: 0.012, point: 0.016, depth: 0.5 },
+  long: { across: 63, high: 31, arch: 0.075, lift: 0.2, wisps: 0.4, strands: 9000, segments: 26, width: 0.0034, body: 0.0175, part: 0.012, tip: (u, r) => 1.285 - 0.05 * u - 0.05 * r * r, wave: 0.0065, waveLength: 0.2, forward: 0.24, tuck: 0.012, locks: 22, gather: 0.8, uneven: 0.06, frame: 0.095, point: 0.045, depth: 0.5 },
+  longwavy: { across: 63, high: 31, arch: 0.075, lift: 0.2, wisps: 0.4, strands: 9000, segments: 34, width: 0.0034, body: 0.021, part: 0.024, tip: (u, r) => 1.3 - 0.05 * u - 0.05 * r * r, wave: 0.0125, waveLength: 0.135, forward: 0.27, tuck: 0.004, locks: 20, gather: 0.78, uneven: 0.06, frame: 0.09, point: 0.05, depth: 0.55 },
+  bob: { across: 63, high: 31, arch: 0.075, lift: 0.2, wisps: 0.4, strands: 8000, segments: 22, width: 0.0034, body: 0.0185, part: 0.026, tip: (u, r) => 1.556 + 0.02 * u + 0.012 * r * r, wave: 0.006, waveLength: 0.13, forward: 0, tuck: 0.02, locks: 20, gather: 0.72, uneven: 0.014, frame: 0.012, point: 0.016, depth: 0.5 },
 };
 /**
  * A man's longer hair, all of it parted and falling, with cuts of his own: to the cheekbones (wavy), to the jaw (bob), to the shoulders (long, longwavy).
@@ -142,8 +142,9 @@ export function buildHerHair(style, { seed = 11, figure = 'her' } = {}) {
       for (const e of [-1, 1]) {
         const o = first + 2 * i + (e > 0 ? 1 : 0);
         for (let j = 0; j < 3; j++) { positions[3 * o + j] = p[j] + e * w * across[j]; normals[3 * o + j] = nn[j]; alongs[3 * o + j] = along[j]; }
+        // shade: the parting is a fine dark line
         // the hairs of a strand end from 0.45 on (strandMaterial): his only near the tip, so the ends are full
-        card[3 * o] = single ? 0.5 + 0.05 * e : e > 0 ? 1 : 0; card[3 * o + 1] = cfg.arch && !single ? 0.12 + 0.33 * smooth(0, 0.45, t) + 0.55 * smooth(0.64, 1, t) : mix(single || edge > 0.5 ? 0.35 : 0.12, 1, t); card[3 * o + 2] = id; shade[o] = tone * light[i] * mix(1, (0.78 + 0.5 * lock.tone) * (1 - cfg.depth * outer), smooth(0.05, 0.45, t)); hairs[o] = (2 * w) / HAIR_GAP;
+        card[3 * o] = single ? 0.5 + 0.05 * e : e > 0 ? 1 : 0; card[3 * o + 1] = cfg.arch && !single ? 0.12 + 0.33 * smooth(0, 0.45, t) + 0.55 * smooth(0.64, 1, t) : mix(single || edge > 0.5 ? 0.35 : 0.12, 1, t); card[3 * o + 2] = id; shade[o] = tone * light[i] * (cfg.arch && start < 0.02 && !combed ? mix(0.5, 1, smooth(0, 0.07, t)) : 1) * mix(1, (0.78 + 0.5 * lock.tone) * (1 - cfg.depth * outer), smooth(0.05, 0.45, t)); hairs[o] = (2 * w) / HAIR_GAP;
       }
       if (i < n - 1) { const o = first + 2 * i; indices.set([o, o + 1, o + 2, o + 1, o + 3, o + 2], q); q += 6; }
     }

@@ -72,7 +72,8 @@ function addCartoon(shader, uniform, far, { uv = 'vMapUv', reach = 0.007, eye = 
     .replace('#include <opaque_fragment>', `
       if (cartoon < 0.5) { // the finish of the realistic look: the lamps behind trace the outline, warm, and colours a little fuller than in life
         #if NUM_DIR_LIGHTS > 3
-        float turned = 1.0 - saturate(max(dot(nonPerturbedNormal, normalize(vViewPosition)), dot(normal, normalize(vViewPosition)))), rim = turned * turned * turned;
+        float turned = 1.0 - ${hair ? 'abs(dot(nonPerturbedNormal, normalize(vViewPosition)))' : 'saturate(max(dot(nonPerturbedNormal, normalize(vViewPosition)), dot(normal, normalize(vViewPosition))))'}, // hair seen from inside faces away: that is no edge, or it was one flat grey
+           rim = turned * turned * turned;
         vec3 behind = directionalLights[2].color * saturate(0.35 + 0.65 * dot(nonPerturbedNormal, directionalLights[2].direction)) + directionalLights[3].color * saturate(0.35 + 0.65 * dot(nonPerturbedNormal, directionalLights[3].direction));
         outgoingLight += rim * behind * vec3(1.0, 0.86, 0.74) * (0.10 + 0.55 * diffuseColor.rgb)${hair ? ' * 0.5' : ''};
         #endif

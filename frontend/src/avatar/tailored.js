@@ -37,12 +37,20 @@ export function takeIn(position) {
   }
 }
 
+/** The two halves of the hood meet at the throat: they were sewn two centimetres apart, which left a square step. */
+export function closeHood(position) {
+  for (let i = 0; i < position.length; i += 3) {
+    const x = Math.abs(position[i]), on = step(position[i + 1], 1.425, 1.45) * step(position[i + 2], 0.03, 0.05);
+    if (x < 0.055 && on > 0) position[i] = Math.sign(position[i]) * THREE.MathUtils.lerp(x, (0.055 * Math.max(0, x - 0.011)) / 0.044, on);
+  }
+}
+
 /** @returns {Promise<{data, folds: THREE.Texture, cloth: THREE.Texture}>} loaded once; a failed load may be tried again */
 export function loadTailored(name) {
   if (!coming.has(name)) {
     const picture = (end) => new THREE.TextureLoader().loadAsync(`${CLOTHES_URL}${name}-${end}.webp`).then((t) => { t.anisotropy = 8; return t; });
     const file = fetch(`${CLOTHES_URL}${name}.bin`).then((r) => { if (!r.ok) throw new Error(`${name}: ${r.status}`); return r.arrayBuffer(); });
-    coming.set(name, Promise.all([file, picture('normal'), picture('cloth')]).then(([b, folds, cloth]) => { const k = { data: readGarment(b), folds, cloth }; here.set(name, k); return k; }));
+    coming.set(name, Promise.all([file, picture('normal'), picture('cloth')]).then(([b, folds, cloth]) => { const k = { data: readGarment(b), folds, cloth }; if (name.startsWith('hoodie')) closeHood(k.data.position); here.set(name, k); return k; }));
     coming.get(name).catch(() => coming.delete(name));
   }
   return coming.get(name);
@@ -73,26 +81,64 @@ export function wearing(kept) {
   return { off() { kept.users--; const t = setTimeout(() => { if (!kept.users) { kept.folds.dispose(); kept.cloth.dispose(); } }, 5000); t.unref?.(); } };
 }
 
+/** What each garment is made of: the same colour looks like another cloth on each (FABRIC_GLSL). */
+export const FABRICS = ['cotton', 'denim', 'wool', 'leather', 'silk', 'knit'];
+export const MADE_OF = { denim: 'denim', blazer: 'wool', overcoat: 'wool', waistcoat: 'wool', jacket: 'leather', sherwani: 'silk', anarkali: 'silk', nehru: 'silk', sweater: 'knit', hoodie: 'cotton', kurta: 'cotton' };
+const is = (name) => `fabric == ${FABRICS.indexOf(name)}`;
+/** Weave, stitches and wear, on top of the person's own colour or pattern. p: metres on the garment (clothAt); ridge: 0 in a fold or seam, 1 outside. What is finer than two pixels fades out, so it never shimmers. */
+const FABRIC_GLSL = /* glsl */`
+  uniform int fabric; float fabricRough = 0.0;
+  float fineAs(float size, float px) { return 1.0 - smoothstep(0.25, 0.5, px / size); }
+  vec3 fabricTone(vec3 c, vec2 p, float ridge, float px) {
+    if (${is('denim')}) { // washed out in soft patches and where it rubs, with the slanting lines of its weave
+      float worn = smoothstep(0.35, 0.8, 0.6 * clothNoise(p / 0.07) + 0.4 * clothNoise(p / 0.022 + 7.0)) * smoothstep(0.55, 0.95, ridge);
+      float twill = (abs(fract((p.x + 0.6 * p.y) / 0.0032) - 0.5) - 0.25) * fineAs(0.0032, px), yarn = (clothNoise(vec2(p.x / 0.0016, p.y / 0.02)) - 0.5) * fineAs(0.0016, px);
+      return mix(c, c * 1.45 + 0.035, 0.6 * worn) * (1.0 + 0.5 * twill + 0.3 * yarn);
+    }
+    if (${is('wool')}) return c * (1.0 + 0.3 * (clothNoise(p / 0.002) - 0.5) * fineAs(0.002, px) + 0.09 * (clothNoise(p / 0.006) - 0.5)); // flecked
+    if (${is('leather')}) { float grain = clothNoise(p / 0.003) * fineAs(0.003, px), crease = clothNoise(vec2(p.x / 0.05, p.y / 0.014)); fabricRough = 0.14 * (crease - 0.5) + 0.1 * grain; return c * (0.94 + 0.1 * crease - 0.08 * grain); }
+    if (${is('knit')}) { // columns of stitches, each a small V
+      vec2 q = p / vec2(0.0085, 0.0065); float col = abs(fract(q.x) - 0.5) * 2.0, v = abs(fract(q.y + 0.55 * col) - 0.5) * 2.0;
+      return c * (1.0 - (0.42 * smoothstep(0.6, 1.0, col) + 0.22 * smoothstep(0.55, 1.0, v)) * fineAs(0.0085, px) - 0.08 * clothNoise(p / 0.05));
+    }
+    return c;
+  }`;
+/** How each cloth takes the lamps, after the ordinary light: silk gleams along its folds in its own colour, wool and knit have a soft down at the edge. */
+const FABRIC_LIGHT = /* glsl */`
+  #if NUM_DIR_LIGHTS > 0
+  if (gl_FrontFacing && fabric > 1) {
+    vec3 clothV = normalize(vViewPosition); float down = pow(1.0 - saturate(dot(normal, clothV)), 2.5);
+    for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
+      vec3 clothL = directionalLights[i].direction; float on = smoothstep(-0.1, 0.5, dot(normal, clothL)), h = saturate(dot(normal, normalize(clothL + clothV)));
+      if (${is('silk')}) reflectedLight.directSpecular += directionalLights[i].color * on * (0.3 * pow(h, 9.0) + 0.16 * pow(h, 45.0)) * (diffuseColor.rgb + 0.03);
+      else if (${is('wool')} || ${is('knit')}) reflectedLight.directDiffuse += directionalLights[i].color * on * down * 0.16 * (diffuseColor.rgb + 0.02);
+    }
+  }
+  #endif`;
+
 /** cloth picture: red = trim (embroidery, stitching, cords), green = light that reaches into folds and seams, blue = metal (zips, snaps) */
-function material({ folds, cloth, data: { head } }, { a, b, kind, print }, skirt) {
+function material({ folds, cloth, data: { head } }, { a, b, kind, print, fabric }, skirt) {
   const m = new THREE.MeshStandardMaterial({ color: a, roughness: head.rough, normalMap: folds, side: THREE.DoubleSide });
-  const uniforms = { clothMap: { value: cloth }, clothA: { value: m.color }, clothB: { value: new THREE.Color(b) }, clothKind: { value: Math.max(0, PATTERNS.indexOf(kind)) }, trimIs: { value: new THREE.Vector2(head.metal, head.trimRough) }, printMap: { value: print }, printOn: { value: print ? 1 : 0 }, sleeveless: { value: ['torso', 'back'].includes(head.hide) } };
+  const uniforms = { clothMap: { value: cloth }, clothA: { value: m.color }, clothB: { value: new THREE.Color(b) }, clothKind: { value: Math.max(0, PATTERNS.indexOf(kind)) }, trimIs: { value: new THREE.Vector2(head.metal, head.trimRough) }, printMap: { value: print }, printOn: { value: print ? 1 : 0 }, sleeveless: { value: ['torso', 'back'].includes(head.hide) }, fabric: { value: Math.max(0, FABRICS.indexOf(fabric)) } };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms, skirt?.uniforms);
     s.vertexShader = `varying vec3 vCloth;\n${s.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\n vCloth = position;');
     if (skirt) s.vertexShader = s.vertexShader.replace('#include <skinning_pars_vertex>', `#include <skinning_pars_vertex>${LEGS_GLSL}`).replace('#include <skinning_vertex>', `#include <skinning_vertex>${LEGS_MAIN}`);
-    s.fragmentShader = `uniform sampler2D clothMap; uniform vec3 clothA, clothB; uniform int clothKind; uniform vec2 trimIs; uniform bool sleeveless; float clothShine = 0.0;\n${CLOTH_GLSL}\n${PRINT_GLSL}\n${s.fragmentShader}`
+    s.fragmentShader = `uniform sampler2D clothMap; uniform vec3 clothA, clothB; uniform int clothKind; uniform vec2 trimIs; uniform bool sleeveless; float clothShine = 0.0;\n${CLOTH_GLSL}\n${PRINT_GLSL}\n${FABRIC_GLSL}\n${s.fragmentShader}`
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec3 sewn = texture2D(clothMap, vNormalMapUv).rgb; float outside = gl_FrontFacing ? 1.0 : 0.0; if (sleeveless && !gl_FrontFacing && vCloth.y > 1.41 && abs(vCloth.x) > 0.08) discard; // its lining at the armhole, which stood over the shirt as a black edge
         float thread = outside * smoothstep(0.2, 0.7, sewn.r), glint = outside * smoothstep(0.15, 0.6, sewn.b);
         int part = vNormalMapUv.x > 0.765 ? 1 : 0; // the sleeves lie at the right of the picture
-        vec3 made = clothPattern(clothKind, clothAt(vCloth, part), clothA, clothB, clothShine);
+        vec2 onIt = clothAt(vCloth, part); vec3 made = clothPattern(clothKind, onIt, clothA, clothB, clothShine);
+        made = fabricTone(made, onIt, sewn.g, max(length(dFdx(vCloth)), length(dFdy(vCloth))));
         if (part == 0) made = withPrint(made, vCloth);
         diffuseColor.rgb = mix(mix(made, clothB, thread), vec3(0.55, 0.56, 0.58), glint) * mix(0.4, sewn.g, outside);`)
       // where a raised arm stretches the cloth its folds may point away from the eye, which would shine like glass
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n { vec3 eye = normalize(vViewPosition); normal = normalize(normal + eye * max(0.0, 0.3 - dot(normal, eye))); }')
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(mix(mix(roughnessFactor, 0.25, clothShine), trimIs.y, thread), 0.3, glint);')
-      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = max(max(0.7 * clothShine, trimIs.x * thread), 0.85 * glint);');
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(mix(mix(clamp(roughnessFactor + fabricRough, 0.2, 1.0), 0.25, clothShine), trimIs.y, thread), 0.3, glint);')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = max(max(0.7 * clothShine, trimIs.x * thread), 0.85 * glint);')
+      .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>\n if (${is('leather')}) material.specularColor *= 1.7;`)
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${FABRIC_LIGHT}`);
   };
   m.customProgramCacheKey = () => (skirt ? 'tailored skirt' : 'tailored');
   return m;
@@ -123,8 +169,20 @@ function legs({ head, position }, skeleton) {
   return { uniforms: { legFrom: { value: from }, legTo: { value: to }, legBone: { value: bone } }, outward: new THREE.BufferAttribute(out, 4) };
 }
 
+/** The same for a skirt made in code (outfit.js): sets its points' way out and lets its own material know where the legs are. */
+export function keepOffLegs(mesh, loose) { // loose: 0..1 per point, 0 where a garment lies over it (it stays inside that)
+  const at = mesh.geometry.attributes.position, m = mesh.material, own = m.onBeforeCompile, key = m.customProgramCacheKey(), l = legs({ head: { vertices: at.count }, position: at }, mesh.skeleton);
+  if (!l) return;
+  loose.forEach((v, i) => l.outward.setW(i, v * l.outward.getW(i))); mesh.geometry.setAttribute('outward', l.outward);
+  m.onBeforeCompile = (s, renderer) => {
+    own.call(m, s, renderer); Object.assign(s.uniforms, l.uniforms);
+    s.vertexShader = s.vertexShader.replace('#include <skinning_pars_vertex>', `#include <skinning_pars_vertex>${LEGS_GLSL}`).replace('#include <skinning_vertex>', `#include <skinning_vertex>${LEGS_MAIN}`);
+  };
+  m.customProgramCacheKey = () => `${key} over legs`;
+}
+
 /** @param skeleton the bones to bind to (hers, bound as his, on the woman) @returns {THREE.SkinnedMesh[]} the garment and its buttons, if it has any */
-export function sewTailored(kept, body, { a, b, metal, kind = 'plain', print = null, skeleton = body.skeleton }) {
+export function sewTailored(kept, body, { a, b, metal, kind = 'plain', print = null, fabric = 'cotton', skeleton = body.skeleton }) {
   const { head, position, normal, uv, bones, weight, index } = kept.data, own = head.bones.map((n) => skeleton.bones.findIndex((x) => x.name === n));
   if (own.includes(-1)) throw new Error('other bones');
   const bind = (g, m) => { const o = new THREE.SkinnedMesh(g, m); o.bind(skeleton, body.bindMatrix); o.frustumCulled = false; o.castShadow = o.receiveShadow = true; return o; };
@@ -132,7 +190,7 @@ export function sewTailored(kept, body, { a, b, metal, kind = 'plain', print = n
   g.setAttribute('position', new THREE.BufferAttribute(position, 3)); g.setAttribute('normal', new THREE.BufferAttribute(normal, 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2, true));
   g.setAttribute('skinIndex', new THREE.BufferAttribute(Uint16Array.from(bones, (i) => own[i]), 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(weight, 4, true)); g.setIndex(new THREE.BufferAttribute(index, 1));
   const skirt = head.hem < 0.75 ? legs({ head, position: g.attributes.position }, skeleton) : null; if (skirt) g.setAttribute('outward', skirt.outward);
-  const coat = bind(g, material(kept, { a, b, kind, print }, skirt));
+  const coat = bind(g, material(kept, { a, b, kind, print, fabric }, skirt));
   if (!head.buttons.length) return [coat];
   const gold = head.button.color === 'gold', one = new THREE.SphereGeometry(head.button.size, 14, 8), p = [], n = [], si = [], sw = [], ix = [];
   for (const k of head.buttons) {
