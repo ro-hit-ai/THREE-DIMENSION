@@ -427,9 +427,10 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
   const cars = el('div', { className: 'world-row world-cars', hidden: true }, ...Object.entries(CARS).map(([k, name]) => { const b = button(name, () => { drive.ride?.choose(k); if (drive.ride?.model === k) saveCar(window.localStorage, k); }); b.dataset.car = k; return b; })); cars.setAttribute('role', 'group'); cars.setAttribute('aria-label', 'Which car');
   const paints = el('div', { className: 'world-paints', hidden: true }, ...Object.entries(PAINTS).map(([k, [name, c]]) => { const b = button('', () => { drive.ride?.colour(k); if (drive.ride?.paint === k) savePaint(window.localStorage, k); }); b.style.setProperty('--paint', c); b.dataset.paint = k; b.title = name; b.setAttribute('aria-label', name); return b; }));
   paints.setAttribute('role', 'group'); paints.setAttribute('aria-label', 'Colour of the car');
-  let painting = false; const colour = withIcon(button('', () => { painting = !painting; drawPaints(); }, 'world-colour'), 'car', 'Your car');
+  let painting = false; const colour = withIcon(button('', () => { painting = !painting; if (painting && trip.classList.contains('open')) moreRide.click(); drawPaints(); }, 'world-colour'), 'car', 'Your car');
   function drawPaints() {
-    const may = drive.on && !!drive.ride?.driving && away?.met, two = !!rooms.view?.peers.length; painting &&= may && !two; colour.hidden = !may || two; cars.hidden = paints.hidden = !(may && (two || painting)); trip.classList.toggle('painting', painting); colour.setAttribute('aria-expanded', String(painting)); // with somebody beside us the colours are under More
+    const may = drive.on && !!drive.ride?.driving && away?.met, two = !!rooms.view?.peers.length; painting &&= may && !drive.ride.wish && drive.ride.ask !== 'asks'; colour.hidden = !may; cars.hidden = paints.hidden = !painting; trip.classList.toggle('painting', painting); colour.setAttribute('aria-expanded', String(painting)); // a question of theirs comes first
+    const to = two && !painting ? tools : foot; if (colour.parentElement !== to) to.prepend(colour); iconWords(colour, painting ? 'Done' : '[car] Your car'); // with somebody beside us it is under More; while one chooses, only the car and the two rows are seen
     for (const b of cars.children) b.setAttribute('aria-pressed', String(b.dataset.car === drive.ride?.model));
     for (const b of paints.children) b.setAttribute('aria-pressed', String(b.dataset.paint === drive.ride?.paint));
   }
@@ -481,7 +482,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
   /** What was said since the one who is with us now came: several can hop in one after the other. */
   const HEARD = 25; let heardGoes = Infinity; // seconds their words stay in the panel; when they go
   const saidHere = () => (rooms.view?.log ?? []).filter((l) => l.at >= (away?.since ?? 0));
-  const backBtn = button('Back', () => { if (rooms.view?.peers.length) duo.left(); backToSquare(); });
+  const backBtn = button('Back', () => { if (rooms.view?.peers.length) duo.left(); backToSquare(); }, 'world-back');
   let safety; const carBack = withIcon(button('', () => drive.ride?.back(), 'primary'), 'car', 'Back to the car');
   // on a phone in the car the line to type in opens only when wanted: the road needs the room
   const write = withIcon(button('', () => { const on = trip.classList.toggle('writes'); write.setAttribute('aria-expanded', String(on)); if (on) words.focus(); }, 'world-write'), 'message', 'Write'); write.setAttribute('aria-expanded', 'false');
