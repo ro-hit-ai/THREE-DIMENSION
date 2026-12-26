@@ -8,6 +8,7 @@ import { KEY, MOST, ROOM, corners, firstPlan, fresh, inside, keepPlan, keptPlan,
 import { besideSeat, canSit, createFloor, createWalker, seatFor, seatsOf } from '../src/home/walk.js';
 import { createFlat } from '../src/home/flat.js';
 import { GIFTS } from '../src/home/gifts.js';
+import { SAMPLES } from '../src/home/samples.js';
 
 const near = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) <= e, `${a} is not ${b}`);
 const whole = (plan) => { for (const p of plan.pieces) assert.equal(trouble(p, plan.pieces), null, `${p.kind} ${p.id}`); };
@@ -93,6 +94,16 @@ test('damaged or strange data still gives a flat one can live in', () => {
   assert.ok(readPlan({ pieces: Array.from({ length: 5000 }, (_, i) => ({ kind: 'pouf', x: (i % 14) * 0.6 - 4, z: Math.floor(i / 14) * 0.6 - 2.8, turn: 0 })) }).pieces.length <= MOST);
 });
 
+test('the furnished flats keep the rules; one can walk to every free spot in them and sit down on every seat', () => {
+  assert.equal(SAMPLES.length, 5); assert.equal(new Set(SAMPLES.map((s) => `${s.plan.wall} ${s.plan.floor} ${s.plan.light}`)).size, 5, 'no two alike');
+  const text = fs.readFileSync(new URL('../src/home/samples.js', import.meta.url), 'utf8'), written = [...text.matchAll(/\['(\w+)', \d/g)].length; assert.equal(SAMPLES.reduce((n, s) => n + s.plan.pieces.length, 0), written, 'none was left out');
+  for (const { name, plan } of SAMPLES) {
+    whole(plan); assert.ok(name && plan.pieces.length < MOST - 8, `${name}: room for gifts`); assert.equal(writePlan(readPlan(JSON.parse(writePlan(plan)))), writePlan(plan), name); assert.ok(plan.pieces.some((p) => p.y > 0 && PIECES[p.kind].on === 'small'), name);
+    const floor = createFloor(plan), seats = seatsOf(plan); assert.ok(seats.length >= 5, name); for (const s of seats) assert.ok(canSit(floor, s), `${name}: ${s.id}`);
+    for (let x = -4.1; x <= 4.1; x += 0.4) for (let z = -2.8; z <= 2.8; z += 0.4) if (floor.free(x, z)) { const end = floor.way([-3.7, 1.6], [x, z]).at(-1); assert.ok(end && Math.hypot(end[0] - x, end[1] - z) < 0.05, `${name}: no way to ${x.toFixed(1)}, ${z.toFixed(1)}`); }
+    for (const g of Object.values(GIFTS)) assert.ok(fresh(g.kind, plan, [0, 0]).y > 0, `${name}: a table with room for ${g.kind}`);
+  }
+});
 test('one walks round the furniture, to the nearest spot when the goal is taken', () => {
   const plan = firstPlan(), floor = createFloor(plan), w = createWalker({ x: 0.15, z: 1.1, yaw: 0 }); w.settle(plan);
   for (const [x, z] of [[-3.9, -2.8], [4.1, 0.2], [-1.3, -1], [3.9, 2.9], [-3.9, 2.8], [2.45, 1.55], [9, -9], [0, 0]]) {
