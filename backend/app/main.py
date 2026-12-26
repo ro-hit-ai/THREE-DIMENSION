@@ -11,6 +11,7 @@ from .dating import router as dating_router
 from .dating_matches import router as dating_matches_router
 from .dating_photos import router as dating_photos_router
 from .dating_reports import router as dating_reports_router
+from .dating_reveal import router as dating_reveal_router
 from .dating_video import router as dating_video_router
 from .config import API_SCHEMA, get_settings
 from .heads import router as heads_router
@@ -47,6 +48,7 @@ app.include_router(dating_router)
 app.include_router(dating_matches_router)
 app.include_router(dating_photos_router)
 app.include_router(dating_reports_router)
+app.include_router(dating_reveal_router)
 app.include_router(dating_video_router)
 
 

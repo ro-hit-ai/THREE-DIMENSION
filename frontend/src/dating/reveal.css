@@ -1,0 +1,9 @@
+/* The face reveal (dating/revealView.js, docs/DATING_REVEAL.md): the row in the panel, and the two faces over the stage. */
+.dating-reveal { display: flex; flex-direction: column; gap: 8px; } .dating-reveal[hidden], .reveal-faces[hidden], .reveal-face [hidden] { display: none; }
+.dating-reveal .hint { text-align: center; } .dating-reveal .hint[hidden] { display: none; }
+.reveal-row { display: flex; gap: 8px; } .reveal-row > button { flex: 1; }
+.reveal-preview { align-self: center; width: 104px; height: 104px; border-radius: 50%; object-fit: cover; background: var(--soft); } .reveal-preview.camera { transform: scaleX(-1); }
+.reveal-faces { position: absolute; inset: 0 var(--reveal-right, 0px) var(--reveal-bottom, 0px) 0; display: flex; justify-content: center; background: #14110f; pointer-events: none; overflow: hidden; mask-image: linear-gradient(#000 calc(100% - 36px), transparent); } .reveal-faces.swap { flex-direction: row-reverse; }
+.reveal-face { position: relative; flex: none; height: 100%; aspect-ratio: 1; max-width: 50%; } /* a wide window: about square, so no forehead or chin is cut off */
+.reveal-face > :is(img, video) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; } .reveal-face.own > video { transform: scaleX(-1); }
+.reveal-face > span { position: absolute; left: 50%; bottom: 34px; translate: -50% 0; max-width: 90%; padding: 4px 12px; border-radius: 99px; background: rgb(0 0 0 / 0.55); color: #fff; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
