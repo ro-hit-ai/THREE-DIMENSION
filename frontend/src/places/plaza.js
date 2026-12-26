@@ -115,8 +115,8 @@ function polish(material, picture) {
         float hedge = up * reach(p, d, 10.1), y = up * reach(p, d, 23.4); vec2 hit = p + d * reach(p, d, 23.4);
         vec3 c = textureLod(round, vec2(atan(hit.x, hit.y) / 6.2831853, clamp(y / 16.0, 0.01, 0.99)), 2.6).rgb;
         c = mix(vec3(0.10, 0.10, 0.10), c, smoothstep(0.85, 1.15, hedge));
-        for (int i = 0; i < 8; i++) { float a = (float(i) + 0.5) * 0.7853982; vec2 to = 7.4 * vec2(sin(a), cos(a)) - p; float on = dot(to, d), side = to.x * d.y - to.y * d.x, high = up * on - 2.62; c += step(0.0, on) * exp(-side * side * 55.0 - high * high * 1.6) * vec3(1.9, 1.15, 0.6); }
-        float on = dot(-p, d), side = -p.x * d.y + p.y * d.x, high = up * on - 1.9; c += step(0.0, on) * exp(-side * side * 9.0 - high * high * 2.2) * vec3(1.1, 0.95, 0.85);
+        for (int i = 0; i < 8; i++) { float a = (float(i) + 0.5) * 0.7853982; vec2 to = 7.4 * vec2(sin(a), cos(a)) - p; float on = dot(to, d), side = to.x * d.y - to.y * d.x, high = up * on - 2.62; c += step(0.0, on) * exp(-side * side * 55.0 - high * high * 1.6) * vec3(1.9, 1.15, 0.6) * smoothstep(0.95, 0.5, up); }
+        float on = dot(-p, d), side = -p.x * d.y + p.y * d.x, high = up * on - 1.9; c += step(0.0, on) * exp(-side * side * 14.0 - high * high * 2.2) * vec3(0.9, 0.62, 0.42) * smoothstep(0.62, 0.3, up); // the moon: only far off, for close by it stands beside one's feet like a ghost
         return c * (0.12 + 0.95 * pow(1.0 - min(1.0, -way.y), 2.6)) * smoothstep(9.75, 9.45, length(p));
       }
       void main() {`).replace('#include <opaque_fragment>', 'outgoingLight += mirror();\n#include <opaque_fragment>');
