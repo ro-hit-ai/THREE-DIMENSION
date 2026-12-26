@@ -35,7 +35,7 @@ import { keepDrawing, keptDrawing } from './avatar/drawing.js';
 import { lookPicture } from './ui/pictures.js';
 import { DEFAULT_LOOK } from './avatar/wardrobe.js';
 import { initHeadPanel } from './heads/panel.js';
-import { initDressUp, keepBody, keepFigure, keepHair, keptBody, keptFigure, keptHair } from './dressUp.js';
+import { initDressUp, keepBody, keepFigure, keepHair, keptBody, keptFigure, keptHair, startsFresh } from './dressUp.js';
 import { createParty } from './party.js';
 import { buildSplatHeadRig } from './heads/headRig.js';
 import { initPresenter } from './present/panel.js';
@@ -120,6 +120,7 @@ const BODIES = { // the realistic bodies, loaded from files
   male: () => Promise.all([loadMaleBody(), hairReady()]).then(([assets]) => createAvatar(buildMaleRig(assets, { renderer: stage.renderer, spec: editor.getSpec() }))),
   female: () => loadFemaleBody().then((assets) => createAvatar(buildFemaleRig(assets, { renderer: stage.renderer, spec: editor.getSpec() }))),
 };
+const fresh = startsFresh(localStorage); // before anything is kept
 const loaded = {}; // kind -> promise of the avatar, kept so switching back is instant
 const loadBody = (kind) => (loaded[kind] ??= BODIES[kind]().then(async (body) => {
   body.wear(dressing.getLook()); await stage.getReady(body.object3d); // dressed first: clothes have shaders too
@@ -376,7 +377,7 @@ const uploads = initUploadPanel(document.getElementById('upload-panel'), {
   },
 });
 
-editor.setSpec({ ...(keptBody(localStorage) ? editor.getSpec() : standardSpec('male')), ...keptHair(localStorage), ...keptFigure(localStorage), ...keptBody(localStorage)?.spec }); // a photo loaded later brings its own hair
+editor.setSpec({ ...(!keptBody(localStorage) && fresh ? standardSpec('male') : editor.getSpec()), ...keptHair(localStorage), ...keptFigure(localStorage), ...keptBody(localStorage)?.spec }); // a photo loaded later brings its own hair
 showKind(keptBody(localStorage)?.kind ?? 'male');
 
 // ---- photo-real 3D head from a video (heads/, docs/HEAD_3D.md) ----
