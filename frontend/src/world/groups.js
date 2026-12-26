@@ -83,7 +83,7 @@ export function createGroupRoom({ tell = () => {}, rooms, say, getAvatar, float,
     } catch { trouble.textContent = 'The microphone could not be used.'; }
     starting = false; draw();
   }); voiceBtn.title = 'Send a voice message';
-  const mic = button('', () => rooms.mic()), quizBtn = button('[games] Play a quiz while you wait', () => { quiz.start(); draw(); }, 'primary'), wait = el('div', { className: 'world-wait', hidden: true }, el('p', { textContent: 'You are the first one here. Everyone in the World sees it and can join you with one press.' }), quizBtn);
+  const mic = button('', () => rooms.mic()), quizBtn = button('[games] Play a quiz while you wait', () => { quiz.start(); draw(); }, 'primary'), wait = el('div', { className: 'world-wait', hidden: true }, el('p', { textContent: 'You are the first one here. The others in the World can join you.' }), quizBtn);
   let more = false; const moreBtn = button('More', () => { more = !more; draw(); }); moreBtn.setAttribute('aria-expanded', 'false');
   const words = el('input', { type: 'text', maxLength: 300, placeholder: 'Write to everyone', autocomplete: 'off' }); words.setAttribute('aria-label', 'Your message');
   const take = () => { const t = words.value.trim(); words.value = ''; return t; };
