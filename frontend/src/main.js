@@ -11,7 +11,8 @@ import { createAvatar, createStyledAvatar } from './avatar/index.js';
 import { buildMaleRig, loadMaleBody } from './avatar/maleRig.js';
 import { buildFemaleRig, loadFemaleBody } from './avatar/femaleRig.js';
 import { hairReady } from './avatar/hairAhead.js';
-import { DEFAULT_SPEC, FEMALE_HAIR, normalizeSpec, skinNearPhoto } from './avatar/spec.js';
+import { standardSpec } from './avatar/faces.js';
+import { DEFAULT_SPEC, normalizeSpec, skinNearPhoto } from './avatar/spec.js';
 import { castSkin, gainsAt, validGains } from './avatar/colourCast.js';
 import { checkSchema } from './apiSchema.js';
 import { outlineStatus } from './avatar/headFit.js';
@@ -123,8 +124,6 @@ const loadBody = (kind) => (loaded[kind] ??= BODIES[kind]().then(async (body) =>
   return body;
 }).catch((e) => { delete loaded[kind]; throw e; }));
 
-/** The standard look of a body: the female one has her own hair colour. */
-const standardSpec = (kind) => ({ ...DEFAULT_SPEC, ...(kind === 'female' && { hair_color: FEMALE_HAIR }) });
 /** Untouched standard hair becomes the standard hair of the body that comes; a colour from a photo or picked by the user stays. */
 function swapStandardHair(kind) {
   const spec = editor.getSpec(), other = standardSpec(kind === 'female' ? 'male' : 'female').hair_color;
@@ -375,7 +374,7 @@ const uploads = initUploadPanel(document.getElementById('upload-panel'), {
   },
 });
 
-editor.setSpec({ ...editor.getSpec(), ...keptHair(localStorage), ...keptFigure(localStorage), ...keptBody(localStorage)?.spec }); // a photo loaded later brings its own hair
+editor.setSpec({ ...(keptBody(localStorage) ? editor.getSpec() : standardSpec('male')), ...keptHair(localStorage), ...keptFigure(localStorage), ...keptBody(localStorage)?.spec }); // a photo loaded later brings its own hair
 showKind(keptBody(localStorage)?.kind ?? 'male');
 
 // ---- photo-real 3D head from a video (heads/, docs/HEAD_3D.md) ----
@@ -452,7 +451,8 @@ const mine = initMyAvatars(document.getElementById('my-avatars'), {
       if (!saved.photo.on && photo.on) { photo.on = false; editor.setPhotoFace(true, false); }
     } else { if (linkedAvatarId) unlinkPhoto(); await showKind(saved.kind); }
     castShare = saved.spec.colour_cast; // the skin kept with it is already the corrected one
-    editor.change(saved.spec); dressing.change({ ...DEFAULT_LOOK, ...saved.look }); applyPhotoFace(); showMood();
+    editor.change({ ...DEFAULT_SPEC, ...saved.spec }); // (an older one knows nothing of the ready faces)
+    dressing.change({ ...DEFAULT_LOOK, ...saved.look }); applyPhotoFace(); showMood();
     return missing;
   },
   async dropPhoto(id) { const r = await deleteAvatarPhoto(id); return r.ok || r.status === 404; },
@@ -540,8 +540,8 @@ const dating = initDating({
   onStage: () => ({ kind: wanted, spec: shown(editor.getSpec()), look: dressing.getLook() }), say: (words) => speech.speakText(words), body: { now: () => wanted, use: (kind) => showKind(kind).then(keepStage), kept: () => !!keptBody(localStorage),
     async wear({ kind, spec, wear }) { // the avatar from the dating card: what a card keeps, on the face shape that is there
       await showKind(kind);
-      const { skin_tone, hair_color, hair_style, facial_hair, build, height, shirt_color, trouser_color } = spec;
-      editor.change({ skin_tone, hair_color, hair_style, facial_hair, build, height, shirt_color, trouser_color });
+      const { ready_face, body_shape, skin_tone, hair_color, hair_style, facial_hair, build, height, shirt_color, trouser_color } = spec;
+      editor.change({ ready_face, body_shape, skin_tone, hair_color, hair_style, facial_hair, build, height, shirt_color, trouser_color });
       if (wear) dressing.change({ ...wear, print: dressing.getLook().print, backdrop: dressing.getLook().backdrop });
     } },
   stage: { // on a date the place is the one both picked; afterwards Dress up's own backdrop is back

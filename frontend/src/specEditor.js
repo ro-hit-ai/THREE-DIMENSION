@@ -2,13 +2,15 @@
 import { FRIENDS } from './friends.js';
 import { createJump } from './ui/jump.js';
 import { segments } from './ui/pictures.js';
-import { HAIR_STYLES, UNLISTED_HAIR, MALE_HAIR_STYLES, FEMALE_HAIR_STYLES, FACIAL_HAIR, FIGURES, SPEC_RANGES, DEFAULT_SPEC, normalizeSpec } from './avatar/spec.js';
+import { COUNTERPART } from './avatar/build.js';
+import { FACES, faceOf, faceOnBody, startOf } from './avatar/faces.js';
+import { BODY_SHAPES, HAIR_STYLES, UNLISTED_HAIR, MALE_HAIR_STYLES, FEMALE_HAIR_STYLES, FACIAL_HAIR, FIGURES, SPEC_RANGES, DEFAULT_SPEC, normalizeSpec } from './avatar/spec.js';
 
 // Which controls do something on each body.
 export const EDITABLE = {
-  male: ['figure', 'skin_tone', 'colour_cast', 'hair_color', 'hair_style', 'facial_hair', 'height'],
+  male: ['ready_face', 'body_shape', 'figure', 'skin_tone', 'colour_cast', 'hair_color', 'hair_style', 'facial_hair', 'height'],
   styled: ['skin_tone', 'hair_color', 'hair_style', 'shirt_color', 'trouser_color', 'face_ratio', 'eye_spacing', 'mouth_width', 'build', 'height'],
-  female: ['skin_tone', 'colour_cast', 'hair_color', 'hair_style', 'height'],
+  female: ['ready_face', 'body_shape', 'skin_tone', 'colour_cast', 'hair_color', 'hair_style', 'height'],
 };
 // Sliders that shape the head: on the realistic body they sit under "Face shape"; the stylised body keeps them where they were.
 export const FINE_TUNE = ['face_ratio', 'jaw_width', 'chin', 'chin_shorten', 'eye_spacing', 'nose_width', 'mouth_width'];
@@ -60,6 +62,19 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
     if (SHORT_CUTS.includes(inputs.hair_style.value)) inputs.hair_style.value = 'long';
     inputs.facial_hair.value = 'none';
   });
+  // a face to start from, with its own skin and hair; everything can be changed afterwards
+  const faces = document.createElement('select');
+  for (const [v, l] of [['', 'Classic'], ...[...FACES.male, ...FACES.female].map((f) => [f.id, f.name])]) faces.add(new Option(l, v));
+  inputs.ready_face = faces;
+  row('Ready face', faces);
+  faces.addEventListener('input', () => { // before the shared listener below, like the body's
+    for (const [k, v] of Object.entries(startOf(kindNow, faces.value))) inputs[k].value = v;
+    if (photoOn) onPhotoFace(false); // the photo's face would cover it
+  });
+  const shapes = document.createElement('select');
+  for (const v of new Set([...BODY_SHAPES.male, ...BODY_SHAPES.female])) shapes.add(new Option(v[0].toUpperCase() + v.slice(1), v));
+  inputs.body_shape = shapes;
+  row('Build', shapes);
   for (const [key, label] of COLORS) {
     const el = document.createElement('input');
     el.type = 'color';
@@ -99,7 +114,7 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
   faceEnd.hidden = true;
   dressBtn.addEventListener('click', () => document.getElementById('dress-toggle').click());
   root.querySelector('[aria-label="Character type"]').before(titles.body);
-  controls.append(...rowsOf('figure', 'height', 'build'), titles.skin, ...rowsOf('skin_tone', 'colour_cast'), $('#skin-note'), titles.hair, ...rowsOf('hair_style', 'hair_color', 'facial_hair'),
+  controls.append(...rowsOf('ready_face', 'figure', 'body_shape', 'height', 'build'), titles.skin, ...rowsOf('skin_tone', 'colour_cast'), $('#skin-note'), titles.hair, ...rowsOf('hair_style', 'hair_color', 'facial_hair'),
     titles.face, photoBtn, photoHint, matchRow, faceEnd, fineBox, titles.clothes, dressBtn, ...rowsOf('shirt_color', 'trouser_color'));
   segments(figure);
   const jump = createJump(root, () => Object.values(titles).filter((t) => !t.hidden).map((t) => [t.textContent, t]), 'Go to');
@@ -136,7 +151,14 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
   /** Male and Female choose the avatar; this one only says which body carries the face of one's photo. Whoever chose it before keeps it in sight. */
   function showFigure() { figureUsed ||= photoAvailable || figure.value === 'female'; figure.closest('label').hidden = kindNow !== 'male' || !figureUsed; }
   function setKind(kind) {
-    kindNow = kind;
+    const other = kindNow !== kind && kind !== 'styled'; kindNow = kind;
+    if (other) { // the face and the build of the other body give way to the matching ones (quietly, as with the hair below)
+      const next = faceOnBody(spec, kind);
+      if (!BODY_SHAPES[kind].includes(next.body_shape)) next.body_shape = COUNTERPART[next.body_shape] ?? 'standard';
+      write(next);
+    }
+    for (const o of faces.options) o.hidden = o.disabled = !!o.value && !faceOf(kind, o.value);
+    for (const o of shapes.options) o.hidden = o.disabled = !BODY_SHAPES[kind]?.includes(o.value);
     for (const [k, b] of Object.entries(kindButtons)) b.setAttribute('aria-pressed', String(k === kind));
     for (const [key, el] of Object.entries(inputs)) {
       el.disabled = !(EDITABLE[kind]?.includes(key) ?? true);
@@ -167,8 +189,8 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
     inputs.facial_hair.closest('label').hidden = kind !== 'male';
     if (kind !== 'male') inputs.facial_hair.disabled = true;
     $('#spec-fixed').hidden = kind !== 'male' && kind !== 'female';
-    $('#spec-fixed').textContent = kind === 'female' ? 'Skin, hair colour, a few hair styles, height and the face from a photo can be changed. Clothes are under Style.'
-      : 'Skin, hair, face shape and height can be changed here. With a photo you also choose whether your face goes on a man\'s or a woman\'s body. Clothes are under Style.';
+    $('#spec-fixed').textContent = kind === 'female' ? 'A ready face, build, skin, hair, height and the face from a photo can be changed. Clothes are under Style.'
+      : 'A ready face, build, skin, hair, face shape and height can be changed here. With a photo you also choose whether your face goes on a man\'s or a woman\'s body. Clothes are under Style.';
     dressBtn.hidden = kind !== 'male' && kind !== 'female'; // Dress up fits these two
     titles.face.hidden = FRIENDS && kind === 'female'; // hers is changed with a photo only, which invited friends do not have
     jump.refresh();

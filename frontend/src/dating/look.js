@@ -1,6 +1,8 @@
 // The avatar on someone's dating card (docs/DATING_PROFILES.md): body, colours, hair style and clothes, as backend/app/dating_look.py keeps them.
 // No DOM and no 3D here, so the tests run it; portrait.js draws it.
 import { DEFAULT_SPEC, FEMALE_HAIR, FEMALE_HAIR_STYLES, MALE_HAIR_STYLES, normalizeSpec } from '../avatar/spec.js';
+import { COUNTERPART } from '../avatar/build.js';
+import { faceOf, faceOnBody } from '../avatar/faces.js';
 import { normalizeLook } from '../avatar/wardrobe.js';
 
 export const LOOK_KINDS = [['female', 'Woman'], ['male', 'Man']];
@@ -9,11 +11,13 @@ const KNOWN_KINDS = ['female', 'male', 'styled'];
 const STYLES = { male: MALE_HAIR_STYLES, female: FEMALE_HAIR_STYLES, styled: MALE_HAIR_STYLES };
 /** The hair styles a body can show, without the one built from the photo: that one is not kept. */
 export const hairFor = (kind) => STYLES[kind].filter((h) => h !== 'photo');
-const SPEC = ['skin_tone', 'hair_color', 'hair_style', 'facial_hair', 'build', 'height', 'shirt_color', 'trouser_color'];
+const SPEC = ['ready_face', 'body_shape', 'skin_tone', 'hair_color', 'hair_style', 'facial_hair', 'build', 'height', 'shirt_color', 'trouser_color'];
 
 /** The same look on another body: a hair style or a standard hair colour that is not hers or his is changed for one that is. */
 export function withKind(look, kind) {
-  const out = { ...look, kind };
+  const out = kind === look.kind ? { ...look } : { ...faceOnBody(look, kind), kind };
+  if (out.ready_face && !faceOf(kind, out.ready_face)) out.ready_face = '';
+  if (kind !== look.kind && COUNTERPART[out.body_shape]) out.body_shape = COUNTERPART[out.body_shape];
   if (!hairFor(kind).includes(out.hair_style)) out.hair_style = kind === 'female' ? 'ponytail' : 'short';
   if (kind === 'female' && look.hair_color === DEFAULT_SPEC.hair_color) out.hair_color = FEMALE_HAIR;
   if (kind !== 'female' && look.hair_color === FEMALE_HAIR) out.hair_color = DEFAULT_SPEC.hair_color;

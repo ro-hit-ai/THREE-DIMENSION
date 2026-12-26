@@ -2,6 +2,8 @@
 import { iconWords } from '../ui/icons.js';
 import { WARDROBE, DEFAULT_LOOK, LOOKS } from '../avatar/wardrobe.js';
 import { CLOTH, HAIR, SKIN } from '../living/choices.js';
+import { FACES, startOf } from '../avatar/faces.js';
+import { BODY_SHAPES } from '../avatar/spec.js';
 import { LOOK_KINDS, hairFor, withKind } from './look.js';
 
 const BEARDS = [['none', 'None'], ['stubble', 'Stubble'], ['moustache', 'Moustache'], ['beard', 'Full beard']];
@@ -16,6 +18,8 @@ const put = (look, wear) => ({ ...look, wear: { ...look.wear, ...wear } });
 /** The changes: each takes a look and gives another. */
 export const change = {
   body: (look, kind) => { const out = withKind(look, kind); if (kind === 'female') out.facial_hair = 'none'; return out; },
+  face: (look, id) => ({ ...look, ready_face: id, ...startOf(look.kind, id) }), // with its own skin and hair, to go on from
+  shape: (look, s) => ({ ...look, body_shape: s }),
   skin: (look, c) => ({ ...look, skin_tone: c }),
   hair: (look, h) => ({ ...look, hair_style: h }),
   hairColour: (look, c) => ({ ...look, hair_color: c }),
@@ -30,6 +34,7 @@ const topOf = (look) => (look.wear?.layer && look.wear.layer !== 'none' ? look.w
 export function anyLook(look, rand = Math.random) {
   const one = (list) => list[Math.min(list.length - 1, Math.floor(rand() * list.length))];
   let out = change.outfit(look, OUTFITS.indexOf(one(OUTFITS)));
+  if (FACES[look.kind]) out = change.shape(change.face(out, one(FACES[look.kind]).id), one(BODY_SHAPES[look.kind]));
   out = change.hair(out, one(hairFor(look.kind).filter((h) => h !== 'bald')));
   out = change.hairColour(change.skin(out, one(SKIN)[0]), one(HAIR.slice(0, 6))[0]);
   return look.kind === 'female' ? out : change.beard(out, one(BEARDS)[0]);
@@ -64,6 +69,8 @@ export function buildControls({ look, set }) {
     any.addEventListener('click', () => { set(anyLook(look())); draw(); });
     const outfit = outfitOf(l), clothes = l.kind !== 'styled';
     box.replaceChildren(...[kinds, el('div', { className: 'row' }, any),
+      clothes ? list('Face', [['', 'Classic'], ...FACES[l.kind].map((f) => [f.id, f.name])], l.ready_face ?? '', 'face') : null,
+      clothes ? list('Build', BODY_SHAPES[l.kind].map((s) => [s, s[0].toUpperCase() + s.slice(1)]), l.body_shape ?? 'standard', 'shape') : null,
       colours('Skin', SKIN, l.skin_tone, 'skin'),
       list('Hair', hairFor(l.kind).map((h) => [h, hairName(h)]), l.hair_style, 'hair'),
       l.hair_style === 'bald' ? null : colours('Hair colour', HAIR, l.hair_color, 'hairColour'),

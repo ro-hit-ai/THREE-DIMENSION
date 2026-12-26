@@ -5,8 +5,10 @@
 // her hair is painted on her head. How the numbers were measured: docs/FEMALE_BODY.md.
 import { refineFaceModel } from './refine.js';
 import * as THREE from 'three';
+import { featureDeltas } from './faces.js';
+import { movedNormals } from './female.js';
 import { refineEyesIn } from './findEyes.js';
-import { IRIS_RADIUS, eyeballRadius, irisLift } from './eyes.js';
+import { IRIS_RADIUS, eyeballRadius, inEyeUv, irisLift } from './eyes.js';
 import { colorGains, hexToRgb } from './faceCanvas.js';
 import { AVERAGE_OUTLINE, fitOutline, withFaceEdge, measureHardLight, measureSideLight, measureOutline } from './faceOutline.js';
 import { FEATURE_POINTS, featurePairs, placeFeatures, planProfile, profileOffset } from './faceProfile.js';
@@ -123,7 +125,7 @@ export function createFemaleFace({ head, hair, model, textures, renderer, faceMo
     return { moved, fit };
   }
   /** Puts the shape on the meshes: `now` = where the photo fit put each vertex, `more` = what the fit moves it by (both in the man's measures; null: as shipped). */
-  function place(now, more) {
+  function place(now, more, lashes = null) {
     const position = geometry.attributes.position;
     for (let i = 0; i < own.length; i++) position.array[i] = now ? own[i] + (now[i] - male[i]) / K : own[i];
     position.needsUpdate = true;
@@ -131,7 +133,7 @@ export function createFemaleFace({ head, hair, model, textures, renderer, faceMo
     setFitDeltas(head, more.map((v) => v / K));
     const total = Float32Array.from(male, (v, i) => now[i] - v + more[i]), moved = moveWithSkin(hairMale, skinMoves(male, total));
     // the lashes (a corner of the hair's picture) stay with the eyes, which do not move
-    setFitDeltas(hair, Float32Array.from(moved, (v, i) => (isLash(hairUv, (i / 3) | 0) ? 0 : (v - hairMale[i]) / K)));
+    setFitDeltas(hair, Float32Array.from(moved, (v, i) => (isLash(hairUv, (i / 3) | 0) ? (lashes?.[i] ?? 0) / K : (v - hairMale[i]) / K)));
   }
   function repaint() {
     if (!painter) return;
@@ -139,7 +141,7 @@ export function createFemaleFace({ head, hair, model, textures, renderer, faceMo
     const cast = validGains(photo?.cast) ? photo.cast : [1, 1, 1], skinC = photo?.skinMedian ? tintHex(photo.skinMedian, cast) : null;
     const rest = skinC ? colorGains(hexToRgb(skinC), hexToRgb(look.skin), photo.match ?? 1).map((g) => g ** 2.2) : [1, 1, 1];
     const c = skinC && new THREE.Color(skinC);
-    painter.paint({ tone: look.tone, photo: photo?.texture ?? null, gain: rest.map((g, i) => g * cast[i]), photoSkin: c && new THREE.Vector3(c.r, c.g, c.b),
+    painter.paint({ makeup: ready?.paint, tone: look.tone, photo: photo?.texture ?? null, gain: rest.map((g, i) => g * cast[i]), photoSkin: c && new THREE.Vector3(c.r, c.g, c.b),
       facialPhoto: { none: 0, moustache: 1, beard: 2 }[photo?.baseline?.facial_hair] ?? 0, hardLight: photo?.hardLight ?? 0, sideLight: photo?.sideLight ?? 0 });
     eyes.eyePhoto.value = photo?.texture ?? null;
     eyes.eyesOn.value = photo ? 1 : 0;
@@ -147,13 +149,23 @@ export function createFemaleFace({ head, hair, model, textures, renderer, faceMo
     const bright = rest[0] * 0.3 + rest[1] * 0.5 + rest[2] * 0.2; // eyes keep their own colour: only the brightness follows the skin
     eyes.eyeGain.value.set(bright * cast[0], bright * cast[1], bright * cast[2]);
   }
+  /** A ready face, as on the man (setReadyFace in maleRig.js). */
+  let ready = null;
+  const ownNormals = geometry.attributes.normal.array.slice();
+  function setReady(face) { ready = face && shapes ? face : null; if (!photo) setPhoto(null); }
   function setPhoto(opts) {
     photo = opts?.texture && opts?.landmarks ? { ...opts } : null;
     state = null;
     eyes.mouthOn.value = 0; eyes.irisUnit.value = 0;
     at.array.set(male);
     if (photo) try { wear(opts); } catch { photo = state = null; at.array.set(male); eyes.mouthOn.value = 0; eyes.irisUnit.value = 0; } // unusable landmarks: her own face
-    if (!photo) place(null, null);
+    if (!photo) {
+      const more = ready && shapeDeltas(shapes, shapes.c0.map((v, k) => v + (ready.weights?.[k] ?? 0)), 'head', male), balls = [eyes.eyeCentreR.value, eyes.eyeCentreL.value].map((c) => toMale(c.x, c.y, c.z));
+      if (more) featureDeltas(male, ready.features, balls, (i) => inEyeUv(geometry.attributes.uv.getX(i), geometry.attributes.uv.getY(i))).forEach((v, i) => { more[i] += v; });
+      place(more ? male : null, more, more && featureDeltas(hairMale, ready.features, balls, () => false));
+      geometry.attributes.normal.array.set(more ? movedNormals(male, male.map((v, i) => v + more[i]), geometry.index.array, ownNormals) : ownNormals);
+    } else geometry.attributes.normal.array.set(ownNormals);
+    geometry.attributes.normal.needsUpdate = true;
     at.needsUpdate = true;
     repaint();
   }
@@ -196,7 +208,7 @@ export function createFemaleFace({ head, hair, model, textures, renderer, faceMo
   if (painter) renderer.domElement.addEventListener('webglcontextrestored', () => setTimeout(repaint));
 
   return {
-    eyes, painter, setPhoto, get photo() { return photo; }, faceShape: () => state,
+    eyes, painter, setPhoto, setReady, get photo() { return photo; }, faceShape: () => state,
     /** tone: linear RGB; skin: the same as hex */
     setLook(tone, skin) { look = { tone: tone.clone(), skin }; repaint(); },
     setMatch(v) { if (photo) { photo.match = v; repaint(); } },

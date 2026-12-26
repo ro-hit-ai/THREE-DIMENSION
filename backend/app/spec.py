@@ -18,6 +18,9 @@ HairStyle = Literal["short", "buzz", "long", "bun", "bald", "wavy", "quiff", "sw
 FacialHair = Literal["none", "stubble", "moustache", "beard"]
 Figure = Literal["male", "female"]  # the realistic body's shape; chosen by the user, never read from the photo
 
+ReadyFace = Literal["", "arjun", "kabir", "leo", "mateo", "idris", "kenji", "meera", "ananya", "sofia", "elena", "amara", "yuna"]  # frontend/src/avatar/faces.js
+BodyShape = Literal["standard", "slim", "athletic", "strong", "curvy", "full"]  # frontend/src/avatar/build.js
+
 _HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 RANGES = {
@@ -50,6 +53,8 @@ class AvatarSpec(BaseModel):
     colour_cast: Annotated[float, Field(ge=RANGES["colour_cast"][0], le=RANGES["colour_cast"][1])] = 0.5
     facial_hair: FacialHair = "none"
     figure: Figure = "male"
+    ready_face: ReadyFace = ""
+    body_shape: BodyShape = "standard"
     build: Annotated[float, Field(ge=RANGES["build"][0], le=RANGES["build"][1])] = 1.0
     height: Annotated[float, Field(ge=RANGES["height"][0], le=RANGES["height"][1])] = 1.0
     shirt_color: str = "#3b6ea5"

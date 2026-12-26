@@ -67,7 +67,7 @@ test('blink, mouth and gaze reach the face', async () => {
 });
 
 test('skin, hair and height can be changed; her standard hair is the shipped picture untouched', async () => {
-  assert.deepEqual(EDITABLE.female, ['skin_tone', 'colour_cast', 'hair_color', 'hair_style', 'height']);
+  assert.deepEqual(EDITABLE.female, ['ready_face', 'body_shape', 'skin_tone', 'colour_cast', 'hair_color', 'hair_style', 'height']);
   const r = await rig(), a = createAvatar(r);
   a.applySpec({ ...DEFAULT_SPEC, hair_color: FEMALE_HAIR, height: 1.1 });
   assert.equal(r.root.scale.y, 1.1);

@@ -28,6 +28,8 @@ import { CURLS, HER_CURLS, buildCurls } from './curls.js';
 import { HER_HAIR, buildHerHair } from './herHair.js';
 import { hairOver } from './hairOver.js';
 import { createWomanFit, manBone } from './womanFit.js';
+import { createBuild } from './build.js';
+import { faceOf } from './faces.js';
 import { roundBody } from './refine.js';
 import { RELIEF_GLSL, darkHairShine, reliefFragment, skinScatter } from './surface.js';
 
@@ -112,6 +114,7 @@ export function buildFemaleRig({ model, textures, faceModel = null, faceMap = nu
   root.add(model);
   const [head, body, hair] = ['head', 'body', 'hair'].map((n) => model.getObjectByName(n));
   const { joints, rest } = proxyJoints();
+  const build = createBuild(root, rest); // slim, athletic, fuller and so on (build.js)
   const follow = createRetarget(model, BIPED);
   const fingers = createFingers(model, THREE);
   if (follow.missing.length) throw new Error(`The body is missing bones: ${follow.missing.join(', ')}`);
@@ -240,16 +243,20 @@ export function buildFemaleRig({ model, textures, faceModel = null, faceMap = nu
     u.printMap.value = printed.map; u.printOn.value = printed.map ? 1 : 0;
     // a hat that covers the head hides her own tied-back hair on top; the tail stays
     wearGlasses();
+    build.adopt();
   }
   /** @param next a look from wardrobe.js; missing values are the default ones */
   function wear(next) { worn = normalizeLook(next); dressUp(); }
 
+  let faceNow = '';
   function applySpec(input) {
     const s = normalizeSpec(input);
     tone.value.copy(vec(s.skin_tone));
     headHair.value.copy(hairGain(s.hair_color, HEAD_HAIR));
     looseHair.value.copy(hairGain(s.hair_color, LOOSE_HAIR));
     root.scale.setScalar(s.height);
+    build.set('female', s.body_shape);
+    if (s.ready_face !== faceNow) { faceNow = s.ready_face; face.setReady(faceOf('female', faceNow)); }
     face.setLook(tone.value, s.skin_tone);
     const before = style;
     hairHex = s.hair_color;
@@ -278,7 +285,7 @@ export function buildFemaleRig({ model, textures, faceModel = null, faceMap = nu
 
   return { root, joints, rest, kind: 'female', poses: THINK, setFingers: fingers.set, shift: (x) => { model.position.x = x; }, faceHeight: FACE_HEIGHT, applySpec, setExpression, wear, bones: follow.bones, parts: { head, body, hair }, colours: { tone, headHair, looseHair },
     get hairStyle() { return style; }, outfit,
-    setPhotoFace: face.setPhoto, setPhotoMatch: face.setMatch, setPhotoCast: face.setCast, faceShape: face.faceShape, get hasPhoto() { return !!face.photo; } };
+    setReadyFace: face.setReady, setPhotoFace: face.setPhoto, setPhotoMatch: face.setMatch, setPhotoCast: face.setCast, faceShape: face.faceShape, get hasPhoto() { return !!face.photo; } };
 }
 
 const UNDER_HAIR = 'underHair';
