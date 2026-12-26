@@ -111,7 +111,7 @@ body.in-world #stage-record { display: none; } /* nobody is filmed by someone th
 /* on foot: the way back beside the first line */
 .world-trip > .world-out { order: -2; grid-column: 2; } .world-trip > .world-out[hidden] { display: none; } .world-trip:has(> .world-out:not([hidden])) > .world-where { grid-column: 1; align-self: center; } .world-trip .world-games-open { display: none; }
 .world-write { display: none; }
-@media (max-width: 560px), (max-width: 1100px) and (orientation: portrait), (max-height: 480px) { #world .world-trip .world-write:not([hidden]) { display: inline-flex; } .world-trip:not(.writes) > form { display: none; } #world .world-trip > .world-foot > button { padding-inline: 6px; gap: 5px; } .world-trip:not(.driving) > .world-heard { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } .world-trip > .world-heard[hidden] { display: none !important; } }
+@media (max-width: 560px), (max-width: 1100px) and (orientation: portrait), (max-height: 480px) { #world .world-trip .world-write:not([hidden]) { display: inline-flex; } .world-trip.driving:not(.writes) > form, #world .world-trip:not(.driving) .world-write { display: none; } #world .world-trip > .world-foot > button { padding-inline: 6px; gap: 5px; } .world-trip:not(.driving) > .world-heard { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } .world-trip > .world-heard[hidden] { display: none !important; } }
 .world-wheel { align-items: center; } .world-wheel p { flex: 2; text-align: left; } #world .world-wheel > button { flex: 1; white-space: nowrap; }
 
 .world-trip:not(.open) > .world-safety, .world-trip:not(.open) .world-rig > :is(.world-tools, .world-stickers) { display: none; }
@@ -250,3 +250,16 @@ body.on-square[data-panel='dating-panel'] #world { left: var(--stage-left); }
   #world:has(> .world-map:not([hidden])) > :is(.world-trip, .world-pad, .world-minimap) { visibility: hidden; }
 }
 #world .world-row.door { flex-wrap: wrap; } #world .world-row.door > p { flex: 1 0 100%; } #world .world-row.door > button { flex: 1; } /* the question before a house has a line of its own */
+
+/* writing on the square (squareChat.js): the line at the bottom, the last words over it; the signs stand above */
+.world-chat { position: absolute; left: 50%; bottom: 12px; z-index: 2; transform: translateX(-50%); width: min(430px, calc(100% - 20px)); display: grid; gap: 8px; pointer-events: none; }
+.world-chat[hidden] { display: none; } .world-chat > * { pointer-events: auto; }
+.world-line { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 4px; padding: 5px; border-radius: var(--r-pill); background: rgb(var(--glass) / 0.88); border: 1px solid var(--line); }
+#world .world-line > * { min-height: 42px; margin: 0; border-radius: var(--r-pill); } #world .world-line input { background: none; border-color: transparent; padding-inline: 6px; } #world .world-chat-open { width: 42px; padding: 0; display: grid; place-items: center; background: none; border-color: transparent; }
+.world-line:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); } #world .world-line input:focus-visible { outline: none; box-shadow: none; }
+.world-starters { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; } .world-starters[hidden] { display: none; } #world .world-starters button { flex: none; min-height: 36px; padding: 0 13px; border-radius: var(--r-pill); font-size: var(--t-small); background: rgb(var(--glass) / 0.88); }
+.world-said { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; justify-items: start; max-width: 100%; } #world .world-said { pointer-events: none; }
+.world-said li { max-width: 88%; padding: 4px 11px; border-radius: 14px; background: rgb(var(--glass) / 0.72); font-size: var(--t-small); overflow-wrap: anywhere; } .world-said b { color: var(--accent); font-weight: 600; margin-right: 3px; } .world-said .none { color: var(--muted); }
+.world-chat.open .world-said { max-height: min(40vh, 300px); overflow-y: auto; align-content: start; padding: 10px; border-radius: var(--r-sheet); background: rgb(var(--glass) / 0.93); pointer-events: auto; } .world-chat.open .world-said li { background: none; padding: 2px 0; max-width: 100%; }
+.on-square .world-signs { bottom: 76px; } .on-square .world-hint { bottom: 80px; } .on-square .world-chat:not(.signing) ~ .world-signs, .world-chat.signing > .world-said, #world:has(> .world-chat :is(.world-said li, .world-starters:not([hidden]))) > .world-hint, #world:has(> .world-chat.signing) > .world-hint { display: none; } .on-square .world-card { bottom: 82px; } #world .world-chat-open[aria-expanded='true'] { color: var(--accent); }
+.ride-clouds[data-side='over'] { justify-items: center; } .ride-clouds[data-side='over'] p:last-child { border-radius: 18px; }

@@ -30,7 +30,9 @@ import { EVENINGS, createEvening, eveningWords } from './evening.js';
 import { createMeter } from '../dating/date.js';
 import { createRevealView } from '../dating/revealView.js';
 import { cleanName } from '../rooms/group.js';
-import { createBubbles } from './bubbles.js';
+import { sitPose } from '../avatar/sit.js';
+import { createBubbles, overHeads } from './bubbles.js';
+import { createSquareChat } from './squareChat.js';
 import { createTravel } from './travel.js';
 import { createLiveFace } from '../mirror/liveFace.js';
 import { taken } from './beside.js';
@@ -67,7 +69,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
   let away = null, down = null, floats = [], allow = null;
   const ownServer = () => !storage.getItem('roomServer'); // the key of our profile goes to our own backend only
   const lobby = createLobby({
-    storage, onChange: draw, onGo: goTogether, onGroup: goToGroup, onSign: showSign, onPet: showPet,
+    storage, onChange: draw, onGo: goTogether, onGroup: goToGroup, onSaid: (id, text) => clouds.say(id, text), onSign: showSign, onPet: showPet,
     connect: (on) => createSignal(roomServerUrl(storage.getItem('roomServer') ?? '') ?? roomServerUrl(''), on),
     describe: () => { const d = describe(); return { name: storage.getItem('roomName') ?? '', avatar: { kind: d.kind, spec: d.spec, look: d.look, ...(pets?.pet && { pet: pets.pet }) }, profile: ownServer() ? dating?.me ?? null : null }; },
   });
@@ -141,7 +143,8 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
   const face = createLiveFace({ getAvatar }); // only while away with others: it ends with that
   const tellGame = (activity, what, info) => noted.game(activity, what, info, { people: 1 + (rooms.view?.peers.length ?? 0) });
   const groupRoom = createGroupRoom({ tell: tellGame, rooms, stage, calm: reducedMotion, sit: seatBtn(), pets, face, say, getAvatar, float, leave: (why) => { if (away?.group) backToSquare(why); }, blocked: (m) => lobby.blockTag(String(m.tag), m.name, m.profile), report: (name, whom, lines, block) => askReport(name, whom, lines, block) });
-  const root = el('div', { id: 'world', hidden: true }, side, signs, petRow, hint, note, card, groupList.box, travel.box, trip, groupRoom.box);
+  const chat = createSquareChat({ lobby: { get state() { return lobby.state; }, get people() { return lobby.people; }, say: (t) => lobby.say(t) } });
+  const root = el('div', { id: 'world', hidden: true }, side, chat.box, signs, petRow, hint, note, card, groupList.box, travel.box, trip, groupRoom.box);
   document.body.append(root);
 
   /** Suggesting a place to someone: one press, and they are asked. */
@@ -180,7 +183,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
   function personRow(p) {
     const named = (b, words) => { b.setAttribute('aria-label', words); return b; }, open = unfolded === p.id;
     const acts = el('div', { className: 'world-row world-safety', hidden: !open }, named(button(p.muted ? 'Unmute' : 'Mute', () => lobby.mute(p.id, !p.muted)), `${p.muted ? 'Unmute' : 'Mute'} ${p.name}`), named(button('Block', () => lobby.block(p.id)), `Block ${p.name}`),
-      named(button('Report', () => askReport(p.name, { id: p.id }, [], () => lobby.block(p.id))), `Report ${p.name}`));
+      named(button('Report', () => askReport(p.name, { id: p.id }, lobby.linesWith(p.id), () => lobby.block(p.id))), `Report ${p.name}`));
     const fold = named(button('⋯', () => { acts.hidden = !acts.hidden; unfolded = acts.hidden ? null : p.id; for (const x of list.querySelectorAll('.world-dots')) if (x !== fold) { x.setAttribute('aria-expanded', 'false'); x.parentElement.lastChild.hidden = true; } fold.setAttribute('aria-expanded', String(!acts.hidden)); }, 'world-dots'), `Mute, block or report ${p.name}`);
     fold.title = 'Mute, block or report'; fold.setAttribute('aria-expanded', String(open));
     return el('li', {}, el('span', { textContent: p.name + (p.open ? '' : ' (not now)') }, el('small', { textContent: [p.friend ? 'friend' : p.met && 'met before', with_(p)].filter(Boolean).join(' · ') })),
@@ -306,13 +309,13 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
     if (away?.date && !rooms.view?.room) away.done(); // the date is over, only its last question is still open
     if (lobby.state.on || away) return null;
     allow ??= forbidRecording('Nobody is recorded in the World');
-    onEnter(); root.hidden = false; document.body.classList.add('in-world', 'on-square'); side.hidden = signs.hidden = hint.hidden = false; trip.hidden = true;
+    onEnter(); root.hidden = false; document.body.classList.add('in-world', 'on-square'); side.hidden = signs.hidden = hint.hidden = false; chat.show(true); trip.hidden = true;
     unfold(false); looked = false; openIn.checked = !lobby.state.open; place('plaza'); showTricks(false); toStroke = null; petBtn.hidden = !pets?.pet;
     if (pets?.pet) { petBtn.lastChild.textContent = pets.pet.name; petBtn.setAttribute('aria-label', `${pets.pet.name}: tricks`); } pets?.onSquare((act) => lobby.pet(act), onGround);
     opener.setAttribute('aria-pressed', 'true'); lobby.enter();
     return null;
   }
-  function still() { const a = getAvatar(); a.setWalk?.(0); a.setSit?.(null); a.setLookAt?.(null); a.object3d.rotation.y = 0; held.clear(); pets?.onSquare(null, null); showTricks(false); toStroke = null; floats.forEach((f) => dropTag(f.t)); floats = []; sync(); }
+  function still() { chat.show(false); clouds.clear(); const a = getAvatar(); a.setWalk?.(0); a.setSit?.(null); a.setLookAt?.(null); a.object3d.rotation.y = 0; held.clear(); pets?.onSquare(null, null); showTricks(false); toStroke = null; floats.forEach((f) => dropTag(f.t)); floats = []; sync(); }
   let coming = false; // the streets and the car are on their way
   function close() { coming = false; prepare(null); allow?.(); allow = null; root.querySelector('.world-report-form')?.remove(); root.hidden = true; document.body.classList.remove('in-world', 'on-square'); dating?.here(); opener.setAttribute('aria-pressed', 'false'); place(null); stage.resetView(); }
   function leave() { lobby.leave(); still(); travel.close(); groupList.close(); card.hidden = true; cardKey = ''; close(); }
@@ -405,8 +408,8 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
   function blockInFriends({ profile, with: name }) { if (profile && dating?.me) blockPerson(dating.me, profile).then((r) => r.ok || r.status === 404, () => false).then((ok) => { if (!ok) { lobby.state.note = `${name} could not be blocked in Friends. Please block them there too.`; draw(); } }); }
   function blockThem() { const a = away; if (a.back) { blockInFriends(a); goBack(); return; } if (a.open) rooms.ride('block'); noted.end({ blocked: true }); lobby.blockTag(a.tag, a.with, a.profile ?? null); blockInFriends(a); backToSquare(); } // gone at once, and unseen in the square from now on
   const heard = el('p', { className: 'world-heard' }); heard.setAttribute('aria-live', 'polite');
-  const words = el('input', { type: 'text', maxLength: 300, placeholder: 'Type it, your avatar says it', autocomplete: 'off' }); words.setAttribute('aria-label', 'What your avatar says');
-  const speak = el('form', { className: 'world-row' }, words, el('button', { type: 'submit', className: 'primary', textContent: 'Say' })); speak.addEventListener('submit', (e) => { e.preventDefault(); const t = words.value.trim(); if (!t) return; words.value = ''; say(t); if (drive.on) { bubbles.say('me', t); words.blur(); } }); // blur: the arrow keys drive again
+  const words = el('input', { type: 'text', maxLength: 300, placeholder: 'Write a message', autocomplete: 'off', enterKeyHint: 'send' }); words.setAttribute('aria-label', 'Your message');
+  const speak = el('form', { className: 'world-row' }, words, el('button', { type: 'submit', className: 'primary', textContent: 'Send' })); speak.addEventListener('submit', (e) => { e.preventDefault(); const t = words.value.trim(); if (!t || !rooms.chat(t)) return; words.value = ''; bubbles.say('me', t); if (drive.on) words.blur(); }); // blur: the arrow keys drive again
   const mic = button('', () => rooms.mic()), where = el('p', { className: 'world-where' }); where.setAttribute('role', 'status');
   // stickers, voice messages and the selfie
   let smiled = false, note_ = null, starting = false, theirs = null, shot = null;
@@ -508,7 +511,17 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
     const c = canvas.getBoundingClientRect(), r = root.getBoundingClientRect(), out = {};
     for (const [id, a] of [['me', getAvatar()], ['them', rooms.debug.remote.avatarOf(rooms.view?.peer)]]) {
       if (!a) continue;
-      const v = new THREE.Vector3(a.object3d.position.x, drive.eyes(a), a.object3d.position.z).project(stage.camera); if (v.z < 1) out[id] = [c.left - r.left + ((v.x + 1) / 2) * c.width, c.top - r.top + ((1 - v.y) / 2) * c.height];
+      const v = new THREE.Vector3(a.object3d.position.x, drive.on ? drive.eyes(a) : headOf(a), a.object3d.position.z).project(stage.camera); if (v.z < 1) out[id] = [c.left - r.left + ((v.x + 1) / 2) * c.width, c.top - r.top + ((1 - v.y) / 2) * c.height];
+    }
+    return out;
+  } });
+  /** How high the eyes are of somebody who stands, or sits on a seat of the square; over: metres above them. */
+  const headOf = (a, over = 0, sits = false) => EYES * a.viewScale + (sits ? sitPose(SEAT, a.viewScale).rootY : 0) + over;
+  const clouds = createBubbles({ root, spots(at, w) { const wide = side.offsetWidth > w * 0.6; return overHeads(at, w, wide ? side.offsetTop + side.offsetHeight : undefined); }, heads() {
+    const c = canvas.getBoundingClientRect(), r = root.getBoundingClientRect(), out = {};
+    for (const [id, a] of [['me', getAvatar()], ...[...bodies].map(([id, b]) => [id, b.avatar])]) {
+      if (!a?.object3d) continue; const v = new THREE.Vector3(a.object3d.position.x, headOf(a, 0.3, (id === 'me' ? lobby.state.me?.seat : lobby.people.find((p) => p.id === id)?.seat ?? null) != null), a.object3d.position.z).project(stage.camera);
+      if (v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.3) out[id] = [c.left - r.left + ((v.x + 1) / 2) * c.width, c.top - r.top + ((1 - v.y) / 2) * c.height];
     }
     return out;
   } });
@@ -574,7 +587,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
   });
   function onDoing(what, who) { if (what === 'end' && evening) evening.quiet(); if (what === 'lower') doingStage.lower(who); else doingStage.step(what, who); }
   let gameSeen = false; // a game, or the question for one, has been brought into sight
-  const rig = el('div', { className: 'world-rig' }, duo.box, selfieAsk, play, stickers, duo.menu, tools, trouble);
+  const rig = el('div', { className: 'world-rig' }, duo.box, selfieAsk, play, stickers, duo.menu, tools, trouble); tools.append(mic); // text first: the microphone is with the other extras, under More
   root.append(map.corner, map.box, picture, groupRoom.easel, groupRoom.hostCard);
   const petPlay = createPetPlay(() => pets); let lifted = '0 0', rise = 0, signAt = ''; // on a walk; a hangout from Friends has its own (dating/dateView.js)
   const over = (panel) => taken(panel.getBoundingClientRect(), root.getBoundingClientRect());
@@ -606,7 +619,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
   speak.addEventListener('submit', () => { trip.classList.remove('writes'); write.setAttribute('aria-expanded', 'false'); });
   new ResizeObserver(() => root.style.setProperty('--trip', `${trip.offsetHeight}px`)).observe(trip); // the round pad stands on top of the panel
   // the panel is small wherever the two are: the first line, the way on beside it, and one row; all the rest is under More
-  const gamesBtn = withIcon(button('', () => { duo.opener.click(); gamesBtn.setAttribute('aria-expanded', duo.opener.getAttribute('aria-expanded')); }), 'games', 'Games'), out = el('div', { className: 'world-row world-out' }, carBack), foot = el('div', { className: 'world-row world-foot' }, petPlay.button, mic, write, gamesBtn, colour, radio.opener, moreRide); duo.opener.classList.add('world-games-open');
+  const gamesBtn = withIcon(button('', () => { duo.opener.click(); gamesBtn.setAttribute('aria-expanded', duo.opener.getAttribute('aria-expanded')); }), 'games', 'Games'), out = el('div', { className: 'world-row world-out' }, carBack), foot = el('div', { className: 'world-row world-foot' }, petPlay.button, write, gamesBtn, colour, radio.opener, moreRide); duo.opener.classList.add('world-games-open');
   /** Get out is in the row while driving; on a walk the way back is beside the first line, and in a place that is the car: then the square is under More. */
   function putBack(car) { const to = car || (inside && !away.with) ? foot : inside && !away.back ? safety : out; if (backBtn.parentElement !== to) to.insertBefore(backBtn, to === foot ? moreRide : null); out.hidden = car; }
   trip.append(where, stopRow, stopAsk, wheelRow, cars, paints, radio.row, out, heard, doingRow, eveRow, visitRow, rig, petPlay.row, speak, foot, safety = el('div', { className: 'world-row world-safety' }, button('Block', blockThem),
@@ -621,7 +634,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
     where.textContent = eve || (away.home ? homeWords(here, v?.error) : v?.error && !here ? v.error : inside === 'home' ? (visit.state.host === 'them' ? `At ${away.with}’s place` : `${away.with} is at your place`) : inside ? `At ${GOALS[inside].name}${here ? ` with ${away.with}` : ''}` : car && r?.auto ? `The car drives by itself${here ? `, with ${away.with}` : ''}` : here ? car ? `${drive.ride?.driving ? `With ${away.with}` : `${away.with} is driving`}${drive.ride?.stops ? ` · ${drive.ride.stops} ${drive.ride.stops === 1 ? 'stop' : 'stops'}` : ''}` : `At ${WHERE[away.place][1]} with ${away.with}${v.peers[0].live ? ' · live face' : ''}` : away.met ? car ? away.open ? `${away.with ? `${away.with} got out. ` : ''}${lobby.state.open ? 'Others in the World can hop in.' : 'You drive alone: “Don’t approach me” is on.'}` : `${away.with} got out. They can hop back in while you drive.` : `${away.with} has left.` : `On the way to ${WHERE[away.place][1]} with ${away.with}…`);
     stopRow.hidden = !(car && away.met); const n = drive.ride?.stops ?? 0; stopAsk.hidden = !(here && car && n); if (n && stopAsk.textContent !== askAt(n)) stopAsk.textContent = askAt(n); safety.hidden = !away.with; carBack.hidden = !inside || !!away.back; moreRide.hidden = !away.with; putBack(car); gamesBtn.hidden = !here || car || duo.on; gamesBtn.disabled = duo.opener.disabled; drawDoing(here, car); drawVisit(here); if (visitStage.on && visit.state.phase !== 'on') gamesBtn.hidden = true; duo.indoors(visitStage.on); if (evening || doing.state.phase !== 'none') gamesBtn.hidden = true; if (evening?.step === 'goodbye') doingRow.hidden = wheelRow.hidden = true; drawReveal(here); if (evening) backBtn.hidden = evening.step === 'goodbye' && ['yes', 'no', 'both'].includes(told);
     drawTogether(here); speak.hidden = mic.hidden = !here; write.hidden = !here; iconWords(mic, rooms.micOn ? car ? '[mic] Mic on' : '[mic] Microphone on' : '[mic] Talk'); mic.setAttribute('aria-pressed', String(!!rooms.micOn));
-    const last = here && saidHere().filter((l) => l.at > performance.now() / 1000 - HEARD && (l.who === 'them-said' || l.who === 'them')).at(-1); heard.hidden = !last; heardGoes = last ? last.at + HEARD : Infinity; iconWords(backBtn, evening && away.met && evening.step !== 'goodbye' ? car ? 'Goodbye' : 'Say goodbye' : evening ? 'Back to the chat' : car ? '[exit] Get out' : away.home ? 'Back to the chat' : inside ? 'To the square' : 'Back'); if (car && here) cloudThem(v.log); if (last) heard.textContent = `${away.with}: “${last.text}”`;
+    const last = here && saidHere().filter((l) => l.at > performance.now() / 1000 - HEARD && (l.who === 'them-said' || l.who === 'them')).at(-1); heard.hidden = !last; heardGoes = last ? last.at + HEARD : Infinity; iconWords(backBtn, evening && away.met && evening.step !== 'goodbye' ? car ? 'Goodbye' : 'Say goodbye' : evening ? 'Back to the chat' : car ? '[exit] Get out' : away.home ? 'Back to the chat' : inside ? 'To the square' : 'Back'); if (here) cloudThem(v.log); if (last) heard.textContent = `${away.with}: “${last.text}”`;
   }
   rooms.on({ view: drawTrip, mic: drawTrip, group(what, m) { if (what !== 'beside' || !away?.open) return; const tag = String(m.tag ?? ''); if (tag !== away.tag) { away.since = performance.now() / 1000; theirs?.free(); theirs = null; } /* what the one before said is not theirs */ away.with = cleanName(m.name) || 'Guest'; away.tag = tag; lobby.remember(away.tag); drawTrip(); } }); // someone hopped in
   opener.addEventListener('click', () => { if (!lobby.state.on) enter(); }); // pressed on the square, one stays: Leave and the rest of the menu lead out
@@ -638,7 +651,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
       if (floats.some((f) => f.at > 2.6)) { floats.filter((f) => f.at > 2.6).forEach((f) => dropTag(f.t)); floats = floats.filter((f) => f.at <= 2.6); }
       if (away?.group) groupRoom.tick(dt); else if (away) { if (evening) { const here = !!rooms.view?.peers.length; if (here) evening.met(); evening.tick(dt, { here, busy: doing.state.phase !== 'none' || duo.on }); if (reveal) { reveal.cover(over(trip).right, trip.offsetHeight + 12); reveal.tick(dt); } away.meter.tick(dt, here, rooms.speaker); } together.tick(dt); doing.tick(dt); doingStage.tick(dt); visit.tick(dt); visitTick(dt); duo.tick(dt); if (drive.ride) { drive.tick(dt, away.met ? steering() : null, rooms.debug.remote.avatarOf(rooms.view?.peer)); if (drive.on) drawStop(dt); } radio.tick(dt, { ride: !!drive.ride, car: drive.on && (away.met || !!evening), here: !!rooms.view?.peers.length, talking: !!rooms.speaker || !!rooms.micOn, recording: !!note_ }); map.tick(dt, drive.on && away.met); bubbles.tick(dt); if (performance.now() / 1000 > heardGoes) { heardGoes = Infinity; heard.hidden = true; } } if (away) { seats(); noted.tick(dt, 1 + (rooms.view?.peers.length ?? 0)); } lift(dt); putSign();
       if (!lobby.state.on) return;
-      lobby.tick(dt, push()); const asked = lobby.state.ask; if (asked && !asked.date && !coming) { coming = true; prepare('streets'); drive.prepare(); } // a ride may come of it
+      chat.tick(dt); clouds.tick(dt); lobby.tick(dt, push()); const asked = lobby.state.ask; if (asked && !asked.date && !coming) { coming = true; prepare('streets'); drive.prepare(); } // a ride may come of it
       const me = lobby.state.me, mine = getAvatar(), g = ground();
       if (!me || !g) return;
       strokeNear(dt); pets?.own?.update(dt, me, me);

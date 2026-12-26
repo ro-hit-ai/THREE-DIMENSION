@@ -268,3 +268,25 @@ def test_a_muted_or_blocked_person_does_not_reach_a_pet(w):
     w.say("p1", "block", id="p2")
     w.t = 300
     assert w.say("p2", "pet", act="love", id="p1") == []
+
+
+def test_a_line_on_the_square_goes_to_whoever_sees_them_and_has_not_muted_them(w):
+    for p in ("p1", "p2", "p3"):
+        w.enter(p)
+    said = {"type": "lobby-said", "id": "p1", "text": "Hi all"}
+    assert w.say("p1", "say", text="  Hi \n\u202e all ") == [("p2", said), ("p3", said)]
+    w.say("p2", "mute", id="p1", on=True); w.say("p3", "block", id="p1")
+    assert w.say("p1", "say", text="Hello?") == []
+    for bad in ("", "   ", None, 5, ["x"]):
+        assert w.say("p2", "say", text=bad) == []
+    assert len(w.say("p2", "say", text="x" * 900)[0][1]["text"]) == 200
+    assert w.say("nobody", "say", text="Hi") == []
+
+
+def test_nobody_floods_the_square(w):
+    w.enter("p1"); w.enter("p2")
+    assert sum(bool(w.say("p1", "say", text="Hi")) for _ in range(50)) == 5
+    w.t += 1.1
+    assert w.say("p1", "say", text="Hi") and not w.say("p1", "say", text="Hi")
+    w.t += 60
+    assert sum(bool(w.say("p1", "say", text="Hi")) for _ in range(50)) == 5, "a long silence does not save up more"
