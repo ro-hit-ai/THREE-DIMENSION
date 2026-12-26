@@ -87,7 +87,7 @@ export const MADE_OF = { denim: 'denim', blazer: 'wool', overcoat: 'wool', waist
 const is = (name) => `fabric == ${FABRICS.indexOf(name)}`;
 /** Weave, stitches and wear, on top of the person's own colour or pattern. p: metres on the garment (clothAt); ridge: 0 in a fold or seam, 1 outside. What is finer than two pixels fades out, so it never shimmers. */
 const FABRIC_GLSL = /* glsl */`
-  uniform int fabric; float fabricRough = 0.0;
+  uniform int fabric; float fabricRough = 0.0, grainShine = 1.0;
   float fineAs(float size, float px) { return 1.0 - smoothstep(0.25, 0.5, px / size); }
   vec3 fabricTone(vec3 c, vec2 p, float ridge, float px) {
     if (${is('denim')}) { // washed out in soft patches and where it rubs, with the slanting lines of its weave
@@ -135,11 +135,12 @@ function material({ folds, cloth, data: { head } }, { a, b, kind, print, fabric 
         diffuseColor.rgb = mix(mix(made, clothB, thread), vec3(0.55, 0.56, 0.58), glint) * mix(0.4, sewn.g, outside);`)
       // where a raised arm stretches the cloth its folds may point away from the eye, which would shine like glass
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n { vec3 eye = normalize(vViewPosition); normal = normalize(normal + eye * max(0.0, 0.3 - dot(normal, eye))); }')
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(mix(mix(clamp(roughnessFactor + fabricRough, 0.2, 1.0), 0.25, clothShine), trimIs.y, thread), 0.3, glint);')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(mix(mix(clamp(roughnessFactor + grainShine * fabricRough, 0.2, 1.0), 0.25, clothShine), trimIs.y, thread), 0.3, glint);')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = max(max(0.7 * clothShine, trimIs.x * thread), 0.85 * glint);')
-      .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>\n if (${is('leather')}) material.specularColor *= 1.7;`)
+      .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>\n if (${is('leather')}) material.specularColor *= 1.0 + 0.7 * grainShine;`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${FABRIC_LIGHT}`);
   };
+  m.userData.cartoon = { start: 'grainShine = 0.0;' }; // drawing.js: its one painted highlight broke into specks on the leather's grain
   m.customProgramCacheKey = () => (skirt ? 'tailored skirt' : 'tailored');
   return m;
 }
