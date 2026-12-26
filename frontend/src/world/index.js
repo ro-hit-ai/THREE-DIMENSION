@@ -392,7 +392,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
   // the stops of a ride (stops.js): which way and how far, and at each something to talk about
   const stopWay = el('strong'), stopAsk = el('p', { className: 'world-ask', hidden: true }), stopRow = el('div', { className: 'world-stop', hidden: true }, stopWay); stopAsk.setAttribute('role', 'status');
   let lastStop = 0, stopIn = 0, drove = 0; // drove: metres we steered on this ride: the words on how to drive go when they are not needed
-  function reached(n) { lastStop = n; for (const a of [getAvatar(), rooms.debug.remote.avatarOf(rooms.view?.peer)]) if (a) { a.feel?.('glad', 3); float(a, '⭐'); } drawTrip(); }
+  function reached(n) { lastStop = n; for (const a of [getAvatar(), rooms.debug.remote.avatarOf(rooms.view?.peer)]) if (a) { a.feel?.('glad', 3); float(a, '★'); } drawTrip(); }
   function drawStop(dt) {
     const r = drive.ride; if (!r) return; if (r.driving && drove < 15) { drove += Math.abs(r.car.rolled); if (drove >= 15) drawTrip(); }
     if ((stopIn -= dt) > 0) return; stopIn = 0.25;
