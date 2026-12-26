@@ -120,3 +120,24 @@ export function dome(kit, map, radius = 48) {
 }
 /** For the places' own small shaders: the same colours as everything else on the screen. */
 export const FINISH = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n'; // three finds an include only at the start of a line
+
+/**
+ * A floor that is polished or wet: over its picture lies the light of what stands round it, the more so the flatter one looks. Worked out in the floor's own shader, nothing is drawn twice.
+ * low, high: what it mirrors near the horizon and overhead; lamps: [x, y, z] in the place, their streaks in `glow`; power: how much; wide: how broad a streak is (larger = narrower)
+ */
+export function shine(material, { low, high, lamps = [], glow = '#ffb060', power = 0.7, wide = 60 }) {
+  const n = lamps.length, u = { shineLow: { value: new THREE.Color(low) }, shineHigh: { value: new THREE.Color(high) }, shineGlow: { value: new THREE.Color(glow) }, shineLamps: { value: lamps.map((p) => new THREE.Vector3(...p)) } };
+  material.onBeforeCompile = (s) => {
+    if (!n) delete u.shineLamps; Object.assign(s.uniforms, u);
+    s.vertexShader = s.vertexShader.replace('void main() {', 'varying vec3 vOn, vEye; void main() { vOn = position; vEye = (cameraPosition - modelMatrix[3].xyz) * mat3(modelMatrix);');
+    s.fragmentShader = s.fragmentShader.replace('void main() {', `uniform vec3 shineLow, shineHigh, shineGlow; ${n ? `uniform vec3 shineLamps[${n}];` : ''} varying vec3 vOn, vEye;
+      vec3 mirror() {
+        vec3 way = normalize(vOn - vEye); float level = max(1e-3, length(way.xz)), up = -way.y / level; vec2 d = way.xz / level; d = normalize(d + 0.006 * vec2(sin(vOn.x * 7.0 + vOn.z * 3.0), sin(vOn.z * 8.0 - vOn.x * 2.0)));
+        vec3 c = mix(shineLow, shineHigh, smoothstep(0.0, 0.55, up));
+        ${n ? `for (int i = 0; i < ${n}; i++) { vec2 to = shineLamps[i].xz - vOn.xz; float on = dot(to, d), side = to.x * d.y - to.y * d.x, above = up * on - shineLamps[i].y; c += step(0.0, on) * exp(-side * side * ${wide.toFixed(1)} - above * above * 1.8) * shineGlow * 1.8; }` : ''}
+        return c * ${power.toFixed(2)} * (0.14 + 0.86 * pow(1.0 - min(1.0, -way.y), 2.6));
+      }
+      void main() {`).replace('#include <opaque_fragment>', 'outgoingLight += mirror();\n#include <opaque_fragment>');
+  };
+  material.customProgramCacheKey = () => `shine${n}/${power}/${wide}`; // the same words for the same shader, whatever its colours
+}

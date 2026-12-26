@@ -14,6 +14,9 @@ Code: `frontend/src/places/`. `party.js` puts a place up and takes it away; `rea
 - `plaza.js` (the square): a warm evening, deep blue above and amber at the horizon. The floor is polished: over its picture lies what stands round it, upside down (`polish`). That is worked out in the
   floor's own shader from one small painted picture of the houses, the eight lamps and the moon on the fountain; nothing is drawn twice. The names over the shops are our own. Lights in the trees and
   round the trunks are points. A street lies open in every fourth place, so the sky is seen. It is built in steps (`plazaInSteps`) behind the first screen.
+- All of them share one evening, each with an accent: the square amber, `cafe.js` copper, `rooftop.js` violet, `beach.js` coral, `streets.js` teal. The café is at dusk; as the Candlelight of a date
+  (`evening: true`) it looks as before. One comes to the beach late in the day (`LATE`): `sunset(k)` goes on from there, and 0 is as one finds it.
+- `shine` (kit.js) makes a floor polished or wet: it adds the light of the horizon, the sky and up to a dozen lamps, upside down, worked out in the floor's own shader.
 - `disco.js`: the room and the floor of lit squares are two small shaders; the mirror ball's dots are worked out from where it hangs. `mood('slow')` makes it warm and dim with a soft spot on the two in the middle, `mood('lively')` lets the colours of floor and lamps move, `mood(null)` is the club as always; `party.mood(name)` calls it and hands its light on. Nothing in it flashes more than three times a second, and with "reduce motion" it all stands still.
 - `festival.js`: a courtyard at Diwali: oil lamps, a rangoli, marigolds, paper lanterns (one mesh, drawn 64 times), and fireworks as one cloud of points.
 - `things.js`: chairs, candles, glasses, plants, floorboards and light beams, which more than one place uses.

@@ -1,17 +1,18 @@
-// The café: a corner room with a counter, tables, plants and tall windows on the street. By day the sun comes in from the right; in the evening
+// The café: a corner room with a counter, tables, plants and tall windows on the street, at dusk, under lamps of copper. In the evening
 // (the Candlelight of a date) the town is dark, the lamps are low and every table has a candle.
 import * as THREE from 'three';
-import { createKit, fade, grain, paint, pipe, seeded, soft } from './kit.js';
+import { createKit, fade, grain, paint, pipe, seeded, shine, soft } from './kit.js';
 import { boards, candle, chair, plant, wineGlass } from './things.js';
 
 const X = 5, BACK = -4.3, FRONT = 5, H = 3.3; // the room: from -X to X, from BACK to FRONT, H high
 
-function street(evening) {
+function street(night) { // night: the Candlelight; else dusk, the last light behind the houses
+  const evening = true;
   return (g, w, h, r) => { // out of focus on purpose, like behind a portrait: painted small, shown large
-    g.fillStyle = evening ? fade(g, 0, 0, 0, h, [[0, '#101a3e'], [0.6, '#40305f'], [1, '#6d4560']]) : fade(g, 0, 0, 0, h, [[0, '#cfe8f6'], [0.55, '#f3efe0'], [1, '#d9d0c0']]); g.fillRect(0, 0, w, h);
+    g.fillStyle = evening ? fade(g, 0, 0, 0, h, night ? [[0, '#101a3e'], [0.6, '#40305f'], [1, '#6d4560']] : [[0, '#3a5698'], [0.35, '#a87a98'], [0.6, '#ffb070'], [1, '#ffc27a']]) : ''; g.fillRect(0, 0, w, h);
     for (let x = -10; x < w;) { // houses across the street
       const wide = 40 + 40 * r(), y = h * (0.1 + 0.22 * r()), hue = [22, 34, 12, 42, 200][Math.floor(r() * 5)];
-      g.fillStyle = evening ? `hsl(${235 + 20 * r()},32%,${11 + 5 * r()}%)` : `hsl(${hue},${26 + 16 * r()}%,${68 + 12 * r()}%)`; g.fillRect(x, y, wide, h);
+      g.fillStyle = evening ? `hsl(${235 + 20 * r()},32%,${(night ? 11 : 24) + 5 * r()}%)` : `hsl(${hue},${26 + 16 * r()}%,${68 + 12 * r()}%)`; g.fillRect(x, y, wide, h);
       for (let a = x + 6; a < x + wide - 8; a += 14) for (let b = y + 10; b < h * 0.62; b += 22) { const lit = r() < 0.5; g.fillStyle = evening ? (lit ? '#ffc46e' : '#1a1c3c') : lit ? '#8fa9b5' : '#b6cad2'; g.fillRect(a, b, 7, 12); }
       g.fillStyle = evening ? '#ffb45a' : `hsl(${hue + 160 * r()},38%,48%)`; g.fillRect(x + 4, h * 0.68, wide - 8, 8); g.fillStyle = evening ? 'rgba(255,190,110,0.75)' : '#5d6b70'; g.fillRect(x + 6, h * 0.72, wide - 12, h * 0.17); x += wide + 1;
     }
@@ -21,10 +22,10 @@ function street(evening) {
     const c = g.canvas, small = Object.assign(document.createElement('canvas'), { width: w / 5, height: h / 5 }); small.getContext('2d').drawImage(c, 0, 0, w / 5, h / 5); g.imageSmoothingQuality = 'high'; g.drawImage(small, 0, 0, w, h);
   };
 }
-const bricks = (g, w, h, r) => {
-  g.fillStyle = '#cdbba6'; g.fillRect(0, 0, w, h);
+const bricks = (evening) => (g, w, h, r) => {
+  g.fillStyle = evening ? '#cdbba6' : '#6b5550'; g.fillRect(0, 0, w, h);
   const bw = w / 40, bh = h / 44;
-  for (let j = 0; j < 44; j++) for (let i = -1; i < 41; i++) { g.fillStyle = `hsl(${13 + 8 * r()},${34 + 12 * r()}%,${41 + 13 * r()}%)`; g.fillRect((i + (j % 2) / 2) * bw + 1.5, j * bh + 1.5, bw - 3, bh - 3); }
+  for (let j = 0; j < 44; j++) for (let i = -1; i < 41; i++) { g.fillStyle = evening ? `hsl(${13 + 8 * r()},${34 + 12 * r()}%,${41 + 13 * r()}%)` : `hsl(${10 + 12 * r()},${16 + 10 * r()}%,${34 + 12 * r()}%)`; g.fillRect((i + (j % 2) / 2) * bw + 1.5, j * bh + 1.5, bw - 3, bh - 3); }
   grain(g, w, h, r, 16000, 0.14, 0.12, 3);
 };
 const plaster = (top, low) => (g, w, h, r) => { // painted wall, panelled up to one metre
@@ -56,42 +57,44 @@ function wall(w, h, holes, stepsPerMetre = 3) {
 export function cafe({ evening = false, calm = () => false } = {}) {
   const TABLES = [[3.0, -2.5, 0.5], [-3.0, -0.9, 2.2], [3.5, 0.5, 1.2], [-3.5, 2.1, 0.3], [2.9, 3.3, 2.7], [-1.6, 3.9, 1.1]], COUNTER = [-4.4, -1.7, -3.05]; // from x to x, at z
   const pendants = [[-3.9, 2.25, -2.95], [-3.05, 2.25, -2.95], [-2.2, 2.25, -2.95], [3.0, 2.2, -2.5], [3.5, 2.2, 0.5], [-3.5, 2.2, 2.1]];
-  const warm = evening ? '#ffab5c' : '#ffd9a0', lamps = pendants.map((at) => ({ at: [at[0], at[1] - 0.16, at[2]], colour: warm, power: evening ? 0.95 : 0.4, reach: evening ? 0.95 : 0.8 }));
+  const warm = evening ? '#ffab5c' : '#ffb469', lamps = pendants.map((at) => ({ at: [at[0], at[1] - 0.16, at[2]], colour: warm, power: evening ? 0.95 : 1.05, reach: evening ? 0.95 : 1.25 }));
   if (evening) for (const [x, z] of TABLES) lamps.push({ at: [x, 1.0, z], colour: '#ff9440', power: 0.85, reach: 0.55 });
-  else lamps.push({ at: [X - 0.4, 1.9, -1.9], colour: '#fff3dc', power: 0.75, reach: 2.2 }, { at: [X - 0.4, 1.9, 1.7], colour: '#fff3dc', power: 0.75, reach: 2.2 }, { at: [1.9, 1.9, BACK + 0.4], colour: '#eef6ff', power: 0.55, reach: 1.9 });
-  const kit = createKit(evening ? { sky: '#ffcf9e', soil: '#8a5236', all: 0.3, lamps, shadow: 0.4 } : { sky: '#fff6ea', soil: '#d9b48c', all: 0.66, lamps, shadow: 0.3, shadowColour: 0x2a1408 }), r = seeded(23);
+  else lamps.push({ at: [X - 0.4, 1.9, -1.9], colour: '#ff9f70', power: 0.4, reach: 1.8 }, { at: [X - 0.4, 1.9, 1.7], colour: '#ff9f70', power: 0.4, reach: 1.8 }, { at: [1.9, 1.9, BACK + 0.4], colour: '#8fa4ff', power: 0.35, reach: 1.6 }, { at: [-3.05, 1.5, BACK + 0.5], colour: '#ffb060', power: 0.8, reach: 0.9 });
+  const kit = createKit(evening ? { sky: '#ffcf9e', soil: '#8a5236', all: 0.3, lamps, shadow: 0.4 } : { sky: '#f0d6d0', soil: '#a87a66', all: 0.72, lamps, shadow: 0.36, shadowColour: 0x1c0c0c }), r = seeded(23);
   const BIG = [[0.75, 0.75, 1.75, 2.05], [2.75, 0.75, 1.75, 2.05]], SIDE = [[-3.1, 0.75, 2.3, 2.05], [0.7, 0.75, 2.3, 2.05]]; // the holes for the windows
 
   // floor, walls, ceiling. Walls are seen from inside only: from outside one looks through them, so the view can turn all the way round.
   const floor = new THREE.PlaneGeometry(2 * X, FRONT - BACK, 60, 56).rotateX(-Math.PI / 2).translate(0, 0, (FRONT + BACK) / 2);
   for (let i = 0, a = floor.attributes; i < a.position.count; i++) a.uv.setXY(i, a.position.getX(i) / 3.4, a.position.getZ(i) / 3.4);
-  kit.sheet(floor, paint(1024, 1024, boards(), { repeat: [1, 1] }), { name: 'floor' }).renderOrder = 5;
-  kit.sheet(wall(2 * X, H, BIG), paint(1536, 512, bricks), { at: [0, 0, BACK], name: 'back' });
-  const green = plaster('#e9dcc6', evening ? '#2c4a41' : '#3d6257');
+  const deck = kit.sheet(floor, paint(1024, 1024, evening ? boards() : boards(20, 26, 30), { repeat: [1, 1] }), { name: 'floor' }); deck.renderOrder = 5;
+  if (!evening) shine(deck.material, { low: '#c8815a', high: '#5a4148', lamps: pendants.map(([x, y, z]) => [x, y - 0.1, z]), glow: '#ffa860', power: 0.8 });
+  kit.sheet(wall(2 * X, H, BIG), paint(1536, 512, bricks(evening)), { at: [0, 0, BACK], name: 'back' });
+  const green = evening ? plaster('#e9dcc6', '#2c4a41') : plaster('#d9bba6', '#1f5257');
   const sides = paint(1536, 512, green);
   kit.sheet(wall(FRONT - BACK, H, SIDE), sides, { at: [X, 0, (FRONT + BACK) / 2], turn: [0, -Math.PI / 2, 0], name: 'right' });
   kit.sheet(wall(FRONT - BACK, H, []), sides, { at: [-X, 0, (FRONT + BACK) / 2], turn: [0, Math.PI / 2, 0], name: 'left' });
   kit.sheet(wall(2 * X, H, [[-0.6, 0.02, 1.2, 2.3], [-4, 0.75, 2.6, 2.05], [1.4, 0.75, 2.6, 2.05]]), sides, { at: [0, 0, FRONT], turn: [0, Math.PI, 0], name: 'front' });
-  const up = new THREE.PlaneGeometry(2 * X, FRONT - BACK, 24, 22).rotateX(Math.PI / 2).translate(0, H, (FRONT + BACK) / 2); kit.sheet(up, paint(16, 16, (g) => { g.fillStyle = '#efe3cf'; g.fillRect(0, 0, 16, 16); }), { name: 'ceiling' });
-  for (let z = BACK + 1; z < FRONT; z += 1.55) kit.add(kit.box(2 * X, 0.2, 0.14), '#6b4428', { at: [0, H - 0.1, z] });
-  const town = paint(1024, 320, street(evening), { seed: 5 }), view = (w, at, turn) => { const m = kit.sheet(new THREE.PlaneGeometry(w, w * 0.32).translate(0, 0, 0), town, { at, turn, glow: evening ? 0.9 : 1.08, fog: false }); m.renderOrder = 9; };
+  const up = new THREE.PlaneGeometry(2 * X, FRONT - BACK, 24, 22).rotateX(Math.PI / 2).translate(0, H, (FRONT + BACK) / 2); kit.sheet(up, paint(16, 16, (g) => { g.fillStyle = evening ? '#efe3cf' : '#a87f72'; g.fillRect(0, 0, 16, 16); }), { name: 'ceiling' });
+  for (let z = BACK + 1; z < FRONT; z += 1.55) kit.add(kit.box(2 * X, 0.2, 0.14), evening ? '#6b4428' : '#4a2c22', { at: [0, H - 0.1, z] });
+  const town = paint(1024, 320, street(evening), { seed: 5 }), view = (w, at, turn) => { const m = kit.sheet(new THREE.PlaneGeometry(w, w * 0.32).translate(0, 0, 0), town, { at, turn, glow: evening ? 0.9 : 1.15, fog: false }); m.renderOrder = 9; };
   view(17, [2, 1.75, BACK - 2.6], [0, 0, 0]); view(17, [X + 2.6, 1.75, 0], [0, -Math.PI / 2, 0]); view(17, [0, 1.75, FRONT + 2.6], [0, Math.PI, 0]);
   // window frames with thin bars, and a sill
   const frame = ([x, y, w, h], inside) => {
-    const c = evening ? '#3a2a22' : '#33413c';
+    const c = evening ? '#3a2a22' : '#2a2326';
     for (const [a, b, cx, cy] of [[w + 0.12, 0.09, x + w / 2, y], [w + 0.12, 0.09, x + w / 2, y + h], [0.09, h, x, y + h / 2], [0.09, h, x + w, y + h / 2], [0.045, h, x + w / 2, y + h / 2], [w, 0.045, x + w / 2, y + h * 0.7]]) kit.add(kit.box(a, b, 0.12), c, { at: [cx, cy, 0], inside });
     kit.add(kit.box(w + 0.3, 0.05, 0.28), '#8a5a36', { at: [x + w / 2, y - 0.05, 0.12], inside });
   };
   BIG.forEach((q) => frame(q, { at: [0, 0, BACK] })); SIDE.forEach((q) => frame(q, { at: [X, 0, (FRONT + BACK) / 2], turn: [0, -Math.PI / 2, 0] })); [[-0.6, 0.02, 1.2, 2.3], [-4, 0.75, 2.6, 2.05], [1.4, 0.75, 2.6, 2.05]].forEach((q) => frame(q, { at: [0, 0, FRONT], turn: [0, Math.PI, 0] }));
-  if (!evening) { // the sun through the windows on the right: bright leaning panes on the floor
-    const sun = kit.mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, map: paint(512, 512, (g, w, h) => {
-      for (const y0 of [40, 280]) { g.save(); g.transform(1, 0.22, 0, 1, 0, 0); for (const [x, wide] of [[70, 118], [204, 206]]) for (const y of [y0, y0 + 66]) { g.fillStyle = fade(g, 60, 0, 420, 0, [[0, 'rgba(255,214,150,0.02)'], [0.4, 'rgba(255,218,158,0.3)'], [1, 'rgba(255,224,170,0.5)']]); g.fillRect(x, y - 60, wide, 58); } g.restore(); }
-    }) }), 'sunlight'); sun.scale.set(5, 1, 7.4); sun.position.set(2.45, 0.006, 0.3); sun.renderOrder = -3;
+  if (!evening) { // lines of warm light under the shelves and the counter, and a few words of our own in light on the bricks
+    for (const y of [1.55, 2.05, 2.52]) kit.add(kit.box(2.66, 0.014, 0.02), '#ffc27a', { at: [(COUNTER[0] + COUNTER[1]) / 2, y - 0.03, BACK + 0.29], glow: 1.5 });
+    kit.add(kit.box(COUNTER[1] - COUNTER[0], 0.02, 0.02), '#ffb45c', { at: [(COUNTER[0] + COUNTER[1]) / 2, 0.965, COUNTER[2] + 0.34], glow: 1.5 }).add(kit.box(COUNTER[1] - COUNTER[0], 0.05, 0.02), '#c9763f', { at: [(COUNTER[0] + COUNTER[1]) / 2, 0.9, COUNTER[2] + 0.325] });
+    const words = paint(512, 128, (g, w, h) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'italic 700 74px Georgia, "DejaVu Serif", serif'; g.lineWidth = 6; g.lineJoin = 'round'; g.shadowColor = g.strokeStyle = '#ff8a55'; for (const blur of [26, 12]) { g.shadowBlur = blur; g.strokeText('Stay a while', w / 2, h / 2, w - 60); } g.shadowBlur = 0; g.fillStyle = '#fff2e6'; g.fillText('Stay a while', w / 2, h / 2, w - 60); });
+    const sign = kit.mesh(new THREE.PlaneGeometry(1.9, 0.475), new THREE.MeshBasicMaterial({ map: words, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }), 'words'); sign.position.set(0.7, 2.98, BACK + 0.06); kit.halo([0.7, 2.98, BACK + 0.2], 2, '#ff8a50', 0.28);
   }
 
   // the counter with its glass case, the coffee machine, cups, and shelves with jars and bottles behind
   const [x0, x1, z0] = COUNTER, mid = (x0 + x1) / 2, wide = x1 - x0, wood = '#8f5c36';
-  kit.under(mid, z0, wide + 1, 1.7, 0.6).add(kit.box(wide, 0.98, 0.62), evening ? '#294740' : '#355a50', { at: [mid, 0.49, z0] }).add(kit.box(wide + 0.12, 0.06, 0.78), wood, { at: [mid, 1.01, z0] }).add(kit.box(wide, 0.1, 0.64), '#1f2826', { at: [mid, 0.05, z0] });
+  kit.under(mid, z0, wide + 1, 1.7, 0.6).add(kit.box(wide, 0.98, 0.62), evening ? '#294740' : '#1c4246', { at: [mid, 0.49, z0] }).add(kit.box(wide + 0.12, 0.06, 0.78), wood, { at: [mid, 1.01, z0] }).add(kit.box(wide, 0.1, 0.64), '#1f2826', { at: [mid, 0.05, z0] });
   for (let i = 0; i < 18; i++) kit.add(kit.box(0.015, 0.8, 0.02), '#1f3a33', { at: [x0 + 0.08 + (i * (wide - 0.16)) / 17, 0.52, z0 + 0.315] });
   const mx = -3.85, metal = '#c9ced2'; // the machine
   kit.add(kit.box(0.62, 0.3, 0.42), '#b3322b', { at: [mx, 1.36, z0 - 0.05] }).add(kit.box(0.64, 0.05, 0.46), metal, { at: [mx, 1.53, z0 - 0.05] }).add(kit.box(0.6, 0.06, 0.46), '#4a4f54', { at: [mx, 1.07, z0] }).add(kit.box(0.5, 0.14, 0.12), metal, { at: [mx, 1.14, z0 - 0.18] });
@@ -122,20 +125,21 @@ export function cafe({ evening = false, calm = () => false } = {}) {
     if (evening) {
       candle(kit, x, 0.763, z); for (const s of [0, 3]) wineGlass(kit, x + 0.2 * Math.sin(turn + s), 0.763, z + 0.2 * Math.cos(turn + s));
     } else {
+      kit.add(kit.tube(0.035, 0.03, 0.05, 12), '#ffb45c', { at: [x + 0.05, 0.79, z - 0.16], glow: 1.2 }).halo([x + 0.05, 0.84, z - 0.16], 0.5, '#ff9a45', 0.6); // a tea light
       cup(x + 0.17, 0.77, z + 0.09); kit.add(kit.tube(0.07, 0.05, 0.01, 20), '#fffaf2', { at: [x + 0.17, 0.767, z + 0.09] }).add(kit.turned([[0.001, 0], [0.03, 0], [0.036, 0.05], [0.02, 0.1], [0.024, 0.12]], 14), '#eef3f0', { at: [x - 0.06, 0.763, z - 0.05] });
       for (let k = 0; k < 5; k++) { const a = k * 1.26, q = [x - 0.06 + 0.05 * Math.cos(a), 0.985 + 0.02 * (k % 2), z - 0.05 + 0.05 * Math.sin(a)]; kit.add(pipe([[x - 0.06, 0.86, z - 0.05], q], 0.003, 4, 3), '#4f7f3f').add(kit.ball(0.024, 8), ['#ff8f7a', '#ffd166', '#ffffff'][k % 3], { at: q }); }
     }
   }
   // lamps on their cords
-  for (const [x, y, z] of pendants) kit.add(kit.tube(0.006, 0.006, H - y, 5), '#1c1a19', { at: [x, (H + y) / 2, z] }).add(kit.turned([[0.02, 0.12], [0.05, 0.1], [0.15, -0.05], [0.17, -0.09], [0.16, -0.09], [0.045, 0.08], [0.001, 0.09]], 24), evening ? '#b0793a' : '#2f5a50', { at: [x, y, z], thin: true }).add(kit.ball(0.045, 12), '#fff0cf', { at: [x, y - 0.06, z], glow: 1.5 }).halo([x, y - 0.08, z], evening ? 1.15 : 0.6, evening ? '#ff9f45' : '#ffd08a', evening ? 0.5 : 0.28);
+  for (const [x, y, z] of pendants) kit.add(kit.tube(0.006, 0.006, H - y, 5), '#1c1a19', { at: [x, (H + y) / 2, z] }).add(kit.turned([[0.02, 0.12], [0.05, 0.1], [0.15, -0.05], [0.17, -0.09], [0.16, -0.09], [0.045, 0.08], [0.001, 0.09]], 24), evening ? '#b0793a' : '#d07a42', { at: [x, y, z], thin: true }).add(kit.ball(0.045, 12), '#fff0cf', { at: [x, y - 0.06, z], glow: 1.5 }).halo([x, y - 0.08, z], evening ? 1.15 : 1.5, evening ? '#ff9f45' : '#ffa558', evening ? 0.5 : 0.55);
   // plants in the corners and hanging at the window
   for (const [x, z, s] of [[4.5, -3.75, 1.25], [-4.5, -1.1, 1.05], [4.5, 4.5, 1.2], [-1.4, -3.9, 0.7]]) { kit.under(x, z, 1.1 * s, 1.1 * s, 0.6); plant(kit, r, x, 0, z, s, 15); }
   for (const [x, z] of [[X - 0.16, -1.5], [X - 0.16, -2.6], [X - 0.16, 1.6]]) plant(kit, r, x, 0.74, z, 0.42, 11);
 
   kit.done(); let t = 0;
   return {
-    group: kit.group, background: evening ? '#171223' : '#dfe6e6', fog: [evening ? '#2a1a18' : '#e9e2d6', 30, 60], dispose: kit.dispose,
-    light: evening ? { key: 0.86, keyTint: 0xffc48a, rim: 2, rimTint: 0xff9a4c, room: 1 } : { key: 1.14, keyTint: 0xffeed6, rim: 1.4, rimTint: 0xfff0dc, room: 1 },
-    update(dt) { if (!evening || calm() || !kit.glow) return; t += dt; kit.glow.material.opacity = 0.93 + 0.05 * Math.sin(t * 9) * Math.sin(t * 5.3) + 0.03 * Math.sin(t * 17); }, // the candles flicker
+    group: kit.group, background: evening ? '#171223' : '#2a1c2c', fog: [evening ? '#2a1a18' : '#4a2f34', 30, 60], dispose: kit.dispose,
+    light: evening ? { key: 0.86, keyTint: 0xffc48a, rim: 2, rimTint: 0xff9a4c, room: 1 } : { key: 1.02, keyTint: 0xffdcb8, rim: 2.1, rimTint: 0xffa468, room: 0.95 },
+    update(dt) { if (calm() || !kit.glow) return; t += dt; kit.glow.material.opacity = 0.93 + 0.05 * Math.sin(t * 9) * Math.sin(t * 5.3) + 0.03 * Math.sin(t * 17); }, // candles and tea lights flicker
   };
 }

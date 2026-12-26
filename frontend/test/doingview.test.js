@@ -51,17 +51,17 @@ test('nothing is left behind, also of a cup that was given back', () => {
 test('at the beach there is nothing new to sit on: the two loungers, and nothing to drink', () => {
   const v = createDoingView({ scene: 'beach' }); v.set(state('on')); v.tick(1); assert.equal(v.seats.length, 2); assert.equal(v.middle.length, 2); assert.equal(v.cups.length + v.rest.length + v.group.children.length, 0); v.dispose();
 });
-test('the sun goes down: by day the beach is as always, then its light, sky and haze change, and the people stay well lit', () => {
-  const p = beach(), sky = () => p.group.getObjectByName('evening'), day = { light: p.light, background: p.background, fog: p.fog }; p.sunset(0); assert.equal(sky(), undefined); assert.equal(p.light, day.light);
-  let was = 1; for (let k = 0.05; k <= 1.001; k += 0.05) { p.sunset(k); const e = eveningAt(k); assert.ok(k < 0.8 ? e.high < was : e.high <= was, 'lower and lower'); was = e.high; assert.equal(p.fog[0], p.background); assert.ok(sky().visible && p.light.key >= 0.9 && p.light.rim >= day.light.rim, `${k}`); }
-  assert.ok(eveningAt(0.4).high > 0 && eveningAt(0.8).high < -0.055, 'gone before the stars'); const sand = p.group.getObjectByName('sand').material.color; assert.ok(sand.r < 0.3 && sand.b > sand.r);
-  p.sunset(0); assert.equal(sky().visible, false); assert.equal(sand.getHex(), 0xffffff); assert.equal(p.background, day.background); assert.deepEqual([p.light.key, p.light.keyTint, p.light.rim, p.light.rimTint], [day.light.key, day.light.keyTint, day.light.rim, day.light.rimTint]);
+test('the sun goes down: one comes late in the day with the sun over the sea, then light, sky and haze change, and the people stay well lit', () => {
+  const p = beach(), sky = () => p.group.getObjectByName('evening'), day = { light: p.light, background: p.background, fog: p.fog }; p.sunset(0); assert.ok(sky().visible, 'golden from the start'); assert.deepEqual(p.light, day.light); assert.ok(sky().material.uniforms.high.value > 0.05, 'the sun still stands over the sea');
+  let was = 1; for (let k = 0.05; k <= 1.001; k += 0.05) { p.sunset(k); const e = eveningAt(k); assert.ok(k < 0.8 ? e.high < was : e.high <= was, 'lower and lower'); was = e.high; assert.equal(p.fog[0], p.background); assert.ok(sky().visible && p.light.key >= 0.9 && p.light.rim >= 1.9, `${k}`); }
+  assert.ok(eveningAt(0.4).high > 0 && eveningAt(0.8).high < -0.055, 'gone before the stars'); const sand = p.group.getObjectByName('sand').material.color, first = beach(), late = first.group.getObjectByName('sand').material.color.getHex(); first.dispose(); assert.ok(sand.r < 0.3 && sand.b > sand.r);
+  p.sunset(0); assert.equal(sand.getHex(), late); assert.equal(p.background, day.background); assert.deepEqual([p.light.key, p.light.keyTint, p.light.rim, p.light.rimTint], [day.light.key, day.light.keyTint, day.light.rim, day.light.rimTint]);
   for (const bad of [NaN, undefined, -3, 9]) p.sunset(bad); const m = sky().material, clouds = m.uniforms.clouds.value, gone = new Set(); for (const x of [m, clouds]) x.addEventListener('dispose', () => gone.add(x)); p.dispose(); assert.equal(gone.size, 2);
 });
 test('the stage gets the evening: its sky, haze and lamps; elsewhere nothing happens', () => {
   const scene = new THREE.Scene(), lights = []; scene.background = new THREE.Color(0x111111); scene.fog = new THREE.Fog(0x363b49, 8, 20); scene.add(new THREE.Mesh(new THREE.CircleGeometry(1, 8), new THREE.MeshStandardMaterial()));
   const party = createParty({ scene }, { onPlace: (l) => lights.push(l) }); party.sunset(1); party.backdrop('cafe'); party.sunset(1); assert.equal(lights.length, 1); party.backdrop('beach'); const day = scene.fog.color.getHex();
-  party.sunset(0.6); assert.notEqual(scene.fog.color.getHex(), day); assert.equal(scene.background.getHex(), scene.fog.color.getHex()); assert.equal(lights.length, 3); party.backdrop('studio'); assert.equal(scene.fog.color.getHex(), 0x363b49); party.backdrop('beach'); assert.equal(scene.fog.color.getHex(), day, 'the next visit begins by day');
+  party.sunset(0.6); assert.notEqual(scene.fog.color.getHex(), day); assert.equal(scene.background.getHex(), scene.fog.color.getHex()); assert.equal(lights.length, 3); party.backdrop('studio'); assert.equal(scene.fog.color.getHex(), 0x363b49); party.backdrop('beach'); assert.equal(scene.fog.color.getHex(), day, 'the next visit begins as the first');
 });
 test('dinner on the rooftop: five dishes, each with its drink, light enough, and eaten bit by bit', () => {
   assert.deepEqual(Object.keys(DISHES).sort(), ['biryani', 'dosa', 'pasta', 'salad', 'sushi']); const food = (v) => shown(v.group).filter((o) => o.name === 'food');

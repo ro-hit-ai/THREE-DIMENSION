@@ -1,7 +1,7 @@
 // The streets for a ride (docs/PLACES.md): a small town in the evening, about 120 metres across. A loop with round corners, two roads that cross in the
 // middle, houses with flat roofs, a park, trees and lamps. world/roads.js says where the roads are; everything here stands beside them. Traffic keeps left.
 import * as THREE from 'three';
-import { createKit, dome, fade, grain, paint, seeded, soft } from './kit.js';
+import { createKit, dome, fade, grain, paint, seeded, shine, soft } from './kit.js';
 import { whole } from './ahead.js';
 import { farAway, goalsInSteps, hillsAt } from './townGoals.js';
 import { MEETS, ROAD, START, leftOf } from '../world/roads.js';
@@ -10,13 +10,13 @@ const { half: H, loop: L, bend: B, kerb: K } = ROAD, WALK = 2.5, HIGH = 0.12, WH
 const WALLS = ['#f0c9a4', '#e9a98f', '#f3dfb4', '#a9cbb7', '#b9b4dd', '#e7b7c4', '#9fc3d4', '#f2ece0'], DOORS = ['#6b4634', '#35618e', '#7a3f4c', '#3f6b58'];
 
 function sky(g, w, h, r) {
-  g.fillStyle = fade(g, 0, 0, 0, h, [[0, '#141a4c'], [0.25, '#363a86'], [0.38, '#7a549f'], [0.46, '#dd7f9a'], [0.5, '#ffbd8e'], [1, '#6a567c']]); g.fillRect(0, 0, w, h);
+  g.fillStyle = fade(g, 0, 0, 0, h, [[0, '#070c22'], [0.24, '#0f2350'], [0.34, '#1d4a78'], [0.41, '#4a6a92'], [0.45, '#a8768a'], [0.48, '#ec8f66'], [0.505, '#ffc27a'], [1, '#4a4a6c']]); g.fillRect(0, 0, w, h);
   for (let i = 0; i < 300; i++) { const y = h * 0.34 * r(); g.fillStyle = `rgba(255,255,255,${(0.2 + 0.7 * r() ** 3) * (1 - y / (h * 0.36))})`; g.beginPath(); g.arc(r() * w, y, 0.5 + 1.1 * r() ** 4, 0, 7); g.fill(); }
-  for (let i = 0; i < 16; i++) { const cx = r() * w, cy = h * (0.36 + 0.09 * r()), parts = Array.from({ length: 9 }, () => [r(), r(), r()]); for (const off of [-w, 0, w]) for (const [a, b, c] of parts) { g.save(); g.translate(cx + off + (a - 0.5) * 240, cy + b * 10); g.scale(3.8, 1); soft(g, 0, 0, 9 + 11 * c, '255,180,175', 0.16); g.restore(); } }
-  g.fillStyle = '#8a6d9e'; g.beginPath(); g.moveTo(0, h); for (let i = 0; i <= 90; i++) { const a = (i / 90) * 2 * Math.PI; g.lineTo((i / 90) * w, h * (0.5 - (0.013 + 0.01 * Math.sin(a * 5) + 0.006 * Math.sin(a * 13)) * hillsAt(i / 90))); } g.lineTo(w, h); g.fill();
+  for (let i = 0; i < 16; i++) { const cx = r() * w, cy = h * (0.36 + 0.09 * r()), parts = Array.from({ length: 9 }, () => [r(), r(), r()]); for (const off of [-w, 0, w]) for (const [a, b, c] of parts) { g.save(); g.translate(cx + off + (a - 0.5) * 240, cy + b * 10); g.scale(3.8, 1); soft(g, 0, 0, 9 + 11 * c, '255,164,140', 0.14); g.restore(); } }
+  g.fillStyle = '#4d5a80'; g.beginPath(); g.moveTo(0, h); for (let i = 0; i <= 90; i++) { const a = (i / 90) * 2 * Math.PI; g.lineTo((i / 90) * w, h * (0.5 - (0.013 + 0.01 * Math.sin(a * 5) + 0.006 * Math.sin(a * 13)) * hillsAt(i / 90))); } g.lineTo(w, h); g.fill();
   farAway(g, w, h, 0.5);
 }
-const asphalt = (g, w, h, r) => { g.fillStyle = '#6d6b7c'; g.fillRect(0, 0, w, h); grain(g, w, h, r, 9000, 0.22, 0.16, 2); };
+const asphalt = (g, w, h, r) => { g.fillStyle = '#4a5064'; g.fillRect(0, 0, w, h); grain(g, w, h, r, 9000, 0.22, 0.16, 2); };
 
 /** A flat shape on the ground with round corners; radius: of the corners (x1,z1), (x0,z1), (x0,z0), (x1,z0). in_: how much smaller all round. */
 function outline(x0, z0, x1, z1, radius, in_ = 0, path = new THREE.Shape()) {
@@ -31,21 +31,21 @@ const slab = (shape, high) => new THREE.ExtrudeGeometry(shape, { depth: high, be
 
 /** In small pieces, for places/ahead.js. */
 export function* streetsInSteps() {
-  const kit = createKit({ sky: '#c3bdf2', soil: '#94788e', all: 0.78, sun: { from: [-0.6, 0.42, -0.62], colour: '#ffb48c', power: 0.62 }, shadow: 0.34, shadowColour: 0x1a1030 }), r = seeded(23), pools = [];
+  const kit = createKit({ sky: '#8fb4dc', soil: '#7a6878', all: 0.62, sun: { from: [-0.6, 0.42, -0.62], colour: '#ffa468', power: 0.62 }, shadow: 0.38, shadowColour: 0x0a1424 }), r = seeded(23), pools = [];
   const heaven = dome(kit, paint(2048, 1024, sky, { seed: 5 }), 56); yield;
   const flat = new THREE.PlaneGeometry(2 * (L + H + 1), 2 * (L + H + 1)).rotateX(-Math.PI / 2), road = kit.sheet(flat, paint(512, 512, asphalt, { repeat: [16, 16], seed: 3 }), { name: 'road' });
-  Object.assign(road.material, { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 }); road.renderOrder = 5; // the lines on it lie 3 mm higher
-  kit.add(new THREE.RingGeometry(L + 5, 110, 48, 1).rotateX(-Math.PI / 2), '#5d8a55', { at: [0, -0.3, 0], floor: false });
+  Object.assign(road.material, { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 }); shine(road.material, { low: '#f09a68', high: '#1a4a66', power: 0.7 }); road.renderOrder = 5; // the lines on it lie 3 mm higher
+  kit.add(new THREE.RingGeometry(L + 5, 110, 48, 1).rotateX(-Math.PI / 2), '#3a7560', { at: [0, -0.3, 0], floor: false });
 
   yield;
   // ---- pavements and lawns ----
   const edge = L - H, blocks = [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([a, b]) => ({ a, b, box: [Math.min(a * H, a * edge), Math.min(b * H, b * edge), Math.max(a * H, a * edge), Math.max(b * H, b * edge)] }));
   for (const { a, b, box } of blocks) {
     const far = [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([c, d]) => (c === a && d === b ? B - H : K)); // the corner at the bend is rounder
-    kit.add(slab(outline(...box, far), HIGH), '#c9bdc6', { floor: false }).add(slab(outline(...box, far, WALK), HIGH + 0.03), '#64955a', { floor: false });
+    kit.add(slab(outline(...box, far), HIGH), '#a9a3b0', { floor: false }).add(slab(outline(...box, far, WALK), HIGH + 0.03), '#3f7f68', { floor: false });
   }
   const O = L + H, ring = (from, to) => { const s = outline(-to, -to, to, to, Array(4).fill(B + H + (to - O))), hole = outline(-from, -from, from, from, Array(4).fill(B + H + (from - O)), 0, new THREE.Path()); s.holes.push(hole); return s; };
-  kit.add(slab(ring(O, O + WALK), HIGH), '#c9bdc6', { floor: false }).add(slab(ring(O + WALK, O + 22), HIGH + 0.03), '#64955a', { floor: false });
+  kit.add(slab(ring(O, O + WALK), HIGH), '#a9a3b0', { floor: false }).add(slab(ring(O + WALK, O + 22), HIGH + 0.03), '#3f7f68', { floor: false });
 
   yield;
   // ---- lines on the road ----
@@ -90,7 +90,7 @@ export function* streetsInSteps() {
   function lamp(x, z, yaw) { // yaw: toward the road
     const s = Math.sin(yaw), c = Math.cos(yaw), inside = { at: [x, HIGH, z], turn: [0, yaw, 0] }, lx = x + 1.5 * s, lz = z + 1.5 * c;
     kit.add(kit.turned([[0.13, 0], [0.12, 0.3], [0.06, 0.4], [0.045, 4.9]], 8), POST, { inside }).add(kit.box(0.05, 0.05, 1.6), POST, { at: [0, 4.9, 0.75], turn: [-0.07, 0, 0], inside }).add(kit.box(0.2, 0.07, 0.5), '#ffe6b4', { at: [0, 4.92, 1.5], inside, glow: 1.4 });
-    kit.halo([lx, 4.95, lz], 2.2, '#ffb86a', 0.55); pools.push([lx, lz, 11]);
+    kit.halo([lx, 4.95, lz], 2.2, '#ffb060', 0.8); pools.push([lx, lz, 11]);
   }
   for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
     for (const [s, side] of [[14.5, 1], [25, -1]]) lamp(a * s + side * b * (H + 0.45), b * s + side * a * (H + 0.45), Math.atan2(-side * b, -side * a));
@@ -104,7 +104,7 @@ export function* streetsInSteps() {
     put(kit.box(w, high, d), wall, [0, high / 2, 0]); put(kit.box(w + 0.24, 0.16, d + 0.24), trim, [0, high, 0]);
     for (const [bw, bd, bx, bz] of [[w, 0.14, 0, d / 2 - 0.07], [w, 0.14, 0, 0.07 - d / 2], [0.14, d, w / 2 - 0.07, 0], [0.14, d, 0.07 - w / 2, 0]]) put(kit.box(bw, 0.7, bd), wall, [bx, high + 0.4, bz]);
     const door = (r() < 0.5 ? -1 : 1) * w * 0.27; put(kit.box(1.05, 2.15, 0.08), DOORS[Math.floor(r() * 4)], [door, 1.08, d / 2 + 0.02]); put(kit.box(1.7, 0.1, 0.9), trim, [door, 2.42, d / 2 + 0.4]); put(kit.box(1.5, 0.14, 0.8), '#b9adb6', [door, 0.07, d / 2 + 0.4]);
-    const pane = (px, py, pz, turn, wide = 1.15) => { const on = r() < 0.55, s = Math.sin(turn), c = Math.cos(turn); put(kit.box(wide + 0.2, 1.4, 0.06), trim, [px, py, pz], { turn: [0, turn, 0] }); put(new THREE.PlaneGeometry(wide, 1.2), on ? ['#ffd890', '#ffc878', '#ffe9c0'][Math.floor(r() * 3)] : '#56608a', [px + 0.035 * s, py, pz + 0.035 * c], { turn: [0, turn, 0], glow: on ? 1.08 : 0.9 }); };
+    const pane = (px, py, pz, turn, wide = 1.15) => { const on = r() < 0.55, s = Math.sin(turn), c = Math.cos(turn); put(kit.box(wide + 0.2, 1.4, 0.06), trim, [px, py, pz], { turn: [0, turn, 0] }); put(new THREE.PlaneGeometry(wide, 1.2), on ? ['#ffd080', '#ffbc68', '#ffe4b4'][Math.floor(r() * 3)] : '#3a5a78', [px + 0.035 * s, py, pz + 0.035 * c], { turn: [0, turn, 0], glow: on ? 1.4 : 0.8 }); };
     for (let f = 0; f < floors; f++) {
       const y = f * 2.9 + 1.65; for (const s of [-0.27, 0.27]) if (f || Math.sign(s) !== Math.sign(door)) pane(s * w, y, d / 2 + 0.03, 0);
       for (const s of [-1, 1]) for (const k of [-0.22, 0.24]) if (r() < 0.8) pane(s * (w / 2 + 0.03), y, k * d, (s * Math.PI) / 2, 0.9);
@@ -116,7 +116,7 @@ export function* streetsInSteps() {
   const leaf = (c, p) => c.offsetHSL(0, 0, 0.05 * Math.sin(p.x * 11 + p.y * 13 + p.z * 9));
   function bush(x, z, s) { kit.add(new THREE.IcosahedronGeometry(s, 1), '#4d8a50', { at: [x, HIGH + 0.6 * s, z], size: [1.1, 0.85, 1], thin: true, tint: leaf }); }
   function tree(x, z, t = 0.9 + 0.4 * r(), there = true) {
-    const pink = r() < 0.22, c = pink ? '#e892b6' : ['#4b8a5a', '#5f9a55', '#3f7f58'][Math.floor(r() * 3)], turn = 6 * r(); if (!there) return; kit.add(kit.tube(0.1 * t, 0.17 * t, 2.5 * t, 6), '#5b4038', { at: [x, 1.25 * t, z] });
+    const pink = r() < 0.22, c = pink ? '#e892b6' : ['#2f8070', '#4a8a5c', '#2a7468'][Math.floor(r() * 3)], turn = 6 * r(); if (!there) return; kit.add(kit.tube(0.1 * t, 0.17 * t, 2.5 * t, 6), '#5b4038', { at: [x, 1.25 * t, z] });
     for (let k = 0; k < 4; k++) { const b = k * 2.1 + turn, e = k ? 0.75 * t : 0; kit.add(new THREE.IcosahedronGeometry((k ? 0.95 : 1.25) * t, 1), c, { at: [x + e * Math.sin(b), (k ? 2.75 + 0.25 * k : 3.5) * t, z + e * Math.cos(b)], turn: [b, k, 0], thin: true, floor: false, tint: leaf }); }
   }
   for (const { a, b } of blocks) {
@@ -144,11 +144,11 @@ export function* streetsInSteps() {
   // the light of the lamps on the ground, all in one
   const spot = new THREE.BufferGeometry(), at = [], uv = [], index = []; pools.forEach(([x, z, w], i) => { for (const [p, q] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { at.push(x + (p * w) / 2, 0.16, z + (q * w) / 2); uv.push((p + 1) / 2, (q + 1) / 2); } index.push(4 * i, 4 * i + 2, 4 * i + 1, 4 * i, 4 * i + 3, 4 * i + 2); });
   spot.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); spot.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); spot.setIndex(index);
-  const shine = kit.mesh(spot, new THREE.MeshBasicMaterial({ map: paint(64, 64, (g, w) => soft(g, w / 2, w / 2, w / 2, '255,255,255', 1)), color: '#b8743a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }), 'pools'); shine.renderOrder = -2;
+  const light = kit.mesh(spot, new THREE.MeshBasicMaterial({ map: paint(64, 64, (g, w) => soft(g, w / 2, w / 2, w / 2, '255,255,255', 1)), color: '#d98a44', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }), 'pools'); light.renderOrder = -2;
 
   yield; kit.done(); const shade = kit.group.children.find((o) => o.name === 'shadow'), eye = new THREE.Vector3();
   return {
-    group: kit.group, background: '#8a6d9e', fog: ['#a47a9f', 20, 54], light: { key: 1, keyTint: 0xffe2c8, rim: 1.8, rimTint: 0xff9ab0, room: 1.05 }, start: START, dispose: kit.dispose,
+    group: kit.group, background: '#4d5a80', fog: ['#7f7590', 22, 62], light: { key: 1.02, keyTint: 0xffe0c0, rim: 2.1, rimTint: 0xffa878, room: 0.92 }, start: START, dispose: kit.dispose,
     /** The sky goes with whoever looks; the shadow stays under the one in the middle. */
     update(dt, camera) {
       const p = kit.group.position, c = Math.cos(kit.group.rotation.y), s = Math.sin(kit.group.rotation.y), local = (x, z) => [x * c - z * s, x * s + z * c]; [shade.position.x, shade.position.z] = local(-p.x, -p.z);
