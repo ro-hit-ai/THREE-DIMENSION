@@ -181,6 +181,12 @@ def test_one_of_them_comes_to_somebody_alone_and_answers(monkeypatch):
             w.hear({"type": "relay", "from": "p2", "data": {"k": "e", "type": "date", "data": {"ride": {"at": [0, 0, 0, 0, 0], "trip": {"to": None, "auto": False, "in": None}}}}})
         await asyncio.sleep(0.3)
         assert [m["data"]["data"]["ride"]["wish"] in demo.GOALS for m in sent if m.get("data", {}).get("type") == "date"] == [True], "asked once"
+        def doing(**d):
+            w.hear({"type": "relay", "from": "p2", "data": {"k": "e", "type": "date", "data": {"doing": {"is": "coffee", **d}}}})
+        said = lambda: [m["data"]["data"]["doing"] for m in sent if "doing" in (m.get("data", {}).get("data") or {})]  # noqa: E731
+        doing(ask=True); await asyncio.sleep(0.45); doing(cheers=True); await asyncio.sleep(0.25)
+        assert said()[0] == {"is": "coffee", "yes": True} and any(d.get("choice") in demo.DRINKS for d in said()) and {"is": "coffee", "cheers": True} in said() and {"is": "coffee", "sip": True} in said()
+        doing(stop=True); n = len(said()); await asyncio.sleep(0.25); assert len(said()) == n, "over is over"
         w.hear({"type": "peer-left", "id": "p2"}); await asyncio.wait_for(t, 6)
         assert sent[-1] == {"type": "leave"} and not demo.Walker.coming
     asyncio.run(go())
