@@ -301,7 +301,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
   function close() { coming = false; prepare(null); allow?.(); allow = null; root.querySelector('.world-report-form')?.remove(); root.hidden = true; document.body.classList.remove('in-world', 'on-square'); dating?.here(); opener.setAttribute('aria-pressed', 'false'); place(null); stage.resetView(); }
   function leave() { lobby.leave(); still(); travel.close(); groupList.close(); card.hidden = true; cardKey = ''; close(); }
   function goTogether(go) {
-    still(); closeFriends(); document.body.classList.remove('on-square'); card.hidden = true; cardKey = ''; travel.close(); groupList.close(); lastStop = 0; heardAt = performance.now() / 1000; side.hidden = signs.hidden = hint.hidden = true;
+    still(); closeFriends(); document.body.classList.remove('on-square'); card.hidden = true; cardKey = ''; travel.close(); groupList.close(); lastStop = drove = 0; heardAt = performance.now() / 1000; side.hidden = signs.hidden = hint.hidden = true;
     endTogether(); away = { ...go, met: go.open === true && go.driver }; noted.begin({ kind: go.place === 'drive' ? 'ride' : 'walk', room: go.room, place: go.date ? null : go.place === 'drive' ? 'streets' : go.place, chosen: go.chosen }); root.querySelector('.world-report-form')?.remove(); stage.resetView(); place(go.place === 'drive' ? 'streets' : go.place); if (go.place === 'drive') coming = false; settle(go);
     if (go.place === 'drive') drive.begin(go.driver);
     if (go.date) { onDate(); return; }
@@ -390,11 +390,12 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
   // the car ride: who drives, and the round pad for thumbs
   const drive = createRideView({ stage, ground, getAvatar, remote: rooms.debug.remote, send: (d) => rooms.date(d), onChange: () => drawTrip(), onStop: reached, ahead });
   // the stops of a ride (stops.js): which way and how far, and at each something to talk about
-  const stopWay = el('strong'), stopAsk = el('p', { className: 'world-ask', hidden: true }), stopRow = el('div', { className: 'world-stop', hidden: true }, stopWay, stopAsk); stopAsk.setAttribute('role', 'status');
-  let lastStop = 0, stopIn = 0;
+  const stopWay = el('strong'), stopAsk = el('p', { className: 'world-ask', hidden: true }), stopRow = el('div', { className: 'world-stop', hidden: true }, stopWay); stopAsk.setAttribute('role', 'status');
+  let lastStop = 0, stopIn = 0, drove = 0; // drove: metres we steered on this ride: the words on how to drive go when they are not needed
   function reached(n) { lastStop = n; for (const a of [getAvatar(), rooms.debug.remote.avatarOf(rooms.view?.peer)]) if (a) { a.feel?.('glad', 3); float(a, '⭐'); } drawTrip(); }
   function drawStop(dt) {
-    if ((stopIn -= dt) > 0 || !drive.ride) return; stopIn = 0.25;
+    const r = drive.ride; if (!r) return; if (r.driving && drove < 15) { drove += Math.abs(r.car.rolled); if (drove >= 15) drawTrip(); }
+    if ((stopIn -= dt) > 0) return; stopIn = 0.25;
     const { car, stops } = drive.ride, { far, way } = toStop(car, stops), text = `${way} ${stopAt(stops).name[0].toUpperCase()}${stopAt(stops).name.slice(1)}, ${Math.max(5, Math.round(far / 5) * 5)} m`; if (stopWay.textContent !== text) stopWay.textContent = text;
   }
   // what each of the two typed, beside their heads
@@ -411,9 +412,10 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
   const wheelSays = el('p'), wheelBtns = [0, 1].map(() => button('', () => {})), wheelRow = el('div', { className: 'world-row world-wheel', hidden: true }, wheelSays, ...wheelBtns); wheelSays.setAttribute('role', 'status');
   const moreRide = button('More', () => { const on = trip.classList.toggle('open'); moreRide.textContent = on ? 'Less' : 'More'; moreRide.setAttribute('aria-expanded', String(on)); }, 'world-ride-more'); moreRide.setAttribute('aria-expanded', 'false'); // on a phone the road needs the room
   function drawWheel(here) {
-    const r = drive.ride; wheelRow.hidden = !r || !away.met; if (!r) return;
-    const them = away.with, [says, ...acts] = !here ? ['You have the wheel.'] : r.handing ? [`Stopping, then ${them} drives.`] : r.driving ? (r.ask === 'asks' ? [`${them} would like to drive.`, ['Not now', () => r.answer(false)], ['Yes', () => r.answer(true)]] : [coarse ? 'You drive: use the round pad.' : 'You drive: use the arrow keys.'])
-      : r.ask === 'asked' ? [`Waiting for ${them}’s yes…`, ['Never mind', () => r.want(false)]] : [r.ask === 'no' ? `${them} would like to go on driving.` : `${them} is driving.`, ['May I drive?', () => r.want()]];
+    const r = drive.ride; if (!r) { wheelRow.hidden = true; return; }
+    const them = away.with, how = drove < 15 ? (coarse ? 'Push the round pad up to go.' : 'Press the up arrow to go, left and right to steer.') : '', [says, ...acts] = !here ? [how] : r.handing ? [`Stopping, then ${them} drives.`] : r.driving ? (r.ask === 'asks' ? [`${them} would like to drive.`, ['Not now', () => r.answer(false)], ['Yes', () => r.answer(true)]] : [how])
+      : r.ask === 'asked' ? [`Waiting for ${them}’s yes…`, ['Never mind', () => r.want(false)]] : [r.ask === 'no' ? `${them} would like to go on driving.` : '', ['May I drive?', () => r.want()]];
+    wheelRow.hidden = !away.met || (!says && !acts.length); wheelRow.classList.toggle('beside', !says); wheelSays.hidden = !says; // only the button: beside the first line
     if (wheelSays.textContent !== says) wheelSays.textContent = says;
     wheelBtns.forEach((b, i) => { b.hidden = !acts[i]; if (acts[i]) { [b.textContent, b.onclick] = acts[i]; } });
   }
@@ -456,7 +458,11 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
   }
   const backBtn = button('Back', () => { if (rooms.view?.peers.length) duo.left(); backToSquare(); });
   let safety;
-  trip.append(where, stopRow, wheelRow, heard, rig, petPlay.row, speak, el('div', { className: 'world-row' }, petPlay.button, mic, backBtn, moreRide), safety = el('div', { className: 'world-row world-safety' }, button('Block', blockThem),
+  // on a phone in the car the line to type in opens only when wanted: the road needs the room
+  const write = withIcon(button('', () => { const on = trip.classList.toggle('writes'); write.setAttribute('aria-expanded', String(on)); if (on) words.focus(); }, 'world-write'), 'message', 'Write'); write.setAttribute('aria-expanded', 'false');
+  speak.addEventListener('submit', () => { trip.classList.remove('writes'); write.setAttribute('aria-expanded', 'false'); });
+  new ResizeObserver(() => root.style.setProperty('--trip', `${trip.offsetHeight}px`)).observe(trip); // the round pad stands on top of the panel
+  trip.append(where, stopRow, stopAsk, wheelRow, heard, rig, petPlay.row, speak, el('div', { className: 'world-row' }, petPlay.button, mic, write, backBtn, moreRide), safety = el('div', { className: 'world-row world-safety' }, button('Block', blockThem),
     button('Report', () => { const a = away; if (rooms.micOn) rooms.mic(); askReport(a.with, { room: a.room, ...(a.open && { tag: a.tag }) }, linesOf(rooms.view?.log), () => { if (away === a) blockThem(); else { lobby.blockTag(a.tag, a.with, a.profile ?? null); blockInFriends(a); } }); })));
   function drawTrip() {
     if (!away || away.group) return;
@@ -464,9 +470,9 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
     trip.hidden = false; petPlay.draw(); if (!rooms.view?.peers.length || drive.on) { petPlay.button.hidden = petPlay.row.hidden = true; petPlay.button.setAttribute('aria-expanded', 'false'); }
     const v = rooms.view, here = !!v?.peers.length, car = away.place === 'drive'; away.met ||= here; if (car && away.met && !here) drive.ride?.alone(); if (away.met && !here) face.stop();
     trip.classList.toggle('driving', car || duo.on); drawWheel(here); pad.hidden = !(car && coarse && drive.ride?.driving && away.met); if (pad.hidden) stick.end();
-    where.textContent = v?.error && !here ? v.error : here ? car ? `On a drive with ${away.with}${drive.ride?.stops ? ` · ${drive.ride.stops} ${drive.ride.stops === 1 ? 'stop' : 'stops'}` : ''}` : `At ${WHERE[away.place][1]} with ${away.with}${v.peers[0].live ? ' · live face' : ''}` : away.met ? car ? away.open ? `${away.with ? `${away.with} got out. ` : ''}${lobby.state.open ? 'You are out for a drive. Others in the World can hop in.' : 'You drive alone: “Don’t approach me” is on.'}` : `${away.with} got out. They can hop back in while you drive.` : `${away.with} has left.` : `On the way to ${WHERE[away.place][1]} with ${away.with}…`;
-    stopRow.hidden = !(car && away.met); const n = drive.ride?.stops ?? 0; stopAsk.hidden = !(here && car && n); if (n) stopAsk.textContent = `Talk about it: ${askAt(n)}`; safety.hidden = !away.with;
-    drawTogether(here); speak.hidden = mic.hidden = !here; iconWords(mic, rooms.micOn ? '[mic] Microphone on' : '[mic] Talk'); mic.setAttribute('aria-pressed', String(!!rooms.micOn));
+    where.textContent = v?.error && !here ? v.error : here ? car ? `${drive.ride?.driving ? `With ${away.with}` : `${away.with} is driving`}${drive.ride?.stops ? ` · ${drive.ride.stops} ${drive.ride.stops === 1 ? 'stop' : 'stops'}` : ''}` : `At ${WHERE[away.place][1]} with ${away.with}${v.peers[0].live ? ' · live face' : ''}` : away.met ? car ? away.open ? `${away.with ? `${away.with} got out. ` : ''}${lobby.state.open ? 'Others in the World can hop in.' : 'You drive alone: “Don’t approach me” is on.'}` : `${away.with} got out. They can hop back in while you drive.` : `${away.with} has left.` : `On the way to ${WHERE[away.place][1]} with ${away.with}…`;
+    stopRow.hidden = !(car && away.met); const n = drive.ride?.stops ?? 0; stopAsk.hidden = !(here && car && n); if (n && stopAsk.textContent !== askAt(n)) stopAsk.textContent = askAt(n); safety.hidden = !away.with; moreRide.hidden = car && !here && !away.with;
+    drawTogether(here); speak.hidden = mic.hidden = !here; write.hidden = !here || !car; iconWords(mic, rooms.micOn ? '[mic] Microphone on' : '[mic] Talk'); mic.setAttribute('aria-pressed', String(!!rooms.micOn));
     const last = here && v.log.filter((l) => l.who === 'them-said' || l.who === 'them').at(-1); heard.hidden = !last; iconWords(backBtn, car ? '[exit] Get out' : 'Back'); if (car && here) cloudThem(v.log); if (last) heard.textContent = `${away.with}: “${last.text}”`;
   }
   rooms.on({ view: drawTrip, mic: drawTrip, group(what, m) { if (what !== 'beside' || !away?.open) return; away.with = cleanName(m.name) || 'Guest'; away.tag = String(m.tag ?? ''); lobby.remember(away.tag); drawTrip(); } }); // someone hopped in
