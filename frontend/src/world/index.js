@@ -456,6 +456,8 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
     const at = away && !away.date ? over(away.group ? groupRoom.box : trip) : { left: 0, right: 0, bottom: 0 }; if (at.bottom && !away.group && !rooms.debug.remote.withPets) at.bottom = 0; else if (away?.place !== 'drive' && at.right && (away?.group || root.offsetHeight < 430)) at.bottom = 2; // below them, beside the panel: in a group the host's card is above, and a phone held sideways is low
     const key = JSON.stringify(at); if (key !== signAt) { signAt = key; face.place(at); }
   }
+  /** What was said since the one who is with us now came: several can hop in one after the other. */
+  const saidHere = () => (rooms.view?.log ?? []).filter((l) => l.at >= (away?.since ?? 0));
   const backBtn = button('Back', () => { if (rooms.view?.peers.length) duo.left(); backToSquare(); });
   let safety;
   // on a phone in the car the line to type in opens only when wanted: the road needs the room
@@ -463,7 +465,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
   speak.addEventListener('submit', () => { trip.classList.remove('writes'); write.setAttribute('aria-expanded', 'false'); });
   new ResizeObserver(() => root.style.setProperty('--trip', `${trip.offsetHeight}px`)).observe(trip); // the round pad stands on top of the panel
   trip.append(where, stopRow, stopAsk, wheelRow, heard, rig, petPlay.row, speak, el('div', { className: 'world-row' }, petPlay.button, mic, write, backBtn, moreRide), safety = el('div', { className: 'world-row world-safety' }, button('Block', blockThem),
-    button('Report', () => { const a = away; if (rooms.micOn) rooms.mic(); askReport(a.with, { room: a.room, ...(a.open && { tag: a.tag }) }, linesOf(rooms.view?.log), () => { if (away === a) blockThem(); else { lobby.blockTag(a.tag, a.with, a.profile ?? null); blockInFriends(a); } }); })));
+    button('Report', () => { const a = away; if (rooms.micOn) rooms.mic(); askReport(a.with, { room: a.room, ...(a.open && { tag: a.tag }) }, linesOf(saidHere()), () => { if (away === a) blockThem(); else { lobby.blockTag(a.tag, a.with, a.profile ?? null); blockInFriends(a); } }); })));
   function drawTrip() {
     if (!away || away.group) return;
     if (away.date) { const here = !!rooms.view?.peers.length; if (away.met && !here) face.stop(); away.met ||= here; drawTogether(here); return; }
@@ -473,9 +475,9 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
     where.textContent = v?.error && !here ? v.error : here ? car ? `${drive.ride?.driving ? `With ${away.with}` : `${away.with} is driving`}${drive.ride?.stops ? ` · ${drive.ride.stops} ${drive.ride.stops === 1 ? 'stop' : 'stops'}` : ''}` : `At ${WHERE[away.place][1]} with ${away.with}${v.peers[0].live ? ' · live face' : ''}` : away.met ? car ? away.open ? `${away.with ? `${away.with} got out. ` : ''}${lobby.state.open ? 'Others in the World can hop in.' : 'You drive alone: “Don’t approach me” is on.'}` : `${away.with} got out. They can hop back in while you drive.` : `${away.with} has left.` : `On the way to ${WHERE[away.place][1]} with ${away.with}…`;
     stopRow.hidden = !(car && away.met); const n = drive.ride?.stops ?? 0; stopAsk.hidden = !(here && car && n); if (n && stopAsk.textContent !== askAt(n)) stopAsk.textContent = askAt(n); safety.hidden = !away.with; moreRide.hidden = car && !here && !away.with;
     drawTogether(here); speak.hidden = mic.hidden = !here; write.hidden = !here || !car; iconWords(mic, rooms.micOn ? '[mic] Microphone on' : '[mic] Talk'); mic.setAttribute('aria-pressed', String(!!rooms.micOn));
-    const last = here && v.log.filter((l) => l.who === 'them-said' || l.who === 'them').at(-1); heard.hidden = !last; iconWords(backBtn, car ? '[exit] Get out' : 'Back'); if (car && here) cloudThem(v.log); if (last) heard.textContent = `${away.with}: “${last.text}”`;
+    const last = here && saidHere().filter((l) => l.who === 'them-said' || l.who === 'them').at(-1); heard.hidden = !last; iconWords(backBtn, car ? '[exit] Get out' : 'Back'); if (car && here) cloudThem(v.log); if (last) heard.textContent = `${away.with}: “${last.text}”`;
   }
-  rooms.on({ view: drawTrip, mic: drawTrip, group(what, m) { if (what !== 'beside' || !away?.open) return; away.with = cleanName(m.name) || 'Guest'; away.tag = String(m.tag ?? ''); lobby.remember(away.tag); drawTrip(); } }); // someone hopped in
+  rooms.on({ view: drawTrip, mic: drawTrip, group(what, m) { if (what !== 'beside' || !away?.open) return; const tag = String(m.tag ?? ''); if (tag !== away.tag) { away.since = performance.now() / 1000; theirs?.free(); theirs = null; } /* what the one before said is not theirs */ away.with = cleanName(m.name) || 'Guest'; away.tag = tag; lobby.remember(away.tag); drawTrip(); } }); // someone hopped in
   opener.addEventListener('click', () => { if (lobby.state.on) leave(); else enter(); });
   // on the square the rest of the menu works too: one leaves, and what was pressed opens (Friends stands beside the square)
   document.getElementById('rail')?.addEventListener('click', (e) => { const b = e.target.closest?.('.nav-btn'); if (b && leavesSquare(b.id, lobby.state.on)) leave(); }, true);
