@@ -1,5 +1,7 @@
-// The beach: sand, a sea that moves and rolls up the shore, palms in the wind, an umbrella with two loungers. The sun stands where the studio's lamp does.
+// The beach: sand, a sea that moves and rolls up the shore, palms in the wind, an umbrella with two loungers. The sun stands where the studio's lamp does;
+// `sunset(k)` lets it go down into the sea (dusk.js).
 import * as THREE from 'three';
+import { GLOW_GLSL, eveningAt, eveningSky, glowUniforms } from './dusk.js';
 import { FINISH, createKit, dome, fade, grain, paint, pipe, seeded, smooth, soft, strip } from './kit.js';
 
 const SHORE = -5.4; // where the water ends, on the z axis
@@ -10,12 +12,13 @@ export const sandAt = (x, z) => {
   return out * Math.max(-0.05, hill * smooth(-3, 6, z) + 0.9 * smooth(6, 20, z)) - 1.6 * smooth(SHORE + 1.6, SHORE - 8, z);
 };
 
-function clouds(g, w, h, r) {
+function clouds(g, w, h, r, alone = false) { // alone: white on black, for the evening sky
+  if (alone) { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); } else {
   g.fillStyle = fade(g, 0, 0, 0, h, [[0, '#1f7fd0'], [0.3, '#4fa8e6'], [0.45, '#93cff0'], [0.503, HORIZON], [1, HORIZON]]); g.fillRect(0, 0, w, h);
-  soft(g, w * 0.16, h * 0.24, h * 0.3, '255,246,214', 0.75); g.fillStyle = '#fffbe8'; g.beginPath(); g.arc(w * 0.16, h * 0.24, h * 0.016, 0, 7); g.fill();
+  soft(g, w * 0.16, h * 0.24, h * 0.3, '255,246,214', 0.75); g.fillStyle = '#fffbe8'; g.beginPath(); g.arc(w * 0.16, h * 0.24, h * 0.016, 0, 7); g.fill(); }
   for (let i = 0; i < 24; i++) { // each cloud: many soft balls on a flat base, their undersides a little blue
     const x = r() * w, y = h * (0.27 + 0.19 * r()), s = (0.5 + r()) * (0.35 + 2.2 * (0.5 - y / h)) * 1.5, n = 14;
-    for (const [dy, rgb, a] of [[5, '150,188,216', 0.2], [0, '255,255,255', 0.5]]) for (let k = 0; k < n; k++) {
+    for (const [dy, rgb, a] of [[5, alone ? '255,255,255' : '150,188,216', alone ? 0 : 0.2], [0, '255,255,255', 0.5]]) for (let k = 0; k < n; k++) {
       const t = k / (n - 1) - 0.5, up = (1 - 4 * t * t) * 34 * s * r() * 0.9, wide = (14 + 24 * r()) * s;
       for (const off of [-w, 0, w]) soft(g, x + off + t * 190 * s, y + dy * s - up, wide, rgb, a);
     }
@@ -30,27 +33,28 @@ function sand(g, w, h, r) {
 
 function sea(kit) {
   const m = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, uniforms: { time: { value: 0 }, haze: { value: new THREE.Color(HORIZON) }, near: { value: new THREE.Color('#74e0d8') }, mid: { value: new THREE.Color('#1fa3bd') }, deep: { value: new THREE.Color('#0f6f9f') } },
+    transparent: true, depthWrite: false, uniforms: { time: { value: 0 }, haze: { value: new THREE.Color(HORIZON) }, near: { value: new THREE.Color('#74e0d8') }, mid: { value: new THREE.Color('#1fa3bd') }, deep: { value: new THREE.Color('#0f6f9f') }, shine: { value: new THREE.Color('#ffffff') }, path: { value: new THREE.Color(0) }, clear: { value: 0 }, ...glowUniforms() },
     vertexShader: 'varying vec3 at; void main() { vec4 w = modelMatrix * vec4(position, 1.0); at = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: `varying vec3 at; uniform float time; uniform vec3 haze, near, mid, deep;
+    fragmentShader: `varying vec3 at; uniform float time; uniform vec3 haze, near, mid, deep, shine, path; uniform float clear; ${GLOW_GLSL}
       float hash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
       float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
       void main() {
         float edge = ${SHORE.toFixed(1)} + 0.55 * sin(time * 0.55) + 0.35 * sin(at.x * 0.45 + 0.8) + 0.2 * sin(at.x * 1.3 + time * 0.35);
         float out_ = edge - at.z; // metres from the water's edge
         if (out_ < 0.0) discard;
-        float far = length(at - cameraPosition), calm = exp(-far * 0.045);
+        float far = length(at - cameraPosition), calm = exp(-far * 0.045), beside = aside(at - cameraPosition); vec3 edge_ = haze + glowing(beside, 0.0); // the sky where the sea ends
         float a = noise(at.xz * vec2(0.9, 2.6) + vec2(time * 0.22, time * 0.5)), b = noise(at.xz * vec2(2.1, 5.2) - vec2(time * 0.3, -time * 0.34));
         float wave = a * 0.6 + b * 0.4;
         vec3 c = mix(near, mid, smoothstep(0.5, 6.0, out_)); c = mix(c, deep, smoothstep(6.0, 22.0, out_));
         c *= 0.86 + 0.3 * wave;
         c = mix(c, haze, 0.16 + 0.34 * smoothstep(0.45, 0.8, wave) * calm);
-        c += vec3(1.0, 0.97, 0.86) * smoothstep(0.76, 0.86, a * 0.5 + b * 0.5 + 0.12 * noise(at.xz * 9.0 + time)) * 0.7;
+        c += shine * vec3(1.0, 0.97, 0.86) * smoothstep(0.76, 0.86, a * 0.5 + b * 0.5 + 0.12 * noise(at.xz * 9.0 + time)) * 0.7;
+        float wide = beside / (0.035 + 0.35 / (1.0 + far * 0.35)); c += path * exp(-wide * wide) * (0.12 + smoothstep(0.42, 0.72, wave)) * smoothstep(0.0, 5.0, out_); // the low sun on the waves
         float lace = noise(at.xz * vec2(5.0, 7.0) + time * 0.25), foam = smoothstep(0.34, 0.0, out_ - 0.16 * lace) + 0.75 * smoothstep(0.55, 0.75, lace) * smoothstep(1.5, 0.2, out_);
         float roll = fract(time * 0.075 + 0.04 * sin(at.x * 0.5)), line = 1.2 + (1.0 - roll) * 5.0; // a low wave coming in
         foam += smoothstep(0.5, 0.0, abs(out_ - line)) * smoothstep(0.35, 0.7, lace) * smoothstep(0.0, 0.25, roll) * (1.0 - smoothstep(0.8, 1.0, roll));
-        c = mix(c, vec3(0.98), clamp(foam, 0.0, 0.95));
-        c = mix(c, haze, smoothstep(12.0, 46.0, far));
+        c = mix(c, vec3(0.98) * shine, clamp(foam, 0.0, 0.95));
+        c = mix(c, edge_, smoothstep(12.0, 46.0, far) * (1.0 - clear)); // in the evening the sea stays darker than the sky, so one sees where the sun goes down
         gl_FragColor = vec4(c, mix(0.55, 1.0, smoothstep(0.0, 1.6, out_ + foam)));
         ${FINISH}
       }`,
@@ -131,9 +135,19 @@ export function beach({ calm = () => false } = {}) {
   const shape = b.done().getObjectByName('things'); kit.keep(shape.geometry, shape.material); boat.add(shape); boat.position.set(-7, -0.1, -29); kit.group.add(boat);
 
   kit.done(); sway(0); palms.computeBoundingSphere(); palms.boundingSphere.radius += 0.3;
-  let t = 0;
-  return {
+  const tinted = [], shadow = kit.group.getObjectByName('shadow').material, U = water.uniforms, dark = shadow.opacity; let t = 0, evening = null;
+  kit.group.traverse((o) => { if (o.material?.isMeshBasicMaterial && !['sky', 'under'].includes(o.name)) tinted.push(o.material); });
+  const place = {
     group: kit.group, background: HORIZON, fog: [HORIZON, 16, 60], light: { key: 1.22, keyTint: 0xfff0d4, rim: 1.35, rimTint: 0xfff2d8, room: 1 }, dispose: kit.dispose,
-    update(dt) { if (calm()) return; t += dt; water.uniforms.time.value = t; sway(t); boat.position.x = -9 + 7 * Math.sin(t * 0.012 + 0.3); boat.rotation.z = 0.03 * Math.sin(t * 0.8); },
+    update(dt) { if (calm()) return; t += dt; water.uniforms.time.value = t; evening?.tick(t); sway(t); boat.position.x = -9 + 7 * Math.sin(t * 0.012 + 0.3); boat.rotation.z = 0.03 * Math.sin(t * 0.8); },
+    /** How far the sun is down: 0 = as always, 1 = it is gone and the stars are out. background, fog and light of this place are new afterwards; party.js (`sunset`) hands them on. */
+    sunset(k) {
+      const e = eveningAt(k); if (!evening && !e.k) return;
+      evening ??= eveningSky(kit, paint(1024, 512, (g, w, h, r2) => { g.scale(0.5, 0.5); clouds(g, 2 * w, 2 * h, r2, true); }), 47.5); evening.show(e); // made at the first evening, not for everybody who only comes to the beach
+      U.haze.value.copy(e.low); U.near.value.copy(e.near); U.mid.value.copy(e.sea); U.deep.value.copy(e.deep); U.shine.value.copy(e.shine); U.glow.value.copy(e.glow); U.high.value = e.high; U.clear.value = 0.5 * smooth(0.05, 0.4, e.k);
+      U.path.value.copy(e.sun).multiplyScalar(1.3 * smooth(0.02, 0.3, e.k) * smooth(-0.035, 0.05, e.high)); for (const m of tinted) m.color.copy(e.all); shadow.opacity = dark * (1 - 0.6 * e.k);
+      const low = `#${e.low.getHexString()}`; place.background = low; place.fog = [low, 16, 60]; place.light = { key: e.key, keyTint: e.keyTint.getHex(), rim: e.rim, rimTint: e.rimTint.getHex(), room: 1 };
+    },
   };
+  return place;
 }
