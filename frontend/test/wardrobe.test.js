@@ -33,7 +33,8 @@ test('looks: every ready-made and every random look uses only things that exist'
     if (l.hair) assert.ok(MALE_HAIR_STYLES.includes(l.hair.hair_style), l.name);
   }
   for (let i = 1; i < 200; i++) { const l = surpriseLook(seeded(i)); assert.deepEqual(normalizeLook(l), l); }
-  assert.deepEqual(names('backdrop').filter((n) => n !== 'studio').sort(), Object.keys(BACKDROPS).sort());
+  // 'home' is the wall the first screen puts behind one's own avatar (main.js, showPlace): drawn, but nothing to choose
+  assert.deepEqual([...names('backdrop').filter((n) => n !== 'studio'), 'home'].sort(), Object.keys(BACKDROPS).sort());
   assert.deepEqual(names('layer').filter((n) => !['none', 'cape'].includes(n)).sort(), Object.keys(LAYERS).sort());
   for (const c of HAIR_COLOURS) assert.match(c, /^#[0-9a-f]{6}$/);
 });
