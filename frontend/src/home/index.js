@@ -60,7 +60,7 @@ export function initPlace({ stage, getAvatar, place, pets = null, onEnter = () =
   }
   function drawCard() {
     const p = piece(chosen); card.hidden = !p || !furnishing; if (!p) return;
-    const b = stand(p); card.classList.toggle('up', spot.set(b.x, (b.low + b.top) / 2, b.z).add(flat.group.position).project(camera).y < -0.12); // never over the piece itself
+    const b = stand(p); card.classList.remove('up'); card.classList.toggle('up', spot.set(b.x, b.low, b.z).add(flat.group.position).project(camera).y < 1.06 - 2 * card.offsetTop / card.offsetParent.clientHeight); // never over the piece itself
     const kind = PIECES[p.kind], wall = kind.on === 'wall'; name.textContent = kind.name;
     covers.replaceChildren(...COVERS[kind.cover].map((c, i) => swatch(c, p.cover === i, () => put({ ...p, cover: i }))));
     acts.replaceChildren(...[!wall && button('Turn left', () => put(turnBy(p, plan.pieces, 1)), '', 'turnleft'), !wall && button('Turn right', () => put(turnBy(p, plan.pieces, -1)), '', 'turnright'), button('Remove', () => remove(p.id), '', 'bin')].filter(Boolean));

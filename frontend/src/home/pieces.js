@@ -18,7 +18,7 @@ export const PIECES = {
   sofa: { name: 'Deep sofa', group: 'Seats', size: [2.35, 0.98, 0.88], cover: 'cloth', seats: [seat(-0.7, 0.1), seat(0, 0.1), seat(0.7, 0.1)] },
   loveseat: { name: 'Small sofa', group: 'Seats', size: [1.62, 0.9, 0.88], cover: 'cloth', seats: [seat(-0.36, 0.08), seat(0.36, 0.08)] },
   lounge: { name: 'Lounge chair', group: 'Seats', size: [0.76, 0.84, 0.87], cover: 'cloth', seats: [seat(0, 0.08, 0.41)] },
-  round: { name: 'Round armchair', group: 'Seats', size: [0.86, 0.82, 0.72], cover: 'cloth', seats: [seat(0, 0.08, 0.43)] },
+  round: { name: 'Round chair', group: 'Seats', size: [0.86, 0.82, 0.72], cover: 'cloth', seats: [seat(0, 0.08, 0.43)] },
   chair: { name: 'Dining chair', group: 'Seats', size: [0.5, 0.54, 0.8], cover: 'wood', seats: [seat(0, 0.02, 0.47)] },
   pouf: { name: 'Pouf', group: 'Seats', size: [0.56, 0.56, 0.4], cover: 'cloth', seats: [seat(0, 0, 0.41)] },
   bed: { name: 'Bed', group: 'Bedroom', size: [1.76, 2.16, 1.0], cover: 'cloth', seats: [{ x: -0.62, z: 0.35, yaw: -Math.PI / 2, high: 0.5 }, { x: 0.62, z: 0.35, yaw: Math.PI / 2, high: 0.5 }] },
