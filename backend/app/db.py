@@ -86,6 +86,14 @@ CREATE TABLE IF NOT EXISTS dating_video (  -- app/dating_video.py: who wants vid
     until   REAL NOT NULL,        -- seconds since 1970
     PRIMARY KEY (from_id, to_id)
 );
+CREATE TABLE IF NOT EXISTS dating_reveal (  -- app/dating_reveal.py: who is ready to show their face now, and how; a yes runs out by itself
+    from_id   TEXT NOT NULL,
+    to_id     TEXT NOT NULL,
+    until     REAL NOT NULL,      -- seconds since 1970
+    how       TEXT NOT NULL,      -- 'photo' or 'camera'
+    avatar_id TEXT,               -- the photo they said yes for
+    PRIMARY KEY (from_id, to_id)
+);
 CREATE TABLE IF NOT EXISTS dating_photos (  -- app/dating_photos.py: how far someone shows their photo to a match, if the match does too
     from_id   TEXT NOT NULL,
     to_id     TEXT NOT NULL,
