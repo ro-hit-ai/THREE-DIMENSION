@@ -22,11 +22,19 @@ larger than it says, and that all of it can be walked round.
 
 **With the keyboard**, while furnishing: arrows move the chosen piece 10 cm, R turns it (with Shift the other way), Delete removes it, Ctrl+Z takes back, Escape lets go, then ends.
 
-## Next: friends come to visit
+## Friends come to visit
 
-Not built. What is ready for it: a plan is under 4,000 letters of plain numbers, `readPlan` makes anything received safe, and `createFlat(() => plan)` builds any plan, not only one's own.
-What it needs: the plan sent once when a visitor joins a room of the kind `places/sits.js` serves; seats taken by number (`seatsOf` gives every seat a fixed name); furnishing only for
-the owner. The server need not know what is in a flat, only pass it on, with a limit on its length.
+On a car ride (docs/WORLD.md) the map has **Home**. In front of the house one asks the other: to my place, or to yours? Only with a yes does the plan of that flat go to the other page, over the line
+for two, and only for this visit: the guest's page keeps nothing of it, and the server does not know what is in it. Then both are in the same flat. Only its owner furnishes it, and not during a visit.
+
+Who makes what (the three parts meet only in these lines):
+
+- `world/visit.js`, the rules: who asks, whose place, the yes, the plan in two parts, a gift. `visit.state` is `{ phase: none | asked | asks | sending | on, host: me | them, plan, gift }`.
+- `home/company.js`, two people walking in one flat: `createCompany({ plan, first, send, calm })` returns `{ me, them, seats, go(x, z), sit(seatId), stand(), take(data), tick(dt, push), lay(ids), near }`.
+  `first`: whether we are the host, who comes in first. `send({ walk: { to: [x, z] } | { seat: id } | { up: true }, at: [x, z] })` goes to the other page, `take` is given what comes from there. `lay(ids)` gives
+  `[{ x, z, yaw, speed, sit }]` for `rooms/remote.js`, with ourselves in the middle of the stage; the flat goes to `(-me.x, 0, -me.z)`. No DOM and no three.js.
+- `places/townGoals.js`, the house in the town (`GOALS.home`), and `home/gifts.js` + shapes: what a guest can leave: `GIFTS = { key: { name, kind } }`, each `kind` a small piece of `PIECES` that stands on the floor or on a table.
+- `home/samples.js`: `SAMPLES`, some furnished flats, for the demo people.
 
 ## What it costs
 

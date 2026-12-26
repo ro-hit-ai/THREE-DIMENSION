@@ -6,5 +6,6 @@ export const GOALS = {
   mountains: { name: 'the mountains', sign: 'mountains', scene: 'mountains', x: -44, z: 0, at: [-56, 0], yaw: Math.PI / 2 },
   hotel: { name: 'the hotel’s rooftop', sign: 'city', scene: 'rooftop', x: 0, z: 44, at: [0, 57], yaw: Math.PI },
   cafe: { name: 'the café', sign: 'candle', scene: 'cafe', x: -12, z: 0, at: [-12, 12], yaw: Math.PI },
+  home: { name: 'home', sign: 'home', scene: 'visit', x: 24, z: 0, at: [24, -12], yaw: 0 },
   club: { name: 'the dance club', sign: 'music', scene: 'disco', x: 0, z: -44, at: [0, -57], yaw: 0 },
 };
