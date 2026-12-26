@@ -13,12 +13,13 @@ function pair() { const log = []; let a, b; a = createRide({ first: true, start:
   return { a, b, log, run(s, pa = null) { for (let i = 0; i < s * 60; i++) { a.tick(1 / 60, pa); b.tick(1 / 60, null); } } }; }
 
 test('every place is on the road, has a sign and a scene of its own', () => {
-  for (const [k, g] of Object.entries(GOALS)) { assert.deepEqual(onRoad(g.x, g.z, 0.95), [g.x, g.z], k); assert.ok(REAL_PLACES[g.scene], k); assert.ok(ICON_NAMES.includes(g.sign), k); assert.ok(Math.hypot(g.at[0] - g.x, g.at[1] - g.z) < 16, k); }
+  for (const [k, g] of Object.entries(GOALS)) { assert.deepEqual(onRoad(g.x, g.z, 0.95), [g.x, g.z], k); assert.ok(g.door || REAL_PLACES[g.scene], k); assert.ok(ICON_NAMES.includes(g.sign), k); assert.ok(Math.hypot(g.at[0] - g.x, g.at[1] - g.z) < 16, k); }
 });
 test('from everywhere to every place: it gets there, in good time, without standing at a kerb', () => {
   const starts = [START, ...[[0, 1], [0, -1], [1, 0], [-1, 0]].flatMap(([dx, dz]) => { const yaw = Math.atan2(dx, dz), [lx, lz] = leftOf(yaw); return [[0, -20], [0, 25], [20, 0], [-25, 0], [44, 15], [-44, -20], [18, 44], [-15, -44], [0, 0], [38, 38]].map(([x, z]) => ({ x: x + lx * LANE, z: z + lz * LANE, yaw })); })];
   let most = 0; for (const from of starts) for (const k of Object.keys(GOALS)) {
-    const [x, z] = onRoad(from.x, from.z, 0.95), r = alone({ ...from, x, z }); r.head(k, true); let t = 0, stood = 0; for (; t < 120 && !r.inside; t += 1 / 30) { r.tick(1 / 30); stood = r.car.v < 0.2 ? stood + 1 / 30 : 0; assert.ok(stood < 4, `stands: ${JSON.stringify(from)} to ${k}`); }
+    const [x, z] = onRoad(from.x, from.z, 0.95), r = alone({ ...from, x, z }); r.head(k, true); let t = 0, stood = 0; for (; t < 120 && !(r.inside || (GOALS[k].door && r.near === k && !r.auto)); t += 1 / 30) { r.tick(1 / 30); stood = r.car.v < 0.2 ? stood + 1 / 30 : 0; assert.ok(stood < 4, `stands: ${JSON.stringify(from)} to ${k}`); }
+    if (GOALS[k].door) { assert.equal(r.near, k); assert.equal(r.inside, null); r.enter(); assert.equal(r.inside, null, 'only when both said whose place'); r.enter(true); }
     assert.equal(r.inside, k, `${JSON.stringify(from)} to ${k}: at ${r.car.x.toFixed(1)}, ${r.car.z.toFixed(1)}`); most = Math.max(most, t);
   }
   assert.ok(most < 75, `the longest took ${most.toFixed(0)} s`);

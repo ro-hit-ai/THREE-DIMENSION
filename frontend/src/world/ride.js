@@ -79,7 +79,7 @@ export function createRide({ send, first, start, onRoad, paint = FIRST, model = 
     /** Back to one's own hands. */
     takeOver() { if (driving && auto) { auto = false; now(); } },
     /** Into the place, once the car is there; and out again, which either of the two may say. */
-    enter() { if (driving && this.near) enter(goal); },
+    enter(open = false) { if (driving && this.near && (open || !GOALS[goal].door)) enter(goal); },
     back() { if (!inside) return; if (driving) { inside = null; now(); } else say({ back: true }); },
     /** Riding along: may we drive? Or not any more. */
     want(yes = true) { if (driving || (ask === 'asked') === yes) return; say({ ask: yes }); set(yes ? 'asked' : 'none'); },
@@ -100,7 +100,7 @@ export function createRide({ send, first, start, onRoad, paint = FIRST, model = 
     tick(dt, push = null) {
       if (!driving) { follow(dt); return; }
       if (push && auto) this.takeOver();
-      if (inside) car.rolled = 0; else { const by = auto && !handing ? autopilot(car, keepTo(this.target), !!goal) : null; if (by?.arrived) enter(goal); else drive(dt, by ? by.push : push); }
+      if (inside) car.rolled = 0; else { const by = auto && !handing ? autopilot(car, keepTo(this.target), !!goal) : null; if (by?.arrived) { if (GOALS[goal].door) { auto = false; car.v = car.rolled = 0; now(); } else enter(goal); } else drive(dt, by ? by.push : push); }
       wait -= dt;
       if (driving && !goal && !inside && atStop(car, stops)) { stops++; sent = ''; wait = 0; onStop(stops); onChange(); }
       if (!driving || wait > 0) return;
