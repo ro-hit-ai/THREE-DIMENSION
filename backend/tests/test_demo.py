@@ -176,6 +176,7 @@ def test_one_of_them_comes_to_somebody_alone_and_answers(monkeypatch):
         w.hear({"type": "lobby-go", "room": "CAR", "ticket": "t"}); w.hear({"type": "joined", "peers": ["p2"]})
         assert sent[1] == {"type": "join", "room": "CAR", "ticket": "t"} and sent[2]["data"]["profile"]["name"].endswith("(demo)")
         monkeypatch.setattr(w.pick, "uniform", lambda a, b: 0.1)
+        w.beside.radio = True  # its own test below
         w.hear({"type": "relay", "from": "p2", "data": {"k": "e", "type": "chat", "text": "Are you real?"}}); await asyncio.sleep(0.3)
         assert "demo person" in sent[-1]["data"]["text"]
         for _ in range(2):
@@ -267,3 +268,25 @@ def test_a_friend_invited_home_says_yes_and_comes_to_that_room(monkeypatch):
         for j in jobs:
             j.cancel()
     asyncio.run(go())
+
+
+def test_one_of_them_puts_on_music_once_and_only_while_nobody_has(monkeypatch):
+    """Riding along: a known station and a word about it; not when the other one chose, nor inside a place."""
+    from app import demo
+
+    def ride_with(*heard):
+        w = demo.Walker(demo.PEOPLE[0], ("i", "k"), 0); sent = []
+        w.send = lambda **m: sent.append(m["data"])
+        b = demo.Beside(w)
+        b.later, b.others = (lambda s, what, *a: what(*a) if what == b.tell_line else None), {"p2"}
+        for d in heard:
+            b.hear({"type": "relay", "from": "p2", "data": {"k": "e", "type": "date", "data": d}})
+        b.tune(); b.tune()
+        return sent
+
+    trip = {"ride": {"at": [0, 0, 0, 0, 0], "trip": {"to": None, "auto": False, "in": None}}}
+    music, line = ride_with(trip)
+    on = music["data"]["music"]["on"]
+    assert on in demo.STATIONS and music["data"]["music"] == {"on": on, "at": 0, "n": 1} and line["text"] == demo.STATIONS[on]
+    assert ride_with(trip, {"music": {"on": "jazz", "at": 2, "n": 1}}) == []
+    assert ride_with({"ride": {"at": [0, 0, 0, 0, 0], "trip": {"to": None, "auto": False, "in": "beach"}}}) == [] and ride_with() == []
