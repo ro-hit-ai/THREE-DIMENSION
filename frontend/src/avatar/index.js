@@ -20,6 +20,7 @@
 //   avatar.play('sketch')                  // draws on a board at the right hand (sketch.js)
 //   avatar.play('ballhold' | 'ballthrow' | 'ballreach') // with a ball before the chest (ballplay.js)
 //   avatar.setHold(cup, {rest, meet}); avatar.play('sip' | 'raise' | 'toast' | 'lower' | 'bite') // while sitting: a cup in the right hand (hold.js)
+//   avatar.setDance({ name, role, clock, scales, turn }) // 'slow' or 'lively', for two on one clock; null stops (dance.js)
 //   avatar.setLean(on)                     // while sitting: leans back on both hands and looks ahead, now and then to where setLookAt points (lean.js)
 //   avatar.feel('glad' | 'sorry', seconds) // the face of one sentence; a chosen mood stays as it is
 //   avatar.setMirror(state | null)         // mirror mode: copy a face from the webcam (state from mirror.js createMirror().update); null = own life
@@ -46,6 +47,7 @@ import { reach } from './reach.js';
 import { sketch } from './sketch.js';
 import { ballhold, ballreach, ballthrow } from './ballplay.js';
 import { createArms } from './arm.js';
+import { createDance } from './dance.js';
 import { HOLD_MOVES, createHold } from './hold.js';
 import { createLean } from './lean.js';
 import { easeInOutCubic, lerp } from './ease.js';
@@ -85,7 +87,7 @@ export function createAvatar(rig = buildRig()) {
   const talk = { target: 0, k: 0, mouth: { open: 0, widthFactor: 1, shape: 0 } };
   const walk = { speed: 0, gone: 0, k: 0 }; // setWalk()
   const sit = { on: false, height: 0.47, k: 0, wheel: null }; // setSit()
-  const arms = createArms(rig), hold = createHold({ root, arms, ctx }), lean = createLean({ arms, ctx });
+  const arms = createArms(rig), hold = createHold({ root, arms, ctx }), lean = createLean({ arms, ctx }), dance = createDance({ arms, ctx }); let shifted = 0; // metres the hips have gone to the side
   let still = false; // for a picture: the eyes stay open
   let feeling = null; // { face, t, seconds }: see feel()
   const blinker = createBlinker(), gaze = createGaze(), moods = createMoodMixer(), stance = createStance(); let room = 0; // what the clothes need between arm and hip
@@ -128,12 +130,13 @@ export function createAvatar(rig = buildRig()) {
     dt = Math.min(Math.max(dt, 0), 0.1);
     time += dt;
     hold.before(dt); lean.before(dt, hold.active ? 0 : sit.k, talk.k); // first: they measure the body as it was left
+    dance.before(dt, room, shifted);
 
     const base = idle(time, ctx);
     // standing (stand.js), as far as one does: not while walking, sitting, or in a gesture that has its own legs
-    const legs = layers.reduce((most, l) => Math.max(most, l.legs ? easeInOutCubic(clamp(l.k, 0, 1)) : 0), 0), stands = (1 - walk.k) * (1 - easeInOutCubic(sit.k)) * (1 - legs), stand = standPose(stance.update(dt, ctx.reduced), room);
+    const legs = layers.reduce((most, l) => Math.max(most, l.legs ? easeInOutCubic(clamp(l.k, 0, 1)) : 0), 0), stands = (1 - walk.k) * (1 - easeInOutCubic(sit.k)) * (1 - legs) * (1 - dance.own.k), stand = standPose(stance.update(dt, ctx.reduced), room);
     for (const n in stand.rot) if (n !== 'spine' && n !== 'neck') { const b = (base.rot[n] ??= [0, 0, 0]); for (let i = 0; i < 3; i++) b[i] += stands * stand.rot[n][i]; }
-    rig.shift?.(stands * stand.shift);
+    shifted = stands * stand.shift + dance.own.k * dance.own.shift; rig.shift?.(shifted);
     const rot = {};
     for (const n of JOINT_NAMES) rot[n] = base.rot[n] ? [...base.rot[n]] : [0, 0, 0];
     let rootY = stands * stand.rootY * root.scale.y;
@@ -165,6 +168,10 @@ export function createAvatar(rig = buildRig()) {
     const seated = sit.k > 0 ? sitPose(sit.height, root.scale.y, ctx.reduced ? 0 : time, sit.wheel) : null, sw = easeInOutCubic(sit.k);
     const rest_ = (pose) => { for (const n in pose) for (let i = 0; i < 3; i++) rot[n][i] = lerp(rot[n][i], pose[n][i], sw); };
     if (seated) rest_(seated.arms);
+    if (dance.own.pose) { // over the standing, under the gestures, so one can still wave
+      const { k, pose } = dance.own; for (const n in pose.rot) for (let i = 0; i < 3; i++) rot[n][i] = lerp(rot[n][i], pose.rot[n][i], k);
+      rootY = lerp(rootY, pose.rootY * root.scale.y, k); face.smile = Math.max(face.smile ?? 0, dance.own.smile); face.cheek = Math.max(face.cheek ?? 0, dance.own.smile * 0.8);
+    }
 
     // talking: head movement, eased in and out
     talk.k += (talk.target - talk.k) * (1 - Math.exp(-dt / 0.25));
@@ -232,6 +239,7 @@ export function createAvatar(rig = buildRig()) {
       joints[n].rotation.set(r[0] + v[0], r[1] + v[1], r[2] + v[2]);
     }
     root.position.y = rootY;
+    if (dance.own.hands > 0) { for (const s of ['l', 'r']) for (let i = 0; i < 6; i++) fingers[s][i] = lerp(fingers[s][i], dance.own.fingers[s][i], dance.own.hands); dance.after(rootY, root.scale.y, shifted); }
     hold.after(joints); if (seated) lean.after((sit.height - rootY) / root.scale.y);
     rig.setFingers?.(fingers);
     const turned = (i) => ['spine', 'neck', 'head'].reduce((sum, n) => sum + rot[n][i], stands * stand.rot.hips[i]); // with the hips of the stance, which the spine evens out
@@ -277,6 +285,9 @@ export function createAvatar(rig = buildRig()) {
     get toTouch() { return hold.toTouch; },
     /** Leans back on both hands and looks ahead (lean.js). Only while sitting. */
     setLean(on) { lean.set(on); },
+    /** Dances with someone, or null: stops (dance.js). Whoever places the avatars takes the places from danceSpots. */
+    setDance(d) { dance.set(d); },
+    get dancing() { return dance.active; },
     /** For a picture: no blink while on. */
     setStill(on) { still = !!on; },
     setReducedMotion(v) { ctx.reduced = !!v; },
