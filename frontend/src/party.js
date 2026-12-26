@@ -64,6 +64,8 @@ export function createParty({ scene, camera, renderer }, { calm = () => false, o
     if (!real?.sunset) return;
     real.sunset(k); scene.background.set(real.background); scene.fog?.color.set(real.fog[0]); onPlace(real.light);
   }
+  /** How a place is lit that has moods (the disco: 'slow', 'lively'); null: as always. */
+  function mood(name) { if (!real?.mood) return; real.mood(name); onPlace(real.light); }
 
   // ---- confetti: thrown up from both sides, tumbling down ----
   const COUNT = 220, pieces = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.022, 0.034), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), COUNT), M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1), p = new THREE.Vector3();
@@ -95,5 +97,5 @@ export function createParty({ scene, camera, renderer }, { calm = () => false, o
     });
     pieces.instanceMatrix.needsUpdate = true;
   }
-  return { backdrop, sunset, prepare, later, ahead, confetti, update, /** The picture behind the avatar, or null. */ get picture() { return picture?.image ?? null; }, /** The 3D place it stands in, or null. */ get place() { return real?.group ?? null; } };
+  return { backdrop, sunset, mood, prepare, later, ahead, confetti, update, /** The picture behind the avatar, or null. */ get picture() { return picture?.image ?? null; }, /** The 3D place it stands in, or null. */ get place() { return real?.group ?? null; } };
 }
