@@ -28,8 +28,13 @@ What you type in the car shows in a cloud beside your head, and your avatar says
 
 **A phone held sideways.** The walk's panel stands beside the two (in the car on the left, with the pad on the right), so nobody is hidden (`src/world/beside.js`).
 
-**The car ride.** One of the two drives through the streets, the other rides along and sees the same. Arrow keys (or W A S D) on a computer, the round pad on a phone. **May I drive?** asks for the
-wheel: after a yes the car stops and the other one has it. Talking, stickers, voice messages, the selfie, Block and Report are as on a walk (on a phone under **More**). If one leaves, the other can drive on.
+**The car ride.** Press **Drive** on the square and you are off, alone and at once. The others see "Out for a drive, a seat is free" and can **Hop in**; with "Don't approach me" on, nobody sees the car.
+Steer with the arrow keys (or W A S D), on a phone with the round pad. The ride goes from stop to stop, eight in a round: arrows of light lie on the road, a ring marks the stop, and the top line of the
+panel says where to go now and how far it still is. At each stop the panel asks both the same question, to have something to talk about. A stop you miss stays the next one, and the arrows lead back to it.
+Whoever drives into a kerb is turned along it.
+
+**May I drive?** asks for the wheel: after a yes the car stops and the other one has it. **Get out** is there for both; whoever stays keeps the car and the count of stops, and somebody else can hop in.
+On a phone the panel is small, so that the road, the car and both people can be seen: **Write** opens the line to type in, and stickers, voice messages, the selfie, Block and Report are under **More**.
 
 **Group hangouts.** **Hang out** joins the open one with the most people, or opens one on the rooftop for six. For another place, a topic (an interest) or a size from 3 to 10, start one yourself under **Places**.
 Whoever joins leaves the square and stands with the others. As long as you are alone there you only see that others can join, and **Play a quiz while you wait**; with somebody there, the box to write to everyone,
@@ -72,9 +77,12 @@ began) and on a hangout; read with `scripts/dating_reports.py` (docs/DATING_SAFE
   Names in a group are those the server knows. Nothing is stored; people of a group can be reported for an hour after it ended.
 - `frontend/src/world/groups.js` is the list and the panel. At most six avatars stand on the stage (four on a phone held upright), so an ordinary laptop keeps up: whoever talks comes up
   for the one who has been quiet longest (`rooms/group.js` pickFront). Everyone is heard and read.
-- `frontend/src/world/ride.js` is the driving: whoever has the wheel moves the car and says eight times a second where it is; the other page checks that and follows. `rideView.js` puts it on the
-  stage, `roads.js` says where a car may be, `places/car.js` and `places/streets.js` are the car and the streets. The server only says who drives first. Two with a profile are connected by a ride
-  as by any hangout, but it is shown here and not in Friends, so Block in the car blocks in Friends too.
+- `frontend/src/world/ride.js` is the driving: whoever has the wheel moves the car and says eight times a second where it is and how many stops were reached; the other page checks that and follows.
+  `rideView.js` puts it on the stage, `roads.js` says where a car may be and finds the way along the roads (`routeTo`), `stops.js` has the stops and the questions, `places/car.js` and
+  `places/streets.js` are the car and the streets.
+- `backend/app/cars.py` is who sits in which car: a room for two that opens only with a ticket. It never shows a car to someone who blocked, or was blocked by, the person in it. Nothing is stored.
+  Several people can hop in one after the other, so the page keeps what was said apart: a report carries only the lines since the person it is about got in.
+  Two with a profile are connected by a ride they agreed on, as by any hangout; it is shown here and not in Friends, so Block in the car blocks in Friends too.
 - `frontend/src/world/travel.js` is "Places": what was typed is read in the page itself, by simple rules in English. An invitation (`lobby-invite`) is a meeting like any other on the server. `lobby-rejoin` lets someone back into a car: the server checks that they were in it, that exactly one person still is, and that neither blocked the other.
 - **Friends on the square**: `lobby_dating.py` friends () says who is connected. Only between two who are does the server tell a profile's id (`friend`), so the page can find them in the Friends panel
   (`dating/people.js` square). It is looked up when somebody comes in. Blocking someone in the panel blocks them on the square as well.
