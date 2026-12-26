@@ -35,6 +35,11 @@ function keptJson(storage, key) { try { return JSON.parse(storage.getItem(key));
 
 /** The line on the square: up to two names, then how many more. */
 export const whoIsHere = (names) => (names.length === 1 ? `${names[0]} is here` : names.length === 2 ? `${names[0]} and ${names[1]} are here` : `${names[0]}, ${names[1]} and ${names.length - 2} more are here`);
+/** The line over the list on the square when nobody else stands there. cars: out driving with a free seat; groups: hangouts with room. */
+export function nobodyHere(cars = [], groups = []) {
+  if (cars.length) return `${nameList(cars.map((c) => c.name))} ${cars.length > 1 ? 'are' : 'is'} out for a drive with a free seat. Nobody else is on the square right now.`; // the name first: a phone shows only the first words
+  return groups.length ? 'There is a hangout you can join. Nobody else is on the square right now.' : 'Nobody else is here yet. Whoever comes in appears by the fountain.';
+}
 /** 'Asha', 'Asha and Ravi', 'Asha, Ravi and 2 more' */
 export const nameList = (names) => (names.length < 3 ? names.join(' and ') : `${names[0]}, ${names[1]} and ${names.length - 2} more`);
 /** Whether a press on this button of the menu leaves the square: all but Friends, which stands beside it, and World, which leaves by itself. */

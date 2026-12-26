@@ -10,6 +10,9 @@ const el = (tag, o = {}, ...inside) => { const e = Object.assign(document.create
 const upper = (s) => s[0].toUpperCase() + s.slice(1), at = (p) => `${(-p[0]).toFixed(1)},${(-p[1]).toFixed(1)}`;
 export const metres = (far) => `${Math.max(5, Math.round(far / 5) * 5)} m`;
 
+/** Whether the car stands before one of the places: on a narrow screen the small map is only a button then, or it would cover the sign (world.css). */
+export const standsAt = (car) => Math.abs(car.v) < 0.5 && Object.values(GOALS).some((g) => Math.hypot(g.x - car.x, g.z - car.z) < 9);
+
 function town(size) {
   const way = svg('polyline', { class: 'map-way' }), car = svg('path', { class: 'map-car', d: 'M0 -6 L4.2 5 L0 2.6 L-4.2 5 Z' }), roads = `M0 ${-L}V${L}M${-L} 0H${L}`;
   const loop = () => ({ x: -L, y: -L, width: 2 * L, height: 2 * L, rx: B }), goal = svg('circle', { class: 'map-goal', r: 4 });
@@ -23,7 +26,7 @@ function town(size) {
 
 /** @param ride () -> the ride (ride.js) or null; them () -> the other one's name, or '' when one is alone */
 export function createMap({ ride, them = () => '' }) {
-  const small = town(54), big = town(62), corner = el('button', { type: 'button', className: 'world-minimap', hidden: true }, small.s, el('span', { textContent: 'Map' })); corner.setAttribute('aria-label', 'Map: choose where to go');
+  const small = town(54), big = town(62), corner = el('button', { type: 'button', className: 'world-minimap', hidden: true }, small.s, el('span', { textContent: 'Map' }), icon('map')); corner.setAttribute('aria-label', 'Map: choose where to go');
   const says = el('p', { className: 'map-says' }), acts = el('div', { className: 'world-row' }), close = el('button', { type: 'button', textContent: 'Close' });
   const pins = Object.entries(GOALS).map(([k, g]) => { const b = el('button', { type: 'button', className: 'map-pin' }, icon(g.sign), el('span', { textContent: upper(g.name.replace(/^the /, '')) })); b.style.left = `${50 - (g.at[0] * 0.82 * 50) / 62}%`; b.style.top = `${50 - (g.at[1] * 0.82 * 50) / 62}%`; b.addEventListener('click', () => { picked = k; draw(); }); return [k, b]; });
   const box = el('div', { className: 'world-map', hidden: true }, el('div', { className: 'world-head' }, el('h2', { textContent: 'Where to?' }), close), el('div', { className: 'map-town' }, big.s, ...pins.map(([, b]) => b)), says, acts);
@@ -43,6 +46,6 @@ export function createMap({ ride, them = () => '' }) {
   return {
     corner, box, open: () => show(true), close: () => { if (!box.hidden) show(false); },
     /** Every frame; on: the ride is seen. */
-    tick(dt, on) { corner.hidden = !on; if (!on) { this.close(); return; } if ((wait -= dt) > 0) return; wait = 0.15; const r = ride(); small.draw(r); if (!box.hidden) { big.draw(r); draw(); } },
+    tick(dt, on) { corner.hidden = !on; if (!on) { this.close(); return; } if ((wait -= dt) > 0) return; wait = 0.15; const r = ride(); small.draw(r); corner.classList.toggle('folded', standsAt(r.car)); if (!box.hidden) { big.draw(r); draw(); } },
   };
 }
