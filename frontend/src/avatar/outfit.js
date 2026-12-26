@@ -123,7 +123,7 @@ export function createOutfit({ body, head, bones, model, fit = null, changed = n
    * front and the collar, 'torso' all but the sleeves, 'back' only behind.
    */
   function hideUnder({ hide, hem, open }) {
-    const name = `${hide} ${hem} ${open}`, wide = (y) => { const k = open.findIndex(([h]) => h >= y); if (k <= 0) return open.at(k)[1]; const [a, b] = [open[k - 1], open[k]]; return a[1] + ((b[1] - a[1]) * (y - a[0])) / (b[0] - a[0]); }; // open: how far the front stands open at some heights
+    const name = `${hide} ${hem} ${open}`, wide = (y) => { if (!open) return 1; const k = open.findIndex(([h]) => h >= y); if (k <= 0) return open.at(k)[1]; const [a, b] = [open[k - 1], open[k]]; return a[1] + ((b[1] - a[1]) * (y - a[0])) / (b[0] - a[0]); }; // open: how far the front stands open at some heights
     if (!covers.has(name)) {
       const inv = (fit?.skeleton ?? body.skeleton).boneInverses, src = allOfBody, index = [], arms = ['L', 'R'].map((s) => ['Forearm', 'Hand'].map((n) => V(0, 0, 0).setFromMatrixPosition(inv[boneAt(`${s}_${n}`)].clone().invert()))), low = Math.max(0.85, hem);
       const gone = Array.from({ length: position.count }, (_, i) => {

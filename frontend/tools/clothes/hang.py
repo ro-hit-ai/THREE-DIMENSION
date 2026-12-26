@@ -20,7 +20,7 @@ def hang(B,c,V,Q,CV,CQ,q=5,end=55):
     else: pin=np.maximum(pin,.7*np.clip(1+build.armhole(V)/.03,0,1))
     if c['front']!='closed': pin=np.maximum(pin,(.92 if c['front']=='v' else .7)*np.clip(1+build.opening(B,c,V)/.03,0,1)*(build.opening(B,c,V)>-.5))
     if c['hem']>.75: pin=np.maximum(pin,.8*np.clip(1+build.hemline(B,c,V)/.05,0,1))
-    if B.her: pin=np.maximum(pin,c.get('hold',.3 if c['hem']>.75 else .3*np.clip((V[:,1]-1.0)/.1,0,1))) # hers is held a little to its cut, or it slips down and catches under the bust
+    if B.her: pin=np.maximum(pin,c.get('hold',.3 if c['hem']>.75 else .3*np.clip((V[:,1]-1.0)/.1,0,1))*np.clip(-sewn(V)/.05,0,1)) # her body's part is held a little to its cut, or it slips down and catches under the bust
     vg=g.vertex_groups.new(name='pin'); [vg.add([int(i)],float(pin[i]),'REPLACE') for i in np.where(pin>0)[0]]
     m=g.modifiers.new('cloth','CLOTH'); s=m.settings; s.quality=q; s.mass=c['mass']; s.tension_stiffness=s.compression_stiffness=30; s.shear_stiffness=12; s.bending_stiffness=c['bend']; s.air_damping=1.5; s.tension_damping=s.compression_damping=s.shear_damping=8; s.bending_damping=.8
     s.rest_shape_key=g.data.shape_keys.key_blocks['cut']; s.shrink_min=-c['loose']; s.vertex_group_mass='pin'; s.pin_stiffness=3

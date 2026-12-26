@@ -30,3 +30,21 @@ test('it is sewn on the bones of the body by name, in the colours asked for', ()
   assert.equal(`#${coat.material.color.getHexString()}`, '#5c1626'); assert.ok(buttons.geometry.attributes.position.count > 0);
   body.skeleton.bones.pop(); assert.throws(() => sewTailored({ data }, body, { a: '#fff', b: '#fff', metal: '#fff' }), /other bones/);
 });
+
+test('every one of them can be put on by him and by her, and taken off again without a trace', async () => {
+  globalThis.self ??= globalThis; const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js'), { buildMaleRig } = await import('../src/avatar/maleRig.js'), { buildFemaleRig } = await import('../src/avatar/femaleRig.js');
+  const model = async (which) => { const file = readFileSync(new URL(`../public/models/${which}/${which}.glb`, import.meta.url)); return (await new GLTFLoader().parseAsync(file.buffer.slice(file.byteOffset, file.byteOffset + file.length), '')).scene; };
+  const was = [globalThis.fetch, THREE.TextureLoader.prototype.loadAsync, console.warn], said = [];
+  globalThis.fetch = async (at) => new Response(readFileSync(new URL(at.split('/').pop(), folder))); THREE.TextureLoader.prototype.loadAsync = async () => new THREE.Texture(); console.warn = (...a) => said.push(a.join(' '));
+  try {
+    for (const r of [{ who: 'him', build: () => model('male08').then((m) => buildMaleRig({ model: m })) }, { who: 'her', build: () => model('female01').then((m) => buildFemaleRig({ model: m })) }]) {
+      const rig = await r.build(), body = rig.parts.body.geometry, before = Float32Array.from(body.attributes.position.array), drawn = body.index.count, cloth = () => { let n = 0; rig.root.traverse((o) => { if (o.name === 'wardrobe' && o.material.normalMap) n++; }); return n; };
+      for (const layer of TAILORED) {
+        rig.wear({ layer }); await new Promise((f) => setTimeout(f, 30));
+        assert.equal(cloth(), 1, `${r.who} ${layer}`); assert.ok(body.index.count < drawn, `${r.who} ${layer}: the shirt under it is left out`); assert.ok(body.attributes.position.array.every(Number.isFinite), `${r.who} ${layer}`);
+      }
+      rig.wear({ layer: 'none' }); assert.equal(cloth(), 0); assert.equal(body.index.count, drawn); assert.deepEqual(body.attributes.position.array, before, r.who);
+    }
+    assert.deepEqual(said, []);
+  } finally { [globalThis.fetch, THREE.TextureLoader.prototype.loadAsync, console.warn] = was; }
+});
