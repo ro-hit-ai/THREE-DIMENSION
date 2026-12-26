@@ -38,6 +38,9 @@ table where there is room, the owner keeps it, and can move it or put it away li
 - `world/visitStage.js`, the picture: the camera goes along between the two and keeps both in sight; `home/between.js` leaves out furniture that stands before one of them.
 - `places/townGoals.js`, the house in the town; `home/gifts.js`, the gifts; `home/samples.js`, five furnished flats for the demo people (`backend/app/demo.py`), who only say its number.
 
+- `home/tea.js`, what one sees of tea at home: `teaSeats` finds two seats near each other, `createTea` puts a cup before each one's right hand (on the table they sit at, or on a slim side table over the knees) and the pot
+  on the nearest table with room, or on a little one of its own. Masala chai, green tea, black tea or coffee. It is never part of the plan. Its head says how to call it; the cups are those of `places/doingView.js`.
+
 Not in a visit yet: pets, games, selfies, and more than one guest.
 
 ## What it costs
