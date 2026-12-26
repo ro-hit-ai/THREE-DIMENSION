@@ -19,6 +19,13 @@ export function createSitting({ me, send, onChange = () => {} }) {
     if (d > 1e-4) { p.x += (dx / d) * go; p.z += (dz / d) * go; }
     p.there = d - go < 0.04; p.speed = dt > 0 && !p.there ? go / dt : 0; p.yaw += turnTo(p.yaw, p.there || d < 0.25 ? to.yaw : Math.atan2(dx, dz)) * k;
   };
+  /** To a seat with a `by` one goes there first, in a bend round what stands on the way, and sits down backwards; and leaves it the same way. */
+  function go(p, goal, dt) {
+    if (p.seat && p.seat !== goal) { step(p, p.seat.by, dt); if (Math.hypot(p.seat.by.x - p.x, p.seat.by.z - p.z) < 0.12) p.seat = null; p.there = false; return; }
+    if (!goal.by || p.seat === goal) { step(p, goal, dt); if (p.seat) { p.there = true; p.speed = 0; } return; }
+    const { x, z, yaw } = goal.by, d = Math.hypot(x - p.x, z - p.z), out = Math.min(0.8, 0.5 * Math.max(0, d - 0.3));
+    step(p, { x: x + out * Math.sin(yaw), z: z + out * Math.cos(yaw), yaw }, dt); if (d < 0.06 && Math.abs(turnTo(p.yaw, yaw)) < 0.5) p.seat = goal; p.there = false;
+  }
   return {
     /** Where one is: a place's entry in places/sits.js, or null where there is nothing to sit on. */
     begin(sits) { plan = sits ?? null; clear(); },
@@ -49,8 +56,8 @@ export function createSitting({ me, send, onChange = () => {} }) {
       middle = middle.map((v, i) => v + (to[i] - v) * k);
       let still = !on && Math.hypot(...middle) < 0.01;
       const out = ids.map((id, i) => {
-        let p = at.get(id); if (!p) at.set(id, (p = { x: places[i].x, z: places[i].z, yaw: places[i].yaw, speed: 0, there: false }));
-        step(p, goals[i], dt); still &&= p.there && Math.abs(turnTo(p.yaw, goals[i].yaw)) < 0.02;
+        let p = at.get(id); if (!p) at.set(id, (p = { x: places[i].x, z: places[i].z, yaw: places[i].yaw, speed: 0, there: false, seat: null }));
+        go(p, goals[i], dt); still &&= p.there && Math.abs(turnTo(p.yaw, goals[i].yaw)) < 0.02;
         return { x: p.x - middle[0], z: p.z - middle[1], yaw: p.yaw, speed: p.speed, sit: taken.has(id) && p.there ? goals[i].high : null };
       });
       if (still) { at.clear(); middle = [0, 0]; return null; }

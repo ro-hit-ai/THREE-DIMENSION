@@ -1,14 +1,14 @@
 // Puts what two do together (doing.js) on the stage: the table and the cups (places/doingView.js), both on their seats (sitting.js), and their hands (avatar/hold.js).
 import { createDoingView } from '../places/doingView.js';
 
-/** @param ground () -> the group of the place; avatars () -> { me, them }; first () -> whether we have the first seat; sunset (k): how far the sun is down, 0 to 1; sit (plan, n): both sit down, plan null: as usual again */
+/** @param ground () -> the group of the place; avatars () -> { me, them }; first () -> whether we have the first seat; sunset (k): how far the sun is down, 0 to 1; sit (plan, n): both sit down, plan false: both get up and walk back; plan null: as usual again */
 export function createDoingStage({ doing, ground, avatars, first, sit, sunset = () => {}, calm = () => false }) {
   let view = null, scene = null, held = new Map(), sun = 0, at = null;
   const shine = (k) => { if (k !== sun) { sun = k; sunset(k); } };
   const seat = (who) => ((who === 'me') === first() ? 0 : 1), act = (who, name, how) => { avatars()[who]?.play?.(name, how)?.catch?.(() => {}); };
   function off() {
     for (const a of held.keys()) { a.setHold?.(null); a.setLean?.(false); } held.clear();
-    if (view) { const own = view.cups.length; view.dispose(); view = null; if (own) sit(null); }
+    if (view) { const own = view.cups.length; view.dispose(); view = null; sit(own ? null : false); }
   }
   /** Whoever is on their seat gets their cup; an avatar that comes later or changes too. */
   function hands() {
@@ -24,7 +24,7 @@ export function createDoingStage({ doing, ground, avatars, first, sit, sunset = 
     get on() { return !!view; },
     /** After every change. */
     draw(where) {
-      if (where !== at) { at = where; sun = 0; } // another place, and its own sun
+      if (where && where !== at) { at = where; sun = 0; } // another place, and its own sun; without a place one is alone there now, and the sun still comes up again
       const s = doing.state, wanted = s.phase === 'on' || (s.phase === 'choose' && !!s.thing.choices);
       if (!wanted || !ground()) { off(); return; }
       if (view && (scene !== where || !view.group.parent)) off();

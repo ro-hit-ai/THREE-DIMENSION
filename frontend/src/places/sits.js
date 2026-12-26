@@ -1,9 +1,9 @@
 // Where two or more who are out together can sit down (docs/WORLD.md): the rooftop's sofas, the beach's loungers, the log at the mountain fire. In metres in the
-// place itself. middle: what the picture turns to while someone sits; seats: x, z, yaw, and how high one sits there; stand: where the others are meanwhile.
+// place itself. middle: what the picture turns to while someone sits; seats: x, z, yaw, how high one sits there, and by: where one comes from; stand: where the others are meanwhile.
 import { sandAt } from './beach.js';
 
-/** On the lounger at (x, z), turned by `turn`: at its foot end, feet in the sand. */
-const lounger = (x, z, turn) => { const sx = x + 0.62 * Math.sin(turn), sz = z + 0.62 * Math.cos(turn); return { x: sx, z: sz, yaw: turn, high: 0.4 + sandAt(x, z) }; };
+/** On the lounger at (x, z), turned by `turn`: at its foot end, feet in the sand. by: before its foot end, where one turns round to sit down; so nobody walks through it. */
+const lounger = (x, z, turn) => { const sx = x + 0.62 * Math.sin(turn), sz = z + 0.62 * Math.cos(turn); return { x: sx, z: sz, yaw: turn, high: 0.4 + sandAt(x, z), by: { x: x + 1.12 * Math.sin(turn), z: z + 1.12 * Math.cos(turn), yaw: turn } }; };
 
 export const SITS = {
   rooftop: {

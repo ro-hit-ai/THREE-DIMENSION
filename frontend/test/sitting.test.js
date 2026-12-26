@@ -17,6 +17,15 @@ test('one walks to the seat and sits; the other stands beside it until they sit 
   w.b.toggle(); [a, b] = w.run(6); assert.ok(a.every((p) => p.sit) && Math.abs(Math.hypot(a[0].x - a[1].x, a[0].z - a[1].z) - 0.76) < 0.05, 'beside each other');
   w.a.toggle(); w.b.toggle(); assert.deepEqual(w.run(12), [null, null], 'back where they were'); assert.deepEqual(w.a.middle, [0, 0]);
 });
+test('to a lounger nobody walks through one, nor through the other person, whoever takes which; and back the same way', () => {
+  const beds = SITS.beach.seats.map((s) => ({ x: s.x - 0.62 * Math.sin(s.yaw), z: s.z - 0.62 * Math.cos(s.yaw), yaw: s.yaw })), deep = (x, z) => Math.max(...beds.map((l) => { const a = x - l.x, b = z - l.z, f = a * Math.sin(l.yaw) + b * Math.cos(l.yaw), side = a * Math.cos(l.yaw) - b * Math.sin(l.yaw); return Math.min(0.925 - f, 0.335 - Math.abs(side)); }));
+  for (const mine of [0, 1]) for (const late of [0, 6]) {
+    const s = createSitting({ me: () => 'a', send() {} }); s.begin(SITS.beach); let near = 9, most = -9, r;
+    const go = (sec) => { for (let i = 0; i < sec * 60; i++) { r = s.tick(1 / 60, ['me', 'b'], placeAll(2)); if (!r) return; near = Math.min(near, Math.hypot(r[0].x - r[1].x, r[0].z - r[1].z)); for (const p of r) if (p.speed > 0.3) most = Math.max(most, deep(p.x + s.middle[0], p.z + s.middle[1])); } };
+    s.sit(mine); go(late); s.take('b', { sit: 1 - mine }); go(8); assert.ok(r.every((p) => p.sit && !p.speed), 'both sit'); assert.ok(most < 0.12, `${mine} ${late}: ${most.toFixed(2)} into it`); assert.ok(near > 0.3, `${near.toFixed(2)} from each other`);
+    s.toggle(); s.take('b', { sit: null }); near = 9; go(14); assert.equal(r, null, 'back'); assert.ok(near > 0.3, `${near.toFixed(2)} on the way back`);
+  }
+});
 test('both press at once: whoever came first keeps the seat, the other one gets the next', () => {
   const w = pair(); w.lost.now = true; w.a.toggle(); w.b.toggle(); w.lost.now = false; w.run(3); const [a, b] = w.run(6); assert.ok(a.every((p) => p.sit) && b.every((p) => p.sit)); assert.ok(Math.hypot(a[0].x - b[1].x, a[0].z - b[1].z) < 0.02 && Math.hypot(a[0].x - a[1].x, a[0].z - a[1].z) > 0.5);
 });
