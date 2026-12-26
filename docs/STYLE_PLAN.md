@@ -36,8 +36,8 @@ Everything is drawn or built by us. Stylish, not explicit; adults only; no child
 
 1. **Dating stays as it is:** `frontend/src/dating/`, `world/evening.js`, `backend/app/dating*.py`. It keeps working and stays reachable. `evening-fixes` is not merged.
 2. **The friends' page is not updated.** The owner says yes to that each time, and there is no yes now. Its server is not restarted; no `./start.sh` and no reboot of the laptop.
-3. **The chat, branch `chat-first`,** is unfinished and on hold. Not merged, not continued, until the owner says so.
-4. Not merged either: `newcomer`, `first-screen`, the learning branch, anything of ABIA.
+3. **The chat, branch `chat-first`,** is made by the leading session. It is merged only when that session says it is ready.
+4. Not merged either: `portrait-smooth` (it changes a dating file), `newcomer`, `first-screen`, the learning branch, anything of ABIA.
 5. No coins, shop, contests, new games or new places. No paid services, no hosted AI.
 6. No new packages and no downloads. If something seems to need one: leave it out and write it down.
 7. Nothing private in git: no photos, keys, `.env`, `storage/`, databases, names or addresses. The repository is public.
@@ -48,7 +48,7 @@ Everything is drawn or built by us. Stylish, not explicit; adults only; no child
 | | People | Places and screens |
 |---|---|---|
 | Session | the **Hair session** | the **look session** |
-| Branch | `style-people` | `style-places` (includes `portrait-smooth`) |
+| Branch | `style-people` | `style-places` |
 | Owns | `src/avatar/`, clothes, hair, `public/models/`, the looks in `backend/app/demo.py` | `src/places/`, `src/ui/`, `src/home/`, `index.html`, `style.css`, `world/world.css`, `stage.js`, `party.js`, `quality.js` |
 | Also | merges, updates the laptop | the panels in `world/index.js` |
 
