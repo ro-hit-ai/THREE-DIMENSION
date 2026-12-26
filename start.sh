@@ -4,6 +4,7 @@
 #   ./start.sh local    only the app on this computer; nothing is open to the internet
 #   ./start.sh status   what is running
 #   ./start.sh stop     stops what this command started
+#   ./start.sh demo     ten made-up people to test with, in Friends and in the World; `demo off` removes them (docs/DEMO_PEOPLE.md)
 # What is running already is left alone. The programs go on when the terminal is closed; they end when the computer does.
 set -u
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -32,6 +33,19 @@ up() {
     sleep 0.25
   done
   echo "  FAILED  $words. What it said: $RUN/$name.log"; return 1
+}
+
+demo() { # comes back with every start until it is switched off
+  if [ -n "$(ours demo)" ]; then echo "  ok      demo people (were there already)"; return 0; fi
+  run demo "$HERE/backend" "$PY" -m app.demo run
+  sleep 1.5
+  if [ -n "$(ours demo)" ]; then echo "  ok      ten demo people in Friends and in the World"; else echo "  FAILED  demo people. What it said: $RUN/demo.log"; return 1; fi
+}
+demo_off() {
+  rm -f "$RUN/demo.on"
+  local pid; pid=$(ours demo) && kill -TERM -- "-$pid" 2>/dev/null
+  rm -f "$RUN/demo.pid"; sleep 0.5
+  (cd "$HERE/backend" && "$PY" -m app.demo remove)
 }
 
 page() { # the friends' page is built again when the app is newer
@@ -64,12 +78,13 @@ start() {
   if [ "$1" = all ]; then
     if page && up friends "$FRIENDS" "the friends' entrance" "$HERE/backend" "$PY" -m app.friends; then link || bad=1; else bad=1; fi
   else echo "  -       friends' page and public link: not started"; fi
+  if [ -f "$RUN/demo.on" ]; then demo || bad=1; fi
   [ $bad = 0 ] && echo "Ready." || echo "Something did not start: see FAILED above."
   return $bad
 }
 stop() {
   local name pid any=0
-  for name in link friends chat app backend; do
+  for name in demo link friends chat app backend; do
     pid=$(ours "$name") || pid=
     if [ -n "$pid" ]; then
       kill -TERM -- "-$pid" 2>/dev/null; any=1
@@ -89,6 +104,7 @@ status() {
 case "${1:-all}" in
   all | local) start "${1:-all}" ;;
   stop) stop ;;
+  demo) if [ "${2:-}" = off ]; then demo_off; else mkdir -p "$RUN" && chmod 700 "$RUN" && touch "$RUN/demo.on" && demo; fi ;;
   status) status ;;
-  *) sed -n '2,7p' "${BASH_SOURCE[0]}" | cut -c3-; exit 2 ;;
+  *) sed -n '2,8p' "${BASH_SOURCE[0]}" | cut -c3-; exit 2 ;;
 esac

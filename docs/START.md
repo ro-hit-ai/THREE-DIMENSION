@@ -12,6 +12,7 @@ cd /path/to/THREE-DIMENSION
 | `./start.sh` | the app on this computer, the AI chat's model program (if Ollama is installed), the friends' entrance and its **public link** |
 | `./start.sh local` | the same without the friends' entrance and link: nothing is open to the internet |
 | `./start.sh status` | what is running |
+| `./start.sh demo` | ten made-up people to test with; `./start.sh demo off` removes them ([DEMO_PEOPLE.md](DEMO_PEOPLE.md)) |
 | `./start.sh stop` | stops what this command started; the friends' link is closed then too |
 
 - It says `ok` or `FAILED` for each part, and for a failed one where its messages are (`storage/run/`, never in git).

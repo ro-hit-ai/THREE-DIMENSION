@@ -1,0 +1,16 @@
+# Demo people
+
+While nobody else is there, ten made-up people make Friends and the World testable: Rahul, Imran, Daniel, Tenzin, Priya, Kavya, Maria, Elena, Grace and Mei.
+
+```bash
+./start.sh demo        # they come, and are there again after every start
+./start.sh demo off    # they go, and every message with them
+```
+
+- **Friends.** Each has a whole profile: face, build, clothes, hello, interests, answers. Eight of ten likes are liked back within a minute; the others never are, so that can be seen too. They answer messages after a few seconds with ready-made sentences: no AI, nothing leaves the computer.
+- **World.** Up to four at a time walk about, sit down, greet whoever comes near and wave back. Others take their place after two to five minutes. With real people there they are fewer: one of the six places always stays free.
+- **They are marked.** Every name ends in "(demo)", and asked whether they are real they say no.
+- **Invited friends** never meet them in Friends, only in the World, with the mark. So nobody writes to a person who does not exist without knowing it.
+- **What they cannot do:** go somewhere together, talk live or be on video. That needs a second browser.
+
+Code: `backend/app/demo.py`. They are known by the table `dating_demo`; removing takes only those.

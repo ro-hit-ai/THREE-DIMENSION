@@ -60,12 +60,14 @@ def _wants(a: dict, b: dict, km: float | None) -> bool:
     """Whether b is someone a asked to meet."""
     if b["gender"] not in a["wants_genders"] or not a["age_min"] <= b["age"] <= a["age_max"]:
         return False
-    if _far(a, b, km) and not (a.get("invited") or b.get("invited")):
+    if _far(a, b, km) and not any(p.get("invited") or p.get("demo") for p in (a, b)):
         return False
     return all(b["answers"][q]["answer"] in mine["accepted"] for q, mine in a["answers"].items() if mine["importance"] == "dealbreaker" and q in b["answers"])
 
 
 def suits(a: dict, b: dict) -> bool:
+    if any(x.get("demo") and y.get("invited") for x, y in ((a, b), (b, a))):
+        return False  # the made-up people (demo.py) are for testing on this computer, never for an invited friend
     km = distance_km(a, b)
     return bool(set(a["languages"]) & set(b["languages"])) and _wants(a, b, km) and _wants(b, a, km)
 
@@ -150,6 +152,7 @@ def _person(con, user_id: str, today: date) -> dict | None:
         "age_min": r["age_min"], "age_max": r["age_max"], "city": r["city"], "lat": r["lat"], "lon": r["lon"], "travel_km": r["travel_km"],
         "intent": r["intent"], "interests": json.loads(r["interests"]), "languages": json.loads(r["languages"]),
         "invited": con.execute("SELECT 1 FROM dating_invites WHERE user_id = ?", (user_id,)).fetchone() is not None,
+        "demo": con.execute("SELECT 1 FROM dating_demo WHERE user_id = ?", (user_id,)).fetchone() is not None,
         "answers": {a["question_id"]: {"answer": a["answer"], "accepted": json.loads(a["accepted"]), "importance": a["importance"]} for a in rows},
     }
 
