@@ -95,7 +95,7 @@ export function createPeople({ box, me, options, dates, portraits = null, intro 
     const chip = (i, both) => el('span', { className: both ? 'dating-tag both' : 'dating-tag', textContent: label('interests', i) });
     return [
       el('div', { className: 'dating-fit' }, el('strong', { textContent: fitText(c.fit) }), meter),
-      p('Mostly how well your answers suit each other, both ways, and a little your interests, distance and what you look for. Neither of you sees the other\u2019s answers.'),
+      p('How alike your answers are and how many interests you share, and a little how near you live and what you look for. Neither of you sees the other\u2019s answers.'),
       p(label('intents', c.intent), 'dating-intent'),
       shared.length ? el('div', {}, p(shared.length === 1 ? 'You both like' : `You both like these ${shared.length}`, 'dating-sub'), el('div', { className: 'dating-chips' }, ...shared.map((i) => chip(i, true)))) : null,
       rest.length ? el('div', {}, p(shared.length ? 'Also into' : 'Into', 'dating-sub'), el('div', { className: 'dating-chips' }, ...rest.map((i) => chip(i, false)))) : null,

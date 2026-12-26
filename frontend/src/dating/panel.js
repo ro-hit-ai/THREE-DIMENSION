@@ -154,8 +154,8 @@ export function initDating({ currentAvatarId = () => null, rooms = null, pets = 
     tabs.append(b);
   }
 
-  /** Answers to questions that are no longer asked are left behind. */
-  const ours = (d) => { for (const id of Object.keys(d.answers)) if (!options.questions.some((q) => q.id === id)) delete d.answers[id]; return d; };
+  /** Answers to questions that are no longer asked are put aside: neither shown nor counted, but saved again as they are. */
+  const ours = (d) => { d.older = { ...d.older }; for (const id of Object.keys(d.answers)) if (!options.questions.some((q) => q.id === id)) { d.older[id] = d.answers[id]; delete d.answers[id]; } return d; };
 
   async function start() {
     say('Loading…'); form.replaceChildren();
@@ -174,7 +174,7 @@ export function initDating({ currentAvatarId = () => null, rooms = null, pets = 
     people.show();
   }
 
-  begin.addEventListener('click', () => { say(''); guide.open(begun); });
+  begin.addEventListener('click', () => { say(''); guide.open(begun); if (!currentAvatarId() && draft.gender !== 'man') avatarBody?.ahead?.(); });
   around.addEventListener('click', () => document.getElementById(square?.on ? 'drawer-close' : 'nav-world')?.click());
 
   /** Nothing can be shown yet: says why, and the way on. */

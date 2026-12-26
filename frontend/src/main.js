@@ -10,7 +10,7 @@ import { createStage } from './stage.js';
 import { createAvatar, createStyledAvatar } from './avatar/index.js';
 import { buildMaleRig, loadMaleBody } from './avatar/maleRig.js';
 import { buildFemaleRig, loadFemaleBody } from './avatar/femaleRig.js';
-import { hairReady } from './avatar/hairAhead.js';
+import { hairReady, startHerHair } from './avatar/hairAhead.js';
 import { standardSpec } from './avatar/faces.js';
 import { DEFAULT_SPEC, normalizeSpec, skinNearPhoto } from './avatar/spec.js';
 import { castSkin, gainsAt, validGains } from './avatar/colourCast.js';
@@ -118,8 +118,15 @@ function useAvatar(next) {
 
 const BODIES = { // the realistic bodies, loaded from files
   male: () => Promise.all([loadMaleBody(), hairReady()]).then(([assets]) => createAvatar(buildMaleRig(assets, { renderer: stage.renderer, spec: editor.getSpec() }))),
-  female: () => loadFemaleBody().then((assets) => createAvatar(buildFemaleRig(assets, { renderer: stage.renderer, spec: editor.getSpec() }))),
+  female: () => (herAhead ?? loadFemaleBody()).then((assets) => createAvatar(buildFemaleRig(assets, { renderer: stage.renderer, spec: editor.getSpec() }))),
 };
+let herAhead = null; // what her body is made of, asked for before she is
+/** Signing up one may become a woman a moment later: her files and her hair come meanwhile, so the page does not stand still for them. */
+function bringHer() {
+  if (herAhead || loaded.female) return;
+  const hair = startHerHair(editor.herHair(), () => new Worker(new URL('./avatar/hair.worker.js', import.meta.url), { type: 'module' }));
+  herAhead = Promise.all([loadFemaleBody(), hair]).then(([assets]) => assets); herAhead.catch(() => { herAhead = null; }); // asked for again when she is needed
+}
 const fresh = startsFresh(localStorage); // before anything is kept
 const loaded = {}; // kind -> promise of the avatar, kept so switching back is instant
 const loadBody = (kind) => (loaded[kind] ??= BODIES[kind]().then(async (body) => {
@@ -540,7 +547,7 @@ const rooms = initRooms({
 // ---- the dating profile (dating/, docs/DATING_PROFILES.md): links the avatar built from the photo, when there is one ----
 const dating = initDating({
   currentAvatarId: () => linkedAvatarId, rooms, pets: () => pets, view: { stage, reducedMotion: () => mq.matches, hush: () => speech.stop(), lipDelay: () => Number(document.getElementById('speech-delay').value) / 1000 },
-  onStage: () => ({ kind: wanted, spec: shown(editor.getSpec()), look: dressing.getLook() }), say: (words) => speech.speakText(words), body: { now: () => wanted, use: (kind) => showKind(kind).then(keepStage), kept: () => !!keptBody(localStorage),
+  onStage: () => ({ kind: wanted, spec: shown(editor.getSpec()), look: dressing.getLook() }), say: (words) => speech.speakText(words), body: { now: () => wanted, use: (kind) => showKind(kind).then(keepStage), ahead: bringHer, kept: () => !!keptBody(localStorage),
     async wear({ kind, spec, wear }) { // the avatar from the dating card: what a card keeps, on the face shape that is there
       await showKind(kind);
       const { ready_face, body_shape, skin_tone, hair_color, hair_style, facial_hair, build, height, shirt_color, trouser_color } = spec;

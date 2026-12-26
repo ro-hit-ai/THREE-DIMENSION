@@ -215,6 +215,8 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
     setKind,
     setSpec: write,
     /** The style Character > Female gets when the chosen one is not hers: the closest to the photo (herHair.js, herStyleFromPhoto). Call it before the spec is set. */
+    /** The hair she would have if the body became a woman's now. */
+    herHair() { const { hair_style } = faceOnBody(spec, 'female'); return FEMALE_HAIR_STYLES.includes(hair_style) ? hair_style : herStyle; },
     setHerStyle(style) { herStyle = FEMALE_HAIR_STYLES.includes(style) ? style : 'ponytail'; },
     /** Shown when the picked skin is too far from the photo to be used as it is. */
     setSkinNote(on) { $('#skin-note').hidden = !on; },

@@ -97,7 +97,7 @@ export function checkDraft(draft, options, { today = new Date(), signingUp = tru
   const km = Number(draft.travel_km);
   if (!(Number.isInteger(km) && km >= 1 && km <= L.max_travel_km)) problems.travel_km = `From 1 to ${L.max_travel_km} km.`;
   if (!ids(options.intents).includes(draft.intent)) problems.intent = 'Pick what you are looking for.';
-  const answered = countAnswered(draft);
+  const answered = countAnswered(draft) + Object.keys(draft.older ?? {}).length; // a profile from before the questions became fewer can always be saved
   if (answered < L.min_answers) problems.answers = `Answer at least ${L.min_answers} questions (${answered} so far).`;
   else if (Object.values(draft.answers).some((a) => a?.answer && !a.accepted.length)) problems.answers = 'Each answered question needs at least one answer you accept.';
   if (draft.interests.length > L.max_interests) problems.interests = `Pick at most ${L.max_interests} interests.`;
@@ -114,7 +114,8 @@ export function toBody(draft, options, { currentAvatar = null, signingUp = true 
     display_name: draft.display_name.trim(), birth_date: draft.birth_date, gender: draft.gender,
     wants_genders: [...draft.wants_genders], age_min: Number(draft.age_min), age_max: Number(draft.age_max),
     city: draft.city.trim(), travel_km: Number(draft.travel_km), languages: [...draft.languages], intent: draft.intent,
-    answers: options.questions.filter((q) => draft.answers[q.id]?.answer).map((q) => shape(q, { answer: draft.answers[q.id].answer, accepted: q.answers.map((a) => a.id), importance: 'somewhat' })), // one tap each: nothing else is asked
+    answers: options.questions.filter((q) => draft.answers[q.id]?.answer).map((q) => shape(q, { answer: draft.answers[q.id].answer, accepted: q.answers.map((a) => a.id), importance: 'somewhat' })) // one tap each: nothing else is asked
+      .concat(Object.entries(draft.older ?? {}).map(([id, e]) => ({ question_id: id, answer: e.answer, accepted: e.accepted, importance: e.importance }))), // from when there were more: kept as they were
     interests: [...draft.interests],
     sensitive: options.sensitive.filter((q) => draft.sensitive[q.id]?.on && draft.sensitive[q.id].answer).map((q) => shape(q, draft.sensitive[q.id])),
     avatar_id: draft.link_avatar ? currentAvatar ?? draft.avatar_id ?? null : null,

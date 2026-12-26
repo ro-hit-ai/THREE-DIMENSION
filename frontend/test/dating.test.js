@@ -137,3 +137,11 @@ test('an unfinished sign-up is kept for a reload, and nothing broken comes back'
   for (const bad of ['x', '{}', '{"draft":{"languages":"en"}}', JSON.stringify({ draft: { ...filled(), answers: [] } })]) { s.setItem('datingDraft', bad); assert.equal(keptDraft(s), null, bad); }
   s.setItem('datingDraft', JSON.stringify({ draft: filled(), at: 99 })); assert.equal(keptDraft(s).at, null);
 });
+
+test('answers to questions that are no longer asked are saved again as they were, and such a profile can always be saved', () => {
+  const older = { kids: { answer: 'no', accepted: ['no', 'maybe'], importance: 'very' }, money: { answer: 'saver', accepted: ['saver'], importance: 'a_little' }, pets: { answer: 'have', accepted: ['have'], importance: 'somewhat' } };
+  const few = { ...OPTIONS, limits: { ...OPTIONS.limits, min_answers: 3 } }, d = { ...filled(), answers: {} };
+  assert.match(checkDraft(d, few, { today: TODAY }).answers, /at least 3/); assert.deepEqual(checkDraft({ ...d, older }, few, { today: TODAY }), {});
+  assert.deepEqual(toBody({ ...d, older }, few).answers, Object.entries(older).map(([question_id, e]) => ({ question_id, ...e }))); assert.equal(countAnswered({ ...d, older }), 0, 'not counted as one of those asked now');
+  const panel = fs.readFileSync(new URL('../src/dating/panel.js', import.meta.url), 'utf8'); assert.match(panel, /d\.older\[id\] = d\.answers\[id\]; delete d\.answers\[id\]/);
+});

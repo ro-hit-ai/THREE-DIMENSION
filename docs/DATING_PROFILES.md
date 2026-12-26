@@ -11,21 +11,25 @@ Press **Friends** in the menu. Whoever has no profile first sees what Friends is
 
 **Create my profile** fills the whole screen (`dating/guide.js`, `guide.css`): the avatar stands beside one question at a time, says a few words and moves, and a small card shows what
 others will see. Where one picks one thing, a tap goes on by itself. On a phone and an upright tablet the avatar is above the question. **✕** or Escape closes it and keeps what is filled
-in; **Go on with my profile** opens it at the same place. The bar at the top leads to its five parts (`dating/screens.js`):
+in; **Go on with my profile** opens it at the same place. Signing up asks only what is needed, so it takes about a minute: 14 screens, 5 of them questions with one tap each.
+What is marked *later* below has a sensible answer already or can wait, and is found under **My profile**. The bar at the top leads to its five parts (`dating/screens.js`):
 
 1. **You:** the name others see, birth date (18 or older; others see only the age), gender, city, languages. While signing up, the avatar on the stage takes a woman's or a man's body to
-   fit the answer; one made from a photo stays.
-2. **People:** genders, ages, how far one would travel, and what one hopes for.
-3. **Your life:** 30 values and lifestyle questions, the easy ones first; answer at least 8 and skip any. The three personal ones (children, marriage, where one would live) have **Prefer not to say**, which also takes a saved answer back. After the eighth it goes on to Likes; the others wait under My profile, for better suggestions. Under **Does a friend have to answer the same?** one says which answers are fine
-   and how much it matters (not at all, a little, somewhat, very, dealbreaker); until then the same answer as one's own counts more than another (docs/DATING_MATCHES.md).
-   To keep it lively (`dating/lively.js`): the choices are dealt like cards, the avatar answers each choice with a movement and a few words (delicate questions get only a plain "Noted."),
-   after every fourth answer there is a short pause that says how far one is, and then the place around the avatar changes. Whoever asked the computer for less motion sees none of it move.
-4. **Likes:** up to 15 interests from a fixed list.
+   fit the answer, a moment after the next question has come; one made from a photo stays.
+2. **People:** the genders one would like to meet. *Later:* ages (at first 15 years younger to 15 years older than oneself), how far one would travel (at first 1000 km, the most) and what
+   one hopes for (at first **New friends first**).
+3. **Your life:** five questions: the ideal weekend, how social one is, humour, morning or night, plans or surprises (`ASKED` in `dating_options.py`). At least 3 are needed; any can be skipped.
+   To keep it lively (`dating/lively.js`): the choices are dealt like cards, the avatar answers each choice with a movement and a few words, the place around it changes after every second
+   question, and after the last open one there is a short pause before Likes. Whoever asked the computer for less motion sees none of it move.
+4. **Likes:** up to 15 interests from a fixed list. They count as much as the answers (docs/DATING_MATCHES.md).
 5. **Finish:** the avatar on the card (body, skin, hair, beard, clothes, **Suggest a look**; for hats and more use Style, then **Copy the avatar on the stage**; **Show it on the stage**
    does the opposite; untick **Show my avatar on my card** and others see only the first letter). **Optional: an avatar from your photo** links the one built in the Photo panel; it is only
-   needed for showing photos step by step (docs/DATING_PHOTOS.md). **Say hello** (optional, up to 160 characters) is on the card, and the avatar says it; phone numbers, emails and links
-   are refused. **Private questions**, religion and politics, are off; turned on they are used only for suggesting people, never shown, and turning one off deletes the answer. The last
-   screen names what is missing, asks to agree that the profile is stored, and creates it.
+   needed for showing photos step by step (docs/DATING_PHOTOS.md). The last screen names what is missing, asks to agree that the profile is stored, and creates it.
+   *Later:* **Say hello** (optional, up to 160 characters) is on the card, and the avatar says it; phone numbers, emails and links are refused.
+
+**A profile from before** (there were 30 questions, with the answers one accepts and how much each matters, and two private ones): the older answers stay stored as they were, also when
+something else is changed and saved, but they are neither shown nor counted, and such a profile can be saved however few of the five it has answered. **Religion and politics** are not
+asked any more; whoever turned one on still finds it under Finish, and turning it off deletes the answer.
 
 On a hangout the avatar on the stage is seen; when it is not the one on the card, the hangout offers **Wear the one from my card**. Later changes on the stage do not change the card.
 
@@ -42,7 +46,7 @@ changed from the page. Real sign-in comes before anything goes online.
 
 In the same SQLite file as the avatars (`storage/avatars.db`, git-ignored): tables `users` (name, birth date, when consent was given, the key's
 sha256, the linked avatar id), `dating_profiles` (the basics, wishes and interests; a city from the fixed list also gets its centre, rounded to about
-a kilometre, for distances later) and `profile_answers` (one row per answered question or private field that is on).
+a kilometre, for distances later) and `profile_answers` (one row per answered question or private field that is on; older questions too).
 
 `dating_profiles.avatar_look` holds the avatar on the card (`backend/app/dating_look.py`): body, skin and hair colour, hair style, build, height and
 clothes. The colours may have been read from the photo when the avatar was built; the proportions of the face, the hair as photographed, words on the
