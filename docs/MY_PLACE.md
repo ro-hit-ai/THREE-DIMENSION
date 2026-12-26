@@ -41,7 +41,11 @@ table where there is room, the owner keeps it, and can move it or put it away li
 - `home/tea.js`, what one sees of tea at home: `teaSeats` finds two seats near each other, `createTea` puts a cup before each one's right hand (on the table they sit at, or on a slim side table over the knees) and the pot
   on the nearest table with room, or on a little one of its own. Masala chai, green tea, black tea or coffee. It is never part of the plan. Its head says how to call it; the cups are those of `places/doingView.js`.
 
-Not in a visit yet: pets, games, selfies, and more than one guest.
+- `home/selfie.js`, where a selfie is taken from: `selfieSpot` gives the camera inside the room and a place for both, where they sit when they sit side by side, else standing next to each other near by, with nothing in front of either face.
+- `home/pets.js`, where the pets go: along with their owners round the furniture, then lying near them, not under feet, not in each other and not before the camera. `rooms/remote.js` lets a pet be led that way (`pet` beside
+  a place in `ride`), and `pets/follow.js` still knows when it is stroked. Each page works it out for itself; nothing about it is sent.
+
+`tea.js`, `selfie.js` and `pets.js` are ready but not yet called by `world/visitStage.js`. Not in a visit yet: games, and more than one guest.
 
 ## What it costs
 
