@@ -5,7 +5,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createDrawing } from './avatar/drawing.js';
 import { addStudioLights, studioEnvironment, useSoftHighlights } from './studio.js';
 
-const FOG = 0x363b49; // what the floor fades into
+const FOG = 0x3b3148; // what the floor fades into
 const TARGET = new THREE.Vector3(0, 0.95, 0);
 const HOME = new THREE.Vector3(0, 1.3, 3.25); // the whole body, shoes included, fits the stage at its default size
 
@@ -23,11 +23,13 @@ export function viewPose(view, scale = 1) {
   return { position: target.clone().add(new THREE.Vector3(0, 0.03, FACE_DISTANCE)), target, min: 0.3, max: 2.5 };
 }
 
-const BACKDROP = { // from the middle to the edges, for each look (avatar/drawing.js)
-  realistic: [[0, '#7d8499'], [0.35, '#575d70'], [0.7, '#2c303c'], [1, '#171920']],
-  stylized: [[0, '#b39a9c'], [0.35, '#86707f'], [0.7, '#4c4258'], [1, '#2c2739']],
+// The wall behind the avatar while no place is chosen: an evening out of focus. From the top down, for each look (avatar/drawing.js), then the glow behind the avatar.
+const BACKDROP = {
+  realistic: { wall: [[0, '#1a2448'], [0.42, '#3d3a66'], [0.68, '#6a4a66'], [0.8, '#4b3850'], [1, '#231e36']], glow: 'rgb(255 190 140 / 0.5)' },
+  stylized: { wall: [[0, '#232c56'], [0.42, '#4c4475'], [0.68, '#855a70'], [0.8, '#5c4259'], [1, '#2c2442']], glow: 'rgb(255 200 150 / 0.55)' },
 };
-/** The dark studio: a soft light behind the avatar (so dark hair and clothes stand out), darker toward the edges. */
+const LAMPS = Array.from({ length: 34 }, (_, i) => { const a = (i * 0.618034) % 1, b = (i * 0.754878) % 1; return [a * 512, 205 + Math.sin(a * 9.4) * 26 + (b - 0.5) * 74, 3 + ((i * 7) % 5) * 1.9, i % 6 === 4 ? '#7fdcd6' : i % 3 ? '#ffc07a' : '#ff9d68']; }); // x, y, size in the picture of 512: the lights of a street far away
+/** A soft light behind the avatar, so dark hair and clothes stand out, and darker toward the edges. */
 function studioBackdrop() {
   const c = document.createElement('canvas');
   c.width = c.height = 512;
@@ -38,9 +40,15 @@ function studioBackdrop() {
 }
 function paintBackdrop(tex, look) {
   const g = tex.image.getContext('2d');
-  const f = g.createRadialGradient(256, 225, 0, 256, 225, 370);
-  for (const [at, colour] of BACKDROP[look] ?? BACKDROP.realistic) f.addColorStop(at, colour);
-  g.fillStyle = f; g.fillRect(0, 0, 512, 512);
+  const { wall, glow } = BACKDROP[look] ?? BACKDROP.realistic, fill = (f, stops) => { for (const [at, colour] of stops) f.addColorStop(at, colour); g.fillStyle = f; g.fillRect(0, 0, 512, 512); };
+  fill(g.createLinearGradient(0, 0, 0, 512), wall);
+  for (const [x, y, r, colour] of LAMPS) { // a small disc and the shine around it, added to the wall
+    g.globalCompositeOperation = 'lighter';
+    fill(g.createRadialGradient(x, y, 0, x, y, r), [[0, `${colour}66`], [0.6, `${colour}55`], [1, `${colour}00`]]); fill(g.createRadialGradient(x, y, 0, x, y, r * 4), [[0, `${colour}20`], [1, `${colour}00`]]);
+    g.globalCompositeOperation = 'source-over';
+  }
+  fill(g.createRadialGradient(256, 250, 0, 256, 250, 215), [[0, glow], [1, 'rgb(255 170 130 / 0)']]);
+  fill(g.createRadialGradient(256, 240, 190, 256, 240, 400), [[0, 'rgb(12 12 30 / 0)'], [1, 'rgb(12 12 30 / 0.62)']]);
   tex.needsUpdate = true;
 }
 /** The floor is a pool of light: full under the feet, gone toward its rim, so it has no edge against the backdrop. */
@@ -92,7 +100,7 @@ export function createStage(container) {
 
   const ground = new THREE.Mesh(
     new THREE.CircleGeometry(12, 64),
-    new THREE.MeshStandardMaterial({ color: 0x8a92a8, roughness: 1, alphaMap: poolOfLight(), transparent: true, depthWrite: false }),
+    new THREE.MeshStandardMaterial({ color: 0x9a8794, roughness: 1, alphaMap: poolOfLight(), transparent: true, depthWrite: false }),
   );
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;

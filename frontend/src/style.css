@@ -28,7 +28,7 @@ body { font-size: 14px; line-height: 1.45; }
 .nav-btn:hover:not(:disabled) svg { transform: translateY(-1px); }
 .nav-btn[aria-expanded='true'], .nav-btn[aria-expanded='true']:hover:not(:disabled) { background: var(--accent-soft); color: var(--accent-ink); }
 
-#stage { position: fixed; left: var(--stage-left); right: 0; top: var(--top); bottom: var(--stage-bottom); overflow: hidden; background: radial-gradient(72.3% 72.3% at 50% 44%, #7d8499, #575d70 35%, #2c303c 70%, #171920); } /* as stage.js paints it */
+#stage { position: fixed; left: var(--stage-left); right: 0; top: var(--top); bottom: var(--stage-bottom); overflow: hidden; background: radial-gradient(42% 42% at 50% 49%, rgb(255 190 140 / 0.5), transparent), linear-gradient(#141b38, #37345c 42%, #5f435e 68%, #443349 80%, #1c182c); } /* as stage.js paints it */
 #still { position: absolute; inset: 0; pointer-events: none; transition: opacity 0.35s; }
 #still.gone { opacity: 0; }
 #still img { position: absolute; left: 50%; top: 0; height: 100%; width: auto; max-width: none; transform: translateX(-50%); }
