@@ -4,6 +4,7 @@ import { FRIENDS } from '../friends.js';
 import { loadMe } from '../dating/profile.js';
 import { initHello } from './hello.js';
 import { initHome } from './home.js';
+import { startsFresh } from '../dressUp.js';
 import { initMaker } from './maker.js';
 import './home.css';
 import './theme.css'; // last
@@ -44,7 +45,10 @@ let lastTalk = 'speech-panel', lastMine = 'spec-panel', opened = null;
 // a tab that is open stays open when pressed again (before the button's own code, which would close it; a press from panels.js does close it)
 for (const group of [tabs, looks]) group.addEventListener('click', (e) => { if (panels.pressing) return; const p = list.find((x) => x.button === e.target); if (p && !p.root.hidden) e.stopPropagation(); }, true);
 
-const home = initHome({ closePanels: () => panels.close() });
+const home = initHome({ closePanels: () => panels.close(), clothes: () => show('dress-panel'),
+  make() { if (!startsFresh(window.localStorage) || made) return false; made = true; show('spec-panel'); return true; } }); // once in a visit: then the way into the World is free
+let made = false;
+if (startsFresh(window.localStorage)) $('home-text').textContent = 'Make your avatar first. Then step out and see who is there.';
 const panels = createPanels(list, {
   watch: (root, fn) => new MutationObserver(fn).observe(root, { attributes: true, attributeFilter: ['hidden'] }),
   onChange(root) {

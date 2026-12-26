@@ -62,7 +62,7 @@ notice nothing; if one of the two runs the hangout, the other one leaves it. A h
 **Your own face.** On a walk, a ride or a hangout press **🙂 My face**: your avatar then smiles, raises its brows and turns its head as you do in front of the camera. The picture stays on your
 computer (docs/MIRROR_MODE.md).
 
-**The menu.** On the square it works as everywhere: press Home, My avatar, Talk or Present and you leave the square for it; Friends opens beside the square. Away with somebody the menu is dimmed until you go back.
+**The menu.** On the square it works as everywhere: press Home or Me and you leave the square for it; Friends opens beside the square. **World**, pressed on the square, changes nothing; **Leave** leads to the first screen. Away with somebody the menu is dimmed until you go back.
 
 The signs at the bottom (wave, smile, heart, laugh, dance) are seen by everyone on the square.
 

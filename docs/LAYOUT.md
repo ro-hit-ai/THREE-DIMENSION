@@ -1,6 +1,6 @@
 # The page around the avatar
 
-One dark application: a top bar (name, Share card, the compass for the tour, Record), a menu of four (Tonight, Chats, My place, Me), a drawer with the open
+One dark application: a top bar (name, Share card, the compass for the tour, Record), a menu of four (Home, World, Chats, Me), a drawer with the open
 panel, and the avatar on a softly lit stage. The avatar has its own area (`#stage`): the menu and the drawer stand beside it, not on top of
 it. (On a phone the round corners of the sheet lie on the edge of the picture, and the card of the tour covers part of it.)
 
@@ -17,14 +17,18 @@ it. (On a phone the round corners of the sheet lie on the edge of the picture, a
   the tabs of **Talk** (Speak, AI chat, Conversation, Live room). Closing only hides a panel: a live room or a conversation goes on.
 - **Long explanations**: give the text the class `help`. It is hidden until `?` in the drawer is pressed. Anything about privacy or
   permission stays in sight.
-- `ui/home.js`, `home.css`: the first screen, behind **Tonight**, and the app opens with it: one picture of an evening (`public/ui/evening.webp`, `evening-tall.webp`, two avatars on our
-  own rooftop), what the app is, and one button, **Go on a date tonight**. Opening anything else ends it.
-- `dating/tonight.js`, `tonight.css`: what that button opens. One person at a time, large: portrait, name, age, city, one sentence on why you two fit (only from what the backend says),
+- `ui/home.js`, `home.css`: the first screen, behind **Home**, and the app opens with it: one's own avatar, large, on the square of the World with a street in the last light behind it, one button,
+  **Enter the World**, and beside it **Clothes** and **My place**. Somebody who has never made an avatar is led to Character by the first press, and into the World by the next. The words lie over
+  the stage and let touches through, so the avatar can be turned. `main.js` puts it there (`openHome`): first a picture of the same view (`public/ui/square.webp`, `square-tall.webp`), then, once the
+  avatar is drawn, the square itself, built a little in every frame; so the World has it already. Opening anything else ends it, and the backdrop chosen under Style is back. After changing
+  `places/plaza.js` take both pictures anew: the stage at the size of a phone and of a computer, without the avatar. Leaving the World or my place leads back here.
+- The line the app is about, for texts elsewhere: "Go on the date before you meet."
+- `dating/tonight.js`, `tonight.css`: what **Tonight** under Me opens. One person at a time, large: portrait, name, age, city, one sentence on why you two fit (only from what the backend says),
   where to, when, **Ask them out** and **Someone else**; Block and Report always in sight. First whoever said yes to being asked, with the place and time that were picked, then friends who
   are around (known only while we are on the square), then who suits us, then the other friends. Someone else puts a person aside for this evening in this tab only; nothing is told to the
   backend. The asking itself is `askOut` (`docs/DATING_EVENING.md`). It opens and closes with the event `tonight` on the document. Without a profile it leads to the questions, and back.
-- **Chats** is the Friends panel, opening on the chats. **Me** (`#me-panel`) holds the avatar, clothes, profile and pet, and under More the World, Talk, Present, the share card and the tour.
-  The old buttons keep their ids (`nav-avatar`, `nav-world`, `nav-talk`, `nav-present`, `nav-dating`), so whatever pressed them still does.
+- **Chats** is the Friends panel, opening on the chats. **Me** (`#me-panel`) holds the avatar, clothes, profile, pet and my place, and under More Tonight, Talk, Present, the share card and the tour.
+  The old buttons keep their ids (`nav-avatar`, `nav-place`, `nav-talk`, `nav-present`, `nav-dating`), so whatever pressed them still does.
 - `ui/hello.js`, `hello.css`: what comes when the page opens, in place of a whole screen: a small alert beside the menu (on a phone over the line to write in). It leads to Friends,
   or to the tour for somebody new. It goes by itself after 12 seconds, except for an invited friend without a profile; its cross keeps it away for good (`helloOff` in this browser).
 - `ui/maker.js`, `maker.css`: "Photo to avatar", always on the stage while no panel, world or home screen is open: one press opens the Photo panel. On the first visits it is a small

@@ -29,8 +29,13 @@ export function createAhead({ budget = 9, now = () => performance.now() } = {}) 
 /** Gives what was built to the graphics card, one piece a time: its programs, its pictures, its shapes. Nothing of it is seen. */
 export function* warm({ renderer, scene, camera }, group) {
   if (!renderer) return;
-  let waits = true; renderer.compileAsync(group, camera, scene).catch(() => {}).finally(() => { waits = false; }); yield;
   const maps = new Set(), shapes = [], plain = new THREE.MeshBasicMaterial(), aside = new THREE.Scene(), tiny = new THREE.WebGLRenderTarget(1, 1), look = new THREE.PerspectiveCamera();
+  // the programs first, the one used below too: a program made after the pictures were handed over stands still until the last of them has arrived
+  let waits = true; const first = new THREE.Mesh(new THREE.PlaneGeometry(), plain), was0 = renderer.getRenderTarget(); aside.add(first);
+  renderer.setRenderTarget(tiny); const small = renderer.compileAsync(first, look, aside); renderer.setRenderTarget(was0);
+  Promise.all([small, renderer.compileAsync(group, camera, scene)]).catch(() => {}).finally(() => { waits = false; }); yield;
+  for (let i = 0; waits && i < 600; i++) yield;
+  renderer.setRenderTarget(tiny); renderer.render(aside, look); renderer.setRenderTarget(was0); aside.remove(first); first.geometry.dispose(); yield;
   group.traverse((o) => { if (o.geometry) shapes.push(o.geometry); for (const m of [o.material].flat()) if (m?.map) maps.add(m.map); });
   for (const m of maps) { renderer.initTexture(m); yield; }
   for (const g of new Set(shapes)) {
@@ -38,5 +43,4 @@ export function* warm({ renderer, scene, camera }, group) {
     renderer.setRenderTarget(tiny); renderer.render(aside, look); renderer.setRenderTarget(was); aside.remove(o); yield;
   }
   plain.dispose(); tiny.dispose();
-  for (let i = 0; waits && i < 600; i++) yield;
 }

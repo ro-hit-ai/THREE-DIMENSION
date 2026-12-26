@@ -116,7 +116,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
     can('paw', 'Pets', 'can be stroked. Choose your own in My avatar.'));
   const how = el('details', { className: 'world-how' }, el('summary', { textContent: 'How it works' }), guide);
   const nameRow = el('label', { className: 'world-name' }, el('span', { textContent: 'Your name, for the others here' }), nameIn);
-  const side = el('aside', { className: 'world-side' }, el('div', { className: 'world-head' }, el('h2', { textContent: 'World' }), more, button('Leave', leave, 'world-leave')), el('div', { className: 'world-row world-present' }, count, findBtn), hopIn, el('div', { className: 'world-row world-ways' }, hangBtn, driveBtn, travel.opener, friendsBtn), going, list, nameRow,
+  const side = el('aside', { className: 'world-side' }, el('div', { className: 'world-head' }, el('h2', { textContent: 'World' }), more, button('Leave', () => { leave(); document.getElementById('nav-home')?.click(); }, 'world-leave')), el('div', { className: 'world-row world-present' }, count, findBtn), hopIn, el('div', { className: 'world-row world-ways' }, hangBtn, driveBtn, travel.opener, friendsBtn), going, list, nameRow,
     el('label', { className: 'world-check' }, openIn, el('span', { textContent: 'Don’t approach me' })), keptBox, join, how);
   side.setAttribute('aria-label', 'World');
   const signs = el('div', { className: 'world-signs', role: 'group' }, ...Object.entries(SIGNS).map(([k, sign]) => { const b = button('', () => lobby.sign(k)); b.append(el('span', { textContent: sign, ariaHidden: 'true' }), k[0].toUpperCase() + k.slice(1)); return b; })); signs.setAttribute('aria-label', 'Signs');
@@ -624,7 +624,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
     const last = here && saidHere().filter((l) => l.at > performance.now() / 1000 - HEARD && (l.who === 'them-said' || l.who === 'them')).at(-1); heard.hidden = !last; heardGoes = last ? last.at + HEARD : Infinity; iconWords(backBtn, evening && away.met && evening.step !== 'goodbye' ? car ? 'Goodbye' : 'Say goodbye' : evening ? 'Back to the chat' : car ? '[exit] Get out' : away.home ? 'Back to the chat' : inside ? 'To the square' : 'Back'); if (car && here) cloudThem(v.log); if (last) heard.textContent = `${away.with}: “${last.text}”`;
   }
   rooms.on({ view: drawTrip, mic: drawTrip, group(what, m) { if (what !== 'beside' || !away?.open) return; const tag = String(m.tag ?? ''); if (tag !== away.tag) { away.since = performance.now() / 1000; theirs?.free(); theirs = null; } /* what the one before said is not theirs */ away.with = cleanName(m.name) || 'Guest'; away.tag = tag; lobby.remember(away.tag); drawTrip(); } }); // someone hopped in
-  opener.addEventListener('click', () => { if (lobby.state.on) leave(); else enter(); });
+  opener.addEventListener('click', () => { if (!lobby.state.on) enter(); }); // pressed on the square, one stays: Leave and the rest of the menu lead out
   // on the square the rest of the menu works too: one leaves, and what was pressed opens (Friends stands beside the square)
   document.getElementById('rail')?.addEventListener('click', (e) => { const b = e.target.closest?.('.nav-btn'); if (b && leavesSquare(b.id, lobby.state.on)) leave(); }, true);
 
