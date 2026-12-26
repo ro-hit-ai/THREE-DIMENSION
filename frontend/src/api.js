@@ -113,14 +113,19 @@ export const meetAgain = (me, id, again) => mine(me, `again/${encodeURIComponent
 export const tellDate = (me, id, date) => mine(me, `dates/${encodeURIComponent(id)}`, 'PUT', date);
 /** Video on a date: word 'yes', 'keep' (renews a yes) or 'no'; without one only looks. -> { ready, mine, both } */
 export const askVideo = (me, id, word) => mine(me, `video/${encodeURIComponent(id)}`, ...(word ? ['PUT', { say: word }] : []));
+/** The face reveal: word 'yes' with how 'photo' | 'camera', 'keep' (renews a yes) or 'no'; without one only looks. -> { mine, both, my_photo, theirs_how only when both } */
+export const askReveal = (me, id, word, how) => mine(me, `reveal/${encodeURIComponent(id)}`, ...(word ? ['PUT', { say: word, ...(how && { how }) }] : []));
 export const askPhotoStep = (me, id, step) => mine(me, `photos/${encodeURIComponent(id)}`, 'PUT', { step });
 /** A picture: { ok, blob } or { ok: false, body }. */
-async function pictureOf(me, path) {
+async function pictureOf(me, path, from = 'photos') {
   try {
-    const r = await fetch(`/api/dating/profiles/${encodeURIComponent(me.id)}/photos/${path}`, { headers: keyed(me.key), cache: 'no-store' });
+    const r = await fetch(`/api/dating/profiles/${encodeURIComponent(me.id)}/${from}/${path}`, { headers: keyed(me.key), cache: 'no-store' });
     return r.ok ? { ok: true, blob: await r.blob() } : { ok: false, status: r.status, body: await r.json().catch(() => null) };
   } catch { return { ok: false, status: 0, body: null }; }
 }
 export const getTheirPhoto = (me, id) => pictureOf(me, encodeURIComponent(id));
 export const getPhotoPreview = (me, id, step) => pictureOf(me, `${encodeURIComponent(id)}/preview?step=${step}`);
+/** In the face reveal: theirs only while both are ready, ours as they would see it. */
+export const getRevealPhoto = (me, id) => pictureOf(me, `${encodeURIComponent(id)}/photo`, 'reveal');
+export const getRevealPreview = (me, id) => pictureOf(me, `${encodeURIComponent(id)}/preview`, 'reveal');
 export const deleteProfile = (id, key) => call(`/api/dating/profiles/${encodeURIComponent(id)}`, { method: 'DELETE', headers: keyed(key) });
