@@ -56,3 +56,17 @@ test('for a photo the windscreen goes, frame and all, and comes back', () => {
   const car = createCar(), all = [...named(car, 'windscreen'), ...named(car, 'glass')]; assert.equal(all.length, 2);
   car.windscreen(false); assert.ok(all.every((o) => !o.visible)); car.windscreen(true); assert.ok(all.every((o) => o.visible));
 });
+
+test('every car: on the ground, room for the two, the hands and the wheel where they were, light enough, and gone afterwards', () => {
+  const classic = createCar();
+  for (const model of ['sport', 'luxury', 'offroad']) {
+    const car = createCar({ model }), lift = car.floor - CAR.floor, box = new THREE.Box3().setFromPoints(corners(car, SOLID)), size = box.getSize(new THREE.Vector3());
+    assert.equal(car.model, model); assert.ok(Math.abs(box.min.y) < 0.012, `${model} lowest ${box.min.y}`); assert.ok(size.x < 2.12 && size.z < 4.75, `${model} ${size.toArray()}`);
+    car.seats.forEach((s, i) => { assert.equal(s.x, classic.seats[i].x); assert.equal(s.z, classic.seats[i].z); assert.ok(Math.abs(s.y - lift - classic.seats[i].y) < 1e-9); }); assert.ok(Math.abs(car.wheelAt.y - lift - classic.wheelAt.y) < 1e-9);
+    for (const p of corners(car, SOLID)) for (const s of car.seats) { const x = Math.abs(p.x - s.x), z = p.z - s.z, y = p.y - lift;
+      assert.ok(!(x < 0.2 && z > -0.1 && z < 0.12 && p.y > s.y + 0.01), `${model} in the body: ${p.toArray()}`); assert.ok(!(x < 0.2 && z > -0.35 && z < 0.3 && y > 1.12), `${model} in the head: ${p.toArray()}`); assert.ok(!(x < 0.17 && z > 0.3 && z < 0.6 && y > CAR.floor + 0.03 && y < 0.68), `${model} in the legs: ${p.toArray()}`); }
+    const all = parts(car.group); assert.ok(all.reduce((n, o) => n + o.geometry.index.count / 3, 0) < 40000); assert.ok(all.length <= 9); for (const o of all) for (const v of o.geometry.attributes.position.array) assert.ok(Number.isFinite(v));
+    const scene = new THREE.Scene(); scene.add(car.group); car.dispose(); assert.equal(scene.children.length, 0);
+  }
+  assert.equal(createCar({ model: 'nonsense' }).group.name, 'car');
+});

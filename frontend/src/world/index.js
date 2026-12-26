@@ -11,7 +11,7 @@ import { createSitting } from './sitting.js';
 import { SITS } from '../places/sits.js';
 import { playable, recordNote } from './voiceNote.js';
 import { SEAT } from './seats.js';
-import { PAINTS, savePaint, savedPaint } from './paints.js';
+import { CARS, PAINTS, saveCar, savePaint, savedCar, savedPaint } from './paints.js';
 import { createRideView } from './rideView.js';
 import { GOALS } from './goals.js';
 import { createMap, metres } from './map.js';
@@ -391,7 +391,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
   const seat = seatBtn(), tools = el('div', { className: 'world-row world-tools' }, stickerBtn, voiceBtn, selfieBtn, seat, face.button());
   rooms.on({ date(id, data) { if (away && !away.date) sitting.take(id, data); if (away && !away.group && id === rooms.view?.peer) { together.take(data); drive.ride?.take(data); if (!drive.on) duo.take(id, data); } } });
   // the car ride: who drives, and the round pad for thumbs
-  const drive = createRideView({ stage, ground, getAvatar, remote: rooms.debug.remote, send: (d) => rooms.date(d), onChange: () => drawTrip(), onStop: reached, ahead, paint: () => savedPaint(window.localStorage) });
+  const drive = createRideView({ stage, ground, getAvatar, remote: rooms.debug.remote, send: (d) => rooms.date(d), onChange: () => drawTrip(), onStop: reached, ahead, paint: () => savedPaint(window.localStorage), model: () => savedCar(window.localStorage) });
   // going somewhere (goals.js): the map, and being in a place while the car waits
   const map = createMap({ ride: () => drive.ride, them: () => (rooms.view?.peers.length ? away?.with ?? '' : '') });
   let inside = null; // the place that is on the stage now
@@ -423,12 +423,14 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
   function cloudThem(log) { for (const l of log) if (l.at > heardAt && (l.who === 'them-said' || l.who === 'them')) { heardAt = l.at; bubbles.say('them', l.text); } }
   const wheelSays = el('p'), wheelBtns = [0, 1].map(() => button('', () => {})), wheelRow = el('div', { className: 'world-row world-wheel', hidden: true }, wheelSays, ...wheelBtns); wheelSays.setAttribute('role', 'status');
   const moreRide = button('More', () => { const on = trip.classList.toggle('open'); moreRide.textContent = on ? 'Less' : 'More'; moreRide.setAttribute('aria-expanded', String(on)); }, 'world-ride-more'); moreRide.setAttribute('aria-expanded', 'false'); // on a phone the road needs the room
-  // the paint of the car: a row of colours, for whoever drives
+  // which car, and its paint: two rows, for whoever drives
+  const cars = el('div', { className: 'world-row world-cars', hidden: true }, ...Object.entries(CARS).map(([k, name]) => { const b = button(name, () => { drive.ride?.choose(k); if (drive.ride?.model === k) saveCar(window.localStorage, k); }); b.dataset.car = k; return b; })); cars.setAttribute('role', 'group'); cars.setAttribute('aria-label', 'Which car');
   const paints = el('div', { className: 'world-paints', hidden: true }, ...Object.entries(PAINTS).map(([k, [name, c]]) => { const b = button('', () => { drive.ride?.colour(k); if (drive.ride?.paint === k) savePaint(window.localStorage, k); }); b.style.setProperty('--paint', c); b.dataset.paint = k; b.title = name; b.setAttribute('aria-label', name); return b; }));
   paints.setAttribute('role', 'group'); paints.setAttribute('aria-label', 'Colour of the car');
-  let painting = false; const colour = withIcon(button('', () => { painting = !painting; drawPaints(); }, 'world-colour'), 'car', 'Colour');
+  let painting = false; const colour = withIcon(button('', () => { painting = !painting; drawPaints(); }, 'world-colour'), 'car', 'Your car');
   function drawPaints() {
-    const may = drive.on && !!drive.ride?.driving && away?.met, two = !!rooms.view?.peers.length; painting &&= may && !two; colour.hidden = !may || two; paints.hidden = !(may && (two || painting)); trip.classList.toggle('painting', painting); colour.setAttribute('aria-expanded', String(painting)); // with somebody beside us the colours are under More
+    const may = drive.on && !!drive.ride?.driving && away?.met, two = !!rooms.view?.peers.length; painting &&= may && !two; colour.hidden = !may || two; cars.hidden = paints.hidden = !(may && (two || painting)); trip.classList.toggle('painting', painting); colour.setAttribute('aria-expanded', String(painting)); // with somebody beside us the colours are under More
+    for (const b of cars.children) b.setAttribute('aria-pressed', String(b.dataset.car === drive.ride?.model));
     for (const b of paints.children) b.setAttribute('aria-pressed', String(b.dataset.paint === drive.ride?.paint));
   }
   function drawWheel(here) {
@@ -489,7 +491,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
   const gamesBtn = withIcon(button('', () => { duo.opener.click(); gamesBtn.setAttribute('aria-expanded', duo.opener.getAttribute('aria-expanded')); }), 'games', 'Games'), out = el('div', { className: 'world-row world-out' }, carBack), foot = el('div', { className: 'world-row world-foot' }, petPlay.button, mic, write, gamesBtn, colour, moreRide); duo.opener.classList.add('world-games-open');
   /** Get out is in the row while driving; on a walk the way back is beside the first line, and in a place that is the car: then the square is under More. */
   function putBack(car) { const to = car || (inside && !away.with) ? foot : inside ? safety : out; if (backBtn.parentElement !== to) to.insertBefore(backBtn, to === foot ? moreRide : null); out.hidden = car; }
-  trip.append(where, stopRow, stopAsk, wheelRow, paints, out, heard, rig, petPlay.row, speak, foot, safety = el('div', { className: 'world-row world-safety' }, button('Block', blockThem),
+  trip.append(where, stopRow, stopAsk, wheelRow, cars, paints, out, heard, rig, petPlay.row, speak, foot, safety = el('div', { className: 'world-row world-safety' }, button('Block', blockThem),
     button('Report', () => { const a = away; if (rooms.micOn) rooms.mic(); askReport(a.with, { room: a.room, ...(a.open && { tag: a.tag }) }, linesOf(saidHere()), () => { if (away === a) blockThem(); else { lobby.blockTag(a.tag, a.with, a.profile ?? null); blockInFriends(a); } }); })));
   function drawTrip() {
     if (!away || away.group) return;
