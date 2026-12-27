@@ -11,6 +11,9 @@ export function sparkAt(k) {
   return { s: (k + 1) * GAP + 20, x, y };
 }
 
+/** How the car lies in the air: rotation [x, y, z] about its middle, which is at (x, y). The place turns the car so, the page puts the two into its seats. */
+export const tiltOf = (at) => [at.rise * 0.15, 0, -at.lean * 0.35];
+
 /** @param ids of the sparks (tale.js), found () -> those caught; onCatch (id); rough: a storm, which pushes the car about; send (data) to the other page */
 export function createFlight({ ids, found, onCatch, rough = false, leader = true, two = false, send = () => {} }) {
   const at = { s: 0, x: 0, y: 0, lean: 0, rise: 0 }, mine = [0, 0], theirs = [0, 0]; let k = 0, time = 0, wait = 0, shown = null;

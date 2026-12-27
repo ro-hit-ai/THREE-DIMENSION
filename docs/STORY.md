@@ -40,7 +40,7 @@ A function like those in `src/places/index.js`: `(options) => { group, backgroun
 | Place | Scenes | Spots besides | What it is |
 |---|---|---|---|
 | `terrace` | call, free | `lion` | a terrace of the floating city at night: towers with lit windows, clouds below, room for a car. In `free` Noor runs over the roofs: `run`: a list of `[x, y, z]` |
-| `skyroad` | crossing, flight | | the flying car from behind, the two in it, clouds, towers far and near. `fly(at, ahead)` each frame: `at` { s, x, y, lean, rise } and `ahead` [{ k, s, x, y }] from `flight.js`; x to the right and y up in metres. `when` with `picks.way`: `storm` (rain, far lightning, no flashing) or `towers`. `seats`: { me, them } `[x, y, z, yaw]` |
+| `skyroad` | crossing, flight | | the flying car from behind, the two in it, clouds, towers far and near. `fly(at, ahead)` each frame: `at` { s, x, y, lean, rise } and `ahead` [{ k, s, x, y }] from `flight.js`; x to the right and y up in metres; the car's middle is at (x, y, 0) and it is turned by `tiltOf(at)`. `when` with `picks.way`: `storm` (rain, far lightning, no flashing) or `towers`. `seats`: { me, them } `[x, y, z, yaw]` |
 | `circus` | ring, news, home | `paw`, `ticket`, `radio`, `lion`, `whale`, `elephants` (3) | a ring with a floor of dark glass under a tent of light; the empty place in the middle; in `news` one sees the small golden light far below |
 | `oldcity` | below, noor, light, answer | `l1` … `l4`, `lion`, `eyes` | a street that has been empty for sixty years: plants on the walls, one parked car, a bus stop, fog. The street lamps come on with `lit`. In `light` all lamps down the street wake up one after the other and a window opens; in `answer` two eyes that reflect light at the end of the street |
 
@@ -55,6 +55,10 @@ Not heavier than the rooftop is now (triangles, draw calls), calm mode (`reduced
   nature, not toys.
 - `phone.js`: `createHoloPhone(avatar)`: `{ ring(), open(), close(), update(dt), dispose() }`: a thin glass phone in the avatar's hand, a soft light when it rings, and when open a pane of light
   over it. The words on the pane are the page's (`.story-phone`), so that they can be read.
+
+## Trying one scene
+
+While developing: `/?story=noor&take=lamp` opens that scene after these choices (`take`, `way`, `fate`). A place that is not built yet is `places/standIn.js`.
 
 ## Adding a story
 

@@ -658,7 +658,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
   document.getElementById('rail')?.addEventListener('click', (e) => { const b = e.target.closest?.('.nav-btn'); if (b && leavesSquare(b.id, lobby.state.on)) leave(); }, true);
 
   return {
-    enter, leave, lobby,
+    enter, leave, lobby, tell: tellNo,
     get on() { return lobby.state.on; },
     get away() { return !!away; },
     /** Every frame, before the avatars are drawn. */

@@ -17,11 +17,12 @@ const nextOf = (scene, picks) => (typeof scene.next === 'string' ? scene.next : 
 
 /**
  * @param story { id, first, scenes: { name: { place, says, task?: { kind, ids, need }, choice?: { id, ask, options }, next | end } } }
+ * @param from { name, picks }: begins in the middle, for trying a scene
  * @param leader whether this page says how far it is (alone: true); two: whether somebody else plays along
  * @param send (data) to the other page; onScene (name): it has just begun, also the first one; onFound (id, who); onPick (choice, option, how), how: 'both' | 'one' | 'coin'
  */
-export function createTale({ story, send = () => {}, leader = true, two = false, onChange = () => {}, onScene = () => {}, onFound = () => {}, onPick = () => {}, random = Math.random }) {
-  let name = story.first, n = 0, read = 0, wait = 0, rest = 0, clock = 0, found = [], picks = {}, votes = { me: null, them: null };
+export function createTale({ story, send = () => {}, leader = true, two = false, from = null, onChange = () => {}, onScene = () => {}, onFound = () => {}, onPick = () => {}, random = Math.random }) {
+  let name = from?.name ?? story.first, n = 0, read = 0, wait = 0, rest = 0, clock = 0, found = [], picks = { ...from?.picks }, votes = { me: null, them: null };
   const scene = () => story.scenes[name], task = () => scene().task, choice = () => scene().choice;
   const options = () => (choice() ? those(choice().options, picks) : []), may = (o) => options().some((x) => x.id === o);
   const worked = () => found.length >= needs(task(), picks), chosen = () => !choice() || Object.hasOwn(picks, choice().id);
