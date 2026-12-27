@@ -43,7 +43,7 @@ export function createGroupList({ lobby, options, onOpen }) {
   function close() { box.hidden = true; }
   function draw() {
     const s = lobby.state, n = s.groups.length;
-    opener.hidden = !s.ready; label(opener, 'people', n ? `Group hangouts (${n})` : 'Group hangouts');
+    opener.hidden = !s.ready; label(opener, 'smile', n ? `Group hangouts (${n})` : 'Group hangouts');
     if (box.hidden) return;
     start.disabled = !interests || !s.ready; if (interests) refused.textContent = s.refused;
     const key = JSON.stringify(s.groups);

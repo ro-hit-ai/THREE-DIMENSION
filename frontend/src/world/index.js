@@ -95,10 +95,10 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
     lobby, groups: (at) => groupList.open(at), onOpen: () => { unfold(false); groupList.close(); showTricks(false); },
     sit() { const me = lobby.state.me, n = me && lobby.seatBy(me.x, me.z, 99); if (n === null || !me) return false; lobby.sit(n); return true; },
   });
-  const friendsBtn = withIcon(button('', () => document.getElementById('nav-dating')?.click(), 'world-friends-open'), 'people', 'Friends'); friendsBtn.hidden = true;
+  const friendsBtn = withIcon(button('', () => document.getElementById('nav-dating')?.click(), 'world-friends-open'), 'friends', 'Friends'); friendsBtn.hidden = true;
   const hopIn = button('', () => lobby.rejoin(), 'world-hop-in primary'); hopIn.hidden = true;
   // what one can do at once, and what goes on now: nobody has to fill in anything or go looking
-  const hangBtn = withIcon(button('', () => lobby.hangout(), 'primary'), 'people', 'Hang out'), driveBtn = withIcon(button('', () => lobby.drive(), 'primary'), 'car', 'Drive');
+  const hangBtn = withIcon(button('', () => lobby.hangout(), 'primary'), 'smile', 'Hang out'), driveBtn = withIcon(button('', () => lobby.drive(), 'primary'), 'car', 'Drive');
   hangBtn.title = 'To the rooftop, with whoever is there'; driveBtn.title = 'Off in a car. Others can hop in';
   const going = el('ul', { className: 'world-going', hidden: true }); going.setAttribute('aria-label', 'Going on now'); let goingKey = '';
   function drawGoing() {
@@ -110,12 +110,12 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
   const can = (sign, title, words) => el('li', {}, icon(sign), el('div', {}, el('strong', { textContent: title }), ` ${words}`));
   const guide = el('ul', { className: 'world-guide' },
     can('walk', 'Walk', matchMedia('(pointer: coarse)').matches ? 'by touching the ground.' : 'by clicking the ground, or with the arrow keys.'),
-    can('people', 'Hang out', 'takes you to where the others are. If nobody is out yet, they see that you are.'),
+    can('smile', 'Hang out', 'takes you to where the others are. If nobody is out yet, they see that you are.'),
     can('car', 'Drive', 'goes off at once. Others can hop in.'),
     can('meet', 'Meet', 'by walking up to someone. One suggests a place, the other says yes or not.'),
-    can('compass', 'Places', 'has all the rest. Type it: “the beach”, “a ride with Asha”.'),
+    can('map', 'Places', 'has all the rest. Type it: “the beach”, “a ride with Asha”.'),
     can('sofa', 'Sit', 'by clicking a couch or a bench.'),
-    ...(dating ? [can('message', 'Friends', 'shows who of yours is here. You can write to them from here.')] : []),
+    ...(dating ? [can('friends', 'Friends', 'shows who of yours is here. You can write to them from here.')] : []),
     can('wave', 'Say hello', 'with a sign below.'),
     can('paw', 'Pets', 'can be stroked. Choose your own in My avatar.'));
   const how = el('details', { className: 'world-how' }, el('summary', { textContent: 'How it works' }), guide);
@@ -174,7 +174,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
   const theirFriend = (id) => lobby.people.find((p) => p.friend === id);
   function drawFriends() {
     const n = lobby.people.filter((p) => p.friend).length, news = dating?.news ?? 0;
-    friendsBtn.hidden = !dating?.me || !ownServer(); withIcon(friendsBtn, 'people', `Friends${n ? ` · ${n} here` : ''}`); friendsBtn.dataset.news = news || ''; friendsBtn.setAttribute('aria-label', `Friends${n ? `, ${n} here` : ''}${news ? `, ${news} new` : ''}`);
+    friendsBtn.hidden = !dating?.me || !ownServer(); withIcon(friendsBtn, 'friends', `Friends${n ? ` · ${n} here` : ''}`); friendsBtn.dataset.news = news || ''; friendsBtn.setAttribute('aria-label', `Friends${n ? `, ${n} here` : ''}${news ? `, ${news} new` : ''}`);
     const key = lobby.people.map((p) => p.friend).filter(Boolean).sort().join(); if (key !== friendsKey) { friendsKey = key; dating?.here(); }
   }
   const closeFriends = () => { if (document.body.dataset.panel === 'dating-panel') document.getElementById('drawer-close')?.click(); };
@@ -189,7 +189,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
       named(button('Report', () => askReport(p.name, { id: p.id }, lobby.linesWith(p.id), () => lobby.block(p.id))), `Report ${p.name}`));
     const fold = named(button('⋯', () => { acts.hidden = !acts.hidden; unfolded = acts.hidden ? null : p.id; for (const x of list.querySelectorAll('.world-dots')) if (x !== fold) { x.setAttribute('aria-expanded', 'false'); x.parentElement.lastChild.hidden = true; } fold.setAttribute('aria-expanded', String(!acts.hidden)); }, 'world-dots'), `Mute, block or report ${p.name}`);
     fold.title = 'Mute, block or report'; fold.setAttribute('aria-expanded', String(open));
-    return el('li', {}, el('span', { textContent: p.name + (p.open ? '' : ' (not now)') }, el('small', { textContent: [p.friend ? 'friend' : p.met && 'met before', with_(p)].filter(Boolean).join(' · ') })),
+    return el('li', {}, el('span', { textContent: p.name }, el('small', { textContent: [!p.open && 'not now', p.friend ? 'friend' : p.met && 'met before', with_(p)].filter(Boolean).join(' · ') })),
       named(button('[compass] Go', () => travel.open({ who: p.id })), `Go to ${p.name}, or somewhere with them`), fold, acts);
   }
   function draw() {

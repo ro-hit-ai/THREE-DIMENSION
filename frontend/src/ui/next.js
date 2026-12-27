@@ -7,12 +7,12 @@ export const FEATURES = {
   style: ['Style', 'hanger', { panel: 'dress-panel' }],
   moves: ['Moves', 'walk', { panel: 'panel' }],
   speak: ['Speak', 'mic', { panel: 'speech-panel' }],
-  scene: ['Conversation', 'people', { panel: 'talk-panel' }],
+  scene: ['Conversation', 'chat', { panel: 'talk-panel' }],
   rooms: ['Live room', 'video', { panel: 'rooms-panel' }],
-  present: ['Present', 'picture', { panel: 'present-panel' }],
-  friends: ['Friends', 'meet', { press: 'nav-dating' }],
-  world: ['World', 'compass', { press: 'nav-world' }],
-  place: ['My place', 'sofa', { press: 'nav-place' }],
+  present: ['Present', 'present', { panel: 'present-panel' }],
+  friends: ['Friends', 'friends', { press: 'nav-dating' }],
+  world: ['World', 'globe', { press: 'nav-world' }],
+  place: ['My place', 'home', { press: 'nav-place' }],
 };
 /** What goes well after a panel. Friends has its own ways on. */
 export const NEXT = {

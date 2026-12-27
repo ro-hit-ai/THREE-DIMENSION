@@ -183,7 +183,7 @@ export function initChatPanel(toggle, { speech, getAvatar, wishes = null }) {
   function open(show) {
     root.hidden = !show;
     toggle.setAttribute('aria-expanded', String(show));
-    if (show) { check(); text.focus(); } else { ear.cancel(); mic.setAttribute('aria-pressed', 'false'); }
+    if (show) { check(); if (!globalThis.matchMedia?.('(pointer: coarse)').matches) text.focus({ preventScroll: true }); /* on a phone the keyboard would cover the panel */ } else { ear.cancel(); mic.setAttribute('aria-pressed', 'false'); }
   }
   toggle.addEventListener('click', () => open(root.hidden));
   $('#chat-close').addEventListener('click', () => open(false));

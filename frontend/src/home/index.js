@@ -25,7 +25,7 @@ export function initPlace({ stage, getAvatar, place, pets = null, onEnter = () =
   const says = el('p', { className: 'place-note' }); says.setAttribute('role', 'status'); let quiet = 0;
   const say = (text) => { says.textContent = text; clearTimeout(quiet); if (text) quiet = setTimeout(() => { says.textContent = ''; }, 5000); };
   const coarse = matchMedia('(pointer: coarse)').matches;
-  const furnishBtn = button('Furnish', () => furnish(true), 'primary', 'sofa'), sitBtn = button('Sit', sitOrStand, '', 'sofa'), lightBtn = button('', () => change({ light: plan.light === 'day' ? 'evening' : 'day' })), petBtn = button('', () => pets?.act('love'), '', 'paw'), leaveBtn = button('Leave', () => { leave(); document.getElementById('nav-home')?.click(); }, '', 'exit');
+  const furnishBtn = button('Furnish', () => furnish(true), 'primary', 'lamp'), sitBtn = button('Sit', sitOrStand, '', 'sofa'), lightBtn = button('', () => change({ light: plan.light === 'day' ? 'evening' : 'day' })), petBtn = button('', () => pets?.act('love'), '', 'paw'), leaveBtn = button('Leave', () => { leave(); document.getElementById('nav-home')?.click(); }, '', 'exit');
   const bar = el('div', { className: 'place-bar', role: 'group' }, furnishBtn, sitBtn, petBtn, lightBtn, leaveBtn); bar.setAttribute('aria-label', 'My place');
   const tabs = el('div', { className: 'place-tabs', role: 'group' }), tiles = el('div', { className: 'place-tiles' }); tabs.setAttribute('aria-label', 'What to choose from');
   const undoBtn = button('Undo', undo, '', 'undo'), doneBtn = button('Done', () => furnish(false), 'primary');
@@ -191,12 +191,12 @@ export function initPlace({ stage, getAvatar, place, pets = null, onEnter = () =
   function enter() {
     if (on) return; onEnter(); plan = keptPlan(storage); past = [];
     place('flat'); on = true; walker = createWalker({ x: 0.15, z: 1.1, yaw: 0.2 }); walker.settle(plan);
-    root.hidden = false; document.body.classList.add('in-world', 'on-square', 'in-place'); pets?.onSquare(null, (x, z) => walker.floor.ground(x, z)); drawBar(); view(); flat.group.position.set(-walker.me.x, 0, -walker.me.z);
+    root.hidden = false; document.body.classList.add('in-world', 'on-square', 'in-place'); document.getElementById('nav-home')?.setAttribute('aria-current', 'page'); pets?.onSquare(null, (x, z) => walker.floor.ground(x, z)); drawBar(); view(); flat.group.position.set(-walker.me.x, 0, -walker.me.z);
     say(coarse ? 'Touch the floor to walk, or a seat to sit down.' : 'Click the floor to walk, or a seat to sit down.');
   }
   function leave() {
     if (!on) return; furnish(false); on = false; held.clear(); down = null; frame.removeFromParent(); controls.enabled = true; controls.maxPolarAngle = Math.PI * 0.495; const a = getAvatar(); a.setWalk?.(0); a.setSit?.(null); a.object3d.rotation.y = 0; pets?.onSquare(null, null);
-    root.hidden = true; document.body.classList.remove('in-world', 'on-square', 'in-place'); place(null); flat = null; stage.resetView();
+    root.hidden = true; document.body.classList.remove('in-world', 'on-square', 'in-place'); document.getElementById('nav-home')?.removeAttribute('aria-current'); place(null); flat = null; stage.resetView();
   }
   document.getElementById('rail')?.addEventListener('click', (e) => { if (on && e.target.closest?.('.nav-btn')) leave(); }, true); // the menu works from here too
   let sat = false;

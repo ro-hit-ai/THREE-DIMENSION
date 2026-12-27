@@ -1,6 +1,6 @@
 /* The look of the page (docs/LAYOUT.md): the finish of what one presses, and the home screen. Loaded last. The colours are the variables in style.css. */
 /* what one presses next is a pill; everything else keeps its corners */
-button.primary, #world button.primary, #live-face button.primary { border-radius: 99px; font-weight: 650; letter-spacing: 0.005em; }
+button.primary, #world button.primary, #live-face button.primary { border-radius: var(--r-pill); font-weight: 650; letter-spacing: 0.005em; }
 button.primary:hover:not(:disabled) { box-shadow: 0 4px 18px color-mix(in srgb, var(--accent) 22%, transparent); }
 #topbar, #rail { background: var(--bg); } #topbar h1 { font-weight: 600; } #topbar h1 svg { border-radius: 50%; }
 .nav-btn { font-weight: 500; } .nav-btn:is([aria-expanded='true'], [aria-current='page'], [aria-pressed='true']) { font-weight: 650; }
@@ -17,3 +17,9 @@ button.primary:hover:not(:disabled) { box-shadow: 0 4px 18px color-mix(in srgb, 
 @media (max-width: 400px) and (min-height: 641px) { #home-go strong { grid-area: 3 / 1; padding-bottom: 10px; } #home-go img { height: 122px; } }
 @media (prefers-reduced-motion: reduce) { #home-go img { transition: none; } }
 .dress-surprise, .dress-surprise:hover:not(:disabled) { background: var(--accent-soft); border-color: transparent; color: var(--accent-ink); }
+/* ---- one way for everything: counts, notices ---- */
+/* how many are new: beside the sign in the menu, never over it; the same in the World */
+#nav-dating[data-news]:not([data-news=''])::after { left: calc(50% + 7px); right: auto; top: 3px; min-width: 16px; padding: 0 4px; line-height: 16px; }
+#world .world-ways > .world-friends-open[data-news]:not([data-news=''])::after { background: var(--warn); color: #1a1206; min-width: 18px; padding: 0 5px; line-height: 18px; }
+/* something not set up yet is a notice, not a fault: one colour in every panel */
+:is(#speech-status, #talk-status, #chat-status, #present-status)[data-kind='error']:has(.trouble-how) { color: var(--warn); }

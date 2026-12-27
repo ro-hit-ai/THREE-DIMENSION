@@ -102,3 +102,11 @@ Counted from the first screen (**Home**). The numbers are presses.
 | **Share card**, the compass | the card, the tour | | |
 
 Somebody new who begins with **Make my avatar** has a button **Enter the World** under the editor until they have been there once.
+
+## One way for everything (27 December 2026)
+
+- **Letters and corners** come from the variables at the top of `style.css`. Exceptions: 13 px for buttons and labels, 11 px in the phone's menu, 16 px in what one types into, and the headings of Home. `test/consistent.test.js` watches over it.
+- **One sign, one meaning** (`ui/icons.js`): globe = World, two people = Friends, speech bubble = talking, house = My place, folded map = Places, smile = company, compass = on the way to somebody, question mark = help.
+- **How many are new** is a gold count beside the sign, never over it, in the menu and in the World alike.
+- **Something not set up yet** is a notice in gold with "How to fix it". Red is for what went wrong.
+- The colours of the share card are those of the clothes and rooms: wine first, then night, forest, brass, blue, violet.
