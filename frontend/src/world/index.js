@@ -1,6 +1,7 @@
 // The avatar world on the stage (docs/WORLD.md): the square, everyone's avatars, walking with keys or by touching the ground, the questions when two meet,
 // and the small bar while the two are away together. Our avatar stays in the middle of the stage and the square moves under it, so the camera, the light
 // and the shadow need nothing new. The rules are in lobby.js and on the server.
+import { createWorldPhone } from '../phone/index.js';
 import { icon, label as withIcon, iconWords } from '../ui/icons.js';
 import * as THREE from 'three';
 import './world.css';
@@ -95,7 +96,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
     lobby, groups: (at) => groupList.open(at), onOpen: () => { unfold(false); groupList.close(); showTricks(false); },
     sit() { const me = lobby.state.me, n = me && lobby.seatBy(me.x, me.z, 99); if (n === null || !me) return false; lobby.sit(n); return true; },
   });
-  const friendsBtn = withIcon(button('', () => document.getElementById('nav-dating')?.click(), 'world-friends-open'), 'friends', 'Friends'); friendsBtn.hidden = true;
+  const friendsBtn = withIcon(button('', () => (glass ? glass.toggle() : document.getElementById('nav-dating')?.click()), 'world-friends-open'), 'friends', 'Friends'); friendsBtn.hidden = true;
   const hopIn = button('', () => lobby.rejoin(), 'world-hop-in primary'); hopIn.hidden = true;
   // what one can do at once, and what goes on now: nobody has to fill in anything or go looking
   const hangBtn = withIcon(button('', () => lobby.hangout(), 'primary'), 'smile', 'Hang out'), driveBtn = withIcon(button('', () => lobby.drive(), 'primary'), 'car', 'Drive'), storyBtn = withIcon(button('', () => document.dispatchEvent(new Event('open-story'))), 'story', 'Story');
@@ -181,7 +182,8 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
   dating?.connect({
     get on() { return lobby.state.on; }, here: (id) => !!theirFriend(id), blocked(id) { const p = theirFriend(id); if (p) lobby.block(p.id); }, leave: () => leave(), home: (go) => goHome(go), evening: (go) => goOut(go),
     go(id) { const p = theirFriend(id); if (p) { closeFriends(); travel.open({ who: p.id }); } },
-  }, () => { if (lobby.state.on) drawFriends(); });
+  }, () => { if (lobby.state.on) { drawFriends(); glass?.news(); } });
+  const glass = dating?.phone ? createWorldPhone({ root, getAvatar, calm: reducedMotion, friends: dating.phone, here: (id) => !!theirFriend(id), go(id) { const p = theirFriend(id); if (p) travel.open({ who: p.id }); } }) : null; // a friend's message lights it up in our hand
   let listKey = '', unfolded = null; // whose Mute, Block and Report are open
   function personRow(p) {
     const named = (b, words) => { b.setAttribute('aria-label', words); return b; }, open = unfolded === p.id;
@@ -661,11 +663,14 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
     enter, leave, lobby, tell: tellNo,
     get on() { return lobby.state.on; },
     get away() { return !!away; },
+    /** After our avatar has moved. */
+    late(dt) { glass?.late(dt); },
     /** Every frame, before the avatars are drawn. */
     tick(dt) {
       for (const f of floats) { f.at += dt; f.t.position.set(0, EYES + (away ? 0.3 : 0.62) + 0.1 * f.at, 0); f.t.material.opacity = Math.min(1, (2.6 - f.at) * 2.5); }
       if (floats.some((f) => f.at > 2.6)) { floats.filter((f) => f.at > 2.6).forEach((f) => dropTag(f.t)); floats = floats.filter((f) => f.at <= 2.6); }
       if (away?.group) groupRoom.tick(dt); else if (away) { if (evening) { const here = !!rooms.view?.peers.length; if (here) evening.met(); evening.tick(dt, { here, busy: doing.state.phase !== 'none' || duo.on }); if (reveal) { reveal.cover(over(trip).right, trip.offsetHeight + 12); reveal.tick(dt); } away.meter.tick(dt, here, rooms.speaker); } together.tick(dt); doing.tick(dt); doingStage.tick(dt); visit.tick(dt); visitTick(dt); duo.tick(dt); if (drive.ride) { drive.tick(dt, away.met ? steering() : null, rooms.debug.remote.avatarOf(rooms.view?.peer)); if (drive.on) drawStop(dt); } radio.tick(dt, { ride: !!drive.ride, car: drive.on && (away.met || !!evening), here: !!rooms.view?.peers.length, talking: !!rooms.speaker || !!rooms.micOn, recording: !!note_ }); map.tick(dt, drive.on && away.met); bubbles.tick(dt); if (performance.now() / 1000 > heardGoes) { heardGoes = Infinity; heard.hidden = true; } } if (away) { seats(); noted.tick(dt, 1 + (rooms.view?.peers.length ?? 0)); } lift(dt); putSign();
+      glass?.tick(dt, lobby.state.on && !!lobby.state.me && !lobby.state.ask && dating.me != null, lobby.state.me?.seat != null);
       if (!lobby.state.on) return;
       chat.tick(dt); clouds.tick(dt); lobby.tick(dt, push()); const asked = lobby.state.ask; if (asked && !asked.date && !coming) { coming = true; prepare('streets'); drive.prepare(); } // a ride may come of it
       const me = lobby.state.me, mine = getAvatar(), g = ground();

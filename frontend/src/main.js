@@ -631,7 +631,7 @@ function advance(dt, step) {
   party.update(dt);
   stage.followHeight(avatar.viewScale);
   living.update(dt);
-  story.late(dt);
+  story.late(dt); world.late(dt);
   stage.render(step);
 }
 // ---- the share card: a picture of the avatar to send to friends (card/, docs/SHARE_CARD.md) ----
