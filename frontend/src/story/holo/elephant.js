@@ -35,8 +35,8 @@ export const ELEPHANT = {
       // an ear like a map of Africa: broad above, narrow below
       out.push({ bone, paint: (p) => (Math.abs(p[0]) > 0.95 ? C.skin : C.ear), geometry: leaf(12, 8, (u, v) => {
         // it leaves the head at the temple, goes out sideways and hangs: the upper edge a soft bow that falls outward, the lowest point near the cheek
-        const round = Math.sqrt(1 - u ** 3.5), mid = 2.36 - 0.12 * u, top = mid + (0.27 + 0.14 * Math.sin(Math.PI * Math.min(1, u * 1.3))) * round, low = mid - (0.24 + 0.5 * Math.sin(Math.PI * Math.min(1, 0.1 + u * 0.74))) * round, wide = 1.12 * (0.66 + 0.34 * Math.sin(Math.PI * (0.12 + 0.7 * v)));
-        return [x * (0.34 + 0.84 * u * wide - 0.05 * Math.sin(3 * Math.PI * v) * u), low + (top - low) * v, 1.68 - 0.42 * u * wide - 0.16 * u * u + 0.07 * Math.sin(Math.PI * u)];
+        const round = Math.sqrt(1 - u ** 3), mid = 2.36 - 0.12 * u, top = mid + (0.27 + 0.14 * Math.sin(Math.PI * Math.min(1, u * 1.3))) * round, low = mid - (0.24 + 0.5 * Math.sin(Math.PI * Math.min(1, 0.1 + u * 0.74))) * round, wide = 0.94 + 0.12 * (1 - u) * Math.sin(Math.PI * v);
+        return [x * (0.34 + 0.84 * u * wide - 0.04 * Math.sin(3 * Math.PI * v) * u * (1 - u)), low + (top - low) * v, 1.68 - 0.42 * u * wide - 0.16 * u * u + 0.07 * Math.sin(Math.PI * u)];
       }) });
       const tusk = new THREE.CatmullRomCurve3([[0.2, 2.03, 2.14], [0.235, 1.8, 2.36], [0.265, 1.66, 2.62], [0.25, 1.66, 2.86]].map(([a, b, c]) => new THREE.Vector3(a * x, b, c))), g = new THREE.TubeGeometry(tusk, 12, 1, 7), P = g.attributes.position, mid = new THREE.Vector3();
       for (let i = 0; i < P.count; i++) { const t = Math.floor(i / 8) / 12; tusk.getPointAt(t, mid); const r = 0.056 * (1 - t ** 2.2) + 0.004; P.setXYZ(i, mid.x + (P.getX(i) - mid.x) * r, mid.y + (P.getY(i) - mid.y) * r, mid.z + (P.getZ(i) - mid.z) * r); }
