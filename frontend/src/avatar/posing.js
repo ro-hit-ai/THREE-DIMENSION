@@ -28,7 +28,7 @@ export const POSES = {
 /** What the trunk is measured on: the body and what is worn on it, not the head and its hair (hundreds of thousands of points). */
 function clothed(root) {
   const out = [], look = (o) => { if (!o.visible) return; if (o.isSkinnedMesh && o.geometry.attributes.skinIndex && !/hair|fuzz|head|beard|lash/i.test(o.name || o.material?.name || '')) out.push(o); o.children.forEach(look); };
-  look(root); return out;
+  root.children.forEach(look); return out; // also while the whole avatar is still hidden
 }
 
 /** How wide and how deep the trunk is, clothes and all, from the points of whatever is seen. In the avatar's own space; middle: where the hips are sideways. */
@@ -64,7 +64,7 @@ export function createPosing({ root, arms, ctx, kind }) {
     // hanging: beside the thigh, the elbow a little bent and behind, the back of the hand half to the front; the right one a little further forward
     hang(s, k) { const from = arms.shoulder(s), y = from.y - arms.length(s) * 0.955 - 0.05, x = Math.max(trunk.side(Math.max(0.72, y), k > 0), trunk.side(y + 0.14, k > 0)) + (full() ? 0.062 : 0.036); return { point: on('hips', k * Math.min(x, Math.abs(from.x - arms.size.hips.x) + 0.12), y, (k > 0 ? 0.035 : 0.075) + (full() ? 0.035 : 0)), faces: V(-k, 0, k > 0 ? -0.3 : -0.55), fingers: V(-k * 0.06, -1, 0.16), straight: 0.6, pole: V(k * 0.45, 0, -1) }; },
     hip(s, k) { const y = arms.size.hips.y + 0.085, x = trunk.side(y, k > 0) + 0.012; return { point: on('hips', k * x, y, 0.035), faces: V(-k, -0.25, -0.1), fingers: V(-k * 0.25, -0.45, 1), straight: 0.35, pole: V(k, 0.05, -0.45) }; },
-    pocket(s, k) { const y = arms.size.hips.y - 0.005, x = Math.min(trunk.side(y, k > 0), 0.2) * 0.84; return { point: on('hips', k * x, y, trunk.front(k * x, y) * 0.55), faces: V(-k * 0.75, 0, -0.65), fingers: V(-k * 0.12, -1, 0.12), straight: 0.45, pole: V(k * 0.75, 0, -0.8) }; },
+    pocket(s, k) { const y = arms.size.hips.y - 0.005, x = Math.min(trunk.side(y, k > 0), 0.24) * 0.7; return { point: on('hips', k * x, y, trunk.front(k * x, y) * 0.5), faces: V(-k * 0.75, 0, -0.65), fingers: V(-k * 0.12, -1, 0.12), straight: 0.45, pole: V(k * 0.75, 0, -0.8) }; },
     under(s, k) { const y = arms.size.hips.y + (full() ? 0.11 : -0.005); return { point: on('hips', -k * 0.015, y, belly(y) + 0.06), faces: V(0, -0.3, -1), fingers: V(-k, -0.55, 0.1), straight: 0.75, pole: V(k, -0.3, -0.45) }; },
     over(s, k) { const y = arms.size.hips.y + (full() ? 0.115 : 0.005); return { point: on('hips', -k * 0.035, y, belly(y) + 0.095), faces: V(0, -0.35, -1), fingers: V(-k, -0.5, 0.05), straight: 0.65, pole: V(k, -0.3, -0.4) }; },
     elbow(s, k) { const y = arms.size.hips.y + 0.17, x = trunk.side(y, k < 0); return { point: on('spine', -k * (x + 0.02), y, belly(y) + (full() ? 0.05 : 0.02)), faces: V(-k * 0.15, -0.1, -1), fingers: V(-k, 0.1, -0.35), straight: 0.6, pole: V(k * 0.85, -0.5, 0.35) }; },

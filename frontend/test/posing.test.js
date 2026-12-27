@@ -39,6 +39,12 @@ test('a wave, walking and sitting have the arms; reduced motion keeps the first 
   c.standAs(2); run(c, 0.2); assert.equal(c.standing, 'pockets', 'another one to begin with'); c.setSit(0.46, null, true); run(c, 1); c.object3d.updateMatrixWorld(true); assert.ok(at(c, 'Bip01_L_Hand').z > 0.1, 'the hands lie on the legs');
 });
 
+test('somebody who is still hidden is measured as well, so the hands do not move when they are shown', async () => {
+  const a = await man({ build: 1.1 }), b = await man({ build: 1.1 }); b.object3d.visible = false; run(a, 1); run(b, 1);
+  for (const o of [a, b]) o.object3d.updateMatrixWorld(true);
+  assert.ok(at(a, 'Bip01_L_Hand').distanceTo(at(b, 'Bip01_L_Hand')) < 0.004);
+});
+
 test('the trunk is as wide as it is, without the arms', async () => {
   const a = await man(); run(a, 0.1); a.object3d.updateMatrixWorld(true); const t = measureTrunk(a.object3d);
   for (const y of [0.95, 1.05, 1.15]) { assert.ok(t.side(y, true) > 0.09 && t.side(y, true) < 0.24, `${y}: ${t.side(y, true)}`); assert.ok(t.front(0, y) > 0.05 && t.front(0, y) < 0.26); }
