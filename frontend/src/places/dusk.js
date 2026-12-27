@@ -9,8 +9,8 @@ const ASIDE = -0.05, SUN = 0.03; // radians: from straight ahead; half its width
 const STEPS = [
   { k: 0, top: '#1f7fd0', mid: '#93cff0', low: '#bfe6f2', glow: '#000000', sun: '#fff6d8', cloud: '#ffffff', under: '#ffffff', near: '#74e0d8', sea: '#1fa3bd', deep: '#0f6f9f', shine: '#ffffff', all: '#ffffff', key: 1.22, keyTint: '#fff0d4', rim: 1.35, rimTint: '#fff2d8' },
   { k: 0.2, top: '#4d8cc4', mid: '#e8cf9c', low: '#ffd58c', glow: '#8a5a1c', sun: '#fff2c0', cloud: '#fff0d6', under: '#ffd89a', near: '#a6d3bd', sea: '#4d9da6', deep: '#3d7a96', shine: '#ffe9c4', all: '#ffe6bf', key: 1.2, keyTint: '#ffdca6', rim: 1.9, rimTint: '#ffc873' },
-  { k: 0.45, top: '#4a5c9c', mid: '#ef9a6a', low: '#ffab58', glow: '#b8601c', sun: '#fff0b0', cloud: '#c98f94', under: '#ffb070', near: '#c79c88', sea: '#7d7690', deep: '#4c5784', shine: '#ffcf9c', all: '#f2bd92', key: 1.12, keyTint: '#ffc48c', rim: 2.3, rimTint: '#ff9a4c' },
-  { k: 0.68, top: '#2f3270', mid: '#b04a6c', low: '#f0603c', glow: '#8c2408', sun: '#ffc060', cloud: '#7d4a70', under: '#ff6a58', near: '#8f6078', sea: '#5c4672', deep: '#33335f', shine: '#ec9c8c', all: '#b98690', key: 1.04, keyTint: '#ffbf9a', rim: 2.4, rimTint: '#ff7050' },
+  { k: 0.45, top: '#36487c', mid: '#b9828a', low: '#eba673', glow: '#c0702c', sun: '#fff2c4', cloud: '#94768e', under: '#f6b184', near: '#a88f8c', sea: '#5f6a86', deep: '#38486f', shine: '#ffd9b0', all: '#e8c0a0', key: 1.1, keyTint: '#ffcf9e', rim: 2.3, rimTint: '#ff9a4c' },
+  { k: 0.68, top: '#262c5e', mid: '#8e4c6c', low: '#dc6e4c', glow: '#943410', sun: '#ffc870', cloud: '#644566', under: '#ee7862', near: '#7e6078', sea: '#48446c', deep: '#282d56', shine: '#e8a694', all: '#ac8892', key: 1.04, keyTint: '#ffbf9a', rim: 2.4, rimTint: '#ff7050' },
   { k: 0.85, top: '#151a48', mid: '#4c3a72', low: '#a04c66', glow: '#3c100c', sun: '#ff8a40', cloud: '#3a2f58', under: '#a04a68', near: '#50557c', sea: '#34386a', deep: '#1c2350', shine: '#a894c0', all: '#7d7499', key: 0.98, keyTint: '#f2d2cc', rim: 2.1, rimTint: '#c084b8' },
   { k: 1, top: '#070c28', mid: '#142150', low: '#2f3f72', glow: '#060408', sun: '#ff5a30', cloud: '#1a2348', under: '#26305c', near: '#2f4a78', sea: '#1b2f5e', deep: '#0c1738', shine: '#8ea4d8', all: '#56648f', key: 0.95, keyTint: '#dbe4ff', rim: 2, rimTint: '#7f9cff' },
 ].map((s) => Object.fromEntries(Object.entries(s).map(([n, v]) => [n, typeof v === 'string' ? new THREE.Color(v) : v])));
@@ -25,7 +25,7 @@ export function eveningAt(k) {
 /** What sky and sea share, so that they meet without an edge: the light round the sun. `aside`: from the sun, along the horizon; `up`: over the sea's edge; radians. */
 export const GLOW_GLSL = `uniform vec3 glow; uniform float high;
   float aside(vec3 d) { return atan(d.x, -d.z) - (${ASIDE.toFixed(3)}); }
-  vec3 glowing(float a, float up) { return glow * (exp(-3.2 * length(vec2(a * 0.55, up - max(high, 0.0)))) + 0.5 * exp(-11.0 * length(vec2(a * 0.7, up - max(high, 0.0))))); }`;
+  vec3 glowing(float a, float up) { return glow * (exp(-3.2 * length(vec2(a * 0.55, up - max(high, 0.0)))) + 0.85 * exp(-13.0 * length(vec2(a * 0.8, up - max(high, 0.0))))); }`;
 export const glowUniforms = () => ({ glow: { value: new THREE.Color(0) }, high: { value: 1 } });
 
 /** The evening sky, laid over the day's picture; not drawn at all by day. clouds: a picture of the day's clouds alone, white on black. */
@@ -45,7 +45,7 @@ export function eveningSky(kit, clouds, radius) {
           vec2 q = vec2(atan(d.x, -d.z) * 46.0, asin(d.y) * 46.0), cell = floor(q); float h = hash(cell); vec2 spot = vec2(hash(cell + 7.0), hash(cell + 13.0)) * 0.7 + 0.15;
           float size = 0.035 + 0.055 * hash(cell + 3.0); c += vec3(0.86, 0.91, 1.0) * step(0.62, h) * smoothstep(size, size * 0.3, length(q - cell - spot)) * (0.75 + 0.25 * sin(time * 1.3 + h * 90.0)) * stars * smoothstep(0.03, 0.22, up) * (1.0 - cover);
         }
-        float disk = length(vec2(a * cos(asin(d.y)), up - high)); c = mix(c, sun * vec3(1.7, 1.5, 1.2) * (0.92 + 0.3 * clamp((up - high) / 0.03, -1.0, 1.0) * vec3(0.1, 0.45, 0.6)), smoothstep(${(SUN * 1.06).toFixed(4)}, ${(SUN * 0.94).toFixed(4)}, disk));
+        float disk = length(vec2(a * cos(asin(d.y)), up - high)); c = mix(c, sun * vec3(1.7, 1.5, 1.2) * (0.92 + 0.3 * clamp((up - high) / 0.03, -1.0, 1.0) * vec3(0.1, 0.45, 0.6)), smoothstep(${(SUN * 1.12).toFixed(4)}, ${(SUN * 0.8).toFixed(4)}, disk));
         vec3 lit = mix(cloud, under, clamp((cover - below) * 2.6 + 0.55 * exp(-2.4 * abs(a)), 0.0, 1.0)); c = mix(c, lit + 0.4 * glowing(a, max(up, 0.0)), cover * 0.82);
         c = mix(c, near * 0.9, (1.0 - smoothstep(-0.07, -0.03, up))); // through the shallow water at the shore one looks as far as here
         gl_FragColor = vec4(c, much);
