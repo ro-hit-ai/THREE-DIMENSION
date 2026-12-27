@@ -48,6 +48,11 @@ it. (On a phone the round corners of the sheet lie on the edge of the picture, a
 
 **Writing on a phone** (`ui/typing.js`, rules at the end of `ui/responsive.css`): the keyboard takes about 300 px. The page gets lower with it (`interactive-widget` in `index.html`; an iPhone lies the keyboard over the page instead), `body` has the class `typing`, and the menu, *Next* and the World's round buttons make room for the words. In a chat with a friend only the name, the messages and the line are left. *Send* keeps the keyboard: a message field says `enterkeyhint="send"`. Letters in fields are 16 px on touch screens, or an iPhone enlarges the page. In Talk the sheet has no title, as in My avatar.
 
+**The World held upright** (the last blocks of `world/world.css`, since 27 December 2026; walked at 412x768 and 360x640, keyboard closed and open): the people stay in sight, and so does
+everything one can press. Away with others the menu leads nowhere, so its room goes to the picture. On the square there is one thing at a time: a question, a list or Places waits at the bottom,
+and the round buttons and the chat come back after it. In a group the name, the people and Leave share a row; in a game so do what it asks and Stop, and the extras stand beside the line to write
+in. With the keyboard open only what one writes to is left: where one is, the last words or the question, and the line.
+
 **On phones and tablets** (`ui/choices.css`): in Character, Dress up, Moves, Pet and Photo everything to press is at least 44 px. On a small screen lists of pictures and colours run
 sideways, and Style shows **Suggest an outfit** only under Looks, so the choices get the height.
 

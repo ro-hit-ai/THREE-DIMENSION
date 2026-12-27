@@ -28,6 +28,7 @@ body.in-place #world-no { display: none; }
   .place-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -12px; padding-inline: 12px; } #my-place .place-tabs button { min-height: 44px; }
   .place-tiles { display: flex; overflow: auto hidden; scrollbar-width: none; } #my-place .place-tiles > button { flex: 0 0 98px; padding: 4px 4px 5px; gap: 2px; align-content: start; white-space: nowrap; overflow: hidden; } .place-tiles img { height: 60px; aspect-ratio: auto; }
   .place-tiles[data-tab='Room'] { display: grid; overflow: hidden auto; }
+  body.furnishing:has(.place-tiles[data-tab='Room']) { --stage-bottom: calc(var(--nav-h) + min(300px, 40dvh)); } .place-side:has(> .place-tiles[data-tab='Room']) { height: min(300px, 40dvh); } /* walls and floor: more than one row at a time */
   .place-card { left: 50%; bottom: 226px; width: calc(100% - 20px); max-width: 430px; padding: 4px 10px 8px; gap: 4px; } .place-covers { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 4px; } .place-covers > button { flex: none; }
 }
 /* a phone held sideways */
