@@ -77,7 +77,7 @@ export function cafe({ evening = false, calm = () => false } = {}) {
   if (evening) for (const [x, z] of TABLES) lamps.push({ at: [x, 1.0, z], colour: '#ff9440', power: 0.85, reach: 0.55 });
   else lamps.push({ at: [1.9, 1.7, BACK + 0.5], colour: '#8f9cd8', power: 0.3, reach: 1.5 }, { at: [-3.05, 1.6, BACK + 0.5], colour: '#ffb060', power: 0.9, reach: 0.8 }, { at: [0.2, 2.6, -0.6], colour: '#ffc490', power: 0.6, reach: 2 });
   // by day the last sun comes in low from the street on the right: what looks that way is warm, the rest lies in shade
-  const kit = createKit(evening ? { sky: '#ffcf9e', soil: '#8a5236', all: 0.3, lamps, shadow: 0.4 } : { sky: '#bdb6cc', soil: '#7d5c54', all: 0.52, sun: { from: [1, 0.4, -0.14], colour: '#ff9c66', power: 0.5 }, lamps, shadow: 0.4, shadowColour: 0x180a10 }), r = seeded(23);
+  const air = evening ? { sky: '#ffcf9e', soil: '#8a5236', all: 0.3, lamps, shadow: 0.4 } : { sky: '#bdb6cc', soil: '#7d5c54', all: 0.52, sun: { from: [1, 0.4, -0.14], colour: '#ff9c66', power: 0.5 }, lamps, shadow: 0.4, shadowColour: 0x180a10 }, kit = createKit(air), near = createKit(air), r = seeded(23); // near: what stands before a camera outside the door
   const BIG = [[0.75, 0.75, 1.75, 2.05], [2.75, 0.75, 1.75, 2.05]], SIDE = [[-3.1, 0.75, 2.3, 2.05], [0.7, 0.75, 2.3, 2.05]], DOOR = [[-0.6, 0.02, 1.2, 2.3], [-4, 0.75, 2.6, 2.05], [1.4, 0.75, 2.6, 2.05]], MID = (FRONT + BACK) / 2; // the holes for windows and door
   const right = { at: [X, 0, MID], turn: [0, -Math.PI / 2, 0] }, left = { at: [-X, 0, MID], turn: [0, Math.PI / 2, 0] }, front = { at: [0, 0, FRONT], turn: [0, Math.PI, 0] };
   const together = (list) => { const g = mergeGeometries(list.map(([q, o]) => kit.place(q, o))); list.forEach(([q]) => q.dispose()); return g; }; // drawn at once
@@ -91,16 +91,16 @@ export function cafe({ evening = false, calm = () => false } = {}) {
   kit.sheet(wall(2 * X, H, BIG), paint(1536, 512, bricks(evening)), { at: [0, 0, BACK], name: 'back' });
   kit.sheet(together([[wall(FRONT - BACK, H, SIDE), right], [wall(FRONT - BACK, H, [], 4), left], [wall(2 * X, H, DOOR), front]]), paint(1536, 512, evening ? plaster('#e9dcc6', '#2c4a41') : plaster('#857470', '#2b2730')), { name: 'sides' });
   const up = new THREE.PlaneGeometry(2 * X, FRONT - BACK, 24, 22).rotateX(Math.PI / 2).translate(0, H, MID); kit.sheet(up, paint(16, 16, (g) => { g.fillStyle = evening ? '#efe3cf' : '#7f706c'; g.fillRect(0, 0, 16, 16); }), { name: 'ceiling' });
-  for (let z = BACK + 1; z < FRONT; z += 1.55) kit.add(kit.box(2 * X, 0.2, 0.14), evening ? '#6b4428' : '#3b2622', { at: [0, H - 0.1, z] });
+  for (let z = BACK + 1; z < FRONT; z += 1.55) (z > 1 ? near : kit).add(kit.box(2 * X, 0.2, 0.14), evening ? '#6b4428' : '#3b2622', { at: [0, H - 0.1, z] });
   const view = () => new THREE.PlaneGeometry(17, 17 * 0.32);
   kit.sheet(together([[view(), { at: [2, 1.75, BACK - 2.6] }], [view(), { at: [X + 2.6, 1.75, 0], turn: [0, -Math.PI / 2, 0] }], [view(), { at: [0, 1.75, FRONT + 2.6], turn: [0, Math.PI, 0] }]]), paint(1024, 320, street(evening), { seed: 5 }), { glow: evening ? 0.9 : 1.1, fog: false, name: 'street' }).renderOrder = 9;
   // window frames with thin bars, and a sill
-  const frame = ([x, y, w, h], inside) => {
+  const frame = ([x, y, w, h], inside, kit_ = kit) => {
     const c = evening ? '#3a2a22' : '#241c20';
-    for (const [a, b, cx, cy] of [[w + 0.12, 0.07, x + w / 2, y], [w + 0.12, 0.07, x + w / 2, y + h], [0.07, h, x, y + h / 2], [0.07, h, x + w, y + h / 2], [0.028, h, x + w / 2, y + h / 2], [w, 0.028, x + w / 2, y + h * 0.7]]) kit.add(kit.box(a, b, 0.12), c, { at: [cx, cy, 0], inside });
-    kit.add(kit.block(w + 0.3, 0.05, 0.28, 0.015), '#6b4530', { at: [x + w / 2, y - 0.05, 0.12], inside });
+    for (const [a, b, cx, cy] of [[w + 0.12, 0.07, x + w / 2, y], [w + 0.12, 0.07, x + w / 2, y + h], [0.07, h, x, y + h / 2], [0.07, h, x + w, y + h / 2], [0.028, h, x + w / 2, y + h / 2], [w, 0.028, x + w / 2, y + h * 0.7]]) kit_.add(kit.box(a, b, 0.12), c, { at: [cx, cy, 0], inside });
+    kit_.add(kit.block(w + 0.3, 0.05, 0.28, 0.015), '#6b4530', { at: [x + w / 2, y - 0.05, 0.12], inside });
   };
-  BIG.forEach((q) => frame(q, { at: [0, 0, BACK] })); SIDE.forEach((q) => frame(q, right)); DOOR.forEach((q) => frame(q, front));
+  BIG.forEach((q) => frame(q, { at: [0, 0, BACK] })); SIDE.forEach((q) => frame(q, right)); DOOR.forEach((q) => frame(q, front, near));
   for (const s of [left, right]) if (!evening && s === left) kit.add(kit.box(FRONT - BACK, 0.02, 0.02), BRASS, { at: [0, 1.06, 0.012], inside: s }); // a line of brass over the panels
 
   // the counter: a stone top on fluted walnut, a rail of brass before it
@@ -166,6 +166,8 @@ export function cafe({ evening = false, calm = () => false } = {}) {
   for (const [x, z] of [[X - 0.16, -2.6], [X - 0.16, 1.6]]) plant(kit, r, x, 0.74, z, 0.42, 11, looks);
 
   kit.done(); let t = 0;
+  const seen = new THREE.Vector3(), front_ = near.done().getObjectByName('things'), shade = near.group.getObjectByName('shadow'); shade.geometry.dispose(); shade.material.dispose(); kit.keep(front_.geometry, front_.material); front_.name = 'near'; kit.group.add(front_);
+  front_.onBeforeRender = (_, __, camera) => { front_.worldToLocal(seen.setFromMatrixPosition(camera.matrixWorld)); front_.geometry.setDrawRange(0, seen.z > FRONT - 0.1 ? 0 : Infinity); }; // from outside one looks in as through the wall itself (games/fit.js)
   return {
     group: kit.group, background: evening ? '#171223' : '#21161f', fog: [evening ? '#2a1a18' : '#382730', 30, 60], dispose: kit.dispose,
     light: evening ? { key: 0.86, keyTint: 0xffc48a, rim: 2, rimTint: 0xff9a4c, room: 1 } : { key: 0.94, keyTint: 0xffdcb8, front: 4.5, frontTint: 0xffe0c4, rim: 2.1, rimTint: 0xffa468, room: 0.95 },
