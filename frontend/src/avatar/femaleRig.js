@@ -152,7 +152,7 @@ export function buildFemaleRig({ model, textures, faceModel = null, faceMap = nu
   const hairBones = ['Bip01_Head', 'Bip01_Spine2'].map((n) => body.skeleton.bones.findIndex((b) => b.name === n));
   const hairDye = { hairFx: { value: 0 }, hairFxColor: { value: new THREE.Color() }, hatPlane: { value: new THREE.Vector4(0, 0, 0, 9) }, hatPress: { value: 0 } };
   const made = {};
-  let style = 'ponytail', hairHex = spec.hair_color;
+  let style = 'ponytail', hairHex = spec.hair_color, skinHex = spec.skin_tone;
   function built(name) {
     if (made[name]) return made[name];
     const cut = HER_CURLS[name] ?? name, h = herOwn(name), cap = buildScalp(capGrow(cut), hairHigher(cut) + (cut in CURLS ? 0.028 : 0), cut), // under curls it ends well behind the hairline: it only closes the gap of the tail
@@ -173,7 +173,7 @@ export function buildFemaleRig({ model, textures, faceModel = null, faceMap = nu
     for (const m of [capMesh, strandMesh]) { m.castShadow = !(m === strandMesh && name in CURLS); m.frustumCulled = false; } // coils are finer than the shadow map: their shadow is specks on the forehead
     group.add(capMesh); headBone.add(group);
     let fuzz = null;
-    if (fuzzOf(cut) && textures) { fuzz = buildFuzz(scalpHead, cut); head.parent.add(fuzz); capMesh.visible = name in CURLS; } // short hair on her scalp in place of the cap, as on the man; between curls the gap her own tail leaves in her head would show, so there the cap stays
+    if (fuzzOf(cut) && textures) { fuzz = buildFuzz(scalpHead, cut, { part: HER_HAIR[name]?.open ? { at: HER_HAIR[name].part, open: HER_HAIR[name].open, soft: HER_HAIR[name].soft } : null }); head.parent.add(fuzz); capMesh.visible = name in CURLS; } // short hair on her scalp in place of the cap, as on the man; between curls the gap her own tail leaves in her head would show, so there the cap stays
     return (made[name] = { group, strands, scalp, strandMesh, fuzz, only: fuzzOnly(name), over: null, lying: strandMesh.isSkinnedMesh ? h.positions.slice() : null, dress: strandMesh.isSkinnedMesh ? hairOver(strandMesh, h.strands) : null });
   }
   let cloth = null; // the garment that long hair lies on
@@ -214,7 +214,7 @@ export function buildFemaleRig({ model, textures, faceModel = null, faceMap = nu
     if (own) return;
     const m = built(style), target = new THREE.Color(hairHex);
     m.group.visible = true; m.strandMesh.visible = !m.only; layHair(m);
-    if (m.fuzz) { m.fuzz.visible = true; m.fuzz.material.color.copy(target).multiplyScalar(1.4); }
+    if (m.fuzz) { m.fuzz.visible = true; m.fuzz.userData.skin?.set(skinHex); m.fuzz.material.color.copy(target).multiplyScalar(1.4); }
     m.strands.color.copy(target).multiplyScalar(hairTint(style));
     m.scalp.color.copy(target).multiplyScalar(scalpDarkness(style) * hairTint(style));
   }
@@ -285,7 +285,7 @@ export function buildFemaleRig({ model, textures, faceModel = null, faceMap = nu
     if (s.ready_face !== faceNow) { faceNow = s.ready_face; face.setReady(faceOf('female', faceNow)); if (fine) { fine.geometry.dispose(); fine.geometry = fineHairs(); } }
     face.setLook(tone.value, s.skin_tone);
     const before = style;
-    hairHex = s.hair_color;
+    hairHex = s.hair_color; skinHex = s.skin_tone;
     showHair(s.hair_style);
     if (style !== before) dressUp(); // a hat sits on the new hair
   }

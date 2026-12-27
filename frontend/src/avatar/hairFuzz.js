@@ -89,7 +89,8 @@ const HAIRLINE_GLSL = /* glsl */`
     return max(p.y - line, step(0.05, abs(p.x)) * strip * softness(p) / mix(0.008, 0.014, fuzzSoft) - step(abs(p.x), 0.05));
   }`;
 
-export function buildFuzz(head, style, { higher = 0 } = {}) {
+/** part: { at, open, soft }: a parting where the skin shows (herHair.js): metres to her left at the forehead, half its width, and how softly the hairline fades */
+export function buildFuzz(head, style, { higher = 0, part = null } = {}) {
   const beard = style === 'beard', PLACE = beard ? BEARD_GLSL + BEARD_PLACE : CURVE_GLSL + BROW_GLSL + HAIRLINE_GLSL;
   const src = head.geometry, geo = new THREE.InstancedBufferGeometry();
   for (const n of ['position', 'normal', 'skinIndex', 'skinWeight']) geo.setAttribute(n, src.attributes[n]);
@@ -101,12 +102,13 @@ export function buildFuzz(head, style, { higher = 0 } = {}) {
   const f = beard ? BEARD : fuzzOf(style), material = new THREE.MeshStandardMaterial({ name: `fuzz-${style}`, roughness: 0.9, ...FUZZ_BLEND });
   material.userData.cartoon = { hair: true, start: `hairVary = 0.25;${beard ? ' if (vLayer > 0.001 && fuzzFull < 0.55) discard;' : ''}`, calm: beard ? '' : darkHairShine({ how: 'round', vary: '(0.4 + 0.6 * hairGlint) * hairOpen', most: 0.045 }) }; // a thin beard is a soft shade when stylized: its few single hairs show as specks
   const uniforms = {
-    fuzzLine: { value: new THREE.Vector4((beard ? 0 : hairHigher(style) + higher) + f.higher, f.sideRise, f.recede, f.soft) },
+    fuzzLine: { value: new THREE.Vector4((beard ? 0 : hairHigher(style) + higher) + f.higher, f.sideRise, f.recede, part?.soft || f.soft) },
     fuzzLength: { value: new THREE.Vector4(f.sides, f.top, f.front, f.width) },
     fuzzCurve: { value: new THREE.Vector4(...(curveOf(style)?.[0].map((v) => v + (f.behind ?? 0)) ?? [0, 0, 0, 0])) }, fuzzCurveR: { value: new THREE.Vector4(...(curveOf(style)?.[1].map((v) => v + (f.behind ?? 0)) ?? [0, 0, 0, 0])) },
     fuzzEdges: { value: new THREE.Vector4(...(beard ? [0, 0, 3, 0] : edgesOf(style))) },
     fuzzComb: { value: new THREE.Vector3(...f.comb) },
     fuzzBrow: { value: beard ? 0 : browOf(style) }, fuzzSoft: { value: beard || style === 'photo' ? 0 : 1 }, fuzzGrey: { value: f.grey ?? 0 }, fuzzFull: { value: f.full ?? 1 },
+    fuzzPart: { value: new THREE.Vector2(part?.at ?? 0, part?.open ?? 0) }, fuzzSkin: { value: new THREE.Color(0.5, 0.3, 0.2) },
   };
   material.customProgramCacheKey = () => (beard ? 'fuzz-beard' : 'fuzz-hair'); // the same function makes two different shaders: three.js would reuse the first for both
   material.onBeforeCompile = (s) => {
@@ -126,7 +128,7 @@ export function buildFuzz(head, style, { higher = 0 } = {}) {
         vHairAlong = normalMatrix * along;`);
     s.fragmentShader = `varying vec3 vRoot, vHairAlong; varying float vLayer; float hairRandom = 0.5, hairOpen = 1.0, hairGlint = 1.0, hairVary = 1.0;
       vec3 hash3(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
-      uniform float fuzzGrey, fuzzFull;\n${PLACE}\n${s.fragmentShader}`
+      uniform float fuzzGrey, fuzzFull; uniform vec2 fuzzPart; uniform vec3 fuzzSkin;\n${PLACE}\n${s.fragmentShader}`
       .replace('#include <map_fragment>', /* glsl */`
 // hairs keep about a pixel between them: further away several are drawn as one, so nothing flickers
         float px = max(length(dFdx(vRoot)), length(dFdy(vRoot))), cell = ${CELL} * fuzzLength.w;
@@ -155,13 +157,17 @@ export function buildFuzz(head, style, { higher = 0 } = {}) {
         ${beard ? `// a thin beard shows skin between its hairs: at full strength each of them is a black dot, so they are drawn as faint as they are thin
         float thin = 1.0 - smoothstep(0.25, 0.6, fuzzFull);
         if (vLayer > 0.001) diffuseColor.a *= mix(1.0, 0.4, thin);` : ''}
+        float parted = 0.0;
+        if (fuzzPart.y > 0.0) { vec3 pd = headDir(vRoot); float along = clamp((pd.y - 0.55) / 0.4, 0.0, 1.0), mid = fuzzPart.x * (1.0 - 0.7 * along * step(0.0, pd.z)) + 0.0006 * sin(vRoot.z * 210.0);
+          parted = (1.0 - smoothstep(fuzzPart.y, fuzzPart.y * 2.2, abs(vRoot.x - mid))) * smoothstep(0.42, 0.55, pd.y) * smoothstep(-0.25, 0.1, pd.z); }
+        if (vLayer > 0.001) diffuseColor.a *= 1.0 - parted;
         if (diffuseColor.a < 0.012) discard;
         hairOpen = smoothstep(0.1, 0.9, vLayer);
         diffuseColor.rgb *= mix(mix(1.1, ${beard ? '0.55' : 'mix(0.55, 1.15, fuzzFront)'}, smoothstep(0.3, 0.95, edge)), 1.25, hairOpen) * // where the hair is thin nothing shades its roots
            mix(1.0, ${beard ? '0.88 + 0.24' : '0.7 + 0.6'} * rnd.y, hairVary);
         if (fract(rnd.z * 7.31) < fuzzGrey * (1.0 + 1.5 * smoothstep(0.08, 0.115, vRoot.z))) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.3, 0.28, 0.26) * mix(0.5, 1.0, hairOpen), 0.45); // a grey hair: more of them at the chin
         ${beard ? '' : `if (fract(rnd.z * 5.17) < 0.7 * fuzzEdges.w * smoothstep(0.05, 0.075, abs(vRoot.x)) * smoothstep(-0.03, 0.02, vRoot.z) * (1.0 - smoothstep(1.73, 1.77, vRoot.y))) diffuseColor.rgb = vec3(0.13, 0.12, 0.11) * mix(0.4, 1.0, hairOpen); // and at the temples`}`)
-      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularColor *= 0.15; material.specularF90 = 0.1;')
+      .replace('#include <lights_physical_fragment>', 'diffuseColor.rgb = mix(diffuseColor.rgb, fuzzSkin * 0.8, parted);\n#include <lights_physical_fragment>\n material.specularColor *= 0.15; material.specularF90 = 0.1;')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${HAIR_LIGHT}`);
   };
   const mesh = new THREE.SkinnedMesh(geo, material);
@@ -171,6 +177,7 @@ export function buildFuzz(head, style, { higher = 0 } = {}) {
   mesh.morphTargetInfluences = head.morphTargetInfluences; // the same list: shape changes of the head move the hair
   mesh.renderOrder = -1; // before glasses and other clear things
   mesh.frustumCulled = false; mesh.receiveShadow = true;
+  mesh.userData.skin = uniforms.fuzzSkin.value; // the colour of the skin in the parting
   /** 0.2 (a few days' growth) .. 1 (full): shorter hairs with more skin between them. */
   mesh.userData.density = (d) => { uniforms.fuzzFull.value = (f.full ?? 1) * d ** 0.8; uniforms.fuzzLength.value.set(f.sides * d ** 1.3, f.top * d ** 1.3, f.front, f.width); };
   return mesh;

@@ -77,6 +77,8 @@ const hairLight = (sharp, wide, through) => /* glsl */`
 export const HAIR_LIGHT = hairLight('0.025', '0.6', '0.0');
 /** Combed, hanging hair: silkier. hairSheen: how strong the wide band is (the stylized look wants a narrow one). */
 export const SILK_LIGHT = hairLight('0.06', '0.95 * hairSheen', '0.55');
+/** The same for hair that falls below the head. hairFall: 1 on the head, less further down, where the white shine of so many tips made dark ends grey. */
+export const FALL_LIGHT = hairLight('0.06 * hairFall', '0.95 * hairSheen * mix(0.45, 1.0, hairFall)', '0.55 * hairFall');
 
 /**
  * Stylized look only (a `calm` of drawing.js): dark hair without a shine of its own strands gets a painted one, or it is one flat black shape. Lighter hair stays as it is.

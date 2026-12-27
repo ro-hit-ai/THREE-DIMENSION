@@ -44,7 +44,7 @@ import { FEMALE_FACE, movedNormals, planFemaleBody } from './female.js';
 import { LOCKS } from './curls.js';
 import { HIS_HAIR } from './herHair.js';
 import { BEARD_GLSL, HAIR_BLEND, buildFuzz } from './hairFuzz.js';
-import { HAIR_LIGHT, SILK_LIGHT, darkHairShine, RELIEF_GLSL, SKIN_DETAIL_GLSL, SKIN_LIGHT_GLSL, SKIN_OIL_GLSL, reliefFragment, skinScatter } from './surface.js';
+import { HAIR_LIGHT, FALL_LIGHT, darkHairShine, RELIEF_GLSL, SKIN_DETAIL_GLSL, SKIN_LIGHT_GLSL, SKIN_OIL_GLSL, reliefFragment, skinScatter } from './surface.js';
 import { refineFaceModel, roundBody } from './refine.js';
 import { createBuild } from './build.js';
 import { PAINT_GLSL, PAINT_UNIFORMS, faceOf, featureDeltas, onceFor } from './faces.js';
@@ -732,7 +732,7 @@ export function strandMaterial(fx, { silky = false } = {}) {
         if (far > lies) transformed.xz = mid + at * (lies + (far - lies) * keep) / far;
       }
       vHairAt = transformed; vHairAlong = normalMatrix * along; vCard = card; vSilver = silver; vHairs = hairs;`);
-    s.fragmentShader = `varying vec3 vHairAt; uniform vec4 hatPlane; uniform int hairFx; uniform vec3 hairFxColor; varying vec3 vHairAlong, vCard; varying float vSilver, vHairs; float hairRandom = 0.5, hairOpen = 1.0, hairGlint = 1.0, hairVary = 1.0, hairSheen = 1.0;\n${RELIEF_GLSL}\n${s.fragmentShader}`
+    s.fragmentShader = `varying vec3 vHairAt; uniform vec4 hatPlane; uniform int hairFx; uniform vec3 hairFxColor; varying vec3 vHairAlong, vCard; varying float vSilver, vHairs; float hairFall = 1.0, hairRandom = 0.5, hairOpen = 1.0, hairGlint = 1.0, hairVary = 1.0, hairSheen = 1.0;\n${RELIEF_GLSL}\n${s.fragmentShader}`
       .replace('#include <map_fragment>', `
         float across = vCard.x * vHairs, perPx = fwidth(across); // hairs across the ribbon, and how many of them one pixel holds
         float group = min(exp2(ceil(max(0.0, log2(perPx * 1.8)))), max(1.0, exp2(floor(log2(max(vHairs, 1.0)))))); // hairs drawn as one line, so a line is about two pixels wide
@@ -745,7 +745,7 @@ export function strandMaterial(fx, { silky = false } = {}) {
         float hairShape = 1.0 - smoothstep(0.38, 0.56, abs(fract(lane) - 0.5) + 0.12 * vCard.y);
         diffuseColor.a = clamp((hairShape - 0.5) / max(fwidth(hairShape), 0.05) + 0.5, 0.0, 1.0) * tip; // sharp edges: ribbons on top of each other cover the same samples, so half-covered ones would let the background through
         if (diffuseColor.a < 0.05) discard;
-        hairOpen = smoothstep(0.0, 0.35, vCard.y);
+        hairOpen = smoothstep(0.0, 0.35, vCard.y);${silky ? '\n        hairFall = mix(0.06, 1.0, smoothstep(1.56, 1.7, vHairAt.y));' : ''}
         diffuseColor.rgb *= (1.0 + (r1 - 0.5) * 0.7 * alone * hairVary) * mix(0.7, 1.06, hairOpen); // the root is in the shade of the hair above it, but a strong step from root to tip shows every ribbon as a scale
         // the shine of a hair is broken along it: kinks and twists turn it away from the light here and there
         hairGlint = mix(1.0, 0.3 + 1.4 * smoothstep(0.25, 0.85, reliefNoise(vec2(hairNo * 1.7 + vCard.z * 313.0, vCard.y * (6.0 + 6.0 * r2)))), alone);
@@ -761,7 +761,7 @@ export function strandMaterial(fx, { silky = false } = {}) {
       // ribbons seen from behind keep the normal of the head's curve
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal *= faceDirection; nonPerturbedNormal = normal;')
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularColor *= 0.15; material.specularF90 = 0.1;')
-      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${silky ? SILK_LIGHT : HAIR_LIGHT}`);
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${silky ? FALL_LIGHT : HAIR_LIGHT}`);
   };
   return m;
 }

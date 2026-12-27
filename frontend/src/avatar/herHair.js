@@ -17,6 +17,8 @@ function rng(seed) {
   return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
 
+// Hers: close to the head on top, no roll over the forehead; fine: the share of short fine hairs that grow from the hairline itself, each from its own height, so that it is no ruled line; open: half the width of the parting, where the skin shows; soft: how wide the short hair at the forehead fades into the skin (metres)
+const SOFT = { across: 61, high: 36, arch: 0.012, lift: 0.5, wisps: 0.8, back: 0.13, fine: true, open: 0.0006, soft: 0.017 };
 /**
  * strands, width (half a ribbon, metres); body: how far the top layer stands off the head; part: where the parting is (metres, + is her left);
  * tip(u, r): the height of the tips (u: 0 beside the face, 1 the middle of the back; r: random); wave: metres to each side, its length and from which height it starts;
@@ -26,9 +28,9 @@ function rng(seed) {
  * locks: on each side; gather: how far a lock draws together at its tips (0..1); uneven: how much shorter a lock may be; frame: how much shorter the layers beside the face are
  */
 export const HER_HAIR = {
-  long: { across: 63, high: 31, arch: 0.075, lift: 0.2, wisps: 0.4, strands: 9000, segments: 26, width: 0.0034, body: 0.0175, part: 0.012, tip: (u, r) => 1.285 - 0.05 * u - 0.05 * r * r, wave: 0.0065, waveLength: 0.2, forward: 0.24, tuck: 0.012, locks: 22, gather: 0.8, uneven: 0.06, frame: 0.095, point: 0.045, depth: 0.5 },
-  longwavy: { across: 63, high: 31, arch: 0.075, lift: 0.2, wisps: 0.4, strands: 9000, segments: 34, width: 0.0034, body: 0.021, part: 0.024, tip: (u, r) => 1.3 - 0.05 * u - 0.05 * r * r, wave: 0.0125, waveLength: 0.135, forward: 0.27, tuck: 0.004, locks: 20, gather: 0.78, uneven: 0.06, frame: 0.09, point: 0.05, depth: 0.55 },
-  bob: { across: 63, high: 31, arch: 0.075, lift: 0.2, wisps: 0.4, strands: 8000, segments: 22, width: 0.0034, body: 0.0185, part: 0.026, tip: (u, r) => 1.556 + 0.02 * u + 0.012 * r * r, wave: 0.006, waveLength: 0.13, forward: 0, tuck: 0.02, locks: 20, gather: 0.72, uneven: 0.014, frame: 0.012, point: 0.016, depth: 0.5 },
+  long: { ...SOFT, strands: 9000, segments: 26, width: 0.0034, body: 0.013, part: 0.012, tip: (u, r) => 1.285 - 0.05 * u - 0.05 * r * r, wave: 0.0065, waveLength: 0.2, forward: 0.4, tuck: 0.012, locks: 22, gather: 0.55, uneven: 0.06, frame: 0.07, point: 0.045, depth: 0.5 },
+  longwavy: { ...SOFT, strands: 9000, segments: 34, width: 0.0034, body: 0.0155, part: 0.024, tip: (u, r) => 1.3 - 0.05 * u - 0.05 * r * r, wave: 0.0125, waveLength: 0.135, forward: 0.42, tuck: 0.004, locks: 20, gather: 0.52, uneven: 0.06, frame: 0.07, point: 0.05, depth: 0.55 },
+  bob: { ...SOFT, strands: 8000, segments: 22, width: 0.0034, body: 0.0135, part: 0.026, tip: (u, r) => 1.556 + 0.02 * u + 0.012 * r * r, wave: 0.006, waveLength: 0.13, forward: 0, tuck: 0.02, locks: 20, gather: 0.72, uneven: 0.014, frame: 0.012, point: 0.016, depth: 0.5 },
 };
 /**
  * A man's longer hair, all of it parted and falling, with cuts of his own: to the cheekbones (wavy), to the jaw (bob), to the shoulders (long, longwavy).
@@ -36,11 +38,12 @@ export const HER_HAIR = {
  * waveTop: the height from which it waves (the hair beside the forehead lies still, or a wave would lift it off the temple)
  * across: where it starts beside the face (degrees from the front), high: the hairline (degrees up), back: the share of the hair that is combed back from the hairline (the rest starts at the parting)
  */
+const HIS = { back: 0, fine: false, open: 0, soft: 0, wisps: 0.4 };
 export const HIS_HAIR = {
-  wavy: { ...HER_HAIR.bob, across: 66, high: 34, arch: 0.13, lift: 0.45, part: 0.02, body: 0.022, tip: (u, r) => 1.65 - 0.075 * smooth(0, 0.45, u) + 0.018 * r ** 3, wave: 0.0105, waveLength: 0.075, waveTop: 1.85, tuck: 0.012, locks: 15, gather: 0.85, uneven: 0.035, frame: 0, point: 0.03, depth: 0.6 },
-  bob: { ...HER_HAIR.bob, across: 66, high: 34, arch: 0.15, lift: 0.45, part: 0.026, body: 0.019, tip: (u, r) => 1.572 - 0.012 * u + 0.012 * r ** 3, wave: 0.008, waveLength: 0.12, waveTop: 1.8, tuck: 0.014, locks: 16, uneven: 0.022, frame: 0.014, point: 0.022 },
-  long: { ...HER_HAIR.long, across: 70, high: 34, arch: 0.15, lift: 0.45, part: 0.016, body: 0.02, tip: (u, r) => 1.44 - 0.04 * u - 0.04 * r ** 0.75, forward: 0.1, wave: 0.0075, waveLength: 0.17, frame: 0.03, locks: 18 },
-  longwavy: { ...HER_HAIR.longwavy, across: 68, high: 34, arch: 0.15, lift: 0.45, part: 0.026, body: 0.022, tip: (u, r) => 1.42 - 0.04 * u - 0.04 * r ** 0.75, forward: 0.14, frame: 0.03, locks: 17 },
+  wavy: { ...HER_HAIR.bob, ...HIS, across: 66, high: 34, arch: 0.13, lift: 0.45, part: 0.02, body: 0.022, tip: (u, r) => 1.65 - 0.075 * smooth(0, 0.45, u) + 0.018 * r ** 3, wave: 0.0105, waveLength: 0.075, waveTop: 1.85, tuck: 0.012, locks: 15, gather: 0.85, uneven: 0.035, frame: 0, point: 0.03, depth: 0.6 },
+  bob: { ...HER_HAIR.bob, ...HIS, across: 66, high: 34, arch: 0.15, lift: 0.45, part: 0.026, body: 0.019, tip: (u, r) => 1.572 - 0.012 * u + 0.012 * r ** 3, wave: 0.008, waveLength: 0.12, waveTop: 1.8, tuck: 0.014, locks: 16, uneven: 0.022, frame: 0.014, point: 0.022 },
+  long: { ...HER_HAIR.long, ...HIS, gather: 0.8, across: 70, high: 34, arch: 0.15, lift: 0.45, part: 0.016, body: 0.02, tip: (u, r) => 1.44 - 0.04 * u - 0.04 * r ** 0.75, forward: 0.1, wave: 0.0075, waveLength: 0.17, frame: 0.03, locks: 18 },
+  longwavy: { ...HER_HAIR.longwavy, ...HIS, gather: 0.78, across: 68, high: 34, arch: 0.15, lift: 0.45, part: 0.026, body: 0.022, tip: (u, r) => 1.42 - 0.04 * u - 0.04 * r ** 0.75, forward: 0.14, frame: 0.03, locks: 17 },
 };
 const LOOSE = 420, LOOSE_WIDTH = 0.0004; // single hairs that stand a little off the rest, and half their width
 
@@ -58,7 +61,7 @@ const dir = (azimuth, up) => [Math.sin(azimuth) * Math.cos(up), Math.sin(up), Ma
 /** The line number u (0: beside the face, 1: the middle of the back) on a side (-1, 1): where it leaves the parting and where it leaves the head, as directions. */
 function lineOf(cfg, side, u, low = 0) { // low: how much lower the line starts and hangs (degrees), so that the edge at the forehead is not ruled
   const back = smooth(0.2, 0.75, u), up = (mix(cfg.high ?? 27, 104, smooth(0, 0.5, u)) - low) * DEG; // along the parting, from the hairline over the top to the crown
-  const px = (cfg.part * (1 - 0.7 * back)) / R[0], from = norm([px + side * ((cfg.arch ? -0.0015 : 0.0005) / (cfg.arch ? R[0] : 1) + 0.0035 * smooth(0, 0.05, u)), Math.sin(up), Math.cos(up)]);
+  const px = (cfg.part * (1 - 0.7 * back)) / R[0], from = norm([px + side * ((cfg.open ? 0.0015 + cfg.open : 0) / R[0] + (cfg.arch ? -0.0015 : 0.0005) / (cfg.arch ? R[0] : 1) + 0.0035 * smooth(0, 0.05, u)), Math.sin(up), Math.cos(up)]);
   const azimuth = lineAcross(u, side, cfg.across);
   return { from, to: dir(azimuth, mix(5, -12, smooth(0, 0.4, u)) * DEG) };
 }
@@ -88,7 +91,7 @@ function closer(pts, count) {
 }
 
 function strand(cfg, side, u, start, layer, rand, lock, figure, stray = 0, outer = 0, combed = false, dip = 0) {
-  const { from, to } = lineOf(cfg, side, u, dip), edge = combed ? lineOf(cfg, side, 0) : null, pts = [], turns = 16, flat = cfg.lift ? mix(0.1, cfg.lift, smooth(0, 0.35, u)) : 0.25;
+  const { from, to } = lineOf(cfg, side, u, dip), edge = combed ? lineOf(cfg, side, 0, cfg.fine ? dip : 0) : null, pts = [], turns = 16, flat = cfg.lift ? mix(0.1, cfg.lift, smooth(0, 0.35, u)) : 0.25;
   const beside = mix(0.06, 1, smooth(0, 0.07, u) * 0.5 + smooth(0.02, 0.24, u) * 0.5), off = (t) => 0.0025 + (cfg.body * layer * beside * (0.85 + 0.3 * lock.high) + stray * smooth(0, 0.6, t)) * mix(flat, 1, smooth(0, 0.3, t)); // flatter at the parting and next to the face
   for (let i = 0; i <= turns; i++) {
     const t = mix(start, 1, i / turns), free = combed ? smooth(0, 0.35, i / turns) : cfg.arch && start > 0.02 ? mix(1, smooth(0, 0.3, i / turns), smooth(0.06, 0.12, u)) : 1; // hair that grows below the parting comes up from the skin, under the hair that lies over it
@@ -104,6 +107,7 @@ function strand(cfg, side, u, start, layer, rand, lock, figure, stray = 0, outer
     const x = side * Math.max(Math.abs(p[0]) - 0.0004, earOut(y, p[2]) + 0.4 * off(1));
     pts.push(p = [Math.abs(p[0]) < 0.02 ? p[0] : x, y, p[2]]);
   }
+  if (cfg.fine && p[1] > low + 0.001) pts.push(p = [p[0], low, p[2]]); // it ends where it should, not at the last whole step
   if (tip < low - 0.01) {
     const front = lock.u + 0.1 * lock.forward < cfg.forward; // a lock goes over the shoulder or behind it as a whole
     pts.push(...hangDown(p, tip, { front, lay: 0.008 + 0.01 * layer, figure, spread: 0.25 + 0.1 * layer, step: 0.012 }));
@@ -134,11 +138,11 @@ export function buildHerHair(style, { seed = 11, figure = 'her' } = {}) {
   for (let s = 0, q = 0; s < total; s++) {
     const side = s % 2 ? 1 : -1, combed = !!cfg.back && rand() < cfg.back, wisp = cfg.wisps && s >= total - LOOSE * cfg.wisps, u = combed ? 0.02 + 0.5 * rand() : wisp ? 0.05 * rand() : rand(), start = combed ? 0.93 * rand() : rand() < 0.45 ? 0.01 * rand() : 0.85 * rand(), layer = (1 - (combed ? 0.35 : 0.75) * start) * (0.55 + 0.45 * rand());
     const single = s >= total - LOOSE, lock = lockAt(locks[side], u + (0.35 * (rand() - 0.5)) / cfg.locks), outer = wisp ? 0 : Math.min(1, Math.abs(u - lock.u) * cfg.locks * 1.5) ** 1.5, edge = 1 - smooth(0, 0.05, u); // edge: at the hairline beside the face the hair is finer and lighter
-    const { pts, light } = strand(cfg, side, u, start, layer, rand, lock, figure, wisp ? 0.0015 + 0.0045 * rand() : single ? 0.002 + 0.007 * rand() ** 2 : 0, outer, combed, combed ? 0 : (cfg.arch ? 0.9 : 2.6) * (1 - smooth(0, 0.05, u)) * ((s * 0.618034) % 1) ** 4), id = rand(), tone = (0.88 + 0.18 * rand()) * mix(0.62, 1.08, layer) * (1 + 0.15 * edge), first = 2 * n * s;
+    const { pts, light } = strand(cfg, side, u, start, layer, rand, lock, figure, wisp ? 0.0015 + 0.0045 * rand() : single ? 0.002 + 0.007 * rand() ** 2 : 0, outer, combed, combed ? (cfg.fine ? 6 * rand() ** 2 - 1.5 : 0) : (cfg.fine ? 5 : cfg.arch ? 0.9 : 2.6) * (1 - smooth(0, 0.05, u)) * ((s * 0.618034) % 1) ** 4), id = rand(), tone = (0.88 + 0.18 * rand()) * mix(0.62, 1.08, layer) * (1 + 0.15 * edge), first = 2 * n * s;
     for (let i = 0; i < n; i++) {
       const p = pts[i], a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)], t = i / (n - 1), along = norm([b[0] - a[0], b[1] - a[1], b[2] - a[2]]);
       const head = norm(p.map((w, k) => (w - C[k]) / R[k] ** 2)), body = norm([p[0], 0.1, p[2] + 0.01]), k = smooth(1.7, 1.6, p[1]), nn = norm(head.map((w, j) => mix(w, body[j], k)));
-      const across = norm(cross(along, nn)), w = (single ? LOOSE_WIDTH : cfg.width * mix(1, 0.45, edge)) * (cfg.arch ? mix(0.75 - 0.65 * edge, 1, smooth(0, 0.1, t)) : 0.75 + 0.25 * smooth(0, 0.1, t)) * (cfg.arch ? 1 - 0.62 * smooth(0.72, 1, t) : 1 - 0.7 * smooth(0.6, 1, t));
+      const across = norm(cross(along, nn)), w = (single ? LOOSE_WIDTH : cfg.width * mix(1, 0.45, edge) * (combed && cfg.fine ? 0.4 : 1)) * (cfg.fine && (combed || u < 0.2) ? mix(0.06, 1, smooth(0, 0.2, t)) : cfg.arch ? mix(0.75 - 0.65 * edge, 1, smooth(0, 0.1, t)) : 0.75 + 0.25 * smooth(0, 0.1, t)) * (cfg.arch ? 1 - 0.62 * smooth(0.72, 1, t) : 1 - 0.7 * smooth(0.6, 1, t));
       for (const e of [-1, 1]) {
         const o = first + 2 * i + (e > 0 ? 1 : 0);
         for (let j = 0; j < 3; j++) { positions[3 * o + j] = p[j] + e * w * across[j]; normals[3 * o + j] = nn[j]; alongs[3 * o + j] = along[j]; }
