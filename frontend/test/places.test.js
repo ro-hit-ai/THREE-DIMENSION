@@ -65,3 +65,8 @@ test('one can ask for them', () => {
   for (const [words, place] of [['take me to the café', 'cafe'], ['take me to a cafe', 'cafe'], ['coffee shop', 'cafe'], ['go to the beach', 'beach'], ['put me on stage', 'stage'], ['on a stage and dance', 'stage'], ['take me to a rooftop', 'rooftop'], ['take me to the disco', 'disco'], ['dance at a disco', 'disco'], ['take me to a festival', 'festival']]) assert.equal(understand(words, now).look.backdrop, place, words);
   for (const words of ['disco', 'disco dance', 'do the disco dance']) { const r = understand(words, now); assert.deepEqual(r.plays, ['disco'], words); assert.equal(r.look.backdrop, undefined, words); }
 });
+
+test('the café: from outside the door nothing of its front stands before the two inside', () => {
+  const p = REAL_PLACES.cafe({ calm: () => true }), near = p.group.getObjectByName('near'), camera = new THREE.PerspectiveCamera(), drawn = (z) => { camera.position.set(0, 1.5, z); camera.updateMatrixWorld(); near.onBeforeRender(null, null, camera); return near.geometry.drawRange.count; };
+  p.group.updateMatrixWorld(); assert.equal(drawn(6), 0); assert.equal(drawn(3), Infinity); assert.equal(drawn(8), 0); p.dispose();
+});

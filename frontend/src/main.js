@@ -603,7 +603,9 @@ world = initWorld({
 myPlace = createDoor({ stage, pets, getAvatar: () => avatar, place(name) { datePlace = name; showPlace(); }, allowed: () => (world.away ? 'Come back from where you are first.' : mayWalk()), onEnter() { if (world.on) world.leave(); clearStage(); } });
 
 // ---- stories one plays (story/, docs/STORY.md) ----
-story = createStoryDoor({ stage, getAvatar: () => avatar, place(name) { datePlace = name; showPlace(); }, reducedMotion: () => mq.matches, allowed: () => (world.away ? 'Come back from where you are first.' : mayWalk()), tell: (words) => world.tell(words), onEnter() { if (world.on) world.leave(); if (myPlace.on) myPlace.leave(); clearStage(); } });
+story = createStoryDoor({ stage, getAvatar: () => avatar, place(name) { datePlace = name; showPlace(); }, rooms, reducedMotion: () => mq.matches, allowed: () => (world.away ? 'Come back from where you are first.' : mayWalk()), tell: (words) => world.tell(words), onEnter() { if (world.on) world.leave(); if (myPlace.on) myPlace.leave(); clearStage(); } });
+
+dating?.stories?.(story);
 
 // ---- render loop ----
 const meter = createFpsMeter();
@@ -629,6 +631,7 @@ function advance(dt, step) {
   party.update(dt);
   stage.followHeight(avatar.viewScale);
   living.update(dt);
+  story.late();
   stage.render(step);
 }
 // ---- the share card: a picture of the avatar to send to friends (card/, docs/SHARE_CARD.md) ----
