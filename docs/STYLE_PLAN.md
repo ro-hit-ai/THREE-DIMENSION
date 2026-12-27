@@ -71,6 +71,8 @@ Finish what is begun, in this order. Each step ends with a before and after pict
 ### Part B: places and screens (look session)
 
 1. **The square.** Evening sky, glowing shop fronts and signs of our own, lights in the trees, ground that catches the light, a fountain worth walking to, designed seating. *Done when* a phone picture from the starting point looks inviting with nobody in it.
+*Changed by the owner, 2026-12-27: points 2 and 3 are taken back. The first screen has five pictures and the menu six buttons, see docs/LAYOUT.md.*
+
 2. **The first screen.** One's own avatar large in a beautiful place; one main button, **Enter the World**; two small ones, **Clothes** and **My place**. Somebody without an avatar gets to making one with the same press.
 3. **The menu:** Home, World, Chats, Me. My place, clothes, pet and Tonight are reached from Home or Me. *Done when* everything reachable today is still reachable in at most three presses; write the list down and go through it.
 4. **The World's panels.** The large black box goes; small round glass buttons at the edges, each with a name for screen readers. The signs (wave, heart and so on) open from one button. Keep 64 px free above the menu for a line to write in later.

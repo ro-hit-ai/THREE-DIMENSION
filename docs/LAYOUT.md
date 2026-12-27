@@ -1,6 +1,6 @@
 # The page around the avatar
 
-One dark application: a top bar (name, Share card, the compass for the tour, Record), a menu of four (Home, World, Chats, Me), a drawer with the open
+One dark application: a top bar (name, Share card, the compass for the tour, Record), a menu of six (Home, My avatar, World, Friends, Talk, Present), a drawer with the open
 panel, and the avatar on a softly lit stage. The avatar has its own area (`#stage`): the menu and the drawer stand beside it, not on top of
 it. (On a phone the round corners of the sheet lie on the edge of the picture, and the card of the tour covers part of it.)
 
@@ -17,24 +17,24 @@ it. (On a phone the round corners of the sheet lie on the edge of the picture, a
   the tabs of **Talk** (Speak, AI chat, Conversation, Live room). Closing only hides a panel: a live room or a conversation goes on.
 - **Long explanations**: give the text the class `help`. It is hidden until `?` in the drawer is pressed. Anything about privacy or
   permission stays in sight.
-- `ui/home.js`, `home.css`: the first screen, behind **Home**, and the app opens with it: one's own avatar, large, on the square of the World with a street in the last light behind it, one button,
-  **Enter the World**, and beside it **Clothes** and **My place**. Somebody who has never made an avatar is led to Character by the first press, and into the World by the next. The words lie over
-  the stage and let touches through, so the avatar can be turned. `main.js` puts it there (`openHome`): first a picture of the same view (`public/ui/square.webp`, `square-tall.webp`), then, once the
-  avatar is drawn, the square itself, built a little in every frame; so the World has it already. Opening anything else ends it, and the backdrop chosen under Style is back. After changing
-  `places/plaza.js` take both pictures anew: the stage at the size of a phone and of a computer, without the avatar. Leaving the World or my place leads back here.
+- `ui/home.js`, `home.css`: the first screen, behind **Home**, and the app opens with it (the owner's choice, 2026-12-27, over one button into the World): the avatar on the rooftop, or on the
+  backdrop picked under Style, waving, and five pictures: make my avatar, walk in the World, find friends, chat with it, my place. `main.js` builds the rooftop a little in every frame once the
+  avatar is drawn (`openHome`). Opening anything, or touching the avatar, ends it. Somebody new who presses **Make my avatar** finds **Enter the World** under the editor. Leaving the World or my
+  place leads back here. The first screen before this one (the square, `home` in `party.js`, `public/ui/square*.webp`) is not used now.
 - The line the app is about, for texts elsewhere: "Go on the date before you meet."
-- `dating/tonight.js`, `tonight.css`: what **Tonight** under Me opens. One person at a time, large: portrait, name, age, city, one sentence on why you two fit (only from what the backend says),
+- `dating/tonight.js`, `tonight.css`: what **Tonight** in the head of Friends opens. One person at a time, large: portrait, name, age, city, one sentence on why you two fit (only from what the backend says),
   where to, when, **Ask them out** and **Someone else**; Block and Report always in sight. First whoever said yes to being asked, with the place and time that were picked, then friends who
   are around (known only while we are on the square), then who suits us, then the other friends. Someone else puts a person aside for this evening in this tab only; nothing is told to the
   backend. The asking itself is `askOut` (`docs/DATING_EVENING.md`). It opens and closes with the event `tonight` on the document. Without a profile it leads to the questions, and back.
-- **Chats** is the Friends panel, opening on the chats. **Me** (`#me-panel`) holds the avatar, clothes, profile, pet and my place, and under More Tonight, Talk, Present, the share card and the tour.
-  The old buttons keep their ids (`nav-avatar`, `nav-place`, `nav-talk`, `nav-present`, `nav-dating`), so whatever pressed them still does.
+- **Friends** opens on the chats for whoever has a profile, from the menu; from the picture on Home on who suits you. **Tonight** stands beside its title.
+- `ui/next.js`, `next.css`: **Next** at the foot of the drawer, two features that go well after the open panel. Not in Friends, not while somebody new is shown the way
+  into the World (`#drawer-on`), not beside the square, and not on a short phone or one on its side.
 - `ui/hello.js`, `hello.css`: what comes when the page opens, in place of a whole screen: a small alert beside the menu (on a phone over the line to write in). It leads to Friends,
   or to the tour for somebody new. It goes by itself after 12 seconds, except for an invited friend without a profile; its cross keeps it away for good (`helloOff` in this browser).
 - `ui/maker.js`, `maker.css`: "Photo to avatar", always on the stage while no panel, world or home screen is open: one press opens the Photo panel. On the first visits it is a small
   card: upload my photo, or by hand (Character). Once a way was chosen or the card closed (`makerSeen` in this browser) only the button stays. On the friends' page, which leaves photos
   out, it is "Make my avatar" and opens Character. While the card is open, the alert of `ui/hello.js` waits behind it. The changing faces are hair pictures of `public/ui`.
-- **My avatar** (under Me) has the tabs Character, Dress up, Moves, Pet and Photo (`#avatar-tabs`), as Talk has its own.
+- **My avatar** has the tabs Character, Dress up, Moves, Pet and Photo (`#avatar-tabs`), as Talk has its own.
 - `ui/pictures.js`: picture tiles and colour swatches. The list or colour box stays the real control, so the code behind it did not change.
 - `ui/welcome.js`: the tour of four steps, each beside the menu button it is about: behind the compass in the top bar, and offered by the small alert until it was seen (kept in this browser as `studioWelcomed`).
 - `stage.js`: the stage's backdrop and the pool of light on the floor. The avatars and their lights are not changed by the page's look.
@@ -50,8 +50,8 @@ deeper. A new heading (`h3` in Dress up, `titles` in `specEditor.js`) gets its b
 **On phones and tablets** (`ui/choices.css`): in Character, Dress up, Moves, Pet and Photo everything to press is at least 44 px. On a small screen lists of pictures and colours run
 sideways, and Style shows **Suggest an outfit** only under Looks, so the choices get the height.
 
-**A new panel**: a row with the class `me-row` in `#me-panel` (or a tab in `#avatar-tabs` or `#talk-tabs`) and the panel in `#drawer` (index.html), and a line
-in the list in `ui/shell.js`.
+**A new panel**: a button with the class `nav-btn` in `#rail` (or a tab in `#avatar-tabs` or `#talk-tabs`) and the panel in `#drawer` (index.html), and a line
+in the list in `ui/shell.js`, and what comes after it in `ui/next.js`.
 
 The four pictures of the home screen come from `tools/make-home-pictures.mjs`.
 
@@ -93,10 +93,12 @@ Counted from the first screen (**Home**). The numbers are presses.
 
 | Where | 1 | 2 | 3 |
 |---|---|---|---|
-| **Enter the World** or **World** | the square | Hang out, Drive, Places, who is here, a line to write, the signs, Friends (with a profile) | a place, going to a person, sitting, Mute, Block, Report (under a person's dots), Leave |
-| **Clothes** | looks | hair, clothes, extras, jewellery, scene; the tabs Character, Moves, Pet, Photo | one piece, a gesture, a pet, a photo to choose |
+| **Walk in the World** or **World** | the square | Hang out, Drive, Places, who is here, a line to write, the signs, Friends (with a profile) | a place, going to a person, sitting, Mute, Block, Report (under a person's dots), Leave |
+| **Make my avatar** or **My avatar** | the face and body | the tabs Style (clothes, jewellery, scene), Moves, Pet, Photo | one piece, a gesture, a pet, a photo to choose |
 | **My place** | the room | Furnish, Sit, Day, Leave | a piece of furniture |
-| **Chats** | the chats, or making a profile | one chat, new people | what one can do there |
-| **Me** | the list | My avatar, Clothes, My profile, My pet, My place, Tonight, Talk, Present, Share card, Show me around | Speak, AI chat, Conversation, Live room (tabs of Talk) |
+| **Find friends** or **Friends** | who suits you, the chats, or making a profile | one chat, my profile, **Tonight** | what one can do there |
+| **Chat with your avatar** or **Talk** | the AI chat, or Speak | Speak, AI chat, Conversation, Live room | |
+| **Present** | the slides | playing the talk | |
+| **Share card**, the compass | the card, the tour | | |
 
-Somebody new has no avatar yet: **Enter the World** opens the editor first, with a button **Enter the World** under it until they have been there once.
+Somebody new who begins with **Make my avatar** has a button **Enter the World** under the editor until they have been there once.

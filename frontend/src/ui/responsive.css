@@ -42,6 +42,7 @@
   .nav-btn { flex: 0 1 112px; font-size: 13px; } #rail { justify-content: center; gap: 10px; }
   #drawer { left: 50%; right: auto; width: min(760px, 100%); translate: -50% 0; }
   #drawer > :is(aside, section) { padding-inline: 24px; } #drawer-head { padding-inline: 24px 18px; } #drawer .drawer-tabs { margin-inline: 24px; }
+  body.at-home { --stage-bottom: calc(var(--nav-h) + 262px); } #home { height: 280px; padding: 22px 28px; } #home-go { grid-template-columns: repeat(4, 1fr); } #home-go img { height: 92px; }
   #dating-greet { grid-template-columns: 1fr 1fr; } #dating-greet > :is(h3, ul, .hint) { grid-column: 1 / -1; }
 }
 

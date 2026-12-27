@@ -1,0 +1,15 @@
+/* "Next" at the foot of the drawer (ui/next.js). */
+#drawer-next { flex: none; display: flex; align-items: center; gap: 8px; margin-top: auto; padding: 8px 18px; border-top: 1px solid var(--line); color: var(--muted); font-size: var(--t-small); }
+#drawer-next[hidden], body.on-square #drawer-next, #drawer-on:not([hidden]) ~ #drawer-next { display: none; } /* one way on at a time: somebody new is led into the World first */
+#drawer-next button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 7px; min-width: 0; min-height: 38px; padding: 4px 8px; font-size: var(--t-small); font-weight: 600; white-space: nowrap; }
+#drawer-next svg { flex: none; width: 18px; height: 18px; fill: none; stroke: var(--accent-ink); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+#drawer-title { outline: none; }
+@media (max-width: 560px), (max-width: 1100px) and (orientation: portrait) { #drawer-next { padding: 5px 14px; } #drawer-next button { min-height: 44px; } }
+/* the sheet grows by the height of "Next" where what one presses would go out of sight */
+@media (max-width: 560px) and (min-height: 741px), (min-width: 561px) and (max-width: 1100px) and (orientation: portrait) {
+  body[data-panel='speech-panel']:not(:has(#speech-options[open])) { --sheet: 326px; }
+  body[data-panel='speech-panel']:has(#speech-status[data-kind='error']:not(:empty)):not(:has(#speech-options[open])) { --sheet: 404px; }
+  body[data-panel='talk-panel'] { --sheet: calc(47dvh + 54px); } body[data-panel='chat-panel'] { --sheet: calc(max(54dvh, min(390px, 62dvh)) + 54px); }
+}
+/* no room for it: a short phone, or one on its side */
+@media (max-width: 560px) and (max-height: 740px), (max-height: 520px) { #drawer-next { display: none; } }
