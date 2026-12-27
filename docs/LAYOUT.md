@@ -29,6 +29,8 @@ it. (On a phone the round corners of the sheet lie on the edge of the picture, a
   backend. The asking itself is `askOut` (`docs/DATING_EVENING.md`). It opens and closes with the event `tonight` on the document. Without a profile it leads to the questions, and back.
 - **Chats** is the Friends panel, opening on the chats. **Me** (`#me-panel`) holds the avatar, clothes, profile, pet and my place, and under More Tonight, Talk, Present, the share card and the tour.
   The old buttons keep their ids (`nav-avatar`, `nav-place`, `nav-talk`, `nav-present`, `nav-dating`), so whatever pressed them still does.
+- `ui/next.js`, `next.css`: **Next** at the foot of the drawer, two features that go well after the open panel. Not in Me (a menu itself) or Chats, not while somebody new is shown the way
+  into the World (`#drawer-on`), not beside the square, and not on a short phone or one on its side.
 - `ui/hello.js`, `hello.css`: what comes when the page opens, in place of a whole screen: a small alert beside the menu (on a phone over the line to write in). It leads to Friends,
   or to the tour for somebody new. It goes by itself after 12 seconds, except for an invited friend without a profile; its cross keeps it away for good (`helloOff` in this browser).
 - `ui/maker.js`, `maker.css`: "Photo to avatar", always on the stage while no panel, world or home screen is open: one press opens the Photo panel. On the first visits it is a small
@@ -51,7 +53,7 @@ deeper. A new heading (`h3` in Dress up, `titles` in `specEditor.js`) gets its b
 sideways, and Style shows **Suggest an outfit** only under Looks, so the choices get the height.
 
 **A new panel**: a row with the class `me-row` in `#me-panel` (or a tab in `#avatar-tabs` or `#talk-tabs`) and the panel in `#drawer` (index.html), and a line
-in the list in `ui/shell.js`.
+in the list in `ui/shell.js`, and what comes after it in `ui/next.js`.
 
 The four pictures of the home screen come from `tools/make-home-pictures.mjs`.
 
