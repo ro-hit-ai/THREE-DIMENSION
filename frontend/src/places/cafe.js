@@ -91,7 +91,7 @@ export function cafe({ evening = false, calm = () => false } = {}) {
   kit.sheet(wall(2 * X, H, BIG), paint(1536, 512, bricks(evening)), { at: [0, 0, BACK], name: 'back' });
   kit.sheet(together([[wall(FRONT - BACK, H, SIDE), right], [wall(FRONT - BACK, H, [], 4), left], [wall(2 * X, H, DOOR), front]]), paint(1536, 512, evening ? plaster('#e9dcc6', '#2c4a41') : plaster('#857470', '#2b2730')), { name: 'sides' });
   const up = new THREE.PlaneGeometry(2 * X, FRONT - BACK, 24, 22).rotateX(Math.PI / 2).translate(0, H, MID); kit.sheet(up, paint(16, 16, (g) => { g.fillStyle = evening ? '#efe3cf' : '#7f706c'; g.fillRect(0, 0, 16, 16); }), { name: 'ceiling' });
-  for (let z = BACK + 1; z < FRONT; z += 1.55) (z > 1 ? near : kit).add(kit.box(2 * X, 0.2, 0.14), evening ? '#6b4428' : '#3b2622', { at: [0, H - 0.1, z] });
+  for (let z = BACK + 1; z < FRONT; z += 1.55) near.add(kit.box(2 * X, 0.2, 0.14), evening ? '#6b4428' : '#3b2622', { at: [0, H - 0.1, z] });
   const view = () => new THREE.PlaneGeometry(17, 17 * 0.32);
   kit.sheet(together([[view(), { at: [2, 1.75, BACK - 2.6] }], [view(), { at: [X + 2.6, 1.75, 0], turn: [0, -Math.PI / 2, 0] }], [view(), { at: [0, 1.75, FRONT + 2.6], turn: [0, Math.PI, 0] }]]), paint(1024, 320, street(evening), { seed: 5 }), { glow: evening ? 0.9 : 1.1, fog: false, name: 'street' }).renderOrder = 9;
   // window frames with thin bars, and a sill
