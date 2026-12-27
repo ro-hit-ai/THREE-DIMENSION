@@ -17,3 +17,4 @@
   body.typing #world > .world-phone { max-height: calc(100% - 20px); bottom: 10px; } body.typing #world:has(> .world-phone:not([hidden], [data-state='rings'])) > .world-side { display: none; }
 }
 @media (max-height: 480px) { #world > .world-phone { top: 8px; bottom: 8px; max-height: none; } #world > .world-phone[data-state='rings'] { bottom: auto; } }
+@media (min-width: 761px) and (max-width: 900px) and (min-height: 481px) { #world > .world-phone { top: 72px; max-height: min(520px, calc(100% - 160px)); } } /* below who is here */
