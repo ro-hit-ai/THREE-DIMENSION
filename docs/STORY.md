@@ -1,0 +1,61 @@
+# Story mode
+
+Wanted by the Commander on 27 December 2026: holographic phones, a circus of holographic animals, flying cars and the time after the end of the world, as stories one plays, not as
+places one only looks at. All four are one world.
+
+**The year is 2090.** The city floats above the clouds. Real animals are only remembered; people know them as light. Below the clouds lies the old city, dark and empty.
+Each story is about ten minutes, for one or two, in five or six short scenes: read a line, do something, choose something. The choices lead to different ends. First: *The Last Circus*
+(12 ways, 4 ends). Nothing here needs a language model or an outside service: words, pictures and animals are our own.
+
+It is for grown-ups: wonder, night, some unease. No blood, no weapons, nobody dies on screen. Not a children's cartoon and not a neon arcade: few colours, dark, light with a direction.
+
+## Files
+
+| File | What | Who |
+|---|---|---|
+| `src/story/tale.js` | the rules: scenes, found things, choices, two pages together. No DOM, no three.js | controller |
+| `src/story/lastCircus.js` | the first story: only words and what follows what | controller |
+| `src/story/flight.js` | flying after the sparks | controller |
+| `src/story/index.js`, `story.css` | the page: goes in and out, camera, words, buttons | controller |
+| `src/story/places/` `terrace.js`, `skyroad.js`, `circus.js`, `oldcity.js` | the places and the flying car | look session |
+| `src/story/holo/` `light.js`, `animals.js`, `phone.js` | what holograms look like, the animals, the phone in the hand | Hair session |
+
+Everything is fetched only when a story is opened (`import()`), so the first download stays as it is.
+
+## How two play
+
+One page leads and alone says how far the story is; the other sends what it found and wants until it is heard. Each reads at its own speed. A choice counts when both want the same. If they
+want different things they have 45 seconds to talk, then a coin decides; if only one answers, that counts after 60. If one leaves, the other goes on alone. The flight: both lean, and
+the car does what both together want. One cannot fail; a missed spark comes again.
+
+## What a place gives
+
+A function like those in `src/places/index.js`: `(options) => { group, background, fog, light, update(dt), dispose() }`, and besides:
+
+- `spots`: `me`, `them`: `[x, z, yaw]` where the two stand; `eye`: `[x, y, z]` and `at`: `[x, y, z]`, the camera and what it looks at, for a phone held upright and good on a laptop too;
+  one `[x, y, z]` for each id of the scene's task (middle of the thing one presses); animals: `[x, y, z, yaw]`.
+- `when(scene, picks)`: a scene of the story has begun here (names in `lastCircus.js`); the place sets its light and what is there. Also called for the first one.
+- `lit(id)`: this thing was found or lit: it glows, burns, comes on. It stays so until the next `when`.
+
+| Place | Scenes | Spots besides | What it is |
+|---|---|---|---|
+| `terrace` | call, free | `lion` | a terrace of the floating city at night: towers with lit windows, clouds below, room for a car. In `free` Noor runs over the roofs: `run`: a list of `[x, y, z]` |
+| `skyroad` | crossing, flight | | the flying car from behind, the two in it, clouds, towers far and near. `fly(at, ahead)` each frame: `at` { s, x, y, lean, rise } and `ahead` [{ k, s, x, y }] from `flight.js`; x to the right and y up in metres. `when` with `picks.way`: `storm` (rain, far lightning, no flashing) or `towers`. `seats`: { me, them } `[x, y, z, yaw]` |
+| `circus` | ring, news, home | `paw`, `ticket`, `radio`, `lion`, `whale`, `elephants` (3) | a ring with a floor of dark glass under a tent of light; the empty place in the middle; in `news` one sees the small golden light far below |
+| `oldcity` | below, noor, light, answer | `l1` … `l4`, `lion`, `eyes` | a street that has been empty for sixty years: plants on the walls, one parked car, a bus stop, fog. The street lamps come on with `lit`. In `light` all lamps down the street wake up one after the other and a window opens; in `answer` two eyes that reflect light at the end of the street |
+
+Not heavier than the rooftop is now (triangles, draw calls), calm mode (`reducedMotion`) without fast movement, nothing downloaded, no package.
+
+## What a hologram gives
+
+- `light.js`: `holoMaterial({ colour, strength })`: see-through light with fine lines, brighter at the edges, drawn after the solid things; `mood` 0 … 1 from strong to going out. One look
+  for all: warm gold for Noor, pale ivory and blue for the others. Works with *Stylized* too. No flicker faster than twice a second.
+- `animals.js`: `createHoloAnimal(kind)`, kind: `lion`, `elephant`, `whale`: `{ object3d, update(dt), walk(on), look([x, y, z] | null), light(0 … 1), solid(0 … 1), dispose() }`. Feet (the whale: its middle) at 0,
+  size as in nature, front along +z. It breathes, turns its head and ears; `walk` moves the legs, not the place. `solid` makes the lion real, for the end *light*. Shapes grown up and true to
+  nature, not toys.
+- `phone.js`: `createHoloPhone(avatar)`: `{ ring(), open(), close(), update(dt), dispose() }`: a thin glass phone in the avatar's hand, a soft light when it rings, and when open a pane of light
+  over it. The words on the pane are the page's (`.story-phone`), so that they can be read.
+
+## Adding a story
+
+A file like `lastCircus.js`. The test in `test/story.test.js` walks every way through it: each must end, each scene and each end must be reached, no line longer than 130 letters.
