@@ -15,8 +15,8 @@ export function breath(time, period = 4.2) {
 /** Slow wander that never repeats exactly: three sines at unrelated speeds, -1..1. */
 export const wander = (time, seed = 0) => (Math.sin(0.53 * time + seed) * 0.5 + Math.sin(0.31 * time + 1.7 * seed + 1.3) * 0.33 + Math.sin(0.87 * time + 2.9 * seed + 0.4) * 0.17);
 
-/** The face at rest: a trace of a smile that also reaches the cheeks and the lids, so nobody stares. A mood, a gesture's own face and speech go over it. */
-export const REST_FACE = { smile: 0.24, cheek: 0.2, squint: 0.08, browUp: 0.08 };
+/** The face at rest: a slight smile, the corners up, that also reaches the cheeks and the lids, so nobody stares. A mood, a gesture's own face and speech go over it. */
+export const REST_FACE = { smile: 0.6, cheek: 0.46, squint: 0.1, browUp: 0.13 };
 /** Always-on layer: breathing and a slight sway, round a relaxed stance: the weight a little on one leg, the head a little to one side. */
 export function idle(time, ctx) {
   const m = ctx.reduced ? 0.25 : 1;
@@ -40,7 +40,7 @@ export function idle(time, ctx) {
 
 const wave = {
   duration: 2.8, fadeIn: 0.4, fadeOut: 0.5,
-  face: { smile: 0.6, cheek: 0.45, browUp: 0.35 }, faceMix: 0.7, // a friendly face (moods.js channels); faceMix: how far it takes over from the mood
+  face: { smile: 0.92, cheek: 0.72, browUp: 0.35 }, faceMix: 0.7, // a friendly face (moods.js channels); faceMix: how far it takes over from the mood
   pose(t, ctx) {
     const a = ctx.reduced ? 0.4 : 1;
     const osc = Math.sin(TAU * 2.1 * t) * smoothstep(0.35, 0.8, t);

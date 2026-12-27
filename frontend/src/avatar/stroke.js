@@ -3,7 +3,7 @@ const smooth = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a
 const THIGH = 0.45;
 export const stroke = {
   duration: 3.4, fadeIn: 0.55, fadeOut: 0.6,
-  face: { smile: 0.75, cheek: 0.55, squint: 0.15 }, faceMix: 0.8,
+  face: { smile: 0.92, cheek: 0.72, squint: 0.17 }, faceMix: 0.8,
   pose(t, ctx, { low = 0.3, turn = 0 } = {}) {
     const hip = 1.0 + 0.35 * low, knee = 1.75 + 0.45 * low, s = ctx?.reduced ? 0.3 : 1, over = Math.sin(2 * Math.PI * 0.95 * t) * smooth(0.4, 0.9, t) * s, lean = 0.34 + 0.24 * low;
     return {

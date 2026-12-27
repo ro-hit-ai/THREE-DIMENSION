@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-const CURL = { rest: [0.14, 0.1, 0.17, 0.22, 0.27, 0.9], hip: [0.05, 0.2, 0.28, 0.34, 0.4, 0.9], pocket: [-0.05, 0.3, 0.36, 0.42, 0.46, 1], round: [0.25, 0.42, 0.46, 0.5, 0.52, 1], soft: [0.12, 0.16, 0.24, 0.32, 0.38, 0.95] };
+const CURL = { rest: [0.14, 0.1, 0.17, 0.2, 0.23, 1], hip: [0.05, 0.2, 0.28, 0.34, 0.4, 0.9], pocket: [-0.05, 0.3, 0.36, 0.42, 0.46, 1], round: [0.25, 0.42, 0.46, 0.5, 0.52, 1], soft: [0.12, 0.16, 0.24, 0.32, 0.38, 0.95] };
 
 /**
  * The poses of each figure, in turn; the first is the one the first screen opens with. Even ones stand on the left leg, odd ones on the right (stand.js).

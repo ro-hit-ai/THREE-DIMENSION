@@ -19,7 +19,7 @@ export const REACTION_NAMES = ['wave', 'laugh'];
  */
 export const MOODS = {
   happy: {
-    face: { smile: 0.85, cheek: 0.75, squint: 0.2, browUp: 0.15 },
+    face: { smile: 1, cheek: 0.88, squint: 0.24, browUp: 0.2 },
     gesture: 'mood_happy',
     pose: (t) => ({ spine: [-0.03, 0, 0], neck: [-0.015, 0, 0], head: [-0.04, 0, 0.05 + 0.02 * wander(t, 1.3)], shoulder_l: [0, 0, -0.03], shoulder_r: [0, 0, 0.03] }),
   },
@@ -44,7 +44,7 @@ export const MOODS = {
 // ---- the gestures that go with them: played through avatar.play like any other (not buttons of their own) ----
 const mood_happy = {
   duration: 1.8, fadeIn: 0.3, fadeOut: 0.5,
-  face: { smile: 1, cheek: 0.9, squint: 0.3, browUp: 0.25 },
+  face: { smile: 1.05, cheek: 0.95, squint: 0.32, browUp: 0.25 },
   pose(t, ctx) { // a little bounce with the hands opening out
     const a = ctx.reduced ? 0.35 : 1, bounce = ctx.reduced ? 0 : Math.abs(Math.sin(TAU * 1.25 * t)) * (1 - smoothstep(1.0, 1.4, t));
     return {
