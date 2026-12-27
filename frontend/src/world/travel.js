@@ -36,7 +36,7 @@ export function createTravel({ lobby, sit, groups, onOpen = () => {}, ideas = ()
   const form = el('form', { className: 'world-row' }, line, el('button', { type: 'submit', className: 'primary', textContent: 'Go' })), said = el('p', { className: 'world-trouble' }), body = el('div', { className: 'travel-body' }), title = el('h3', { tabIndex: -1 });
   said.setAttribute('role', 'status');
   const box = el('div', { className: 'world-report world-travel', role: 'dialog', hidden: true }, el('div', { className: 'world-head' }, title, closeBtn(() => close())), form, said, body); box.setAttribute('aria-label', 'Where to?');
-  const opener = label(button('', () => (box.hidden ? open() : close()), 'world-travel-open'), 'compass', 'Places');
+  const opener = label(button('', () => (box.hidden ? open() : close()), 'world-travel-open'), 'map', 'Places');
   function open(what = null) { onOpen(); picked = what; said.textContent = ''; line.value = ''; box.hidden = false; drawn = ''; draw(); (matchMedia('(pointer: coarse)').matches ? title : line).focus({ preventScroll: true }); } // on a phone the keyboard would cover the choices
   function close() { box.hidden = true; picked = null; }
   const done = (act) => { close(); act(); };
@@ -81,7 +81,7 @@ export function createTravel({ lobby, sit, groups, onOpen = () => {}, ideas = ()
       title.textContent = 'Where to?';
       body.replaceChildren(...[
         ...ideas().map(idea),
-        tiles(...['drive', 'beach', 'mountains', 'rooftop'].map((k) => tile(placeName(k)[0], upper(placeName(k)[1]), () => go({ place: k }))), tile('sofa', 'Sit down', () => go({ sit: true })), tile('people', 'By topic', () => go({ groups: true }))),
+        tiles(...['drive', 'beach', 'mountains', 'rooftop'].map((k) => tile(placeName(k)[0], upper(placeName(k)[1]), () => go({ place: k }))), tile('sofa', 'Sit down', () => go({ sit: true })), tile('smile', 'By topic', () => go({ groups: true }))),
         people.length ? head('Or go to someone') : null, people.length ? el('div', { className: 'travel-people' }, ...people.map((p) => button(p.met ? `${p.name} · met before` : p.name, () => go({ who: p.id })))) : null].filter(Boolean));
     }
   }

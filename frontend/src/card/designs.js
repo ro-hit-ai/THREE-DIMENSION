@@ -5,7 +5,7 @@ export const SIZES = { post: { label: 'Post', width: 1080, height: 1350 }, story
 export const DESIGNS = [
   { id: 'cover', label: 'Cover', part: 'half' }, { id: 'card', label: 'Collector card', part: 'half' }, { id: 'polaroid', label: 'Polaroid', part: 'half' }, { id: 'sticker', label: 'Sticker', part: 'bust', width: 1024, height: 1024 },
 ];
-export const COLOURS = ['#7452f5', '#ff5c7a', '#ff9a3d', '#14a89a', '#2f7de0', '#1c1f2b'];
+export const COLOURS = ['#6a1f2c', '#1c1f2b', '#24493c', '#9a7433', '#2f5272', '#6b4fc4'];
 const SANS = "Inter, 'Segoe UI', 'Noto Sans', system-ui, sans-serif", SERIF = "Georgia, 'Noto Serif', 'Times New Roman', serif";
 export const sizeOf = (design, size) => { const d = DESIGNS.find((x) => x.id === design); return d.width ? { width: d.width, height: d.height } : SIZES[size]; };
 

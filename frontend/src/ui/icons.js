@@ -1,5 +1,10 @@
-// The line icons for buttons and lists: one stroke, the colour of the words beside them (as in the main menu). Emoji are for what people send each other.
+// The line icons for buttons and lists: one stroke, the colour of the words beside them (as in the main menu). One sign, one meaning: globe the World, friends Friends, chat talk, map places, compass on the way to somebody, smile company. Emoji are for what people send each other.
 const PATHS = {
+  globe: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM3.5 12h17M12 3.5c2.6 2.3 3.8 5.2 3.8 8.5s-1.2 6.2-3.8 8.5c-2.6-2.3-3.8-5.2-3.8-8.5s1.2-6.2 3.8-8.5Z',
+  friends: 'M9 5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM2.5 20c0-3.7 2.9-6 6.5-6s6.5 2.3 6.5 6M15.5 5.3a3.5 3.5 0 0 1 0 6.4M18 14.6c2.1.8 3.5 2.7 3.5 5.4',
+  chat: 'M20 4H4a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h3v4l5-4h8a1 1 0 0 0 1-1V5a1 1 0 0 0-1-1ZM8 10.5h.01M12 10.5h.01M16 10.5h.01',
+  present: 'M3 4h18M4.5 4v11h15V4M12 15v3M8 21l4-3 4 3M8.5 11.5l2.5-3 2 2 2.5-3',
+  lamp: 'M8.5 4h7l3 8.5h-13zM12 12.5V20M8.5 20h7',
   hanger: 'M12 9V7.4a2 2 0 1 0-2-2M12 9l8.4 6.2c1.1.8.5 2.6-.9 2.6h-15c-1.4 0-2-1.8-.9-2.6z',
   scissors: 'M6 3.8a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8zM6 15.4a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8zM8 7.6 20 18M8 16.4 20 6',
   shirt: 'M8.6 4 4 6.4 5.4 11l2.1-.7V20h9v-9.7l2.1.7L20 6.4 15.4 4a3.5 3.5 0 0 1-6.8 0z',

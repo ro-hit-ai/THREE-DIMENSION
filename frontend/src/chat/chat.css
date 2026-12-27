@@ -4,16 +4,16 @@
 #chat-model[data-ready='false'] { color: var(--warn); } #chat-model[data-ready='true'] { display: none; } /* said only when something is missing */
 #chat-log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; min-height: 90px; }
 #chat-panel > #chat-log { flex: 1 1 90px; } /* the list gives way, the box to write in stays in view */
-#chat-log li { padding: 6px 10px; border-radius: 12px; max-width: 85%; line-height: 1.35; overflow-wrap: anywhere; }
+#chat-log li { padding: 6px 10px; border-radius: var(--r-card); max-width: 85%; line-height: 1.35; overflow-wrap: anywhere; }
 #chat-log li.user { align-self: flex-end; background: var(--accent); color: var(--on-accent); }
 #chat-log li.assistant { align-self: flex-start; background: var(--soft); color: var(--ink); }
-#chat-log li.assistant small { display: block; opacity: 0.65; font-size: 11px; margin-top: 2px; }
+#chat-log li.assistant small { display: block; opacity: 0.65; font-size: var(--t-small); margin-top: 2px; }
 #chat-log li.empty { align-self: stretch; margin: auto 0; padding: 0; background: none; max-width: none; text-align: center; }
-#chat-log li.empty strong { font-size: 18px; letter-spacing: -0.01em; } #chat-log li.empty p { margin: 4px 0 14px; color: var(--muted); }
-.chat-ideas { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; } .chat-ideas button { border-radius: 99px; padding: 9px 15px; }
+#chat-log li.empty strong { font-size: var(--t-title); letter-spacing: -0.01em; } #chat-log li.empty p { margin: 4px 0 14px; color: var(--muted); }
+.chat-ideas { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; } .chat-ideas button { border-radius: var(--r-pill); padding: 9px 15px; }
 /* one box to write in, with the microphone and Send inside, as in Speak */
-.chat-input { display: flex; align-items: flex-end; gap: 6px; padding: 6px; border: 1px solid var(--edge); border-radius: 20px; background: var(--soft); } .chat-input:focus-within { border-color: var(--accent-ink); }
-#chat-text { flex: 1; min-width: 0; min-height: 44px; padding: 5px 8px; border: 0; outline: none; background: none; font: inherit; font-size: 15px; resize: none; }
+.chat-input { display: flex; align-items: flex-end; gap: 6px; padding: 6px; border: 1px solid var(--edge); border-radius: var(--r-sheet); background: var(--soft); } .chat-input:focus-within { border-color: var(--accent-ink); }
+#chat-text { flex: 1; min-width: 0; min-height: 44px; padding: 5px 8px; border: 0; outline: none; background: none; font: inherit; font-size: var(--t-strong); resize: none; }
 .chat-input button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 50%; } .chat-input svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 #chat-stop:disabled, #chat-clear:disabled { display: none; } .chat-row label { margin-right: auto; }
 #chat-mic[aria-pressed='true'] { background: var(--rec); color: #fff; }
@@ -21,14 +21,14 @@
 .chat-row label { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
 #chat-status { margin: 0; min-height: 1.2em; }
 #chat-status[data-kind='error'] { color: var(--bad); }
-#chat-panel .hint { margin: 0; font-size: 12px; color: var(--muted); }
+#chat-panel .hint { margin: 0; font-size: var(--t-small); color: var(--muted); }
 /* Phones and low windows: one row of buttons, so the answers keep their place. */
 @media (max-width: 560px), (max-width: 1100px) and (orientation: portrait), (max-height: 520px) {
   #chat-panel { gap: 8px; }
   .chat-row { flex-wrap: nowrap; justify-content: space-between; gap: 5px; }
-  .chat-row button { padding-inline: 9px; font-size: 12px; white-space: nowrap; }
-  .chat-row label { font-size: 12px; }
-  #chat-panel .hint { font-size: 11px; line-height: 1.3; }
+  .chat-row button { padding-inline: 9px; font-size: var(--t-small); white-space: nowrap; }
+  .chat-row label { font-size: var(--t-small); }
+  #chat-panel .hint { font-size: var(--t-small); line-height: 1.3; }
 }
 @media (max-height: 520px) { .chat-row { gap: 3px; } .chat-row button { padding-inline: 6px; } }
-#chat-log li.user small { display: block; margin-top: 2px; font-size: 11px; opacity: 0.85; } /* what the page did about it (wishes.js) */
+#chat-log li.user small { display: block; margin-top: 2px; font-size: var(--t-small); opacity: 0.85; } /* what the page did about it (wishes.js) */

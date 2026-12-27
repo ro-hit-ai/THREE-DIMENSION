@@ -49,7 +49,7 @@ export function initCard({ opener, stage, getAvatar, getLook, fromPhoto, scene, 
   row('design', DESIGNS, (b, d) => { b.textContent = d.label; });
   row('pose', POSES, (b, p) => { b.append(p.label); });
   row('size', Object.entries(SIZES).map(([id, s]) => ({ id, ...s })), (b, s) => { b.textContent = s.label; });
-  row('colour', COLOURS.map((id, i) => ({ id, label: ['Violet', 'Coral', 'Orange', 'Teal', 'Blue', 'Night'][i] })), (b, c) => { b.style.setProperty('--c', c.id); b.ariaLabel = c.label; b.title = c.label; });
+  row('colour', COLOURS.map((id, i) => ({ id, label: ['Wine', 'Night', 'Forest', 'Brass', 'Blue', 'Violet'][i] })), (b, c) => { b.style.setProperty('--c', c.id); b.ariaLabel = c.label; b.title = c.label; });
 
   function draw() {
     const pose = POSES.find((p) => p.id === choice.pose), part = DESIGNS.find((d) => d.id === choice.design).part, key = `${pose.id} ${part}`;

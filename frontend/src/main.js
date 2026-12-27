@@ -231,7 +231,7 @@ const buttons = new Map();
 for (const name of avatar.gestureNames) {
   const b = document.createElement('button');
   b.type = 'button';
-  b.textContent = name[0].toUpperCase() + name.slice(1);
+  b.textContent = name === 'success' ? 'Cheer' : name[0].toUpperCase() + name.slice(1); // the same word as on the share card and in the World
   b.addEventListener('click', () => {
     for (const other of buttons.values()) other.classList.remove('playing');
     b.classList.add('playing');
@@ -259,7 +259,7 @@ for (const name of ['neutral', ...avatar.moodNames]) {
   moodButtons.set(name, b);
 }
 showMood();
-for (const name of avatar.reactionNames) {
+for (const name of avatar.reactionNames.filter((n) => !buttons.has(n))) { // a wave is among the gestures already
   const b = document.createElement('button');
   b.type = 'button';
   b.textContent = label(name);
