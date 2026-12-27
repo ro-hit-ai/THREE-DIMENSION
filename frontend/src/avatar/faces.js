@@ -41,6 +41,22 @@ export const FEATURES = {
   long: (x, y, z) => [0, -0.0075 * smooth(1.625, 1.565, y) * smooth(1.515, 1.55, y) * smooth(0.0, 0.05, z), 0],
   // the slope of the brows: up towards the temples, or flat and level
   arch: (x, y, z) => { const ax = Math.abs(x); return [0, 0.0034 * Math.max(-1, Math.min(1, (ax - 0.03) / 0.016)) * blob(ax - 0.034, y - 1.7065, 0.03, 0.01) * smooth(0.05, 0.08, z), 0]; },
+  // larger eyes without a ridge on the cheek: the skin round them gives way softly, and hardly forwards
+  open: (x, y, z, { eye, ball }) => { const d = [x - eye[0], y - eye[1], z - eye[2]], r = Math.hypot(...d), k = 0.14 * (ball ? 1 : (1 - smooth(0.019, 0.052, r)) * smooth(0, 0.018, Math.abs(x))); return [d[0] * k, d[1] * k, d[2] * k * (ball ? 1 : 1 - 0.75 * smooth(0.017, 0.026, r))]; },
+  // eyes further apart (ball and lids together) or closer
+  gap: (x, y, z, { eye, ball }) => [Math.sign(x) * 0.0021 * (ball ? 1 : (1 - smooth(0.02, 0.042, Math.hypot(x - eye[0], y - eye[1], z - eye[2]))) * smooth(0.006, 0.016, Math.abs(x))), 0, 0],
+  // everything below the eyes lower or higher: a long face or a short one, nose and mouth with it
+  tall: (x, y, z) => [0, -0.0075 * smooth(1.676, 1.612, y) * smooth(1.54, 1.578, y) * smooth(-0.03, 0.045, z), 0],
+  // a longer nose: tip and wings lower
+  noseLong: (x, y, z) => [0, -0.0042 * blob(x, y - 1.649, 0.021, 0.015) * smooth(0.082, 0.102, z), 0],
+  bridgeWide: (x, y, z) => [x * 0.3 * blob(x, y - 1.678, 0.016, 0.02) * smooth(0.075, 0.095, z), 0, 0],
+  // the ridge under the brows, further out
+  ridge: (x, y, z) => [0, -0.0008 * blob(Math.abs(x) - 0.028, y - 1.704, 0.024, 0.009) * smooth(0.06, 0.085, z), 0.0034 * blob(Math.abs(x) - 0.028, y - 1.704, 0.024, 0.009) * smooth(0.06, 0.085, z)],
+  // a square, wide chin or a pointed one; and one that stands forward
+  chinWide: (x, y, z) => [x * 0.42 * blob(Math.abs(x) - 0.018, y - 1.566, 0.022, 0.018) * smooth(0.035, 0.07, z), 0, 0],
+  jut: (x, y, z) => [0, 0, 0.0045 * blob(x, y - 1.568, 0.026, 0.016) * smooth(0.045, 0.08, z)],
+  // weight in the lower cheeks and under the chin
+  full: (x, y, z) => { const w = blob(Math.abs(x) - 0.05, y - 1.606, 0.026, 0.03) * smooth(-0.05, 0.05, z), u = blob(x, y - 1.545, 0.04, 0.014) * smooth(0.02, 0.06, z); return [Math.sign(x) * 0.0062 * w, -0.0035 * u, 0.0034 * w]; },
   // a narrower lower face, from the cheeks to the chin
   taper: (x, y, z) => [-x * 0.13 * smooth(1.65, 1.565, y) * smooth(1.5, 1.55, y) * smooth(-0.01, 0.04, z), 0, 0],
 };
@@ -51,7 +67,7 @@ export function featureDeltas(positions, features, eyes, isBall) {
   for (let i = 0; i < positions.length; i += 3) {
     const [x, y, z] = [positions[i], positions[i + 1], positions[i + 2]], on = { eye: eyes[x < 0 ? 0 : 1], ball: isBall(i / 3) };
     if (y < 1.5) continue;
-    for (const [k, amount] of used) { const d = on.ball && k !== 'eyes' ? null : FEATURES[k](x, y, z, on); if (d) for (let c = 0; c < 3; c++) out[i + c] += amount * d[c]; }
+    for (const [k, amount] of used) { const d = on.ball && !['eyes', 'open', 'gap'].includes(k) ? null : FEATURES[k](x, y, z, on); if (d) for (let c = 0; c < 3; c++) out[i + c] += amount * d[c]; }
   }
   return out;
 }
@@ -82,6 +98,14 @@ export const PAINT_GLSL = /* glsl */`
       d = max(d, 0.92 * max(browDark(p + vec2(0.0, t)), browDark(p - vec2(0.0, t)))); d = max(d, 0.85 * max(browDark(p + vec2(t * 0.8, 0.5 * t)), browDark(p - vec2(t * 0.8, 0.5 * t))));
       c = mix(c, browPaint.rgb * (0.75 + 0.5 * hash(floor(p * vec2(1500.0, 700.0)))), clamp((d - 0.12) * 2.1, 0.0, 1.0) * zone * browPaint.a);
     }
+    // some years: the fold from the nose to the corner of the mouth, two lines on the forehead, one between the brows, a shade under the eyes
+    if (browShape.y > 0.0) {
+      float t = clamp((0.648 - at.y) / 0.05, 0.0, 1.0), fold = exp(-pow((at.x - (0.041 + 0.024 * t)) / 0.0042, 2.0)) * smoothstep(0.655, 0.635, at.y) * smoothstep(0.588, 0.606, at.y);
+      float wave = 0.0022 * cos(at.x * 38.0), row = exp(-pow((at.y - 0.795 - wave) / 0.0021, 2.0)) + 0.8 * exp(-pow((at.y - 0.814 - wave) / 0.0021, 2.0)); row *= 1.0 - smoothstep(0.05, 0.095, at.x);
+      float frown = exp(-pow((at.x - 0.0125) / 0.0018, 2.0)) * smoothstep(0.732, 0.74, at.y) * (1.0 - smoothstep(0.752, 0.762, at.y));
+      float bag = exp(-pow((length((at - vec2(0.0714, 0.7164)) / vec2(0.034, 0.0235)) - 1.0) / 0.13, 2.0)) * smoothstep(0.712, 0.702, at.y);
+      c *= mix(vec3(1.0), vec3(0.66, 0.56, 0.52), clamp(browShape.y * (0.62 * fold + 0.42 * row + 0.4 * frown + 0.36 * bag), 0.0, 0.9));
+    }
     // lips: redder than the skin around them in the picture
     float mouth = 1.0 - smoothstep(0.85, 1.15, length((at - vec2(0.0, 0.5945)) / vec2(0.053, 0.0235)));
     if (mouth > 0.0) {
@@ -100,8 +124,8 @@ export const PAINT_GLSL = /* glsl */`
   }`;
 
 const rgb = (hex) => [1, 3, 5].map((i) => { const v = parseInt(hex.slice(i, i + 2), 16) / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
-const paintOf = ({ brow = ['#2a1c14', 0.6, 0.3], lip = ['#a8605a', 0.3], iris = ['#4a2c18', 0.9], line = 0, blush = 0, rest = 0.6 }) => ({
-  browPaint: [...rgb(brow[0]), brow[1]], browShape: [brow[2], 0], lipPaint: [...rgb(lip[0]), lip[1]], irisPaint: [...rgb(iris[0]), iris[1]], facePaint: [line, blush, rest],
+const paintOf = ({ brow = ['#2a1c14', 0.6, 0.3], lip = ['#a8605a', 0.3], iris = ['#4a2c18', 0.9], line = 0, blush = 0, rest = 0.6, age = 0 }) => ({
+  browPaint: [...rgb(brow[0]), brow[1]], browShape: [brow[2], age], lipPaint: [...rgb(lip[0]), lip[1]], irisPaint: [...rgb(iris[0]), iris[1]], facePaint: [line, blush, rest],
 });
 
 // [id, name, number of the bones, how much of them, features, paint, what to begin with]
@@ -121,7 +145,27 @@ const HER = [
   ['amara', 'Amara', 20, 0.7, { eyes: 1.65, tilt: 0.6, brows: 0.4, lips: 2.2, corners: 0.8, nose: 0.8, bridge: -0.1, cheeks: 1.35, hollow: 0.25, taper: 0.75, width: 0.5, long: 0.2, arch: 0.35 }, { brow: ['#0c0807', 0.95, 0.5], lip: ['#7a2c34', 0.75], iris: ['#24140c', 0.95], line: 0.9, blush: 0.6 }, { skin_tone: '#744a34', hair_color: '#0f0b0a', hair_style: 'curly' }],
   ['yuna', 'Yuna', 21, 0.65, { eyes: 1.35, tilt: 1, brows: 0.2, lips: 0.85, corners: 0.8, nose: -0.1, bridge: -0.4, cheeks: 0.6, hollow: 0.05, taper: 1.4, width: 0.45, long: -0.7, arch: -0.4, tip: 0.6 }, { brow: ['#1d1512', 0.8, 0.5], lip: ['#c2525a', 0.6], iris: ['#2a1a11', 0.95], line: 0.7, blush: 0.9 }, { skin_tone: '#ecc49e', hair_color: '#14100f', hair_style: 'long' }],
 ];
-const made = (list) => list.map(([id, name, seed, size, features, paint, start]) => ({ id, name, weights: weightsOf(seed, size), features, paint: paintOf(paint), start }));
+// The same people told apart by their big shapes, also with equal skin and hair: what is said here counts instead of the row above.
+// [how much of the bones, features, brow thickness, age]. The rows above stay as they were: TOLD_APART = false brings every face back as it was.
+export const TOLD_APART = true;
+const APART = {
+  arjun: [0.65, { eyes: 0, open: 1.4, tall: 0.25, noseLong: 0.4, bridge: 1, jaw: 0.1, chinWide: 0.2, brows: 0.1 }, 0.35, 0],
+  kabir: [0.7, { eyes: 0, open: 0.6, gap: -0.35, tall: 0.45, jaw: 0.9, chinWide: 1.1, jut: 0.5, taper: 0, width: 0.45, full: 0.25, hollow: 0.1, long: 0.2, ridge: 1, brows: -0.6, bridge: 1.2, bridgeWide: 0.7, nose: 0.6, noseLong: 0.7, lips: 0.3, mouth: 0.5 }, 1, 0.8],
+  leo: [0.55, { eyes: 0, open: 1.2, gap: -0.25, tall: 1.1, long: 0.6, width: -0.55, jaw: -0.2, chinWide: -0.3, jut: 0.3, taper: 0.8, hollow: 0.5, cheeks: 0.5, nose: -1, noseLong: 1, bridge: 1.1, tip: 0, lips: 0, mouth: -0.3, brows: 0.7 }, 0, 0],
+  mateo: [0.6, { eyes: 0, open: 1.8, gap: 0.6, tall: -0.8, long: -0.8, width: 0.6, full: 0.7, jaw: 0, chinWide: 0, taper: 0.35, hollow: 0, cheeks: 0.6, nose: 0.5, noseLong: -0.6, bridge: 0, tip: 0.3, lips: 1.2, mouth: 0.35, brows: 0.6 }, 0.5, 0],
+  idris: [0.85, { eyes: 0, open: 1.3, gap: 0.4, tall: 1, long: 0.6, width: 0, jaw: 0.5, chinWide: 0.5, jut: 0.5, taper: 0.5, cheeks: 1.6, hollow: 0.9, nose: 1.4, bridge: -0.3, lips: 2, mouth: 0.8, brows: 0.3 }, 0.1, 0],
+  kenji: [0.45, { eyes: 0, open: 0.8, tilt: 1.2, gap: 0.9, tall: -0.3, long: -0.2, width: 0.45, jaw: -0.2, chinWide: -0.6, taper: 1.1, cheeks: 1.1, nose: -0.2, noseLong: -0.4, bridge: -0.7, lips: 0.2, mouth: -0.6, brows: 0.2, arch: -0.9 }, 0, 0],
+  meera: [0.55, { eyes: 0, open: 1.6, tall: 0.6, long: 0.3, gap: -0.1, bridge: 1.1, noseLong: 0.8, nose: -0.6, lips: 0.6, jaw: -0.3, arch: 0, brows: -0.3, taper: 0.9, cheeks: 0.3 }, 0.95, 0],
+  ananya: [0.55, { eyes: 0, open: 1.8, gap: 0.6, tall: -0.75, long: 0.15, width: 0.6, full: 0.6, taper: 0.4, hollow: 0, nose: 0.5, noseLong: -0.5, bridge: 0, lips: 1.4, mouth: 0.3, brows: 0.5 }, 1, 0],
+  sofia: [0.6, { eyes: 0, open: 1.6, tilt: 1.1, gap: 0.6, tall: -0.65, long: 0.1, width: 0.5, cheeks: 1.5, hollow: 0.6, jaw: -0.5, chinWide: -0.9, jut: 0.4, taper: 1.3, nose: -0.6, noseLong: -0.7, bridge: 0.2, lips: 2.3, mouth: 0.4, arch: 1.1, brows: 0.8 }, 0, 0],
+  elena: [0.6, { eyes: 0, open: 1.2, tilt: -0.4, gap: -0.4, tall: 0.75, long: 0.6, width: -0.6, jaw: 0, taper: 0.6, cheeks: 0.7, hollow: 0.35, nose: -0.6, noseLong: 0.8, bridge: 1, tip: -0.1, lips: 0.2, mouth: 0.1, brows: 0.3 }, 0.2, 0.4],
+  amara: [0.7, { eyes: 0, open: 1.5, gap: 0.6, tall: 0.4, width: 0.6, jaw: 1.2, chinWide: 0.7, taper: 0, cheeks: 1.5, hollow: 0.3, nose: 1.3, bridge: -0.5, lips: 2.1, mouth: 0.8, brows: 0.7 }, 0.45, 0],
+  yuna: [0.6, { eyes: 0, open: 1.2, tilt: 1.3, gap: 0.9, tall: -0.75, long: -0.5, width: 0.2, jaw: -0.3, chinWide: -0.5, taper: 1.3, cheeks: 0.5, full: 0.4, nose: -0.6, noseLong: -0.8, bridge: -0.9, lips: 0.7, mouth: -0.9, brows: 0, arch: -0.9 }, 0.9, 0],
+};
+const made = (list) => list.map(([id, name, seed, size, features, paint, start]) => {
+  const now = TOLD_APART ? APART[id] : null, drawn = now ? { ...paint, brow: [paint.brow[0], paint.brow[1], now[2]], age: now[3], ...now[4] } : paint;
+  return { id, name, weights: weightsOf(seed, now?.[0] ?? size), features: { ...features, ...now?.[1] }, paint: paintOf(drawn), start };
+});
 export const FACES = { male: made(HIS), female: made(HER) };
 /** The ready face with this id on this body, or null (as shipped). */
 export const faceOf = (kind, id) => FACES[kind]?.find((f) => f.id === id) ?? null;

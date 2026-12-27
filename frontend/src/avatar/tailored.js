@@ -161,7 +161,7 @@ function material({ folds, cloth, data: { head } }, { a, b, kind, print, fabric 
 
 /** Long skirts: whatever the legs do, the cloth stays outside them. Each leg is a thigh and a shin; a point that a leg has reached is moved outwards, away from the middle of the skirt, to the leg's surface. */
 const LEGS_GLSL = `
-uniform vec4 legFrom[4]; uniform vec4 legTo[4]; uniform float legBone[4]; attribute vec4 outward;
+uniform vec4 legFrom[4]; uniform vec4 legTo[4]; uniform float legBone[4]; uniform float hangs; attribute vec4 outward;
 float outOfLeg(vec3 p, vec3 o, vec3 a, vec3 b, float ra, float rb) {
   vec3 d = b - a; float l = length(d); d /= l; vec3 m = p - a; float h = dot(m, d), r = mix(ra, rb, clamp(h / l, 0.0, 1.0)), past = max(0.0, max(-h, h - l));
   r *= sqrt(max(0.0, 1.0 - past * past / (r * r)));
@@ -171,6 +171,10 @@ float outOfLeg(vec3 p, vec3 o, vec3 a, vec3 b, float ra, float rb) {
 }`, LEGS_MAIN = `
   if (outward.w > 0.0) {
     mat3 turn = mat3(bindMatrixInverse) * mat3(skinWeight.x * boneMatX + skinWeight.y * boneMatY + skinWeight.z * boneMatZ + skinWeight.w * boneMatW) * mat3(bindMatrix); vec3 o = normalize(turn * outward.xyz); float far = 0.0;
+    if (hangs > 0.0) { // with the weight on one leg both thighs lean to one side: the cloth hangs down all the same
+      mat4 l = bindMatrixInverse * getBoneMatrix(legBone[0]), r = bindMatrixInverse * getBoneMatrix(legBone[2]); vec3 hip = ((l * vec4(legFrom[0].xyz, 1.0)).xyz + (r * vec4(legFrom[2].xyz, 1.0)).xyz) * 0.5, knee = ((l * vec4(legTo[0].xyz, 1.0)).xyz + (r * vec4(legTo[2].xyz, 1.0)).xyz) * 0.5;
+      float drop = hip.y - knee.y; if (drop > 0.2) transformed.x -= hangs * outward.w * smoothstep(0.25, 0.36, drop) * clamp((knee.x - hip.x) / drop, -0.3, 0.3) * max(0.0, hip.y + 0.03 - transformed.y);
+    }
     for (int i = 0; i < 4; i++) { mat4 leg = bindMatrixInverse * getBoneMatrix(legBone[i]); far = max(far, outOfLeg(transformed, o, (leg * vec4(legFrom[i].xyz, 1.0)).xyz, (leg * vec4(legTo[i].xyz, 1.0)).xyz, legFrom[i].w, legTo[i].w)); }
     transformed += o * far * outward.w;
   }`;
@@ -181,13 +185,14 @@ function legs({ head, position }, skeleton) {
   const from = [], to = [], bone = []; for (const s of ['L', 'R']) { from.push(v4(`${s}_Thigh`, 0.085), v4(`${s}_Calf`, 0.068)); to.push(v4(`${s}_Calf`, 0.068), v4(`${s}_Foot`, 0.066)); bone.push(at(`${s}_Thigh`), at(`${s}_Calf`)); }
   const out = new Float32Array(4 * head.vertices), z = joint('L_Thigh').z;
   for (let i = 0; i < head.vertices; i++) { const x = position.getX(i), d = position.getZ(i) - z, r = Math.hypot(x, d) || 1, y = position.getY(i); out.set([x / r, 0, d / r, Math.abs(x) > 0.42 ? 0 : THREE.MathUtils.smoothstep(-y, -0.95, -0.8)], 4 * i); }
-  return { uniforms: { legFrom: { value: from }, legTo: { value: to }, legBone: { value: bone } }, outward: new THREE.BufferAttribute(out, 4) };
+  return { uniforms: { legFrom: { value: from }, legTo: { value: to }, legBone: { value: bone }, hangs: { value: 0 } }, outward: new THREE.BufferAttribute(out, 4) };
 }
 
 /** The same for a skirt made in code (outfit.js): sets its points' way out and lets its own material know where the legs are. */
 export function keepOffLegs(mesh, loose) { // loose: 0..1 per point, 0 where a garment lies over it (it stays inside that)
   const at = mesh.geometry.attributes.position, m = mesh.material, own = m.onBeforeCompile, key = m.customProgramCacheKey(), l = legs({ head: { vertices: at.count }, position: at }, mesh.skeleton);
   if (!l) return;
+  l.uniforms.hangs.value = 0.85;
   loose.forEach((v, i) => l.outward.setW(i, v * l.outward.getW(i))); mesh.geometry.setAttribute('outward', l.outward);
   m.onBeforeCompile = (s, renderer) => {
     own.call(m, s, renderer); Object.assign(s.uniforms, l.uniforms);
