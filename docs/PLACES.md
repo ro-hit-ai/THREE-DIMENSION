@@ -14,7 +14,7 @@ Code: `frontend/src/places/`. `party.js` puts a place up and takes it away; `rea
 - `plaza.js` (the square): a warm evening, deep blue above and amber at the horizon. The floor is polished: over its picture lies what stands round it, upside down (`polish`). That is worked out in the
   floor's own shader from one small painted picture of the houses, the eight lamps and the moon on the fountain; nothing is drawn twice. The names over the shops are our own. Lights in the trees and
   round the trunks are points. A street lies open in every fourth place, so the sky is seen. It is built in steps (`plazaInSteps`) behind the first screen.
-- All of them share one evening, each with an accent: the square amber, `cafe.js` copper, `rooftop.js` violet, `beach.js` coral, `streets.js` teal. The café is at dusk; as the Candlelight of a date
+- All of them share one evening, each with an accent: the square amber, `cafe.js` copper, `rooftop.js` brass and wine, `beach.js` coral, `streets.js` teal. The café is at dusk; as the Candlelight of a date
   (`evening: true`) it looks as before. One comes to the beach late in the day (`LATE`): `sunset(k)` goes on from there, and 0 is as one finds it.
   The beach's light is baked from the side of the sun, over the sea. Its things keep to few colours: teak, ivory, wine and brass; the sand and the hills stay quiet, so the sea and the sky are what one looks at.
 - `shine` (kit.js) makes a floor polished or wet: it adds the light of the horizon, the sky and up to a dozen lamps, upside down, worked out in the floor's own shader.
