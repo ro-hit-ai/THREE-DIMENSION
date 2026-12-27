@@ -29,7 +29,7 @@ export function createWorldPhone({ root, getAvatar, calm = () => false, friends,
   function away() { const had = pane.contains(document.activeElement); show('away'); who = list = null; hold('close'); if (had) root.querySelector('.world-friends-open')?.focus({ preventScroll: true }); }
   function ring(f) {
     rung.set(f.id, f.last.at); if (state !== 'away' && state !== 'rings') return; time = 0; const text = invitationIn(f.last.text), open = button('Open', () => chat(f), 'primary');
-    const says = el('p', { className: 'phone-says' }, el('strong', { textContent: f.name }), ` ${text ?? shortOf(f.last, 90)}`); says.setAttribute('role', 'status'); show('rings', says, el('div', { className: 'phone-does' }, later, open)); hold('ring');
+    const says = el('p', { className: 'phone-says' }, el('strong', { textContent: f.name }), ` ${text ?? shortOf(f.last, 90)}`); says.setAttribute('role', 'status'); show('rings', says, el('div', { className: 'phone-does' }, later, open)); hold('open'); // held up at once: low before the body nobody would see it from behind
   }
   function drawList() {
     const all = friends.list();
