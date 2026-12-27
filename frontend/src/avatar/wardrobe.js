@@ -34,6 +34,11 @@ export const DEFAULT_LOOK = Object.freeze({
   necklace: 'none', earrings: 'none', wrist: 'none', rings: 'none', nosepin: 'none', metal: 'gold', gemColor: '#d81f4a',
   hairFx: 'none', hairFxColor: '#ff4fa3', backdrop: 'studio',
 });
+/** What somebody new starts in, on each body: dressed for the evening. Whoever was here before keeps their own (dressUp.js, startLook). */
+export const START_LOOKS = Object.freeze({
+  male: Object.freeze({ topColor: '#5a1f2b', bottomColor: '#1b1e25', shoeColor: '#2a1a12', layer: 'blazer', layerColor: '#1f2a44', layerColor2: '#151d30', wrist: 'watch', metal: 'gold' }),
+  female: Object.freeze({ topColor: '#14564c', bottom: 'skirt', bottomColor: '#17181d', legs: 'bare', shoeColor: '#14110f', necklace: 'pendant', earrings: 'hoops', wrist: 'cuff', metal: 'gold', gemColor: '#1f8a6a' }),
+});
 const HEX = /^#[0-9a-f]{6}$/i;
 const LISTS = { topPattern: 'pattern', bottomPattern: 'pattern', layerPattern: 'pattern', neckPattern: 'pattern' };
 export const PRINT_LENGTH = 10; // characters on the chest
@@ -73,7 +78,7 @@ export const LOOKS = [
   { name: 'Sherwani', group: 'Celebrations', icon: '👑', look: { topColor: '#efe6d2', bottomColor: '#efe6d2', shoeColor: '#7a5631', layer: 'sherwani', layerColor: '#d9ccb0', layerColor2: '#a9833f', rings: 'band' } },
   { name: 'Bandhgala', group: 'Celebrations', icon: '✨', look: { topColor: '#1c2738', bottomColor: '#1c2738', shoeColor: '#2a1f1a', layer: 'sherwani', layerColor: '#1c2738', layerColor2: '#b39a63', wrist: 'watch' } },
   { name: 'Nehru jacket', group: 'Celebrations', icon: '✨', look: { topColor: '#efe8da', bottomColor: '#efe8da', shoeColor: '#6b4a2f', layer: 'nehru', layerColor: '#6a1f2c', layerColor2: '#c09a52', wrist: 'watch' } },
-  { name: 'Anarkali', group: 'Celebrations', icon: '💃', look: { topColor: '#efe8da', bottomColor: '#efe8da', shoeColor: '#7a5631', layer: 'anarkali', layerColor: '#14595a', layerColor2: '#d0a04e', earrings: 'jhumka', wrist: 'bangles' } },
+  { name: 'Anarkali', group: 'Celebrations', icon: '💃', look: { topColor: '#efe8da', bottomColor: '#0f4546', shoeColor: '#b8934f', layer: 'anarkali', layerColor: '#14595a', layerColor2: '#d0a04e', earrings: 'jhumka', wrist: 'bangles' } },
   { name: 'Festive', group: 'Celebrations', icon: '🪔', look: { topColor: '#f3ecdd', bottomColor: '#f3ecdd', shoeColor: '#6b4a2f', layer: 'kurta', layerColor: '#b9822f', layerColor2: '#6a1f2c', wrist: 'watch' } },
   { name: 'Diwali', group: 'Celebrations', icon: '✨', look: { topColor: '#f0e7d3', bottomColor: '#f0e7d3', shoeColor: '#7a5631', layer: 'sherwani', layerColor: '#1f4038', layerColor2: '#b8934f', wrist: 'watch' } },
   { name: 'Royal', group: 'Celebrations', icon: '👑', look: { topColor: '#f1e6cf', bottomColor: '#f1e6cf', shoeColor: '#8a6a35', layer: 'sherwani', layerColor: '#5c1626', layerColor2: '#c09a52', hat: 'turban', hatColor: '#c8b48c', necklace: 'pearls', rings: 'gem' } },

@@ -28,7 +28,11 @@ const texture = () => new THREE.Texture();
 test('her head brought into the man\'s measures has eyes and mouth where his are', async () => {
   const { r, was } = await build(), eye = r.root.getObjectByName('Bip01_LEye');
   r.root.updateMatrixWorld(true);
-  const [x, y] = toMale(...r.parts.head.worldToLocal(eye.getWorldPosition(new THREE.Vector3())).toArray());
+  // measured on the head as it was modelled: her neck is made shorter (build.js), and the whole head comes down with it
+  const mesh = r.parts.head, i = mesh.skeleton.bones.findIndex((b) => b.name === 'Bip01_Head'), bone = mesh.skeleton.bones[i];
+  const place = eye.getWorldPosition(new THREE.Vector3()).applyMatrix4(bone.matrixWorld.clone().invert()).applyMatrix4(mesh.skeleton.boneInverses[i].clone().invert()).applyMatrix4(mesh.bindMatrixInverse);
+  const down = place.y - mesh.worldToLocal(eye.getWorldPosition(new THREE.Vector3())).y; assert.ok(down > 0.008 && down < 0.025, `the neck is ${down} m shorter`);
+  const [x, y] = toMale(...place.toArray());
   assert.ok(Math.abs(x - 0.0325) < 0.002 && Math.abs(y - 1.6845) < 0.003, `${x} ${y}`);
   const p = allToMale(was), uv = r.parts.head.geometry.attributes.uv; // the corner of the mouth has the same place in both head pictures
   let corner = 0;

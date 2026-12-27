@@ -4,7 +4,7 @@ import { hairPicture, outfitPicture, picture, wearPicture } from './ui/pictures.
 import { icon, label as withIcon } from './ui/icons.js';
 import { standardSpec } from './avatar/faces.js';
 import { FIGURES, MALE_HAIR_STYLES, normalizeSpec } from './avatar/spec.js';
-import { DEFAULT_LOOK, LOOKS, LOOK_GROUPS, PRINT_LENGTH, WARDROBE, normalizeLook, surpriseLook } from './avatar/wardrobe.js';
+import { DEFAULT_LOOK, LOOKS, LOOK_GROUPS, PRINT_LENGTH, START_LOOKS, WARDROBE, normalizeLook, surpriseLook } from './avatar/wardrobe.js';
 
 const KEY = 'avatar-studio-look', SAVED = 'avatar-studio-looks', MOST_SAVED = 12;
 export const HAIR_COLOURS = ['#17110e', '#2b1f1a', '#5a3825', '#a0522d', '#c99a5b', '#e8d3a0', '#b9bcc2', '#d6303a', '#ff4fa3', '#8b3ff2', '#2f7de0', '#18b59b', '#4cc46a'];
@@ -40,13 +40,15 @@ export function keptBody(storage) {
   const s = normalizeSpec(b.spec ?? {}); return { kind: b.kind, spec: Object.fromEntries([...TONES, ...PARTS].filter((k) => b.spec?.[k] !== undefined && !(k === 'hair_style' && s[k] === 'photo')).map((k) => [k, s[k]])) };
 }
 
-const FRESH = 'avatar-studio-fresh';
+const FRESH = 'avatar-studio-fresh', DRESSED = 2; // true: came before there were clothes to start in
 /** Whether this browser first came when there were ready faces: it starts with one. Who was here before and kept clothes, hair or a figure keeps the classic face. */
 export function startsFresh(storage) {
   if (kept(storage, FRESH, false)) return true;
   if ([KEY, SAVED, HAIR, FIGURE, BODY].some((k) => kept(storage, k, null) !== null)) return false;
-  keep(storage, FRESH, true); return true;
+  keep(storage, FRESH, DRESSED); return true;
 }
+/** The clothes of somebody who chose none yet: whoever came since there are clothes to start in wears those, everybody before them the body's own. */
+export const startLook = (storage, kind) => (kept(storage, FRESH, false) === DRESSED && kept(storage, KEY, null) === null ? START_LOOKS[kind] ?? {} : {});
 
 /** What the browser kept, or `otherwise` when there is none or it cannot be read. */
 export function kept(storage, key, otherwise) { try { return JSON.parse(storage.getItem(key)) ?? otherwise; } catch { return otherwise; } }
@@ -74,7 +76,7 @@ const TABS = [
  * @param from hairStyles(): [value, label] list, spec(): { hair_style, hair_color }
  */
 export function initDressUp(root, toggle, { onWear, onHair, onParty, onSnapshot, onPlay, onView, hairStyles, getSpec, storage = window.localStorage }) {
-  let look = normalizeLook(kept(storage, KEY, {})), saved = kept(storage, SAVED, []), tab = 'looks', unfolded = false;
+  let look = normalizeLook(kept(storage, KEY, null) ?? startLook(storage, keptBody(storage)?.kind ?? 'male')), saved = kept(storage, SAVED, []), tab = 'looks', unfolded = false;
   if (!Array.isArray(saved)) saved = [];
   saved = saved.filter((s) => s && typeof s === 'object').map((s) => ({ look: normalizeLook(s.look), hair: s.hair ?? null })).slice(0, MOST_SAVED);
   const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
@@ -184,6 +186,8 @@ export function initDressUp(root, toggle, { onWear, onHair, onParty, onSnapshot,
     get section() { return root.hidden ? null : tab; },
     /** Changes some of what is worn, as pressing the tiles does (living/). */
     change(patch) { set(patch, !root.hidden); },
+    /** Another body comes: somebody new who chose nothing yet wears what that one starts in. */
+    startAs(kind) { const own = startLook(storage, kind); if (Object.keys(own).length) look = normalizeLook(own); },
     surprise, confetti: () => onParty(), snapshot: () => onSnapshot(),
     refresh() { if (!root.hidden) render(); },
   };

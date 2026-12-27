@@ -6,9 +6,12 @@ import { createAvatar } from '../avatar/index.js';
 import { buildMaleRig, loadMaleBody } from '../avatar/maleRig.js';
 import { buildFemaleRig, loadFemaleBody } from '../avatar/femaleRig.js';
 import { standardSpec } from '../avatar/faces.js';
+import { START_LOOKS } from '../avatar/wardrobe.js';
+import { loadTailored } from '../avatar/tailored.js';
 
 const stage = createStage(document.getElementById('stage')), { renderer, scene, camera } = stage, W = 600, H = 1000;
 const avatar = createAvatar(location.search === '?woman' ? buildFemaleRig(await loadFemaleBody(), { renderer, spec: standardSpec('female') }) : buildMaleRig(await loadMaleBody(), { renderer, spec: standardSpec('male') }));
+await loadTailored('blazer-him'); avatar.wear(START_LOOKS[avatar.kind]); // as somebody new starts
 scene.add(avatar.object3d); avatar.setReducedMotion(true); avatar.update(1 / 30);
 stage.lights.ground.visible = false; stage.setOutput({ width: W, height: H }); stage.controls.update();
 const pixels = (colour) => {

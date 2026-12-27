@@ -67,7 +67,7 @@
       <div id="still"><img src="/ui/first-avatar.webp?v=9" alt="" width="600" height="1000" fetchpriority="high" /><span>Getting ready…</span></div>
       <script>
         try {
-          const s = localStorage, body = JSON.parse(s.getItem('avatar-studio-body')), own = ['avatar-studio-look', 'avatar-studio-hair', 'avatar-studio-figure'].some((k) => s.getItem(k)) || (body && !body.first) || s.getItem('avatarDrawing') === 'stylized';
+          const s = localStorage, body = JSON.parse(s.getItem('avatar-studio-body')), own = ['avatar-studio-look', 'avatar-studio-hair', 'avatar-studio-figure'].some((k) => s.getItem(k)) || (body && !body.first) || s.getItem('avatar-studio-fresh') === 'true' || s.getItem('avatarDrawing') === 'stylized';
           document.getElementById('still').classList.toggle('shade', !!own);
           if (body?.kind === 'female') document.querySelector('#still img').src = '/ui/first-avatar-woman.webp?v=9';
         } catch { /* nothing is kept */ }

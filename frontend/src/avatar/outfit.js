@@ -401,7 +401,7 @@ export function createOutfit({ body, head, bones, model, fit = null, changed = n
       group.add('chest', ...parts);
     } else if (look.neckwear === 'scarf') {
       const parts = [], ring = (y, r, thick, tilt) => { const pts = Array.from({ length: 20 }, (_, i) => { const a = (i / 20) * 2 * Math.PI; return V(Math.sin(a) * (r + 0.004 + closed), y - tilt * Math.cos(a), -0.012 + Math.cos(a) * (r + 0.014 + closed)); }); const g = tube(pts, thick, true, 60, 12); clothPart(g); return mesh(g, cloth()); };
-      parts.push(ring(1.537, 0.09, 0.022, 0.02), ring(1.505, 0.104, 0.028, 0.03));
+      parts.push(ring(1.52, 0.086, 0.02, 0.026), ring(1.49, 0.104, 0.027, 0.034));
       for (const [x, y0, y1] of [[0.045, 1.5, 1.14], [-0.02, 1.49, 1.23]]) {
         const ROWS = 14, W = 6, p = [], index = [];
         for (let j = 0; j <= ROWS; j++) { const y = y0 + (y1 - y0) * (j / ROWS), z = Math.max(front(x - 0.03, y), front(x, y), front(x + 0.03, y)) + 0.012 + 0.012 * (1 - j / ROWS); for (let i = 0; i <= W; i++) { const u = (i / W) * 2 - 1; p.push(x + 0.036 * u, y, z + 0.004 * Math.cos(u * 5) - 0.006 * u * u); } }

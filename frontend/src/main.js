@@ -145,7 +145,7 @@ async function showKind(kind) {
   if (kind !== 'female') kind = 'male'; // an avatar saved as the cartoon figure or the mannequin, which are gone
   wanted = kind;
   editor.setKind(kind);
-  swapStandardHair(kind);
+  swapStandardHair(kind); dressing?.startAs(kind);
   if (avatar.kind === kind && avatar.object3d.parent) { avatar.applySpec(shown(editor.getSpec())); return; }
   editor.setStatus('Loading the body...');
   try {

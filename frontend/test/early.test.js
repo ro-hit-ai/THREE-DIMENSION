@@ -72,7 +72,7 @@ test('the first picture: there from the start, a shade for whoever chose their o
   const html = read('../index.html'), { dropStill } = await import('../src/early.js');
   assert.match(html, /id="still"><img src="\/ui\/first-avatar\.webp(\?v=\d+)?"/); assert.ok(fs.statSync(new URL('../public/ui/first-avatar.webp', import.meta.url)).size < 40000);
   const keys = [...html.match(/const s = localStorage[^\n]*/)[0].matchAll(/'(avatar[\w-]+)'/g)].map((m) => m[1]), code = read('../src/dressUp.js') + read('../src/avatar/drawing.js');
-  assert.equal(keys.length, 5); assert.ok(fs.statSync(new URL('../public/ui/first-avatar-woman.webp', import.meta.url)).size < 40000); for (const k of keys) assert.ok(code.includes(`'${k}'`), k);
+  assert.equal(keys.length, 6); assert.ok(fs.statSync(new URL('../public/ui/first-avatar-woman.webp', import.meta.url)).size < 40000); for (const k of keys) assert.ok(code.includes(`'${k}'`), k);
   const classes = new Set(), still = { classList: { contains: (c) => classes.has(c), add: (c) => classes.add(c) }, removed: 0, remove() { this.removed++; } }, doc = { getElementById: () => still };
   dropStill(doc); dropStill(doc); await new Promise((r) => { setTimeout(r, 600); });
   assert.equal(still.removed, 1); dropStill({ getElementById: () => null });

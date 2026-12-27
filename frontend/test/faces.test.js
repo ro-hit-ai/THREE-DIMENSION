@@ -90,7 +90,11 @@ test('"make me athletic": a build can be asked for', () => {
 test('who kept clothes or hair before there were ready faces keeps the classic face; a new visitor starts with a ready one, also after changing clothes', async () => {
   const { startsFresh } = await import('../src/dressUp.js'), storage = (o) => { const m = new Map(Object.entries(o)); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) }; };
   for (const k of ['look', 'hair', 'figure', 'body', 'looks']) assert.equal(startsFresh(storage({ [`avatar-studio-${k}`]: '{}' })), false, k);
-  const s = storage({}); assert.equal(startsFresh(s), true); s.setItem('avatar-studio-look', '{}'); assert.equal(startsFresh(s), true);
+  const s = storage({}); assert.equal(startsFresh(s), true);
+  // somebody new starts dressed for the evening, on each body; what they put on themselves stays, and whoever came before keeps the body's own clothes
+  const { startLook } = await import('../src/dressUp.js'), { START_LOOKS, normalizeLook } = await import('../src/avatar/wardrobe.js');
+  for (const kind of ['male', 'female']) { assert.equal(startLook(s, kind), START_LOOKS[kind]); assert.deepEqual(startLook(storage({ 'avatar-studio-fresh': 'true' }), kind), {}); const full = normalizeLook(START_LOOKS[kind]); for (const [k, v] of Object.entries(START_LOOKS[kind])) assert.equal(full[k], v, `${kind} ${k}`); }
+  s.setItem('avatar-studio-look', '{}'); assert.equal(startsFresh(s), true); assert.deepEqual(startLook(s, 'male'), {});
 });
 
 test('dyed hair leaves the beard its own colour', () => {
