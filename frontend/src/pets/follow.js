@@ -31,8 +31,8 @@ export function createFollower({ ground = (x, z) => [x, z] } = {}) {
       let v = 0;
       if (going && dt > 0) {
         // round the owner, not through them
-        const ox = s.x - owner.x, oz = s.z - owner.z, o = Math.hypot(ox, oz) || 1, into = -(dx * ox + dz * oz) / (d * o);
-        if (o < 0.55 && into > 0.2) { const t = Math.sign(ox * dz - oz * dx) || 1; dx = d * ((-oz / o) * t + (ox / o) * 0.6); dz = d * ((ox / o) * t + (oz / o) * 0.6); const l = Math.hypot(dx, dz) / d; dx /= l; dz /= l; }
+        const ox = s.x - owner.x, oz = s.z - owner.z, o = Math.hypot(ox, oz) || 1, into = -(dx * ox + dz * oz) / (d * o), by = Math.max(0, Math.min(1, -(dx * ox + dz * oz) / (d * d))), past = Math.hypot(ox + by * dx, oz + by * dz); // past: how near the straight way comes to them; a place close beside them (at a game's table) can be reached
+        if (o < 0.55 && into > 0.2 && past < 0.42) { const t = Math.sign(ox * dz - oz * dx) || 1; dx = d * ((-oz / o) * t + (ox / o) * 0.6); dz = d * ((ox / o) * t + (oz / o) * 0.6); const l = Math.hypot(dx, dz) / d; dx /= l; dz /= l; }
         v = Math.min(FAST, Math.max(0.35, Math.min(owner.speed + 0.2 + d * 1.6, d * 4.5)));
         const step = Math.min(d, v * dt), to = ground(s.x + (dx / d) * step, s.z + (dz / d) * step);
         s.yaw += turnTo(s.yaw, Math.atan2(dx, dz)) * (1 - Math.exp(-TURN * dt)); s.x = to[0]; s.z = to[1];

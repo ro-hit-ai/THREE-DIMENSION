@@ -94,7 +94,7 @@ export function createVisitStage({ stage, visit, remote, avatars, them, send, ca
     /** A game for two begins or is over. */
     play(yes) {
       if (!on || yes === !!game) return; if (yes) { game = openSpot(plan); company.gather(game); looked = ''; if (camera.view?.enabled) camera.clearViewOffset(); return; }
-      company.gather(game); game = null; places = company.lay(['me', 'them']); ride(); view(); sat = null; // whoever strayed is back too
+      company.gather(game); game = null; pets.forget(); places = company.lay(['me', 'them']); ride(); view(); sat = null; // whoever strayed is back too
     },
     take(data) { company?.take(data); },
     get seated() { return !!company?.me.seat; },

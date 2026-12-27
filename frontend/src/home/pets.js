@@ -3,6 +3,7 @@
 //
 //   const pets = createHomePets(plan)                          // pets.settle(plan) when something new stands in the flat
 //   pets.tick(dt, { me: company.me, them: company.them }, { me: hasPet, them: hasPet }, [eye.x, eye.z])   // every frame, after company.tick; all in the flat's own metres
+//   pets.forget()                                              // after something else has led them
 //   pets.at('me' | 'them', strokedBy = null)                   // { x, z, yaw, speed } of that one's pet; strokedBy: 'me' | 'them' while somebody strokes it, then it comes to their hand
 //
 // With rooms/remote.js: remote.ride(fn, { pets: true }), and fn gives beside x, z, yaw also  pet: (by) => place  on the stage, by: null, 'me' or their id while it is stroked. In world/visitStage.js:
@@ -71,6 +72,8 @@ export function createHomePets(first) {
       const people = [me, them].filter(Boolean), e = eye && { x: eye[0], z: eye[1] };
       for (const [k, o, owner] of [['me', 'them', me], ['them', 'me', them]]) { const pet = all[k]; pet.id = k; if (!has[k] || !owner) { pet.here = false; continue; } const q = all[o]; move(dt, pet, owner, people, has[o] && q.here ? (q.rests ?? q) : null, e); }
     },
+    /** They were led elsewhere meanwhile, as at a game: they are beside their owners again at the next tick. */
+    forget() { for (const p of Object.values(all)) p.here = false; },
     at(whose, by = null) { const p = all[whose]; if (p.by !== by) { p.by = by; p.goal = null; p.path = []; p.again = 0; } return { x: p.x, z: p.z, yaw: p.yaw, speed: p.speed }; },
   };
 }
