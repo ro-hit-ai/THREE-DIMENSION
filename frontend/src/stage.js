@@ -76,6 +76,9 @@ export function unseenIn(object, out = []) {
   return out;
 }
 
+/** The part of the whole picture that is shown when the avatar stands at { x, y } from the middle (parts of the width and height) and zoom times as large: { x, y, size }, size: how much of it. */
+export function partShown({ x = 0, y = 0, zoom = 1 }) { return { x: 0.5 - (0.5 + x) / zoom, y: 0.5 - (0.5 + y) / zoom, size: 1 / zoom }; }
+
 export function createStage(container) {
   let renderer;
   try {
@@ -136,7 +139,7 @@ export function createStage(container) {
   controls.update();
 
   const quality = createQuality(Math.min(window.devicePixelRatio, 2)); // fewer pixels when the device cannot keep up (quality.js)
-  let shift = null; // the avatar stands beside the middle: parts of the width and height
+  let shift = null; // the avatar stands beside the middle, or larger: partShown
   let output = null; // while recording: the fixed size of the picture
   function resize() {
     const w = output?.width ?? (container.clientWidth || window.innerWidth);
@@ -147,7 +150,7 @@ export function createStage(container) {
     if (output && renderer.domElement.width === w && renderer.domElement.height === h) return; // setting the size clears the picture: not in the middle of a recording
     renderer.setSize(w, h, !output);
     camera.aspect = w / h;
-    if (shift && !output) camera.setViewOffset(w, h, shift.x * w, shift.y * h, w, h); else camera.clearViewOffset();
+    if (shift && !output) camera.setViewOffset(w, h, shift.x * w, shift.y * h, shift.size * w, shift.size * h); else camera.clearViewOffset();
     camera.updateProjectionMatrix();
   }
   window.addEventListener('resize', resize);
@@ -196,8 +199,8 @@ export function createStage(container) {
       if (!free || output) { quality.pause(); return; }
       if (quality.picture(now) !== renderer.getPixelRatio()) resize();
     },
-    /** Where the avatar stands in the picture: { x, y } from the middle, in parts of the width and height (x: -0.2 is to the left); null: the middle. Nothing more is drawn for it. */
-    standAt(place) { shift = place ? { x: -place.x, y: -(place.y ?? 0) } : null; resize(); },
+    /** Where the avatar stands in the picture: { x, y } from the middle, in parts of the width and height (x: -0.2 is to the left), and zoom: so many times as large, as through a longer lens; null: the middle. Nothing more is drawn for it. */
+    standAt(place) { shift = place && partShown(place); resize(); },
     setAutoRotate(on) { controls.autoRotate = on; },
     /** Gets the shaders of something that is about to come on the stage made in the background: drawn at once, they froze the page for seconds on a phone. */
     async getReady(object, most = 12000) {

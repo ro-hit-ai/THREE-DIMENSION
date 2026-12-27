@@ -1,7 +1,7 @@
 import { skinNearPhoto } from '../src/avatar/spec.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { viewPose } from '../src/stage.js';
+import { partShown, viewPose } from '../src/stage.js';
 import { createFpsMeter } from '../src/stats.js';
 
 test('face view turns around the head, follows the body height and zooms closer than the full view', () => {
@@ -34,4 +34,9 @@ test('with the photo face on, a far-off skin colour cannot turn the body black',
   }
   assert.ok(rgb(skinNearPhoto('#262322', photo))[0] < rgb(photo)[0], 'still darker, as asked');
   assert.equal(skinNearPhoto('#262322', null), '#262322', 'no photo: any colour');
+});
+
+test('the avatar stands beside the middle or larger: the part of the picture that is shown', () => {
+  assert.deepEqual(partShown({ x: 0.14 }), { x: -0.14, y: 0, size: 1 }, 'not larger: only moved');
+  for (const p of [{ x: 0, y: 0.09, zoom: 1.4 }, { x: 0.17, y: 0.11, zoom: 1.4 }]) { const { x, y, size } = partShown(p); assert.ok(Math.abs((0.5 - x) / size - (0.5 + p.x)) < 1e-9); assert.ok(Math.abs((0.5 - y) / size - (0.5 + p.y)) < 1e-9); }
 });

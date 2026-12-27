@@ -51,7 +51,8 @@ export const LOOK_LAMPS = {
   stylized: { key: 0xffe9d0, power: 2.0, sky: 0xfff3e4, floor: 0xe0c3ab, around: 0.45 },
 };
 
-/** Returns { key, rims, setLook }: the lamp in front and the two behind, for the light that follows the mood (living/light.js); setLook(name) sets the lamps of a look. */
+/** Returns { key, front, rims, setLook }: the main lamp, the soft one in front and the two behind, for the light that follows the mood (living/light.js); setLook(name) sets the lamps of a look.
+ * Their order is fixed: shaders read them by number (avatar/drawing.js takes the two behind, dark hair the first). */
 export function addStudioLights(scene) {
   const plain = LOOK_LAMPS.realistic, around = new THREE.HemisphereLight(plain.sky, plain.floor, plain.around);
   scene.add(around);
@@ -65,13 +66,13 @@ export function addStudioLights(scene) {
   Object.assign(key.shadow.camera, { left: -1.6, right: 1.6, top: 2, bottom: -2, near: 0.5, far: 14 }); // just the avatar: finer shadows on the face
   scene.add(key, key.target);
   key.target.position.set(0, 1, 0);
-  const [, ...rims] = [[0xe8eeff, 0.28, [-3, 2, 1.5]], [0xf2f6ff, 1.0, [-2.2, 3, -3.5]], [0xfff4e8, 0.6, [2.8, 2.6, -3]]].map(([colour, power, at]) => {
+  const [front, ...rims] = [[0xe8eeff, 0.28, [-3, 2, 1.5]], [0xf2f6ff, 1.0, [-2.2, 3, -3.5]], [0xfff4e8, 0.6, [2.8, 2.6, -3]]].map(([colour, power, at]) => {
     const l = new THREE.DirectionalLight(colour, power);
     l.position.set(...at); scene.add(l);
     return l;
   });
   return {
-    key, rims,
+    key, front, rims,
     setLook(name) {
       const l = LOOK_LAMPS[name] ?? plain;
       key.color.set(l.key); key.intensity = l.power; around.color.set(l.sky); around.groundColor.set(l.floor); around.intensity = l.around;
