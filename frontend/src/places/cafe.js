@@ -2,30 +2,26 @@
 // (the Candlelight of a date) the town is dark, the lamps are low and every table has a candle.
 import * as THREE from 'three';
 import { createKit, fade, grain, paint, pipe, seeded, shine, soft } from './kit.js';
-import { boards, candle, chair, plant, wineGlass } from './things.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { BRASS, boards, candle, cushion, globe, plant, stoneTable, velvetChair, wineGlass } from './things.js';
 
 const X = 5, BACK = -4.3, FRONT = 5, H = 3.3; // the room: from -X to X, from BACK to FRONT, H high
 
-function street(night) { // night: the Candlelight; else dusk, the last light behind the houses
-  const evening = true;
-  return (g, w, h, r) => { // out of focus on purpose, like behind a portrait: painted small, shown large
-    g.fillStyle = evening ? fade(g, 0, 0, 0, h, night ? [[0, '#101a3e'], [0.6, '#40305f'], [1, '#6d4560']] : [[0, '#3a5698'], [0.35, '#a87a98'], [0.6, '#ffb070'], [1, '#ffc27a']]) : ''; g.fillRect(0, 0, w, h);
-    for (let x = -10; x < w;) { // houses across the street
-      const wide = 40 + 40 * r(), y = h * (0.1 + 0.22 * r()), hue = [22, 34, 12, 42, 200][Math.floor(r() * 5)];
-      g.fillStyle = evening ? `hsl(${235 + 20 * r()},32%,${(night ? 11 : 24) + 5 * r()}%)` : `hsl(${hue},${26 + 16 * r()}%,${68 + 12 * r()}%)`; g.fillRect(x, y, wide, h);
-      for (let a = x + 6; a < x + wide - 8; a += 14) for (let b = y + 10; b < h * 0.62; b += 22) { const lit = r() < 0.5; g.fillStyle = evening ? (lit ? '#ffc46e' : '#1a1c3c') : lit ? '#8fa9b5' : '#b6cad2'; g.fillRect(a, b, 7, 12); }
-      g.fillStyle = evening ? '#ffb45a' : `hsl(${hue + 160 * r()},38%,48%)`; g.fillRect(x + 4, h * 0.68, wide - 8, 8); g.fillStyle = evening ? 'rgba(255,190,110,0.75)' : '#5d6b70'; g.fillRect(x + 6, h * 0.72, wide - 12, h * 0.17); x += wide + 1;
-    }
-    g.fillStyle = evening ? '#251f38' : '#b9b0a2'; g.fillRect(0, h * 0.9, w, h);
-    if (!evening) for (let i = 0; i < 9; i++) { const x = r() * w; g.fillStyle = '#7b6248'; g.fillRect(x - 2, h * 0.5, 5, h * 0.42); for (let k = 0; k < 14; k++) soft(g, x + 50 * (r() - 0.5), h * (0.26 + 0.26 * r()), 22, k % 2 ? '116,158,84' : '158,190,104', 0.75); }
-    else for (let i = 0; i < 34; i++) soft(g, r() * w, h * (0.45 + 0.45 * r()), 5 + 12 * r(), ['255,196,110', '255,140,90', '150,190,255', '255,226,170'][i % 4], 0.55);
-    const c = g.canvas, small = Object.assign(document.createElement('canvas'), { width: w / 5, height: h / 5 }); small.getContext('2d').drawImage(c, 0, 0, w / 5, h / 5); g.imageSmoothingQuality = 'high'; g.drawImage(small, 0, 0, w, h);
-  };
-}
+/** The street, out of focus as behind a portrait. night: the Candlelight; else dusk, with the last light over the roofs. */
+const street = (night) => (g, w, h, r) => {
+  g.fillStyle = fade(g, 0, 0, 0, h, night ? [[0, '#0f1734'], [0.6, '#33284d'], [1, '#4f3349']] : [[0, '#2f3d68'], [0.3, '#6d5a7c'], [0.55, '#c98268'], [0.72, '#eeb27c'], [1, '#8a5a55']]); g.fillRect(0, 0, w, h);
+  for (const [n, top, colour] of [[9, 0.3, night ? '#1e1c38' : '#6b5570'], [7, 0.42, night ? '#171529' : '#3b3047']]) for (let i = 0; i < n; i++) { const wide = (w / n) * (0.75 + 0.5 * r()), x = (i / n) * w, y = h * (top + 0.24 * r()); g.fillStyle = colour; g.fillRect(x, y, wide, h); if (r() < 0.5) g.fillRect(x + wide * 0.2, y - h * 0.05, wide * 0.3, h * 0.06); }
+  g.fillStyle = fade(g, 0, h * 0.8, 0, h, [[0, night ? '#1c1626' : '#4a3540'], [1, night ? '#120e1c' : '#2c2029']]); g.fillRect(0, h * 0.84, w, h);
+  for (let i = 0; i < 26; i++) soft(g, r() * w, h * (0.45 + 0.3 * r()), 8 + 12 * r(), '255,190,120', 0.5); // windows over there
+  for (let i = 0; i < 9; i++) { g.save(); g.translate((i + 0.2 + 0.6 * r()) * (w / 9), h * 0.79); g.scale(2.6, 1); soft(g, 0, 0, 18, '255,182,104', night ? 0.6 : 0.8); g.restore(); } // the shops
+  const small = Object.assign(document.createElement('canvas'), { width: w / 9, height: h / 9 }); const q = small.getContext('2d'); g.imageSmoothingQuality = q.imageSmoothingQuality = 'high'; q.drawImage(g.canvas, 0, 0, w / 9, h / 9); g.drawImage(small, 0, 0, w, h);
+  for (const [x, y] of [[-13, 0], [13, 0], [0, -11], [0, 11], [-8, -7], [8, 7], [8, -7], [-8, 7]]) { g.globalAlpha = 0.3; g.drawImage(small, x, y, w, h); } g.globalAlpha = 1;
+  for (let i = 0; i < 46; i++) { const x = r() * w, y = h * (0.52 + 0.34 * r()), q = 3 + 7 * r(); g.fillStyle = `rgba(${['255,206,140', '255,168,104', '240,120,104', '255,232,196'][i % 4]},${0.14 + 0.26 * r()})`; g.beginPath(); g.arc(x, y, q, 0, 7); g.fill(); } // lamps far off, as discs
+};
 const bricks = (evening) => (g, w, h, r) => {
-  g.fillStyle = evening ? '#cdbba6' : '#6b5550'; g.fillRect(0, 0, w, h);
+  g.fillStyle = evening ? '#cdbba6' : '#4f3d3b'; g.fillRect(0, 0, w, h);
   const bw = w / 40, bh = h / 44;
-  for (let j = 0; j < 44; j++) for (let i = -1; i < 41; i++) { g.fillStyle = evening ? `hsl(${13 + 8 * r()},${34 + 12 * r()}%,${41 + 13 * r()}%)` : `hsl(${10 + 12 * r()},${16 + 10 * r()}%,${34 + 12 * r()}%)`; g.fillRect((i + (j % 2) / 2) * bw + 1.5, j * bh + 1.5, bw - 3, bh - 3); }
+  for (let j = 0; j < 44; j++) for (let i = -1; i < 41; i++) { g.fillStyle = evening ? `hsl(${13 + 8 * r()},${34 + 12 * r()}%,${41 + 13 * r()}%)` : `hsl(${8 + 10 * r()},${15 + 7 * r()}%,${30 + 7 * r()}%)`; g.fillRect((i + (j % 2) / 2) * bw + 1.5, j * bh + 1.5, bw - 3, bh - 3); }
   grain(g, w, h, r, 16000, 0.14, 0.12, 3);
 };
 const plaster = (top, low) => (g, w, h, r) => { // painted wall, panelled up to one metre
@@ -35,11 +31,31 @@ const plaster = (top, low) => (g, w, h, r) => { // painted wall, panelled up to 
   g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(0, h - 22, w, 22);
 };
 function menu(g, w, h, r) {
-  g.fillStyle = '#23282a'; g.fillRect(0, 0, w, h); for (let i = 0; i < 40; i++) soft(g, r() * w, r() * h, 50 + 60 * r(), '255,255,255', 0.02);
+  g.fillStyle = '#211d20'; g.fillRect(0, 0, w, h); for (let i = 0; i < 40; i++) soft(g, r() * w, r() * h, 50 + 60 * r(), '255,255,255', 0.02);
   g.fillStyle = '#f5ecd9'; g.textAlign = 'center'; g.font = `italic 700 ${h * 0.13}px Georgia, serif`; g.fillText('Today', w / 2, h * 0.17); g.fillStyle = '#e6b566'; g.fillRect(w * 0.3, h * 0.215, w * 0.4, 3);
   g.font = `${h * 0.066}px Georgia, serif`;
   [['Espresso', '2.20'], ['Cappuccino', '3.10'], ['Flat white', '3.40'], ['Masala chai', '2.90'], ['Hot chocolate', '3.50'], ['Lemon cake', '3.80'], ['Croissant', '2.40']].forEach(([a, b], i) => { const y = h * (0.32 + 0.092 * i); g.fillStyle = '#efe7d6'; g.textAlign = 'left'; g.fillText(a, w * 0.1, y); g.textAlign = 'right'; g.fillStyle = '#e6b566'; g.fillText(b, w * 0.9, y); });
 }
+
+/** The board on the left half, four pictures on the right: quiet landscapes and leaves. */
+function framed(g, w, h, r) {
+  g.save(); g.beginPath(); g.rect(0, 0, w / 2, h); g.clip(); menu(g, w / 2, h, r); g.restore();
+  const pw = w / 4, ph = h / 2;
+  [['#e6d9c3', '#b98d4e', '#6d2636', '#2c2733'], ['#d8cbb8', '#8a5a4a', '#3d4a45', '#241f2b'], ['#e9dfce', '#6d2636', '#b98d4e', '#4a2430'], ['#cfc2b2', '#54606a', '#b98d4e', '#262232']].forEach((c, i) => {
+    g.save(); g.translate(w / 2 + (i % 2) * pw, Math.floor(i / 2) * ph); g.beginPath(); g.rect(0, 0, pw, ph); g.clip(); g.fillStyle = '#efe7da'; g.fillRect(0, 0, pw, ph); g.beginPath(); g.rect(24, 26, pw - 48, ph - 52); g.clip(); g.fillStyle = c[0]; g.fillRect(0, 0, pw, ph);
+    if (i % 2) for (let k = 0; k < 3; k++) { g.fillStyle = c[k + 1]; g.beginPath(); g.moveTo(0, ph); for (let x = 0; x <= pw; x += 8) g.lineTo(x, ph * (0.46 + 0.15 * k) + 16 * Math.sin(x * 0.022 + k * 2 + i) + 6 * Math.sin(x * 0.06 + k)); g.lineTo(pw, ph); g.fill(); } // hills
+    else { g.strokeStyle = c[1]; g.lineWidth = 3; g.beginPath(); g.moveTo(pw / 2, ph * 0.86); g.quadraticCurveTo(pw * 0.44, ph * 0.5, pw * 0.56, ph * 0.18); g.stroke(); for (let k = 0; k < 9; k++) { const t = k / 9, x = pw * (0.47 + 0.08 * t), y = ph * (0.78 - 0.58 * t); g.fillStyle = c[1 + (k % 3)]; g.beginPath(); g.ellipse(x + (k % 2 ? 26 : -26), y - 8, 30 - 14 * t, 10 - 3 * t, k % 2 ? -0.6 : 0.6, 0, 7); g.fill(); } } // a twig
+    grain(g, pw, ph, r, 1500, 0.06, 0.06, 2); g.restore();
+  });
+}
+/** The carpet under the two who came together. */
+function carpet(g, w, h, r) {
+  g.fillStyle = '#4b2b35'; g.fillRect(0, 0, w, h); for (const [d, wide, c] of [[12, 24, '#29222d'], [34, 3, '#a58763'], [46, 2, '#a58763']]) { g.strokeStyle = c; g.lineWidth = wide; g.strokeRect(d, d, w - 2 * d, h - 2 * d); }
+  g.strokeStyle = 'rgba(205,178,150,0.16)'; g.lineWidth = 2; for (let x = 0; x < 7; x++) for (let y = 0; y < 5; y++) { const cx = 100 + (x * (w - 200)) / 6, cy = 100 + (y * (h - 200)) / 4; g.beginPath(); for (let k = 0; k <= 32; k++) { const a = (k / 32) * 2 * Math.PI, q = 20 + 7 * Math.cos(4 * a); g.lineTo(cx + q * Math.cos(a), cy + q * Math.sin(a)); } g.stroke(); }
+  grain(g, w, h, r, 22000, 0.16, 0.08, 2);
+}
+/** A flat piece w by h that shows one part of a picture (u0, v0 to u1, v1). */
+function cut(w, h, u0, v0, u1, v1) { const g = new THREE.PlaneGeometry(w, h, 3, 3), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, u0 + (u1 - u0) * uv.getX(i), v0 + (v1 - v0) * uv.getY(i)); return g; }
 
 /** A wall in the x-y plane with window holes [x, y, w, h], its picture stretched over the whole of it. */
 function wall(w, h, holes, stepsPerMetre = 3) {
@@ -56,90 +72,103 @@ function wall(w, h, holes, stepsPerMetre = 3) {
 
 export function cafe({ evening = false, calm = () => false } = {}) {
   const TABLES = [[3.0, -2.5, 0.5], [-3.0, -0.9, 2.2], [3.5, 0.5, 1.2], [-3.5, 2.1, 0.3], [2.9, 3.3, 2.7], [-1.6, 3.9, 1.1]], COUNTER = [-4.4, -1.7, -3.05]; // from x to x, at z
-  const pendants = [[-3.9, 2.25, -2.95], [-3.05, 2.25, -2.95], [-2.2, 2.25, -2.95], [3.0, 2.2, -2.5], [3.5, 2.2, 0.5], [-3.5, 2.2, 2.1]];
-  const warm = evening ? '#ffab5c' : '#ffb469', lamps = pendants.map((at) => ({ at: [at[0], at[1] - 0.16, at[2]], colour: warm, power: evening ? 0.95 : 1.05, reach: evening ? 0.95 : 1.25 }));
+  const globes = [[-3.9, 2.2, -2.95], [-3.05, 2.2, -2.95], [-2.2, 2.2, -2.95], [3.0, 2.1, -2.5], [3.5, 2.1, 0.5], [-3.5, 2.1, 2.1]];
+  const lamps = globes.map((at) => ({ at, colour: evening ? '#ffab5c' : '#ffc18a', power: evening ? 0.85 : 1.25, reach: evening ? 0.95 : 1.05 }));
   if (evening) for (const [x, z] of TABLES) lamps.push({ at: [x, 1.0, z], colour: '#ff9440', power: 0.85, reach: 0.55 });
-  else lamps.push({ at: [X - 0.4, 1.9, -1.9], colour: '#ff9f70', power: 0.4, reach: 1.8 }, { at: [X - 0.4, 1.9, 1.7], colour: '#ff9f70', power: 0.4, reach: 1.8 }, { at: [1.9, 1.9, BACK + 0.4], colour: '#8fa4ff', power: 0.35, reach: 1.6 }, { at: [-3.05, 1.5, BACK + 0.5], colour: '#ffb060', power: 0.8, reach: 0.9 });
-  const kit = createKit(evening ? { sky: '#ffcf9e', soil: '#8a5236', all: 0.3, lamps, shadow: 0.4 } : { sky: '#f0d6d0', soil: '#a87a66', all: 0.72, lamps, shadow: 0.36, shadowColour: 0x1c0c0c }), r = seeded(23);
-  const BIG = [[0.75, 0.75, 1.75, 2.05], [2.75, 0.75, 1.75, 2.05]], SIDE = [[-3.1, 0.75, 2.3, 2.05], [0.7, 0.75, 2.3, 2.05]]; // the holes for the windows
+  else lamps.push({ at: [1.9, 1.7, BACK + 0.5], colour: '#8f9cd8', power: 0.3, reach: 1.5 }, { at: [-3.05, 1.6, BACK + 0.5], colour: '#ffb060', power: 0.9, reach: 0.8 }, { at: [0.2, 2.6, -0.6], colour: '#ffc490', power: 0.6, reach: 2 });
+  // by day the last sun comes in low from the street on the right: what looks that way is warm, the rest lies in shade
+  const kit = createKit(evening ? { sky: '#ffcf9e', soil: '#8a5236', all: 0.3, lamps, shadow: 0.4 } : { sky: '#bdb6cc', soil: '#7d5c54', all: 0.52, sun: { from: [1, 0.4, -0.14], colour: '#ff9c66', power: 0.5 }, lamps, shadow: 0.4, shadowColour: 0x180a10 }), r = seeded(23);
+  const BIG = [[0.75, 0.75, 1.75, 2.05], [2.75, 0.75, 1.75, 2.05]], SIDE = [[-3.1, 0.75, 2.3, 2.05], [0.7, 0.75, 2.3, 2.05]], DOOR = [[-0.6, 0.02, 1.2, 2.3], [-4, 0.75, 2.6, 2.05], [1.4, 0.75, 2.6, 2.05]], MID = (FRONT + BACK) / 2; // the holes for windows and door
+  const right = { at: [X, 0, MID], turn: [0, -Math.PI / 2, 0] }, left = { at: [-X, 0, MID], turn: [0, Math.PI / 2, 0] }, front = { at: [0, 0, FRONT], turn: [0, Math.PI, 0] };
+  const together = (list) => { const g = mergeGeometries(list.map(([q, o]) => kit.place(q, o))); list.forEach(([q]) => q.dispose()); return g; }; // drawn at once
 
   // floor, walls, ceiling. Walls are seen from inside only: from outside one looks through them, so the view can turn all the way round.
-  const floor = new THREE.PlaneGeometry(2 * X, FRONT - BACK, 60, 56).rotateX(-Math.PI / 2).translate(0, 0, (FRONT + BACK) / 2);
+  const floor = new THREE.PlaneGeometry(2 * X, FRONT - BACK, 70, 66).rotateX(-Math.PI / 2).translate(0, 0, MID), edge = (a, b, v) => Math.min(1, Math.max(0, (v - a) / 0.22 + 0.5)) * Math.min(1, Math.max(0, (b - v) / 0.22 + 0.5));
   for (let i = 0, a = floor.attributes; i < a.position.count; i++) a.uv.setXY(i, a.position.getX(i) / 3.4, a.position.getZ(i) / 3.4);
-  const deck = kit.sheet(floor, paint(1024, 1024, evening ? boards() : boards(20, 26, 30), { repeat: [1, 1] }), { name: 'floor' }); deck.renderOrder = 5;
-  if (!evening) shine(deck.material, { low: '#c8815a', high: '#5a4148', lamps: pendants.map(([x, y, z]) => [x, y - 0.1, z]), glow: '#ffa860', power: 0.8 });
+  const sunny = (c, p) => { const far = X - p.x, k = SIDE.reduce((n, [z, , w]) => n + edge(MID + z + 0.14 * far, MID + z + w + 0.14 * far, p.z), 0) * edge(2, 7, far); c.r *= 1 + 2.1 * k; c.g *= 1 + 1.35 * k; c.b *= 1 + 0.75 * k; }; // two windows of light on the boards
+  const deck = kit.sheet(floor, paint(1024, 1024, evening ? boards() : boards(17, 24, 27), { repeat: [1, 1] }), { name: 'floor', ...(!evening && { tint: sunny }) }); deck.renderOrder = 5;
+  if (!evening) shine(deck.material, { low: '#8a5648', high: '#3a2c38', lamps: globes, glow: '#ffa860', power: 0.5, wide: 26 });
   kit.sheet(wall(2 * X, H, BIG), paint(1536, 512, bricks(evening)), { at: [0, 0, BACK], name: 'back' });
-  const green = evening ? plaster('#e9dcc6', '#2c4a41') : plaster('#d9bba6', '#1f5257');
-  const sides = paint(1536, 512, green);
-  kit.sheet(wall(FRONT - BACK, H, SIDE), sides, { at: [X, 0, (FRONT + BACK) / 2], turn: [0, -Math.PI / 2, 0], name: 'right' });
-  kit.sheet(wall(FRONT - BACK, H, []), sides, { at: [-X, 0, (FRONT + BACK) / 2], turn: [0, Math.PI / 2, 0], name: 'left' });
-  kit.sheet(wall(2 * X, H, [[-0.6, 0.02, 1.2, 2.3], [-4, 0.75, 2.6, 2.05], [1.4, 0.75, 2.6, 2.05]]), sides, { at: [0, 0, FRONT], turn: [0, Math.PI, 0], name: 'front' });
-  const up = new THREE.PlaneGeometry(2 * X, FRONT - BACK, 24, 22).rotateX(Math.PI / 2).translate(0, H, (FRONT + BACK) / 2); kit.sheet(up, paint(16, 16, (g) => { g.fillStyle = evening ? '#efe3cf' : '#a87f72'; g.fillRect(0, 0, 16, 16); }), { name: 'ceiling' });
-  for (let z = BACK + 1; z < FRONT; z += 1.55) kit.add(kit.box(2 * X, 0.2, 0.14), evening ? '#6b4428' : '#4a2c22', { at: [0, H - 0.1, z] });
-  const town = paint(1024, 320, street(evening), { seed: 5 }), view = (w, at, turn) => { const m = kit.sheet(new THREE.PlaneGeometry(w, w * 0.32).translate(0, 0, 0), town, { at, turn, glow: evening ? 0.9 : 1.15, fog: false }); m.renderOrder = 9; };
-  view(17, [2, 1.75, BACK - 2.6], [0, 0, 0]); view(17, [X + 2.6, 1.75, 0], [0, -Math.PI / 2, 0]); view(17, [0, 1.75, FRONT + 2.6], [0, Math.PI, 0]);
+  kit.sheet(together([[wall(FRONT - BACK, H, SIDE), right], [wall(FRONT - BACK, H, [], 4), left], [wall(2 * X, H, DOOR), front]]), paint(1536, 512, evening ? plaster('#e9dcc6', '#2c4a41') : plaster('#857470', '#2b2730')), { name: 'sides' });
+  const up = new THREE.PlaneGeometry(2 * X, FRONT - BACK, 24, 22).rotateX(Math.PI / 2).translate(0, H, MID); kit.sheet(up, paint(16, 16, (g) => { g.fillStyle = evening ? '#efe3cf' : '#7f706c'; g.fillRect(0, 0, 16, 16); }), { name: 'ceiling' });
+  for (let z = BACK + 1; z < FRONT; z += 1.55) kit.add(kit.box(2 * X, 0.2, 0.14), evening ? '#6b4428' : '#3b2622', { at: [0, H - 0.1, z] });
+  const view = () => new THREE.PlaneGeometry(17, 17 * 0.32);
+  kit.sheet(together([[view(), { at: [2, 1.75, BACK - 2.6] }], [view(), { at: [X + 2.6, 1.75, 0], turn: [0, -Math.PI / 2, 0] }], [view(), { at: [0, 1.75, FRONT + 2.6], turn: [0, Math.PI, 0] }]]), paint(1024, 320, street(evening), { seed: 5 }), { glow: evening ? 0.9 : 1.1, fog: false, name: 'street' }).renderOrder = 9;
   // window frames with thin bars, and a sill
   const frame = ([x, y, w, h], inside) => {
-    const c = evening ? '#3a2a22' : '#2a2326';
-    for (const [a, b, cx, cy] of [[w + 0.12, 0.09, x + w / 2, y], [w + 0.12, 0.09, x + w / 2, y + h], [0.09, h, x, y + h / 2], [0.09, h, x + w, y + h / 2], [0.045, h, x + w / 2, y + h / 2], [w, 0.045, x + w / 2, y + h * 0.7]]) kit.add(kit.box(a, b, 0.12), c, { at: [cx, cy, 0], inside });
-    kit.add(kit.box(w + 0.3, 0.05, 0.28), '#8a5a36', { at: [x + w / 2, y - 0.05, 0.12], inside });
+    const c = evening ? '#3a2a22' : '#241c20';
+    for (const [a, b, cx, cy] of [[w + 0.12, 0.07, x + w / 2, y], [w + 0.12, 0.07, x + w / 2, y + h], [0.07, h, x, y + h / 2], [0.07, h, x + w, y + h / 2], [0.028, h, x + w / 2, y + h / 2], [w, 0.028, x + w / 2, y + h * 0.7]]) kit.add(kit.box(a, b, 0.12), c, { at: [cx, cy, 0], inside });
+    kit.add(kit.block(w + 0.3, 0.05, 0.28, 0.015), '#6b4530', { at: [x + w / 2, y - 0.05, 0.12], inside });
   };
-  BIG.forEach((q) => frame(q, { at: [0, 0, BACK] })); SIDE.forEach((q) => frame(q, { at: [X, 0, (FRONT + BACK) / 2], turn: [0, -Math.PI / 2, 0] })); [[-0.6, 0.02, 1.2, 2.3], [-4, 0.75, 2.6, 2.05], [1.4, 0.75, 2.6, 2.05]].forEach((q) => frame(q, { at: [0, 0, FRONT], turn: [0, Math.PI, 0] }));
-  if (!evening) { // lines of warm light under the shelves and the counter, and a few words of our own in light on the bricks
-    for (const y of [1.55, 2.05, 2.52]) kit.add(kit.box(2.66, 0.014, 0.02), '#ffc27a', { at: [(COUNTER[0] + COUNTER[1]) / 2, y - 0.03, BACK + 0.29], glow: 1.5 });
-    kit.add(kit.box(COUNTER[1] - COUNTER[0], 0.02, 0.02), '#ffb45c', { at: [(COUNTER[0] + COUNTER[1]) / 2, 0.965, COUNTER[2] + 0.34], glow: 1.5 }).add(kit.box(COUNTER[1] - COUNTER[0], 0.05, 0.02), '#c9763f', { at: [(COUNTER[0] + COUNTER[1]) / 2, 0.9, COUNTER[2] + 0.325] });
-    const words = paint(512, 128, (g, w, h) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'italic 700 74px Georgia, "DejaVu Serif", serif'; g.lineWidth = 6; g.lineJoin = 'round'; g.shadowColor = g.strokeStyle = '#ff8a55'; for (const blur of [26, 12]) { g.shadowBlur = blur; g.strokeText('Stay a while', w / 2, h / 2, w - 60); } g.shadowBlur = 0; g.fillStyle = '#fff2e6'; g.fillText('Stay a while', w / 2, h / 2, w - 60); });
-    const sign = kit.mesh(new THREE.PlaneGeometry(1.9, 0.475), new THREE.MeshBasicMaterial({ map: words, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }), 'words'); sign.position.set(0.7, 2.98, BACK + 0.06); kit.halo([0.7, 2.98, BACK + 0.2], 2, '#ff8a50', 0.28);
-  }
+  BIG.forEach((q) => frame(q, { at: [0, 0, BACK] })); SIDE.forEach((q) => frame(q, right)); DOOR.forEach((q) => frame(q, front));
+  for (const s of [left, right]) if (!evening && s === left) kit.add(kit.box(FRONT - BACK, 0.02, 0.02), BRASS, { at: [0, 1.06, 0.012], inside: s }); // a line of brass over the panels
 
-  // the counter with its glass case, the coffee machine, cups, and shelves with jars and bottles behind
-  const [x0, x1, z0] = COUNTER, mid = (x0 + x1) / 2, wide = x1 - x0, wood = '#8f5c36';
-  kit.under(mid, z0, wide + 1, 1.7, 0.6).add(kit.box(wide, 0.98, 0.62), evening ? '#294740' : '#1c4246', { at: [mid, 0.49, z0] }).add(kit.box(wide + 0.12, 0.06, 0.78), wood, { at: [mid, 1.01, z0] }).add(kit.box(wide, 0.1, 0.64), '#1f2826', { at: [mid, 0.05, z0] });
-  for (let i = 0; i < 18; i++) kit.add(kit.box(0.015, 0.8, 0.02), '#1f3a33', { at: [x0 + 0.08 + (i * (wide - 0.16)) / 17, 0.52, z0 + 0.315] });
-  const mx = -3.85, metal = '#c9ced2'; // the machine
-  kit.add(kit.box(0.62, 0.3, 0.42), '#b3322b', { at: [mx, 1.36, z0 - 0.05] }).add(kit.box(0.64, 0.05, 0.46), metal, { at: [mx, 1.53, z0 - 0.05] }).add(kit.box(0.6, 0.06, 0.46), '#4a4f54', { at: [mx, 1.07, z0] }).add(kit.box(0.5, 0.14, 0.12), metal, { at: [mx, 1.14, z0 - 0.18] });
-  for (const d of [-0.16, 0.16]) kit.add(kit.tube(0.05, 0.05, 0.07, 14), metal, { at: [mx + d, 1.2, z0 + 0.17] }).add(kit.tube(0.013, 0.013, 0.17, 8), '#2a1d16', { at: [mx + d, 1.17, z0 + 0.27], turn: [Math.PI / 2, 0, 0] });
-  const cup = (x, y, z, inside) => kit.add(kit.turned([[0.001, 0], [0.024, 0], [0.036, 0.02], [0.041, 0.06], [0.037, 0.06], [0.033, 0.045], [0.001, 0.045]], 14), '#fffaf2', { at: [x, y, z], inside, tint: (c, p, n) => { if (n.y > 0.9 && Math.hypot(p.x - (inside ? inside.at[0] : 0) - x, 0) < 0.034 && p.y > y + 0.04 && p.y < y + 0.05) c.set('#6b3f22'); } });
-  for (let i = 0; i < 9; i++) cup(mx - 0.24 + (i % 5) * 0.12, 1.555 + (i > 4 ? 0.06 : 0), z0 - 0.05);
-  // cakes under glass domes and a row of pastries
-  for (const [x, c, d] of [[-3.2, '#7a4526', '#f6e3c4'], [-2.75, '#f0c25a', '#fff6e2']]) kit.add(kit.tube(0.15, 0.15, 0.02, 24), '#fffaf0', { at: [x, 1.16, z0 + 0.05] }).add(kit.tube(0.035, 0.07, 0.11, 14), '#fffaf0', { at: [x, 1.095, z0 + 0.05] }).add(kit.tube(0.115, 0.115, 0.05, 24), c, { at: [x, 1.195, z0 + 0.05] }).add(kit.tube(0.115, 0.115, 0.04, 24), d, { at: [x, 1.24, z0 + 0.05] }).add(kit.ball(0.018, 8), '#c62e3a', { at: [x, 1.272, z0 + 0.05] });
-  for (let i = 0; i < 5; i++) { const x = -2.35 + i * 0.13; kit.add(kit.ring(0.045, 0.024, 14), i % 2 ? '#c98a44' : '#b9702f', { at: [x, 1.075, z0 + 0.1], turn: [Math.PI / 2, 0, 0.4] }); }
-  kit.add(kit.box(0.74, 0.02, 0.26), '#e9dfcd', { at: [-2.09, 1.05, z0 + 0.1] });
+  // the counter: a stone top on fluted walnut, a rail of brass before it
+  const [x0, x1, z0] = COUNTER, mid = (x0 + x1) / 2, wide = x1 - x0, wood = '#7a4c34', dark = '#2a2024';
+  kit.under(mid, z0, wide + 1, 1.7, 0.6).add(kit.box(wide, 0.98, 0.6), '#4a2e24', { at: [mid, 0.49, z0] }).add(kit.block(wide + 0.16, 0.05, 0.8, 0.018), '#ded3c4', { at: [mid, 1.015, z0] }).add(kit.box(wide + 0.02, 0.1, 0.64), dark, { at: [mid, 0.05, z0] });
+  for (let i = 0; i < 27; i++) kit.add(new THREE.CylinderGeometry(0.05, 0.05, 0.84, 6, 1, true, -Math.PI / 2, Math.PI), '#6d432e', { at: [x0 + 0.05 + (i * (wide - 0.1)) / 26, 0.53, z0 + 0.29] });
+  for (let i = 0; i < 6; i++) kit.add(new THREE.CylinderGeometry(0.05, 0.05, 0.84, 6, 1, true, 0, Math.PI), '#6d432e', { at: [x1 - 0.01, 0.53, z0 - 0.25 + i * 0.1] });
+  kit.add(kit.tube(0.016, 0.016, wide, 8), BRASS, { at: [mid, 0.2, z0 + 0.44], turn: [0, 0, Math.PI / 2] }); for (const x of [x0 + 0.2, mid, x1 - 0.2]) kit.add(kit.box(0.02, 0.02, 0.14), BRASS, { at: [x, 0.2, z0 + 0.37] });
+  // the coffee machine: dark, with a face of steel and edges of brass
+  const mx = -3.85, metal = '#c3bdb4', top = 1.04;
+  kit.add(kit.block(0.74, 0.3, 0.44, 0.05), '#2c2629', { at: [mx, top + 0.3, z0 - 0.05] }).add(kit.block(0.62, 0.16, 0.02, 0.01), metal, { at: [mx, top + 0.33, z0 + 0.17] }).add(kit.block(0.76, 0.022, 0.46, 0.01), BRASS, { at: [mx, top + 0.46, z0 - 0.05] }).add(kit.block(0.7, 0.05, 0.46, 0.015), '#3a3436', { at: [mx, top + 0.025, z0] }).add(kit.box(0.6, 0.12, 0.1), metal, { at: [mx, top + 0.11, z0 - 0.18] });
+  for (const d of [-0.18, 0.18]) kit.add(kit.tube(0.045, 0.05, 0.07, 14), metal, { at: [mx + d, top + 0.14, z0 + 0.12] }).add(kit.tube(0.013, 0.016, 0.17, 8), '#4a2a1c', { at: [mx + d, top + 0.12, z0 + 0.25], turn: [Math.PI / 2, 0, 0] }).add(kit.tube(0.022, 0.022, 0.012, 14), '#efe6d6', { at: [mx + d * 0.6, top + 0.35, z0 + 0.185], turn: [Math.PI / 2, 0, 0] });
+  const cup = (x, y, z) => kit.add(kit.turned([[0.001, 0], [0.024, 0], [0.036, 0.02], [0.041, 0.06], [0.037, 0.06], [0.033, 0.045], [0.001, 0.045]], 12), '#efe6d8', { at: [x, y, z], tint: (c, p, n) => { if (n.y > 0.9 && Math.abs(p.x - x) < 0.034 && p.y > y + 0.04 && p.y < y + 0.05) c.set('#6b3f22'); } });
+  for (let i = 0; i < 6; i++) cup(mx - 0.27 + i * 0.105, top + 0.472, z0 - 0.05);
+  // two cakes on their stands, and pastries on a board
+  for (const [x, c, d] of [[-3.1, '#4a2a1e', '#5c3626'], [-2.68, '#d9b27a', '#f0e2c6']]) kit.add(kit.turned([[0.001, 0], [0.075, 0], [0.02, 0.02], [0.018, 0.1], [0.15, 0.112], [0.152, 0.122], [0.001, 0.122]], 24), '#e6dccd', { at: [x, top, z0 + 0.05] }).add(kit.turned([[0.001, 0], [0.108, 0], [0.112, 0.01], [0.112, 0.072], [0.1, 0.082], [0.001, 0.082]], 24), c, { at: [x, top + 0.122, z0 + 0.05], tint: (q, p) => { if (p.y > top + 0.19) q.set(d); } });
+  kit.add(kit.block(0.62, 0.02, 0.26, 0.008), '#4a2e20', { at: [-2.1, top + 0.01, z0 + 0.08] }); for (let i = 0; i < 4; i++) kit.add(kit.ring(0.045, 0.024, 12), i % 2 ? '#b57a40' : '#a5662f', { at: [-2.3 + i * 0.135, top + 0.042, z0 + 0.08], turn: [Math.PI / 2, 0, 0.4] });
+  // behind it three shelves on a dark panel, lit from below: few things, in the room's colours
+  kit.add(kit.block(2.86, 1.5, 0.05, 0.015), '#3a2a2c', { at: [mid, 2.13, BACK + 0.035] });
   for (const y of [1.55, 2.05, 2.52]) {
-    kit.add(kit.box(2.7, 0.045, 0.26), wood, { at: [mid, y, BACK + 0.16] }); for (const b of [x0 + 0.2, mid, x1 - 0.2]) kit.add(kit.box(0.03, 0.18, 0.2), '#26221f', { at: [b, y - 0.1, BACK + 0.13] });
-    for (let x = x0 + 0.1; x < x1 - 0.08;) {
-      const pick = r(), z = BACK + 0.16, h = 0.16 + 0.12 * r();
-      if (pick < 0.36) { const c = ['#2f6b4a', '#7a2f2a', '#c98f3a', '#30506e', '#efe6d4'][Math.floor(r() * 5)]; kit.add(kit.turned([[0.001, 0], [0.036, 0], [0.036, h * 0.62], [0.013, h * 0.82], [0.013, h * 1.15], [0.001, h * 1.15]], 12), c, { at: [x, y + 0.022, z] }); x += 0.1; }
-      else if (pick < 0.7) { kit.add(kit.tube(0.052, 0.052, h * 0.8, 14), ['#7b4a2a', '#caa06a', '#e8d2a6', '#5c3420'][Math.floor(r() * 4)], { at: [x + 0.02, y + 0.022 + h * 0.4, z] }).add(kit.tube(0.055, 0.055, 0.03, 14), '#d8c4a0', { at: [x + 0.02, y + 0.04 + h * 0.8, z] }); x += 0.14; }
-      else if (pick < 0.9) { for (let k = 0; k < 3; k++) cup(x + 0.02, y + 0.022 + k * 0.035, z); x += 0.12; } else x += 0.1;
+    kit.add(kit.block(2.7, 0.035, 0.26, 0.01), wood, { at: [mid, y, BACK + 0.18] }).add(kit.box(2.66, 0.012, 0.016), '#ffc27a', { at: [mid, y - 0.026, BACK + 0.29], glow: evening ? 0.9 : 1.45 }); if (y > 1.6) for (const b of [x0 + 0.04, x1 - 0.04]) kit.add(kit.tube(0.008, 0.008, 0.48, 6), BRASS, { at: [b, y - 0.24, BACK + 0.28] });
+    for (let x = x0 + 0.16; x < x1 - 0.14;) {
+      const pick = r(), z = BACK + 0.18, h = 0.17 + 0.07 * r(), many = 2 + Math.floor(2 * r()), at = y + 0.018;
+      if (pick < 0.42) { const c = ['#5a3a22', '#39452f', '#5c1f2b', '#2c272c'][Math.floor(r() * 4)]; for (let k = 0; k < many; k++, x += 0.09) kit.add(kit.turned([[0.001, 0], [0.032, 0], [0.034, h * 0.6], [0.012, h * 0.82], [0.012, h * 1.2], [0.001, h * 1.2]], 10), c, { at: [x, at, z] }).add(kit.box(0.034, h * 0.26, 0.004), '#dccbaa', { at: [x, at + h * 0.32, z + 0.033] }); }
+      else if (pick < 0.72) for (let k = 0; k < many; k++, x += 0.125) kit.add(kit.tube(0.05, 0.05, 0.13, 14), '#6b4128', { at: [x, at + 0.065, z] }).add(kit.tube(0.052, 0.052, 0.026, 14), BRASS, { at: [x, at + 0.143, z] });
+      else { for (let k = 0; k < 2; k++, x += 0.1) for (let j = 0; j < 3; j++) cup(x, at + j * 0.035, z); }
+      x += 0.12;
     }
   }
-  kit.sheet(new THREE.PlaneGeometry(1.15, 1.35, 6, 6), paint(512, 600, menu), { at: [-0.98, 1.95, BACK + 0.05], name: 'menu' }); for (const [w, h, x, y] of [[1.25, 0.06, 0, 0.69], [1.25, 0.06, 0, -0.69], [0.06, 1.44, -0.6, 0], [0.06, 1.44, 0.6, 0]]) kit.add(kit.box(w, h, 0.06), wood, { at: [-0.98 + x, 1.95 + y, BACK + 0.05] });
-  // pictures on the left wall
-  [[1.2, '#d8734a', '#f1d9b0'], [2.3, '#2f6f73', '#f3e6cc'], [3.4, '#c9a23f', '#f6ecd8'], [-0.4, '#7c4a6a', '#f2dfcf']].forEach(([z, c, d], i) => { const y = 1.95 + 0.08 * (i % 2), inside = { at: [-X + 0.03, y, z], turn: [0, Math.PI / 2, 0] }; kit.add(kit.box(0.72, 0.92, 0.04), '#2b211b', { inside }).add(kit.box(0.64, 0.84, 0.045), d, { inside }).add(kit.tube(0.19, 0.19, 0.05, 28), c, { at: [0.03, 0.1, 0.005], turn: [Math.PI / 2, 0, 0], inside }).add(kit.box(0.46, 0.1, 0.055), c, { at: [0, -0.26, 0], inside }); });
+  // the board, and the pictures over the bench: one picture for all of them
+  const pictures = [[1.25, 0], [2.15, 1], [3.05, 2]], hang = ([z]) => ({ at: [-X + 0.05, 2.02, z], turn: [0, Math.PI / 2, 0] }), frames = evening ? '#3a2a22' : BRASS;
+  kit.sheet(together([[cut(1.15, 1.35, 0, 0, 0.5, 1), { at: [-0.98, 1.95, BACK + 0.06] }], ...pictures.map((q) => [cut(0.64, 0.8, 0.5 + 0.25 * (q[1] % 2), q[1] < 2 ? 0.5 : 0, 0.75 + 0.25 * (q[1] % 2), q[1] < 2 ? 1 : 0.5), hang(q)])]), paint(1024, 600, framed), { name: 'menu' });
+  const border = (w, h, inside) => { for (const [a, b, x, y] of [[w + 0.05, 0.025, 0, h / 2], [w + 0.05, 0.025, 0, -h / 2], [0.025, h, -w / 2, 0], [0.025, h, w / 2, 0]]) kit.add(kit.box(a, b, 0.04), frames, { at: [x, y, 0], inside }); };
+  border(1.15, 1.35, { at: [-0.98, 1.95, BACK + 0.05] }); pictures.forEach((q) => border(0.64, 0.8, hang(q)));
+  if (!evening) { // a few words of our own in light on the bricks
+    const words = paint(512, 128, (g, w, h) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'italic 400 70px Georgia, "DejaVu Serif", serif'; g.lineWidth = 2; g.lineJoin = 'round'; g.shadowColor = g.strokeStyle = '#ff9c62'; for (const blur of [22, 9]) { g.shadowBlur = blur; g.strokeText('Stay a while', w / 2, h / 2, w - 60); } g.shadowBlur = 0; g.fillStyle = '#ffe9d2'; g.fillText('Stay a while', w / 2, h / 2, w - 60); });
+    const sign = kit.mesh(new THREE.PlaneGeometry(1.7, 0.425), new THREE.MeshBasicMaterial({ map: words, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }), 'words'); sign.position.set(0.72, 2.98, BACK + 0.06); kit.halo([0.7, 2.98, BACK + 0.2], 1.8, '#ff8a50', 0.2);
+    const rug = kit.sheet(new THREE.PlaneGeometry(3.6, 2.7, 12, 9), paint(768, 576, carpet), { at: [0, 0.003, -0.55], turn: [-Math.PI / 2, 0, 0], name: 'rug' }); Object.assign(rug.material, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); rug.renderOrder = 4;
+  }
+
+  // a bench along the left wall, in channels of velvet
+  const velvet = evening ? '#2f4a41' : '#62303b', bench = { at: [-X + 0.3, 0, 2.15], turn: [0, Math.PI / 2, 0] };
+  kit.under(-X + 0.35, 2.15, 1.1, 3.1, 0.6).add(kit.box(2.7, 0.3, 0.5), dark, { at: [0, 0.15, 0], inside: bench }).add(kit.block(2.7, 0.16, 0.58, 0.05), velvet, { at: [0, 0.38, 0.02], inside: bench }).add(kit.box(2.7, 0.02, 0.02), BRASS, { at: [0, 0.29, 0.255], inside: bench });
+  for (let i = 0; i < 12; i++) kit.add(kit.block(0.222, 0.52, 0.13, 0.05), velvet, { at: [-1.2375 + i * 0.225, 0.72, -0.2], turn: [-0.08, 0, 0], inside: bench });
+  for (const [x, c, turn] of [[-0.95, '#b98d4e', 0.12], [0.98, '#d6c8b4', -0.1]]) kit.add(cushion(), c, { at: [x, 0.62, -0.02], turn: [-0.28, 0, turn], size: [0.38, 0.36, 0.13], inside: bench });
 
   // tables with chairs, on each a cup or a candle, and a small vase
   for (const [x, z, turn] of TABLES) {
-    kit.under(x, z, 1.5, 1.5, 0.55).add(kit.tube(0.4, 0.4, 0.035, 32), '#9a6539', { at: [x, 0.745, z] }).add(kit.tube(0.385, 0.36, 0.02, 32), '#6d4425', { at: [x, 0.72, z] }).add(kit.tube(0.028, 0.034, 0.7, 12), '#23211f', { at: [x, 0.37, z] }).add(kit.turned([[0.001, 0.05], [0.06, 0.045], [0.22, 0.015], [0.23, 0], [0.001, 0]], 24), '#23211f', { at: [x, 0, z] });
-    for (const a of [turn, turn + Math.PI * 0.95]) chair(kit, x + 0.68 * Math.sin(a), z + 0.68 * Math.cos(a), a);
+    kit.under(x, z, 1.5, 1.5, 0.55); stoneTable(kit, x, z);
+    for (const a of [turn, turn + Math.PI * 0.95]) velvetChair(kit, x + 0.68 * Math.sin(a), z + 0.68 * Math.cos(a), a, velvet);
     if (evening) {
       candle(kit, x, 0.763, z); for (const s of [0, 3]) wineGlass(kit, x + 0.2 * Math.sin(turn + s), 0.763, z + 0.2 * Math.cos(turn + s));
     } else {
-      kit.add(kit.tube(0.035, 0.03, 0.05, 12), '#ffb45c', { at: [x + 0.05, 0.79, z - 0.16], glow: 1.2 }).halo([x + 0.05, 0.84, z - 0.16], 0.5, '#ff9a45', 0.6); // a tea light
-      cup(x + 0.17, 0.77, z + 0.09); kit.add(kit.tube(0.07, 0.05, 0.01, 20), '#fffaf2', { at: [x + 0.17, 0.767, z + 0.09] }).add(kit.turned([[0.001, 0], [0.03, 0], [0.036, 0.05], [0.02, 0.1], [0.024, 0.12]], 14), '#eef3f0', { at: [x - 0.06, 0.763, z - 0.05] });
-      for (let k = 0; k < 5; k++) { const a = k * 1.26, q = [x - 0.06 + 0.05 * Math.cos(a), 0.985 + 0.02 * (k % 2), z - 0.05 + 0.05 * Math.sin(a)]; kit.add(pipe([[x - 0.06, 0.86, z - 0.05], q], 0.003, 4, 3), '#4f7f3f').add(kit.ball(0.024, 8), ['#ff8f7a', '#ffd166', '#ffffff'][k % 3], { at: q }); }
+      kit.add(kit.tube(0.035, 0.03, 0.05, 12), '#ffb45c', { at: [x + 0.05, 0.79, z - 0.16], glow: 1.2 }).halo([x + 0.05, 0.84, z - 0.16], 0.45, '#ff9a45', 0.55); // a tea light
+      cup(x + 0.17, 0.77, z + 0.09); kit.add(kit.tube(0.07, 0.05, 0.01, 18), '#efe6d8', { at: [x + 0.17, 0.767, z + 0.09] }).add(kit.turned([[0.001, 0], [0.024, 0], [0.034, 0.03], [0.026, 0.07], [0.012, 0.1], [0.016, 0.115]], 12), '#3a3136', { at: [x - 0.06, 0.763, z - 0.05] });
+      for (let k = 0; k < 3; k++) { const a = k * 2.1 + x, q = [x - 0.06 + 0.055 * Math.cos(a), 1.0 + 0.035 * k, z - 0.05 + 0.055 * Math.sin(a)]; kit.add(pipe([[x - 0.06, 0.86, z - 0.05], q], 0.0025, 4, 3), '#56663f').add(kit.ball(0.02, 7), ['#ead9c4', '#8f3a4a', '#ead9c4'][k], { at: q, size: [1, 0.8, 1] }); }
     }
   }
-  // lamps on their cords
-  for (const [x, y, z] of pendants) kit.add(kit.tube(0.006, 0.006, H - y, 5), '#1c1a19', { at: [x, (H + y) / 2, z] }).add(kit.turned([[0.02, 0.12], [0.05, 0.1], [0.15, -0.05], [0.17, -0.09], [0.16, -0.09], [0.045, 0.08], [0.001, 0.09]], 24), evening ? '#b0793a' : '#d07a42', { at: [x, y, z], thin: true }).add(kit.ball(0.045, 12), '#fff0cf', { at: [x, y - 0.06, z], glow: 1.5 }).halo([x, y - 0.08, z], evening ? 1.15 : 1.5, evening ? '#ff9f45' : '#ffa558', evening ? 0.5 : 0.55);
+  for (const [x, y, z] of globes) globe(kit, x, y, z, H, 0.13, evening ? { colour: '#ffc98a', halo: 1.1, much: 0.36 } : {});
   // plants in the corners and hanging at the window
-  for (const [x, z, s] of [[4.5, -3.75, 1.25], [-4.5, -1.1, 1.05], [4.5, 4.5, 1.2], [-1.4, -3.9, 0.7]]) { kit.under(x, z, 1.1 * s, 1.1 * s, 0.6); plant(kit, r, x, 0, z, s, 15); }
-  for (const [x, z] of [[X - 0.16, -1.5], [X - 0.16, -2.6], [X - 0.16, 1.6]]) plant(kit, r, x, 0.74, z, 0.42, 11);
+  const looks = { pot: '#3a3033', green: ['#39614a', '#47714f', '#2b4c3b'] };
+  for (const [x, z, s] of [[4.5, -3.75, 1.25], [-4.5, -1.1, 1.05], [4.5, 4.5, 1.2]]) { kit.under(x, z, 1.1 * s, 1.1 * s, 0.6); plant(kit, r, x, 0, z, s, 15, looks); }
+  for (const [x, z] of [[X - 0.16, -2.6], [X - 0.16, 1.6]]) plant(kit, r, x, 0.74, z, 0.42, 11, looks);
 
   kit.done(); let t = 0;
   return {
-    group: kit.group, background: evening ? '#171223' : '#2a1c2c', fog: [evening ? '#2a1a18' : '#4a2f34', 30, 60], dispose: kit.dispose,
-    light: evening ? { key: 0.86, keyTint: 0xffc48a, rim: 2, rimTint: 0xff9a4c, room: 1 } : { key: 0.94, keyTint: 0xffdcb8, front: 4.5, frontTint: 0xffd8b4, rim: 2.1, rimTint: 0xffa468, room: 0.95 },
+    group: kit.group, background: evening ? '#171223' : '#21161f', fog: [evening ? '#2a1a18' : '#382730', 30, 60], dispose: kit.dispose,
+    light: evening ? { key: 0.86, keyTint: 0xffc48a, rim: 2, rimTint: 0xff9a4c, room: 1 } : { key: 0.94, keyTint: 0xffdcb8, front: 4.5, frontTint: 0xffe0c4, rim: 2.1, rimTint: 0xffa468, room: 0.95 },
     update(dt) { if (calm() || !kit.glow) return; t += dt; kit.glow.material.opacity = 0.93 + 0.05 * Math.sin(t * 9) * Math.sin(t * 5.3) + 0.03 * Math.sin(t * 17); }, // candles and tea lights flicker
   };
 }
