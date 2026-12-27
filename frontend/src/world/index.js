@@ -380,8 +380,8 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
     if (lobby.state.on) leave();
     allow ??= forbidRecording('Nobody is recorded in the World'); onEnter(); root.hidden = false; document.body.classList.add('in-world'); document.body.classList.remove('on-square'); side.hidden = signs.hidden = hint.hidden = true; trip.classList.remove('open'); heardAt = performance.now() / 1000; lastStop = drove = 0;
     const a = away = { ...go, place: 'drive', room: go.code, met: false, trouble: '', meter: createMeter(), out: true }; choosing = false; told = null;
-    const set = (code, where) => { a.code = a.room = code; evening = createEvening({ send: (d) => rooms.date(d), first: !code, place: where, onChange: () => drawTrip(), onStep: (s) => {
-      if (!a.begun && s !== 'goodbye') { a.begun = true; go.begun?.(); } if (s === 'drive' && drive.ride?.driving) drive.ride.head(null, true); if (s === 'way') toPlace();
+    const set = (code, where) => { a.code = a.room = code; evening = createEvening({ send: (d) => rooms.date(d), first: !code, place: where, onChange: () => drawTrip(), onBegin: () => go.begun?.(), onStep: (s) => {
+      if (s === 'drive' && drive.ride?.driving) drive.ride.head(null, true); if (s === 'way') toPlace();
       if (s === 'goodbye') { for (const b of [getAvatar(), rooms.debug.remote.avatarOf(rooms.view?.peer)]) b?.feel?.('glad', 4); if (rooms.view?.peers.length) getAvatar().play?.('wave')?.catch?.(() => {}); }
     } }); if (drive.ride) drive.end(); drive.begin(!code); drawTrip(); };
     stage.resetView(); place('streets'); settle(null); set(go.code, go.place);
