@@ -15,7 +15,7 @@ import { lookFromStage, lookToAvatar, sameLook } from './look.js';
 import { createPeople } from './people.js';
 import { createPortraits } from './portrait.js';
 import { createTonight } from './tonight.js';
-import { dateNow, datePlan, homeInvitation, invitation } from './talk.js';
+import { dateNow, datePlan, storyInvitation, homeInvitation, invitation } from './talk.js';
 import { PARTS, preview, progress, screens } from './screens.js';
 import { checkDraft, countAnswered, dropDraft, emptyDraft, forgetMe, fromProfile, introProblem, keepDraft, keptDraft, loadMe, saveMe, setAnswer, toBody, toggle } from './profile.js';
 
@@ -117,7 +117,7 @@ export function initDating({ currentAvatarId = () => null, rooms = null, pets = 
 
   // ---- people, matches, my profile: once there is a profile ----
   const TABS = [['people', 'People'], ['matches', 'My friends'], ['profile', 'My profile']];
-  let square = null, onNews = () => {}; // the World: { on, here (id), go (id), blocked (id), leave () }
+  let tales = null, square = null, onNews = () => {}; // the World: { on, here (id), go (id), blocked (id), leave () }
   const offSquare = () => { if (square?.on) square.leave(); }; // a hangout and the profile's screens need the stage
   const dates = rooms && stage && createDateView({
     before: offSquare,
@@ -144,6 +144,12 @@ export function initDating({ currentAvatarId = () => null, rooms = null, pets = 
       back() { if (panel.hidden) document.getElementById('nav-dating')?.click(); showTab('matches'); people.open(c.id); } });
     if (no) say(no, 'error');
   }
+  /** A story with a friend (story/index.js): we ask them along, or go with the code of their invitation. */
+  async function playWith(c, code) {
+    if (dates.on || !tales) return;
+    const no = await tales.play({ code, with: c.display_name, name: draft.display_name, photo: ourPhoto(c.id), invite: (made, title) => people.write(c.id, storyInvitation(made, title)), back: backTo(c.id) });
+    if (no) say(no, 'error');
+  }
   const ourPhoto = (id) => () => people.photoStep(id) >= 3 && !!draft.avatar_id && currentAvatarId() === draft.avatar_id;
   const backTo = (id) => () => { if (panel.hidden) document.getElementById('nav-dating')?.click(); showTab('matches'); people.open(id); };
   /** On a date (world/index.js, goOut): with the code of their invitation, or we ask them out. -> null, or why not. */
@@ -157,7 +163,7 @@ export function initDating({ currentAvatarId = () => null, rooms = null, pets = 
       async again(yes) { const r = await meetAgain(me, c.id, yes); return r.ok ? r.body : null; }, begun() { newEvening(me, c.id); }, dated(total) { tellDate(me, c.id, total); }, back: backTo(c.id) });
   }
   const outWith = async (c, how) => { const no = await evening(c, how); if (no) say(no, 'error'); };
-  const people = createPeople({ evenings: dates && { out: (c, place) => outWith(c, { place }), join: outWith }, box: peopleBox, dates, visits: dates && { invite: (c) => visit(c, null), join: visit }, portraits, intro, say, me: () => me, options: () => options, shown: () => !panel.hidden && tab !== 'profile' && !dates?.on, view: () => tab, go: (t) => showTab(t), change: () => guide.open(1), onCount() { drawTabs(); onNews(); }, square: () => (square?.on ? square : null) });
+  const people = createPeople({ evenings: dates && { out: (c, place) => outWith(c, { place }), join: outWith }, box: peopleBox, dates, visits: dates && { invite: (c) => visit(c, null), join: visit }, stories: dates && { ready: () => !!tales, invite: (c) => playWith(c, null), join: playWith }, portraits, intro, say, me: () => me, options: () => options, shown: () => !panel.hidden && tab !== 'profile' && !dates?.on, view: () => tab, go: (t) => showTab(t), change: () => guide.open(1), onCount() { drawTabs(); onNews(); }, square: () => (square?.on ? square : null) });
   function drawTabs() {
     tabs.hidden = !me || !options;
     const news = people.news;
@@ -374,6 +380,8 @@ export function initDating({ currentAvatarId = () => null, rooms = null, pets = 
     /** Our profile, { id, key }, or null. */
     get me() { return me; },
     /** The World says who stands on its square (world/index.js); news () is called when there is something new here. */
+    /** The stories (story/door.js): { play (go) -> null, or why not }. */
+    stories(door) { tales = door; },
     connect(world, news) { square = world; onNews = news; },
     here: () => people.here(),
     get news() { return me ? people.news : 0; },

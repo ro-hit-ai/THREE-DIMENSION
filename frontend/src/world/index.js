@@ -98,7 +98,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
   const friendsBtn = withIcon(button('', () => document.getElementById('nav-dating')?.click(), 'world-friends-open'), 'friends', 'Friends'); friendsBtn.hidden = true;
   const hopIn = button('', () => lobby.rejoin(), 'world-hop-in primary'); hopIn.hidden = true;
   // what one can do at once, and what goes on now: nobody has to fill in anything or go looking
-  const hangBtn = withIcon(button('', () => lobby.hangout(), 'primary'), 'smile', 'Hang out'), driveBtn = withIcon(button('', () => lobby.drive(), 'primary'), 'car', 'Drive');
+  const hangBtn = withIcon(button('', () => lobby.hangout(), 'primary'), 'smile', 'Hang out'), driveBtn = withIcon(button('', () => lobby.drive(), 'primary'), 'car', 'Drive'), storyBtn = withIcon(button('', () => document.dispatchEvent(new Event('open-story'))), 'story', 'Story');
   hangBtn.title = 'To the rooftop, with whoever is there'; driveBtn.title = 'Off in a car. Others can hop in';
   const going = el('ul', { className: 'world-going', hidden: true }); going.setAttribute('aria-label', 'Going on now'); let goingKey = '';
   function drawGoing() {
@@ -123,7 +123,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
   const side = el('aside', { className: 'world-side' }, more, el('div', { className: 'world-head' }, el('h2', { textContent: 'On the square' }), button('Leave', () => { leave(); document.getElementById('nav-home')?.click(); }, 'world-leave'), fold), hopIn, going, list, nameRow,
     el('label', { className: 'world-check' }, openIn, el('span', { textContent: 'Don’t approach me' })), keptBox, join, how);
   side.setAttribute('aria-label', 'World');
-  const ways = el('div', { className: 'world-ways', role: 'group' }, hangBtn, driveBtn, travel.opener, friendsBtn); ways.setAttribute('aria-label', 'What to do'); // round buttons at the other edge; shown with the panel (world.css)
+  const ways = el('div', { className: 'world-ways', role: 'group' }, hangBtn, driveBtn, storyBtn, travel.opener, friendsBtn); ways.setAttribute('aria-label', 'What to do'); // round buttons at the other edge; shown with the panel (world.css)
   const signs = el('div', { className: 'world-signs', role: 'group' }, ...Object.entries(SIGNS).map(([k, sign]) => { const b = button('', () => lobby.sign(k)); b.append(el('span', { textContent: sign, ariaHidden: 'true' }), k[0].toUpperCase() + k.slice(1)); return b; })); signs.setAttribute('aria-label', 'Signs');
   const sitBtn = button('', () => { const me = lobby.state.me; if (!me) return; if (me.seat !== null) lobby.stand(); else { const n = lobby.seatBy(me.x, me.z, 3); if (n !== null) lobby.sit(n); } }, 'world-sit'), sitWord = document.createTextNode('Sit'); sitBtn.append(icon('sofa'), sitWord); sitBtn.hidden = true; signs.append(sitBtn);
   const petRow = el('div', { className: 'world-pet', role: 'group', hidden: true }, ...[[LOVE, ['', 'Stroke']], ...Object.entries(TRICKS)].map(([k, [, label]]) => { return button(label, () => pets.act(k)); })); petRow.setAttribute('aria-label', 'Your pet');
@@ -658,7 +658,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
   document.getElementById('rail')?.addEventListener('click', (e) => { const b = e.target.closest?.('.nav-btn'); if (b && leavesSquare(b.id, lobby.state.on)) leave(); }, true);
 
   return {
-    enter, leave, lobby,
+    enter, leave, lobby, tell: tellNo,
     get on() { return lobby.state.on; },
     get away() { return !!away; },
     /** Every frame, before the avatars are drawn. */

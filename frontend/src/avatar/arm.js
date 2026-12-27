@@ -35,9 +35,11 @@ export function createArms({ root, joints, bones, setFingers, faceParts }) {
       size = { hips: p.hips, spine: from('hips', 'spine', 'hips'), neck: from('spine', 'neck', 'spine'), head: from('neck', 'head', 'neck'), mouth: mouth.sub(p.head).applyQuaternion(W.head.clone().invert()) };
       for (const s of ['l', 'r']) {
         const S = s.toUpperCase(), f = (n) => root.getObjectByName(`Bip01_${S}_Finger${n}`), thumb = f('02'), index = f('11'), middle = f('21'), knuckle = f('2');
-        const q = W[`wrist_${s}`].clone(); if (bones) q.multiply(Q().setFromAxisAngle(UP, (s === 'l' ? 1 : -1) * turned(joints[`shoulder_${s}`].rotation.z * (s === 'l' ? 1 : -1)))); q.invert();
+        const q = W[`wrist_${s}`].clone(); if (bones) q.multiply(Q().setFromAxisAngle(UP, (s === 'l' ? 1 : -1) * turned(joints[`shoulder_${s}`].rotation.z * (s === 'l' ? 1 : -1))));
+        const bone = at(`wrist_${s}`), big = V(), own = Q(); back.clone().multiply(bone.matrixWorld).decompose(V(), own, big); const hang = { bone, turn: own.invert().multiply(q), scale: 1 / big.x }; q.invert(); // from the hand's own space into the bone's, for what hangs on it
         const of = (v) => v.sub(p[`wrist_${s}`]).applyQuaternion(q);
         size[s] = {
+          hang,
           shoulder: from('spine', `shoulder_${s}`, 'spine'), upper: p[`shoulder_${s}`].distanceTo(p[`elbow_${s}`]), lower: p[`elbow_${s}`].distanceTo(p[`wrist_${s}`]),
           pinch: thumb && index && middle ? of(inside(thumb, back).multiplyScalar(0.45).addScaledVector(inside(index, back), 0.35).addScaledVector(inside(middle, back), 0.2)) : V(s === 'l' ? -0.034 : 0.034, -0.075, 0.015), // between the thumb and the first two fingers; a drawn hand does not close: beside its palm
           palm: knuckle ? of(inside(knuckle, back)).multiplyScalar(0.8) : V(0, -0.06, 0),
