@@ -383,6 +383,8 @@ export function initDating({ currentAvatarId = () => null, rooms = null, pets = 
     /** The stories (story/door.js): { play (go) -> null, or why not }. */
     stories(door) { tales = door; },
     connect(world, news) { square = world; onNews = news; },
+    /** The glass phone in the World (phone/index.js). open (id): the chat here, or all friends. */
+    phone: { look: (ms) => people.lookSoon(ms), list: () => (me ? people.talks() : []), read: (id, after) => people.read(id, after), write: (id, text) => people.write(id, text), open(id) { if (panel.hidden) document.getElementById('nav-dating')?.click(); showTab(id || people.friends ? 'matches' : 'people'); if (id) people.open(id); } },
     here: () => people.here(),
     get news() { return me ? people.news : 0; },
     get friends() { return me ? people.friends : null; },

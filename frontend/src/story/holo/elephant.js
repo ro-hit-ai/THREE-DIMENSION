@@ -32,10 +32,11 @@ export const ELEPHANT = {
   parts() {
     const out = [];
     for (const [bone, x] of [['ear_l', 1], ['ear_r', -1]]) {
-      // an ear like a map of Africa: high at the back, narrow below, standing off the head and curved
-      out.push({ bone, paint: (p) => (Math.abs(p[0]) > 0.95 ? C.skin : C.ear), geometry: leaf(9, 9, (u, v) => {
-        const top = 2.72 + 0.2 * Math.min(1, u * 4) + 0.1 * Math.sin(Math.PI * u) - 0.22 * u ** 3, low = 2.08 - 0.5 * Math.sin(Math.PI * Math.min(1, u * 0.85)) + 0.34 * u ** 4, wide = 1.18 * (0.62 + 0.38 * Math.sin(Math.PI * (0.16 + 0.72 * v)));
-        return [x * (0.36 + 0.62 * u * wide + 0.09 * Math.sin(Math.PI * u) - 0.05 * Math.sin(3 * Math.PI * v) * u), low + (top - low) * v, 1.66 - 0.78 * u * wide - 0.12 * u * u];
+      // an ear like a map of Africa: broad above, narrow below
+      out.push({ bone, paint: (p) => (Math.abs(p[0]) > 0.95 ? C.skin : C.ear), geometry: leaf(12, 8, (u, v) => {
+        // it leaves the head at the temple, goes out sideways and hangs: the upper edge a soft bow that falls outward, the lowest point near the cheek
+        const round = Math.sqrt(1 - u ** 3), mid = 2.36 - 0.12 * u, top = mid + (0.27 + 0.14 * Math.sin(Math.PI * Math.min(1, u * 1.3))) * round, low = mid - (0.24 + 0.5 * Math.sin(Math.PI * Math.min(1, 0.1 + u * 0.74))) * round, wide = 0.94 + 0.12 * (1 - u) * Math.sin(Math.PI * v);
+        return [x * (0.34 + 0.84 * u * wide - 0.04 * Math.sin(3 * Math.PI * v) * u * (1 - u)), low + (top - low) * v, 1.68 - 0.42 * u * wide - 0.16 * u * u + 0.07 * Math.sin(Math.PI * u)];
       }) });
       const tusk = new THREE.CatmullRomCurve3([[0.2, 2.03, 2.14], [0.235, 1.8, 2.36], [0.265, 1.66, 2.62], [0.25, 1.66, 2.86]].map(([a, b, c]) => new THREE.Vector3(a * x, b, c))), g = new THREE.TubeGeometry(tusk, 12, 1, 7), P = g.attributes.position, mid = new THREE.Vector3();
       for (let i = 0; i < P.count; i++) { const t = Math.floor(i / 8) / 12; tusk.getPointAt(t, mid); const r = 0.056 * (1 - t ** 2.2) + 0.004; P.setXYZ(i, mid.x + (P.getX(i) - mid.x) * r, mid.y + (P.getY(i) - mid.y) * r, mid.z + (P.getZ(i) - mid.z) * r); }
@@ -48,7 +49,7 @@ export const ELEPHANT = {
     const way = (gone / 2.1) * 2 * Math.PI, w = walk * (calm ? 0.5 : 1), idle = 1 - walk, slow = Math.sin(time * 0.55), breath = Math.sin(time * 0.9);
     pose.raise(-0.03 * walk + 0.02 * w * Math.cos(way * 2)); pose.set('hips', 0, 0.02 * w * Math.sin(way), 0.03 * w * Math.sin(way) + 0.012 * slow * idle); pose.set('chest', 0, -0.03 * w * Math.sin(way), -0.03 * w * Math.sin(way)); pose.size('ribs', 1 + 0.012 * breath);
     pose.set('neck', 0.05 * w * Math.sin(way * 2) + 0.03 * slow * idle + look[1] * 0.6 - 0.1 * listen, look[0] * 0.8 + 0.02 * w * Math.sin(way), 0);
-    const flap = calm ? 0.1 * slow : 0.16 * Math.sin(time * 1.3) + 0.1 * Math.sin(time * 0.43); pose.set('ear_l', 0, (0.05 + flap) * (1 - listen) + 0.75 * listen, 0); pose.set('ear_r', 0, -(0.05 + flap) * (1 - listen) - 0.75 * listen, 0); // listening she spreads them
+    const flap = calm ? 0.1 * slow : 0.16 * Math.sin(time * 1.3) + 0.1 * Math.sin(time * 0.43); pose.set('ear_l', 0, (0.42 + flap) * (1 - listen) - 0.1 * listen, 0); pose.set('ear_r', 0, -(0.42 + flap) * (1 - listen) + 0.1 * listen, 0); // listening she spreads them
     for (let i = 1; i <= 5; i++) { const late = i * 0.55; pose.set(`trunk${i}`, 0.05 * i * (0.4 * Math.sin(time * 0.7 - late) * idle + 0.5 * Math.sin(way * 2 - late) * w) - 0.09 * listen * i, 0, 0.028 * i * (Math.sin(time * 0.5 - late) * idle + Math.sin(way - late) * w)); }
     pose.set('tail1', 0.06 * walk, 0, 0.12 * Math.sin(time * 0.8)); pose.set('tail2', 0, 0, 0.18 * Math.sin(time * 0.8 - 0.8));
     return steps(gone, walk, { stride: 2.1, stands: 0.7, lift: 0.14, fold: 0.42 });
