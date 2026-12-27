@@ -14,7 +14,7 @@ window.sheet = (cells, columns = 4, size = 300) => {
   cells.forEach((c, i) => {
     const p = petBody({ ...standardPet(c.animal ?? 'dog'), ...c.pet }); p.now?.(); scene.add(p.object3d); drawing.set(c.look ?? 'realistic'); lamps.setLook(drawing.name);
     if (c.walk) p.setWalk(c.walk); if (c.trick) p.do(c.trick); for (let t = 0; t < (c.at ?? 0.5); t += 1 / 60) p.update(1 / 60);
-    const cam = new THREE.PerspectiveCamera(c.close ? 16 : 26, 1, 0.1, 30), a = VIEWS[c.view ?? 'three'], y = p.bones.head.getWorldPosition(new THREE.Vector3()), big = p.animal === 'dog' || p.high, far = 2.3, mid = c.close ? y.y + 0.04 : p.high ? p.high * 0.5 : big ? 0.34 : 0.26, d = c.tile && p.high ? 2.2 : big ? far : far * 0.76;
+    const cam = new THREE.PerspectiveCamera(c.close ? 16 : 26, 1, 0.1, 30), a = VIEWS[c.view ?? 'three'], y = p.bones.head.getWorldPosition(new THREE.Vector3()), big = p.animal === 'dog' || p.high, far = 2.3, mid = c.close ? y.y + 0.04 : p.high ? (c.animal === 'whale' ? 1.3 : p.high * 0.5) : big ? 0.34 : 0.26, d = c.tile && c.animal === 'whale' ? 1.75 : c.tile && p.high ? 2.2 : big ? far : far * 0.76;
     cam.position.set(Math.sin(a) * d, mid + 0.35, Math.cos(a) * d); cam.lookAt(0, mid, c.close ? y.z : c.tile && p.high ? 0.12 : 0); if (c.tile && p.high) cam.fov = 28, cam.updateProjectionMatrix();
     const x = (i % columns) * size, r = rows - 1 - Math.floor(i / columns); renderer.setViewport(x, r * size, size, size); renderer.setScissor(x, r * size, size, size); renderer.render(scene, cam); renderer.render(scene, cam); p.dispose();
   });

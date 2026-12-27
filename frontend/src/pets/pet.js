@@ -8,6 +8,8 @@ export const ANIMALS = {
   rabbit: { label: 'Rabbit', icon: '🐰', cry: 'Hop!', low: 1, coat: '#f4efe8', second: '#8f7763', pattern: 'patches', collar: '#ff4fa3', name: 'Coco' },
   // made of light (light/): no coat and no collar, but a colour of its light; high: where its name stands; hand: where it stands to be stroked (follow.js); tricks: those that suit it, in its own words
   lion: { label: 'Lion', icon: '🦁', cry: 'Rrroar!', low: 0.12, light: 'gold', name: 'Suri', high: 0.72, hand: { side: -1, gap: 0.68, ahead: 0.52 }, tricks: { sit: 'Sit', paw: 'Give paw', spin: 'Turn round', jump: 'Jump', speak: 'Roar', sleep: 'Sleep' } },
+  elephant: { label: 'Elephant', icon: '🐘', cry: 'Prrooo!', low: 0.05, light: 'ivory', name: 'Moti', high: 0.8, hand: { side: -1, gap: 0.72, ahead: 0.55 }, tricks: { sit: 'Sit', paw: 'Raise trunk', spin: 'Turn round', speak: 'Trumpet', sleep: 'Sleep' } },
+  whale: { label: 'Whale', icon: '🐋', cry: 'Oooooh', low: 0, light: 'blue', name: 'Nila', high: 1.62, hand: { side: -1, gap: 0.6, ahead: 0.5 }, tricks: { paw: 'Wave a fin', jump: 'Leap', spin: 'Swim round', roll: 'Roll over', speak: 'Sing', sleep: 'Rest' } },
 };
 export const ANIMAL_NAMES = Object.keys(ANIMALS);
 export const isLight = (animal) => Object.hasOwn(ANIMALS, animal) && !!ANIMALS[animal].light;

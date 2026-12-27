@@ -81,7 +81,7 @@ function cutFrom(stage, only, camera, width, height) {
 export function takePetShot(stage, pet, { pose, height = 900 }) {
   const rig = petBody(pet); if (rig.now && !rig.now()) { rig.dispose(); return null; } // an animal of light whose code is not here yet (panel.js asks again)
   const size = 1.25, camera = new THREE.PerspectiveCamera((2 * Math.atan(size / 2 / 4) * 180) / Math.PI, 1, 0.1, 40), [trick, at] = pose.pet;
-  camera.position.set(0, 0.75, 4); camera.lookAt(0, size / 2 - 0.08, 0); camera.updateMatrixWorld(); stage.scene.add(rig.object3d); rig.object3d.rotation.y = -0.42; // turned a little to its owner
+  camera.position.set(0, 0.75, 4); camera.lookAt(0, size / 2 - 0.08, 0); camera.updateMatrixWorld(); stage.scene.add(rig.object3d); rig.object3d.rotation.y = -0.42; if (rig.high > 1) rig.object3d.position.y = 0.92 - rig.high; /* one that floats: into the picture */ // turned a little to its owner
   try {
     rig.setReducedMotion(true); rig.lookAt({ yaw: 0.3, pitch: -0.1 }); rig.do(isLight(pet.animal) && !ANIMALS[pet.animal].tricks[trick] ? 'happy' : trick).catch(() => {}); for (let t = 0; t < at; t += STEP) rig.update(STEP);
     for (let i = 0; !rig.awake && i < 10; i++) rig.update(STEP);

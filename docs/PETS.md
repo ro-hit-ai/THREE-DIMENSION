@@ -14,7 +14,7 @@ A dog, a cat or a rabbit that stays at your avatar's side, walks with it in the 
 
 Left alone it sits down, and later it lies down.
 
-**Made of light**: a small lion like Noor of the story, a little higher than the knee. It has no coat and no collar; one chooses the colour of its light (warm gold, ivory, blue, rose). Its tricks are its own: it roars, and it does not beg.
+**Made of light**: a small lion like Noor of the story, a little higher than the knee. It has no coat and no collar; one chooses the colour of its light (warm gold, ivory, blue, rose). Its tricks are its own: it roars, and it does not beg. A small elephant, as high as the hip, raises its trunk and trumpets. A small whale floats at the height of the shoulder and swims along; it comes down to the hand when it is stroked, and it rolls and leaps.
 
 ## How it works
 
@@ -33,7 +33,7 @@ Left alone it sits down, and later it lies down.
 Pets of light (`frontend/src/pets/light/`):
 
 - The shapes and the light are those of the story (`story/holo/`), imported, not copied. `stand.js` is all that is in the first load: a place that answers like any pet. When someone has such a pet it loads `body.js` and makes the skin a little in every frame, so nothing stands still; then it comes up as light does.
-- `body.js` is its life: walking as fast as it is moved, sitting, lying, tricks. `lion.js` has the poses, `blend.js` mixes them with the animal's own way of moving.
+- `body.js` is its life: walking as fast as it is moved, sitting, lying, tricks. `lion.js`, `elephant.js` and `whale.js` have the poses, the size and, for the whale, the height at which it floats; `blend.js` mixes them with the animal's own way of moving.
 - Further away than 4.4 m a lighter skin on the same bones is drawn. The root is no `avatar-root`: Realistic and Stylized are the same for it, and it has no outline.
 - What is sent is `{ animal, light, name }`. A page that does not know the animal shows no pet; the server looks only at the tricks.
 

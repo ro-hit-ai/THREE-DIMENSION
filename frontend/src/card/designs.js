@@ -52,14 +52,16 @@ function put(g, shot, { x, top, bottom, width }) {
   return { k, top: bottom - tall * k };
 }
 /** How much of the avatar's height on the card a pet takes that sits; it is in front, so a little larger than life. */
-const PET_TALL = { dog: 0.44, cat: 0.38, rabbit: 0.38, lion: 0.36 };
+const PET_TALL = { dog: 0.44, cat: 0.38, rabbit: 0.38, lion: 0.36, elephant: 0.4, whale: 0.3 };
+/** One that swims in the air: so much of the avatar's height above its feet. */
+const PET_UP = { whale: 0.5 };
 /** Where the avatar's middle is with a pet beside it, in parts of the width. */
 const ASIDE = 0.4;
 /** The pet at the avatar's side: its feet below `bottom`, where the picture cuts the avatar as well. */
 function beside(g, pet, { x, width, top, bottom }) {
   if (!pet) return;
   const { canvas: c, box } = pet, pw = box.right - box.left, ph = box.bottom - box.top, tall = (bottom - top) * PET_TALL[pet.animal], k = Math.min((tall * 1.16) / ph, (width * 0.5) / pw), at = Math.min(x + width * 0.29, x + width * 0.49 - (pw * k) / 2);
-  g.drawImage(c, box.left, box.top, pw, ph, at - (pw * k) / 2, bottom - ph * k + tall * 0.16, pw * k, ph * k);
+  g.drawImage(c, box.left, box.top, pw, ph, at - (pw * k) / 2, bottom - ph * k + tall * 0.16 - (PET_UP[pet.animal] ?? 0) * (bottom - top), pw * k, ph * k);
 }
 function mark(g, x, y, ink, a = 0.75) { g.save(); g.globalAlpha = a; g.fillStyle = ink; g.font = `600 24px ${SANS}`; g.textAlign = 'center'; g.fillText('Made with Avatar Studio', x, y); g.restore(); }
 
