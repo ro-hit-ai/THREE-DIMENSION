@@ -61,3 +61,22 @@
   .world-side { max-height: calc(100% - 16px); top: 8px; left: 8px; width: 250px; } .world-how { display: none; } .world-signs { bottom: 6px; left: auto; right: 8px; transform: none; } .world-hint { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { #drawer { transition: none !important; } }
+
+/* ---- writing on a phone (ui/typing.js): the keyboard is there, so what one does not need for the words makes room ---- */
+body.typing { --nav-h: 0px; --stage-bottom: 0px; }
+body.typing :is(#rail, #drawer-next) { display: none; } body.typing #drawer { transition: none; }
+body.typing.on-square { --top: 0px; } body.typing.on-square #topbar { display: none; }
+body.typing #world:has(> .world-chat:not([hidden])) > :is(.world-side:not(.open), .world-ways, .world-hint) { display: none; }
+body.typing .world-group { max-height: calc(100% - 20px); } body.typing .world-group > :is(.world-tools, .world-count, .world-who) { display: none; } body.typing .world-group .world-log { max-height: 36dvh; }
+@media (max-width: 560px), (max-width: 1100px) and (orientation: portrait) {
+  body.typing[data-panel]:not([data-panel='dating-panel'], .sheet-full) { --sheet: min(100dvh - 100px, 370px); --stage-bottom: calc(var(--sheet) - 18px); }
+  body.typing #world .world-group { top: auto; left: 10px; right: 10px; bottom: 10px; width: auto; }
+  /* a chat with a friend: who it is, what was written, and the line */
+  body.typing[data-panel='dating-panel']:has(#dating-panel:not(.on-date) > #dating-people > .dating-write) {
+    --sheet: calc(100dvh - var(--top) - 8px);
+    :is(#drawer-head, #dating-tabs, #dating-people > .dating-write ~ *) { display: none; }
+    .dating-chat { max-height: calc(100dvh - 246px); }
+  }
+}
+/* an iPhone enlarges the page for a field with smaller letters */
+@media (pointer: coarse) { body :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file']), textarea, select) { font-size: 16px !important; } }

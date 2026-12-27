@@ -47,6 +47,14 @@
     #drawer-help, #drawer-next { display: none; } /* there when the sheet is pulled up */
     #avatar-tabs { margin: 2px 60px 6px 12px; }
   }
+  /* Talk: the same, with "Next" */
+  body:is([data-panel='speech-panel'], [data-panel='chat-panel'], [data-panel='talk-panel'], [data-panel='rooms-panel']):not(.sheet-full) {
+    #drawer-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    #drawer-head { position: absolute; z-index: 1; right: 8px; top: 17px; padding: 0; }
+    #drawer-help { display: none; }
+    #talk-tabs { margin: 2px 60px 6px 12px; } #talk-tabs button { padding-inline: 2px; }
+  }
+  body:not(.sheet-full) :is(#talk-script, #present-text) { height: 96px; min-height: 0; }
 }
 /* a phone held sideways: the row with the title goes to the choices as well */
 @media (min-width: 561px) and (max-height: 520px) and (orientation: landscape) {

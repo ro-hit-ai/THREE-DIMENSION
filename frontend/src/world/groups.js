@@ -85,7 +85,7 @@ export function createGroupRoom({ tell = () => {}, rooms, say, getAvatar, float,
   }); voiceBtn.title = 'Send a voice message';
   const mic = button('', () => rooms.mic()), quizBtn = button('[games] Play a quiz while you wait', () => { quiz.start(); draw(); }, 'primary'), wait = el('div', { className: 'world-wait', hidden: true }, el('p', { textContent: 'You are the first one here. The others in the World can join you.' }), quizBtn);
   let more = false; const moreBtn = button('More', () => { more = !more; draw(); }); moreBtn.setAttribute('aria-expanded', 'false');
-  const words = el('input', { type: 'text', maxLength: 300, placeholder: 'Write to everyone', autocomplete: 'off' }); words.setAttribute('aria-label', 'Your message');
+  const words = el('input', { type: 'text', maxLength: 300, placeholder: 'Write to everyone', autocomplete: 'off', enterKeyHint: 'send' }); words.setAttribute('aria-label', 'Your message');
   const take = () => { const t = words.value.trim(); words.value = ''; return t; };
   const aloud = button('[message] Say it aloud', () => { const t = take(); if (t) { say(t); add({ who: 'me', id: 'me', text: t }); } else { words.placeholder = 'Type what your avatar says'; words.focus(); } }); aloud.title = 'Your avatar says it out loud'; const send = el('button', { type: 'submit', className: 'primary', textContent: 'Send' });
   const form = el('form', { className: 'world-row' }, words, send); form.addEventListener('submit', (e) => { e.preventDefault(); const t = take(); if (t && !draws.guess(t)) rooms.chat(t); });

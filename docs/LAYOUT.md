@@ -46,6 +46,8 @@ it. (On a phone the round corners of the sheet lie on the edge of the picture, a
 
 **One part at a time** (`ui/jump.js`, since 27 December 2026): Character and Style have a row of buttons that names the parts (Shirt, Over it, Bottom, Shoes), and only the chosen part is there. Before, each was one long page: on a phone 20 to 70 px of it were in sight, and pulled up it covered the avatar. The camera goes to the part one is choosing for (`living/camera.js`). On a phone the sheet has no title, no help and no Next until it is pulled up, a colour is one row, and Looks begins with *Surprise me*. Ready faces are under Face, kept avatars under Saved.
 
+**Writing on a phone** (`ui/typing.js`, rules at the end of `ui/responsive.css`): the keyboard takes about 300 px. The page gets lower with it (`interactive-widget` in `index.html`; an iPhone lies the keyboard over the page instead), `body` has the class `typing`, and the menu, *Next* and the World's round buttons make room for the words. In a chat with a friend only the name, the messages and the line are left. *Send* keeps the keyboard: a message field says `enterkeyhint="send"`. Letters in fields are 16 px on touch screens, or an iPhone enlarges the page. In Talk the sheet has no title, as in My avatar.
+
 **On phones and tablets** (`ui/choices.css`): in Character, Dress up, Moves, Pet and Photo everything to press is at least 44 px. On a small screen lists of pictures and colours run
 sideways, and Style shows **Suggest an outfit** only under Looks, so the choices get the height.
 
