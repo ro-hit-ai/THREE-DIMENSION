@@ -16,7 +16,7 @@ export const LIGHTS = {
   stage: { key: 0.88, keyTint: null, rim: 3.6, rimTint: 0xff2fa8, room: 0.5, floor: 0x7a35e8, floorMix: 0.72, turning: true },
 };
 const KEY_TINT = 0.45; // how much of keyTint is used
-const BESIDE = 0.55, ABOVE = 0.36; // where the front lamp stands then, seen from the face: to the right of the camera and above the eyes (radians)
+const BESIDE = 0.8, ABOVE = 0.34; // where the front lamp stands then, seen from the face: to the right of the camera and above the eyes (radians)
 const TURN = 14; // seconds for the stage lamps to swing there and back
 
 /** The light for a mood; one it does not know, or none: the plain studio. */

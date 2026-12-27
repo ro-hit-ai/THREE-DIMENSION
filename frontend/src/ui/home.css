@@ -2,7 +2,7 @@
 .nav-btn[aria-current='page'], .nav-btn[aria-current='page']:hover:not(:disabled) { background: var(--accent-soft); color: var(--accent-ink); }
 body:is(.at-home, .at-tonight) :is(#view-tools, #living, #stage-record, #fps, #health[data-state='ok'], #card-open) { display: none; }
 body.at-tonight:not(.dating-full) #stage { visibility: hidden; } /* still there: the portraits are drawn with it, and the profile's questions show it */
-body.at-home #still { background: #1f3468 url('/ui/square.webp?v=1') 50% 50% / cover; } body.at-home { --larger: 1.4; --right: 17%; --down: 11%; } body.at-home #still img { left: calc(50% + var(--right)); top: calc(50% + var(--down) - 50% * var(--larger)); height: calc(100% * var(--larger)); } /* where the avatar stands then (main.js, frameHome) */
+body.at-home #still { background: #1f3468 url('/ui/square.webp?v=2') 50% 50% / cover; } body.at-home { --larger: 1.4; --right: 17%; --down: 11%; } body.at-home #still img { left: calc(50% + var(--right)); top: calc(50% + var(--down) - 50% * var(--larger)); height: calc(100% * var(--larger)); } /* where the avatar stands then (main.js, frameHome) */
 body.at-home #still.shade img { filter: brightness(0) opacity(0.35); }
 #home { position: fixed; z-index: 6; left: var(--rail); right: 0; top: var(--top); bottom: 0; overflow: hidden; pointer-events: none; } /* the avatar can be turned */
 #home[hidden] { display: none; }
@@ -16,7 +16,7 @@ body.at-home #still.shade img { filter: brightness(0) opacity(0.35); }
 #home .home-side { display: grid; justify-items: center; align-content: center; gap: 2px; width: 72px; height: 60px; padding: 0; border-radius: 20px; border: 1px solid rgb(255 255 255 / 0.22); background: rgb(var(--glass) / 0.62); backdrop-filter: blur(10px); color: #fff; font-size: 12px; font-weight: 600; }
 #home .home-side:hover { background: rgb(var(--glass) / 0.85); } .home-side svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 @media (max-width: 560px), (max-width: 1100px) and (orientation: portrait) {
-  #home { left: 0; bottom: var(--nav-h); } body.at-home #still { background-image: url('/ui/square-tall.webp?v=1'); }
+  #home { left: 0; bottom: var(--nav-h); } body.at-home #still { background-image: url('/ui/square-tall.webp?v=2'); }
   body.at-home { --right: 0%; --down: 9%; }
   #home::after { background: linear-gradient(transparent 62%, rgb(11 13 30 / 0.55) 80%, rgb(11 13 30 / 0.86)); }
   #home-words { top: auto; width: 100%; max-width: 640px; gap: 6px; padding: 16px 16px 16px; } #home h2 { font-size: clamp(25px, 7vw, 40px); } #home-text { font-size: 15px; line-height: 1.4; }
