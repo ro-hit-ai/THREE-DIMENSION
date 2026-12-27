@@ -41,6 +41,7 @@ export function holoMaterial({ colour = 'pale', strength = 1, lines = 420, side 
   m.customProgramCacheKey = () => 'holo';
   m.userData.holo = {
     get mood() { return u.holoMood.value; }, set mood(v) { u.holoMood.value = v; }, get solid() { return u.holoSolid.value; }, set solid(v) { u.holoSolid.value = v; }, tick(dt) { u.holoTime.value += dt; },
+    colour(name) { const l = LIGHTS[name] ?? name; u.holoCore.value.set(l.core); u.holoEdge.value.set(l.edge); },
   };
   return m;
 }

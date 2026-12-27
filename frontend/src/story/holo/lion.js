@@ -39,23 +39,22 @@ const head = [
 ].map(grown);
 
 /** The mane: rows of narrow leaves round the neck, from the face to behind the shoulders; short at the face, long under the throat. */
-function hair(onSkin) {
-  const out = []; let seed = 7; const some = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+function* hair(onSkin) {
+  let seed = 7; const some = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   // [z, y of the middle, how far out, how many, how long]: the first two stand round the face, on the head itself
   const rows = [[1.05, 1.24, 0.2, 36, 0.15], [1.0, 1.24, 0.24, 38, 0.2], [0.93, 1.21, 0.3, 46, 0.25], [0.85, 1.17, 0.34, 52, 0.28], [0.77, 1.1, 0.36, 54, 0.3], [0.68, 1.04, 0.38, 54, 0.3], [0.59, 0.99, 0.38, 46, 0.28], [0.5, 0.97, 0.34, 32, 0.25]];
-  rows.forEach(([z, y, r, n, reach], row) => {
+  for (const [row, [z, y, r, n, reach]] of rows.entries()) {
     for (let i = 0; i < n; i++) {
       const a = ((i + 0.5 * (row % 2) + 0.6 * (some() - 0.5)) / n) * 2 * Math.PI, up = Math.cos(a), sx = Math.sin(a); if (row > 5 && up > 0.2 && some() < 0.3) continue; if (!row && up < -0.55) continue; if (row < 3 && Math.abs(Math.abs(sx) - 0.58) < 0.13 && up > 0.5) continue; // the ears stand free
       const { point: p, normal: m } = onSkin([sx * r, y + up * r * 1.15, z + 0.04 * (some() - 0.5)]), throat = Math.max(0, -up), long = reach * (0.75 + 0.5 * some()) * (1 + 0.3 * throat * (row > 1 ? 1 : 0)) * (row < 2 && up > 0.45 ? 0.72 : 1), crown = row < 3 ? Math.max(0, up - 0.45) * 1.6 : 0, swirl = (0.3 + 0.9 * crown) * (some() - 0.5);
       const flow = new THREE.Vector3(m[0] * 0.55 + sx * 0.15 + swirl * up, m[1] * 0.4 - 0.36 - 0.3 * throat + (row < 2 ? 0.16 * Math.max(0, up) : 0), m[2] * 0.15 - (row < 2 ? 0.8 : 0.55) + 0.32 * throat).normalize();
       const v = (t, lift, sag) => [p[0] + flow.x * long * t + m[0] * lift, p[1] + flow.y * long * t + m[1] * lift - sag, p[2] + flow.z * long * t + m[2] * lift], high = (0.024 + 0.022 * some()) * (1 - 0.45 * crown);
       const root = mixed(C.maneIn, C.maneOut, row / 6 + throat * 0.3 + 0.3 * (some() - 0.5)).hex, tip = mixed(root, C.fur, 0.2 + 0.45 * some()).hex;
-      out.push({ normal: m, wide: row < 2 ? 0.045 : 0.062 + 0.03 * some(), line: [v(-0.1, -0.012, 0), v(0.35, high, 0), v(0.72, high * 0.9, long * 0.07), v(1, 0.004, long * 0.22)], paint: (t) => mixed(root, tip, t) });
+      yield { normal: m, wide: row < 2 ? 0.045 : 0.062 + 0.03 * some(), line: [v(-0.1, -0.012, 0), v(0.35, high, 0), v(0.72, high * 0.9, long * 0.07), v(1, 0.004, long * 0.22)], paint: (t) => mixed(root, tip, t) };
     }
-  });
+  }
   // the tuft of the tail
-  for (let i = 0; i < 22; i++) { const a = i * 2.4, y = 0.34 - 0.08 * some(), n = [Math.sin(a), 0.1, Math.cos(a)]; out.push({ normal: n, wide: 0.024, line: [[n[0] * 0.02, y, -1.045 + n[2] * 0.02], [n[0] * 0.045, y - 0.09, -1.065 + n[2] * 0.04], [n[0] * 0.02, y - 0.19, -1.08 + n[2] * 0.02]], paint: () => C.tuft }); }
-  return out;
+  for (let i = 0; i < 22; i++) { const a = i * 2.4, y = 0.34 - 0.08 * some(), n = [Math.sin(a), 0.1, Math.cos(a)]; yield { normal: n, wide: 0.024, line: [[n[0] * 0.02, y, -1.045 + n[2] * 0.02], [n[0] * 0.045, y - 0.09, -1.065 + n[2] * 0.04], [n[0] * 0.02, y - 0.19, -1.08 + n[2] * 0.02]], paint: () => C.tuft }; }
 }
 
 export const LION = {

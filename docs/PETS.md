@@ -14,6 +14,8 @@ A dog, a cat or a rabbit that stays at your avatar's side, walks with it in the 
 
 Left alone it sits down, and later it lies down.
 
+**Made of light**: a small lion like Noor of the story, a little higher than the knee. It has no coat and no collar; one chooses the colour of its light (warm gold, ivory, blue, rose). Its tricks are its own: it roars, and it does not beg. A small elephant, as high as the hip, raises its trunk and trumpets. A small whale floats at the height of the shoulder and swims along; it comes down to the hand when it is stroked, and it rolls and leaps.
+
 ## How it works
 
 - `frontend/src/pets/pet.js`: what a pet is (animal, coat, pattern, collar, name) and the check of what another page sends. Kept in this browser (`avatar-studio-pet`), nothing on the server.
@@ -27,6 +29,13 @@ Left alone it sits down, and later it lies down.
 - Its root is an `avatar-root`, so Realistic and Stylized, the outline and leaving out what is out of view work as for avatars (`avatar/drawing.js`).
 - The server (`backend/app/lobby.py`, `lobby-pet`): a pet's look comes with its owner's avatar when they enter. A trick only for one's own pet; stroking for anyone who sees its owner, is within 3.5 m and is not muted by them; at most one every 0.4 s.
 - The pictures on the tiles (`public/ui/pet-*.webp`) come from `pet-test.html`: `pictures()` in the console returns them all.
+
+Pets of light (`frontend/src/pets/light/`):
+
+- The shapes and the light are those of the story (`story/holo/`), imported, not copied. `stand.js` is all that is in the first load: a place that answers like any pet. When someone has such a pet it loads `body.js` and makes the skin a little in every frame, so nothing stands still; then it comes up as light does.
+- `body.js` is its life: walking as fast as it is moved, sitting, lying, tricks. `lion.js`, `elephant.js` and `whale.js` have the poses, the size and, for the whale, the height at which it floats; `blend.js` mixes them with the animal's own way of moving.
+- Further away than 4.4 m a lighter skin on the same bones is drawn. The root is no `avatar-root`: Realistic and Stylized are the same for it, and it has no outline.
+- What is sent is `{ animal, light, name }`. A page that does not know the animal shows no pet; the server looks only at the tricks.
 
 In a conversation of two avatars or a presentation the pet is not shown.
 

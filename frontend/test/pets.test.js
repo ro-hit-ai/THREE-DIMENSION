@@ -3,11 +3,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as THREE from 'three';
-import { ANIMALS, ANIMAL_NAMES, NAME_LENGTH, PATTERN_NAMES, REACTIONS, TRICKS, keepPets, keptPets, normalizePet, standardPet } from '../src/pets/pet.js';
+import { ANIMALS, ANIMAL_NAMES, FURRED, LIGHT_COLOURS, NAME_LENGTH, OF_LIGHT, PATTERN_NAMES, REACTIONS, TRICKS, keepPets, keptPets, normalizePet, standardPet, tricksOf } from '../src/pets/pet.js';
 import { BONES, LEGS, animalShape } from '../src/pets/shape.js';
 import { posesFor, walk } from '../src/pets/moves.js';
 import { besides, createFollower } from '../src/pets/follow.js';
 import { createPet } from '../src/pets/rig.js';
+import { createLightPet, loadLight } from '../src/pets/light/stand.js';
 import { stroke } from '../src/avatar/stroke.js';
 import { createLobby, onGround } from '../src/world/lobby.js';
 import { createDrawing } from '../src/avatar/drawing.js';
@@ -38,9 +39,9 @@ test('the page and the server know the same tricks, and every reaction is someth
   assert.deepEqual([...py.match(/^TRICKS = \(([^)]*)\)/m)[1].matchAll(/"(\w+)"/g)].map((m) => m[1]), Object.keys(TRICKS));
   for (const t of [...Object.keys(TRICKS), 'love', ...Object.values(REACTIONS)]) assert.ok(can[t], t);
 });
-test('every tile has its picture', () => { for (const a of ANIMAL_NAMES) for (const n of [a, ...PATTERN_NAMES.map((p) => `${a}-${p}`)]) assert.ok(fs.existsSync(new URL(`../public/ui/pet-${n}.webp`, import.meta.url)), n); });
+test('every tile has its picture', () => { for (const a of ANIMAL_NAMES) for (const n of [a, ...(FURRED.includes(a) ? PATTERN_NAMES.map((p) => `${a}-${p}`) : [])]) assert.ok(fs.existsSync(new URL(`../public/ui/pet-${n}.webp`, import.meta.url)), n); });
 
-for (const animal of ANIMAL_NAMES) {
+for (const animal of FURRED) {
   test(`${animal}: one closed skin that hangs on its bones`, () => {
     const g = animalShape(animal).geometry, { array: ix } = g.index, edges = new Set(), { skinWeight, skinIndex, position } = g.attributes; let open = 0, volume = 0;
     for (let i = 0; i < ix.length; i += 3) { for (let k = 0; k < 3; k++) edges.add(`${ix[i + k]}_${ix[i + (k + 1) % 3]}`); const [a, b, c] = [0, 1, 2].map((k) => new THREE.Vector3().fromBufferAttribute(position, ix[i + k])); volume += a.dot(b.cross(c)) / 6; }
@@ -125,3 +126,40 @@ test('stroked by someone else, it goes to their hand and comes back to its owner
   step(0.5); assert.ok(near(b) < near(a)); c.follow.call(5); step(2.5); assert.ok(near(a) < 0.8, `${near(a)}`); step(6); assert.ok(!c.follow.called && near(b) < near(a));
 });
 test('on the share card every pose has something for the pet to do', () => { for (const p of POSES) assert.ok(p.pet[0] in TRICKS && p.pet[1] > 0.4, p.id); });
+
+// ---- pets made of light (pets/light/) ----
+test('a pet of light: what is sent about it is made safe; it has no coat; and a page that does not know it shows no pet', () => {
+  const p = normalizePet({ animal: 'lion', light: 'url(x)', coat: '#ffffff', collar: '#ffffff', name: ' Leo\u202e ' }); assert.deepEqual(p, { animal: 'lion', light: 'gold', name: 'Leo' });
+  assert.equal(normalizePet({ animal: 'lion', light: 'toString' }).light, 'gold'); assert.equal(normalizePet({ animal: 'lion', light: 'rose' }).light, 'rose'); assert.equal(normalizePet({ animal: 'tiger of light', light: 'gold', name: 'x' }), null);
+  const s = store(), k = keptPets(s); k.on = true; k.now = 'lion'; k.pets.lion.light = 'blue'; keepPets(s, k); const again = keptPets(s); assert.deepEqual([again.now, again.pets.lion.light, again.pets.dog.name], ['lion', 'blue', 'Bruno']);
+  for (const a of OF_LIGHT) { assert.ok(LIGHT_COLOURS[ANIMALS[a].light]); for (const [t, label] of tricksOf(a)) assert.ok(t in TRICKS && label, `${a} ${t}`); } // the server lets through what is in TRICKS
+});
+test('its code is not in the first load: only stand.js is imported, and it asks for the rest', () => {
+  const read = (f) => fs.readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8'); for (const f of ['pets/companion.js', 'pets/light/stand.js', 'pets/pet.js', 'pets/index.js', 'card/shot.js', 'world/index.js', 'rooms/remote.js']) assert.ok(!/^import .*(story\/holo|light\/body)/m.test(read(f)), f);
+  assert.match(read('pets/light/stand.js'), /import\('\.\/body\.js'\)/);
+});
+for (const animal of OF_LIGHT) {
+  const there = async () => { await loadLight(); const p = createLightPet(standardPet(animal)); assert.ok(p.now()); return p; };
+  test(`${animal} of light: it is there at once as a place, comes a little in every frame, and gets a lighter skin for far away`, async () => {
+    await loadLight(); const p = createLightPet(standardPet(animal)); assert.ok(p.object3d.isObject3D && p.bones.chest && p.high > 0.3 && !p.here); assert.equal(await p.do('jump'), false);
+    for (let i = 0; i < 4000 && !p.here; i++) p.update(1 / 60); assert.ok(p.here); let meshes = []; const look = () => { meshes = []; p.object3d.traverse((o) => { if (o.isMesh) meshes.push(o); }); };
+    for (let i = 0; i < 4000 && meshes.length < 4; i++) { p.update(1 / 60); look(); } assert.equal(meshes.length, 4); const n = (o) => o.geometry.index.count / 3; assert.ok(n(meshes[0]) < 9000 && n(meshes[2]) < 3300, meshes.map(n).join()); assert.equal(meshes.filter((o) => o.visible).length, 2);
+    p.dispose(); p.update(1 / 60); assert.equal(p.object3d.parent, null);
+  });
+  test(`${animal} of light: every trick keeps it whole and above the ground, and ends where it began`, async () => {
+    const p = await there(), at = new THREE.Vector3(); run(p, 1); const rest = p.bones.head.getWorldPosition(new THREE.Vector3());
+    for (const name of [...tricksOf(animal).map(([t]) => t), 'love', 'happy']) {
+      let done = null; p.do(name).then((v) => { done = v; }); assert.equal(p.trick, name);
+      run(p, 9.5, () => { p.object3d.updateMatrixWorld(true); for (const [n, bone] of Object.entries(p.bones)) { bone.getWorldPosition(at); assert.ok(at.toArray().every(Number.isFinite), `${name} ${n}`); assert.ok(at.y > -0.03 && at.length() < 2.2, `${name} ${n} ${at.toArray().map((v) => v.toFixed(2))}`); } });
+      await null; assert.equal(done, true, name); assert.equal(p.trick, null);
+    }
+    assert.equal(await p.do('nothing'), false); p.setWalk(1); run(p, 1); p.setWalk(0); run(p, 1.2); assert.ok(p.bones.head.getWorldPosition(at).distanceTo(rest) < 0.12); p.dispose();
+  });
+}
+test('the small lion’s paws do not slide while he walks', async () => {
+  await loadLight(); const p = createLightPet(standardPet('lion')), v = new THREE.Vector3(); p.now(); p.setWalk(1.2); let z = 0, last = null, slid = 0, on = 0; run(p, 1);
+  run(p, 3, () => { z += 1.2 / 60; p.object3d.position.z = z; p.object3d.updateMatrixWorld(true); p.bones.fl_paw.getWorldPosition(v); if (last && v.y < 0.026 && last.y < 0.026) { slid += Math.abs(v.z - last.z); on++; } last = v.clone(); }); assert.ok(on > 40 && slid / on < 0.006, `${on} ${slid / on}`); p.dispose();
+});
+test('left alone he sits, later he lies down, and gets up to walk', async () => {
+  await loadLight(); const p = createLightPet(standardPet('lion')); p.now(); const high = () => { p.object3d.updateMatrixWorld(true); return p.bones.hips.getWorldPosition(new THREE.Vector3()).y; }, stood = high(); run(p, 5); assert.ok(p.sitting && high() < stood * 0.65); run(p, 28); assert.ok(!p.sitting && high() < stood * 0.55); p.setWalk(1); run(p, 4); assert.ok(Math.abs(high() - stood) < 0.03); p.dispose();
+});

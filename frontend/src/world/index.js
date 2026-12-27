@@ -48,7 +48,7 @@ import { linesOf, reportForm } from '../dating/report.js';
 import { blockPerson, getDatingOptions } from '../api.js';
 import { normalizeSpec } from '../avatar/spec.js';
 import { createCompanion, TURN } from '../pets/companion.js';
-import { ANIMALS, LOVE, TRICKS, normalizePet } from '../pets/pet.js';
+import { ANIMALS, LOVE, normalizePet, tricksOf } from '../pets/pet.js';
 import { createPetPlay } from '../pets/play.js';
 import { createNoted, ideas } from './noted.js';
 import { normalizeLook } from '../avatar/wardrobe.js';
@@ -127,7 +127,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
   const ways = el('div', { className: 'world-ways', role: 'group' }, hangBtn, driveBtn, storyBtn, travel.opener, friendsBtn); ways.setAttribute('aria-label', 'What to do'); // round buttons at the other edge; shown with the panel (world.css)
   const signs = el('div', { className: 'world-signs', role: 'group' }, ...Object.entries(SIGNS).map(([k, sign]) => { const b = button('', () => lobby.sign(k)); b.append(el('span', { textContent: sign, ariaHidden: 'true' }), k[0].toUpperCase() + k.slice(1)); return b; })); signs.setAttribute('aria-label', 'Signs');
   const sitBtn = button('', () => { const me = lobby.state.me; if (!me) return; if (me.seat !== null) lobby.stand(); else { const n = lobby.seatBy(me.x, me.z, 3); if (n !== null) lobby.sit(n); } }, 'world-sit'), sitWord = document.createTextNode('Sit'); sitBtn.append(icon('sofa'), sitWord); sitBtn.hidden = true; signs.append(sitBtn);
-  const petRow = el('div', { className: 'world-pet', role: 'group', hidden: true }, ...[[LOVE, ['', 'Stroke']], ...Object.entries(TRICKS)].map(([k, [, label]]) => { return button(label, () => pets.act(k)); })); petRow.setAttribute('aria-label', 'Your pet');
+  const petRow = el('div', { className: 'world-pet', role: 'group', hidden: true }); petRow.setAttribute('aria-label', 'Your pet');
   const petBtn = button('', () => showTricks(petRow.hidden), 'world-pet-open'); petBtn.append(icon('paw'), el('b')); petBtn.setAttribute('aria-expanded', 'false'); signs.append(petBtn);
   function showTricks(on) { petRow.hidden = !on; petBtn.setAttribute('aria-expanded', String(on)); }
   const hint = el('p', { className: 'world-hint', textContent: matchMedia('(pointer: coarse)').matches ? 'Touch the ground to walk, or a couch to sit. Or press Hang out.' : 'Click the ground to walk, or a couch to sit. Or press Hang out.' });
@@ -323,7 +323,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
     allow ??= forbidRecording('Nobody is recorded in the World');
     onEnter(); root.hidden = false; document.body.classList.add('in-world', 'on-square'); side.hidden = signs.hidden = hint.hidden = false; chat.show(true); trip.hidden = true;
     unfold(false); looked = false; openIn.checked = !lobby.state.open; place('plaza'); showTricks(false); toStroke = null; petBtn.hidden = !pets?.pet;
-    if (pets?.pet) { petBtn.lastChild.textContent = pets.pet.name; petBtn.setAttribute('aria-label', `${pets.pet.name}: tricks`); } pets?.onSquare((act) => lobby.pet(act), onGround);
+    if (pets?.pet) { petBtn.lastChild.textContent = pets.pet.name; petBtn.setAttribute('aria-label', `${pets.pet.name}: tricks`); petRow.replaceChildren(...[[LOVE, 'Stroke'], ...tricksOf(pets.pet.animal)].map(([k, label]) => button(label, () => pets.act(k)))); } pets?.onSquare((act) => lobby.pet(act), onGround);
     opener.setAttribute('aria-pressed', 'true'); lobby.enter();
     if (document.activeElement !== opener) more.focus({ preventScroll: true }); // what was pressed is gone: the keyboard goes on here
     return null;
