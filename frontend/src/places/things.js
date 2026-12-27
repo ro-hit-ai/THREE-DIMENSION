@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { FINISH, pipe, strip } from './kit.js';
 
+export const BRASS = '#b98d4e';
+
 /** Floorboards, going on at the picture's edges. hue, strong, light: their colour, as in hsl(). */
 export const boards = (hue = 27, strong = 38, light = 41) => (g, w, h, r) => {
   const n = 22, d = h / n;
@@ -20,6 +22,23 @@ export function chair(kit, x, z, turn) {
   for (const [lx, lz] of [[-0.14, -0.13], [0.14, -0.13]]) kit.add(kit.tube(0.013, 0.016, 0.46, 8), c, { at: [lx * 1.1, 0.23, lz * 1.1], turn: [0.09, 0, Math.sign(lx) * 0.08], inside });
   for (const s of [-1, 1]) kit.add(pipe([[s * 0.18, 0, 0.19], [s * 0.165, 0.45, 0.15], [s * 0.16, 0.72, 0.19], [s * 0.1, 0.885, 0.215], [0, 0.915, 0.22]], 0.014, 8, 16), c, { inside }).add(pipe([[s * 0.06, 0.46, 0.16], [s * 0.075, 0.68, 0.18], [s * 0.03, 0.9, 0.215]], 0.009, 6, 8), c, { inside });
 }
+/** A small chair in velvet on brass legs; as high as chair(), and its back is on the same side. */
+export function velvetChair(kit, x, z, turn, cloth = '#6d2636') {
+  const inside = { at: [x, 0, z], turn: [0, turn, 0] }, deep = '#' + new THREE.Color(cloth).multiplyScalar(0.8).getHexString();
+  kit.under(x, z, 0.78, 0.78, 0.55).add(kit.block(0.43, 0.085, 0.42, 0.034), cloth, { at: [0, 0.432, 0], inside })
+    .add(new THREE.LatheGeometry([[0.225, 0.42], [0.262, 0.43], [0.285, 0.76], [0.272, 0.8], [0.25, 0.8], [0.238, 0.76], [0.225, 0.42]].map(([a, b]) => new THREE.Vector2(a, b)), 14, -0.36 * Math.PI, 0.72 * Math.PI), deep, { at: [0, 0, -0.03], inside });
+  for (const [lx, lz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) kit.add(kit.tube(0.013, 0.008, 0.4, 6), BRASS, { at: [lx * 0.175, 0.2, lz * 0.165], turn: [-lz * 0.07, 0, lx * 0.07], inside });
+}
+/** A round table: a stone top with a soft edge on a dark foot. top: how high its face is. */
+export function stoneTable(kit, x, z, top = 0.762, wide = 0.39, stone = '#ded3c4') {
+  kit.add(kit.turned([[0.001, 0], [wide - 0.03, 0], [wide - 0.004, 0.007], [wide, 0.016], [wide - 0.004, 0.025], [wide - 0.014, 0.03], [0.001, 0.03]], 36), stone, { at: [x, top - 0.03, z] }).add(kit.tube(wide - 0.03, wide - 0.05, 0.014, 32), BRASS, { at: [x, top - 0.037, z] })
+    .add(kit.tube(0.022, 0.026, top - 0.08, 12), '#29211f', { at: [x, top / 2, z] }).add(kit.ring(0.034, 0.008, 14), BRASS, { at: [x, 0.1, z], turn: [Math.PI / 2, 0, 0] }).add(kit.turned([[0.001, 0.06], [0.035, 0.055], [0.16, 0.022], [0.2, 0.012], [0.205, 0], [0.001, 0]], 24), '#29211f', { at: [x, 0, z] });
+}
+/** A globe of milk glass on its cord, with a cap of brass. */
+export function globe(kit, x, y, z, ceiling, size = 0.13, { colour = '#ffdfae', halo = 1.3, much = 0.42 } = {}) {
+  kit.add(kit.tube(0.005, 0.005, ceiling - y - size, 5), '#1c1718', { at: [x, (ceiling + y + size) / 2, z] }).add(kit.turned([[0.012, 0.07], [0.02, 0.05], [0.052, 0.035], [0.062, 0], [0.001, 0]], 16), BRASS, { at: [x, y + size * 0.88, z] })
+    .add(kit.ball(size, 20), colour, { at: [x, y, z], glow: 1.3, tint: (c, p, n) => c.multiplyScalar(0.92 - 0.14 * n.y) }).halo([x, y, z], halo, '#ffa658', much);
+}
 /** A candle in its holder, lit. */
 export function candle(kit, x, y, z) {
   kit.add(kit.turned([[0.001, 0], [0.05, 0], [0.046, 0.012], [0.02, 0.02], [0.02, 0.04], [0.001, 0.04]], 16), '#c79a4b', { at: [x, y, z] }).add(kit.tube(0.014, 0.014, 0.13, 10), '#fff1d6', { at: [x, y + 0.102, z], glow: 0.95 })
@@ -28,12 +47,12 @@ export function candle(kit, x, y, z) {
 export function wineGlass(kit, x, y, z) {
   kit.add(kit.turned([[0.001, 0], [0.03, 0], [0.004, 0.008], [0.004, 0.075], [0.03, 0.1], [0.035, 0.13], [0.03, 0.165]], 14), '#7c1f2c', { at: [x, y, z], tint: (c, p) => { if (p.y < y + 0.087 || p.y > y + 0.137) c.set('#d8c8b8'); } });
 }
-/** A plant with broad leaves in a clay pot. */
-export function plant(kit, r, x, y, z, size, leaves) {
-  kit.add(kit.turned([[0.001, 0], [0.13, 0], [0.18, 0.3], [0.165, 0.3], [0.15, 0.25], [0.001, 0.25]], 20), '#c8694a', { at: [x, y, z], size, tint: (c, p) => { if (p.y > y + 0.24 * size && Math.hypot(p.x - x, p.z - z) < 0.12 * size) c.set('#3d2a1e'); } });
+/** A plant with broad leaves in a clay pot, or in another. */
+export function plant(kit, r, x, y, z, size, leaves, { pot = '#c8694a', green = ['#3c7a45', '#4f9150', '#2d6440'] } = {}) {
+  kit.add(kit.turned([[0.001, 0], [0.13, 0], [0.18, 0.3], [0.165, 0.3], [0.15, 0.25], [0.001, 0.25]], 20), pot, { at: [x, y, z], size, tint: (c, p) => { if (p.y > y + 0.24 * size && Math.hypot(p.x - x, p.z - z) < 0.12 * size) c.set('#3d2a1e'); } });
   for (let k = 0; k < leaves; k++) {
     const a = k * 2.4 + r(), d = 0.35 + 0.35 * r(), h = 0.55 + 0.75 * r(), points = Array.from({ length: 6 }, (_, i) => { const t = i / 5; return [d * t * Math.cos(a), 0.26 + h * (1.55 * t - 0.72 * t * t), d * t * Math.sin(a)]; });
-    kit.add(strip(points, (t) => (t < 0.35 ? 0.012 : 0.24 * Math.sin(Math.PI * Math.min(1, (t - 0.3) / 0.7)) + 0.004), [-Math.sin(a), 0, Math.cos(a)]), ['#3c7a45', '#4f9150', '#2d6440'][k % 3], { at: [x, y, z], size, thin: true });
+    kit.add(strip(points, (t) => (t < 0.35 ? 0.012 : 0.24 * Math.sin(Math.PI * Math.min(1, (t - 0.3) / 0.7)) + 0.004), [-Math.sin(a), 0, Math.cos(a)]), green[k % 3], { at: [x, y, z], size, thin: true });
   }
 }
 

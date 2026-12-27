@@ -2,6 +2,7 @@
 // corner, while building: there are no extra lamps and no extra shadows to draw, so a place costs an ordinary laptop very little.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 export function seeded(a) { return () => { a = (a * 1664525 + 1013904223) >>> 0; return a / 4294967296; }; }
 const smooth = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -27,6 +28,7 @@ const SPOT = (g, w) => soft(g, w / 2, w / 2, w / 2, '255,255,255', 1);
 
 const G = {
   box: (w, h, d) => new THREE.BoxGeometry(w, h, d), tube: (r0, r1, h, n = 12) => new THREE.CylinderGeometry(r0, r1, h, n), ball: (r, n = 12) => new THREE.SphereGeometry(r, n, Math.ceil(n * 0.7)),
+  block: (w, h, d, r = 0.02) => new RoundedBoxGeometry(w, h, d, 1, Math.min(r, w / 2.01, h / 2.01, d / 2.01)), // a box without sharp edges: nothing real has them
   ring: (r, t, n = 20) => new THREE.TorusGeometry(r, t, 6, n), turned: (points, n = 16) => new THREE.LatheGeometry(points.map(([x, y]) => new THREE.Vector2(x, y)), n), cone: (r, h, n = 12) => new THREE.ConeGeometry(r, h, n),
 };
 /** A strip along points, [x, y, z] each, `width(t)` wide, lying across `side`. */
