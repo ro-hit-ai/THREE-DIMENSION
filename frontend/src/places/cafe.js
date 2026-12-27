@@ -139,7 +139,7 @@ export function cafe({ evening = false, calm = () => false } = {}) {
   kit.done(); let t = 0;
   return {
     group: kit.group, background: evening ? '#171223' : '#2a1c2c', fog: [evening ? '#2a1a18' : '#4a2f34', 30, 60], dispose: kit.dispose,
-    light: evening ? { key: 0.86, keyTint: 0xffc48a, rim: 2, rimTint: 0xff9a4c, room: 1 } : { key: 1.02, keyTint: 0xffdcb8, rim: 2.1, rimTint: 0xffa468, room: 0.95 },
+    light: evening ? { key: 0.86, keyTint: 0xffc48a, rim: 2, rimTint: 0xff9a4c, room: 1 } : { key: 0.94, keyTint: 0xffdcb8, front: 4.5, frontTint: 0xffd8b4, rim: 2.1, rimTint: 0xffa468, room: 0.95 },
     update(dt) { if (calm() || !kit.glow) return; t += dt; kit.glow.material.opacity = 0.93 + 0.05 * Math.sin(t * 9) * Math.sin(t * 5.3) + 0.03 * Math.sin(t * 17); }, // candles and tea lights flicker
   };
 }

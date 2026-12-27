@@ -416,7 +416,8 @@ const showPlace = (look = dressing.getLook()) => { party.backdrop(datePlace ?? (
 const atHome = () => document.body.classList.contains('at-home'), upright = matchMedia('(max-width: 560px), (max-width: 1100px) and (orientation: portrait)');
 let squareReady = false, squareWaits = null;
 function standOnSquare() { const g = datePlace ? null : party.place; if (g && atHome()) { g.rotation.y = Math.PI * 0.75; g.position.set(1.5, 0, -5); } else if (party.place) party.place.rotation.y = 0; }
-function frameHome() { if (atHome()) stage.standAt(upright.matches ? { x: 0, y: 0.05 } : { x: 0.14 }); }
+/** The first screen is a poster: from the head to the hands, over the words. The same numbers are in ui/home.css (--larger, --right, --down) for the picture that stands there first. */
+function frameHome() { if (atHome()) stage.standAt(upright.matches ? { x: 0, y: 0.09, zoom: 1.4 } : { x: 0.17, y: 0.11, zoom: 1.4 }); }
 upright.addEventListener('change', frameHome);
 document.addEventListener('at-home', (e) => {
   squareWaits?.(); squareWaits = null; squareReady = false;
