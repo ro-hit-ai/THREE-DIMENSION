@@ -22,8 +22,8 @@ const HERE = 'varying vec3 at; void main() { vec4 w = modelMatrix * vec4(positio
 /** pace: how fast everything goes, 1 = as always. Nothing on the floor or the walls gets brighter and darker more than three times a second, at any pace here (disco.test.js).
  * things: what desk, bar and sofa are multiplied by; neon: the glow on the wall; light: on the people, as in living/light.js; turning: its colours swing slowly. */
 export const MOODS = {
-  slow: { pace: 0.4, things: '#a5705e', neon: 0.4, light: { key: 0.94, keyTint: 0xffc48c, rim: 2.5, rimTint: 0xff9a5c, room: 1 } },
-  lively: { pace: 1.4, things: '#ffffff', neon: 1, light: { key: 1, keyTint: 0xffeaf4, rim: 3.4, rimTint: 0xff3fa8, room: 1, turning: true } },
+  slow: { pace: 0.4, things: '#a5705e', neon: 0.4, light: { key: 0.9, keyTint: 0xffc48c, front: 1.8, frontTint: 0xffcf9e, rim: 2.5, rimTint: 0xff9a5c, room: 1 } },
+  lively: { pace: 1.4, things: '#ffffff', neon: 1, light: { key: 0.9, keyTint: 0xffeaf4, front: 2.4, frontTint: 0xffdcd0, rim: 3.4, rimTint: 0xff3fa8, room: 1, turning: true } },
 };
 const NEON = [[2.15, '#ff3f9e'], [1.86, '#ffa53d'], [1.57, '#3fd4ff']]; // the arches: radius, colour
 
@@ -113,7 +113,7 @@ export function disco({ calm = () => false } = {}) {
   }
   const swing = () => heads.forEach((o, i) => { o.rotation.z = -o.position.x * 0.09 + 0.36 * Math.sin(t * 0.8 + i * 1.7); o.rotation.x = -o.position.z * 0.07 + 0.3 * Math.sin(t * 0.65 + i * 1.1); }); swing();
   const place = {
-    group: kit.group, background: '#0b0714', fog: ['#1a0c2a', 14, 40], light: { key: 1, keyTint: 0xffeaf4, rim: 3, rimTint: 0xff5fc0, room: 1 }, dispose: kit.dispose,
+    group: kit.group, background: '#0b0714', fog: ['#1a0c2a', 14, 40], light: { key: 0.9, keyTint: 0xffeaf4, front: 2.4, frontTint: 0xffdcd0, rim: 3, rimTint: 0xff5fc0, room: 1 }, dispose: kit.dispose,
     update(dt) { if (calm()) return; t += dt * (1 + slow.value * (MOODS.slow.pace - 1) + lively.value * (MOODS.lively.pace - 1)); time.value = t; change(dt); ball.rotation.y = -t * 0.14; swing(); },
     /** 'slow', 'lively' or null: the light of this place is new afterwards; party.js (`mood`) hands it on. */
     mood(name) { want = Object.hasOwn(MOODS, name ?? '') ? name : null; place.light = want ? MOODS[want].light : usual; if (calm()) change(Infinity); },

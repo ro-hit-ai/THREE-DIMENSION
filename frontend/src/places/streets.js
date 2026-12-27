@@ -148,7 +148,7 @@ export function* streetsInSteps() {
 
   yield; kit.done(); const shade = kit.group.children.find((o) => o.name === 'shadow'), eye = new THREE.Vector3();
   return {
-    group: kit.group, background: '#4d5a80', fog: ['#7f7590', 22, 62], light: { key: 1.02, keyTint: 0xffe0c0, rim: 2.1, rimTint: 0xffa878, room: 0.92 }, start: START, dispose: kit.dispose,
+    group: kit.group, background: '#4d5a80', fog: ['#7f7590', 22, 62], light: { key: 0.94, keyTint: 0xffe0c0, front: 2.4, frontTint: 0xffd8b4, rim: 2.1, rimTint: 0xffa878, room: 0.92 }, start: START, dispose: kit.dispose,
     /** The sky goes with whoever looks; the shadow stays under the one in the middle. */
     update(dt, camera) {
       const p = kit.group.position, c = Math.cos(kit.group.rotation.y), s = Math.sin(kit.group.rotation.y), local = (x, z) => [x * c - z * s, x * s + z * c]; [shade.position.x, shade.position.z] = local(-p.x, -p.z);

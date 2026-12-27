@@ -10,8 +10,8 @@ import { furnitureMaterial, shine, throughWindow } from './stuff.js';
 
 const { x: X, z: Z, high: H } = ROOM, [WX, WY, WW, WH] = ROOM.window, [DX, , DW, DH] = ROOM.door;
 const AIR = {
-  evening: { sky: '#fff0e0', soil: '#8f7058', all: 0.5, window: '#93a9d8', windowPower: 0.4, glow: '#66779c', lamp: '#ffc68a', back: '#171210', shadow: 0.4, light: { key: 0.84, keyTint: 0xffcf9e, rim: 1.9, rimTint: 0xa9bcff, room: 1 } },
-  day: { sky: '#fdfbf6', soil: '#d8c7b0', all: 0.86, window: '#f2f7ff', windowPower: 0.7, glow: '#dfe9f2', lamp: '#fff2dc', back: '#b9b0a3', shadow: 0.26, light: { key: 1.02, keyTint: 0xfff4e6, rim: 1.5, rimTint: 0xe8f1ff, room: 1 } },
+  evening: { sky: '#fff0e0', soil: '#8f7058', all: 0.5, window: '#93a9d8', windowPower: 0.4, glow: '#66779c', lamp: '#ffc68a', back: '#171210', shadow: 0.4, light: { key: 0.82, keyTint: 0xffcf9e, front: 2.4, frontTint: 0xffd2a6, rim: 1.9, rimTint: 0xa9bcff, room: 1 } },
+  day: { sky: '#fdfbf6', soil: '#d8c7b0', all: 0.86, window: '#f2f7ff', windowPower: 0.7, glow: '#dfe9f2', lamp: '#fff2dc', back: '#b9b0a3', shadow: 0.26, light: { key: 1, keyTint: 0xfff4e6, front: 1.6, frontTint: 0xffecd8, rim: 1.5, rimTint: 0xe8f1ff, room: 1 } },
 };
 
 // ---- what is painted ----

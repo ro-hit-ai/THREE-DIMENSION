@@ -5,7 +5,7 @@ import { GLOW_GLSL, eveningAt, eveningSky, glowUniforms } from './dusk.js';
 import { FINISH, createKit, fade, grain, paint, pipe, seeded, smooth, soft, strip } from './kit.js';
 
 const SHORE = -5.4; // where the water ends, on the z axis
-const HORIZON = '#bfe6f2', LATE = 0.5; // LATE: how far the evening is already when one comes (dusk.js)
+const HORIZON = '#bfe6f2', SOFT = 0xffd8b0, LATE = 0.5; // LATE: how far the evening is already when one comes (dusk.js)
 /** How high the sand is. Flat where avatars stand. */
 export const sandAt = (x, z) => {
   const out = smooth(3, 9, Math.hypot(x, z)), hill = 0.5 * Math.sin(x * 0.42 + 1.3) * Math.sin(z * 0.37 + 0.4) + 0.24 * Math.sin(x * 0.9 + z * 0.7);
@@ -138,7 +138,7 @@ export function beach({ calm = () => false } = {}) {
   const tinted = [], shadow = kit.group.getObjectByName('shadow').material, U = water.uniforms, dark = shadow.opacity; let t = 0, evening = null;
   kit.group.traverse((o) => { if (o.material?.isMeshBasicMaterial && !['sky', 'under'].includes(o.name)) tinted.push(o.material); });
   const place = {
-    group: kit.group, background: HORIZON, fog: [HORIZON, 16, 60], light: { key: 1.22, keyTint: 0xfff0d4, rim: 1.35, rimTint: 0xfff2d8, room: 1 }, dispose: kit.dispose,
+    group: kit.group, background: HORIZON, fog: [HORIZON, 16, 60], light: { key: 1.22, keyTint: 0xfff0d4, front: 1.6, frontTint: SOFT, rim: 1.35, rimTint: 0xfff2d8, room: 1 }, dispose: kit.dispose,
     update(dt) { if (calm()) return; t += dt; water.uniforms.time.value = t; evening?.tick(t); sway(t); boat.position.x = -9 + 7 * Math.sin(t * 0.012 + 0.3); boat.rotation.z = 0.03 * Math.sin(t * 0.8); },
     /** How far the sun is down: 0 = as one finds it, 1 = it is gone and the stars are out. background, fog and light of this place are new afterwards; party.js (`sunset`) hands them on. */
     sunset(k) {
@@ -146,7 +146,7 @@ export function beach({ calm = () => false } = {}) {
       evening ??= eveningSky(kit, paint(1024, 512, (g, w, h, r2) => { g.scale(0.5, 0.5); clouds(g, 2 * w, 2 * h, r2, true); }), 47.5); evening.show(e);
       U.haze.value.copy(e.low); U.near.value.copy(e.near); U.mid.value.copy(e.sea); U.deep.value.copy(e.deep); U.shine.value.copy(e.shine); U.glow.value.copy(e.glow); U.high.value = e.high; U.clear.value = 0.5 * smooth(0.05, 0.4, e.k);
       U.path.value.copy(e.sun).multiplyScalar(1.3 * smooth(0.02, 0.3, e.k) * smooth(-0.035, 0.05, e.high)); for (const m of tinted) m.color.copy(e.all); shadow.opacity = dark * (1 - 0.6 * e.k);
-      const low = `#${e.low.getHexString()}`; place.background = low; place.fog = [low, 16, 60]; place.light = { key: e.key, keyTint: e.keyTint.getHex(), rim: e.rim, rimTint: e.rimTint.getHex(), room: 1 };
+      const low = `#${e.low.getHexString()}`; place.background = low; place.fog = [low, 16, 60]; place.light = { key: e.key, keyTint: e.keyTint.getHex(), front: 1.6 + 1.2 * e.k, frontTint: SOFT, rim: e.rim, rimTint: e.rimTint.getHex(), room: 1 };
     },
   };
   place.sunset(0);
