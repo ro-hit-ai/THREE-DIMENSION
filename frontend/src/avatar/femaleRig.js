@@ -62,7 +62,7 @@ export async function loadFemaleBody(url = MODEL_URL, faceUrl = FACE_MODEL_URL) 
     return t;
   };
   const [gltf, head, body, hair, mask, faceModel, faceMap] = await Promise.all([
-    new GLTFLoader().loadAsync(`${url}female01.glb`), texture('head.jpg'), texture('body.jpg'), texture('hair.webp'), texture('skin-mask.png', false),
+    new GLTFLoader().loadAsync(`${url}female01.glb`), texture('head.webp'), texture('body.webp'), texture('hair.webp'), texture('skin-mask.png', false),
     loadFaceModel(faceUrl), loadFaceMap(`${url}face-map.bin`), // null when they cannot be had: the head keeps the outline fit
   ]);
   const plan = roundBody(gltf.scene);

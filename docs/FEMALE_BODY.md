@@ -38,6 +38,7 @@ From `frontend`, with the four files in one folder:
 node tools/convert-rocketbox.mjs <folder>/Female_Adult_01_facial.fbx public/models/female01/female01.glb
 ../backend/.venv/bin/python tools/convert-rocketbox-textures.py <folder> public/models/female01
 ../backend/.venv/bin/python tools/make-female-mask.py <folder> public/models/female01      # after the line above: it replaces the mask
+../backend/.venv/bin/python -c "from PIL import Image; [Image.open(f'public/models/female01/{n}.jpg').save(f'public/models/female01/{n}.webp', quality=82, method=6) for n in ('head', 'body')]"  # half the size; then delete the two jpg
 ```
 
 The general mask finds skin by colour and took her blonde hair and pink shirt for skin. `make-female-mask.py` outlines the hair by hand and tells skin from pink.

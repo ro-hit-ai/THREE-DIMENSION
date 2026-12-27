@@ -10,7 +10,7 @@ export const FIRST = { male: [
   ['/models/male08/male08.glb', 'fetch'], ['/models/male08/head.jpg', 'image'], ['/models/male08/body.jpg', 'image'], ['/models/male08/hair.webp', 'image'],
   ['/models/male08/skin-mask.png', 'image'], ...FACE,
 ], female: [
-  ['/models/female01/female01.glb', 'fetch'], ['/models/female01/head.jpg', 'image'], ['/models/female01/body.jpg', 'image'], ['/models/female01/hair.webp', 'image'],
+  ['/models/female01/female01.glb', 'fetch'], ['/models/female01/head.webp', 'image'], ['/models/female01/body.webp', 'image'], ['/models/female01/hair.webp', 'image'],
   ['/models/female01/skin-mask.png', 'image'], ['/models/female01/face-map.bin', 'fetch'], ...FACE,
 ] };
 if (typeof document !== 'undefined') {
