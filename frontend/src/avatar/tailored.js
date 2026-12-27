@@ -27,6 +27,7 @@ export function takeIn(position, sleeveless = false) { // sleeveless: its should
     const x = position[3 * i], side = Math.sign(x) || 1; q.set(Math.abs(x), position[3 * i + 1], position[3 * i + 2]);
     const cap = step(q.x, 0.13, 0.2) * step(q.y, 1.36, 1.42) * (1 - step(q.x, 0.24, 0.31)); if (cap > 0) q.y -= Math.max(0, q.y - 1.435) * 0.3 * cap; // the shoulder lies on the shoulder: no padding
     if (sleeveless) q.y -= 0.026 * step(q.x, 0.115, 0.19) * step(q.y, 1.4, 1.46) * (0.45 + 0.2 * step(-q.z, -0.02, 0.04));
+    if (sleeveless) { const tip = step(q.x, 0.13, 0.19) * step(q.y, 1.36, 1.43); q.x -= 0.024 * tip; q.y -= 0.02 * tip * step(-q.z, -0.01, 0.05); } // and end on it, not past it: behind, the arm that hangs takes its shoulder down
     const sleeve = step(q.x, 0.215, 0.29) * step(q.y, 0.98, 1.05); // from its place alone, so that both sides of a seam move alike
     if (sleeve > 0) {
       let h = q.clone().sub(SHOULDER).dot(d1); const low = h > l1; if (low) { h = q.clone().sub(ELBOW).dot(d2); a.copy(ELBOW).addScaledVector(d2, h); } else a.copy(SHOULDER).addScaledVector(d1, h);
@@ -37,6 +38,16 @@ export function takeIn(position, sleeveless = false) { // sleeveless: its should
     }
     position[3 * i] = side * q.x; position[3 * i + 1] = q.y; position[3 * i + 2] = q.z;
   }
+}
+
+/** His suit jacket ends at the hip and follows the waist: it was sewn as long and wide as a coat. */
+export function shorten(data) {
+  const { position, head } = data, from = 1.02, k = 0.72, up = (y) => (y < from ? from - (from - y) * k : y);
+  for (let i = 0; i < position.length; i += 3) {
+    const y = position[i + 1]; if (Math.abs(position[i]) > 0.21) continue; // the sleeves stay
+    const slim = 1 - step(y, 1.12, 1.36); position[i] *= 1 - 0.065 * slim; position[i + 2] *= 1 - 0.05 * slim * step(y, 0.85, 1.0); position[i + 1] = up(y);
+  }
+  data.head = { ...head, hem: up(head.hem), buttons: head.buttons.map((b) => ({ ...b, at: [b.at[0], up(b.at[1]), b.at[2] * (1 - 0.05 * step(b.at[1], 0.85, 1.0))] })), open: head.open?.map(([y, w]) => [up(y), w]) };
 }
 
 /** The two halves of the hood meet at the throat: they were sewn two centimetres apart, which left a square step. */
@@ -52,7 +63,7 @@ export function loadTailored(name) {
   if (!coming.has(name)) {
     const picture = (end) => new THREE.TextureLoader().loadAsync(`${CLOTHES_URL}${name}-${end}.webp`).then((t) => { t.anisotropy = 8; return t; });
     const file = fetch(`${CLOTHES_URL}${name}.bin`).then((r) => { if (!r.ok) throw new Error(`${name}: ${r.status}`); return r.arrayBuffer(); });
-    coming.set(name, Promise.all([file, picture('normal'), picture('cloth')]).then(([b, folds, cloth]) => { const k = { data: readGarment(b), folds, cloth }; if (name.startsWith('hoodie')) closeHood(k.data.position); here.set(name, k); return k; }));
+    coming.set(name, Promise.all([file, picture('normal'), picture('cloth')]).then(([b, folds, cloth]) => { const k = { data: readGarment(b), folds, cloth }; if (name.startsWith('hoodie')) closeHood(k.data.position); if (name === 'blazer-him') shorten(k.data); here.set(name, k); return k; }));
     coming.get(name).catch(() => coming.delete(name));
   }
   return coming.get(name);
@@ -129,6 +140,7 @@ function material({ folds, cloth, data: { head } }, { a, b, kind, print, fabric 
     s.fragmentShader = `uniform sampler2D clothMap; uniform vec3 clothA, clothB; uniform int clothKind; uniform vec2 trimIs; uniform bool sleeveless; float clothShine = 0.0;\n${CLOTH_GLSL}\n${PRINT_GLSL}\n${FABRIC_GLSL}\n${s.fragmentShader}`
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec3 sewn = texture2D(clothMap, vNormalMapUv).rgb; float outside = gl_FrontFacing ? 1.0 : 0.0; if (sleeveless && !gl_FrontFacing && vCloth.y > 1.41 && abs(vCloth.x) > 0.08) discard; // its lining at the armhole, which stood over the shirt as a black edge
+        if (!sleeveless && ${is('wool')} && !gl_FrontFacing && vCloth.z > 0.03 && vCloth.y > 1.42 && vCloth.y < 1.53 && abs(vCloth.x) < 0.1) discard; // and where collar and lapel meet, a dark corner turned outwards
         float thread = outside * smoothstep(0.2, 0.7, sewn.r), glint = outside * smoothstep(0.15, 0.6, sewn.b);
         int part = vNormalMapUv.x > 0.765 ? 1 : 0; // the sleeves lie at the right of the picture
         vec2 onIt = clothAt(vCloth, part); vec3 made = clothPattern(clothKind, onIt, clothA, clothB, clothShine);
@@ -192,6 +204,7 @@ export function sewTailored(kept, body, { a, b, metal, kind = 'plain', print = n
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(position, 3)); g.setAttribute('normal', new THREE.BufferAttribute(normal, 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2, true));
   g.setAttribute('skinIndex', new THREE.BufferAttribute(Uint16Array.from(bones, (i) => own[i]), 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(weight, 4, true)); g.setIndex(new THREE.BufferAttribute(index, 1));
+  if (head.open) g.setAttribute('noInk', new THREE.BufferAttribute(Float32Array.from({ length: head.vertices }, (_, i) => (position[3 * i + 1] > 1.4 && position[3 * i + 2] > 0.02 && Math.abs(position[3 * i]) < 0.11 ? 1 : 0)), 1)); // drawing.js: no line along the open neck, or one sees into its shell
   const skirt = head.hem < 0.75 ? legs({ head, position: g.attributes.position }, skeleton) : null; if (skirt) g.setAttribute('outward', skirt.outward);
   const coat = bind(g, material(kept, { a, b, kind, print, fabric }, skirt));
   if (!head.buttons.length) return [coat];

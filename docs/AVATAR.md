@@ -37,6 +37,8 @@ Under a skirt the trousers' own surface is drawn in to legs (`slimLegs` in `outf
 low shoes, so it stays on the shoe's edge and rises into the instep. Shoes are found by their place in the body's picture, never by colour.
 A skirt goes with the thighs and, below the knee, with the shins; what a leg still reaches is moved out of its way (`keepOffLegs` in `tailored.js`, the same as for long coats). The hem of a plain skirt is its own colour, a little deeper.
 
+**Edges.** `shorten` in `tailored.js` takes his suit jacket up to the hip and in at the waist when it is loaded; the file stays as it was sewn. `hideUnder` in `outfit.js` keeps the shirt away from the edge of what lies over it: its collar lies over a waistcoat, inside a jacket, and nowhere under a closed collar. Chains and pearls lie on whatever closes the front (`frontOf`).
+
 **Cloth.** `MADE_OF` in `tailored.js` says what each garment is made of: denim, wool, leather, silk, knit or cotton. `FABRIC_GLSL` gives each its weave and wear on top of the person's own colour, `FABRIC_LIGHT` its own way to take the lamps. Whatever is finer than two pixels fades out, so it does not shimmer. A new garment needs a line in `MADE_OF`.
 
 Over a skirt, a kurta, a sherwani, an anarkali or an overcoat the arms hang further out (`armRoom`): a new wide garment needs a line there.

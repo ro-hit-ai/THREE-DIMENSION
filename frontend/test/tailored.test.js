@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import * as THREE from 'three';
 import { TAILORED } from '../src/avatar/outfit.js';
-import { FABRICS, MADE_OF, closeHood, insideOf, readGarment, sewTailored } from '../src/avatar/tailored.js';
+import { FABRICS, MADE_OF, closeHood, insideOf, readGarment, sewTailored, shorten } from '../src/avatar/tailored.js';
 import { WARDROBE } from '../src/avatar/wardrobe.js';
 
 const folder = new URL('../public/models/clothes/', import.meta.url), load = (name) => { const f = readFileSync(new URL(`${name}.bin`, folder)); return readGarment(f.buffer.slice(f.byteOffset, f.byteOffset + f.length)); };
@@ -67,4 +67,11 @@ test('every garment is made of a cloth the shader knows, and the hood closes at 
       if (before[i + 1] < 1.42 || before[i + 2] < 0.02) assert.equal(position[i], before[i], 'only at the throat');
     }
   }
+});
+
+test('his suit jacket ends at the hip and keeps its sleeves', () => {
+  const data = load('blazer-him'), was = data.position.slice(), { hem, buttons } = data.head; shorten(data);
+  assert.ok(data.head.hem > hem + 0.04 && data.head.hem < 0.92, `hem ${hem} -> ${data.head.hem}`); assert.equal(data.head.buttons.length, buttons.length);
+  let low = 9; for (let i = 0; i < was.length; i += 3) { const x = Math.abs(was[i]); if (x > 0.21) { for (let k = 0; k < 3; k++) assert.equal(data.position[i + k], was[i + k]); } else { low = Math.min(low, data.position[i + 1]); assert.ok(Math.abs(data.position[i]) <= x + 1e-6); } }
+  assert.ok(low > 0.8, `lowest ${low}`);
 });

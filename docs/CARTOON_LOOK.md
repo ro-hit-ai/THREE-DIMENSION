@@ -25,6 +25,8 @@ In a live room each person's own setting decides how **everyone** is drawn on **
 
 A new material on an avatar needs nothing. Hair, eyes, and shapes that are cut out in the shader say so in `material.userData.cartoon` (see `addCartoon`).
 
+Where a surface folds into itself (an open collar, a lapel, the corner of his jaw) the line would double or show its brown inside. Those vertices carry `noInk = 1` and get no line.
+
 ## Several people at once (`avatar/unseen.js`)
 
 For both looks, and only for the one picture being drawn:

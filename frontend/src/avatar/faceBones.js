@@ -20,6 +20,7 @@ export const FACE_BONES = {
   ...Object.fromEntries(Object.entries(MIDDLE).map(([k, n]) => [k, `Bip01_${n}`])),
 };
 
+const EVEN = [0.012, -0.008];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const num = (v) => (Number.isFinite(v) ? v : 0);
 
@@ -44,8 +45,9 @@ export function expressionOffsets(face = {}, { blink = 0 } = {}) {
     add(`cheek${s}`, k * 0.02 * cheek, 0.12 * cheek + 0.03 * squint + 0.05 * smile, 0.04 * cheek);
     // mouth: corners up and out in a smile, down in a frown; the whole mouth pulled to one side
     const pull = Math.max(0, k * side); // this corner is the one pulled
-    add(`corner${s}`, k * (0.17 * smile - 0.02 * frown) + 0.15 * side, 0.24 * smile - 0.16 * frown + 0.07 * pull, -0.06 * smile);
-    add(`upper${s}`, k * 0.05 * smile + 0.1 * side, 0.04 * smile + 0.05 * clamp(c.sneer, 0, 1) - 0.02 * clamp(c.press, 0, 1), 0);
+    const even = s === 'L' ? 1 : -1; // both heads' skin follows the left corner a little further out and less far up: evened out, or a smile is lopsided
+    add(`corner${s}`, k * (0.17 * smile - 0.02 * frown) - 0.012 * smile + 0.15 * side, (0.24 + EVEN[0] * even) * smile - 0.16 * frown + 0.07 * pull, -0.06 * smile);
+    add(`upper${s}`, k * 0.05 * smile - 0.012 * smile + 0.1 * side, (0.04 + EVEN[1] * even) * smile + 0.05 * clamp(c.sneer, 0, 1) - 0.02 * clamp(c.press, 0, 1), 0);
     add(`lower${s}`, k * 0.04 * smile + 0.1 * side, -0.02 * frown + 0.03 * clamp(c.press, 0, 1), 0);
     add(`canine${s}`, 0, 0.04 * clamp(c.sneer, 0, 1), 0);
   }

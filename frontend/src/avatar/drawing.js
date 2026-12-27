@@ -145,9 +145,10 @@ export function createDrawing(scene, { name = 'realistic' } = {}) {
     if (cut?.defines) m.defines = { ...cut.defines };
     m.onBeforeCompile = (s, renderer) => {
       cut?.userData.cartoon.cut(s, renderer);
-      s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-        transformed += normalize(normal) * (${inkWidth(0).toFixed(5)} + ${(inkWidth(1) - inkWidth(0)).toFixed(5)} * max(0.0, -(modelViewMatrix * vec4(position, 1.0)).z) * ${LENS.toFixed(3)} / projectionMatrix[1][1]);`);
-      s.fragmentShader = s.fragmentShader.replace('#include <alphatest_fragment>', 'diffuseColor.rgb = diffuse;\n#include <alphatest_fragment>');
+      // noInk (1; missing: 0): a part that stands off what is under it, a shirt's collar beside a waistcoat: there one would see into the line's shell, a dark patch
+      s.vertexShader = `attribute float noInk; varying float vNoInk;\n${s.vertexShader}`.replace('#include <begin_vertex>', `#include <begin_vertex>
+        vNoInk = noInk; transformed += normalize(normal) * (${inkWidth(0).toFixed(5)} + ${(inkWidth(1) - inkWidth(0)).toFixed(5)} * max(0.0, -(modelViewMatrix * vec4(position, 1.0)).z) * ${LENS.toFixed(3)} / projectionMatrix[1][1]);`);
+      s.fragmentShader = `varying float vNoInk;\n${s.fragmentShader}`.replace('#include <alphatest_fragment>', 'if (vNoInk > 0.01) discard;\ndiffuseColor.rgb = diffuse;\n#include <alphatest_fragment>');
     };
     m.customProgramCacheKey = () => `cartoon-ink ${cut ? 'cut' : ''}`;
     inks.set(key, m);

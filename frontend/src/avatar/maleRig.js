@@ -1143,6 +1143,7 @@ export function buildMaleRig({ model, textures, faceModel = null }, { renderer =
   }
   /** A ready face (faces.js): the shipped head in another person's shape, while no photo shapes it. weights: how far from the shipped head's own, per shape of the face model; null: as shipped. */
   let ready = null;
+  head.geometry.setAttribute('noInk', new THREE.BufferAttribute(Float32Array.from({ length: shippedHead.length / 3 }, (_, i) => { const [x, y, z] = shippedHead.subarray(3 * i, 3 * i + 3); return Math.abs(x) > 0.04 && y > 1.545 && y < 1.66 && z > -0.012 && z < 0.07 ? 1 : 0; }), 1)); // drawing.js: at the corner of the jaw the skin folds in, and the drawn line came out as three
   const headNormals = head.geometry.attributes.normal.array.slice(), isBall = (i) => inEyeUv(head.geometry.attributes.uv.getX(i), head.geometry.attributes.uv.getY(i));
   function setReadyFace(face) {
     ready = face && faceModel ? face : null;

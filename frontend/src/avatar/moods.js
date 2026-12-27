@@ -21,7 +21,7 @@ export const MOODS = {
   happy: {
     face: { smile: 1, cheek: 0.88, squint: 0.24, browUp: 0.2 },
     gesture: 'mood_happy',
-    pose: (t) => ({ spine: [-0.03, 0, 0], neck: [-0.015, 0, 0], head: [-0.04, 0, 0.05 + 0.02 * wander(t, 1.3)], shoulder_l: [0, 0, -0.03], shoulder_r: [0, 0, 0.03] }),
+    pose: (t) => ({ spine: [-0.03, 0, 0], neck: [-0.015, 0, 0], head: [-0.04, 0, 0.015 + 0.015 * wander(t, 1.3)], shoulder_l: [0, 0, -0.03], shoulder_r: [0, 0, 0.03] }),
   },
   surprised: {
     face: { browUp: 1, eyeWide: 1, open: 0.32, round: 0.6 },

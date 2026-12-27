@@ -105,6 +105,7 @@ export function createOutfit({ body, head, bones, model, fit = null, changed = n
   const isBody = fit ? (i) => fit.part[i] === 0 && place.getY(i) > 0.85 && Math.abs(place.getX(i)) < 0.3 : (i) => { const u = Math.min(uv.getX(i), 1 - uv.getX(i)); return u >= 0.29 && position.getY(i) > 0.85 && Math.abs(position.getX(i)) < 0.3; };
   /** The collar of his shirt, a piece of its own: under an open jacket all of it is drawn, or its edge is torn along the triangles. */
   const isCollar = fit ? () => false : (i) => { const v = 1 - uv.getY(i); return v > 0.815 && v < 0.895 && position.getY(i) > 1.455 && Math.abs(position.getX(i)) < 0.1; };
+  let collarAlone = null;
   let shellBase = null;
   /** The shirt's own surface with even normals, once: every outer garment is this, pushed outwards. */
   function shell() {
@@ -151,12 +152,13 @@ export function createOutfit({ body, head, bones, model, fit = null, changed = n
         const x = place.getX(i), y = place.getY(i), z = place.getZ(i);
         if (isArm(i)) { if (hide === 'torso' || hide === 'back') return false; const [e, h] = arms[x > 0 ? 0 : 1], d = h.clone().sub(e); return V(x, y, z).sub(e).dot(d) / d.lengthSq() < 0.93; }
         if (Math.abs(x) > 0.3 || y < low || (open && isCollar(i))) return false; // also the top of the trousers
-        if ((hide === 'back' || (hide === 'torso' && y < 1.475)) && y > (fit ? 1.29 : 1.265) && Math.abs(x) > (hide === 'torso' && y > 1.42 ? 0.115 : 0.065)) return false; // the shirt's shoulders, at the armholes
-        if (hide === 'most' && !fit && y > 1.45 && Math.abs(x) > 0.066) return true; // beside his collar
+        if ((hide === 'back' || (hide === 'torso' && y < (Math.abs(x) > 0.145 ? 1.52 : 1.475))) && y > (fit ? 1.29 : 1.265) && Math.abs(x) > (hide === 'torso' && y > 1.42 ? (z > 0 ? 0.138 : 0.115) : 0.065)) return false; // the shirt's shoulders, at the armholes
+        if (hide === 'most' && !fit && y > 1.45 && Math.abs(x) > 0.066 + 0.024 * smooth(1.5, 1.47, y) * smooth(0, 0.03, z)) return true; // beside his collar
         if (hide === 'most' && y < 1.52 && (Math.abs(x) > 0.105 || (z < -0.05 && y < 1.49))) return true; // the shoulders under a sleeved garment, or they come through when an arm goes up
-        return hide === 'all' || hide === 'torso' || (y < 1.44 && (z < (fit ? -0.05 : -0.02) || (y < 1.42 && Math.abs(x) > wide(y) + (wide(y) < 0.004 ? -1 : 0.034 + 0.03 * smooth(1.2, 1.3, y)))));
+        return hide === 'all' || hide === 'torso' || (y < 1.44 && (z < (fit ? -0.05 : -0.02) || (y < 1.42 && Math.abs(x) > wide(y) + (wide(y) < 0.004 ? -1 : 0.058 + 0.02 * smooth(1.2, 1.3, y)))));
       });
-      for (let t = 0; t < src.count; t += 3) { const v = [src.getX(t), src.getX(t + 1), src.getX(t + 2)]; if (!v.every((i) => gone[i])) index.push(...v); }
+      const beside = (i) => !isArm(i) && place.getY(i) > 1.44 && place.getZ(i) > -0.01 && Math.abs(place.getX(i)) < 0.115; // under a closed collar his shirt shows nowhere, not even with half a triangle
+      for (let t = 0; t < src.count; t += 3) { const v = [src.getX(t), src.getX(t + 1), src.getX(t + 2)]; if (!v.every((i) => gone[i]) && !(hide === 'torso' && !fit && v.some(beside))) index.push(...v); }
       covers.set(name, { index: new THREE.Uint16BufferAttribute(index, 1), gone });
     }
     const { index, gone } = covers.get(name), p = position.array; body.geometry.setIndex(index);
@@ -165,7 +167,8 @@ export function createOutfit({ body, head, bones, model, fit = null, changed = n
     // behind the armholes his shirt lies under the edge of what has no sleeves, not across it in steps
     if (!fit && ['torso', 'back'].includes(hide)) for (let i = 0; i < position.count; i++) { const x = Math.abs(place.getX(i)), y = place.getY(i), z = place.getZ(i); if (isCollar(i) || y < 1.15 || x > 0.2) continue; const k = smooth(0.0, -0.05, z) * smooth(1.15, 1.25, y) * (1 - smooth(0.165, 0.2, x)); p[3 * i + 2] += 0.014 * k; if (y > 1.4) p[3 * i + 1] -= 0.01 * k * smooth(1.4, 1.46, y); }
     // the shirt's collar lies over a waistcoat and inside a jacket
-    if (open) for (let i = 0; i < position.count; i++) if (isCollar(i)) { const x = place.getX(i), z = place.getZ(i), r = Math.hypot(x, z) || 1, out = (hide === 'back' ? 0.012 : -0.005 * smooth(1.55, 1.52, place.getY(i))); p[3 * i] += (out * x) / r; p[3 * i + 2] += (out * z) / r; }
+    if (open && !fit) body.geometry.setAttribute('noInk', collarAlone ??= new THREE.BufferAttribute(Float32Array.from({ length: position.count }, (_, i) => (isCollar(i) || (!isArm(i) && place.getY(i) > 1.42 && place.getZ(i) > -0.02 && Math.abs(place.getX(i)) < 0.12) ? 1 : 0)), 1)); // drawing.js
+    if (open) for (let i = 0; i < position.count; i++) if (isCollar(i)) { const x = place.getX(i), z = place.getZ(i), r = Math.hypot(x, z) || 1, out = hide === 'back' ? 0.012 + 0.008 * smooth(1.535, 1.49, place.getY(i)) : -0.005 * smooth(1.55, 1.52, place.getY(i)); p[3 * i] += (out * x) / r; p[3 * i + 2] += (out * z) / r; }
     position.needsUpdate = true;
     if (hem > 0.7) return;
     // the trousers are drawn in under long skirts, or a thigh would come through when it moves; below the hem they are as wide as ever
@@ -221,7 +224,7 @@ export function createOutfit({ body, head, bones, model, fit = null, changed = n
       const inside = over && insideOf(over, y), past = over ? over.head.hem - y : 0, short = over?.head.hem > 0.7, free = !over ? 1 : inside ? 0 : smooth(0, short ? 0.06 : 0.16, past), fall = !over || short || !free ? free : Math.min(1, past / (over.head.hem - bottom)); // below a garment: free, how far it moves by itself again; fall, how far it is at its own width
       if (inside) held = inside.map((v, i) => ({ ...v, r: v.open ? Math.max(v.r - 0.012, g[i] + 0.003) : v.r - 0.014 }));
       for (let i = 0; i <= N; i++) {
-        const a = (i / N) * 2 * Math.PI, h = held?.[i % N], fold = 0.75 * Math.sin(a * 8) + 0.45 * Math.sin(a * 5 + 1.3), own = wide[i % N] + off + (tucked ? 0.011 * smooth(0.94, 1.0, y) : 0) + flare * t ** 1.25 + wave * t * fold, r = h ? Math.min(own, Math.max(h.r + (own - h.r) * fall, inside ? 0 : g[i % N] + 0.008)) : own, x = Math.sin(a) * r, side = smooth(-0.09, 0.09, x), k = smooth(0.98, 0.74, y), below = 0.75 * smooth(0.6, 0.4, y);
+        const a = (i / N) * 2 * Math.PI, h = held?.[i % N], fold = 0.75 * Math.sin(a * 8) + 0.45 * Math.sin(a * 5 + 1.3), own = wide[i % N] + off + (tucked ? 0.011 * smooth(0.94, 1.0, y) + 0.008 * Math.abs(Math.sin(a)) * smooth(1.03, 0.93, y) * (1 - 0.7 * t) : 0) + flare * t ** 1.25 + wave * t * fold, r = h ? Math.min(own, Math.max(h.r + (own - h.r) * fall, inside ? 0 : g[i % N] + 0.008)) : own, x = Math.sin(a) * r, side = smooth(-0.09, 0.09, x), k = smooth(0.98, 0.74, y), below = 0.75 * smooth(0.6, 0.4, y);
         let left = k * side, right = k * (1 - side); if (h) { left = h.l + (left - h.l) * free; right = h.t + (right - h.t) * free; } // under a garment it moves with that
         p.push(x, y, Math.cos(a) * r); part.push(0); const shin = below * (h ? free : 1), waist = !tucked ? 0 : band(y), rest = Math.max(0, 1 - left - right), four = [[pelvis, rest * (1 - waist)], [spine, rest * waist], [legs[0], left * (1 - shin)], [legs[1], right * (1 - shin)], [shins[0], left * shin], [shins[1], right * shin]].sort((m, n) => n[1] - m[1]).slice(0, 4), all = four.reduce((sum, [, w]) => sum + w, 0);
         loose.push(h ? free : 1); si.push(...four.map(([b]) => b)); sw.push(...four.map(([, w]) => w / all));
@@ -265,11 +268,14 @@ export function createOutfit({ body, head, bones, model, fit = null, changed = n
     m.castShadow = true; m.frustumCulled = false; return m;
   }
   /** A line round the neck that lies on the shirt: over the shoulders at the back, down to `drop` metres below the collar in front. */
+  /** How far forward the sewn garment that is worn closed reaches at a point (a knitted collar stands off much further than the shirt); null: none is worn. */
+  let coatFront = null;
+  const frontOf = ({ position: q }) => (x, y) => { let z = -1; for (let i = 0; i < q.length; i += 3) if (q[i + 2] > z && Math.abs(q[i] - x) < 0.011 && Math.abs(q[i + 1] - y) < 0.011) z = q[i + 2]; return z; };
   function neckLine(drop, off, { width = 0.072, sharp = 1.4 } = {}) {
     const pts = [], F = 18, B = 8;
-    for (let i = 0; i <= F; i++) { const u = (i / F) * 2 - 1, x = width * Math.sin(u * 1.5), y = 1.515 - drop * (1 - Math.abs(u) ** sharp); pts.push(V(x, y, Math.max(frontZ(x, y), frontZ(x, y - 0.012)) + off)); }
+    for (let i = 0; i <= F; i++) { const u = (i / F) * 2 - 1, x = width * Math.sin(u * 1.5), y = 1.515 - drop * (1 - Math.abs(u) ** sharp); pts.push(V(x, y, Math.max(frontZ(x, y), frontZ(x, y - 0.012), coatFront ? coatFront(x, y) - off + 0.005 : -1) + off)); }
     for (let i = 1; i < B; i++) { const u = 1 - (i / B) * 2, x = (width + 0.008) * Math.sin(u * 1.5), y = 1.525 + 0.012 * (1 - u * u); pts.push(V(x, y, Math.min(-0.045, backZ(x, y - 0.01)) - off + 0.05 * u ** 4)); }
-    if (off < 0.008) for (const p of pts) { const k = THREE.MathUtils.smoothstep(p.y, 1.44, 1.5); p.x *= 1 - 0.26 * k; p.y -= 0.04 * k; p.z -= Math.sign(p.z + 0.012) * 0.024 * k; } // an open shirt: under its collar, not round it
+    if (off < 0.008 && !coatFront) for (const p of pts) { const k = THREE.MathUtils.smoothstep(p.y, 1.44, 1.5); p.x *= 1 - 0.26 * k; p.y -= 0.04 * k; p.z -= Math.sign(p.z + 0.012) * 0.024 * k; } // an open shirt: under its collar, not round it
     // even it out: the collar's points must not kink the chain
     for (let pass = 0; pass < 3; pass++) for (let i = 0; i < pts.length; i++) { const a = pts[(i + pts.length - 1) % pts.length], b = pts[(i + 1) % pts.length]; pts[i].z = Math.abs(pts[i].x) < 0.05 && pts[i].z > 0 ? Math.max(pts[i].z, (a.z + b.z) / 2) : (a.z + b.z + 2 * pts[i].z) / 4; }
     return curve(pts, true);
@@ -352,7 +358,7 @@ export function createOutfit({ body, head, bones, model, fit = null, changed = n
   const group = { list: [], add(joint, ...objects) { const g = new THREE.Group(); g.name = 'wardrobe'; g.matrixAutoUpdate = false; g.matrix.copy(joints[joint].to); g.add(...objects); joints[joint].bone.add(g); this.list.push(g); return g; }, skin(m) { m.name = 'wardrobe'; body.parent.add(m); this.list.push(m); } };
   let inUse = null;
   function clear() {
-    if (body.geometry.index !== allOfBody) { body.geometry.setIndex(allOfBody); position.array.set(shippedLegs.position); position.needsUpdate = true; } // see hideUnder
+    if (body.geometry.index !== allOfBody) { body.geometry.setIndex(allOfBody); position.array.set(shippedLegs.position); position.needsUpdate = true; body.geometry.deleteAttribute('noInk'); } // see hideUnder
     for (const o of group.list) { o.removeFromParent(); o.traverse((m) => { if (!m.isMesh) return; m.geometry.dispose(); m.material.dispose(); m.dispose?.(); }); }
     group.list = []; inUse?.off(); inUse = null;
   }
@@ -478,12 +484,12 @@ export function createOutfit({ body, head, bones, model, fit = null, changed = n
    * @returns {{hatPlane: THREE.Vector4, covered: boolean}} the plane above which hair is hidden, and whether an outer garment carries the print
    */
   function wear(look, { at, hair = { top: 0.01, wide: 0.01 }, print = null } = {}) {
-    clear(); slimLegs(false); let under = null, sewn = null; // garments are measured on the shipped body
+    clear(); slimLegs(false); coatFront = null; let under = null, sewn = null; // garments are measured on the shipped body
     const def = LAYERS[look.layer], closed = def?.closed ? def.off : 0;
     if (def) {
       const material = (o) => clothMaterial({ a: look.layerColor, b: look.layerColor2, kind: look.layerPattern, rough: look.layer === 'jacket' ? 0.55 : 0.85, cut: def.cut, neck: def.neck, trim: def.trim, lapel: def.lapel, print: def.closed ? print : null, ...o });
       const coat = tailored(look.layer);
-      if (coat) { for (const m of sewTailored(coat, body, { a: look.layerColor, b: look.layerColor2, metal: METALS.gold, kind: look.layerPattern, print: def.closed ? print : null, fabric: MADE_OF[look.layer], skeleton: fit?.skeleton })) group.skin(m); under = coat.data.head; sewn = coat.data; inUse = wearing(coat); } else group.skin(garment(def, material()));
+      if (coat) { for (const m of sewTailored(coat, body, { a: look.layerColor, b: look.layerColor2, metal: METALS.gold, kind: look.layerPattern, print: def.closed ? print : null, fabric: MADE_OF[look.layer], skeleton: fit?.skeleton })) group.skin(m); under = coat.data.head; sewn = coat.data; if (def.closed) coatFront = frontOf(sewn); inUse = wearing(coat); } else group.skin(garment(def, material()));
       if (def.skirt && !coat) group.skin(skirt(0.975, def.skirt[0], def.skirt[1], def.off + 0.004, material({ cut: [0, 0, 1, def.skirt[0]], neck: 9 }), 0.002));
       if (def.hood && !coat) { // the hood lies on the back, its edge comes round the neck
         const g = new THREE.SphereGeometry(1, 28, 18); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); p.setXYZ(i, x * 0.105, 1.475 + y * 0.075, -0.105 + z * 0.05 + 0.03 * (y > 0 ? y : 0)); } g.computeVertexNormals(); clothPart(g, 3);
