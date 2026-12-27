@@ -6,7 +6,7 @@ import { turnTo } from './lobby.js';
 const COMES = 0.9, ROUND = 1.8, ASIDE = 0.45; // seconds to one's spot on the dance floor, and back; the same when they change sides, and how far each goes out of the way then, metres
 
 /** @param ground () -> the group of the place; own (scene) -> what is shown there in place of doingView.js, with `mine`: which seat is ours, and ready (): both sit (visitStage.js), or null; avatars () -> { me, them }; first () -> whether we have the first seat; sunset (k): how far the sun is down, 0 to 1; mood (name): how the club is lit; music: danceMusic.js; sit (plan, n): both sit down, plan false: both get up and walk back; plan null: as usual again */
-export function createDoingStage({ own = () => null, doing, ground, avatars, first, sit, sunset = () => {}, mood = () => {}, music = null, calm = () => false }) {
+export function createDoingStage({ own = () => null, doing, ground, avatars, first, sit, sunset = () => {}, mood = () => {}, music = null, calm = () => false, stays = () => false }) { // stays (): the sun stays as low as it is when they get up, until they leave
   let view = null, scene = null, held = new Map(), sun = 0, at = null, dance = null, dancing = new Map(), were = new Map(), from = null, near = 1, round = false, loud = true;
   const shine = (k) => { if (k !== sun) { sun = k; sunset(k); } };
   const seat = (who) => (view?.mine === undefined ? ((who === 'me') === first() ? 0 : 1) : who === 'me' ? view.mine : 1 - view.mine), act = (who, name, how) => { avatars()[who]?.play?.(name, how)?.catch?.(() => {}); };
@@ -77,8 +77,10 @@ export function createDoingStage({ own = () => null, doing, ground, avatars, fir
       if (dance) { floor(dance); music?.tick(loud ? dance : null, doing.state.clock); }
       if (view) { if (waits) waits = show(); view.tick(dt); hands(); }
       if (at !== 'beach') return;
-      const to = view ? doing.state.k : 0; if (to === 0) shine(Math.max(0, sun - dt / 2.5)); else if (to - sun > 0.0015 || to === 1) shine(to); // up again within a few seconds when they get up
+      const to = view ? doing.state.k : 0; if (to === 0) { if (!stays()) shine(Math.max(0, sun - dt / 2.5)); } else if (to - sun > 0.0015 || to === 1) shine(to); // up again within a few seconds when they get up
     },
+    /** The sun is gone and the stars are out. */
+    get dark() { return sun >= 1; },
     end() { off(); near = 1; if (sun) shine(0); at = null; },
   };
 }

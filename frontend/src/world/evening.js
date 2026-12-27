@@ -14,11 +14,11 @@ export const eveningOf = (k) => (typeof k === 'string' && Object.hasOwn(EVENINGS
 /** Seconds: of driving about before the car goes there; at the place until it gets quiet by itself, when nobody is in the middle of something; and how often all is said again. */
 export const ROUND = 150, STAY = 300, AGAIN = 3;
 
-/** @param first whether we picked the other one up: when both choose a place at once, that one counts; send (data) to the other page; onStep (step): it has just begun */
-export function createEvening({ send, first, place = 'cafe', onChange = () => {}, onStep = () => {} }) {
-  let step = 0, clock = 0, wait = 0, rev = 0; place = eveningOf(place) ?? 'cafe';
+/** @param first whether we picked the other one up: when both choose a place at once, that one counts; send (data) to the other page; onStep (step): it has just begun; onBegin (): the two are together, told once */
+export function createEvening({ send, first, place = 'cafe', onChange = () => {}, onStep = () => {}, onBegin = () => {} }) {
+  let begun = false, step = 0, clock = 0, wait = 0, rev = 0; place = eveningOf(place) ?? 'cafe';
   const at = (s) => STEPS.indexOf(s), say = () => { wait = AGAIN; send({ evening: { step, place, rev } }); };
-  function go(n) { if (!(n > step)) return false; step = n; clock = 0; onStep(STEPS[n]); return true; }
+  function go(n) { if (!(n > step)) return false; step = n; clock = 0; if (!begun && n !== at('goodbye')) { begun = true; onBegin(); } onStep(STEPS[n]); return true; }
   const move = (s) => { if (go(at(s))) { say(); onChange(); } };
   return {
     get step() { return STEPS[step]; }, get place() { return place; }, get clock() { return clock; },

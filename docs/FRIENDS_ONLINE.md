@@ -26,7 +26,7 @@ rooms. Saved photos, 3D heads, the AI chat and the talking photo open without a 
 
 - **Everything needs an invite,** the page and the live rooms too. Opening the link leaves a cookie in the browser for 60 days. A link opens in three
   browsers at most, within a week, and makes one profile. Only hashes of the code and the cookie are stored.
-- **Photos:** none leave a friend's computer. The photo steps, and video on a hangout, which comes after them, are therefore not available with these friends.
+- **Photos:** none leave a friend's computer. The photo steps, and video on a hangout, which comes after them, are therefore not available with these friends. Showing one's face at the end of a date (DATING_REVEAL.md) works with the camera only: the picture goes straight between the two pages.
 - **Limits:** 64 KB for a message to it, 60 spoken sentences a minute for everyone together. At most six people are in the avatar world at once.
 
 ## What is stored on your computer

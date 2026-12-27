@@ -21,6 +21,7 @@ const button = (text, act, className = '') => { const b = iconWords(el('button',
  * @param stage { place(name | null), confetti(), glad() }: the picture behind, confetti, our avatar's happy face
  * @param body { wanted() -> 'male' | 'female' | null, from the profile; now() -> what stands on the stage; use(kind); card?() -> puts on the avatar from our card, or null when it is on already }
  * @param invite (matchId, code) -> sends the invitation, resolves to whether it went; again (matchId, yes) -> { both } | null
+ * @param begun (matchId): the two are together, so an answer from the last time counts no more
  * @param dated (matchId, { seconds, mine, theirs }): the date is over, how long it was and how long each talked
  * @param photo (matchId) -> whether our avatar may wear its photo face with this match
  * @param video (matchId, word?) -> { ready, mine, both } | null: the two yeses for video (video.js)
@@ -28,7 +29,7 @@ const button = (text, act, className = '') => { const b = iconWords(el('button',
  * @param pets () -> pets/index.js, our own pet: its tricks
  * @param onEnd (id | null) the date is over and the panel is free again; id: show the chat with them
  */
-export function createDateView({ box, rooms, name, say, stage, body, invite, again, dated = () => {}, photo = () => false, video = async () => null, block, report, reasons = () => [], pets = () => null, onEnd, before = () => {} }) {
+export function createDateView({ box, rooms, name, say, stage, body, invite, again, begun = () => {}, dated = () => {}, photo = () => false, video = async () => null, block, report, reasons = () => [], pets = () => null, onEnd, before = () => {} }) {
   let allow = null, allowGuest = null; // allows recording again: after a date, and after a room where someone else is on a date
   let date = null; // { who: { id, display_name }, game: createDate, met, peer, over, code, trouble, reporting }
   const id = () => rooms.view?.me ?? null, peer = () => rooms.view?.peer ?? null;
@@ -195,7 +196,7 @@ export function createDateView({ box, rooms, name, say, stage, body, invite, aga
       if (v.error && !v.peers.length) date.trouble = !date.host && /^There is no room/.test(v.error) ? `This hangout is over. Ask ${date.who.display_name} for a new invitation, or send one yourself.` : v.error;
       else if (v.room) date.trouble = '';
       const now = v.peer;
-      if (now && v.link !== 'connecting' && now !== date.peer) { date.peer = now; date.met = true; date.shown = ''; date.game.greet(); }
+      if (now && v.link !== 'connecting' && now !== date.peer) { if (!date.met) begun(date.who.id); date.peer = now; date.met = true; date.shown = ''; date.game.greet(); }
       if (!now && date.peer) date.peer = null;
       draw();
     },

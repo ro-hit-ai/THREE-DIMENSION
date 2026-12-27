@@ -4,7 +4,7 @@
 // that opens the profile stays in this browser (localStorage), so the profile can be changed only from here.
 import { icon } from '../ui/icons.js';
 import './dating.css';
-import { askVideo, blockPerson, choosePerson, deleteProfile, getDatingOptions, getProfile, meetAgain, reportPerson, saveProfile, signUpProfile, tellDate } from '../api.js';
+import { askVideo, blockPerson, choosePerson, deleteProfile, getDatingOptions, getProfile, meetAgain, newEvening, reportPerson, saveProfile, signUpProfile, tellDate } from '../api.js';
 import { FRIENDS, consentText, keptWhere, storedOn } from '../friends.js';
 import { createDateView } from './dateView.js';
 import { createFigure } from './figure.js';
@@ -127,6 +127,7 @@ export function initDating({ currentAvatarId = () => null, rooms = null, pets = 
       card: () => (avatarBody?.wear && draft.show_look && draft.look && !currentAvatarId() && !sameLook(draft.look, lookFromStage(onStage())) ? () => avatarBody.wear(lookToAvatar(draft.look)) : null) },
     invite: (id, code) => people.write(id, invitation(code)),
     async again(id, yes) { const r = await meetAgain(me, id, yes); return r.ok ? r.body : null; },
+    begun: (id) => { newEvening(me, id); },
     dated: (id, date) => { tellDate(me, id, date); }, // only for the suggestions: nothing to say when it fails
     photo: (id) => people.photoStep(id) >= 3 && !!draft.avatar_id && currentAvatarId() === draft.avatar_id, // the photo they said yes for, not another on the stage
     async video(id, word) { const r = await askVideo(me, id, word); return r.ok ? r.body : r.status ? { ready: false, mine: false, both: false } : null; }, // refused: no match any more, or the photos are hidden
@@ -147,10 +148,13 @@ export function initDating({ currentAvatarId = () => null, rooms = null, pets = 
   const backTo = (id) => () => { if (panel.hidden) document.getElementById('nav-dating')?.click(); showTab('matches'); people.open(id); };
   /** On a date (world/index.js, goOut): with the code of their invitation, or we ask them out. -> null, or why not. */
   async function evening(c, { code = null, place = 'cafe' }) {
+    const ours = place, over = []; let found = false; // found: an invitation of theirs that we looked up ourselves: it may be over already
     if (dates?.on || !square?.evening) return 'Come back from where you are first.';
-    if (!code) { const theirs = await people.asked(c.id, 15 * 60000); if (theirs) ({ code, place } = theirs); } // they are waiting in the car already
-    return square.evening({ code, place, with: c.display_name, profile: c.id, name: draft.display_name, photo: ourPhoto(c.id), invite: (made) => people.write(c.id, dateNow(made, place)), async report(r) { return (await reportPerson(me, c.id, r)).ok; },
-      async again(yes) { const r = await meetAgain(me, c.id, yes); return r.ok ? r.body : null; }, dated(total) { tellDate(me, c.id, total); }, back: backTo(c.id) });
+    if (!code) { const theirs = await people.asked(c.id, 15 * 60000); if (theirs) { ({ code, place } = theirs); found = true; } } // they are waiting in the car already
+    return square.evening({ code, place, with: c.display_name, profile: c.id, name: draft.display_name, photo: ourPhoto(c.id), invite: (made) => people.write(c.id, dateNow(made, ours)),
+      ...(found && { over() { over.push(code); return ours; } }), sooner: (made) => people.asked(c.id, 60000, { not: over, before: made }), // both set out at the same moment: whoever asked later comes along with the other
+      async report(r) { return (await reportPerson(me, c.id, r)).ok; },
+      async again(yes) { const r = await meetAgain(me, c.id, yes); return r.ok ? r.body : null; }, begun() { newEvening(me, c.id); }, dated(total) { tellDate(me, c.id, total); }, back: backTo(c.id) });
   }
   const outWith = async (c, how) => { const no = await evening(c, how); if (no) say(no, 'error'); };
   const people = createPeople({ evenings: dates && { out: (c, place) => outWith(c, { place }), join: outWith }, box: peopleBox, dates, visits: dates && { invite: (c) => visit(c, null), join: visit }, portraits, intro, say, me: () => me, options: () => options, shown: () => !panel.hidden && tab !== 'profile' && !dates?.on, view: () => tab, go: (t) => showTab(t), change: () => guide.open(1), onCount() { drawTabs(); onNews(); }, square: () => (square?.on ? square : null) });

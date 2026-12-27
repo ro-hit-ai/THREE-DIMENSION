@@ -268,3 +268,5 @@ body.on-square[data-panel='dating-panel'] #world { left: var(--stage-left); }
 @media (max-height: 480px) { .world-ways { display: flex; top: 8px; right: 10px; gap: 4px; } .world-ways .line-icon { width: 44px; height: 44px; padding: 11px; } .world-side { left: 10px; top: 8px; max-height: calc(100% - 16px); } }
 /* a phone upright: what lies over a ride or a hangout stays low, so that one sees where one is */
 @media (max-width: 560px) { .world-trip { padding: 8px; gap: 6px; } .world-trip > .world-stop, #world .world-trip > .world-where { padding-inline: 4px; } }
+/* the goodbye of a date (evening.js): the question first, also in the car, and only what one needs under it */
+#world .world-trip.goodbye .world-where { font-size: var(--t-body, 15px); font-weight: 600; color: var(--ink); } #world .world-trip.goodbye .world-foot > :is(.world-music, .world-colour, .pet-play-open) { display: none; }

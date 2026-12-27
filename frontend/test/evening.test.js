@@ -1,6 +1,7 @@
 // A date for two on two pages, with a delay between them (world/evening.js), and the invitation to it in the chat (dating/talk.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { AGAIN, EVENINGS, ROUND, STAY, STEPS, createEvening, eveningWords } from '../src/world/evening.js';
 import { GOALS } from '../src/world/goals.js';
 import { THINGS } from '../src/world/doing.js';
@@ -21,6 +22,12 @@ test('either may change where it goes, both at once too, but not when they are t
   const w = two(); w.a.met(); w.b.met(); w.run(1); w.b.change('rooftop'); w.run(1); assert.equal(w.a.place, 'rooftop'); w.a.change('cafe'); w.b.change('beach'); w.run(AGAIN + 1); assert.deepEqual([w.a.place, w.b.place], ['cafe', 'cafe']);
   w.a.head(); w.a.arrived(); w.run(1); w.b.change('beach'); w.run(4); assert.deepEqual([w.a.place, w.b.place], ['cafe', 'cafe']);
   for (const bad of [null, 5, { step: 99 }, { step: 'x', place: 'moon', rev: 50 }, { place: 'beach', rev: -1 }]) w.a.take({ evening: bad }); assert.equal(w.a.place, 'cafe'); assert.equal(w.a.step, 'there');
+});
+test('that the two are together is told once, so that old answers are put aside, and not for an evening that never began', () => {
+  let n = 0; const make = () => createEvening({ send() {}, first: true, onBegin: () => n++ });
+  const e = make(); assert.equal(n, 0, 'waiting is not together'); e.met(); assert.equal(n, 1); e.head(); e.arrived(); e.quiet(); e.goodbye(); assert.equal(n, 1);
+  make().goodbye(); assert.equal(n, 1); make().take({ evening: { step: 2, place: 'cafe', rev: 0 } }); assert.equal(n, 2, 'heard from the other page');
+  assert.match(readFileSync(new URL('../src/world/index.js', import.meta.url), 'utf8'), /onBegin: \(\) => go\.begun\?\.\(\)/, 'the World passes it on');
 });
 test('every place can be driven to, and there is something to do for two', () => { for (const e of Object.values(EVENINGS)) assert.ok(THINGS[GOALS[e.goal].scene], e.goal); });
 test('the panel says where one is, and never offers more than three things', () => {
