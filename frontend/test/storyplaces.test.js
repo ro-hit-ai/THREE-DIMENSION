@@ -6,14 +6,15 @@ import { tiltOf } from '../src/story/flight.js';
 import { circus } from '../src/story/places/circus.js';
 import { oldcity } from '../src/story/places/oldcity.js';
 import { skyroad } from '../src/story/places/skyroad.js';
+import { terrace } from '../src/story/places/terrace.js';
 
-const PLACES = { skyroad: [skyroad, ['crossing', 'flight']], circus: [circus, ['ring', 'news', 'home']], oldcity: [oldcity, ['below', 'noor', 'light', 'answer']] };
+const PLACES = { skyroad: [skyroad, ['crossing', 'flight']], circus: [circus, ['ring', 'news', 'home']], oldcity: [oldcity, ['below', 'noor', 'light', 'answer']], terrace: [terrace, ['call', 'free']] };
 const parts = (g) => { const all = []; g.traverse((o) => { if (o.geometry) all.push(o); }); return all; };
 const fine = (list) => list.every((v) => Number.isFinite(v));
 
 for (const [name, [build, scenes]] of Object.entries(PLACES)) test(`${name}: light, whole, and gone completely afterwards`, () => {
   const place = build(), all = parts(place.group), triangles = all.reduce((n, o) => n + (o.isPoints || o.isLineSegments ? 0 : ((o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3) * (o.geometry.instanceCount < 1e6 ? o.geometry.instanceCount : 1)), 0);
-  assert.ok(triangles < 60000, `${triangles} triangles`); assert.ok(all.length <= 14, `${all.length} meshes`); place.group.traverse((o) => assert.ok(!o.isLight));
+  assert.ok(triangles < 60000, `${triangles} triangles`); assert.ok(all.length <= 15, `${all.length} meshes`); place.group.traverse((o) => assert.ok(!o.isLight));
   for (const o of all) assert.ok(fine([...o.geometry.attributes.position.array]), o.name);
   for (const k of ['eye', 'at', 'me', 'them']) assert.ok(place.spots[k].length === 3 && fine(place.spots[k]), k); assert.ok(place.background && place.light && place.fog.length === 3);
   for (const s of scenes) for (const picks of [{}, { way: 'storm', take: 'lamp' }, { way: 'towers', take: 'whistle' }]) { place.when(s, picks); for (let i = 0; i < 20; i++) place.update(0.1); }
@@ -54,4 +55,10 @@ test('the old city: the four lamps are in sight on a phone, come on when they ar
   p.when('below', { take: 'lamp' }); run(2); assert.equal(on(), '0000000'); p.lit('l2'); run(2); assert.equal(on(), '0100000'); p.lit('l1'); p.lit('nothing'); run(9); assert.equal(on(), '1100000');
   p.when('noor', {}); run(3); assert.equal(on(), '1111000'); p.when('light', {}); run(3.6); assert.match(on(), /^1111[01]00$/); assert.ok(!room.visible); run(6); assert.equal(on(), '1111111'); assert.ok(room.visible);
   const eyes = p.group.getObjectByName('glow').geometry.attributes.much; p.when('answer', {}); run(2); assert.equal(eyes.getX(9), 0); run(7.3); assert.ok(eyes.getX(9) > 0.5); p.dispose();
+});
+
+test('the terrace: the car comes down after a while and waits behind the railing; at the end it is gone and the two look at the city; Noor’s way goes from roof to roof', () => {
+  const p = terrace(), car = p.group.getObjectByName('car'), run = (s) => { for (let i = 0; i < s * 10; i++) p.update(0.1); }; p.when('call', {}); run(3); assert.ok(!car.visible); run(13); assert.ok(car.visible && car.position.y > 0.5); run(6); const at = car.position.clone(); assert.ok(at.z < -5 && Math.abs(at.x) < 1); run(1); assert.ok(at.distanceTo(car.position) < 0.15);
+  const faces = p.spots.me[2]; p.when('free', {}); assert.ok(!car.visible && Math.cos(p.spots.me[2]) < 0 && Math.cos(faces) > 0); assert.ok(p.spots.run.length > 5); p.spots.run.reduce((a, b) => { assert.ok(b[2] <= a[2] && Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) < 14); return b; }); p.dispose();
+  const still = terrace({ calm: () => true }), c = still.group.getObjectByName('car'); still.when('call', {}); for (let i = 0; i < 140; i++) still.update(0.1); const one = c.position.clone(); still.update(1); assert.ok(c.visible && one.distanceTo(c.position) === 0); still.dispose();
 });

@@ -7,11 +7,11 @@ import { FINISH, dome, fade, paint, seeded, soft } from '../../places/kit.js';
 export const LOOP = 360, BEHIND = 40; // metres after which the towers come again, and how far behind the camera they go before that
 export const CLOUDS = -15; // how high the clouds lie
 const FAR_GLSL = `
-  vec4 far_(vec3 v) { float d = -v.z, c = d > 24.0 ? 24.0 + 14.0 * (1.0 - exp((24.0 - d) / 110.0)) : d; return projectionMatrix * vec4(d > 24.0 ? v * (c / d) : v, 1.0); }
+  vec4 far_(vec3 v) { float d = -v.z, c = d > 46.0 ? 46.0 + 10.0 * (1.0 - exp((46.0 - d) / 110.0)) : d; return projectionMatrix * vec4(d > 46.0 ? v * (c / d) : v, 1.0); }
   float slid(float z) { return mod(z + gone + ${(LOOP - BEHIND).toFixed(1)}, ${LOOP.toFixed(1)}) - ${(LOOP - BEHIND).toFixed(1)}; }`;
 
-/** The colours of the air, shared by all: change them here and everything follows. flash: far lightning behind the clouds, 0 to 1. */
-export const air = () => ({ gone: { value: 0 }, time: { value: 0 }, haze: { value: new THREE.Color() }, dark: { value: new THREE.Color() }, bright: { value: new THREE.Color() }, clear: { value: 170 }, flash: { value: 0 }, flashAt: { value: -0.3 }, tall: { value: 800 } });
+/** The colours of the air, shared by all: change them here and everything follows. flash: far lightning behind the clouds, 0 to 1; awake: how brightly the windows are lit. */
+export const air = () => ({ gone: { value: 0 }, time: { value: 0 }, haze: { value: new THREE.Color() }, dark: { value: new THREE.Color() }, bright: { value: new THREE.Color() }, clear: { value: 170 }, flash: { value: 0 }, flashAt: { value: -0.3 }, tall: { value: 800 }, awake: { value: 1 } });
 export const AIR = {
   clear: { haze: '#42385c', dark: '#10142a', bright: '#8088b8', clear: 250, moon: 1 },
   storm: { haze: '#20263b', dark: '#0a0e1b', bright: '#46526f', clear: 74, moon: 0.12 },
@@ -22,6 +22,8 @@ export function breathe(u, sky, a, b = a, k = 0) {
   u.clear.value = a.clear + (b.clear - a.clear) * k; if (sky) sky.userData.moon.opacity = a.moon + (b.moon - a.moon) * k; if (sky) { const c = new THREE.Color(AIR.clear.haze), h = u.haze.value; sky.material.color.setRGB(h.r / c.r, h.g / c.g, h.b / c.b); } // so that sky and haze stay one
 }
 
+/** Drawn as if it were further away than everything else, in every direction. */
+const behindAll = (m) => { m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\n gl_Position.z = gl_Position.w * 0.99999;'); }; m.customProgramCacheKey = () => 'behind all'; };
 export function nightSky(kit, { moon = [-0.105, 0.1] } = {}) { // moon: how far from straight ahead to the right, and how high, in radians
   const o = dome(kit, paint(2048, 1024, (g, w, h, r) => {
     g.fillStyle = fade(g, 0, 0, 0, h, [[0, '#04060f'], [0.28, '#0a1128'], [0.42, '#1b2347'], [0.485, '#3b355a'], [0.505, '#42385c'], [1, '#42385c']]); g.fillRect(0, 0, w, h);
@@ -32,12 +34,12 @@ export function nightSky(kit, { moon = [-0.105, 0.1] } = {}) { // moon: how far 
     }
     g.fillStyle = fade(g, 0, h * 0.465, 0, h * 0.505, [[0, 'rgba(66,56,92,0)'], [1, 'rgba(66,56,92,1)']]); g.fillRect(0, h * 0.465, w, h * 0.05);
     for (let i = 0; i < 20; i++) { const cx = r() * w, cy = h * (0.4 + 0.075 * r()), balls = Array.from({ length: 9 }, () => [r(), r(), r()]), l = 120 + 200 * r(); for (const off of [-w, 0, w]) for (const [a, b, c] of balls) { g.save(); g.translate(cx + off + (a - 0.5) * l, cy + b * 6); g.scale(4.2, 1); soft(g, 0, 0, 7 + 8 * c, '120,132,184', 0.1); g.restore(); } } // thin clouds
-  }, { seed: 5 }), 48);
+  }, { seed: 5 }), 48); behindAll(o.material);
   o.frustumCulled = false; o.onBeforeRender = (_, __, camera) => { o.position.setFromMatrixPosition(camera.matrixWorld).sub(o.parent.getWorldPosition(new THREE.Vector3())); o.updateMatrixWorld(); o.modelViewMatrix.multiplyMatrices(camera.matrixWorldInverse, o.matrixWorld); };
   const disk = paint(256, 256, (g, w) => {
     const c = w / 2, s = w * 0.052; soft(g, c, c, c, '176,184,236', 0.42); soft(g, c, c, s * 3.4, '244,236,220', 0.42); g.fillStyle = '#f1eadb'; g.beginPath(); g.arc(c, c, s, 0, 7); g.fill();
     g.save(); g.clip(); for (const [a, b, d] of [[-0.3, -0.25, 0.42], [0.25, 0.1, 0.33], [-0.1, 0.45, 0.28], [0.45, -0.4, 0.2]]) soft(g, c + a * s, c + b * s, d * s * 1.5, '160,158,172', 0.5); g.restore();
-  }), face = kit.mesh(new THREE.PlaneGeometry(17, 17).translate(0, 0, -45).rotateX(moon[1]).rotateY(-moon[0]), new THREE.MeshBasicMaterial({ map: disk, transparent: true, depthWrite: false, fog: false }), 'moon'); face.renderOrder = 11; face.frustumCulled = false; o.add(face); o.userData.moon = face.material;
+  }), face = kit.mesh(new THREE.PlaneGeometry(17, 17).translate(0, 0, -45).rotateX(moon[1]).rotateY(-moon[0]), new THREE.MeshBasicMaterial({ map: disk, transparent: true, depthWrite: false, fog: false }), 'moon'); behindAll(face.material); face.renderOrder = 11; face.frustumCulled = false; o.add(face); o.userData.moon = face.material;
   return o;
 }
 
@@ -110,10 +112,10 @@ export function townKit() {
   }
   return {
     add,
-    /** A tower whose outline is a leaf: two bent walls that meet in two edges. rows: [y, half its width, half its depth, turned] from below to above. */
-    leaf(x, z, rows, colour, shift = 0) {
+    /** A tower whose outline is a leaf: two bent walls that meet in two edges. rows: [y, half its width, half its depth, turned] from below to above; fine: how much smaller its windows are. */
+    leaf(x, z, rows, colour, shift = 0, fine = 1) {
       const N = 18, at = [], uv = [], index = [];
-      rows.forEach(([y, w, d, turn], j) => { for (let i = 0; i <= N; i++) { const a = (i / N) * 2 * Math.PI, lx = w * Math.cos(a), lz = d * Math.sin(a) * (0.55 + 0.45 * Math.abs(Math.sin(a))); at.push(x + lx * Math.cos(turn) - lz * Math.sin(turn), y, lx * Math.sin(turn) + lz * Math.cos(turn)); uv.push(shift + (i / N) * Math.round(w * 3.2) * 2 / 32, y / 0.72 / 64 + shift); if (i < N && j < rows.length - 1) { const p = j * (N + 1) + i, q = p + N + 1; index.push(p, q, p + 1, p + 1, q, q + 1); } } });
+      rows.forEach(([y, w, d, turn], j) => { for (let i = 0; i <= N; i++) { const a = (i / N) * 2 * Math.PI, lx = w * Math.cos(a), lz = d * Math.sin(a) * (0.55 + 0.45 * Math.abs(Math.sin(a))); at.push(x + lx * Math.cos(turn) - lz * Math.sin(turn), y, lx * Math.sin(turn) + lz * Math.cos(turn)); uv.push(shift + (i / N) * Math.round(w * 3.2 * fine) * 2 / 32, (y * fine) / 0.72 / 64 + shift); if (i < N && j < rows.length - 1) { const p = j * (N + 1) + i, q = p + N + 1; index.push(p, q, p + 1, p + 1, q, q + 1); } } });
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(index); g.computeVertexNormals(); add(g, colour, z, { rooms: true });
     },
     mesh(kit, u, name) {
@@ -122,8 +124,8 @@ export function townKit() {
         side: THREE.DoubleSide, vertexColors: true, uniforms: u,
         vertexShader: `attribute float base; uniform float gone; varying vec3 colour_; varying vec2 on; varying float away, low; ${FAR_GLSL}
           void main() { colour_ = color; on = uv; low = position.y; vec4 v = modelViewMatrix * vec4(position.xy, slid(base) + position.z, 1.0); away = -v.z; gl_Position = far_(v.xyz); }`,
-        fragmentShader: `uniform sampler2D rooms; uniform vec3 haze, dark, bright; uniform float clear, flash; varying vec3 colour_; varying vec2 on; varying float away, low;
-          void main() { vec3 k = colour_ * (1.0 + flash * 1.4) + texture2D(rooms, on).rgb * 1.1; k *= 1.0 - 0.3 * smoothstep(0.62, 0.8, abs(fract(on.y * 64.0) - 0.5) * 2.0) * exp(-away * 0.014) * step(0.02, on.y + on.x);
+        fragmentShader: `uniform sampler2D rooms; uniform vec3 haze, dark, bright; uniform float clear, flash, awake; varying vec3 colour_; varying vec2 on; varying float away, low;
+          void main() { vec3 k = colour_ * (1.0 + flash * 1.4) + texture2D(rooms, on).rgb * 1.1 * awake; k *= 1.0 - 0.3 * smoothstep(0.62, 0.8, abs(fract(on.y * 64.0) - 0.5) * 2.0) * exp(-away * 0.014) * step(0.02, on.y + on.x);
             k = mix(k, mix(dark, bright, 0.24), 1.0 - smoothstep(${(CLOUDS - 1).toFixed(1)}, ${(CLOUDS + 13).toFixed(1)}, low)); k = mix(k, haze, 1.0 - exp(-pow(away / clear, 1.7))); k = mix(k, haze, smoothstep(${(LOOP - BEHIND - 60).toFixed(1)}, ${(LOOP - BEHIND - 5).toFixed(1)}, away)); gl_FragColor = vec4(k, 1.0); ${FINISH} }`,
       }), name); o.frustumCulled = false; o.renderOrder = 2; return o;
     },

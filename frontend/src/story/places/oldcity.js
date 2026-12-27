@@ -11,19 +11,21 @@ const LION = 7, GLOW = 8, ALLEY = [5.4, 1.5, -13.4]; // the two lights that are 
 const WARM = '#ffb765', GOLD = '#ffae42', NAMES = ['l1', 'l2', 'l3', 'l4'];
 const headOf = ([side, z]) => [side * (KERB - 0.12), HIGH, z];
 
-/** The light of the place, for everything solid. wet: how much of the picture's own shine the road has. */
-function stone(own, { map = null, wet = false, see = false } = {}) {
+/** The light of the place, for everything solid. wet: it mirrors the lamps; small: small shapes, whose light is worked out at their corners only, which is much cheaper. */
+function stone(own, { map = null, wet = false, see = false, small = false } = {}) {
+  const base = `vec3 light = mix(vec3(0.075, 0.088, 0.10), vec3(0.23, 0.28, 0.335), 0.5 + 0.5 * n.y) + vec3(0.30, 0.38, 0.47) * max(0.0, dot(n, normalize(vec3(-0.35, 0.75, -0.55))));`;
+  const near = `if (p < 0.01) continue; vec3 to = lamps[i].xyz - at; float far = length(to); if (far > ${wet ? '26.0' : '13.0'}) continue; p *= ${wet ? '1.0' : 'smoothstep(13.0, 9.0, far)'}; vec3 c = i > 6 ? gold : warm; light += c * p * max(0.0, 0.12 + 0.88 * dot(n, to / far)) * 3.0 / (1.0 + far * far * 0.2);`;
   return new THREE.ShaderMaterial({
     side: THREE.DoubleSide, vertexColors: true, uniforms: { ...own, map: { value: map }, hills: own.hills }, 
-    vertexShader: 'varying vec3 at, out_, tone; varying vec2 on; varying float away; void main() { at = position; out_ = normal; tone = color; on = uv; vec4 v = modelViewMatrix * vec4(position, 1.0); away = -v.z; gl_Position = projectionMatrix * v; }',
-    fragmentShader: `varying vec3 at, out_, tone; varying vec2 on; varying float away; uniform vec4 lamps[${MOST}]; uniform vec3 warm, gold, mist, eye; uniform float wake; ${map ? 'uniform sampler2D map;' : ''} ${wet ? 'uniform sampler2D hills;' : ''}
+    vertexShader: `varying vec3 at, out_, tone; varying vec2 on; varying float away; ${small ? `varying vec3 shone; uniform vec4 lamps[${MOST}]; uniform vec3 warm, gold, eye;` : ''} void main() { at = position; out_ = normal; tone = color; on = uv; vec4 v = modelViewMatrix * vec4(position, 1.0); away = -v.z; gl_Position = projectionMatrix * v; ${small ? `vec3 n = normalize(normal); if (dot(n, eye - at) < 0.0) n = -n; ${base} for (int i = 0; i < ${MOST}; i++) { float p = lamps[i].w; ${near} } shone = light;` : ''} }`,
+    fragmentShader: `${small ? 'varying vec3 shone;' : ''} varying vec3 at, out_, tone; varying vec2 on; varying float away; uniform vec4 lamps[${MOST}]; uniform vec3 warm, gold, mist, eye; uniform float wake; ${map ? 'uniform sampler2D map;' : ''} ${wet ? 'uniform sampler2D hills;' : ''}
       void main() {
         vec3 n = normalize(out_), k = tone; float shine_ = 0.0; if (dot(n, eye - at) < 0.0) n = -n;
         ${map ? 'vec4 seen = texture2D(map, on); k *= seen.rgb;' : ''} ${see ? 'if (seen.a < 0.45) discard; k /= max(0.45, seen.a);' : ''}
-        vec3 light = mix(vec3(0.075, 0.088, 0.10), vec3(0.23, 0.28, 0.335), 0.5 + 0.5 * n.y) + vec3(0.30, 0.38, 0.47) * max(0.0, dot(n, normalize(vec3(-0.35, 0.75, -0.55))));
+        ${small ? 'vec3 light = shone;' : base}
         ${wet ? 'float pool = texture2D(hills, at.xz * 0.061).b * 0.7 + texture2D(hills, at.xz * 0.23).b * 0.3; pool = smoothstep(0.5, 0.58, pool); vec3 look = normalize(at - eye); float flat_ = pow(1.0 - min(1.0, -look.y), 3.0); vec3 glint = vec3(0.0); vec2 d = normalize(look.xz + 1e-5); float up = -look.y / length(look.xz);' : ''}
-        for (int i = 0; i < ${MOST}; i++) { vec3 to = lamps[i].xyz - at; float far = length(to), p = lamps[i].w; vec3 c = i > 6 ? gold : warm; light += c * p * max(0.0, 0.12 + 0.88 * dot(n, to / far)) * 3.0 / (1.0 + far * far * 0.2);
-          ${wet ? 'float along = dot(to.xz, d), side = to.x * d.y - to.z * d.x, high = up * along - to.y; glint += c * p * step(0.0, along) * exp(-side * side * mix(7.0, 34.0, pool) / (1.0 + max(0.0, along) * 0.05) - high * high * mix(0.35, 1.5, pool)) * mix(0.2, 1.15, pool);' : ''} }
+        ${small ? '' : `for (int i = 0; i < ${MOST}; i++) { float p = lamps[i].w; ${near}`}
+          ${wet ? 'float along = dot(to.xz, d), side = to.x * d.y - to.z * d.x, high = up * along - to.y; glint += c * p * step(0.0, along) * exp(-side * side * mix(7.0, 34.0, pool) / (1.0 + max(0.0, along) * 0.05) - high * high * mix(0.35, 1.5, pool)) * mix(0.2, 1.15, pool);' : ''} ${small ? '' : '}'}
         k *= light; ${wet ? 'k = mix(k, k * 0.45, pool) + mist * 0.55 * flat_ * mix(0.25, 1.0, pool) + glint * (0.12 + 0.88 * flat_);' : ''}
         float fog = 1.0 - exp(-pow(away / 30.0, 1.6)); fog = min(1.0, fog + 0.16 * exp(-max(0.0, at.y) * 1.4) * smoothstep(4.0, 16.0, away)); k = mix(k, mist * (1.0 + 0.55 * wake * smoothstep(7.0, 0.0, at.y)), fog);
         gl_FragColor = vec4(k, 1.0); ${FINISH}
@@ -119,8 +121,8 @@ export function oldcity({ calm = () => false } = {}) {
   for (const [z, y, z2] of [[-3.5, 7.6, -5], [-16, 7.2, -14.5], [-24, 8, -26]]) add(pipe([[-WALL, y, z], [0, y - 0.75, (z + z2) / 2], [WALL, y - 0.2, z2]], 0.012, 4, 16), '#14181a');
 
   const tuft = kit.keep(paint(256, 256, (g, w, h, q) => { for (let i = 0; i < 130; i++) { const a = q() * 6.3, d = w * 0.43 * Math.sqrt(q()), x = w / 2 + d * Math.cos(a), y = h / 2 + d * Math.sin(a), l = 13 + 9 * q(); g.save(); g.translate(x, y); g.rotate((q() - 0.5) * 1.8); g.fillStyle = ['#2c4026', '#3b5230', '#4b6238', '#22331f', '#5a6b3c'][Math.floor(q() * 5)]; g.beginPath(); g.moveTo(0, l); g.quadraticCurveTo(-l * 0.95, l * 0.1, -l * 0.5, -l * 0.6); g.lineTo(0, -l * 0.3); g.lineTo(l * 0.5, -l * 0.6); g.quadraticCurveTo(l * 0.95, l * 0.1, 0, l); g.fill(); g.strokeStyle = 'rgba(150,165,110,0.25)'; g.lineWidth = 1; g.beginPath(); g.moveTo(0, l * 0.8); g.lineTo(0, -l * 0.3); g.stroke(); g.restore(); } }));
-  const grown = mergeGeometries(ivy); ivy.forEach((g) => g.dispose()); kit.mesh(grown, stone(own, { map: tuft, see: true }), 'ivy').renderOrder = 3;
-  const solid = mergeGeometries(plain); plain.forEach((g) => g.dispose()); kit.mesh(solid, stone(own), 'things').renderOrder = 1; const wall = mergeGeometries(painted); painted.forEach((g) => g.dispose()); const wallMap = kit.keep(paint(1024, 1024, walls, { seed: 41 })); kit.mesh(wall, stone(own, { map: wallMap }), 'walls').renderOrder = 2;
+  const grown = mergeGeometries(ivy); ivy.forEach((g) => g.dispose()); kit.mesh(grown, stone(own, { map: tuft, see: true, small: true }), 'ivy').renderOrder = 3;
+  const solid = mergeGeometries(plain); plain.forEach((g) => g.dispose()); kit.mesh(solid, stone(own, { small: true }), 'things').renderOrder = 1; const wall = mergeGeometries(painted); painted.forEach((g) => g.dispose()); const wallMap = kit.keep(paint(1024, 1024, walls, { seed: 41 })); kit.mesh(wall, stone(own, { map: wallMap }), 'walls').renderOrder = 2;
 
   // the window at the end of the street: two wings, and a room with a light on
   const at = [-0.875, 2 * STOREY + 1.7, END + 0.06], wing = new THREE.BoxGeometry(0.44, 1.5, 0.04), dim = new THREE.MeshBasicMaterial({ color: '#1f2c36', fog: false }), bright = new THREE.MeshBasicMaterial({ color: '#ffffff', fog: false, map: paint(64, 128, (g, w, h) => { g.fillStyle = fade(g, 0, 0, 0, h, [[0, '#ffe0a8'], [0.6, '#ffc06a'], [1, '#a8602c']]); g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(60,24,12,0.9)'; g.beginPath(); g.ellipse(w * 0.55, h * 0.6, 7, 9, 0, 0, 7); g.fill(); g.fillRect(w * 0.55 - 12, h * 0.67, 24, h * 0.33); }) });
