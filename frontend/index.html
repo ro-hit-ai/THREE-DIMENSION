@@ -64,12 +64,12 @@
 
     <div id="stage" aria-label="3D avatar stage. Drag to rotate, scroll to zoom.">
       <!-- the avatar as a picture, exactly where it will stand, until the real one is drawn (src/early.js, docs/LOADING.md). Whoever chose other hair or clothes sees only its shade -->
-      <div id="still"><img src="/ui/first-avatar.webp?v=11" alt="" width="600" height="1000" fetchpriority="high" /><span>Getting ready…</span></div>
+      <div id="still"><img src="/ui/first-avatar.webp?v=12" alt="" width="600" height="1000" fetchpriority="high" /><span>Getting ready…</span></div>
       <script>
         try {
           const s = localStorage, body = JSON.parse(s.getItem('avatar-studio-body')), own = ['avatar-studio-look', 'avatar-studio-hair', 'avatar-studio-figure'].some((k) => s.getItem(k)) || (body && !body.first) || s.getItem('avatar-studio-fresh') === 'true' || s.getItem('avatarDrawing') === 'stylized';
           document.getElementById('still').classList.toggle('shade', !!own);
-          if (body?.kind === 'female') document.querySelector('#still img').src = '/ui/first-avatar-woman.webp?v=11';
+          if (body?.kind === 'female') document.querySelector('#still img').src = '/ui/first-avatar-woman.webp?v=12';
         } catch { /* nothing is kept */ }
       </script>
     </div>
@@ -114,13 +114,13 @@
     <aside id="spec-panel" aria-label="Character" hidden>
       <section id="my-avatars" aria-label="My avatars"></section>
       <div class="row" role="group" aria-label="Character type">
-        <button id="kind-male" type="button" aria-pressed="true"><img src="/ui/kind-male.webp?v=11" alt="" />Male</button>
-        <button id="kind-female" type="button" aria-pressed="false"><img src="/ui/kind-female.webp?v=11" alt="" />Female</button>
+        <button id="kind-male" type="button" aria-pressed="true"><img src="/ui/kind-male.webp?v=12" alt="" />Male</button>
+        <button id="kind-female" type="button" aria-pressed="false"><img src="/ui/kind-female.webp?v=12" alt="" />Female</button>
       </div>
       <p class="look-title">Look</p>
       <div id="drawing" role="group" aria-label="How the avatar is drawn">
-        <button id="drawing-realistic" type="button" aria-pressed="true"><img src="/ui/look-male-realistic.webp?v=11" alt="" />Realistic</button>
-        <button id="drawing-stylized" type="button" aria-pressed="false"><img src="/ui/look-male-stylized.webp?v=11" alt="" />Stylized</button>
+        <button id="drawing-realistic" type="button" aria-pressed="true"><img src="/ui/look-male-realistic.webp?v=12" alt="" />Realistic</button>
+        <button id="drawing-stylized" type="button" aria-pressed="false"><img src="/ui/look-male-stylized.webp?v=12" alt="" />Stylized</button>
       </div>
       <p id="drawing-hint" class="hint help">Stylized draws the same avatar as a warm cartoon. The face keeps its shape. Everyone you see is drawn this way, and so are recordings and share cards.</p>
       <button id="photo-face" type="button" aria-pressed="false">Use my own face: add a photo</button>
