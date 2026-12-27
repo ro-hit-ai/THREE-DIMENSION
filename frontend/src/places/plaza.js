@@ -198,7 +198,7 @@ function* green(kit, r, lamps) {
 }
 
 /** How the studio's lamps light whoever stands here. */
-export const EVENING = { key: 0.95, keyTint: 0xffdcb8, front: 7, frontTint: 0xffd6ae, rim: 2.1, rimTint: [0x9fbcff, 0xffb070], room: 0.85 };
+export const EVENING = { key: 0.95, keyTint: 0xffdcb8, front: 6, frontTint: 0xffd6ae, rim: 1.8, rimTint: [0xf0e6e4, 0xffb070], room: 0.85 }; // the first of the two behind only a little cooler: blue turned brown hair purple
 /** The square, a piece at a time (ahead.js): the first screen shows it as soon as it is ready, and then the World has it already. */
 export function* plazaInSteps({ calm = () => false } = {}) {
   const lamps = LAMPS.map(([x, z]) => ({ at: [x, 2.7, z], colour: '#ffac62', power: 2.1, reach: 2.2 })); lamps.push({ at: [0, 1.95, 0], colour: '#ffdcc0', power: 1.5, reach: 1.5 });
