@@ -65,7 +65,7 @@ export function initStory(o) {
   function ride() {
     const { at } = flight, seat = at4(mine()), tilt = tiltOf(at), a = getAvatar().object3d; turn.set(...tilt); v.set(seat[0], seat[1], seat[2]).applyEuler(turn);
     set.group.position.set(-at.x - v.x, -at.y - v.y, -v.z); a.rotation.order = 'ZXY'; a.rotation.set(tilt[0], seat[3], tilt[2]);
-    const f = [at.x * (FOLLOWS - 1), at.y * (FOLLOWS - 1)]; for (const q of [camera.position, controls.target]) { q.x += f[0] - follow[0]; q.y += f[1] - follow[1]; } follow = f;
+    const part = FOLLOWS + (camera.aspect < 0.75 ? 0.1 : 0), f = [at.x * (part - 1), at.y * (part - 1)]; for (const q of [camera.position, controls.target]) { q.x += f[0] - follow[0]; q.y += f[1] - follow[1]; } follow = f;
   }
 
   // ---- words, things to do, choices ----
@@ -145,7 +145,7 @@ export function initStory(o) {
     if (!on) return; const f = friend; on = false; friend = null; waits = ''; met = false; form.hidden = true; said.replaceChildren(); o.rooms.debug.remote.ride(null); if (f) o.rooms.leave(); tale = flight = set = going = drag = null; setName = ''; held.clear(); clearMarks(); root.hidden = true; document.body.classList.remove('in-world', 'in-story');
     const a = getAvatar(); a.setSit?.(null); a.setLookAt?.(null); a.object3d.position.set(0, 0, 0); a.object3d.rotation.set(0, 0, 0); a.object3d.rotation.order = 'XYZ'; Object.assign(controls, { enabled: true, minPolarAngle: 0.2, maxPolarAngle: Math.PI * 0.495 }); o.place(null); stage.resetView(); f?.back();
   }
-  if (import.meta.env?.DEV) globalThis.__story = { state: () => ({ two: tale?.two, met, waits, peers: o.rooms.view?.peers, peer: o.rooms.view?.peer, got: globalThis.__got }), flight: () => { const a = flight?.ahead[0]; return a ? { x: a.x - flight.at.x, y: a.y - flight.at.y } : null; } }; // for tries by a script
+  if (import.meta.env?.DEV) globalThis.__story = { look: () => ({ cam: camera.position.toArray(), to: controls.target.toArray(), place: set?.group.position.toArray(), me: getAvatar().object3d.position.toArray(), view: camera.view, aspect: camera.aspect }), state: () => ({ two: tale?.two, met, waits, peers: o.rooms.view?.peers, peer: o.rooms.view?.peer, got: globalThis.__got }), flight: () => { const a = flight?.ahead[0]; return a ? { x: a.x - flight.at.x, y: a.y - flight.at.y } : null; } }; // for tries by a script
   return {
     enter, leave, get on() { return on; }, get tale() { return tale; }, get set() { return set; },
     /** The other one sits in the leaning car too: their own height is set again with every step, so this comes after it. */
@@ -165,7 +165,7 @@ export function initStory(o) {
     },
   };
 }
-/** How far the camera goes along with the car: not wholly, so one sees it lean and move. */
+/** How far the camera goes along with the car: not wholly, so one sees it lean and move; upright on a phone nearly, or it would leave the narrow picture. */
 const FOLLOWS = 0.88;
 /** Seconds that what was written stays in sight. */
 const HEARD = 14;
