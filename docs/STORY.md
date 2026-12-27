@@ -18,6 +18,7 @@ It is for grown-ups: wonder, night, some unease. No blood, no weapons, nobody di
 | `src/story/flight.js` | flying after the sparks | controller |
 | `src/story/index.js`, `story.css` | the page: goes in and out, camera, words, buttons | controller |
 | `src/story/places/` `terrace.js`, `skyroad.js`, `circus.js`, `oldcity.js` | the places and the flying car | look session |
+| `src/story/places/` `heights.js`, `flyer.js` | what the floating city is made of (sky, sea of clouds, towers, lights) and Zoya's car | look session |
 | `src/story/holo/` `light.js`, `animals.js`, `phone.js` | what holograms look like, the animals, the phone in the hand | Hair session |
 
 Everything is fetched only when a story is opened (`import()`), so the first download stays as it is.
@@ -27,6 +28,9 @@ Everything is fetched only when a story is opened (`import()`), so the first dow
 One page leads and alone says how far the story is; the other sends what it found and wants until it is heard. Each reads at its own speed. A choice counts when both want the same. If they
 want different things they have 45 seconds to talk, then a coin decides; if only one answers, that counts after 60. If one leaves, the other goes on alone. The flight: both lean, and
 the car does what both together want. One cannot fail; a missed spark comes again.
+
+One asks the other along from their chat in *Friends* (*Play a story*); the invitation carries the code of a room for two (`talk.js`, `storyInvitation`) and has a button for three hours.
+While waiting one can start alone. Who invited leads and stands at `me`, the other one at `them`. They can write to each other under the card. The way in alone is *Story* in the World.
 
 ## What a place gives
 

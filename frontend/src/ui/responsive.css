@@ -63,10 +63,12 @@
 @media (prefers-reduced-motion: reduce) { #drawer { transition: none !important; } }
 
 /* ---- writing on a phone (ui/typing.js): the keyboard is there, so what one does not need for the words makes room ---- */
-body.typing { --nav-h: 0px; --stage-bottom: 0px; }
+body.typing { --nav-h: 0px; --stage-bottom: 0px; --rail: 0px; } body.typing:not([data-panel]) { --stage-left: 0px; }
 body.typing :is(#rail, #drawer-next) { display: none; } body.typing #drawer { transition: none; }
-body.typing.on-square { --top: 0px; } body.typing.on-square #topbar { display: none; }
+body.typing.in-world { --top: 0px; } body.typing.in-world #topbar { display: none; }
 body.typing #world:has(> .world-chat:not([hidden])) > :is(.world-side:not(.open), .world-ways, .world-hint) { display: none; }
+/* on a ride or a walk: where one is, what was said or asked, and the line */
+body.typing #world .world-trip > :not(.world-where, .world-heard, .world-ask, .world-doing, form), body.typing #world .world-doing > .world-row, body.typing #world .world-minimap { display: none; }
 body.typing .world-group { max-height: calc(100% - 20px); } body.typing .world-group > :is(.world-tools, .world-count, .world-who) { display: none; } body.typing .world-group .world-log { max-height: 36dvh; }
 @media (max-width: 560px), (max-width: 1100px) and (orientation: portrait) {
   body.typing[data-panel]:not([data-panel='dating-panel'], .sheet-full) { --sheet: min(100dvh - 100px, 370px); --stage-bottom: calc(var(--sheet) - 18px); }

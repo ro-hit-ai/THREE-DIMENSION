@@ -61,7 +61,7 @@ export function createDrawView({ stage, rooms, getAvatar, name, cover, line, onC
   let laid = '';
   function lay() {
     if (easel.hidden) return; const c = stage.renderer.domElement, { left = 0, right = 0, bottom = 0 } = cover(), w = c.clientWidth - left - right, h = c.clientHeight - bottom, key = `${w} ${h} ${left}`; if (key === laid) return; laid = key;
-    const bars = w < 560 ? 92 : 56, wide = Math.max(180, Math.min(w - 20, ((h - bars - 24) * 1000) / HIGH, 1100)); Object.assign(easel.style, { left: `${left + w / 2}px`, top: `${Math.max(8, (h - bars - (wide * HIGH) / 1000) / 2)}px`, width: `${Math.round(wide)}px` });
+    const phone = w < 560, bars = phone ? 172 : 56, wide = Math.max(phone ? 150 : 180, Math.min(w - 20, ((h - bars - 24) * 1000) / HIGH, 1100)); Object.assign(easel.style, { left: `${left + w / 2}px`, top: `${Math.max(8, (h - bars - (wide * HIGH) / 1000) / 2)}px`, width: `${phone ? w - 20 : Math.round(wide)}px` }); pad.style.width = phone ? `${Math.round(wide)}px` : '';
   }
   return {
     box, easel, dg, label: 'Draw and guess',

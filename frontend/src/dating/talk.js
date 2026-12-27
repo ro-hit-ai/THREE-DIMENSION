@@ -40,6 +40,9 @@ export const INVITED_FOR = 3 * 3600 * 1000; // ms an invitation keeps its button
 /** The room code in an invitation, or null: only in the sentence the button writes (or wrote, before it said "hang out"), so no other six letters turn into a button. */
 export const invitedTo = (text) => codeAfter('(?:hang out with me as avatars|avatar date with me)', text);
 export const invitedHome = (text) => codeAfter('come over to my place', text);
+/** An invitation to play a story together (src/story/), and the code in it. */
+export const storyInvitation = (code, title) => `Would you like to play a story with me, ${title}? The code is ${showCode(normalizeCode(code))}.`;
+export const invitedToStory = (text) => codeAfter('play a story with me, [A-Za-z ]{1,40}', text);
 function codeAfter(words, text) {
   const m = new RegExp(`${words}\\? The code is ([A-Z0-9]{3} ?[A-Z0-9]{3})\\.`).exec(text ?? ''), code = m && normalizeCode(m[1]);
   return code && validCode(code) ? code : null;

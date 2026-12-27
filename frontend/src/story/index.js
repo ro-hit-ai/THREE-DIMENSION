@@ -16,17 +16,20 @@ const button = (text, act, className = '') => { const b = el('button', { type: '
 export function keptEnds(story, storage = globalThis.localStorage) { try { const list = JSON.parse(storage.getItem(`story-${story.id}`) ?? '[]'); return Array.isArray(list) ? list.filter((e) => Object.hasOwn(story.ends, e)) : []; } catch { return []; } }
 export function keepEnd(story, end, storage = globalThis.localStorage) { const list = [...new Set([...keptEnds(story, storage), end])]; try { storage.setItem(`story-${story.id}`, JSON.stringify(list)); } catch { /* full or forbidden: then it is not remembered */ } return list; }
 
-/** o: stage, getAvatar (), place (name | null), ground () -> the group of the place, onEnter (), reducedMotion () */
+/** o: stage, rooms (rooms/panel.js), getAvatar (), place (name | null), ground () -> the group of the place, onEnter (), reducedMotion () */
 export function initStory(o) {
-  const { stage, getAvatar } = o, { camera, controls } = stage, canvas = stage.renderer.domElement, story = LAST_CIRCUS, held = new Set(), v = new THREE.Vector3(), turn = new THREE.Euler(), yaw = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
-  let follow = [0, 0], on = false, tale = null, set = null, setName = '', flight = null, dark = 0, going = null, told = '', key = '', drag = null, time = 0, spots = new Map();
+  const { stage, getAvatar } = o, { camera, controls } = stage, canvas = stage.renderer.domElement, story = LAST_CIRCUS, held = new Set(), v = new THREE.Vector3(), turn = new THREE.Euler();
+  let follow = [0, 0], on = false, tale = null, set = null, setName = '', flight = null, dark = 0, going = null, told = '', friend = null, met = false, waits = '', saidKey = '', key = '', drag = null, time = 0, spots = new Map();
   for (const [name, build] of Object.entries(STORY_PLACES)) DATE_PLACES[`story-${name}`] = { real: (options) => (set = build(options)) };
 
   // ---- the screen ----
   const by = el('strong'), text = el('p'), dots = el('span', { className: 'story-dots' }), does = el('div', { className: 'story-does' }), card = el('div', { className: 'story-card' }, el('div', { className: 'story-by' }, by, dots), text, does);
   text.setAttribute('role', 'status');
   const title = el('h2', { textContent: story.title }), out = button('Leave', () => leave(), 'story-out'), shade = el('div', { className: 'story-shade' }), marks = el('div', { className: 'story-marks' });
-  const root = el('section', { id: 'story', hidden: true }, shade, marks, el('header', {}, title, out), card); root.setAttribute('aria-label', 'Story');
+  // for two: what they write to each other, the last two lines over the card
+  const words = el('input', { type: 'text', maxLength: 300, autocomplete: 'off', enterKeyHint: 'send' }), said = el('ul', { className: 'story-said' }), form = el('form', { className: 'story-write', hidden: true }, words, el('button', { type: 'submit', className: 'primary', textContent: 'Send' })); said.setAttribute('aria-live', 'polite');
+  form.addEventListener('submit', (e) => { e.preventDefault(); const t = words.value.trim(); if (t && o.rooms.chat(t)) words.value = ''; });
+  const root = el('section', { id: 'story', hidden: true }, shade, marks, el('header', {}, title, out), el('div', { className: 'story-low' }, said, card, form)); root.setAttribute('aria-label', 'Story');
   document.body.append(root);
 
   // ---- a scene begins ----
@@ -40,12 +43,17 @@ export function initStory(o) {
   }
   function begin(name) {
     follow = [0, 0]; set.when?.(name, tale.picks); const s = story.scenes[name]; flight = null;
-    const p = set.spots, seat = p.seats?.me, me = seat ?? [p.me[0], 0, p.me[1], p.me[2]], a = getAvatar();
+    const seat = !!set.spots.seats, me = at4(mine()), a = getAvatar();
     set.group.position.set(-me[0], -me[1], -me[2]); a.object3d.position.set(0, 0, 0); a.object3d.rotation.set(0, me[3], 0); a.setWalk?.(0); a.setSit?.(seat ? SEATED : null);
     aim();
-    if (s.task?.kind === 'fly') flight = createFlight({ ids: s.task.ids, found: () => tale.found, onCatch: (id) => tale.find(id), rough: tale.picks.way === 'storm' });
+    if (s.task?.kind === 'fly') flight = createFlight({ ids: s.task.ids, found: () => tale.found, onCatch: (id) => tale.find(id), rough: tale.picks.way === 'storm', two: tale.two, leader: !friend?.code || !tale.two, send: (d) => o.rooms.date(d) });
+    o.rooms.debug.remote.ride(tale.two ? spotOf : null);
     if (s.end) keepEnd(story, s.end); draw();
   }
+  /** Where each of us is: the one who invited stands at `me`, the other one at `them`; ours is always the middle of the stage. */
+  const mine = () => (friend?.code && tale?.two ? 'them' : 'me'), at4 = (which) => { const p = set.spots, s = p.seats?.[which]; return s ?? [p[which][0], 0, p[which][1], p[which][2]]; };
+  function spotOf(id) { const a = at4(mine()), b = at4(mine() === 'me' ? 'them' : 'me'); return id === 'me' ? { x: 0, z: 0, yaw: a[3], ahead: !!flight } : { x: b[0] - a[0], z: b[2] - a[2], yaw: b[3], ahead: !!flight }; }
+  const theirs = () => (tale?.two ? o.rooms.debug.remote.avatarOf(o.rooms.view?.peer) : null);
   /** The camera at the place's own spot, a little further back on a narrow screen. */
   function aim() {
     stage.resetView(); Object.assign(controls, { minDistance: 0.5, maxDistance: 30, minPolarAngle: 0.6, maxPolarAngle: 1.75 }); // whatever moved it before has ended
@@ -55,24 +63,26 @@ export function initStory(o) {
 
   /** Our avatar stays where it is; the car, and with it the whole place, is put under it, and the camera goes along a part of the way. */
   function ride() {
-    const { at } = flight, seat = set.spots.seats.me, tilt = tiltOf(at), a = getAvatar().object3d; turn.set(...tilt); v.set(seat[0], seat[1], seat[2]).applyEuler(turn);
-    set.group.position.set(-at.x - v.x, -at.y - v.y, -v.z); a.quaternion.setFromEuler(turn).multiply(yaw.setFromAxisAngle(UP, seat[3]));
-    const f = [at.x * (FOLLOWS - 1), at.y * (FOLLOWS - 1)]; for (const q of [camera.position, controls.target]) { q.x += f[0] - follow[0]; q.y += f[1] - follow[1]; } follow = f;
+    const { at } = flight, seat = at4(mine()), tilt = tiltOf(at), a = getAvatar().object3d; turn.set(...tilt); v.set(seat[0], seat[1], seat[2]).applyEuler(turn);
+    set.group.position.set(-at.x - v.x, -at.y - v.y, -v.z); a.rotation.order = 'ZXY'; a.rotation.set(tilt[0], seat[3], tilt[2]);
+    const part = FOLLOWS + (camera.aspect < 0.75 ? 0.1 : 0), f = [at.x * (part - 1), at.y * (part - 1)]; for (const q of [camera.position, controls.target]) { q.x += f[0] - follow[0]; q.y += f[1] - follow[1]; } follow = f;
   }
 
   // ---- words, things to do, choices ----
   function draw() {
-    if (!tale || going) return;
+    if (going) return;
+    if (waits) { by.textContent = ''; dots.textContent = ''; card.hidden = false; card.classList.remove('story-phone', 'low'); text.textContent = waits; does.replaceChildren(...(friend && !friend.code ? [button('Start alone', () => { o.rooms.leave(); friend = null; begins(); })] : [])); return; }
+    if (!tale) return;
     const n = tale.now, s = story.scenes[tale.scene], now = JSON.stringify([tale.scene, told, n.step, n.text, n.found, n.me, n.them, n.split && n.left]); if (now === key) return; key = now;
-    const say = (who, words, ...buttons) => { by.textContent = who ?? ''; text.textContent = words; card.classList.toggle('story-phone', !!who); does.replaceChildren(...buttons); };
+    const say = (who, words, ...buttons) => { by.textContent = who ?? ''; text.textContent = words; card.classList.toggle('story-phone', !!who); does.replaceChildren(...buttons.filter(Boolean)); };
     dots.textContent = ''; card.hidden = false; card.classList.remove('low');
     if (told) say(null, told, button('Go on', () => { told = ''; draw(); }, 'primary'));
     else if (n.step === 'read') say(n.by, n.text, button('Go on', () => tale.next(), 'primary'));
     else if (n.step === 'do') { say(null, n.ask + (n.kind === 'fly' ? '. Pull the picture to steer.' : '.')); dots.textContent = `${n.found} of ${n.need}`; card.classList.add('low'); } else if (n.step === 'choose') {
-      say(null, n.split ? `You want different things. Talk about it: ${n.left} seconds, then a coin decides.` : n.ask, ...n.options.map((x) => { const b = button(x.words, () => tale.vote(x.id)); b.setAttribute('aria-pressed', String(n.me === x.id)); if (n.them === x.id) b.classList.add('theirs'); return b; }));
+      say(null, n.split ? `You want different things. Talk about it: ${n.left} seconds, then a coin decides.` : n.ask, ...n.options.map((x) => { const b = button(x.words, () => tale.vote(x.id)); b.setAttribute('aria-pressed', String(n.me === x.id)); if (n.them === x.id) { b.classList.add('theirs'); b.append(el('small', { textContent: `${friend?.with ?? 'The other one'} wants this` })); } return b; }));
     } else if (n.step === 'end') {
       const e = story.ends[n.end], seen = keptEnds(story).length, all = Object.keys(story.ends).length;
-      say(null, `${e.says} You have found ${seen} of ${all} endings.${seen < all ? ' What if you had chosen something else?' : ''}`, button('Play again', () => start()), button('Leave', () => leave(), 'primary')); by.textContent = e.name; dots.textContent = story.soon;
+      say(null, `${e.says} You have found ${seen} of ${all} endings.${seen < all ? ' What if you had chosen something else?' : ''}`, tale.two ? null : button('Play again', () => start()), button('Leave', () => leave(), 'primary')); by.textContent = e.name; dots.textContent = story.soon;
     } else card.hidden = true;
     if (n.step === 'do' && n.kind !== 'fly' && !told) drawMarks(s); else if (n.step !== 'do') clearMarks();
     if (does.querySelector('.primary') && document.activeElement === document.body) does.querySelector('.primary').focus({ preventScroll: true });
@@ -101,30 +111,63 @@ export function initStory(o) {
   function steer() { let x = drag?.[2] ?? 0, y = drag?.[3] ?? 0; for (const k of held) { x += KEYS[k][0]; y += KEYS[k][1]; } flight.lean(x, y); }
 
   /** from: { name, picks }, to try one scene (door.js); nothing: from the beginning. */
+  /** Who comes along: we wait until both are there. */
+  async function meet() {
+    const f = friend; met = false; words.placeholder = `Write to ${f.with}`; waits = f.code ? `On the way to ${f.with}…` : `Asking ${f.with} to come along…`; o.place('story-terrace'); setName = 'terrace'; aimHome(); draw();
+    if (f.code) { o.rooms.join(f.code, f.name, f.photo); return; }
+    const code = await o.rooms.start(f.name, f.photo); if (friend !== f || !on) { if (!friend) o.rooms.leave(); return; }
+    const went = code && await f.invite(code, story.title); if (friend !== f || met) return;
+    waits = went ? `Your invitation is in the chat. Waiting for ${f.with}…` : 'The invitation could not be sent. Please try again in a moment.'; draw();
+  }
+  /** The last two lines, for a while: then the picture is free again. */
+  function drawSaid() {
+    const lines = met && friend ? (o.rooms.view?.log ?? []).filter((l) => (l.who === 'me' || l.who === 'them') && l.at > performance.now() / 1000 - HEARD).slice(-2) : [], now = lines.map((l) => l.at).join();
+    if (now === saidKey) return; saidKey = now; said.replaceChildren(...lines.map((l) => el('li', { className: l.who, textContent: l.text })));
+  }
+  function aimHome() { const me = at4('me'), a = getAvatar(); set.group.position.set(-me[0], -me[1], -me[2]); a.object3d.rotation.set(0, me[3], 0); aim(); }
+  function begins() { waits = ''; start(); }
+  o.rooms.on({
+    view(v) {
+      if (!on || !friend) return;
+      if (!met && v?.peers.length) { met = true; begins(); } else if (met && tale?.two && !v?.peers.length) { tale.left(); flight?.left(); form.hidden = true; told = `${friend.with} has left. The story goes on with you.`; o.rooms.debug.remote.ride(null); key = ''; draw(); } else if (!met && v?.error) { waits = v.error; draw(); }
+      drawSaid();
+    },
+    date(id, data) { if (import.meta.env?.DEV) globalThis.__got = [(globalThis.__got?.[0] ?? 0) + 1, id, data]; if (on && tale?.two && id === o.rooms.view?.peer) { tale.take(data); flight?.take(data); } },
+  });
   function start(from = null) {
     going = null; setName = ''; told = ''; key = '';
-    tale = createTale({ story, from, onChange: () => draw(), onScene: (name) => { if (tale) goTo(name); }, onFound: (id) => { set.lit?.(id); told = story.scenes[tale.scene].found?.[id] ?? ''; } });
+    const two = !!friend && !!o.rooms.view?.peers.length; form.hidden = !two;
+    tale = createTale({ story, from, two, leader: !friend?.code, send: (d) => o.rooms.date(d), onChange: () => draw(), onScene: (name) => { if (tale) goTo(name); }, onFound: (id) => { set.lit?.(id); told = story.scenes[tale.scene].found?.[id] ?? ''; } });
     goTo(tale.scene);
   }
-  function enter(from = null) { if (on) return; on = true; o.onEnter(); root.hidden = false; document.body.classList.add('in-world', 'in-story'); start(from); }
+  function enter({ from = null, friend: f = null } = {}) { if (on) return; on = true; o.onEnter(); root.hidden = false; document.body.classList.add('in-world', 'in-story'); friend = f; if (f) meet(); else start(from); }
   function leave() {
-    if (!on) return; on = false; tale = flight = set = going = drag = null; setName = ''; held.clear(); clearMarks(); root.hidden = true; document.body.classList.remove('in-world', 'in-story');
-    const a = getAvatar(); a.setSit?.(null); a.setLookAt?.(null); a.object3d.position.set(0, 0, 0); a.object3d.rotation.set(0, 0, 0); Object.assign(controls, { enabled: true, minPolarAngle: 0.2, maxPolarAngle: Math.PI * 0.495 }); o.place(null); stage.resetView();
+    if (!on) return; const f = friend; on = false; friend = null; waits = ''; met = false; form.hidden = true; said.replaceChildren(); o.rooms.debug.remote.ride(null); if (f) o.rooms.leave(); tale = flight = set = going = drag = null; setName = ''; held.clear(); clearMarks(); root.hidden = true; document.body.classList.remove('in-world', 'in-story');
+    const a = getAvatar(); a.setSit?.(null); a.setLookAt?.(null); a.object3d.position.set(0, 0, 0); a.object3d.rotation.set(0, 0, 0); a.object3d.rotation.order = 'XYZ'; Object.assign(controls, { enabled: true, minPolarAngle: 0.2, maxPolarAngle: Math.PI * 0.495 }); o.place(null); stage.resetView(); f?.back();
   }
-  if (import.meta.env?.DEV) globalThis.__story = { flight: () => { const a = flight?.ahead[0]; return a ? { x: a.x - flight.at.x, y: a.y - flight.at.y } : null; } }; // for tries by a script
+  if (import.meta.env?.DEV) globalThis.__story = { look: () => ({ cam: camera.position.toArray(), to: controls.target.toArray(), place: set?.group.position.toArray(), me: getAvatar().object3d.position.toArray(), view: camera.view, aspect: camera.aspect }), state: () => ({ two: tale?.two, met, waits, peers: o.rooms.view?.peers, peer: o.rooms.view?.peer, got: globalThis.__got }), flight: () => { const a = flight?.ahead[0]; return a ? { x: a.x - flight.at.x, y: a.y - flight.at.y } : null; } }; // for tries by a script
   return {
     enter, leave, get on() { return on; }, get tale() { return tale; }, get set() { return set; },
+    /** The other one sits in the leaning car too: their own height is set again with every step, so this comes after it. */
+    late() {
+      const t = on && !going && theirs(); if (!t) return; const b = at4(mine() === 'me' ? 'them' : 'me'), seats = !!set.spots.seats; t.setSit?.(seats ? SEATED : null);
+      if (!flight) { t.object3d.rotation.x = t.object3d.rotation.z = 0; t.object3d.position.y += b[1] - at4(mine())[1]; return; }
+      const a = at4(mine()), tilt = tiltOf(flight.at); turn.set(...tilt); v.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]).applyEuler(turn); t.object3d.position.set(v.x, t.object3d.position.y + v.y, v.z); t.object3d.rotation.order = 'ZXY'; t.object3d.rotation.set(tilt[0], b[3], tilt[2]);
+    },
     /** Every frame, before the avatar is drawn. */
     tick(dt) {
-      if (!on) return; time += dt;
+      if (!on) return; time += dt; if (friend) drawSaid();
       if (going) { if ((dark -= dt) <= 0) arrive(); return; }
+      if (!tale) return;
       tale.tick(dt, { still: !!told }); if (!tale || going || !set) return;
       if (flight) { const flies = tale.now.step === 'do'; controls.enabled = !flies; if (flies) steer(); else flight.lean(0, 0); if (flies || tale.now.step === 'rest') flight.tick(dt); set.fly?.(flight.at, flight.ahead); ride(); } else getAvatar().object3d.rotation.set(0, getAvatar().object3d.rotation.y, 0);
       placeMarks();
     },
   };
 }
-/** How far the camera goes along with the car: not wholly, so one sees it lean and move. */
+/** How far the camera goes along with the car: not wholly, so one sees it lean and move; upright on a phone nearly, or it would leave the narrow picture. */
 const FOLLOWS = 0.88;
+/** Seconds that what was written stays in sight. */
+const HEARD = 14;
 /** Sitting in the car: how high the seat is, in metres (avatar setSit). */
 const SEATED = 0.45;
