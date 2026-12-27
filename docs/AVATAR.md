@@ -66,3 +66,10 @@ The warm edge light of the realistic look (`drawing.js`) is left out where hair 
 - Pose correctness is unit-tested numerically (hand near chin, hands above head); visual quality is not judged by tests.
 - Rotation offsets assume the rest pose of the stand-in (A-pose). A different skeleton needs its own `rest` and may need
   retargeting of offsets.
+
+## Standing poses
+
+`src/avatar/posing.js`: four poses for each figure (women: hand on the hip, hands together, an arm across the waist, easy; men: a hand in the pocket, hands together, both hands in the pockets, easy). The first one is
+the one the first screen opens with. They change when the weight goes over to the other leg (`stand.js`, every 9 to 21 seconds). Where the hands lie is worked out for this body in these clothes: `measureTrunk` takes the width
+and depth of body and clothes, again when the clothes change. Over skirts and long coats the hands lie higher, and the arm across the waist hangs instead. Gestures, a cup, a dance, walking, sitting and mirror mode go over it.
+`avatar.standAs(n)` chooses the first pose, so that people beside each other do not all stand alike; `avatar.standing` is its name. Arms crossed on the chest are left out: the sleeves pass through each other.
