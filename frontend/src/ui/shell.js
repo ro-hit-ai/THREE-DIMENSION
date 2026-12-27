@@ -36,9 +36,8 @@ for (const [id, name] of [['face-view', 'Face view, or the full body'], ['autoro
 // ---- the drawer: one panel at a time ----
 const mine = new Set(['spec-panel', 'dress-panel', 'panel', 'pet-panel', 'upload-panel']);
 const talk = new Set(['speech-panel', 'chat-panel', 'talk-panel', 'rooms-panel']);
-const TITLES = { 'present-panel': 'Present', 'dating-panel': 'Chats', 'me-panel': 'Me' };
+const TITLES = { 'present-panel': 'Present', 'dating-panel': 'Friends' };
 const list = [
-  ['me-panel', 'nav-me'],
   ['spec-panel', 'nav-character'], ['panel', 'nav-moves'], ['dress-panel', 'dress-toggle', true], ['pet-panel', 'nav-pet'], ['upload-panel', 'nav-photo'], ['present-panel', 'nav-present'], ['dating-panel', 'nav-dating'],
   ['speech-panel', 'tab-speak'], ['chat-panel', 'chat-toggle', true], ['talk-panel', 'talk-toggle', true], ['rooms-panel', 'rooms-toggle', true],
 ].map(([root, button, own = false]) => ({ root: $(root), button: $(button), own })).filter((p) => p.root && p.button);
@@ -48,11 +47,11 @@ let lastTalk = 'speech-panel', lastMine = 'spec-panel', opened = null;
 for (const group of [tabs, looks]) group.addEventListener('click', (e) => { if (panels.pressing) return; const p = list.find((x) => x.button === e.target); if (p && !p.root.hidden) e.stopPropagation(); }, true);
 
 const next = initNext({ drawer, show: (id) => show(id), went() { if (panels.open) $('drawer-title').focus({ preventScroll: true }); } });
-const home = initHome({ closePanels: () => panels.close(), clothes: () => show('dress-panel'),
-  make() { if (!startsFresh(window.localStorage) || made) return false; made = true; show('spec-panel'); return true; } }); // once in a visit: then the way into the World is free
+const home = initHome({ show: (id) => show(id), closePanels: () => panels.close(), friends: FRIENDS,
+  make() { made ||= startsFresh(window.localStorage); show('spec-panel'); }, // somebody new finds the way into the World under it
+  people() { show('dating-panel'); document.querySelector('#dating-tabs [data-tab=people]')?.click(); } });
 let made = false, went = false;
 $('drawer-on').addEventListener('click', () => $('nav-world').click()); $('nav-world').addEventListener('click', () => { went = true; $('drawer-on').hidden = true; });
-if (startsFresh(window.localStorage)) $('home-text').textContent = 'Make your avatar first. Then step out and see who is there.';
 const panels = createPanels(list, {
   watch: (root, fn) => new MutationObserver(fn).observe(root, { attributes: true, attributeFilter: ['hidden'] }),
   onChange(root) {
@@ -64,7 +63,7 @@ const panels = createPanels(list, {
     $('nav-avatar').setAttribute('aria-expanded', String(own));
     looks.hidden = !own; $('drawer-on').hidden = !(own && made && !went); // somebody new: the way on, once the avatar is as they like it
     $('nav-talk').setAttribute('aria-expanded', String(talking));
-    $('nav-me').setAttribute('aria-expanded', String(own || talking || id === 'me-panel' || id === 'present-panel')); // all of it is under Me
+    $('tonight-open').hidden = id !== 'dating-panel';
     tabs.hidden = !talking;
     $('drawer-title').textContent = talking ? 'Talk' : own ? 'My avatar' : TITLES[id] ?? '';
     help.hidden = !root?.querySelector('.help:not([hidden])');
@@ -77,12 +76,7 @@ help.addEventListener('click', () => setHelp(!drawer.classList.contains('helping
 $('nav-talk').addEventListener('click', () => { if (talk.has(panels.open?.id)) panels.close(); else show(lastTalk); });
 $('nav-avatar').addEventListener('click', () => { if (mine.has(panels.open?.id)) panels.close(); else show(lastMine); });
 
-// ---- under Me: one press each ----
-for (const [id, panel] of [['me-clothes', 'dress-panel'], ['me-pet', 'pet-panel']]) $(id).addEventListener('click', () => show(panel));
-$('me-profile').addEventListener('click', () => { show('dating-panel'); document.querySelector('#dating-tabs [data-tab=profile]')?.click(); });
-$('me-card').addEventListener('click', () => { panels.close(); $('card-open').click(); });
-$('me-tour').addEventListener('click', () => $('welcome-open').click());
-// Chats opens on the chats, also after My profile was looked at there
+// Friends in the menu opens on the chats, for whoever has a profile
 $('nav-dating').addEventListener('click', () => { if (panels.open?.id !== 'dating-panel' && loadMe(window.localStorage)) document.querySelector('#dating-tabs [data-tab=matches]')?.click(); });
 // one's own place (home/door.js); pressed there, one stays
 document.addEventListener('click', (e) => { if (document.body.classList.contains('in-place') && e.target.closest?.('#nav-place')) e.stopPropagation(); }, true);
@@ -91,7 +85,7 @@ $('nav-place').addEventListener('click', () => { panels.close(); home.close(); d
 /** Closes the drawer; focus goes back to the menu button that opened it. */
 function close() {
   const id = panels.open?.id, button = panels.close();
-  (talk.has(id) || mine.has(id) || id === 'present-panel' ? $('nav-me') : button)?.focus(); // the row that opened it is hidden now
+  (talk.has(id) ? $('nav-talk') : mine.has(id) ? $('nav-avatar') : button)?.focus();
 }
 $('drawer-close').addEventListener('click', close);
 document.addEventListener('keydown', (e) => {
@@ -103,6 +97,6 @@ for (const b of document.querySelectorAll('.nav-btn')) b.title ||= b.textContent
 const tour = initWelcome({ opener: $('welcome-open'), begin: home.open, friends: FRIENDS });
 // After the first screen a small alert leads on.
 initHello({ go: { friends: () => show('dating-panel'), tour: tour.open }, me: () => !!loadMe(window.localStorage), friends: FRIENDS });
-home.open(); // what this is, and the one thing to do
+home.open(); // what this is, and what one can do here
 // Making an avatar of oneself is what one comes for: always in sight.
 initMaker({ go: { photo: () => show('upload-panel'), self: () => show('spec-panel') }, friends: FRIENDS });

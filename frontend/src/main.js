@@ -411,24 +411,21 @@ initHeadPanel(document.getElementById('head-panel'), {
 // ---- dress-up: hair, clothes, jewellery, backdrops (realistic body) ----
 let placeLight = null, moodLight = null; // the light of the 3D place, and what takes it (living/light.js), made further down
 const party = createParty(stage, { calm: () => mq.matches, onPlace(l) { placeLight = l; moodLight?.setPlace(l); } });
-const showPlace = (look = dressing.getLook()) => { party.backdrop(datePlace ?? (atHome() ? (squareReady ? 'plaza' : 'home') : look.backdrop)); standOnSquare(); };
-// ---- the first screen: the avatar stands on the square of the World, a street with the last light behind it (ui/home.js). A picture of it is there until the square is built ----
-const atHome = () => document.body.classList.contains('at-home'), upright = matchMedia('(max-width: 560px), (max-width: 1100px) and (orientation: portrait)');
-let squareReady = false, squareWaits = null;
-function standOnSquare() { const g = datePlace ? null : party.place; if (g && atHome()) { g.rotation.y = Math.PI * 0.75; g.position.set(1.5, 0, -5); } else if (party.place) party.place.rotation.y = 0; }
-function frameHome() { if (atHome()) stage.standAt(upright.matches ? { x: 0, y: 0.05 } : { x: 0.14 }); }
-upright.addEventListener('change', frameHome);
+// ---- the first screen: the avatar on a rooftop in the evening, for whoever has not picked a place under Style (ui/home.js) ----
+const atHome = () => document.body.classList.contains('at-home');
+let roofReady = false, roofWaits = null; // roofWaits: calls off the rooftop while it is being built
+const showPlace = (look = dressing.getLook()) => party.backdrop(datePlace ?? (look.backdrop === 'studio' && atHome() && roofReady ? 'rooftop' : look.backdrop));
 document.addEventListener('at-home', (e) => {
-  squareWaits?.(); squareWaits = null; squareReady = false;
-  if (!e.detail) { stage.standAt(null); showPlace(); return; }
-  openHome();
+  roofWaits?.(); roofWaits = null; roofReady = false;
+  if (e.detail) openHome(); else showPlace();
 });
-function openHome() { setAutoRotate(false); if (avatar.kind !== 'head3d') { setFaceView(false); stage.resetView(); } frameHome(); showPlace(); buildSquare(); }
-/** Only once the avatar is there: until then every moment belongs to it. */
-function buildSquare() {
-  squareWaits?.(); squareWaits = null;
-  if (!avatar.object3d.parent || document.querySelector('#still:not(.gone)')) { const t = setTimeout(buildSquare, 300); squareWaits = () => clearTimeout(t); return; }
-  squareWaits = party.later('plaza', () => { squareWaits = null; squareReady = true; showPlace(); });
+function openHome() { setAutoRotate(false); if (avatar.kind !== 'head3d') { setFaceView(false); stage.resetView(); } showPlace(); buildRoof(); }
+/** Only once the avatar is there: until then every moment belongs to it. Then a little in every frame, so a phone does not stand still. */
+function buildRoof() {
+  roofWaits?.(); roofWaits = null;
+  if (!avatar.object3d.parent || document.querySelector('#still:not(.gone)')) { const t = setTimeout(buildRoof, 300); roofWaits = () => clearTimeout(t); return; }
+  if (!mq.matches && avatar.kind !== 'head3d') avatar.play('wave')?.catch?.(() => {});
+  if (dressing.getLook().backdrop === 'studio' && !datePlace && !placeWaits) roofWaits = party.later('rooftop', () => { roofWaits = null; roofReady = true; showPlace(); });
 }
 let placeWaits = null; // calls off a place that is still being built
 let datePlace = null; // where a date is (dating/dateView.js); null: no date

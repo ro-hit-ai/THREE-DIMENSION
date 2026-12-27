@@ -2,10 +2,10 @@
 // it to somebody new (hello.js). The page behind stays as it is, so nothing opens that one did not ask for.
 const KEY = 'studioWelcomed';
 export const STEPS = [
-  ['nav-home', 'Home', 'Your avatar, ready to go out. Change clothes or look in at your own place from here.'],
-  ['nav-world', 'World', 'A square in the evening. Walk about, meet whoever is there, take a car or find a place together.'],
-  ['nav-dating', 'Chats', 'Everyone you know is here. Write, plan the evening, or meet again.'],
-  ['nav-me', 'Me', 'Your avatar, clothes, pet, place and profile. Tonight and everything else are here too.'],
+  ['nav-avatar', 'Make your avatar', 'Pick a person, then the face, hair and clothes. A photo of you works too.', 'Pick a person, then the face, hair and clothes.'],
+  ['nav-world', 'Walk in the World', 'A square in the evening. Walk about, meet whoever is there, take a car or find a place together.'],
+  ['nav-dating', 'Find friends', 'See who shares your interests, write to them, or plan an evening under Tonight.'],
+  ['nav-talk', 'Let it talk', 'Type a sentence and your avatar says it. In AI chat it answers you.', 'Type a sentence and your avatar says it.'],
 ];
 
 /** Where the card goes, beside its button: right of a menu at the side, over one at the bottom. All in pixels; point: where the arrow is on the card's edge. */

@@ -14,7 +14,6 @@
       <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11.2 12 4l8 7.2V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19v-7.8ZM9.5 20v-5.5h5V20"/></symbol>
       <symbol id="i-character" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></symbol>
       <symbol id="i-moves" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c1 1.3 2.2 2 3.5 2s2.5-.7 3.5-2M9 9.5h.01M15 9.5h.01"/></symbol>
-      <symbol id="i-dress" viewBox="0 0 24 24"><path d="M9 3 4 6 2.5 11 6 12v9h12v-9l3.5-1L20 6l-5-3c-.5 1.5-1.6 2.3-3 2.3S9.5 4.5 9 3Z"/></symbol>
       <symbol id="i-photo" viewBox="0 0 24 24"><path d="M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.8"/></symbol>
       <symbol id="i-chat" viewBox="0 0 24 24"><path d="M20 4H4a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h3v4l5-4h8a1 1 0 0 0 1-1V5a1 1 0 0 0-1-1ZM8 10.5h.01M12 10.5h.01M16 10.5h.01"/></symbol>
       <symbol id="i-present" viewBox="0 0 24 24"><path d="M3 4h18M4.5 4v11h15V4M12 15v3M8 21l4-3 4 3M8.5 11.5l2.5-3 2 2 2.5-3"/></symbol>
@@ -23,10 +22,7 @@
       <symbol id="i-friends" viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3.5"/><path d="M2.5 20c0-3.7 2.9-6 6.5-6s6.5 2.3 6.5 6M15.5 5.3a3.5 3.5 0 0 1 0 6.4M18 14.6c2.1.8 3.5 2.7 3.5 5.4"/></symbol>
       <symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 3.5a2.8 2.8 0 0 0-2.8 2.8v5a2.8 2.8 0 0 0 5.6 0v-5A2.8 2.8 0 0 0 12 3.5zM6 11a6 6 0 0 0 12 0M12 17v3.5" /></symbol>
       <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19V5.5M6 11.5l6-6 6 6" /></symbol>
-      <symbol id="i-sofa" viewBox="0 0 24 24"><path d="M5.5 11V8a2.5 2.5 0 0 1 2.5-2.5h8A2.5 2.5 0 0 1 18.5 8v3M3 13a2 2 0 0 1 4 0v1.5h10V13a2 2 0 0 1 4 0v5H3v-5ZM5.5 18v2M18.5 18v2"/></symbol>
       <symbol id="i-tonight" viewBox="0 0 24 24"><path d="M19.5 14.5A8 8 0 1 1 9.5 4.5a6.5 6.5 0 0 0 10 10ZM17 3.5v4M15 5.5h4" /></symbol>
-      <symbol id="i-pet" viewBox="0 0 24 24"><path d="M12 12.5c-2.5 0-5 2.5-5 4.8 0 1.5 1.2 2.2 2.5 2.2 1 0 1.5-.5 2.5-.5s1.5.5 2.5.5c1.3 0 2.5-.7 2.5-2.2 0-2.3-2.5-4.8-5-4.8ZM5.5 9.5V11M9.5 5.5V7M14.5 5.5V7M18.5 9.5V11" /></symbol>
-      <symbol id="i-tour" viewBox="0 0 24 24"><path d="M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17ZM15.5 8.5l-2 5-5 2 2-5Z" /></symbol>
       <symbol id="i-gear" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9" /><circle cx="16" cy="7" r="2.6" /><circle cx="8" cy="17" r="2.6" /></symbol>
     </svg>
 
@@ -43,24 +39,26 @@
       <button id="welcome-open" class="round" type="button" title="Show me around" aria-label="Show me around"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17ZM15.5 8.5l-2 5-5 2 2-5Z" /></svg></button>
     </header>
 
-    <!-- The main menu: a bar on the left, or along the bottom on a phone (src/ui/shell.js, docs/LAYOUT.md): four. Everything else is one step away, under Me. -->
+    <!-- The main menu: a bar on the left, or along the bottom on a phone (src/ui/shell.js, docs/LAYOUT.md). Opens one panel at a time. -->
     <nav id="rail" aria-label="Main menu">
       <button id="nav-home" class="nav-btn" type="button"><svg aria-hidden="true"><use href="#i-home" /></svg><span>Home</span></button>
+      <button id="nav-avatar" class="nav-btn" type="button" aria-controls="avatar-tabs" aria-expanded="false"><svg aria-hidden="true"><use href="#i-character" /></svg><span>My avatar</span></button>
       <button id="nav-world" class="nav-btn" type="button" aria-pressed="false" title="Walk about as your avatar and meet others"><svg aria-hidden="true"><use href="#i-world" /></svg><span>World</span></button>
-      <button id="nav-dating" class="nav-btn" type="button" aria-controls="dating-panel" aria-expanded="false"><svg aria-hidden="true"><use href="#i-chat" /></svg><span>Chats</span></button>
-      <button id="nav-me" class="nav-btn" type="button" aria-controls="me-panel" aria-expanded="false"><svg aria-hidden="true"><use href="#i-character" /></svg><span>Me</span></button>
+      <button id="nav-dating" class="nav-btn" type="button" aria-controls="dating-panel" aria-expanded="false"><svg aria-hidden="true"><use href="#i-friends" /></svg><span>Friends</span></button>
+      <button id="nav-talk" class="nav-btn" type="button" aria-controls="talk-tabs" aria-expanded="false"><svg aria-hidden="true"><use href="#i-chat" /></svg><span>Talk</span></button>
+      <button id="nav-present" class="nav-btn" type="button" aria-controls="present-panel" aria-expanded="false"><svg aria-hidden="true"><use href="#i-present" /></svg><span>Present</span></button>
     </nav>
 
-    <!-- What one sees first (src/ui/home.js): one's own avatar on the square, and the way into the World -->
+    <!-- What one sees first (src/ui/home.js): the avatar in a nice place, and five pictures of what to do -->
     <section id="home" aria-labelledby="home-title">
-      <div id="home-words">
-        <h2 id="home-title" tabindex="-1">The evening is yours.</h2>
-        <p id="home-text">Dress up, step out and see who is on the square.</p>
-        <div id="home-go">
-          <button id="home-enter" class="primary" type="button">Enter the World</button>
-          <button id="home-clothes" class="home-side" type="button"><svg aria-hidden="true"><use href="#i-dress" /></svg>Clothes</button>
-          <button id="home-place" class="home-side" type="button"><svg aria-hidden="true"><use href="#i-sofa" /></svg>My place</button>
-        </div>
+      <h2 id="home-title" tabindex="-1">Meet new friends in a virtual world</h2>
+      <p id="home-text">Make your avatar, walk into the World and say hello.</p>
+      <div id="home-go">
+        <button type="button" data-go="avatar"><img src="/ui/home-avatar.webp?v=5" alt="" width="360" height="200" /><strong>Make my avatar</strong><span>Face, hair, clothes and more</span></button>
+        <button type="button" data-go="world"><img src="/ui/home-world.webp?v=6" alt="" width="360" height="200" /><strong>Walk in the World</strong><span>Meet people and have fun</span></button>
+        <button type="button" data-go="friends"><img src="/ui/home-friends.webp?v=5" alt="" width="360" height="200" /><strong>Find friends</strong><span>See who shares your interests</span></button>
+        <button type="button" data-go="talk"><img src="/ui/home-talk.webp?v=5" alt="" width="360" height="200" /><strong>Chat with your avatar</strong><span>It answers you out loud</span></button>
+        <button id="nav-place" type="button" data-go="place"><img src="/ui/home-place.webp?v=2" alt="" width="900" height="320" /><strong>My place</strong><span>Furnish a home of your own and live in it</span></button>
       </div>
     </section>
 
@@ -89,22 +87,10 @@
     <div id="drawer">
     <header id="drawer-head">
       <h2 id="drawer-title" tabindex="-1"></h2>
+      <button id="tonight-open" type="button" title="Someone who suits you, and an evening for two" hidden><svg aria-hidden="true"><use href="#i-tonight" /></svg>Tonight</button>
       <button id="drawer-help" class="round" type="button" aria-pressed="false" title="Explain this panel" aria-label="Explain this panel">?</button>
       <button id="drawer-close" class="round" type="button" aria-label="Close">×</button>
     </header>
-    <aside id="me-panel" aria-label="Me" hidden>
-      <button id="nav-avatar" class="me-row" type="button" aria-controls="avatar-tabs" aria-expanded="false"><svg aria-hidden="true"><use href="#i-character" /></svg><span><strong>My avatar</strong><small>Face, hair and body</small></span></button>
-      <button id="me-clothes" class="me-row" type="button"><svg aria-hidden="true"><use href="#i-dress" /></svg><span><strong>Clothes</strong><small>What you wear, glasses, jewellery</small></span></button>
-      <button id="me-profile" class="me-row" type="button"><svg aria-hidden="true"><use href="#i-friends" /></svg><span><strong>My profile</strong><small>What others see of you</small></span></button>
-      <button id="me-pet" class="me-row" type="button"><svg aria-hidden="true"><use href="#i-pet" /></svg><span><strong>My pet</strong><small>It comes along</small></span></button>
-      <button id="nav-place" class="me-row" type="button"><svg aria-hidden="true"><use href="#i-sofa" /></svg><span><strong>My place</strong><small>Furnish it, and have someone over</small></span></button>
-      <h3>More</h3>
-      <button id="me-tonight" class="me-row" type="button"><svg aria-hidden="true"><use href="#i-tonight" /></svg><span><strong>Tonight</strong><small>Someone who suits you, and an evening for two</small></span></button>
-      <button id="nav-talk" class="me-row" type="button" aria-controls="talk-tabs" aria-expanded="false"><svg aria-hidden="true"><use href="#i-mic" /></svg><span><strong>Talk</strong><small>Your avatar says it, or answers you</small></span></button>
-      <button id="nav-present" class="me-row" type="button" aria-controls="present-panel" aria-expanded="false"><svg aria-hidden="true"><use href="#i-present" /></svg><span><strong>Present</strong><small>Your avatar gives a talk</small></span></button>
-      <button id="me-card" class="me-row" type="button"><svg aria-hidden="true"><use href="#i-photo" /></svg><span><strong>Share card</strong><small>A picture of your avatar to send</small></span></button>
-      <button id="me-tour" class="me-row" type="button"><svg aria-hidden="true"><use href="#i-tour" /></svg><span><strong>Show me around</strong><small>Where everything is</small></span></button>
-    </aside>
     <div id="avatar-tabs" class="drawer-tabs" role="group" aria-label="What to change" hidden>
       <button id="nav-character" type="button" aria-controls="spec-panel" aria-expanded="false">Character</button>
       <button id="dress-toggle" type="button" aria-controls="dress-panel" aria-expanded="false">Style</button>

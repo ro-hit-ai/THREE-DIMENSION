@@ -1,4 +1,4 @@
-// "Next" at the foot of the drawer (docs/LAYOUT.md): two features that go well after the open panel, so that what lies behind Me and its tabs is come across.
+// "Next" at the foot of the drawer (docs/LAYOUT.md): two features that go well after the open panel, so that what lies behind the tabs is come across.
 import { icon } from './icons.js';
 
 /** id: [name, icon, the panel it opens, or the button that leads there]. */
@@ -10,21 +10,21 @@ export const FEATURES = {
   scene: ['Conversation', 'people', { panel: 'talk-panel' }],
   rooms: ['Live room', 'video', { panel: 'rooms-panel' }],
   present: ['Present', 'picture', { panel: 'present-panel' }],
-  chats: ['Chats', 'message', { press: 'nav-dating' }],
+  friends: ['Friends', 'meet', { press: 'nav-dating' }],
   world: ['World', 'compass', { press: 'nav-world' }],
   place: ['My place', 'sofa', { press: 'nav-place' }],
 };
-/** What goes well after a panel. Me is a menu itself, and Chats has its own ways on. */
+/** What goes well after a panel. Friends has its own ways on. */
 export const NEXT = {
   'spec-panel': ['style', 'world'],
-  'dress-panel': ['moves', 'speak'], // Clothes is on the first screen: from there two presses
+  'dress-panel': ['moves', 'speak'],
   panel: ['speak', 'scene'],
   'pet-panel': ['world', 'place'],
   'upload-panel': ['avatar', 'style'],
   'speech-panel': ['scene', 'present'],
   'chat-panel': ['scene', 'world'],
   'talk-panel': ['present', 'rooms'],
-  'rooms-panel': ['world', 'chats'],
+  'rooms-panel': ['world', 'friends'],
   'present-panel': ['speak', 'world'], // not the share card: it waits until the slides are gone
 };
 

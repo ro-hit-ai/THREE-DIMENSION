@@ -1,37 +1,60 @@
-/* The first screen (home.js): one's own avatar on the square, a few words and one button under it (on a wide screen beside it). The picture behind is the stage itself. */
+/* The home screen (ui/home.js): words and four pictures beside the avatar; on a phone under it. */
 .nav-btn[aria-current='page'], .nav-btn[aria-current='page']:hover:not(:disabled) { background: var(--accent-soft); color: var(--accent-ink); }
-body:is(.at-home, .at-tonight) :is(#view-tools, #living, #stage-record, #fps, #health[data-state='ok'], #card-open) { display: none; }
+body:is(.at-home, .at-tonight) :is(#view-tools, #living, #stage-record, #fps, #health[data-state='ok']) { display: none; }
 body.at-tonight:not(.dating-full) #stage { visibility: hidden; } /* still there: the portraits are drawn with it, and the profile's questions show it */
-body.at-home #still { background: #1f3468 url('/ui/square.webp?v=1') 50% 50% / cover; } body.at-home #still img { left: 64%; } /* where the avatar stands then (main.js, frameHome) */
-body.at-home #still.shade img { filter: brightness(0) opacity(0.35); }
-#home { position: fixed; z-index: 6; left: var(--rail); right: 0; top: var(--top); bottom: 0; overflow: hidden; pointer-events: none; } /* the avatar can be turned */
 #home[hidden] { display: none; }
-#home::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(11 13 30 / 0.72), rgb(11 13 30 / 0.4) 36%, transparent 58%); }
-#home-words { position: absolute; z-index: 1; left: 0; top: 0; bottom: 0; width: min(560px, 48%); box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 16px; padding: 24px 12px 24px clamp(22px, 5vw, 76px); }
-#home-words > * { flex: none; animation: panel-in 0.6s var(--ease) backwards; } #home-text { animation-delay: 0.08s; } #home-go { animation-delay: 0.16s; }
-#home h2 { margin: 0; font-size: clamp(34px, 4.2vw, 60px); line-height: 1.05; font-weight: 650; letter-spacing: -0.03em; color: #fff; text-wrap: balance; outline: none; text-shadow: 0 2px 24px rgb(8 10 28 / 0.6); }
-#home-text { margin: 0; max-width: 24em; font-size: clamp(16px, 1.3vw, 19px); line-height: 1.5; color: rgb(255 255 255 / 0.92); text-wrap: pretty; text-shadow: 0 1px 12px rgb(8 10 28 / 0.7); }
-#home-go { display: flex; align-items: center; gap: 12px; margin-top: 8px; } #home-go button { pointer-events: auto; }
-#home-enter { min-height: 60px; padding: 0 34px; border-radius: var(--r-pill); font-size: 18px; box-shadow: 0 10px 34px rgb(8 10 28 / 0.5); }
-#home .home-side { display: grid; justify-items: center; align-content: center; gap: 2px; width: 72px; height: 60px; padding: 0; border-radius: 20px; border: 1px solid rgb(255 255 255 / 0.22); background: rgb(var(--glass) / 0.62); backdrop-filter: blur(10px); color: #fff; font-size: 12px; font-weight: 600; }
-#home .home-side:hover { background: rgb(var(--glass) / 0.85); } .home-side svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+body.at-home #stage { right: -34vw; } /* the picture goes on past the edge, so the avatar stands beside the words */
+#home { position: fixed; z-index: 6; left: var(--rail); top: var(--top); bottom: 0; width: min(620px, 56vw); display: flex; flex-direction: column; justify-content: center; gap: 12px; padding: 24px 12px 24px clamp(20px, 4vw, 56px); pointer-events: none; overflow-y: auto; }
+#home::before { content: ''; position: fixed; z-index: -1; left: var(--rail); top: var(--top); bottom: 0; width: 62vw; background: linear-gradient(90deg, rgb(var(--glass) / 0.86), rgb(var(--glass) / 0.6) 55%, transparent); }
+#home > * { pointer-events: auto; animation: panel-in 0.5s var(--ease) backwards; }
+#home h2 { margin: 0; max-width: 13em; font-size: clamp(28px, 3.4vw, 46px); line-height: 1.08; font-weight: 800; letter-spacing: -0.03em; text-wrap: balance; outline: none; }
+#home > p { margin: 0 0 10px; font-size: 17px; color: var(--muted); animation-delay: 0.06s; }
+#home-go { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; animation-delay: 0.12s; }
+#home-go button { display: grid; justify-items: start; align-content: start; min-width: 0; min-height: 0; padding: 0 0 13px; overflow: hidden; text-align: left; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 18px; background: rgb(var(--glass) / 0.92); transition: transform 0.2s var(--ease), border-color 0.2s; }
+#home-go button:hover { transform: translateY(-3px); border-color: var(--accent-ink); background: var(--soft); }
+#home-go img { display: block; width: 100%; height: auto; aspect-ratio: 2.3; object-fit: cover; margin-bottom: 11px; }
+#home-go strong { padding: 0 14px; font-size: 16px; font-weight: 700; } #home-go span { padding: 1px 14px 0; font-size: 13px; font-weight: 450; color: var(--muted); }
+
+@media (max-height: 640px) and (min-width: 561px) { #home { justify-content: flex-start; padding-block: 14px; gap: 6px; } #home-go img { aspect-ratio: 3.6; margin-bottom: 7px; } #home-go button { padding-bottom: 9px; } #home > p { margin-bottom: 4px; font-size: 14px; } #home h2 { font-size: 25px; } }
 @media (max-width: 560px), (max-width: 1100px) and (orientation: portrait) {
-  #home { left: 0; bottom: var(--nav-h); } body.at-home #still { background-image: url('/ui/square-tall.webp?v=1'); }
-  body.at-home #still img { left: 50%; top: -5%; }
-  #home::after { background: linear-gradient(transparent 62%, rgb(11 13 30 / 0.55) 80%, rgb(11 13 30 / 0.86)); }
-  #home-words { top: auto; width: 100%; max-width: 640px; gap: 6px; padding: 16px 16px 16px; } #home h2 { font-size: clamp(25px, 7vw, 40px); } #home-text { font-size: 15px; line-height: 1.4; }
-  #home-go { width: 100%; gap: 8px; } #home-enter { flex: 1; padding: 0 12px; }
+  body.at-home { --stage-bottom: calc(var(--nav-h) + 330px); } body.at-home #stage { right: 0; }
+  #home { left: 0; right: 0; width: auto; top: auto; bottom: var(--nav-h); height: 348px; justify-content: flex-start; padding: 16px 14px 10px; gap: 5px; border-radius: 22px 22px 0 0; background: var(--surface); box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.45); }
+  #home::before { display: none; } #home h2 { max-width: none; font-size: 21px; letter-spacing: -0.02em; } #home > p { font-size: 13.5px; margin-bottom: 5px; }
+  #home-go { gap: 9px; } #home-go button { padding-bottom: 8px; border-radius: 15px; } #home-go img { height: 62px; margin-bottom: 7px; } #home-go strong { padding-inline: 11px; font-size: 14.5px; } #home-go span { padding-inline: 11px; font-size: 11.5px; line-height: 1.3; }
 }
-/* low screens */
-@media (max-height: 520px) { #home h2 { font-size: 27px; } #home-text { font-size: 14.5px; } #home-words { gap: 8px; } #home-enter, #home .home-side { min-height: 48px; height: 52px; } #home-enter { font-size: 16px; } }
-@media (max-width: 560px) and (max-height: 640px) { #home-text { display: none; } }
-@media (prefers-reduced-motion: reduce) { #home-words > * { animation: none; } }
+/* a short phone: no second line under the names */
+@media (max-width: 560px) and (max-height: 640px) { body.at-home { --stage-bottom: calc(var(--nav-h) + 258px); } #home { height: 276px; } #home-go span { display: none; } #home-go img { height: 52px; } }
+/* a large screen held upright: words and pictures under the avatar, side by side. Up to 1100 px: responsive.css */
+@media (min-width: 1101px) and (orientation: portrait) {
+  body.at-home { --stage-bottom: 352px; } body.at-home #stage { right: 0; }
+  #home { right: 0; top: auto; width: auto; height: 372px; justify-content: center; padding: 24px 28px; border-radius: 28px 28px 0 0; background: var(--surface); box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.45); }
+  #home::before { display: none; } #home h2 { max-width: none; font-size: 34px; } #home-go { grid-template-columns: repeat(4, 1fr); } #home-go img { aspect-ratio: 1.6; } #home-go button { min-height: 200px; }
+}
+/* a phone on its side: a small picture beside each name */
+@media (max-height: 520px) and (min-width: 561px) {
+  #home { width: min(480px, 58vw); justify-content: center; } #home-go { gap: 8px; }
+  #home-go button { grid-template-columns: 74px minmax(0, 1fr); align-items: center; padding: 0; min-height: 68px; } #home-go img { height: 100%; min-height: 68px; aspect-ratio: auto; margin: 0; } #home-go strong { padding: 0 10px; font-size: 14px; line-height: 1.25; } #home-go span { display: none; }
+}
+/* fingers */
+@media (pointer: coarse) { #drawer .drawer-tabs button { min-height: 44px; } #drawer-head button.round { width: 44px; height: 44px; } }
+/* a narrow phone: the headline says it, and all four pictures fit under it */
+@media (max-width: 400px) { #home-text { display: none; } }
+@media (max-width: 400px) and (min-height: 641px) { #home-go span { display: none; } #home-go img { height: 80px; } }
+@media (max-width: 400px) and (max-height: 640px) { #home-go img { height: 40px; } #home-go strong { font-size: 13px; } #home h2 { font-size: 18px; } #home h2 br { display: none; } }
+/* one's own place (home/): a wide, low picture under the four */
+#home-go button[data-go='place'] { grid-column: 1 / -1; } #home-go button[data-go='place'] img { height: 104px; min-height: 0; aspect-ratio: auto; object-position: 50% 58%; }
+@media (min-width: 561px) and (max-height: 900px) and (orientation: landscape) { #home-go button:not([data-go='place']) img { aspect-ratio: 2.05; } }
+@media (max-height: 520px) and (min-width: 561px) { #home-go button[data-go='place'] img { height: 52px; min-height: 52px; } #home-go button[data-go='place'] { min-height: 52px; } }
+@media (max-width: 560px), (max-width: 1100px) and (orientation: portrait) { body.at-home { --stage-bottom: calc(var(--nav-h) + 374px); } #home { height: 392px; } #home-go button[data-go='place'] img { height: 54px; } #home-go button[data-go='place'] span { display: none; } #home-go button[data-go='place'] strong { grid-area: 3 / 1; padding-bottom: 8px; } }
+@media (max-width: 560px) and (max-height: 640px) { body.at-home { --stage-bottom: calc(var(--nav-h) + 306px); } #home { height: 324px; } #home-go button[data-go='place'] img { height: 40px; } }
 
 /* somebody new makes an avatar first: the way on stands under the panel (shell.js) */
 #drawer-on { order: 9; flex: none; margin: 6px 14px 10px; min-height: 46px; font-size: 16px; } #drawer-on[hidden] { display: none; }
 
-/* Me (index.html, me-panel): the avatar and everything about oneself, then the rest of the app */
-#me-panel h3 { margin: 12px 0 2px; font-size: 13px; font-weight: 600; color: var(--muted); }
-.me-row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 58px; padding: 8px 12px; border-radius: 15px; text-align: left; }
-.me-row svg { flex: none; width: 24px; height: 24px; fill: none; stroke: var(--accent-ink); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.me-row span { display: grid; gap: 1px; min-width: 0; } .me-row strong { font-size: 15px; font-weight: 600; } .me-row small { font-size: 12.5px; font-weight: 400; color: var(--muted); }
+/* Tonight, in the head of Friends (home.js) */
+#tonight-open { display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 4px 13px; border-radius: var(--r-pill); font-size: var(--t-small); font-weight: 600; } #tonight-open[hidden], body.in-world #tonight-open { display: none; }
+#tonight-open svg { width: 17px; height: 17px; fill: none; stroke: var(--accent-ink); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+@media (pointer: coarse) { #tonight-open { min-height: 44px; } }
+/* a phone wider than 400 px shows the second lines: a little more height for them. A short one: the names at the foot of the pictures */
+@media (min-width: 401px) and (max-width: 560px) and (min-height: 641px) { body.at-home { --stage-bottom: calc(var(--nav-h) + 390px); } #home { height: 408px; } #home-go button:not([data-go='place']) span { white-space: nowrap; font-size: 11px; letter-spacing: -0.01em; } }
+@media (max-width: 560px) and (max-height: 640px) { #home-go button strong { grid-area: 3 / 1; padding-bottom: 8px; } }
