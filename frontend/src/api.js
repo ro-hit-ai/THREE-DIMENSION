@@ -109,6 +109,8 @@ export const reportPerson = (me, id, report) => mine(me, `reports/${encodeURICom
 export const getMessages = (me, id, after = 0) => mine(me, `messages/${encodeURIComponent(id)}?after=${after}`);
 export const sendMessage = (me, id, text) => mine(me, `messages/${encodeURIComponent(id)}`, 'POST', { text });
 export const meetAgain = (me, id, again) => mine(me, `again/${encodeURIComponent(id)}`, 'PUT', { again });
+/** Together again: our answer after the last time counts no more. */
+export const newEvening = (me, id) => mine(me, `again/${encodeURIComponent(id)}`, 'DELETE');
 /** After a date: { seconds, mine, theirs }, for this person's own suggestions. */
 export const tellDate = (me, id, date) => mine(me, `dates/${encodeURIComponent(id)}`, 'PUT', date);
 /** Video on a date: word 'yes', 'keep' (renews a yes) or 'no'; without one only looks. -> { ready, mine, both } */

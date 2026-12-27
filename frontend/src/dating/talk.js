@@ -56,6 +56,11 @@ export function datePlan(at, place, offset = -new Date(at).getTimezoneOffset()) 
 }
 /** { code, place } of an invitation for now, or null. */
 export function askedNow(text) { const m = /go on a date with me\? A drive, then ([^.]+)\. The code is ([A-Z0-9]{3} ?[A-Z0-9]{3})\.$/.exec(text ?? ''), code = m && normalizeCode(m[2]), place = m && placeIn(m[1]); return place && code && validCode(code) ? { code, place } : null; }
+/** The newest invitation for now among the messages that they sent within so many ms. not: codes that are over; before: the code of our own invitation, then only one they wrote before it. */
+export function theirInvitation(messages, within, { not = [], before = null, now = Date.now() } = {}) {
+  const all = messages.map((m) => ({ m, asked: askedNow(m.text) })).filter((x) => x.asked), own = before && all.find((x) => x.m.mine && x.asked.code === normalizeCode(before)); if (before && !own) return null;
+  return all.filter(({ m, asked }) => !m.mine && now - new Date(m.at) < within && !not.includes(asked.code) && (!own || m.id < own.m.id)).at(-1)?.asked ?? null;
+}
 /** { at: Date, place } of a planned one, or null. */
 export function askedFor(text) {
   const m = /go on a date with me on (\d{1,2}) ([A-Z][a-z]{2}) (\d{4}) at (\d\d):(\d\d) \(UTC([+-])(\d\d):(\d\d)\)\? A drive, then ([^.]+)\.$/.exec(text ?? ''), month = m ? MONTHS.indexOf(m[2]) : -1, place = m && placeIn(m[9]);

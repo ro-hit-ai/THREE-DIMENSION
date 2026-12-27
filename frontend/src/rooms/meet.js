@@ -336,7 +336,7 @@ export function createMeet({ url, iceServers = [], getAvatar, describe, name = (
 
   const api = {
     create() { ensureSignal().create(); },
-    join(code, ticket = null) { view.group = null; hushed.clear(); ensureSignal().join(code, ticket); },
+    join(code, ticket = null) { view.group = null; view.error = ''; /* of an earlier try */ hushed.clear(); ensureSignal().join(code, ticket); },
     leave() { if (!signal) return; signal.leave(); partWithAll(); view.room = view.group = null; hushed.clear(); changed(); },
     /** In a group hangout: mute { id, on } and remove { id } by who runs it, block { id } by anyone. The server decides. */
     group(what, detail) { signal?.send({ type: `group-${what}`, ...detail }); },

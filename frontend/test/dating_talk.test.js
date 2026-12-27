@@ -1,7 +1,7 @@
 // The words around a match (src/dating/talk.js, docs/DATING_MATCHES.md).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { countNews, fitText, homeInvitation, invitation, invitedHome, invitedTo, openers, timeText, turnOf } from '../src/dating/talk.js';
+import { countNews, fitText, homeInvitation, invitation, invitedHome, invitedTo, openers, timeText, turnOf, dateNow, theirInvitation } from '../src/dating/talk.js';
 
 test('ideas for a first message come from what both like, and there are always some', () => {
   const label = (id) => ({ poetry: 'Poetry' })[id] ?? id;
@@ -43,4 +43,10 @@ test('five a day, then the others behind Show more', () => {
   assert.deepEqual(turnOf({ suggestions, today: 0, wildcard: null }, true), { person: { id: 'a' }, left: 2, wildcard: false, hidden: 0 });
   assert.deepEqual(turnOf({ suggestions: [], today: 0, wildcard: null }), { person: null, left: 0, wildcard: false, hidden: 0 });
   assert.equal(turnOf({ suggestions }).left, 2, 'an older backend: everyone, as before');
+});
+test('whose invitation counts: the newest of theirs that is not over, and when both ask at once the one that was written first', () => {
+  const now = Date.now(), m = (id, mine, code, ago = 5000) => ({ id, mine, at: new Date(now - ago).toISOString(), text: dateNow(code, 'beach') }), code = (x) => x?.code ?? null, day = 15 * 60000;
+  assert.deepEqual(theirInvitation([m(1, false, 'ABC234'), { id: 2, mine: false, at: new Date(now).toISOString(), text: 'Hello' }], day, { now }), { code: 'ABC234', place: 'beach' });
+  assert.equal(theirInvitation([m(1, false, 'ABC234', day + 1000), m(2, true, 'DEF567')], day, { now }), null); assert.equal(code(theirInvitation([m(1, false, 'ABC234'), m(2, false, 'DEF567')], day, { now, not: ['DEF567'] })), 'ABC234');
+  const both = [m(1, true, 'ABC234'), m(2, false, 'DEF567')], theirs = both.map((x) => ({ ...x, mine: !x.mine })); assert.equal(theirInvitation(both, 60000, { now, before: 'ABC234' }), null, 'ours came first: they come to us'); assert.equal(code(theirInvitation(theirs, 60000, { now, before: 'DEF567' })), 'ABC234');
 });

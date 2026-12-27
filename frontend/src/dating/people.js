@@ -7,7 +7,7 @@ import { FRIENDS } from '../friends.js';
 import { createFigure } from './figure.js';
 import { createPhotos } from './photos.js';
 import { reportForm } from './report.js';
-import { DATE_NO, DATE_YES, EARLY, INVITED_FOR, LATE, askedFor, askedNow, countNews, dayText, fitText, invitedHome, invitedTo, openers, planWords, timeText, turnOf } from './talk.js';
+import { DATE_NO, DATE_YES, EARLY, INVITED_FOR, LATE, askedFor, askedNow, countNews, dayText, fitText, invitedHome, invitedTo, openers, planWords, theirInvitation, timeText, turnOf } from './talk.js';
 import { EVENINGS } from '../world/evening.js';
 
 const LOOK = 20000, LOOK_CHAT = 4000; // ms between looks for something new: everywhere, and in an open chat
@@ -317,8 +317,8 @@ export function createPeople({ box, me, options, dates, evenings = null, visits 
     /** Whether this person is a friend already: only then one can write to them. */
     knows: (id) => !!data?.matches.some((m) => m.id === id),
     async refresh() { await load(); draw(); },
-    /** The newest invitation to a date they sent within so many ms, { code, place }, or null. */
-    async asked(id, within) { const r = await getMessages(me(), id); return r.ok ? r.body.messages.filter((m) => !m.mine && Date.now() - new Date(m.at) < within).map((m) => askedNow(m.text)).filter(Boolean).at(-1) ?? null : null; },
+    /** The newest invitation to a date they sent within so many ms, { code, place }, or null (talk.js `theirInvitation`). */
+    async asked(id, within, how) { const r = await getMessages(me(), id); return r.ok ? theirInvitation(r.body.messages, within, how) : null; },
     get friends() { return data ? data.matches.length : null; },
     /** How many people are suggested now. */
     get waiting() { return data?.suggestions.length ?? 0; },

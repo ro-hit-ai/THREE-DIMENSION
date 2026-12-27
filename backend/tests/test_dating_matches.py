@@ -288,6 +288,18 @@ def test_a_block_hides_both_from_each_other(asha, ravi, storage):
     assert asha.do("DELETE", f"blocks/{ravi.id}").status_code == 204 and asha.suggested() == [ravi.id]
 
 
+def test_an_old_yes_does_not_count_for_a_new_evening(asha, ravi):
+    asha.like(ravi), ravi.like(asha)
+    say = lambda a, b, yes: a.do("PUT", f"again/{b.id}", json={"again": yes}).json()["both"]  # noqa: E731
+    say(asha, ravi, True), say(ravi, asha, True)
+    assert asha.do("DELETE", f"again/{ravi.id}").status_code == ravi.do("DELETE", f"again/{asha.id}").status_code == 204
+    assert asha.people()["matches"][0]["again"] is False
+    assert say(asha, ravi, True) is False, "he said yes to the last time only"
+    assert say(ravi, asha, False) is False and asha.people()["matches"][0]["again"] is False
+    asha.do("PUT", f"blocks/{ravi.id}")
+    assert ravi.do("DELETE", f"again/{asha.id}").status_code == 403
+
+
 def test_meeting_again_is_told_only_when_both_say_yes(asha, ravi, storage):
     say = lambda a, b, yes: a.do("PUT", f"again/{b.id}", json={"again": yes})  # noqa: E731
     assert say(asha, ravi, True).status_code == 403, "only for a match"

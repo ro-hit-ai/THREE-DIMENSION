@@ -8,9 +8,9 @@ import { createDoing } from '../src/world/doing.js';
 import { createDoingStage } from '../src/world/doingStage.js';
 
 const person = () => ({ did: [], cup: null, lean: null, holding: 'rest', get toTouch() { return this.holding === 'up' ? 0.4 : 1.56; }, setHold(c, o) { this.cup = c; this.meet = o?.meet; }, setLean(v) { this.lean = v; }, play(n, o) { this.did.push(n); this.how = o; this.holding = n === 'raise' ? 'up' : 'rest'; return Promise.resolve(); } });
-function set(scene) {
+function set(scene, more = {}) {
   const place = new THREE.Group(), all = { me: person(), them: person() }, sits = [], suns = []; let stage; const doing = createDoing({ send() {}, onStep: (w, who) => (w === 'lower' ? stage.lower(who) : stage.step(w, who)), onChange: () => stage.draw(scene) });
-  stage = createDoingStage({ doing, ground: () => place, avatars: () => all, first: () => true, sit: (p, n) => sits.push([p && p.seats.length, n]), sunset: (k) => suns.push(k) }); doing.at(scene); return { place, all, sits, suns, doing, stage };
+  stage = createDoingStage({ doing, ground: () => place, avatars: () => all, first: () => true, sit: (p, n) => sits.push([p && p.seats.length, n]), sunset: (k) => suns.push(k), ...more }); doing.at(scene); return { place, all, sits, suns, doing, stage };
 }
 test('a coffee: the table when both choose, a cup in each hand, and cheers', () => {
   const { place, all, sits, doing, stage } = set('cafe'), them = (d) => doing.take({ doing: { is: 'coffee', ...d } }); doing.ask(); assert.equal(place.children.length, 0); them({ yes: true }); assert.equal(place.children.length, 1); assert.deepEqual(sits, [[2, 0]]); assert.ok(stage.on && !all.me.cup);
@@ -30,4 +30,8 @@ test('the sunset: both sit back, the sun goes down, and it is day again after th
 test('get up from the sunset: both leave the loungers; and it is day again also for whoever is left alone', () => {
   const { sits, doing, stage, suns } = set('beach'), go = (n) => { for (let i = 0; i < n * 10; i++) { doing.tick(0.1); stage.tick(0.1); } }; doing.ask(); doing.take({ doing: { is: 'sunset', yes: true } }); go(30); assert.ok(suns.at(-1) > 0.3);
   doing.at(null); stage.draw(null); assert.equal(sits.at(-1)[0], false); go(3); assert.equal(suns.at(-1), 0);
+});
+test('on a date the stars stay out after the sunset, until they leave', () => {
+  const { doing, stage, suns } = set('beach', { stays: () => true }), go = (n) => { for (let i = 0; i < n * 10; i++) { doing.tick(0.1); stage.tick(0.1); } }; assert.equal(stage.dark, false); doing.ask(); doing.take({ doing: { is: 'sunset', yes: true } }); go(80); assert.ok(stage.dark);
+  doing.stop(); go(5); assert.equal(suns.at(-1), 1); stage.end(); assert.equal(suns.at(-1), 0); assert.equal(stage.dark, false);
 });
