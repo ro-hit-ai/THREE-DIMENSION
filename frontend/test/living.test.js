@@ -38,7 +38,7 @@ test('what the camera shows: a touched part, then a dance, talking, waiting for 
   assert.equal(sceneOf({ gesture: 'disco', speaking: true }), 'dance');
   assert.equal(sceneOf({ gesture: 'wave', speaking: true, section: 'clothes' }), 'talk');
   assert.equal(sceneOf({ writing: true }), 'listen');
-  assert.equal(sceneOf({ section: 'hair' }), 'hair'); assert.equal(sceneOf({ section: 'scene' }), null);
+  assert.equal(sceneOf({ section: 'hair' }), 'hair'); assert.equal(sceneOf({ section: 'scene' }), null); assert.equal(sceneOf({ section: 'shoes' }), 'shoes'); assert.equal(sceneOf({ section: 'face' }), 'face');
   assert.equal(sceneOf(), null);
   for (const p of PARTS) assert.ok(SHOTS[p], p);
 });

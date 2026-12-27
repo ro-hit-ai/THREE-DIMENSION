@@ -14,7 +14,7 @@ const tidy = (name) => String(name ?? '').replace(/\s+/g, ' ').trim().slice(0, 2
  * @param dropPhoto(id) async: deletes a stored photo no avatar needs any more; true when it is gone
  */
 export function initMyAvatars(root, { capture, portrait, show, dropPhoto, store = createKeep('avatars') }) {
-  root.innerHTML = '<div class="mine-head"><h3>My avatars</h3><button type="button" class="mine-update" hidden></button><button type="button" class="mine-save">Save this one</button></div><ul></ul><p class="hint mine-say" role="status"></p>';
+  root.innerHTML = '<div class="mine-head"><h3>My avatars</h3><button type="button" class="mine-update" hidden></button><button type="button" class="mine-save">Save this one</button></div><ul></ul><p class="hint mine-none">Save an avatar to find it here again, with its face, hair and clothes.</p><p class="hint mine-say" role="status"></p>';
   const list = root.querySelector('ul'), save = root.querySelector('.mine-save'), update = root.querySelector('.mine-update'), status = root.querySelector('.mine-say');
   let saved = [], active = null, asked = null, busy = false; // asked: what waits for a second press
   const say = (msg) => { status.textContent = msg; };

@@ -25,8 +25,6 @@
   #dress-panel { padding-bottom: 0; }
   .dress-tab .line-icon { width: 19px; height: 19px; margin: 0; }
   .dress-tab { padding: 3px 0; gap: 0; }
-  #dress-panel:not([data-section='looks']) > .dress-head { display: none; }
-  .dress-page > .dress-head { flex: none; }
   .dress-say:empty { display: none; }
   .dress-page { gap: 6px; padding-bottom: 14px; }
 
@@ -38,4 +36,25 @@
   :is(.swatches, .dress-swatches) { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: -12px; padding: 4px 28px 4px 4px; }
   .dress-row .dress-swatches { flex-basis: calc(100% + 12px); }
   #spec-panel [aria-label='Character type'] img { aspect-ratio: 5 / 4; }
+}
+
+/* ---- a sheet under the avatar: the rows above the choices are few and low, so the choices are in sight and the avatar too ---- */
+@media (max-width: 560px), (max-width: 1100px) and (orientation: portrait) {
+  body:is([data-panel='spec-panel'], [data-panel='dress-panel'], [data-panel='panel'], [data-panel='pet-panel'], [data-panel='upload-panel']):not(.sheet-full) {
+    --sheet: max(47dvh, 350px);
+    #drawer-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    #drawer-head { position: absolute; z-index: 1; right: 8px; top: 17px; padding: 0; }
+    #drawer-help, #drawer-next { display: none; } /* there when the sheet is pulled up */
+    #avatar-tabs { margin: 2px 60px 6px 12px; }
+  }
+}
+@media (max-width: 760px), (max-height: 520px) {
+  #dress-panel > .dress-head { display: none; } .dress-any { display: flex; justify-content: center; }
+  .dress-looks .dress-any .line-icon { width: 30px; height: 30px; margin: auto; color: var(--accent-ink); }
+  /* a colour is one row: any colour, the garment's own, then the ready ones */
+  .dress-row:has(.dress-swatches) { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: -12px; padding-right: 28px; }
+  .dress-row > * { flex: none; } .dress-row .dress-swatches { flex-basis: auto; overflow: visible; margin: 0; padding: 4px 0; }
+  .dress-colour > span { min-width: 0; } .dress-plain { display: none; }
+  #spec-panel :is([aria-label='Character type'], #drawing) button { display: flex; align-items: center; justify-content: flex-start; gap: 12px; padding: 0 10px 0 0; font-size: 13px; }
+  #spec-panel :is([aria-label='Character type'], #drawing) img { flex: none; width: 64px; height: 64px; aspect-ratio: 1; margin: 0; }
 }

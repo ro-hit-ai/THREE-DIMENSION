@@ -70,9 +70,9 @@ test('a Dress up backdrop keeps its own floor and brightness, and the mood retur
 });
 
 test('opening the drawer at a part: Dress up where it fits, else the row in Character, else nothing', () => {
-  const said = [], rows = ['Skin', 'Hair style', 'T-shirt', 'Trousers'].map((n) => ({ hidden: false, querySelector: () => ({ textContent: n }), scrollIntoView() { said.push(n); } }));
+  const said = [], rows = ['Skin', 'Hair style', 'T-shirt', 'Trousers'].map((n) => ({ hidden: false, querySelector: () => ({ textContent: n }) }));
   const panel = { hidden: true }, doc = { querySelectorAll: () => rows, getElementById: (id) => (id === 'spec-panel' ? panel : { click() { panel.hidden = false; said.push('open'); } }) };
-  const dressing = { available: true, show: (...a) => said.push(a.join(':')) }, o = createOpener({ dressing, doc });
+  const dressing = { available: true, show: (...a) => said.push(a.join(':')) }, o = createOpener({ dressing, doc, showPart: (row) => said.push(row.querySelector().textContent) });
   for (const p of Object.keys(PLACES)) assert.equal(o.openAt(p), true, p);
   assert.deepEqual(said.splice(0), ['hair:', 'open', 'Skin', 'clothes:Shirt', 'clothes:Bottom', 'clothes:Shoes']);
   dressing.available = false;

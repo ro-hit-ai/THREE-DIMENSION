@@ -44,8 +44,7 @@ it. (On a phone the round corners of the sheet lie on the edge of the picture, a
 - `living/light.js`: the lamps follow the mood (warm, cool and dim, slow stage lamps while dancing). The lamp on the face changes little, so skin
   keeps its colour. A Dress up backdrop keeps its own floor and brightness.
 
-**Sections** (`ui/jump.js`): Character and Dress up are long pages, so a row of buttons at the top names every heading and scrolls to it. Nothing is folded away or a level
-deeper. A new heading (`h3` in Dress up, `titles` in `specEditor.js`) gets its button by itself.
+**One part at a time** (`ui/jump.js`, since 27 December 2026): Character and Style have a row of buttons that names the parts (Shirt, Over it, Bottom, Shoes), and only the chosen part is there. Before, each was one long page: on a phone 20 to 70 px of it were in sight, and pulled up it covered the avatar. The camera goes to the part one is choosing for (`living/camera.js`). On a phone the sheet has no title, no help and no Next until it is pulled up, a colour is one row, and Looks begins with *Surprise me*. Ready faces are under Face, kept avatars under Saved.
 
 **On phones and tablets** (`ui/choices.css`): in Character, Dress up, Moves, Pet and Photo everything to press is at least 44 px. On a small screen lists of pictures and colours run
 sideways, and Style shows **Suggest an outfit** only under Looks, so the choices get the height.

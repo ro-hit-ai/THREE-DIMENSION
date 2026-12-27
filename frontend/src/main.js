@@ -279,6 +279,7 @@ for (const name of avatar.reactionNames.filter((n) => !buttons.has(n))) { // a w
 let saveTimer = null;
 const editor = initSpecEditor(document.getElementById('spec-panel'), {
   onKind: (kind) => showKind(kind).then(keepStage),
+  onView(view) { if (!living?.film.working) setFaceView(view === 'face'); },
   onInput(spec) {
     if (cast && spec.colour_cast !== castShare) { // the slider moved: the skin swatch follows (picking a colour afterwards overrides it), and so does the photo
       castShare = spec.colour_cast;
@@ -651,8 +652,8 @@ living = initLiving({
     mood(name) { avatar.setMood(name); showMood(); }, stop() { avatar.stop?.(); speech.stop(); setAutoRotate(false); }, hush: () => speech.stop(), speak: (words) => speech.speakText(words),
     toChat: (words) => chat.draft(words), // the person presses Send: the chat may use a model elsewhere
   },
-  section: () => (document.getElementById('pet-panel').hidden || !pets.pet ? dressing.section : 'pet'),
-  light: (moodLight = createMoodLight({ stage, reducedMotion: () => mq.matches })), opener: createOpener({ dressing }),
+  section: () => (document.getElementById('pet-panel').hidden || !pets.pet ? dressing.section ?? editor.section : 'pet'),
+  light: (moodLight = createMoodLight({ stage, reducedMotion: () => mq.matches })), opener: createOpener({ dressing, showPart: editor.showPart }),
 });
 moodLight.setPlace(placeLight);
 function frame(now = performance.now()) {

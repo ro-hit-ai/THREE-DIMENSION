@@ -1,6 +1,6 @@
 // Character panel: male / female switch and the spec editor (colour pickers, sliders, hair style).
 import { FRIENDS } from './friends.js';
-import { createJump } from './ui/jump.js';
+import { createParts } from './ui/jump.js';
 import { segments } from './ui/pictures.js';
 import { COUNTERPART } from './avatar/build.js';
 import { FACES, faceOf, faceOnBody, startOf } from './avatar/faces.js';
@@ -24,7 +24,7 @@ const COLORS = [
   ['skin_tone', 'Skin'], ['hair_color', 'Hair'], ['shirt_color', 'T-shirt'], ['trouser_color', 'Trousers'],
 ];
 
-export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPhotoFace, onPhotoMatch = () => {}, getPhotoSkin = () => null }) {
+export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPhotoFace, onPhotoMatch = () => {}, getPhotoSkin = () => null, onView = () => {} }) {
   const $ = (s) => root.querySelector(s);
   const controls = $('#spec-controls');
   const kindButtons = { male: $('#kind-male'), female: $('#kind-female') };
@@ -107,17 +107,22 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
   const fineBox = $('#fine-tune'), fineRows = $('#fine-tune-rows');
   const fineLabels = FINE_TUNE.map((k) => inputs[k].closest('label'));
 
-  // One page in sections, with a button for each at the top (ui/jump.js)
+  // One part at a time, with a button for each at the top (ui/jump.js)
   const heading = (text) => Object.assign(document.createElement('h3'), { className: 'spec-title', textContent: text });
   const titles = { body: heading('Body'), skin: heading('Skin'), hair: heading('Hair'), face: heading('Face'), clothes: heading('Clothes') }, faceEnd = document.createElement('span');
   const rowsOf = (...keys) => keys.map((k) => inputs[k].closest('label')), dressBtn = Object.assign(document.createElement('button'), { type: 'button', id: 'spec-dress', textContent: 'Clothes and accessories' });
   faceEnd.hidden = true;
   dressBtn.addEventListener('click', () => document.getElementById('dress-toggle').click());
   root.querySelector('[aria-label="Character type"]').before(titles.body);
-  controls.append(...rowsOf('ready_face', 'figure', 'body_shape', 'height', 'build'), titles.skin, ...rowsOf('skin_tone', 'colour_cast'), $('#skin-note'), titles.hair, ...rowsOf('hair_style', 'hair_color', 'facial_hair'),
-    titles.face, photoBtn, photoHint, matchRow, faceEnd, fineBox, titles.clothes, dressBtn, ...rowsOf('shirt_color', 'trouser_color'));
+  const saved = $('#my-avatars'), always = [status, measure, outline, notes, resetBtn];
+  controls.append(...rowsOf('figure', 'body_shape', 'height', 'build'), titles.face, ...rowsOf('ready_face'), photoBtn, photoHint, matchRow, faceEnd, fineBox, titles.skin, ...rowsOf('skin_tone', 'colour_cast'), $('#skin-note'), titles.hair, ...rowsOf('hair_style', 'hair_color', 'facial_hair'),
+    titles.clothes, dressBtn, ...rowsOf('shirt_color', 'trouser_color'), saved);
   segments(figure);
-  const jump = createJump(root, () => Object.values(titles).filter((t) => !t.hidden).map((t) => [t.textContent, t]), 'Go to');
+  const jump = createParts(root, {
+    things: () => [...root.children].flatMap((e) => (e === controls ? [...controls.children] : e === jump.bar || always.includes(e) ? [] : [e])),
+    starts: () => [...['body', 'face', 'skin', 'hair', 'clothes'].map((k) => [titles[k].textContent, titles[k]]), ['Saved', saved]], label: 'What to change',
+    onPick: (part) => onView(['Face', 'Skin', 'Hair'].includes(part) ? 'face' : 'body'),
+  });
   root.prepend(jump.bar);
   new MutationObserver(() => { if (!root.hidden) jump.refresh(); }).observe(root, { attributes: true, attributeFilter: ['hidden'] });
 
@@ -192,7 +197,6 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
     $('#spec-fixed').textContent = kind === 'female' ? 'A ready face, build, skin, hair, height and the face from a photo can be changed. Clothes are under Style.'
       : 'A ready face, build, skin, hair, face shape and height can be changed here. With a photo you also choose whether your face goes on a man\'s or a woman\'s body. Clothes are under Style.';
     dressBtn.hidden = kind !== 'male' && kind !== 'female'; // Dress up fits these two
-    titles.face.hidden = FRIENDS && kind === 'female'; // hers is changed with a photo only, which invited friends do not have
     jump.refresh();
     renderPhotoBtn(photoOn);
     showFigure();
@@ -213,6 +217,10 @@ export function initSpecEditor(root, { onKind, onInput, onCommit, onReset, onPho
 
   return {
     setKind,
+    /** Opens the part a row lies in (ui/open.js). */
+    showPart: jump.show,
+    /** The part of the avatar one is choosing for, or null: the film camera goes there (living/camera.js). */
+    get section() { return root.hidden ? null : { Face: 'face', Skin: 'face', Hair: 'hair' }[jump.part] ?? null; },
     setSpec: write,
     /** The style Character > Female gets when the chosen one is not hers: the closest to the photo (herHair.js, herStyleFromPhoto). Call it before the spec is set. */
     /** The hair she would have if the body became a woman's now. */

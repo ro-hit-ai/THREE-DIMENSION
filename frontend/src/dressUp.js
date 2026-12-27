@@ -1,5 +1,5 @@
 // The Style panel ("dress" in the code): ready-made looks, hair, clothes, accessories, jewellery and backdrops. The look is kept in this browser.
-import { createJump } from './ui/jump.js';
+import { createParts } from './ui/jump.js';
 import { hairPicture, outfitPicture, picture, wearPicture } from './ui/pictures.js';
 import { icon, label as withIcon } from './ui/icons.js';
 import { standardSpec } from './avatar/faces.js';
@@ -76,7 +76,7 @@ const TABS = [
  * @param from hairStyles(): [value, label] list, spec(): { hair_style, hair_color }
  */
 export function initDressUp(root, toggle, { onWear, onHair, onParty, onSnapshot, onPlay, onView, hairStyles, getSpec, storage = window.localStorage }) {
-  let look = normalizeLook(kept(storage, KEY, null) ?? startLook(storage, keptBody(storage)?.kind ?? 'male')), saved = kept(storage, SAVED, []), tab = 'looks', unfolded = false;
+  let look = normalizeLook(kept(storage, KEY, null) ?? startLook(storage, keptBody(storage)?.kind ?? 'male')), saved = kept(storage, SAVED, []), tab = 'looks';
   if (!Array.isArray(saved)) saved = [];
   saved = saved.filter((s) => s && typeof s === 'object').map((s) => ({ look: normalizeLook(s.look), hair: s.hair ?? null })).slice(0, MOST_SAVED);
   const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
@@ -84,7 +84,7 @@ export function initDressUp(root, toggle, { onWear, onHair, onParty, onSnapshot,
   tabs.setAttribute('role', 'group'); tabs.setAttribute('aria-label', 'Style sections');
   const close = button('×', () => { open(false); toggle.focus(); }, 'dress-close'); close.setAttribute('aria-label', 'Close style');
   const say = el('p', { className: 'dress-say' }); say.setAttribute('role', 'status');
-  const jump = createJump(page, () => [...page.querySelectorAll('h3')].map((h) => [h.textContent, h]), 'Go to');
+  const jump = createParts(page, { things: () => [...page.children], starts: () => [...page.children].filter((h) => h.tagName === 'H3').map((h) => [h.textContent, h]), label: 'What to change', onPick: () => { inSight(); if (tab === 'jewels') return; onView(tab === 'hair' || tab === 'extras' ? 'face' : 'body'); } });
   root.append(el('div', { className: 'dress-head' }, el('h2', { textContent: 'Style' }), withIcon(button('', surprise, 'dress-surprise'), 'shuffle', 'Suggest an outfit'), close), tabs, jump.bar, page, say);
 
   function button(text, fn, className = '') { const b = el('button', { type: 'button', textContent: text, className }); b.addEventListener('click', fn); return b; }
@@ -101,7 +101,7 @@ export function initDressUp(root, toggle, { onWear, onHair, onParty, onSnapshot,
     apply(surpriseLook(), null); // the hair stays: it is one's own
   }
   function colourRow(label, value, pick, none) {
-    const input = el('input', { type: 'color', value: value ?? '#808080' }), row = el('label', { className: 'dress-colour' }, el('span', { textContent: label }), input);
+    const input = el('input', { type: 'color', value: value ?? '#808080' }), row = el('label', { className: 'dress-colour' }, el('span', { textContent: label, className: label === 'Colour' ? 'dress-plain' : '' }), input);
     let next = null; // a colour is dragged far faster than clothes can be made: one change per picture
     input.addEventListener('input', () => { if (next === null) requestAnimationFrame(() => { const v = next; next = null; pick(v, false); }); next = input.value; });
     input.addEventListener('change', () => pick(input.value, true));
@@ -114,8 +114,8 @@ export function initDressUp(root, toggle, { onWear, onHair, onParty, onSnapshot,
   }
 
   function looksPage() {
-    const some = (name) => { const g = grid(name, ...LOOKS.filter((l) => l.group === name).map((l) => withPicture(tile(l.name === 'Me' ? 'My own' : l.name, false, () => apply(l.look, l.hair)), outfitPicture(l.name)))); g.classList.add('dress-looks'); return g; };
-    const last = LOOK_GROUPS.at(-1), fold = el('details', { className: 'dress-fold', open: unfolded }, el('summary', { textContent: last }), some(last)); fold.addEventListener('toggle', () => { unfolded = fold.open; });
+    const some = (name) => { const any = tile('Surprise me', false, surprise, icon('shuffle')); any.classList.add('dress-any'); const g = grid(name, any, ...LOOKS.filter((l) => l.group === name).map((l) => withPicture(tile(l.name === 'Me' ? 'My own' : l.name, false, () => apply(l.look, l.hair)), outfitPicture(l.name)))); g.classList.add('dress-looks'); return g; };
+    const group = (g) => [el('h3', { textContent: g }), some(g)];
     const mine = saved.map((s, i) => {
       const t = tile(`Look ${i + 1}`, false, () => apply(s.look, s.hair)), x = button('×', () => { saved.splice(i, 1); keep(storage, SAVED, saved); render(); }, 'dress-remove');
       x.setAttribute('aria-label', `Remove look ${i + 1}`); return el('div', { className: 'dress-saved' }, t, x);
@@ -124,7 +124,7 @@ export function initDressUp(root, toggle, { onWear, onHair, onParty, onSnapshot,
       if (saved.length >= MOST_SAVED) { say.textContent = `You can keep ${MOST_SAVED} looks. Remove one first.`; return; }
       const { hair_style, hair_color } = getSpec(); saved.push({ look, hair: { hair_style, hair_color } }); keep(storage, SAVED, saved); render(); say.textContent = `Saved as look ${saved.length}.`;
     }); withIcon(save, 'bookmark', 'Save this look');
-    return [...LOOK_GROUPS.slice(0, -1).flatMap((g) => [el('h3', { textContent: g }), some(g)]), fold, el('h3', { textContent: 'My looks' }), ...(mine.length ? [grid('My looks', ...mine)] : [el('p', { className: 'hint', textContent: 'Save a look to find it here again.' })]), save];
+    return [...LOOK_GROUPS.slice(0, -1).flatMap(group), el('h3', { textContent: 'My looks' }), ...(mine.length ? [grid('My looks', ...mine)] : [el('p', { className: 'hint', textContent: 'Save a look to find it here again.' })]), save, ...group(LOOK_GROUPS.at(-1))]; // the costumes last
   }
   function hairRow() {
     const spec = getSpec(), sw = HAIR_COLOURS.map((c) => { const b = button('', () => { onHair({ hair_color: c }); render(); }, 'dress-swatch'); b.style.background = c; b.setAttribute('aria-label', `Hair colour ${c}`); b.setAttribute('aria-pressed', String(spec.hair_color === c)); return b; });
@@ -165,7 +165,7 @@ export function initDressUp(root, toggle, { onWear, onHair, onParty, onSnapshot,
     const focus = document.activeElement?.closest?.('.dress-page') ? [...page.querySelectorAll('button, input')].indexOf(document.activeElement) : -1, top = page.scrollTop;
     tabs.replaceChildren(...TABS.map(([id, sign, label]) => { const b = tile(label, id === tab, () => { tab = id; page.scrollTop = 0; render(); onView({ hair: 'face', extras: 'face', looks: 'body', clothes: 'body', scene: 'body' }[id] ?? null); }, icon(sign)); b.className = 'dress-tab'; return b; }));
     page.replaceChildren(...(tab === 'looks' ? looksPage() : TABS.find(([id]) => id === tab)[3].flatMap(row)));
-    page.scrollTop = top; jump.refresh(); inSight(); if (focus >= 0) page.querySelectorAll('button, input')[focus]?.focus({ preventScroll: true }); // the page was drawn anew: the keyboard stays where it was
+    page.scrollTop = top; jump.refresh(); inSight(); page.scrollTop = top; if (focus >= 0) page.querySelectorAll('button, input')[focus]?.focus({ preventScroll: true }); // the page was drawn anew: the keyboard stays where it was
   }
   function open(on) { root.hidden = !on; toggle.setAttribute('aria-expanded', String(on)); document.body.classList.toggle('dressing', on); if (on) render(); }
   toggle.addEventListener('click', () => open(root.hidden));
@@ -176,14 +176,13 @@ export function initDressUp(root, toggle, { onWear, onHair, onParty, onSnapshot,
   function show(id, title) {
     if (TABS.some(([t]) => t === id)) tab = id;
     page.scrollTop = 0; open(true);
-    const at = title && [...page.querySelectorAll('h3')].find((h) => h.textContent === title);
-    if (at) page.scrollTop += at.getBoundingClientRect().top - page.getBoundingClientRect().top;
+    if (title) { jump.open(title); inSight(); }
   }
   return {
     getLook: () => look, open, show, setAvailable,
     get available() { return !toggle.disabled; },
     /** The section that is open, or null: the film camera shows what it is about. */
-    get section() { return root.hidden ? null : tab; },
+    get section() { return root.hidden ? null : tab === 'clothes' ? { Shirt: 'top', 'Over it': 'top', Bottom: 'bottom', 'Under the skirt': 'bottom', Shoes: 'shoes' }[jump.part] ?? tab : tab; },
     /** Changes some of what is worn, as pressing the tiles does (living/). */
     change(patch) { set(patch, !root.hidden); },
     /** Another body comes: somebody new who chose nothing yet wears what that one starts in. */

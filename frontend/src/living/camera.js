@@ -23,7 +23,7 @@ export const SHOTS = {
   shoes: { at: 0.2, far: 1.5, up: 0.32, round: 0.2, sway: 0.03, push: 0 },
 };
 /** What the open section of Dress up is about. */
-const SECTIONS = { looks: 'outfit', clothes: 'outfit', hair: 'hair', extras: 'face', jewels: 'jewels', pet: 'pet' };
+const SECTIONS = { looks: 'outfit', clothes: 'outfit', hair: 'hair', extras: 'face', jewels: 'jewels', pet: 'pet', face: 'face', top: 'top', bottom: 'bottom', shoes: 'shoes' };
 export const DANCES = new Set(['dance', 'disco', 'robot']);
 
 /** Shots the person asked for by touching a part: they are followed even right after turning the view. */

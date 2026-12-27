@@ -9,8 +9,8 @@ export const PLACES = {
   shoes: { tab: 'clothes', title: 'Shoes' },
 };
 
-/** @param dressing what initDressUp returns: { available, show(tab, title) } */
-export function createOpener({ dressing, doc = document }) {
+/** @param dressing what initDressUp returns: { available, show(tab, title) } @param showPart(row): opens the part of the Character panel it lies in */
+export function createOpener({ dressing, showPart = () => {}, doc = document }) {
   const rowOf = (name) => [...doc.querySelectorAll('#spec-controls .spec-row')].find((r) => !r.hidden && r.querySelector('span')?.textContent === name) ?? null;
   const way = (part) => {
     const p = PLACES[part];
@@ -21,7 +21,7 @@ export function createOpener({ dressing, doc = document }) {
     return () => {
       const panel = doc.getElementById('spec-panel');
       if (panel.hidden) doc.getElementById('nav-character').click();
-      row.scrollIntoView({ block: 'start' });
+      showPart(row);
     };
   };
   return {

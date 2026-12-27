@@ -16,7 +16,6 @@
 .dress-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 7px; }
 .dress-words { display: flex; flex-wrap: wrap; } /* choices with no picture are only their names */
 .dress-words .dress-tile { min-height: 38px; justify-content: center; padding: 8px 14px; font-size: 13px; border: 1px solid var(--line); border-radius: var(--r-pill); background: none; }
-.dress-fold > summary { cursor: pointer; padding: 10px 2px; font-size: var(--t-body); font-weight: 600; color: var(--muted); }
 .dress-tile { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 2px; font-size: var(--t-small); line-height: 1.15; border-radius: var(--r-card); border: 2px solid transparent; background: var(--soft); }
 .dress-tile .dress-icon { font-size: var(--t-big); line-height: 1.2; }
 .dress-tile[aria-pressed='true'], .dress-tile[aria-pressed='true']:hover:not(:disabled) { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); font-weight: 700; }
@@ -36,14 +35,14 @@
 .dress-remove { position: absolute; right: -4px; top: -4px; width: 24px; height: 24px; padding: 0; line-height: 1; }
 .dress-say { margin: 0; min-height: 1.2em; color: var(--accent-ink); }
 
-/* The buttons that go to a heading (ui/jump.js): in the Character panel and in Dress up. */
+/* One part at a time (ui/jump.js): in the Character panel and in Style. */
+:is(#spec-panel, .dress-page) [data-away], :is(#spec-panel, .dress-page) [data-part] { display: none !important; }
 .jump { flex: none; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
 .jump[hidden] { display: none; }
 .jump button { flex: 1 0 auto; min-height: 34px; padding: 4px 9px; border: 1px solid var(--line); border-radius: var(--r-pill); background: none; font-size: var(--t-small); font-weight: 600; white-space: nowrap; }
 .jump button[aria-current] { background: var(--chosen); border-color: var(--chosen); color: var(--on-chosen); }
 #spec-panel > .jump { position: sticky; top: -6px; z-index: 2; margin: 0 -18px; padding: 6px 18px 8px; background: var(--surface); }
 .spec-title { margin: 8px 0 0; }
-#spec-panel .spec-title:not(:first-of-type) { border-top: 1px solid var(--line); padding-top: 14px; }
 .segments { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
 .segments[hidden] { display: none; }
 .segments button[aria-pressed='true'] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); }
@@ -71,3 +70,6 @@
 .cloth-sequins { background-image: radial-gradient(circle at 35% 35%, rgba(255, 255, 255, 0.85) 0 1px, color-mix(in srgb, var(--cloth2) 60%, transparent) 2px, transparent 4px); background-size: 7px 7px; }
 .dress-row .dress-swatches { flex-basis: 100%; }
 .dress-swatch { border-radius: 50%; }
+.dress-any { display: none; } /* phones: choices.css */
+#dress-panel:not([data-section='looks']) > .dress-head { display: none; } /* an outfit is suggested where outfits are; elsewhere the choices get the room */
+@media (min-width: 761px) and (min-height: 521px) { #dress-panel > .jump { flex-wrap: wrap; } #dress-panel > .jump button { flex: 0 1 auto; } }
