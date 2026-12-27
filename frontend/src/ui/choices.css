@@ -48,6 +48,17 @@
     #avatar-tabs { margin: 2px 60px 6px 12px; }
   }
 }
+/* a phone held sideways: the row with the title goes to the choices as well */
+@media (min-width: 561px) and (max-height: 520px) and (orientation: landscape) {
+  body:is([data-panel='spec-panel'], [data-panel='dress-panel'], [data-panel='panel'], [data-panel='pet-panel'], [data-panel='upload-panel']) {
+    #drawer-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    #drawer-head { position: absolute; z-index: 1; right: 6px; top: 6px; padding: 0; }
+    #drawer-help { display: none; }
+    #avatar-tabs { margin: 6px 56px 4px 8px; }
+  }
+  .dress-grid.dress-looks .dress-tile img { height: 104px; aspect-ratio: auto; object-fit: cover; object-position: top; }
+  body #spec-panel :is([aria-label='Character type'], #drawing) button { gap: 7px; padding-right: 4px; } body #spec-panel :is([aria-label='Character type'], #drawing) img { width: 48px; height: 56px; aspect-ratio: auto; object-fit: cover; }
+}
 @media (max-width: 760px), (max-height: 520px) {
   #dress-panel > .dress-head { display: none; } .dress-any { display: flex; justify-content: center; }
   .dress-looks .dress-any .line-icon { width: 30px; height: 30px; margin: auto; color: var(--accent-ink); }
