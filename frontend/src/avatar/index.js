@@ -39,6 +39,7 @@ import { buildRig, JOINT_NAMES } from './rig.js';
 import { walkPose } from './walk.js';
 import { sitPose } from './sit.js';
 import { REST_FINGERS, armRoom, createStance, standPose } from './stand.js';
+import { createPosing } from './posing.js';
 import { mirrorJoints } from './mirror.js';
 import { GESTURES, GESTURE_NAMES, idle } from './gestures.js';
 import { ACT_GESTURES, FEELINGS } from './acting.js';
@@ -90,7 +91,7 @@ export function createAvatar(rig = buildRig()) {
   const arms = createArms(rig), hold = createHold({ root, arms, ctx }), lean = createLean({ arms, ctx }), dance = createDance({ arms, ctx }); let shifted = 0; // metres the hips have gone to the side
   let still = false; // for a picture: the eyes stay open
   let feeling = null; // { face, t, seconds }: see feel()
-  const blinker = createBlinker(), gaze = createGaze(), moods = createMoodMixer(), stance = createStance(); let room = 0; // what the clothes need between arm and hip
+  const blinker = createBlinker(), gaze = createGaze(), moods = createMoodMixer(), stance = createStance(), posing = createPosing({ root, arms, ctx, kind: rig.bones ? rig.kind : null }); let room = 0; // what the clothes need between arm and hip
 
   function play(name, opts = {}) {
     if (HOLD_MOVES.includes(name)) return hold.play(name, opts);
@@ -130,17 +131,19 @@ export function createAvatar(rig = buildRig()) {
     dt = Math.min(Math.max(dt, 0), 0.1);
     time += dt;
     hold.before(dt); lean.before(dt, hold.active ? 0 : sit.k, talk.k); // first: they measure the body as it was left
-    dance.before(dt, room, shifted);
+    dance.before(dt, room, shifted); posing.before(stance, (1 - walk.k) * (1 - easeInOutCubic(sit.k)) * (1 - dance.own.k) * (1 - hold.own.k) * (1 - lean.own.k) * (1 - mk), room);
 
+    const side = stance.update(dt, ctx.reduced);
     const base = idle(time, ctx);
     // standing (stand.js), as far as one does: not while walking, sitting, or in a gesture that has its own legs
-    const legs = layers.reduce((most, l) => Math.max(most, l.legs ? easeInOutCubic(clamp(l.k, 0, 1)) : 0), 0), stands = (1 - walk.k) * (1 - easeInOutCubic(sit.k)) * (1 - legs) * (1 - dance.own.k), stand = standPose(stance.update(dt, ctx.reduced), room, rig.kind);
+    const legs = layers.reduce((most, l) => Math.max(most, l.legs ? easeInOutCubic(clamp(l.k, 0, 1)) : 0), 0), stands = (1 - walk.k) * (1 - easeInOutCubic(sit.k)) * (1 - legs) * (1 - dance.own.k), stand = standPose(side, room, rig.kind);
     for (const n in stand.rot) if (n !== 'spine' && n !== 'neck') { const b = (base.rot[n] ??= [0, 0, 0]); for (let i = 0; i < 3; i++) b[i] += stands * stand.rot[n][i]; }
     shifted = stands * stand.shift + dance.own.k * dance.own.shift; rig.shift?.(shifted);
     const rot = {};
     for (const n of JOINT_NAMES) rot[n] = base.rot[n] ? [...base.rot[n]] : [0, 0, 0];
     let rootY = stands * stand.rootY * root.scale.y;
-    const fingers = { l: [...REST_FINGERS.l], r: [...REST_FINGERS.r] };
+    const fingers = { l: [...REST_FINGERS.l], r: [...REST_FINGERS.r] }, busy = { l: 0, r: 0 };
+    if (posing.own.k > 0) { for (const s of ['l', 'r']) for (let i = 0; i < 6; i++) fingers[s][i] = lerp(fingers[s][i], posing.own.fingers[s][i], posing.own.k); for (let i = 0; i < 3; i++) rot.head[i] += posing.own.head[i]; }
 
     // the mood: a posture added to the idle one, and its face (below)
     const mood = moods.update(dt, time, ctx);
@@ -200,6 +203,7 @@ export function createAvatar(rig = buildRig()) {
         cur[1] = lerp(cur[1], target[1], w);
         cur[2] = lerp(cur[2], target[2], w);
       }
+      for (const s of ['l', 'r']) if (pose.rot[`shoulder_${s}`] || pose.rot[`elbow_${s}`] || pose.rot[`wrist_${s}`]) busy[s] = Math.max(busy[s], w);
       for (const s of ['l', 'r']) if (pose.fingers?.[s] || pose.rot[`shoulder_${s}`] || pose.rot[`elbow_${s}`] || pose.rot[`wrist_${s}`]) for (let i = 0; i < 6; i++) fingers[s][i] = lerp(fingers[s][i], pose.fingers?.[s]?.[i] ?? 0, w); // a nod leaves the hands at rest
       if (pose.rootY !== undefined) rootY = lerp(rootY, pose.rootY, w);
       const gf = gestureFace(layer.gesture, layer.t); // a gesture with a face of its own (a laugh, a wave) takes over from the mood while it plays
@@ -239,6 +243,7 @@ export function createAvatar(rig = buildRig()) {
       joints[n].rotation.set(r[0] + v[0], r[1] + v[1], r[2] + v[2]);
     }
     root.position.y = rootY;
+    if (posing.own.k > 0) posing.after(busy);
     if (dance.own.hands > 0) { for (const s of ['l', 'r']) for (let i = 0; i < 6; i++) fingers[s][i] = lerp(fingers[s][i], dance.own.fingers[s][i], dance.own.hands); dance.after(rootY, root.scale.y, shifted); }
     hold.after(joints); if (seated) lean.after((sit.height - rootY) / root.scale.y);
     rig.setFingers?.(fingers);
@@ -292,14 +297,17 @@ export function createAvatar(rig = buildRig()) {
     setStill(on) { still = !!on; },
     setReducedMotion(v) { ctx.reduced = !!v; },
     kind: rig.kind ?? (rig.applySpec ? 'styled' : 'mannequin'),
-    applySpec(spec) { rig.applySpec?.(spec); },
+    applySpec(spec) { rig.applySpec?.(spec); posing.anew(); },
     /** Per-channel linear gains (the colour cast correction at the chosen share) for the photo's face and eyes; null = none. */
     /** The hair measured in the photo (measurements.hair) for hair style 'photo'; null: none. */
     setPhotoHair(m) { rig.setPhotoHair?.(m); },
     setPhotoCast(gains) { rig.setPhotoCast?.(gains); },
     setPhotoFace(opts) { rig.setPhotoFace?.(opts); },
     /** Dress-up (wardrobe.js, realistic body only): clothes, hats, jewellery. */
-    wear(look) { rig.wear?.(look); room = armRoom(look); },
+    wear(look) { rig.wear?.(look); room = armRoom(look); posing.anew(); },
+    /** Which standing pose comes first (posing.js), so that many people do not stand alike. */
+    standAs(n) { posing.from(n); },
+    get standing() { return posing.name; },
     canWear: !!rig.wear,
     setLookAt(angles) { lookAt.want = angles ? [angles.yaw ?? 0, angles.pitch ?? 0] : [0, 0]; lookAt.eyes = angles?.eyes ?? [0, 0]; },
     get viewScale() { return root.scale.y * (rig.faceHeight ?? 1); },

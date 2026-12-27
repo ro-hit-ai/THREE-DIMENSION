@@ -47,14 +47,16 @@ export function standPose(side, wide = 0, kind = '', hand = 0) {
 /** Which leg carries, over time: long on one, about two seconds to go over. It begins on the left. */
 export function createStance({ rng = Math.random, least = 9, most = 21, seconds = 1.9 } = {}) {
   const gap = () => least + rng() * (most - least);
-  let from = 1, t = -1, wait = gap();
+  let from = 1, t = -1, wait = gap(), count = 0;
   return {
+    /** How many times the weight has gone over, and how far it is on its way now (0..1): the arms go with it (posing.js). */
+    get count() { return count; }, get over() { return t < 0 ? 0 : ease(Math.min(1, t)); },
     /** still: nothing moves (reduced motion). -> side for standPose */
     update(dt, still = false) {
       if (still) return t < 0 ? from : (t = -1, from);
       if (t < 0) { wait -= dt; if (wait <= 0) t = 0; return from; }
       t += dt / seconds;
-      if (t >= 1) { t = -1; from = -from; wait = gap(); return from; }
+      if (t >= 1) { t = -1; from = -from; count++; wait = gap(); return from; }
       return from * (1 - 2 * ease(t));
     },
   };
