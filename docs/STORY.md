@@ -56,6 +56,11 @@ Not heavier than the rooftop is now (triangles, draw calls), calm mode (`reduced
 - `phone.js`: `createHoloPhone(avatar)`: `{ ring(), open(), close(), update(dt), dispose() }`: a thin glass phone in the avatar's hand, a soft light when it rings, and when open a pane of light
   over it. The words on the pane are the page's (`.story-phone`), so that they can be read.
 
+More than was asked, for the places: the lion has `lie(on)` and `listen(on)` (the elephant listens too: she spreads her ears); `speed` is how many metres a second the place moves an animal while it
+walks, or its paws slide; `light(n, true)` and `solid(n, true)` at once. `createHoloAnimal(kind, { calm: true })` and `createHoloPhone(avatar, { calm: true })` for calm mode. An animal is made when it is first
+asked for (the lion about 0.4 to 1.8 seconds on the laptop, the others 0.2 to 0.8), a second one of the same kind is there at once: make them while the screen is dark. `phone.update(dt)` goes after `avatar.update(dt)`.
+The arm belongs to the phone through `avatar.setCarry` (avatar/index.js); `dispose()` gives it back.
+
 ## Trying one scene
 
 While developing: `/?story=noor&take=lamp` opens that scene after these choices (`take`, `way`, `fate`). A place that is not built yet is `places/standIn.js`.

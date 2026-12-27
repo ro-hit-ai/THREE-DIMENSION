@@ -89,6 +89,7 @@ export function createAvatar(rig = buildRig()) {
   const walk = { speed: 0, gone: 0, k: 0 }; // setWalk()
   const sit = { on: false, height: 0.47, k: 0, wheel: null }; // setSit()
   const arms = createArms(rig), hold = createHold({ root, arms, ctx }), lean = createLean({ arms, ctx }), dance = createDance({ arms, ctx }); let shifted = 0; // metres the hips have gone to the side
+  let carry = null; // setCarry()
   let still = false; // for a picture: the eyes stay open
   let feeling = null; // { face, t, seconds }: see feel()
   const blinker = createBlinker(), gaze = createGaze(), moods = createMoodMixer(), stance = createStance(), posing = createPosing({ root, arms, ctx, kind: rig.bones ? rig.kind : null }); let room = 0; // what the clothes need between arm and hip
@@ -131,6 +132,7 @@ export function createAvatar(rig = buildRig()) {
     dt = Math.min(Math.max(dt, 0), 0.1);
     time += dt;
     hold.before(dt); lean.before(dt, hold.active ? 0 : sit.k, talk.k); // first: they measure the body as it was left
+    if (carry?.fresh) { arms.measure(carry.grip); carry.fresh = false; carry.taken?.(arms.size.r); }
     dance.before(dt, room, shifted); posing.before(stance, (1 - walk.k) * (1 - easeInOutCubic(sit.k)) * (1 - dance.own.k) * (1 - hold.own.k) * (1 - lean.own.k) * (1 - mk), room);
 
     const side = stance.update(dt, ctx.reduced);
@@ -222,6 +224,7 @@ export function createAvatar(rig = buildRig()) {
       for (const n in o.rot) for (let i = 0; i < 3; i++) rot[n][i] += o.rot[n][i];
       for (const s of o === hold.own ? ['r'] : ['l', 'r']) for (let i = 0; i < 6; i++) fingers[s][i] = lerp(fingers[s][i], o.fingers[i], o.k);
     }
+    if (carry?.k > 0) { for (let i = 0; i < 6; i++) fingers.r[i] = lerp(fingers.r[i], carry.grip[i], carry.k); for (let i = 0; i < 3; i++) rot.head[i] += carry.head[i] * carry.k; }
     if (hold.own.face > 0) { face.open = Math.max(face.open ?? 0, 0.16 * hold.own.face); face.round = Math.max(face.round ?? 0, hold.own.face); face.smile = (face.smile ?? 0) * (1 - 0.8 * hold.own.face); } // the lips at the rim
     if (hold.own.bite > 0) face.open = Math.max(face.open ?? 0, hold.own.bite); // a bite, and then chewing
     if (lean.own.smile > 0) { face.smile = Math.max(face.smile ?? 0, lean.own.smile); face.cheek = Math.max(face.cheek ?? 0, lean.own.smile * 0.8); }
@@ -246,6 +249,7 @@ export function createAvatar(rig = buildRig()) {
     if (posing.own.k > 0) posing.after(busy);
     if (dance.own.hands > 0) { for (const s of ['l', 'r']) for (let i = 0; i < 6; i++) fingers[s][i] = lerp(fingers[s][i], dance.own.fingers[s][i], dance.own.hands); dance.after(rootY, root.scale.y, shifted); }
     hold.after(joints); if (seated) lean.after((sit.height - rootY) / root.scale.y);
+    if (carry?.k > 0 && arms.size) { arms.turn(); arms.put('r', carry.where(arms), carry.k); }
     rig.setFingers?.(fingers);
     const turned = (i) => ['spine', 'neck', 'head'].reduce((sum, n) => sum + rot[n][i], stands * stand.rot.hips[i]); // with the hips of the stance, which the spine evens out
     const look = gaze.update(dt, [turned(1), turned(0)], ctx.reduced).map((v, i) => clamp(v + mood.gaze[i], -GAZE_LIMIT[i], GAZE_LIMIT[i]));
@@ -288,6 +292,8 @@ export function createAvatar(rig = buildRig()) {
     get holding() { return hold.state; },
     /** Seconds until the cup could touch another one, if play('toast') came now. */
     get toTouch() { return hold.toTouch; },
+    /** Something carried in the right hand, standing, walking or sitting, or null: { fresh: true, k: 0..1 how far the arm has it, grip: how the fingers are bent, head: added to the head, where(arms) -> as arm.js put, taken(size.r): hang it on the hand } (story/holo/phone.js). */
+    setCarry(c) { carry = c; },
     /** Leans back on both hands and looks ahead (lean.js). Only while sitting. */
     setLean(on) { lean.set(on); },
     /** Dances with someone, or null: stops (dance.js). Whoever places the avatars takes the places from danceSpots. */
