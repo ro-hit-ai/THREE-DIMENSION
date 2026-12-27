@@ -2,6 +2,7 @@
 // nowhere until the person sends it. shot.js cuts the avatar out, designs.js draws. docs/SHARE_CARD.md.
 import './card.css';
 import { COLOURS, DESIGNS, SIZES, drawCard, sizeOf } from './designs.js';
+import { loadLight } from '../pets/light/stand.js';
 import { POSES, takePetShot, takeShot } from './shot.js';
 
 const KEY = 'avatar-studio-card';
@@ -54,7 +55,7 @@ export function initCard({ opener, stage, getAvatar, getLook, fromPhoto, scene, 
   function draw() {
     const pose = POSES.find((p) => p.id === choice.pose), part = DESIGNS.find((d) => d.id === choice.design).part, key = `${pose.id} ${part}`;
     if (!shots.has(key)) shots.set(key, takeShot(stage, getAvatar(), { pose, part }));
-    const own = choice.pet ? getPet() : null, ownKey = own && `pet ${pose.pet[0]}`; if (own && !shots.has(ownKey)) shots.set(ownKey, takePetShot(stage, own, { pose }));
+    const own = choice.pet ? getPet() : null, ownKey = own && `pet ${pose.pet[0]}`; if (own && !shots.has(ownKey)) { const s = takePetShot(stage, own, { pose }); if (s) shots.set(ownKey, s); else loadLight().then(() => { if (!back.hidden) changed(); }, () => {}); }
     drawCard(canvas, choice.design, choice.size, { shot: shots.get(key), pet: own && shots.get(ownKey), name: choice.name.trim(), line: choice.line.trim(), colour: choice.colour, look: getLook(), scene: scene() });
   }
   function changed() {

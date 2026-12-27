@@ -52,7 +52,7 @@ function put(g, shot, { x, top, bottom, width }) {
   return { k, top: bottom - tall * k };
 }
 /** How much of the avatar's height on the card a pet takes that sits; it is in front, so a little larger than life. */
-const PET_TALL = { dog: 0.44, cat: 0.38, rabbit: 0.38 };
+const PET_TALL = { dog: 0.44, cat: 0.38, rabbit: 0.38, lion: 0.36 };
 /** Where the avatar's middle is with a pet beside it, in parts of the width. */
 const ASIDE = 0.4;
 /** The pet at the avatar's side: its feet below `bottom`, where the picture cuts the avatar as well. */

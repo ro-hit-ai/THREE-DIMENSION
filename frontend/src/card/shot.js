@@ -1,7 +1,8 @@
 // A picture of the avatar alone, cut out: drawn once on black and once on white. What differs between the two is what one sees through, so
 // single hairs and soft edges come out right, whatever the shaders do. docs/SHARE_CARD.md.
 import * as THREE from 'three';
-import { createPet } from '../pets/rig.js';
+import { petBody } from '../pets/companion.js';
+import { ANIMALS, isLight } from '../pets/pet.js';
 
 /** The poses on offer: a gesture and the moment of it that makes a good picture (s); pet: what a pet beside it does, and the moment of that. */
 export const POSES = [
@@ -78,10 +79,11 @@ function cutFrom(stage, only, camera, width, height) {
 
 /** The pet for the same card, sitting (or up, with a paw) and looking at us, cut out by itself. The one on the stage is left alone. */
 export function takePetShot(stage, pet, { pose, height = 900 }) {
-  const rig = createPet(pet), size = 1.25, camera = new THREE.PerspectiveCamera((2 * Math.atan(size / 2 / 4) * 180) / Math.PI, 1, 0.1, 40), [trick, at] = pose.pet;
+  const rig = petBody(pet); if (rig.now && !rig.now()) { rig.dispose(); return null; } // an animal of light whose code is not here yet (panel.js asks again)
+  const size = 1.25, camera = new THREE.PerspectiveCamera((2 * Math.atan(size / 2 / 4) * 180) / Math.PI, 1, 0.1, 40), [trick, at] = pose.pet;
   camera.position.set(0, 0.75, 4); camera.lookAt(0, size / 2 - 0.08, 0); camera.updateMatrixWorld(); stage.scene.add(rig.object3d); rig.object3d.rotation.y = -0.42; // turned a little to its owner
   try {
-    rig.setReducedMotion(true); rig.lookAt({ yaw: 0.3, pitch: -0.1 }); rig.do(trick).catch(() => {}); for (let t = 0; t < at; t += STEP) rig.update(STEP);
+    rig.setReducedMotion(true); rig.lookAt({ yaw: 0.3, pitch: -0.1 }); rig.do(isLight(pet.animal) && !ANIMALS[pet.animal].tricks[trick] ? 'happy' : trick).catch(() => {}); for (let t = 0; t < at; t += STEP) rig.update(STEP);
     for (let i = 0; !rig.awake && i < 10; i++) rig.update(STEP);
     return { ...cutFrom(stage, rig.object3d, camera, height, height), animal: pet.animal };
   } finally { rig.dispose(); }
