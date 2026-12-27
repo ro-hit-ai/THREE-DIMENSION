@@ -41,6 +41,7 @@ Three.js can open the FBX directly, but the textures are uncompressed and there 
 ```
 node tools/convert-rocketbox.mjs <Male_Adult_08_facial.fbx> public/models/male08/male08.glb        (from frontend)
 ..\backend\.venv\Scripts\python tools/convert-rocketbox-textures.py <folder with the tga files> public/models/male08
+..\backend\.venv\Scripts\python -c "from PIL import Image; [Image.open(f'public/models/male08/{n}.jpg').save(f'public/models/male08/{n}.webp', quality=82, method=6) for n in ('head', 'body')]"  # half the size; then delete the two jpg
 ```
 
 It uses only what the project already has. It keeps 9 face shapes, changes centimetres to metres, makes a mask of where skin is, and moves two pairs of bones:

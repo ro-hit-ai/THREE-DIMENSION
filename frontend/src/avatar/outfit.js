@@ -103,6 +103,8 @@ export function createOutfit({ body, head, bones, model, fit = null, changed = n
   // ---- which garment a vertex belongs to (0 body, 1 arm), from the shipped picture's layout ----
   const isArm = fit ? (i) => fit.part[i] === 1 && place.getY(i) > 0.85 && Math.abs(place.getX(i)) > 0.15 : (i) => { const u = Math.min(uv.getX(i), 1 - uv.getX(i)), v = 1 - uv.getY(i); return u < 0.305 && v > 0.44 && position.getY(i) > 0.85 && Math.abs(position.getX(i)) > 0.15; };
   const isBody = fit ? (i) => fit.part[i] === 0 && place.getY(i) > 0.85 && Math.abs(place.getX(i)) < 0.3 : (i) => { const u = Math.min(uv.getX(i), 1 - uv.getX(i)); return u >= 0.29 && position.getY(i) > 0.85 && Math.abs(position.getX(i)) < 0.3; };
+  /** The collar of his shirt, a piece of its own: under an open jacket all of it is drawn, or its edge is torn along the triangles. */
+  const isCollar = fit ? () => false : (i) => { const v = 1 - uv.getY(i); return v > 0.815 && v < 0.895 && position.getY(i) > 1.455 && Math.abs(position.getX(i)) < 0.1; };
   let shellBase = null;
   /** The shirt's own surface with even normals, once: every outer garment is this, pushed outwards. */
   function shell() {
@@ -148,8 +150,9 @@ export function createOutfit({ body, head, bones, model, fit = null, changed = n
       const gone = Array.from({ length: position.count }, (_, i) => {
         const x = place.getX(i), y = place.getY(i), z = place.getZ(i);
         if (isArm(i)) { if (hide === 'torso' || hide === 'back') return false; const [e, h] = arms[x > 0 ? 0 : 1], d = h.clone().sub(e); return V(x, y, z).sub(e).dot(d) / d.lengthSq() < 0.93; }
-        if (Math.abs(x) > 0.3 || y < low) return false; // also the top of the trousers
+        if (Math.abs(x) > 0.3 || y < low || (open && isCollar(i))) return false; // also the top of the trousers
         if ((hide === 'back' || (hide === 'torso' && y < 1.475)) && y > (fit ? 1.29 : 1.265) && Math.abs(x) > (hide === 'torso' && y > 1.42 ? 0.115 : 0.065)) return false; // the shirt's shoulders, at the armholes
+        if (hide === 'most' && !fit && y > 1.45 && Math.abs(x) > 0.066) return true; // beside his collar
         if (hide === 'most' && y < 1.52 && (Math.abs(x) > 0.105 || (z < -0.05 && y < 1.49))) return true; // the shoulders under a sleeved garment, or they come through when an arm goes up
         return hide === 'all' || hide === 'torso' || (y < 1.44 && (z < (fit ? -0.05 : -0.02) || (y < 1.42 && Math.abs(x) > wide(y) + (wide(y) < 0.004 ? -1 : 0.034 + 0.03 * smooth(1.2, 1.3, y)))));
       });
@@ -159,6 +162,10 @@ export function createOutfit({ body, head, bones, model, fit = null, changed = n
     const { index, gone } = covers.get(name), p = position.array; body.geometry.setIndex(index);
     // where a drawn triangle still reaches under the garment it dives below it
     for (let i = 0; i < position.count; i++) if (!isArm(i) && Math.abs(place.getX(i)) < 0.3 && place.getY(i) > Math.max(0.85, hem) && (gone[i] || place.getY(i) < 1.42)) { const seam = ['torso', 'back'].includes(hide) && place.getY(i) > 1.15 ? 1 - 0.4 * smooth(0.055, 0.09, Math.abs(place.getX(i))) - 0.6 * smooth(0.13, 0.165, Math.abs(place.getX(i))) : 1; const deep = (gone[i] ? 0.03 : 0.01 + (fit ? 0.03 : 0.022) * smooth(-0.012, 0.014, Math.abs(place.getX(i)) - wide(place.getY(i)))) * seam, x = place.getX(i), z = place.getZ(i) + (fit ? 0.02 : 0), r = Math.hypot(x, z) || 1; p[3 * i] -= (deep * x) / r; p[3 * i + 2] -= (deep * z) / r; }
+    // behind the armholes his shirt lies under the edge of what has no sleeves, not across it in steps
+    if (!fit && ['torso', 'back'].includes(hide)) for (let i = 0; i < position.count; i++) { const x = Math.abs(place.getX(i)), y = place.getY(i), z = place.getZ(i); if (isCollar(i) || y < 1.15 || x > 0.2) continue; const k = smooth(0.0, -0.05, z) * smooth(1.15, 1.25, y) * (1 - smooth(0.165, 0.2, x)); p[3 * i + 2] += 0.014 * k; if (y > 1.4) p[3 * i + 1] -= 0.01 * k * smooth(1.4, 1.46, y); }
+    // the shirt's collar lies over a waistcoat and inside a jacket
+    if (open) for (let i = 0; i < position.count; i++) if (isCollar(i)) { const x = place.getX(i), z = place.getZ(i), r = Math.hypot(x, z) || 1, out = (hide === 'back' ? 0.012 : -0.005 * smooth(1.55, 1.52, place.getY(i))); p[3 * i] += (out * x) / r; p[3 * i + 2] += (out * z) / r; }
     position.needsUpdate = true;
     if (hem > 0.7) return;
     // the trousers are drawn in under long skirts, or a thigh would come through when it moves; below the hem they are as wide as ever

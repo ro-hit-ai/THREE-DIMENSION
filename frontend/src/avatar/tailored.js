@@ -15,16 +15,18 @@ export function readGarment(buffer) {
   const take = (Type, count) => { const a = new Type(buffer, at, count); at += Math.ceil(a.byteLength / 4) * 4; return a; };
   const packed = take(Uint16Array, 3 * n), normal = take(Int8Array, 4 * n), uv = take(Uint16Array, 2 * n), bones = take(Uint8Array, 4 * n), weight = take(Uint8Array, 4 * n), index = take(Uint16Array, head.indices);
   const position = Float32Array.from(packed, (v, i) => head.min[i % 3] + (v / 65535) * (head.max[i % 3] - head.min[i % 3]));
-  takeIn(position);
+  takeIn(position, ['torso', 'back'].includes(head.hide));
   return { head, position, normal, uv, bones, weight, index };
 }
 
 const [SHOULDER, ELBOW, HAND] = [ARM.shoulder, ARM.elbow, ARM.hand].map((a) => new THREE.Vector3(...a)), step = THREE.MathUtils.smoothstep;
 /** Taken in by a tailor: the clothes were cut wide, which reads as a box on a small picture. Sleeves go closer to the arm, a jacket follows the waist, a collar lies nearer to the neck. Changes the positions (metres, the man's rest pose). */
-export function takeIn(position) {
+export function takeIn(position, sleeveless = false) { // sleeveless: its shoulders come down onto the shirt's, which hang lower than they were sewn, most of all behind
   const q = new THREE.Vector3(), a = new THREE.Vector3(), d1 = ELBOW.clone().sub(SHOULDER), d2 = HAND.clone().sub(ELBOW), l1 = d1.length(), l2 = d2.length(); d1.divideScalar(l1); d2.divideScalar(l2);
   for (let i = 0; i < position.length / 3; i++) {
     const x = position[3 * i], side = Math.sign(x) || 1; q.set(Math.abs(x), position[3 * i + 1], position[3 * i + 2]);
+    const cap = step(q.x, 0.13, 0.2) * step(q.y, 1.36, 1.42) * (1 - step(q.x, 0.24, 0.31)); if (cap > 0) q.y -= Math.max(0, q.y - 1.435) * 0.3 * cap; // the shoulder lies on the shoulder: no padding
+    if (sleeveless) q.y -= 0.026 * step(q.x, 0.115, 0.19) * step(q.y, 1.4, 1.46) * (0.45 + 0.2 * step(-q.z, -0.02, 0.04));
     const sleeve = step(q.x, 0.215, 0.29) * step(q.y, 0.98, 1.05); // from its place alone, so that both sides of a seam move alike
     if (sleeve > 0) {
       let h = q.clone().sub(SHOULDER).dot(d1); const low = h > l1; if (low) { h = q.clone().sub(ELBOW).dot(d2); a.copy(ELBOW).addScaledVector(d2, h); } else a.copy(SHOULDER).addScaledVector(d1, h);

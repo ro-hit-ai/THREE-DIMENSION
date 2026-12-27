@@ -7,7 +7,7 @@ import { keptBody, keptFigure, keptHair, startsFresh } from './dressUp.js';
 
 const FACE = [['/models/face-model/face-model.json', 'fetch'], ['/models/face-model/face-model.bin', 'fetch']];
 export const FIRST = { male: [
-  ['/models/male08/male08.glb', 'fetch'], ['/models/male08/head.jpg', 'image'], ['/models/male08/body.jpg', 'image'], ['/models/male08/hair.webp', 'image'],
+  ['/models/male08/male08.glb', 'fetch'], ['/models/male08/head.webp', 'image'], ['/models/male08/body.webp', 'image'], ['/models/male08/hair.webp', 'image'],
   ['/models/male08/skin-mask.png', 'image'], ...FACE,
 ], female: [
   ['/models/female01/female01.glb', 'fetch'], ['/models/female01/head.webp', 'image'], ['/models/female01/body.webp', 'image'], ['/models/female01/hair.webp', 'image'],
