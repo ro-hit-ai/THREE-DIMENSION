@@ -43,7 +43,7 @@ export function createTale({ story, send = () => {}, leader = true, two = false,
     /** What the page shows: one line to read, then what to do, then what to choose, then a moment's rest. */
     get now() {
       const lines = those(scene().says, picks);
-      if (read < lines.length) { const l = lines[read]; return { step: 'read', by: l.by ?? null, text: l.text ?? l, left: lines.length - read - 1 }; }
+      if (read < lines.length) { const l = lines[read]; return { step: 'read', by: l.by ?? null, text: l.text ?? l, cue: l.cue ?? null, left: lines.length - read - 1 }; }
       if (scene().end) return { step: 'end', end: scene().end };
       if (!worked()) return { step: 'do', kind: task().kind, ask: task().ask, found: found.length, need: needs(task(), picks) };
       if (!chosen()) return { step: 'choose', ask: choice().ask, options: options(), ...votes, split: !!(votes.me && votes.them && votes.me !== votes.them), left: Math.max(0, Math.ceil(TALK - clock)) };

@@ -132,7 +132,7 @@ export function oldcity({ calm = () => false } = {}) {
   const have = Array(MOST).fill(0), want = Array(MOST).fill(0), lit = new Set(); const MIST = own.mist.value.clone(); let dusk = 1, scene = 'below', time = 0, open = 0, eyes = 0;
   const place = {
     group: kit.group, background: '#24333f', fog: ['#24333f', 14, 60], light: { key: 0.62, keyTint: 0xb4c8dc, front: 3.0, frontTint: 0xd8d4cc, rim: 2.4, rimTint: 0xa8c4dc, room: 1 },
-    spots: { eye: [0, 2.05, 5.2], at: [0, 1.62, -2], me: [-0.68, 0.5, 2.75], them: [0.72, 0.35, -2.8], ...Object.fromEntries(NAMES.map((n, i) => [n, heads[i]])), lion: [0.05, 0, -5.2, 0], eyes: EYES },
+    spots: { eye: [0, 2.05, 5.2], at: [0, 1.62, -2], me: [-0.68, 0.5, 2.75], them: [0.72, 0.35, -2.8], ...Object.fromEntries(NAMES.map((n, i) => [n, heads[i]])), lion: [0.42, 0, -2.7, -0.12], eyes: EYES },
     when(name) { scene = name; time = 0; lit.clear(); open = eyes = 0; if (name !== 'answer') dusk = 1; },
     lit(id) { if (NAMES.includes(id)) lit.add(id); },
     update(dt, camera) {

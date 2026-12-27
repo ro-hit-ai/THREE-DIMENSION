@@ -1,7 +1,7 @@
 // "The Last Circus", the first story (docs/STORY.md). Only words and what follows what; the rules are in tale.js.
-// says: read one after the other; by: who speaks (nobody: the story itself). when: only after these choices. place: src/story/places/. ids: the place has a spot for each of them.
+// says: read one after the other; by: who speaks (nobody: the story itself). when: only after these choices. cue: what the animals or the phone wait for (cast.js). place: src/story/places/. ids: the place has a spot for each of them.
 
-const Z = 'Zoya', line = (text, when) => ({ text, when }), zoya = (text, when) => ({ by: Z, text, when });
+const Z = 'Zoya', line = (text, when, cue) => ({ text, when, cue }), zoya = (text, when, cue) => ({ by: Z, text, when, cue });
 
 export const LAST_CIRCUS = {
   id: 'last-circus', title: 'The Last Circus', part: 1, minutes: 10,
@@ -12,7 +12,7 @@ export const LAST_CIRCUS = {
       place: 'terrace',
       says: [
         'The year is 2090. The city floats above the clouds, and nobody alive has seen a real lion.',
-        'It is late. Your phone lights up in your hand.',
+        line('It is late. Your phone lights up in your hand.', undefined, 'ring'),
         zoya('You picked up. Good. I’m Zoya. I run the Circus of Light.'),
         zoya('Noor is gone. Our lion. He never leaves the ring, and tonight he walked out through the wall.'),
         zoya('He is made of light, and his light lasts until midnight. After that there is nothing left to find.'),
@@ -75,7 +75,7 @@ export const LAST_CIRCUS = {
       place: 'oldcity',
       says: [
         'He comes out between two houses, slowly. Through his mane you can see the wall behind him.',
-        'He isn’t afraid of you. He looks at the dark at the end of the street, and listens.',
+        line('He isn’t afraid of you. He looks at the dark at the end of the street, and listens.', undefined, 'hears'),
         zoya('You found him… He has four minutes left. I can bring him home from here. But he went there for a reason.'),
         zoya('I have decided for him his whole life. Tonight you decide.'),
       ],
@@ -91,8 +91,8 @@ export const LAST_CIRCUS = {
       place: 'circus', end: 'home',
       says: [
         'At midnight all the lights of the circus go out. Then one comes on again, in the middle of the ring.',
-        zoya('He is back. The elephants are dancing, can you hear them? Come any time. You never pay here again.'),
-        'Noor lies down. But his ears stay turned to the floor, and to what is under it.',
+        zoya('He is back. The elephants are dancing, can you hear them? Come any time. You never pay here again.', undefined, 'dance'),
+        line('Noor lies down. But his ears stay turned to the floor, and to what is under it.', undefined, 'lies'),
       ],
     },
     free: {
@@ -100,7 +100,7 @@ export const LAST_CIRCUS = {
       says: [
         'He runs. Up the walls, over the roofs, up through the clouds, and over the whole sleeping city.',
         'People stand at their windows. For one minute everybody sees a lion.',
-        zoya('It’s midnight. … Thank you. I would never have dared.'),
+        zoya('It’s midnight. … Thank you. I would never have dared.', undefined, 'midnight'),
       ],
     },
     light: {
@@ -116,7 +116,7 @@ export const LAST_CIRCUS = {
       place: 'oldcity', end: 'answer',
       says: [
         'You blow. It makes no sound that you can hear. Noor lifts his head.',
-        'For a long time nothing happens. Then, out of the dark, something answers.',
+        line('For a long time nothing happens. Then, out of the dark, something answers.', undefined, 'answers'),
         zoya('That is not a recording. That is not a recording!'),
         'Two eyes shine at the end of the street. They are not made of light.',
       ],

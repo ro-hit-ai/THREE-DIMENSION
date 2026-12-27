@@ -4,6 +4,7 @@ body.in-story.in-story #stage { right: 0; } /* Home draws past the edge */
 body.in-story :is(#topbar, #rail, #drawer, #world, #home) { display: none !important; }
 #story { position: fixed; inset: 0; z-index: 8; pointer-events: none; } #story[hidden] { display: none; }
 #story > header { position: absolute; left: 0; right: 0; top: env(safe-area-inset-top); display: flex; align-items: center; justify-content: space-between; padding: 10px 12px 34px 18px; background: linear-gradient(rgb(7 8 12 / 0.7), transparent); }
+#story > header { gap: 8px; } #story > header h2 { margin-inline-end: auto; }
 #story h2 { margin: 0; font-size: var(--t-strong); font-weight: 600; } #story button { pointer-events: auto; }
 .story-out { min-height: 44px; padding: 0 18px; border-radius: var(--r-pill); background: rgb(var(--glass) / 0.7); }
 .story-shade { position: absolute; inset: 0; background: #07080c; opacity: 0; transition: opacity 0.4s; } .story-shade.on { opacity: 1; }

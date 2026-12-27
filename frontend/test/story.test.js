@@ -88,3 +88,20 @@ test('the invitation to a story carries its code, and only that sentence does', 
   const t = storyInvitation('k7p 2qx', LAST_CIRCUS.title); assert.equal(invitedToStory(t), 'K7P2QX'); assert.equal(invitedTo(t), null); assert.equal(invitedHome(t), null);
   assert.equal(invitedToStory(homeInvitation('K7P2QX')), null); assert.equal(invitedToStory('play a story with me, <b>? The code is K7P 2QX.'), null);
 });
+
+test('Noor walks up to his spot and no further, faces where he runs, and the phone follows who speaks', async () => {
+  const { onTheRun, phoneFor, stepTo } = await import('../src/story/cast.js');
+  let p = [0.9, -12], n = 0, s; do { s = stepTo(p, [0.4, -2.7], 0.02); p = s.at; } while (!s.there && ++n < 2000); assert.deepEqual(p, [0.4, -2.7]); assert.ok(n > 400 && n < 520);
+  for (const at of [0, 9, 31]) { const a = onTheRun(at), b = onTheRun(at + 0.1), dx = b.at[0] - a.at[0], dz = b.at[2] - a.at[2]; assert.ok(Math.abs(Math.sin(a.yaw) - dx / Math.hypot(dx, dz)) < 0.05); assert.ok(a.at[2] < -8, 'before us'); }
+  assert.equal(phoneFor({ step: 'read', by: 'Zoya' }, false), 'open'); assert.equal(phoneFor({ step: 'read', by: 'Zoya' }, true), 'close'); assert.equal(phoneFor({ step: 'read', cue: 'ring' }, false), 'ring'); assert.equal(phoneFor({ step: 'choose' }, false), 'close');
+});
+test('every cue of the story is waited for by somebody', async () => {
+  const { readFile } = await import('node:fs/promises'), code = await readFile(new URL('../src/story/cast.js', import.meta.url), 'utf8');
+  for (const s of Object.values(LAST_CIRCUS.scenes)) for (const l of s.says) if (l.cue) assert.ok(code.includes(`'${l.cue}'`), l.cue);
+});
+
+test('every scene has music, of sounds that are known, never too many at once, and the same for both', async () => {
+  const { BEATS, musicFor, notesOf } = await import('../src/story/sound.js'), { KINDS } = await import('../src/world/tones.js');
+  for (const s of Object.keys(LAST_CIRCUS.scenes)) assert.ok(BEATS[musicFor(s, { way: 'storm' })], s);
+  for (const name of Object.keys(BEATS)) { let some = 0; for (let b = 0; b < 96; b++) { const n = notesOf(name, b); some += n.length; assert.deepEqual(n, notesOf(name, b)); assert.ok(n.length <= 5, name); for (const x of n) { assert.ok(KINDS[x.kind], x.kind); assert.ok(x.long > 0); for (const k of x.notes ?? []) assert.ok(k >= 28 && k <= 96, `${name} ${k}`); } } assert.ok(some > 20, name); }
+});

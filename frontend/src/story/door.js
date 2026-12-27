@@ -18,6 +18,6 @@ export function createStoryDoor(o) {
     /** friend: { code of their invitation or null, with, name, photo, invite (code, title) -> whether it went, back () to the chat } */
     play: (friend) => open({ friend }),
     /** After everybody has moved, before the picture. */
-    late() { story?.late(); }, open, get on() { return !!story?.on; }, get page() { return story; }, tick(dt) { story?.tick(dt); }, leave() { story?.leave(); },
+    late(dt) { story?.late(dt); }, open, get on() { return !!story?.on; }, get page() { return story; }, tick(dt) { story?.tick(dt); }, leave() { story?.leave(); },
   };
 }
