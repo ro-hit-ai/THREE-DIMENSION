@@ -1,7 +1,7 @@
-// The places of the stories (docs/STORY.md). Those that are not built yet are stand-ins.
+// The places of the stories (docs/STORY.md).
 import { circus } from './circus.js';
 import { oldcity } from './oldcity.js';
 import { skyroad } from './skyroad.js';
-import { standIn } from './standIn.js';
+import { terrace } from './terrace.js';
 
-export const STORY_PLACES = { terrace: standIn('terrace'), skyroad, circus, oldcity };
+export const STORY_PLACES = { terrace, skyroad, circus, oldcity };
