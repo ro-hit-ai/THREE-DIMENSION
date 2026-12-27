@@ -13,7 +13,7 @@ export const SHAPES = {
   classic: {
     half: 0.84, nose: 1.86, tail: -1.86, front: 1.18, rear: -1.14, r: 0.31, arch: 0.375, track: 0.71, sill: 0.2, lift: 0, round: 0.5, soft: 1, taper: 0.2, glass: 0, spokes: 8, rim: 0.19,
     belt: (z) => 0.79 + 0.035 * smooth(-0.5, -1.2, z) - 0.03 * smooth(0.7, 1.7, z), ridge: (z) => (z > 0 ? 0.9 - 0.1 * smooth(0.64, 1.7, z) : 0.88 - 0.06 * smooth(-0.8, -1.7, z)),
-    walls: '#ead9bf', seats: '#b97a4c', seam: '#8a5530', metal: '#aeb2bd', band: true, trim: classic,
+    walls: '#dccbb2', seats: '#8f5438', seam: '#d9b98c', metal: '#aeb2bd', band: true, trim: classic,
   },
   sport: {
     half: 0.92, nose: 2.08, tail: -1.98, front: 1.3, rear: -1.26, r: 0.33, arch: 0.385, track: 0.77, sill: 0.17, lift: 0, round: 0.42, soft: 0.55, taper: 0.12, glass: -0.03, spokes: 5, rim: 0.245,
