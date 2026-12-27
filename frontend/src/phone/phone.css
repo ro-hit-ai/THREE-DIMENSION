@@ -1,0 +1,20 @@
+/* The glass phone in the World (phone/index.js): thin blue glass, at the right beside the round buttons; on a phone a sheet at the bottom. */
+#world > .world-phone { position: absolute; z-index: 4; right: 96px; top: 16px; width: 340px; max-height: min(520px, calc(100% - 32px)); box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid rgb(150 196 255 / 0.5); border-radius: var(--r-sheet); background: linear-gradient(rgb(24 38 66 / 0.9), rgb(14 22 42 / 0.94)); box-shadow: 0 0 34px rgb(110 170 255 / 0.2), inset 0 0 22px rgb(120 180 255 / 0.08); backdrop-filter: blur(14px); color: #eef3ff; }
+#world > .world-phone[hidden] { display: none; }
+.world-phone > header { display: flex; align-items: center; gap: 8px; } .world-phone h2 { flex: 1; min-width: 0; margin: 0; font-size: var(--t-strong); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#world .world-phone button { min-height: 44px; } #world .world-phone :is(.phone-shut, .phone-back) { flex: none; width: 44px; padding: 0; display: grid; place-items: center; border-radius: 50%; }
+.phone-says { margin: 0; overflow-wrap: anywhere; } .phone-does { display: flex; gap: 8px; } #world .phone-does > button { flex: 1; } .phone-note { margin: 0; font-size: var(--t-small); }
+.phone-friends, .phone-chat { list-style: none; margin: 0; padding: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+#world .phone-friends button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 6px; border: 0; background: none; color: inherit; text-align: left; } #world .phone-friends button:hover { background: rgb(150 196 255 / 0.12); }
+.phone-first { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: rgb(150 196 255 / 0.2); font-weight: 600; } .phone-line { flex: 1; min-width: 0; display: grid; grid-template-columns: auto 1fr; column-gap: 8px; } .phone-line small { color: #a9cbff; align-self: center; } .phone-line > span { grid-column: 1 / -1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-small); font-weight: 400; opacity: 0.85; }
+.phone-new { flex: none; min-width: 22px; padding: 1px 7px; box-sizing: border-box; border-radius: var(--r-pill); background: var(--accent); color: var(--on-accent); text-align: center; font-size: var(--t-small); }
+.phone-chat { flex: 1; min-height: 120px; display: flex; flex-direction: column; gap: 6px; } .phone-chat > :first-child { margin-top: auto; } .phone-chat li { align-self: flex-start; max-width: 85%; padding: 7px 12px; border-radius: var(--r-card); background: rgb(150 196 255 / 0.16); overflow-wrap: anywhere; } .phone-chat li.mine { align-self: flex-end; background: var(--accent); color: var(--on-accent); } .phone-chat li > button { display: block; margin-top: 6px; } .phone-chat li.phone-empty { align-self: center; background: none; opacity: 0.85; }
+.phone-write { display: flex; gap: 8px; } #world .phone-write input { flex: 1; min-height: 44px; border-radius: var(--r-pill); padding-inline: 16px; font-size: 16px; } #world .phone-write button { border-radius: var(--r-pill); }
+@media (max-width: 760px) {
+  #world > .world-phone { left: 10px; right: 10px; top: auto; bottom: 12px; width: auto; max-height: min(420px, 62%); }
+  #world > .world-phone[data-state='rings'] { right: 84px; top: 64px; bottom: auto; }
+  #world:has(> .world-phone:not([hidden], [data-state='rings'])) > :is(.world-ways, .world-chat, .world-signs, .world-pet, .world-hint) { display: none; }
+  body.typing #world > .world-phone { max-height: calc(100% - 20px); bottom: 10px; } body.typing #world:has(> .world-phone:not([hidden], [data-state='rings'])) > .world-side { display: none; }
+}
+@media (max-height: 480px) { #world > .world-phone { top: 8px; bottom: 8px; max-height: none; } #world > .world-phone[data-state='rings'] { bottom: auto; } }
+@media (min-width: 761px) and (max-width: 900px) and (min-height: 481px) { #world > .world-phone { top: 72px; max-height: min(520px, calc(100% - 160px)); } } /* below who is here */

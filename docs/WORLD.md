@@ -131,3 +131,12 @@ message, mute, remove, block, report and leaving. How ten look was checked with 
 Not checked: two real computers, a real phone, more than two real people at once.
 
 A block made in Friends is taken back in Friends; one made on the square is taken back on the square.
+
+## The glass phone
+
+When a friend writes while one walks about on the square, a thin glass phone lights up in our avatar's hand, with the message beside it: *Later* or *Open*. The round button *Friends* opens it too: all friends with
+their last line, and each chat to read and answer without leaving the square; *All of Friends* leads to the whole page. Messages are the ones of Friends (`dating/people.js` `talks`, `read`, `write`), nothing new on the server.
+
+`src/phone/messages.js` says what is shown in one line and for whom it rings (once for each new message); `src/phone/index.js` is the pane; the phone in the hand is the story's (`story/holo/phone.js`), loaded when it is first needed.
+On the square one looks for new messages every 9 seconds, in an open chat every 4. An invitation is told in words and answered in Friends. It is put away when somebody asks us something, on a ride and in a group; in a seat only the
+pane is there. The others do not see the phone in our hand yet. There is no ringing sound.

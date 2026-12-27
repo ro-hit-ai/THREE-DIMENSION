@@ -321,6 +321,11 @@ export function createPeople({ box, me, options, dates, evenings = null, visits 
     /** The newest invitation to a date they sent within so many ms, { code, place }, or null (talk.js `theirInvitation`). */
     async asked(id, within, how) { const r = await getMessages(me(), id); return r.ok ? theirInvitation(r.body.messages, within, how) : null; },
     get friends() { return data ? data.matches.length : null; },
+    /** For the phone in the World (phone/): our friends with what was last written, newest first. */
+    lookSoon(ms) { if (me() && !busy && Date.now() - asked >= ms) look(); },
+    talks: () => (data?.matches ?? []).map((m) => ({ id: m.id, name: m.display_name, unread: m.unread, last: m.last })),
+    /** The messages with a friend after this one; theirs count as seen. null: they could not be read. */
+    async read(id, after = 0) { const r = await getMessages(me(), id, after); if (r.ok && data?.matches.find((m) => m.id === id)?.unread) load(); return r.ok ? r.body.messages : null; },
     /** How many people are suggested now. */
     get waiting() { return data?.suggestions.length ?? 0; },
     get news() { return data ? countNews(data.matches, seen()) : 0; },
