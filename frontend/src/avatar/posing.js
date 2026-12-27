@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-const CURL = { rest: [0.14, 0.1, 0.17, 0.2, 0.23, 1], hip: [0.05, 0.2, 0.28, 0.34, 0.4, 0.9], pocket: [-0.05, 0.3, 0.36, 0.42, 0.46, 1], round: [0.25, 0.42, 0.46, 0.5, 0.52, 1], soft: [0.12, 0.16, 0.24, 0.32, 0.38, 0.95] };
+const CURL = { rest: [0.16, 0.3, 0.3, 0.3, 0.3, 1], hip: [0.05, 0.2, 0.28, 0.34, 0.4, 0.9], pocket: [-0.05, 0.3, 0.36, 0.42, 0.46, 1], round: [0.25, 0.42, 0.46, 0.5, 0.52, 1], soft: [0.12, 0.16, 0.24, 0.32, 0.38, 0.95] };
 
 /**
  * The poses of each figure, in turn; the first is the one the first screen opens with. Even ones stand on the left leg, odd ones on the right (stand.js).
@@ -56,7 +56,7 @@ export function measureTrunk(root, { every = 3, middle = 0 } = {}) {
 /** @param stance stand.js createStance: which leg, the how manieth stand it is (count) and how far the change is (over) */
 export function createPosing({ root, arms, ctx, kind }) {
   const poses = POSES[kind]; let trunk = null, start = 0, w = 0, seen = '', tick = 0, wide = 0;
-  const own = { k: 0, head: [0, 0, 0], fingers: { l: CURL.rest, r: CURL.rest } }, at = (n) => poses[(((start + n) % poses.length) + poses.length) % poses.length];
+  const own = { k: 0, head: [0, 0, 0], fingers: { l: CURL.rest, r: CURL.rest } }, sides = poses?.map((p) => ({ ...p, l: p.r, r: p.l, head: [p.head[0], -p.head[1], -p.head[2]] })), at = (n) => (start % 2 ? sides : poses)[(((start + n) % poses.length) + poses.length) % poses.length];
   // a point of the body as it was measured, taken along by the hips or by the chest
   const on = (joint, x, y, z) => { const o = joint === 'hips' ? arms.size.hips : arms.size.hips.clone().add(arms.size.spine); const b = joint === 'hips' ? o : o.clone().sub(arms.size.hips).applyQuaternion(arms.W.hips).add(arms.size.hips); return V(x + arms.size.hips.x, y, z).sub(o).applyQuaternion(arms.W[joint]).add(b); };
   const belly = (y) => Math.max(...[-0.18, -0.12, -0.06, 0, 0.06, 0.12, 0.18].flatMap((x) => [y, y + 0.05].map((h) => trunk.front(x, h)))), full = () => wide > 0.08; // full: over a skirt or a long coat (armRoom); the hands lie higher then, at the waist
@@ -77,8 +77,8 @@ export function createPosing({ root, arms, ctx, kind }) {
     own, get name() { return now?.name ?? null; },
     /** Clothes or body have changed: measure again. */
     anew() { trunk = null; },
-    /** Which pose is the first: a different one for each of many. */
-    from(n) { start = poses ? 2 * Math.round(n / 2) : 0; },
+    /** Which pose is the first: a different one for each of many. From an odd one on all of them are mirrored, for one stands on the other leg then. */
+    from(n) { start = poses ? Math.abs(Math.round(n)) % poses.length : 0; },
     /** Before anything is moved. room: stand.js armRoom; free: 0..1, how far the arms have nothing else to do */
     before(stance, free, room = 0) {
       wide = room;

@@ -20,7 +20,7 @@ export const BUILDS = { male: HIS, female: HER };
 /** The figure everybody has, under any body shape: a waist, long lean limbs and trousers that follow the leg. The bodies as they came are cut wide, like work clothes. */
 export const FIGURE = {
   male: { chest: [1.0, 0.95], waist: [0.9, 0.9], hips: [0.92, 0.92], neck: 0.76, nape: 0.72, upper: 0.93, fore: 0.9, thigh: 0.9, calf: 0.8, foot: 0.88, shoulders: 0.004, arms: -0.03 },
-  female: { chest: [0.97, 1.0], waist: [0.88, 0.88], hips: [0.98, 0.98], neck: 0.92, upper: 0.88, fore: 0.9, thigh: 0.93, calf: 0.8, foot: 0.84, shoulders: -0.004, arms: -0.03 },
+  female: { chest: [0.97, 1.0], waist: [0.88, 0.88], hips: [0.98, 0.98], neck: 0.92, nape: 0.76, upper: 0.88, fore: 0.9, thigh: 0.93, calf: 0.8, foot: 0.84, shoulders: -0.004, arms: -0.03 },
 };
 const both = (a, b) => (Array.isArray(a) ? a.map((v, i) => v * (b?.[i] ?? 1)) : a * (b ?? 1));
 /** A body shape on that figure. */

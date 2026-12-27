@@ -178,6 +178,16 @@ export function createOutfit({ body, head, bones, model, fit = null, changed = n
     }
     position.needsUpdate = true;
   }
+  /** A shirt worn in a skirt: what is below the waistband is not drawn (clear() brings it back). */
+  let tucked = null;
+  function tuckIn() {
+    if (!tucked) {
+      const inside = Array.from({ length: position.count }, (_, i) => !isArm(i) && Math.abs(place.getX(i)) < 0.23 && place.getY(i) > 0.86 && place.getY(i) < 1.048), index = [];
+      for (let t = 0; t < allOfBody.count; t += 3) { const v = [allOfBody.getX(t), allOfBody.getX(t + 1), allOfBody.getX(t + 2)]; if (!v.every((i) => inside[i])) index.push(...v); }
+      tucked = new THREE.Uint16BufferAttribute(index, 1);
+    }
+    body.geometry.setIndex(tucked);
+  }
   function garment(def, material) {
     const s = shell(), g = new THREE.BufferGeometry(), p = new Float32Array(position.count * 3);
     for (let i = 0; i < position.count; i++) for (let k = 0; k < 3; k++) p[3 * i + k] = position.array[3 * i + k] + s.normal[3 * i + k] * s.lie[i] * def.off;
@@ -200,18 +210,20 @@ export function createOutfit({ body, head, bones, model, fit = null, changed = n
     return girths.get(k);
   }
   /** Cloth hanging from the waist: a tube round the body that only widens on its way down. It goes with the thighs and, below the knee, with the shins, so that it lies over them when someone sits; what a leg still reaches is moved out of its way (keepOffLegs). over: what is worn over it (tailored.js); it stays inside that and comes to its own width below the hem. */
-  function skirt(top, bottom, flare, off, material, wave = 0, over = null) {
-    const ROWS = over ? 40 : top - bottom > 0.6 ? 28 : 18, N = 48, p = [], part = [], si = [], sw = [], index = [], pelvis = boneAt('Pelvis'), legs = [boneAt('L_Thigh'), boneAt('R_Thigh')], shins = [boneAt('L_Calf'), boneAt('R_Calf')], loose = [];
+  function skirt(top, bottom, flare, off, material, wave = 0, over = null, tucked = false) { // tucked: the shirt is in it, so it goes from the waist to the hips and not round the shirt's hem
+    const ROWS = over ? 40 : top - bottom > 0.6 ? 28 : 18, N = 48, p = [], part = [], si = [], sw = [], index = [], pelvis = boneAt('Pelvis'), spine = boneAt('Spine'), legs = [boneAt('L_Thigh'), boneAt('R_Thigh')], shins = [boneAt('L_Calf'), boneAt('R_Calf')], loose = [];
+    // the waistband moves with the shirt in it: how much of the shirt goes with the spine there
+    const band = (y) => { const near = (h) => { let sum = 0, all = 0; for (let i = 0; i < position.count; i++) { if (isArm(i) || Math.abs(place.getY(i) - h) > 0.025 || Math.abs(place.getX(i)) > 0.23) continue; for (let c = 0; c < 4; c++) { const b = body.geometry.attributes.skinIndex.getComponent(i, c), w = body.geometry.attributes.skinWeight.getComponent(i, c); all += w; if (b !== pelvis && !legs.includes(b)) sum += w; } } return all ? sum / all : 0; }; return smooth(0.95, 1.0, y) * (bands.get(y) ?? bands.set(y, near(y)).get(y)); }, bands = new Map();
     let wide = girth(top).map(() => 0), held = null;
     for (let j = 0; j <= ROWS; j++) {
-      const t = j / ROWS, y = top + (bottom - top) * t, g = girth(Math.max(0.35, y));
+      const t = j / ROWS, y = top + (bottom - top) * t, round = tucked && y > 0.86 ? smooth(0.86, top, y) : 0, hips = round > 0 ? girth(0.86) : null, g = hips ? girth(top).map((v, i) => hips[i] + (v - hips[i]) * round) : girth(Math.max(0.35, y));
       wide = wide.map((v, i) => Math.max(v, g[i])); wide = wide.map((v, i) => Math.max(v, (wide[(i + 47) % 48] + v + wide[(i + 1) % 48]) / 3));
       const inside = over && insideOf(over, y), past = over ? over.head.hem - y : 0, short = over?.head.hem > 0.7, free = !over ? 1 : inside ? 0 : smooth(0, short ? 0.06 : 0.16, past), fall = !over || short || !free ? free : Math.min(1, past / (over.head.hem - bottom)); // below a garment: free, how far it moves by itself again; fall, how far it is at its own width
       if (inside) held = inside.map((v, i) => ({ ...v, r: v.open ? Math.max(v.r - 0.012, g[i] + 0.003) : v.r - 0.014 }));
       for (let i = 0; i <= N; i++) {
-        const a = (i / N) * 2 * Math.PI, h = held?.[i % N], fold = 0.75 * Math.sin(a * 8) + 0.45 * Math.sin(a * 5 + 1.3), own = wide[i % N] + off + flare * t ** 1.25 + wave * t * fold, r = h ? Math.min(own, Math.max(h.r + (own - h.r) * fall, inside ? 0 : g[i % N] + 0.008)) : own, x = Math.sin(a) * r, side = smooth(-0.09, 0.09, x), k = smooth(0.98, 0.74, y), below = 0.75 * smooth(0.6, 0.4, y);
+        const a = (i / N) * 2 * Math.PI, h = held?.[i % N], fold = 0.75 * Math.sin(a * 8) + 0.45 * Math.sin(a * 5 + 1.3), own = wide[i % N] + off + (tucked ? 0.011 * smooth(0.94, 1.0, y) : 0) + flare * t ** 1.25 + wave * t * fold, r = h ? Math.min(own, Math.max(h.r + (own - h.r) * fall, inside ? 0 : g[i % N] + 0.008)) : own, x = Math.sin(a) * r, side = smooth(-0.09, 0.09, x), k = smooth(0.98, 0.74, y), below = 0.75 * smooth(0.6, 0.4, y);
         let left = k * side, right = k * (1 - side); if (h) { left = h.l + (left - h.l) * free; right = h.t + (right - h.t) * free; } // under a garment it moves with that
-        p.push(x, y, Math.cos(a) * r); part.push(0); const shin = below * (h ? free : 1), four = [[pelvis, Math.max(0, 1 - left - right)], [legs[0], left * (1 - shin)], [legs[1], right * (1 - shin)], [shins[0], left * shin], [shins[1], right * shin]].sort((m, n) => n[1] - m[1]).slice(0, 4), all = four.reduce((sum, [, w]) => sum + w, 0);
+        p.push(x, y, Math.cos(a) * r); part.push(0); const shin = below * (h ? free : 1), waist = !tucked ? 0 : band(y), rest = Math.max(0, 1 - left - right), four = [[pelvis, rest * (1 - waist)], [spine, rest * waist], [legs[0], left * (1 - shin)], [legs[1], right * (1 - shin)], [shins[0], left * shin], [shins[1], right * shin]].sort((m, n) => n[1] - m[1]).slice(0, 4), all = four.reduce((sum, [, w]) => sum + w, 0);
         loose.push(h ? free : 1); si.push(...four.map(([b]) => b)); sw.push(...four.map(([, w]) => w / all));
       }
     }
@@ -487,7 +499,7 @@ export function createOutfit({ body, head, bones, model, fit = null, changed = n
     }
     if (look.bottom !== 'trousers') {
       const long = look.bottom === 'longskirt';
-      group.skin(skirt(0.985, long ? 0.12 : 0.5, long ? 0.105 : 0.06, 0.004, clothMaterial({ a: look.bottomColor ?? '#34405a', b: look.bottomPattern === 'plain' ? hemOf(look.bottomColor ?? '#34405a') : look.bottomColor2, kind: look.bottomPattern, trim: 0.012, cut: [0, 0, 1, long ? 0.12 : 0.5] }), long ? 0.02 : 0.014, sewn));
+      group.skin(skirt(def ? 0.985 : 1.06, long ? 0.12 : 0.5, long ? 0.105 : 0.06, 0.004, clothMaterial({ a: look.bottomColor ?? '#34405a', b: look.bottomPattern === 'plain' ? hemOf(look.bottomColor ?? '#34405a') : look.bottomColor2, kind: look.bottomPattern, trim: 0.012, cut: [0, 0, 1, long ? 0.12 : 0.5] }), long ? 0.02 : 0.014, sewn, !def));
     }
     wearNeck(look, closed);
     /** The point of the head as it is now that was at x, y, z on the shipped one. */
@@ -498,6 +510,7 @@ export function createOutfit({ body, head, bones, model, fit = null, changed = n
     if (at) { let a = 0, b = 0; for (let i = 0; i < shipped.length; i += 3) if (shipped[i + 1] > 1.72) { a = Math.max(a, Math.abs(shipped[i])); b = Math.max(b, Math.abs(at[i])); } grow = Math.max(0.95, Math.min(1.12, b / a)); }
     slimLegs(look.bottom !== 'trousers' && look.legs !== 'trousers');
     if (under) hideUnder(under); // last: things are measured on the whole body
+    else if (!def && look.bottom !== 'trousers') tuckIn();
     return { grow, hatPlane: wearHat(look.hat, look.hatColor, hair, grow), covered: !!def?.closed, sewn }; // sewn: the garment made as cloth, for hair that lies on it (hairOver.js)
   }
   /** Before the body's vertices change (another figure, female.js): takes everything off and gives the legs back their own shape. */
