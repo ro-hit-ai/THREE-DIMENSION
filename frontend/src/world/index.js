@@ -323,6 +323,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
     unfold(false); looked = false; openIn.checked = !lobby.state.open; place('plaza'); showTricks(false); toStroke = null; petBtn.hidden = !pets?.pet;
     if (pets?.pet) { petBtn.lastChild.textContent = pets.pet.name; petBtn.setAttribute('aria-label', `${pets.pet.name}: tricks`); } pets?.onSquare((act) => lobby.pet(act), onGround);
     opener.setAttribute('aria-pressed', 'true'); lobby.enter();
+    if (document.activeElement !== opener) more.focus({ preventScroll: true }); // what was pressed is gone: the keyboard goes on here
     return null;
   }
   function still() { chat.show(false); clouds.clear(); const a = getAvatar(); a.setWalk?.(0); a.setSit?.(null); a.setLookAt?.(null); a.object3d.rotation.y = 0; held.clear(); pets?.onSquare(null, null); showTricks(false); toStroke = null; floats.forEach((f) => dropTag(f.t)); floats = []; sync(); }
