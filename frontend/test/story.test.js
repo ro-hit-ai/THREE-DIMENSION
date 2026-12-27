@@ -82,3 +82,9 @@ test('two lean together, and both see the car at the same place', () => {
   assert.equal(a.at.x, WIDE); assert.ok(Math.abs(a.at.x - b.at.x) < 0.3 && Math.abs(a.at.s - b.at.s) < 2.5);
   b.take({ flight: [NaN, 1, 2, 3] }); b.take({ flight: 'x' }); assert.ok(Number.isFinite(b.at.s));
 });
+
+test('the invitation to a story carries its code, and only that sentence does', async () => {
+  const { homeInvitation, invitedHome, invitedTo, invitedToStory, storyInvitation } = await import('../src/dating/talk.js');
+  const t = storyInvitation('k7p 2qx', LAST_CIRCUS.title); assert.equal(invitedToStory(t), 'K7P2QX'); assert.equal(invitedTo(t), null); assert.equal(invitedHome(t), null);
+  assert.equal(invitedToStory(homeInvitation('K7P2QX')), null); assert.equal(invitedToStory('play a story with me, <b>? The code is K7P 2QX.'), null);
+});

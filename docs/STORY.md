@@ -28,6 +28,9 @@ One page leads and alone says how far the story is; the other sends what it foun
 want different things they have 45 seconds to talk, then a coin decides; if only one answers, that counts after 60. If one leaves, the other goes on alone. The flight: both lean, and
 the car does what both together want. One cannot fail; a missed spark comes again.
 
+One asks the other along from their chat in *Friends* (*Play a story*); the invitation carries the code of a room for two (`talk.js`, `storyInvitation`) and has a button for three hours.
+While waiting one can start alone. Who invited leads and stands at `me`, the other one at `them`. They can write to each other under the card. The way in alone is *Story* in the World.
+
 ## What a place gives
 
 A function like those in `src/places/index.js`: `(options) => { group, background, fog, light, update(dt), dispose() }`, and besides:
