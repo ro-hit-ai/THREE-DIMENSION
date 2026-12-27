@@ -141,15 +141,15 @@ function quads() {
 /** The houses round the square, in sixteen places with a street in every fourth, and the town behind them. Returns the near row, for the floor to mirror. */
 function* houses(kit, r) {
   const q = quads(), names2 = quads(), WALL = ['#d59a80', '#8ba3b0', '#dfc39c', '#a99bb4', '#c48f84', '#e4d8c6'], one = new THREE.Color(1, 1, 1), row = [];
-  const house = (a, d, w, floors, deep, near, n0 = 0) => {
-    const s = Math.sin(a), c = Math.cos(a), put = (x, y, z) => [s * (d + z) + c * x, y, c * (d + z) - s * x], F = 3.1, base = near ? 3.9 : 0, H = base + floors * F, first = near ? n0 % 4 : Math.floor(r() * 4), u0 = first / 4, wash = WALL[near ? (n0 * 5) % 6 : Math.floor(r() * 6)], tint = new THREE.Color(wash).multiplyScalar(near ? 0.6 : 0.4); if (!near) tint.lerp(new THREE.Color('#2b335c'), 0.6);
+  const house = (a, d, w, floors, deep, near, n0 = 0, haze = 0) => {
+    const s = Math.sin(a), c = Math.cos(a), put = (x, y, z) => [s * (d + z) + c * x, y, c * (d + z) - s * x], F = 3.1, base = near ? 3.9 : 0, H = base + floors * F, first = near ? n0 % 4 : Math.floor(r() * 4), u0 = first / 4, wash = WALL[near ? (n0 * 5) % 6 : Math.floor(r() * 6)], tint = new THREE.Color(wash).multiplyScalar(near ? 0.6 : 0.4); if (!near) tint.lerp(new THREE.Color('#2b335c'), 0.6).lerp(new THREE.Color('#7a5570'), haze);
     const wall = (x0, z0, x1, z1, n, k) => {
       const len = Math.max(1, Math.round(Math.hypot(x1 - x0, z1 - z0) / 1.95)) / 8, up = tint.clone().multiplyScalar(k), lit = one.clone().multiplyScalar(1.15 * k);
       if (near) q.add([put(x0, 0, z0), put(x1, 0, z1), put(x1, base, z1), put(x0, base, z0)], [[u0, 0.002], [u0 + len, 0.002], [u0 + len, 0.198], [u0, 0.198]], n, lit);
       for (let f = 0; f < floors; f += 4) { const m = Math.min(4, floors - f), y0 = base + f * F, y1 = y0 + m * F, shift = u0 + (f / 4) * 0.375, dim = up.clone().multiplyScalar(0.7), glow = up.clone().multiplyScalar(near ? 1.35 : 1.1); q.add([put(x0, y0, z0), put(x1, y0, z1), put(x1, y1, z1), put(x0, y1, z0)], [[shift, 0.2], [shift + len, 0.2], [shift + len, 0.2 + 0.2 * m], [shift, 0.2 + 0.2 * m]], n, [glow, glow, dim, dim]); }
     };
     wall(w / 2, 0, -w / 2, 0, [-s, 0, -c], 1); wall(-w / 2, 0, -w / 2, deep, [-c, 0, s], 0.6); wall(w / 2, deep, w / 2, 0, [c, 0, -s], 0.6);
-    const inside = { at: [s * d, 0, c * d], turn: [0, a, 0] }, edge = near ? '#a89c92' : '#2c3156';
+    const inside = { at: [s * d, 0, c * d], turn: [0, a, 0] }, edge = near ? '#a89c92' : haze ? '#4a3d5e' : '#2c3156';
     kit.add(kit.box(w + 0.5, 0.35, deep + 0.5), edge, { at: [0, H + 0.15, deep / 2], inside, floor: false }); if (!near) return;
     kit.add(kit.box(w + 0.24, 0.16, 0.3), edge, { at: [0, base, 0], inside, floor: false }).add(kit.box(w, 0.05, 0.06), '#ffcf8a', { at: [0, H - 0.06, -0.2], inside, glow: 1.5 }); // a line of light under the roof
     for (let k = 0; k < 2; k++) { // over each shop its cloth and its name
@@ -162,6 +162,11 @@ function* houses(kit, r) {
   };
   let n = 0; for (let i = 0; i < 16; i++) if (i % 4 !== 2) { house((i / 16) * 2 * Math.PI, 23.5, 8.7, i % 4 === 0 ? 2 : 1, 5, true, n++); yield; }
   for (let i = 0; i < 28; i++) { const a = ((i + 0.3 + 0.4 * r()) / 28) * 2 * Math.PI, street = Math.abs(((a / (Math.PI / 2)) % 1) - 0.5) < 0.09; if (!street) house(a, 35 + 4 * r(), 8 + 2 * r(), 3 + Math.floor(r() * 3), 5, false); } // the streets stay open to the sky
+  for (let k = 0; k < 4; k++) for (const side of [-1, 1]) for (const [off, d, w, floors, haze] of [[0.13, 45, 6, 2, 0.2], [0.075, 47, 4, 1, 0.36]]) { // down every street the town steps down on both sides, paler the further off: the sky has no straight edge
+    const a = (k + 0.5) * (Math.PI / 2) + side * (off + 0.012 * ((k + floors) % 2)), top = floors * 3.1 + 0.3, at = [d * Math.sin(a), 0, d * Math.cos(a)], inside = { at, turn: [0, a, 0] }; house(a, d, w, floors, 4, false, 0, haze);
+    if (floors === 2) kit.add(kit.tube(0.75, 0.75, 1.3, 9), '#4a3d5e', { at: [side * 0.8, top + 1.4, 1.5], inside, floor: false }).add(kit.tube(0.02, 0.95, 0.7, 9), '#40355a', { at: [side * 0.8, top + 2.4, 1.5], inside, floor: false }).add(kit.box(1, 0.8, 1), '#352c4a', { at: [side * 0.8, top + 0.35, 1.5], inside, floor: false }); // a water tower
+    else kit.add(kit.box(1.4, 1.1, 1.4), '#443a5c', { at: [-side * 1.2, top + 0.5, 1.6], inside, floor: false });
+  }
   yield; const map = paint(2048, 1024, front, { seed: 23, repeat: [1, 1] }); yield; const shine = paint(1024, 512, names); map.anisotropy = 8;
   kit.mesh(q.build(), new THREE.MeshBasicMaterial({ map, vertexColors: true }), 'houses');
   kit.mesh(names2.build(), new THREE.MeshBasicMaterial({ map: shine, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }), 'names');
@@ -186,6 +191,12 @@ function* green(kit, r, lamps) {
     for (const [lx, ly, lz, s] of lumps) for (let k = 0; k < 34; k++) { out.set(r() - 0.5, r() - 0.42, r() - 0.5).normalize(); const f = 0.55 + 0.45 * r(); card(lx + out.x * s * f, ly + out.y * s * f * 0.85, lz + out.z * s * f, (0.75 + 0.35 * r()) * t, out, colour, 0.55 + 0.45 * f); }
     yield;
   }
+  const usual = r; r = seeded(77); // a slim poplar at every corner where a street leaves: the sky ends in leaves there, not at a wall
+  for (let k = 0; k < 4; k++) { for (const side of [-1, 1]) {
+    const at = (k + 0.5) * (Math.PI / 2) + side * (0.165 + 0.012 * r()), d = 21.4 + r(), x = d * Math.sin(at), z = d * Math.cos(at), tall = 8.4 + 1.6 * r(); kit.add(kit.tube(0.1, 0.17, 2.4, 7), '#43372e', { at: [x, 1.2, z] });
+    for (let i = 0; i < 190; i++) { const u = (i + r()) / 190, wide = 1.05 * Math.sin(Math.PI * Math.min(1, 0.14 + 0.86 * u) ** 0.75) + 0.08; out.set(r() - 0.5, 0.25 * r(), r() - 0.5).normalize(); const f = wide * (0.55 + 0.45 * r()); card(x + out.x * f, 1.3 + u * (tall - 1.3), z + out.z * f, 0.95 - 0.3 * u, out, k % 2 ? '#3f6f58' : '#44745a', 0.62 + 0.2 * r()); }
+  } yield; }
+  r = usual;
   // a clipped hedge in a stone trough all round, four gaps to walk out by
   for (let i = 0; i < 48; i++) {
     if (i % 4 === 0) yield; if (i % 12 === 6) continue; const at = (i / 48) * 2 * Math.PI, inside = { at: [10.15 * Math.sin(at), 0, 10.15 * Math.cos(at)], turn: [0, at, 0] }, s = Math.sin(at), co = Math.cos(at);
@@ -198,7 +209,7 @@ function* green(kit, r, lamps) {
 }
 
 /** How the studio's lamps light whoever stands here. */
-export const EVENING = { key: 0.95, keyTint: 0xffdcb8, front: 6, frontTint: 0xffd6ae, rim: 1.8, rimTint: [0xf0e6e4, 0xffb070], room: 0.85 }; // the first of the two behind only a little cooler: blue turned brown hair purple
+export const EVENING = { key: 0.95, keyTint: 0xffe2c6, front: 6, frontTint: 0xffe8d4, rim: 1.8, rimTint: [0xf0e6e4, 0xffb070], room: 0.85 }; // the first of the two behind only a little cooler: blue turned brown hair purple
 /** The square, a piece at a time (ahead.js): the first screen shows it as soon as it is ready, and then the World has it already. */
 export function* plazaInSteps({ calm = () => false } = {}) {
   const lamps = LAMPS.map(([x, z]) => ({ at: [x, 2.7, z], colour: '#ffac62', power: 2.1, reach: 2.2 })); lamps.push({ at: [0, 1.95, 0], colour: '#ffdcc0', power: 1.5, reach: 1.5 });
