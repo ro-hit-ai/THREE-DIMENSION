@@ -90,9 +90,9 @@ test('the invitation to a story carries its code, and only that sentence does', 
 });
 
 test('Noor walks up to his spot and no further, faces where he runs, and the phone follows who speaks', async () => {
-  const { onTheRun, phoneFor, stepTo } = await import('../src/story/cast.js');
+  const { pathOf, phoneFor, stepTo } = await import('../src/story/cast.js');
   let p = [0.9, -12], n = 0, s; do { s = stepTo(p, [0.4, -2.7], 0.02); p = s.at; } while (!s.there && ++n < 2000); assert.deepEqual(p, [0.4, -2.7]); assert.ok(n > 400 && n < 520);
-  for (const at of [0, 9, 31]) { const a = onTheRun(at), b = onTheRun(at + 0.1), dx = b.at[0] - a.at[0], dz = b.at[2] - a.at[2]; assert.ok(Math.abs(Math.sin(a.yaw) - dx / Math.hypot(dx, dz)) < 0.05); assert.ok(a.at[2] < -8, 'before us'); }
+const run = pathOf([[0, 0, -2], [0, 1, -8], [4, 3, -16], [-3, 9, -40]]), a = run.at(0), z = run.at(run.long + 5); assert.ok(run.long > 38 && run.long < 60); assert.deepEqual(a.at, [0, 0, -2]); assert.ok(Math.abs(z.at[2] + 40) < 1e-6, 'it ends at the last point'); assert.ok(Math.cos(a.yaw) < -0.9, 'away from us'); assert.ok(run.at(20).pitch < 0, 'upwards');
   assert.equal(phoneFor({ step: 'read', by: 'Zoya' }, false), 'open'); assert.equal(phoneFor({ step: 'read', by: 'Zoya' }, true), 'close'); assert.equal(phoneFor({ step: 'read', cue: 'ring' }, false), 'ring'); assert.equal(phoneFor({ step: 'choose' }, false), 'close');
 });
 test('every cue of the story is waited for by somebody', async () => {

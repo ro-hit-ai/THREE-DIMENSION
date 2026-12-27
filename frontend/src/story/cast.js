@@ -1,23 +1,24 @@
 // Who comes on in a story and when (docs/STORY.md): the animals of light in a scene, and the glass phone in our own hand. What they can do is in holo/; which line they wait for is a `cue` in the story's words.
+import * as THREE from 'three';
 import { createHoloAnimal } from './holo/animals.js';
 import { createHoloPhone } from './holo/phone.js';
 
 const far = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 /** One step on the ground from `at` towards `to`: { at, yaw, there }. at, to: [x, z]. */
 export function stepTo(at, to, by) { const d = far(at, to), k = d > by ? by / d : 1; return { at: [at[0] + (to[0] - at[0]) * k, at[1] + (to[1] - at[1]) * k], yaw: Math.atan2(to[0] - at[0], to[1] - at[1]), there: d <= by }; }
-/** Where he is on his run over the clouds, `s` metres after the start: a wide round before us, up and down over the roofs. */
-export const RUN = { x: 0, y: 2.6, z: -17, wide: 11, deep: 6, high: 1.5 }, NARROW = { wide: 3.6, deep: 9, z: -19 }; // upright on a phone he runs towards us and away
-export function onTheRun(s, run = RUN) {
-  const w = (-2 * s) / (run.wide + run.deep), p = (a) => [run.x + run.wide * Math.sin(a), run.y + run.high * Math.sin(2 * a), run.z + run.deep * Math.cos(a)], [x, y, z] = p(w), n = p(w - 0.02);
-  return { at: [x, y, z], yaw: Math.atan2(n[0] - x, n[2] - z), pitch: -Math.atan2(n[1] - y, Math.hypot(n[0] - x, n[2] - z)) };
+/** Along the points a place gives (spots.run), as one bent line: { long, at (metres) -> { at, yaw, pitch } }. */
+export function pathOf(points) {
+  const c = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)), false, 'centripetal'), long = c.getLength();
+  return { long, at(s) { const u = Math.max(0, Math.min(1, s / long)), p = c.getPointAt(u), t = c.getTangentAt(u); return { at: p.toArray(), yaw: Math.atan2(t.x, t.z), pitch: -Math.asin(Math.max(-1, Math.min(1, t.y))) }; } };
 }
 /** What the phone does: it rings at its cue, is open while somebody speaks to us, and is away otherwise, and always in the car. */
 export const phoneFor = ({ by = null, cue = null, step }, sits) => (sits || step !== 'read' ? 'close' : by ? 'open' : cue === 'ring' ? 'ring' : 'close');
 
+const STANDS = 1.4; // seconds he waits before he runs
 const PACE = 7; // metres a second when he runs free
 const WAY = 9; // metres he comes out of the dark
 
-export function createCast({ avatar, calm = false, narrow = () => false }) {
+export function createCast({ avatar, calm = false }) {
   const actors = new Map(), phone = createHoloPhone(avatar, { calm }); let set = null, name = '', cue = null, time = 0, moves = null, says = 'close';
   const at = (a, [x, y, z, yaw = 0]) => { a.object3d.position.set(x, y, z); a.object3d.rotation.set(0, yaw, 0); };
   function get(id, kind = id) { let a = actors.get(id); if (!a) { a = createHoloAnimal(kind, { calm }); actors.set(id, a); set.group.add(a.object3d); } return a; }
@@ -44,7 +45,13 @@ export function createCast({ avatar, calm = false, narrow = () => false }) {
     },
     light() { const n = get('lion'); at(n, set.spots.lion); n.light(1); n.look([0, 1.5, 2]); return () => { if (time > 1.2) n.solid(1); }; },
     answer() { const n = get('lion'); at(n, set.spots.lion); n.light(0.8); return () => { const hears = cue === 'answers'; n.listen(true); n.look(hears ? set.spots.eyes : [0, 2.2, 3]); }; },
-    free() { const n = get('lion'), run = { ...(set.spots.run ?? RUN), ...(narrow() && NARROW) }; let s = 2; n.object3d.rotation.order = 'YXZ'; n.walk(true); return (dt) => { s += (calm ? 0.4 : 1) * PACE * dt; const r = onTheRun(s, run); n.object3d.position.set(...r.at); n.object3d.rotation.set(r.pitch, r.yaw, 0); n.light(cue === 'midnight' ? 0 : 1); }; },
+    free() { // away over the roofs; far off he comes by again, until midnight
+      const n = get('lion'), run = pathOf(set.spots.run ?? [set.spots.lion.slice(0, 3), [1, 1, -9], [-3, 3, -18], [3, 7, -26]]); let s = 0; n.object3d.rotation.order = 'YXZ'; n.light(1, true);
+      return (dt) => {
+        if (time > STANDS) { n.walk(true); s += (calm ? 0.45 : 1) * PACE * dt; } if (s > run.long + 2 * PACE) { s = run.long * 0.25; n.light(0, true); }
+        const r = run.at(s); n.object3d.position.set(...r.at); n.object3d.rotation.set(s ? r.pitch * 0.8 : 0, r.yaw, 0); n.light(cue === 'midnight' || s > run.long - PACE ? 0 : 1);
+      };
+    },
   };
   return {
     /** A scene begins in this place. The animals are made now, while the screen is still dark. */
@@ -53,6 +60,6 @@ export function createCast({ avatar, calm = false, narrow = () => false }) {
     update(dt, now, sits) { time += dt; if (now.cue) cue = now.cue; moves?.(dt); for (const a of actors.values()) a.update(dt); const want = phoneFor(now, sits); if (want !== says) { says = want; phone[want](); } },
     /** After the avatar has moved. */
     late(dt) { phone.update(dt); },
-    clear, get scene() { return name; }, get actors() { return [...actors.keys()]; }, dispose() { clear(); phone.dispose(); },
+    clear, get scene() { return name; }, get actors() { return actors; }, dispose() { clear(); phone.dispose(); },
   };
 }

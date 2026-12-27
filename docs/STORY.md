@@ -33,7 +33,7 @@ One asks the other along from their chat in *Friends* (*Play a story*); the invi
 While waiting one can start alone. Who invited leads and stands at `me`, the other one at `them`. They can write to each other under the card. The way in alone is *Story* in the World.
 
 `cast.js` brings the animals and the phone on. A line of the story may carry a `cue` (`line(text, when, 'hears')`); the scene in `cast.js` waits for it. The phone rings at the cue `ring`, is open while
-somebody speaks to us, and is away otherwise and in the car. A place may give `spots.run` ({ x, y, z, wide, deep, high }): the round Noor runs in the scene *free*.
+somebody speaks to us, and is away otherwise and in the car. A place may give `spots.run`: the points Noor runs along in the scene *free*.
 
 `sound.js`: quiet music for each scene (`musicFor`, `notesOf`) from plain tones, like the car's radio, and short sounds for sparks, lamps, the phone, the radio and what answers. No sound file.
 *Sound on / Sound off* at the top is kept in the browser (`story-sound`). Everything one hears is also in the words.
