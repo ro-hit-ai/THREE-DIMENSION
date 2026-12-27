@@ -46,6 +46,20 @@ test('the light of a place is there while no mood is set; a mood has its own, an
   light.setPlace(null); run(); assert.deepEqual([+rim().toFixed(4), +stage.lights.key.intensity.toFixed(4)], plain.map((v) => +v.toFixed(4)));
 });
 
+test('in a place the front lamp and the two behind go round with whoever looks on, in a mood too; the main lamp stays, and the studio has them back', () => {
+  const scene = new THREE.Scene(), ground = new THREE.Mesh(new THREE.CircleGeometry(1, 8), new THREE.MeshStandardMaterial()), camera = new THREE.PerspectiveCamera(), controls = { target: new THREE.Vector3(0, 1, 0) };
+  const stage = { scene, camera, controls, lights: { ...addStudioLights(scene), ground, backdrop: null } }, { key, front, rims } = stage.lights, all = [key, front, ...rims], at = () => all.map((l) => l.position.toArray().map((v) => +v.toFixed(6))), before = at(), power = front.intensity;
+  const light = createMoodLight({ stage }), run = () => { for (let i = 0; i < 480; i++) light.update(1 / 60); }, seen = (l) => l.position.clone().setY(0).normalize().dot(camera.position.clone().setY(0).normalize());
+  light.setPlace({ key: 1, keyTint: null, front: 4, frontTint: 0xffd6ae, rim: 2, rimTint: [0x9fbcff, 0xffb070], room: 1 });
+  const strong = [];
+  for (const mood of [null, 'happy']) for (const a of [0.96, 2.5, 4.1, 5.6]) {
+    light.setMood(mood); camera.position.set(3 * Math.sin(a), 1.5, 3 * Math.cos(a)); run(); strong.push(front.intensity);
+    assert.ok(seen(front) > 0.5, `in front, ${mood} ${a}`); for (const r of rims) assert.ok(seen(r) < -0.5, `behind, ${mood} ${a}`); assert.deepEqual(at()[0], before[0]);
+  }
+  assert.ok(strong[2] > 1.8 * strong[0], 'stronger where the main lamp is behind'); assert.ok(Math.abs(strong[0] / power - 4) < 0.05);
+  light.setMood(null); light.setPlace(null); run(); assert.deepEqual(at(), before); assert.equal(+front.intensity.toFixed(4), +power.toFixed(4));
+});
+
 test('one can ask for them', () => {
   const now = { kind: 'male', canWear: true, hairStyles: [['short', 'Short']], spec: DEFAULT_SPEC, look: DEFAULT_LOOK };
   for (const [words, place] of [['take me to the café', 'cafe'], ['take me to a cafe', 'cafe'], ['coffee shop', 'cafe'], ['go to the beach', 'beach'], ['put me on stage', 'stage'], ['on a stage and dance', 'stage'], ['take me to a rooftop', 'rooftop'], ['take me to the disco', 'disco'], ['dance at a disco', 'disco'], ['take me to a festival', 'festival']]) assert.equal(understand(words, now).look.backdrop, place, words);

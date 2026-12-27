@@ -92,7 +92,7 @@ export function concert({ calm = () => false } = {}) {
   const swing = () => heads.forEach((o, i) => { o.rotation.z = (o.position.x / 9) * -0.7 + 0.34 * Math.sin(t * 0.55 + i * 1.05); o.rotation.x = -0.25 + 0.3 * Math.sin(t * 0.42 + i * 0.8); });
   bounce(0); swing(); for (const [o] of crowd) { o.computeBoundingSphere(); o.boundingSphere.radius += 0.2; }
   return {
-    group: kit.group, background: '#0a0814', fog: ['#171030', 9, 24], light: { key: 0.9, keyTint: 0xfff0e2, front: 2.6, frontTint: 0xffdcc0, rim: 3.4, rimTint: 0xc65bff, room: 1 }, dispose: kit.dispose,
+    group: kit.group, background: '#0a0814', fog: ['#171030', 9, 24], light: { key: 0.9, keyTint: 0xfff0e2, front: 5, frontTint: 0xffdcc0, rim: 3.4, rimTint: 0xc65bff, room: 1 }, dispose: kit.dispose,
     update(dt, camera) {
       if (camera) { const away = camera.position.z < 4.8 && camera.getWorldDirection(look).z < -0.6; for (const [o] of crowd) o.visible = !away; } // behind the viewer: not drawn
       if (calm()) return; t += dt; time.value = t; swing(); if (crowd[0][0].visible) bounce(t);

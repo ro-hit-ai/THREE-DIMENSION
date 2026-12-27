@@ -108,7 +108,7 @@ export function festival({ calm = () => false } = {}) {
 
   kit.done(); let t = 0; float(0);
   return {
-    group: kit.group, background: '#10113a', fog: ['#3a2050', 22, 60], light: { key: 0.9, keyTint: 0xffdcae, front: 2.6, frontTint: 0xffd2a6, rim: 2.2, rimTint: 0xff9a4c, room: 1 }, dispose: kit.dispose,
+    group: kit.group, background: '#10113a', fog: ['#3a2050', 22, 60], light: { key: 0.9, keyTint: 0xffdcae, front: 5.5, frontTint: 0xffd2a6, rim: 2.2, rimTint: 0xff9a4c, room: 1 }, dispose: kit.dispose,
     update(dt) { if (calm()) return; t += dt; time.value = t; float(t); kit.glow.material.opacity = 0.93 + 0.05 * Math.sin(t * 8.3) * Math.sin(t * 5.1) + 0.03 * Math.sin(t * 15); }, // the flames flicker
   };
 }

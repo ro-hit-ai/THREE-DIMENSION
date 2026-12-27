@@ -5,7 +5,8 @@ import * as THREE from 'three';
 
 const SECONDS = 1.1; // about how long a change takes
 /** key: strength and colour of the main lamp; rim: of the two behind (rimTint: one colour, or one for each); room: the backdrop's brightness; floor: its colour (mixed in).
- * front, frontTint (places only): the soft lamp in front, times as strong as in the studio. It then stands beside whoever looks on, so a face turned to them is always lit. */
+ * front, frontTint (places only): the soft lamp in front, times as strong as in the studio. It then stands beside whoever looks on, so a face turned to them is always lit,
+ * and the two behind go round with it, so that their edge is always seen from behind. */
 export const LIGHTS = {
   neutral: { key: 1, keyTint: null, rim: 1, rimTint: null, room: 1, floor: null },
   happy: { key: 1.05, keyTint: 0xffe2bd, rim: 1.9, rimTint: 0xffb45e, room: 1.12, floor: 0xe0a766 },
@@ -16,7 +17,8 @@ export const LIGHTS = {
   stage: { key: 0.88, keyTint: null, rim: 3.6, rimTint: 0xff2fa8, room: 0.5, floor: 0x7a35e8, floorMix: 0.72, turning: true },
 };
 const KEY_TINT = 0.45; // how much of keyTint is used
-const BESIDE = 0.8, ABOVE = 0.34; // where the front lamp stands then, seen from the face: to the right of the camera and above the eyes (radians)
+const AWAY = 2.2; // how many times stronger the front lamp is where the main one is behind whoever is looked at
+const BESIDE = 0.65, ABOVE = 0.34; // where the front lamp stands then, seen from the face: to the right of the camera and above the eyes (radians)
 const TURN = 14; // seconds for the stage lamps to swing there and back
 
 /** The light for a mood; one it does not know, or none: the plain studio. */
@@ -28,16 +30,17 @@ export const lightFor = (mood) => (Object.hasOwn(LIGHTS, mood ?? '') ? LIGHTS[mo
  */
 export function createMoodLight({ stage, reducedMotion = () => false }) {
   const { key, front, rims, ground, backdrop } = stage.lights;
-  const plain = { front: front.intensity, frontColor: front.color.clone(), frontAt: front.position.clone(), key: key.intensity, keyColor: key.color.clone(), rims: rims.map((l) => ({ power: l.intensity, color: l.color.clone() })), floor: ground.material.color.clone() };
+  const plain = { front: front.intensity, frontColor: front.color.clone(), frontAt: front.position.clone(), rimsAt: rims.map((l) => l.position.clone()), key: key.intensity, keyColor: key.color.clone(), rims: rims.map((l) => ({ power: l.intensity, color: l.color.clone() })), floor: ground.material.color.clone() };
   const now = { front: 1, frontColor: plain.frontColor.clone(), key: 1, keyColor: plain.keyColor.clone(), rim: 1, tints: rims.map(() => new THREE.Color(0xffffff)), rimMix: 0, room: 1, floor: plain.floor.clone() };
   let place = null; // a 3D place has its own light while no mood is set
-  let mood = 'neutral', enabled = true, moving = false, turn = 0, wasOwn = true;
+  let mood = 'neutral', enabled = true, moving = false, turn = 0, wasOwn = true, beside = false, away = 1;
   const colour = new THREE.Color(), floorNow = new THREE.Color();
 
   function target() {
     const own = place ?? LIGHTS.neutral, l = !enabled || lightFor(mood) === LIGHTS.neutral ? own : lightFor(mood);
     return {
-      turning: !!l.turning, front: l.front ?? 1, frontColor: l.frontTint === undefined ? plain.frontColor : new THREE.Color(l.frontTint), key: l.key, rim: l.rim, room: l.room, rimMix: l.rimTint === null ? 0 : l.turning ? 1 : 0.85,
+      turning: !!l.turning, front: l.front ?? place?.front ?? 1, frontColor: (l.frontTint ?? place?.frontTint) === undefined ? plain.frontColor : new THREE.Color(l.frontTint ?? place.frontTint), // a mood in a place keeps the place's
+      key: l.key, rim: l.rim, room: l.room, rimMix: l.rimTint === null ? 0 : l.turning ? 1 : 0.85,
       keyColor: l.keyTint === null ? plain.keyColor : plain.keyColor.clone().lerp(new THREE.Color(l.keyTint), KEY_TINT),
       rimTint: l.rimTint === null ? null : [l.rimTint].flat().map((c) => new THREE.Color(c)),
       floor: (l.floor ?? null) === null ? plain.floor : plain.floor.clone().lerp(new THREE.Color(l.floor), l.floorMix ?? 0.45),
@@ -55,7 +58,7 @@ export function createMoodLight({ stage, reducedMotion = () => false }) {
   const ownBackdrop = () => stage.scene.background === backdrop; // a Dress up backdrop keeps its own brightness and floor
   function show() {
     key.intensity = plain.key * now.key; key.color.copy(now.keyColor);
-    front.intensity = plain.front * now.front; front.color.copy(now.frontColor);
+    front.intensity = plain.front * now.front * away; front.color.copy(now.frontColor);
     rims.forEach((l, i) => {
       l.intensity = plain.rims[i].power * now.rim; l.color.copy(plain.rims[i].color).lerp(now.tints[i], now.rimMix);
     });
@@ -64,12 +67,18 @@ export function createMoodLight({ stage, reducedMotion = () => false }) {
     if (wasOwn) ground.material.color.copy(now.floor);
   }
 
-  /** In a place the front lamp goes with the camera; in the studio it stands still. */
-  let beside = false; const way = new THREE.Vector3();
+  /** In a place the front lamp and the two behind go round with the camera; in the studio they stand still. The main lamp never moves: the shadows and the painted light of a place belong to it. */
+  const way = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), keyRound = Math.atan2(key.position.x, key.position.z);
   function follow() {
-    const goes = now.front > 1.001 && !!stage.camera; if (!goes) { if (beside) front.position.copy(plain.frontAt); beside = false; return; }
-    way.copy(stage.camera.position).sub(stage.controls?.target ?? front.target.position); const a = Math.atan2(way.x, way.z) + BESIDE;
-    front.position.set(Math.sin(a) * Math.cos(ABOVE), Math.sin(ABOVE), Math.cos(a) * Math.cos(ABOVE)).multiplyScalar(5); beside = true;
+    const goes = now.front > 1.001 && !!stage.camera;
+    if (goes) {
+      way.copy(stage.camera.position).sub(stage.controls?.target ?? front.target.position); const round = Math.atan2(way.x, way.z), a = round + BESIDE;
+      away = 1 + (AWAY - 1) * (0.5 - 0.5 * Math.cos(round - keyRound)) * Math.min(1, now.front - 1);
+      front.position.set(Math.sin(a) * Math.cos(ABOVE), Math.sin(ABOVE), Math.cos(a) * Math.cos(ABOVE)).multiplyScalar(5);
+      rims.forEach((l, i) => l.position.copy(plain.rimsAt[i]).applyAxisAngle(UP, round));
+    } else if (beside) { away = 1; front.position.copy(plain.frontAt); rims.forEach((l, i) => l.position.copy(plain.rimsAt[i])); }
+    if (goes || beside) front.intensity = plain.front * now.front * away;
+    beside = goes;
   }
 
   const light = {

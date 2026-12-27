@@ -107,7 +107,7 @@ export function* rooftopInSteps({ calm = () => false } = {}) {
 
   yield; kit.done(); let t = 0;
   return {
-    group: kit.group, background: '#0d1538', fog: [HAZE, 30, 60], dispose: kit.dispose, light: { key: 0.88, keyTint: 0xffd0a0, front: 2.6, frontTint: 0xffd2a6, rim: 2.6, rimTint: 0xb09aff, room: 1 },
+    group: kit.group, background: '#0d1538', fog: [HAZE, 30, 60], dispose: kit.dispose, light: { key: 0.88, keyTint: 0xffd0a0, front: 5.5, frontTint: 0xffd2a6, rim: 2.6, rimTint: 0xb09aff, room: 1 },
     update(dt) { if (calm() || !kit.glow) return; t += dt; kit.glow.material.opacity = 0.95 + 0.03 * Math.sin(t * 2.1) + 0.02 * Math.sin(t * 7.3); },
   };
 }
