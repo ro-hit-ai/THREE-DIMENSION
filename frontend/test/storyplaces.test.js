@@ -3,9 +3,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { tiltOf } from '../src/story/flight.js';
+import { circus } from '../src/story/places/circus.js';
 import { skyroad } from '../src/story/places/skyroad.js';
 
-const PLACES = { skyroad: [skyroad, ['crossing', 'flight']] };
+const PLACES = { skyroad: [skyroad, ['crossing', 'flight']], circus: [circus, ['ring', 'news', 'home']] };
 const parts = (g) => { const all = []; g.traverse((o) => { if (o.geometry) all.push(o); }); return all; };
 const fine = (list) => list.every((v) => Number.isFinite(v));
 
@@ -35,4 +36,12 @@ test('the sky road: towers only on the way between them, rain only in the storm,
 
 test('the sky road, calm: the clouds stand still, the lightning is only a glow', () => {
   const p = skyroad({ calm: () => true }), u = p.group.getObjectByName('clouds').material.uniforms; p.when('flight', { way: 'storm' }); for (let i = 0; i < 300; i++) p.update(0.05); assert.equal(u.time.value, 0); const a = u.flash.value; p.update(1); assert.equal(u.flash.value, a); assert.ok(a < 0.2); p.dispose();
+});
+
+test('the circus: what one looks for lies between the two, in sight on a phone; at home first all goes dark, then one light comes on in the middle', () => {
+  const p = circus(), { eye, at } = p.spots, camera = new THREE.PerspectiveCamera(40, 412 / 768, 0.05, 60); camera.position.set(...eye.map((v, i) => at[i] + (v - at[i]) * 1.12)); camera.lookAt(...at); camera.updateMatrixWorld();
+  const seen = (q) => new THREE.Vector3(...q).project(camera); for (const id of ['paw', 'ticket', 'radio']) { const v = seen(p.spots[id]); assert.ok(Math.abs(v.x) < 0.8 && v.y > -0.42 && v.y < 0.8, `${id} ${v.toArray()}`); }
+  for (const [x, , z] of [p.spots.me, p.spots.them].map(([a, b]) => [a, 0, b])) assert.ok(Math.abs(seen([x, 1.6, z]).x) < 0.85);
+  const beam = p.group.getObjectByName('beam').material.uniforms.beam, tent = p.group.getObjectByName('tent').material.uniforms.tent; p.when('home', {}); for (let i = 0; i < 25; i++) p.update(0.1); assert.ok(beam.value < 0.1 && tent.value < 0.1); for (let i = 0; i < 30; i++) p.update(0.1); assert.ok(beam.value > 1 && tent.value < 0.1);
+  const paw = p.group.getObjectByName('paw').material.color; p.when('ring', {}); for (let i = 0; i < 20; i++) p.update(0.1); const dim = paw.r; p.lit('paw'); for (let i = 0; i < 20; i++) p.update(0.1); assert.ok(paw.r > 2 * dim); p.dispose();
 });

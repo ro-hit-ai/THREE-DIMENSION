@@ -42,7 +42,7 @@ export function nightSky(kit, { moon = [-0.105, 0.1] } = {}) { // moon: how far 
 }
 
 /** Heights that fit together at all edges: red, green = how steep, blue = how high. */
-function hills(n = 256) {
+export function hills(n = 256) {
   const h = new Float32Array(n * n), data = new Uint8Array(4 * n * n), r = seeded(3);
   for (let cells = 4, power = 0.5; cells <= 64; cells *= 2, power *= 0.52) {
     const v = Float32Array.from({ length: cells * cells }, () => r());
