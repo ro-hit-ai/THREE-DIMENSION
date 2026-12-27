@@ -8,6 +8,8 @@ import { startsFresh } from '../dressUp.js';
 import { initMaker } from './maker.js';
 import './home.css';
 import './theme.css'; // last
+import './next.css';
+import { initNext } from './next.js';
 import { createPanels } from './panels.js';
 import { facePicture, hairPicture, shapePicture, pictureChoices, swatches } from './pictures.js';
 import { initWelcome } from './welcome.js';
@@ -45,6 +47,7 @@ let lastTalk = 'speech-panel', lastMine = 'spec-panel', opened = null;
 // a tab that is open stays open when pressed again (before the button's own code, which would close it; a press from panels.js does close it)
 for (const group of [tabs, looks]) group.addEventListener('click', (e) => { if (panels.pressing) return; const p = list.find((x) => x.button === e.target); if (p && !p.root.hidden) e.stopPropagation(); }, true);
 
+const next = initNext({ drawer, show: (id) => show(id), went() { if (panels.open) $('drawer-title').focus({ preventScroll: true }); } });
 const home = initHome({ closePanels: () => panels.close(), clothes: () => show('dress-panel'),
   make() { if (!startsFresh(window.localStorage) || made) return false; made = true; show('spec-panel'); return true; } }); // once in a visit: then the way into the World is free
 let made = false, went = false;
@@ -65,7 +68,7 @@ const panels = createPanels(list, {
     tabs.hidden = !talking;
     $('drawer-title').textContent = talking ? 'Talk' : own ? 'My avatar' : TITLES[id] ?? '';
     help.hidden = !root?.querySelector('.help:not([hidden])');
-    if (id !== opened) { setHelp(false); opened = id; }
+    if (id !== opened) { setHelp(false); opened = id; next.set(id); }
   },
 });
 const show = (id) => panels.show($(id));
