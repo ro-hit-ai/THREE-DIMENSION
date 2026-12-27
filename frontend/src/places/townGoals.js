@@ -9,7 +9,7 @@ import { ROAD, leftOf } from '../world/roads.js';
 
 const OUT = ROAD.loop + ROAD.half, HIGH = 0.12, WHITE = '#fff4dc', DARK = '#34324a', WARM = '#ffd58c';
 /** The words, and their colours: letters, board, edge. */
-const SIGNS = { beach: ['BEACH', '#ffffff', '#1f7f9c', '#ffd98a'], mountains: ['MOUNTAINS', '#ffffff', '#2f6a4c', '#d9efd6'], hotel: ['HOTEL', '#ffe9b0', '#7a2140', '#ffc36b'], cafe: ['CAFÉ', '#5a2f1c', '#ffe7bd', '#c8743c'], home: ['HOME', '#ffe9c4', '#28483f', '#d9b06a'], club: ['CLUB', '#ff7fe0', '#1a1233', '#5fe6ff'] };
+const SIGNS = { beach: ['BEACH', '#ffffff', '#264a5c', '#ffd98a'], mountains: ['MOUNTAINS', '#ffffff', '#2f4f42', '#d8c39a'], hotel: ['HOTEL', '#ffe9b0', '#7a2140', '#ffc36b'], cafe: ['CAFÉ', '#4a241c', '#f1e3c8', '#b98d4e'], home: ['HOME', '#ffe9c4', '#28483f', '#d9b06a'], club: ['CLUB', '#ff7fe0', '#1a1233', '#5fe6ff'] };
 const NAMES = Object.keys(SIGNS), W = 512, ROW = 128;
 
 /** Left the boards, right the same words as they are painted on the road; only the letters of those are kept (alphaTest). */
@@ -17,7 +17,7 @@ function letters(g) {
   g.textAlign = 'center'; g.textBaseline = 'middle';
   NAMES.forEach((id, i) => {
     const [word, ink, board, edge] = SIGNS[id], y = i * ROW; g.fillStyle = edge; g.fillRect(0, y, W, ROW); g.fillStyle = board; g.fillRect(8, y + 8, W - 16, ROW - 16);
-    for (const [x, colour] of [[W / 2, ink], [W * 1.5, '#f4efe4']]) { g.font = `800 ${x < W ? 96 : 112}px system-ui, "Noto Sans", sans-serif`; g.fillStyle = colour; g.fillText(word, x, y + ROW / 2 + 6, W - 44); }
+    for (const [x, colour] of [[W / 2, ink], [W * 1.5, '#cfc7ba']]) { g.font = `800 ${x < W ? 96 : 112}px system-ui, "Noto Sans", sans-serif`; g.fillStyle = colour; g.fillText(word, x, y + ROW / 2 + 6, W - 44); }
   });
 }
 /** Where the car drives over a goal's name: [x, z, yaw], in the lane that leads there, some way before the stop. */
@@ -175,7 +175,7 @@ export function* goalsInSteps(kit) {
       for (let k = 0; k < 9; k++) { const a = turn + (k / 9) * 2 * Math.PI, dir = [Math.cos(a), Math.sin(a)], long = 2 + 0.4 * r(), lift = 0.5 * r(), at_ = (t) => [top[0] + dir[0] * long * t, top[1] + (0.6 + lift) * t - (1.7 + lift) * t * t, top[2] + dir[1] * long * t], leaf = Array.from({ length: 6 }, (_, i) => at_(i / 5)); for (const s of [-1, 1]) put(strip(leaf.map((p, i) => { const q = 0.2 * Math.sin(Math.PI * (0.1 + 0.85 * (i / 5))); return [p[0] - dir[1] * s * q, p[1] - 0.12 * q * 5, p[2] + dir[0] * s * q]; }), (t) => 0.44 * Math.sin(Math.PI * (0.1 + 0.85 * t)), [-dir[1] * s, -0.45, dir[0] * s]), k % 2 ? '#4f9a48' : '#3d8447', [0, 0, 0], { thin: true, floor: false }); }
     };
     for (const p of [[-5.2, -6, 4.6, 0.8, 0.3], [5.4, -7.5, 5.2, -0.9, 1.1], [-7.4, -12.5, 5.6, 1, 2.2], [8, -14, 4.8, -0.7, 0.8], [-14, -9, 5.4, 0.6, 1.7], [15, -8.5, 5.8, -0.5, 0.2], [-4.9, 3.4, 4.4, -0.7, 0.9], [4.9, 3.2, 4.8, 0.6, 2.8]]) { palm(...p); yield; }
-    for (const [x, z, c] of [[-5.4, -16.5, '#e8604c'], [5.6, -18.5, '#f2b03d'], [11.5, -17, '#5fb0c4']]) { put(kit.tube(0.05, 0.05, 2.3, 6), '#fff6e6', [x, 1.3, z]); put(kit.cone(1.5, 0.6, 10), c, [x, 2.45, z], { thin: true }); for (const s of [-1, 1]) put(kit.box(0.65, 0.3, 1.8), '#fff3df', [x + s * 1.1, 0.4, z]); }
+    for (const [x, z, c] of [[-5.4, -16.5, '#6b2434'], [5.6, -18.5, '#e6dac6'], [11.5, -17, '#6b2434']]) { put(kit.tube(0.05, 0.05, 2.3, 6), '#fff6e6', [x, 1.3, z]); put(kit.cone(1.5, 0.6, 10), c, [x, 2.45, z], { thin: true }); for (const s of [-1, 1]) put(kit.box(0.65, 0.3, 1.8), '#fff3df', [x + s * 1.1, 0.4, z]); }
     yield;
   }
   {
@@ -204,10 +204,10 @@ export const hillsAt = (u) => smooth(0.07, 0.15, Math.abs(u - 0.5));
 /** Painted into the sky: high mountains far away in the west (the left and right edge of the picture) and the sea in the east. y0: where the ground meets it. */
 export function farAway(g, w, h, y0) {
   const fold = (v) => Math.abs((((v % 1) + 1) % 1) * 2 - 1), ridge = (u, seed) => 0.5 * fold(u * 13 + seed) + 0.28 * fold(u * 31 + 2.3 * seed) + 0.14 * fold(u * 67 + seed) + 0.08 * fold(u * 149);
-  for (const [tall, wide, colour, snow, seed] of [[0.085, 0.17, '#9c86b8', '#f6e3ea', 0.31], [0.05, 0.2, '#7a679f', '#d9c6e0', 0.77]]) for (const off of [0, w]) {
+  for (const [tall, wide, colour, snow, seed] of [[0.085, 0.17, '#8f8198', '#dccdd0', 0.31], [0.05, 0.2, '#6c6480', '#b8a9b6', 0.77]]) for (const off of [0, w]) {
     const top = (u) => y0 - tall * Math.max(0, 1 - (u / wide) ** 2) * (0.3 + 0.7 * ridge(u, seed)), N = 240, across = (each) => { for (let i = 0; i <= N; i++) { const u = (2 * i / N - 1) * wide; g.lineTo(off + u * w, each(u) * h); } };
     g.fillStyle = colour; g.beginPath(); across(top); g.fill();
     g.fillStyle = snow; g.beginPath(); across(top); for (let i = N; i >= 0; i--) { const u = (2 * i / N - 1) * wide, line = y0 - tall * (0.5 + 0.1 * fold(u * 90) + 0.05 * fold(u * 210)); g.lineTo(off + u * w, Math.max(top(u), line) * h); } g.fill(); // only what is above a ragged line
   }
-  const sea = g.createLinearGradient(0, y0 * h, 0, (y0 + 0.05) * h); sea.addColorStop(0, '#f0a893'); sea.addColorStop(0.25, '#a884ac'); sea.addColorStop(1, '#5a6aa8'); g.fillStyle = sea; g.fillRect(0.36 * w, y0 * h, 0.28 * w, h);
+  const sea = g.createLinearGradient(0, y0 * h, 0, (y0 + 0.05) * h); sea.addColorStop(0, '#e0a68c'); sea.addColorStop(0.25, '#957c92'); sea.addColorStop(1, '#4c5878'); g.fillStyle = sea; g.fillRect(0.36 * w, y0 * h, 0.28 * w, h);
 }

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { DISHES, createDish, createTool } from './dinner.js';
 import { FINISH, createKit, pipe, strip } from './kit.js';
 import { SITS } from './sits.js';
-import { candle, chair, stoneTable, velvetChair } from './things.js';
+import { candle, stoneTable, velvetChair } from './things.js';
 
 const DAY = { sky: '#d8ccd6', soil: '#8f6a5e', all: 0.62, sun: { from: [1, 0.4, -0.14], colour: '#ff9c66', power: 0.4 }, lamps: [{ at: [0.2, 2.4, -0.4], colour: '#ffc490', power: 0.9, reach: 1.8 }] }; // as in cafe.js by day
 const NIGHT = { sky: '#a99bb8', soil: '#8a5a4a', all: 0.52, sun: { from: [2.8, 2.6, -3.6], colour: '#9fb4ff', power: 0.2 }, lamps: [{ at: [0, 1.75, 0.3], colour: '#ffc078', power: 0.85, reach: 1.3 }] }; // as in rooftop.js: the strings of lamps, the moon, and more of the candle
@@ -112,7 +112,7 @@ function table([x, z], seats, light, dinner) {
   else {
     kit.under(x, z, 1.15, 1.15, 0.5).add(kit.tube(RADIUS, RADIUS, 0.03, 40), '#9a6539', { at: [x, TOP - 0.015, z] }).add(kit.tube(RADIUS - 0.015, RADIUS - 0.04, 0.018, 40), '#6d4425', { at: [x, TOP - 0.039, z] })
       .add(kit.tube(0.024, 0.03, TOP - 0.06, 12), '#23211f', { at: [x, TOP / 2, z] }).add(kit.turned([[0.001, 0.05], [0.04, 0.045], [0.135, 0.015], [0.145, 0], [0.001, 0]], 28), '#23211f', { at: [x, 0, z] });
-    for (const s of seats) chair(kit, s.x - 0.04 * Math.sin(s.yaw), s.z - 0.04 * Math.cos(s.yaw), s.yaw + Math.PI);
+    for (const s of seats) velvetChair(kit, s.x - 0.04 * Math.sin(s.yaw), s.z - 0.04 * Math.cos(s.yaw), s.yaw + Math.PI);
   }
   if (dinner) { // a cloth that hangs over the edge in folds, not so low that it is on the knees, and a runner with golden borders toward the viewer
     const cloth = new THREE.CylinderGeometry(1, 1, 1, 96, 3, true), p = cloth.attributes.position;

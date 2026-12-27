@@ -78,7 +78,7 @@ function shiny(options) {
 export function* carInSteps({ colour = '#d6463c', model = 'classic' } = {}) {
   const m = SHAPES[model] ?? SHAPES.classic, body = bodyOf(m), { outline, stations, whole } = body, { nose: NOSE, tail: TAIL, front: FRONT, rear: REAR, track: TRACK, r: R, lift } = m, more = m.half - SHAPES.classic.half;
   const kit = createKit({ sky: '#eee9f6', soil: '#75656f', all: 0.82, sun: { from: [0, 1, 0.12], colour: '#ffe9d2', power: 0.26 } }), group = kit.group, shine = []; group.name = 'car';
-  const cream = m.walls, tan = m.seats, dark = '#23222b', steel = m.metal, cushion = (w, h, d, r = 0.05) => new RoundedBoxGeometry(w, h, d, r < 0.025 ? 1 : 3, r);
+  const cream = m.walls, tan = m.seats, dark = '#23222b', steel = m.metal, WOOD = '#7a4a2c', DEEP = '#643a22', cushion = (w, h, d, r = 0.05) => new RoundedBoxGeometry(w, h, d, r < 0.025 ? 1 : 3, r);
   /** Into a geometry list of its own, with its gloss. */
   function polish(list, g, c, gloss, o = {}) {
     kit.place(g, o); if (o.inside) kit.place(g, o.inside); if (!g.index) g.setIndex([...Array(g.attributes.position.count).keys()]);
@@ -100,7 +100,8 @@ export function* carInSteps({ colour = '#d6463c', model = 'classic' } = {}) {
   for (const s of [-1, 1]) {
     const x = s * SEAT.x; kit.add(cushion(0.54, 0.2, 0.52, 0.06), tan, { at: [x, SEAT.y - 0.1, SEAT.z + 0.03], floor: false }).add(kit.box(0.46, 0.16, 0.42), dark, { at: [x, 0.24, SEAT.z + 0.02] });
     kit.add(cushion(0.54, 0.6, 0.13, 0.06), tan, { at: [x, 0.76, -0.51], turn: [-0.14, 0, 0], floor: false });
-    for (const k of [-0.12, 0, 0.12]) kit.add(kit.box(0.007, 0.46, 0.01), m.seam, { at: [x + k, 0.76, -0.442], turn: [-0.14, 0, 0], floor: false });
+    for (const k of [-0.135, 0, 0.135]) kit.add(cushion(0.128, 0.4, 0.05, 0.024), tan, { at: [x + k, 0.74, -0.452], turn: [-0.14, 0, 0], floor: false });
+    { const w = 0.225, back = { at: [x, 0.76, -0.51], turn: [-0.14, 0, 0] }, edge = [[-w, -0.2], [-w, 0.18], [-w + 0.055, 0.24], [w - 0.055, 0.24], [w, 0.18], [w, -0.2]]; kit.add(pipe(edge.map(([a, b]) => [a, b, -0.066]), 0.006, 4, 14), m.seam, { inside: back, floor: false }); } // piping, seen from behind
     yield;
     // along each side: the door and its handle, and the step
     chrome(cushion(0.02, 0.022, 0.13, 0.009), { at: [s * (0.848 + more), 0.7, -0.36] });
@@ -110,9 +111,14 @@ export function* carInSteps({ colour = '#d6463c', model = 'classic' } = {}) {
   yield; m.trim({ kit, paint, chrome, cushion, body, m, dark });
   yield;
   // the dashboard with two dials, gear stick
-  kit.add(cushion(1.4 + 2 * more, 0.17, 0.2, 0.06), dark, { at: [0, 0.79, 0.54], floor: false }).add(cushion(0.5, 0.1, 0.02, 0.01), cream, { at: [SEAT.x, 0.79, 0.44], floor: false });
-  for (const k of [-0.07, 0.07]) { kit.add(kit.tube(0.05, 0.05, 0.02, 20), '#fbf5e6', { at: [k - SEAT.x, 0.8, 0.438], turn: [Math.PI / 2, 0, 0], floor: false }).add(kit.box(0.006, 0.04, 0.004), '#c9302c', { at: [k - SEAT.x + 0.008, 0.815, 0.426], turn: [0, 0, -0.5], floor: false }); chrome(kit.ring(0.051, 0.006, 20), { at: [k - SEAT.x, 0.8, 0.428] }); }
-  chrome(pipe([[0, 0.16, 0.2], [0, 0.35, 0.19], [0, 0.47, 0.15]], 0.009, 6, 8)); kit.add(kit.ball(0.026, 12), cream, { at: [0, 0.485, 0.145], floor: false });
+  kit.add(cushion(1.4 + 2 * more, 0.17, 0.2, 0.06), dark, { at: [0, 0.79, 0.54], floor: false }).add(kit.box(1.3 + 2 * more, 0.105, 0.02), WOOD, { at: [0, 0.79, 0.441], floor: false }); // padded above, wood toward the two
+  kit.add(kit.box(0.44, 0.078, 0.012), DEEP, { at: [SEAT.x, 0.788, 0.431], floor: false }); chrome(kit.ball(0.011, 8), { at: [SEAT.x, 0.808, 0.422] }); // the glove box
+  kit.add(kit.box(0.17, 0.05, 0.012), dark, { at: [0, 0.8, 0.431], floor: false }).add(kit.box(0.1, 0.016, 0.004), '#ffc684', { at: [0, 0.805, 0.4235], floor: false, glow: 1.05 }); for (const k of [-0.068, 0.068]) chrome(kit.tube(0.012, 0.012, 0.018, 10), { at: [k, 0.803, 0.42], turn: [Math.PI / 2, 0, 0] }); // the radio
+  // between the seats, and along the doors
+  kit.add(cushion(0.15, 0.15, 1.02, 0.024), tan, { at: [0, 0.23, 0.06], floor: false }).add(cushion(0.13, 0.06, 0.36, 0.024), tan, { at: [0, 0.4, -0.3], floor: false }).add(kit.box(0.11, 0.12, 0.32), dark, { at: [0, 0.34, -0.3], floor: false });
+  for (const s of [-1, 1]) { const x = s * (0.7 + more); kit.add(cushion(0.05, 0.055, 0.62, 0.022), tan, { at: [x, 0.6, 0.0], floor: false }).add(kit.box(0.016, 0.2, 0.86), tan, { at: [s * (0.714 + more), 0.44, 0.02], floor: false }).add(kit.box(0.012, 0.022, 0.98), WOOD, { at: [s * (0.728 + more), 0.715, 0.02], floor: false }); chrome(kit.box(0.014, 0.016, 0.1), { at: [s * (0.716 + more), 0.67, 0.24] }); }
+  for (const k of [-0.07, 0.07]) { kit.add(kit.tube(0.05, 0.05, 0.02, 20), '#1d1a1e', { at: [k - SEAT.x, 0.8, 0.434], turn: [Math.PI / 2, 0, 0], floor: false }).add(kit.box(0.005, 0.04, 0.004), '#ffd9a0', { at: [k - SEAT.x + 0.008, 0.813, 0.422], turn: [0, 0, -0.5], floor: false, glow: 1.1 }); chrome(kit.ring(0.051, 0.006, 20), { at: [k - SEAT.x, 0.8, 0.424] }); }
+  chrome(pipe([[0, 0.16, 0.2], [0, 0.35, 0.19], [0, 0.47, 0.15]], 0.009, 6, 8)); kit.add(kit.ball(0.026, 10), WOOD, { at: [0, 0.485, 0.145], floor: false }).add(kit.cone(0.05, 0.09, 12), dark, { at: [0, 0.34, 0.19], floor: false });
   yield;
   // windscreen
   const pane = (s, v) => [s * (0.69 - 0.09 * v), 0.885 - 0.085 * s * s * (1 - v) + (CAR.height + m.glass - 0.015 - 0.885 - 0.03 * s * s) * v, 0.735 - 0.12 * s * s - 0.24 * v], glass = [], N = 12, at = [], index = [];
@@ -140,7 +146,7 @@ export function* carInSteps({ colour = '#d6463c', model = 'classic' } = {}) {
   yield;
   // the steering wheel, in a holder that is tilted to the driver
   const wheelAt = { x: -SEAT.x, y: 0.9, z: 0.21, radius: 0.165, tilt: 0.42 }, holder = new THREE.Group(), rim = [];
-  polish(rim, kit.ring(wheelAt.radius, 0.013, 36), cream, 0.2, O); polish(rim, kit.ball(0.034, 14), steel, 0.95, { ...O, size: [1, 1, 0.5] }); for (const a of [Math.PI / 2, -Math.PI / 2, Math.PI]) polish(rim, kit.box(0.016, 0.15, 0.007), steel, 0.95, { ...O, at: [-0.082 * Math.sin(a), 0.082 * Math.cos(a), 0], turn: [0, 0, a] });
+  polish(rim, kit.ring(wheelAt.radius, 0.013, 36), WOOD, 0.25, O); polish(rim, kit.ball(0.034, 14), steel, 0.95, { ...O, size: [1, 1, 0.5] }); for (const a of [Math.PI / 2, -Math.PI / 2, Math.PI]) polish(rim, kit.box(0.016, 0.15, 0.007), steel, 0.95, { ...O, at: [-0.082 * Math.sin(a), 0.082 * Math.cos(a), 0], turn: [0, 0, a] });
   holder.position.set(wheelAt.x, wheelAt.y, wheelAt.z); holder.rotation.x = wheelAt.tilt; const hand = kit.mesh(join(rim), gloss, 'steering wheel'); group.add(holder); holder.add(hand);
   kit.add(pipe([[wheelAt.x, wheelAt.y, wheelAt.z], [wheelAt.x, wheelAt.y - 0.3 * Math.sin(wheelAt.tilt), wheelAt.z + 0.3 * Math.cos(wheelAt.tilt)]], 0.02, 8, 2), dark, { floor: false });
 
