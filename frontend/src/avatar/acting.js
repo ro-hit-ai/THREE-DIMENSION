@@ -33,7 +33,7 @@ const shrug = {
 
 const open = { // "welcome, everyone": both hands open towards the people
   act: true, duration: 2.1, fadeIn: 0.42, fadeOut: 0.6,
-  face: { smile: 0.55, cheek: 0.4, browUp: 0.3 }, faceMix: 0.6,
+  face: { smile: 0.88, cheek: 0.68, browUp: 0.3 }, faceMix: 0.6,
   pose(t, ctx) {
     const a = ctx.reduced ? 0.6 : 1, wide = smoothstep(0.1, 0.9, t);
     const arm = (s) => ({ [`shoulder_${s}`]: [-0.4 * a, k(s) * (0.2 + 0.3 * wide) * a, k(s) * (0.3 + 0.22 * wide) * a], [`elbow_${s}`]: [-0.95 * a, k(s) * 1.1 * a, 0], [`wrist_${s}`]: [0.15 * a, 0, 0] });
@@ -69,6 +69,6 @@ export const ACT_GESTURES = {
 
 /** Short feelings in the face while a sentence is said: moods.js channels. */
 export const FEELINGS = {
-  glad: { smile: 0.6, cheek: 0.5, squint: 0.12, browUp: 0.15 },
+  glad: { smile: 0.95, cheek: 0.8, squint: 0.18, browUp: 0.2 },
   sorry: { frown: 0.6, browUp: 0.35, press: 0.2, squint: 0.1 },
 };

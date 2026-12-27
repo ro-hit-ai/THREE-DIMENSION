@@ -70,11 +70,12 @@ export function dropTag(tag) { if (!tag) return; tag.removeFromParent(); tag.mat
 
 /** A body of its own of this kind: one loaded model cannot be shown twice. */
 const hairThread = () => new Worker(new URL('../avatar/hair.worker.js', import.meta.url), { type: 'module' });
+const standing = (a) => { a.standAs(Math.floor(Math.random() * 4)); return a; }; // people beside each other do not all stand alike
 export async function buildBody(kind, spec, renderer) {
   await startTheirHair(kind, spec.hair_style, hairThread);
   // a piece at a time, so the page goes on moving while others come into view (inSteps.js)
-  if (kind === 'male') { const assets = await loadMaleBody(); return buildInSteps((s) => createAvatar(buildMaleRig(assets, { renderer, spec: s })), spec); }
-  if (kind === 'female') { const assets = await loadFemaleBody(); return buildInSteps((s) => createAvatar(buildFemaleRig(assets, { renderer, spec: s })), spec); }
+  if (kind === 'male') { const assets = await loadMaleBody(); return standing(await buildInSteps((s) => createAvatar(buildMaleRig(assets, { renderer, spec: s })), spec)); }
+  if (kind === 'female') { const assets = await loadFemaleBody(); return standing(await buildInSteps((s) => createAvatar(buildFemaleRig(assets, { renderer, spec: s })), spec)); }
   if (kind === 'styled') return createStyledAvatar(spec);
   return createAvatar();
 }

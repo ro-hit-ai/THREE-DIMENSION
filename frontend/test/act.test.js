@@ -113,10 +113,10 @@ test('hands at rest: closed, the thumb near the index, not alike; a nod leaves t
   for (const make of [man, async () => buildFemaleRig({ model: await model('female01', 'female01.glb') })]) {
     const r = await make(), world = (n) => { r.root.updateMatrixWorld(true); return r.root.getObjectByName(n).getWorldPosition(new THREE.Vector3()); };
     const at = (s, f, k = '') => world(`Bip01_${s}_Finger${f}${k}`), gap = (s, a, b) => Math.abs(at(s, a, 2).sub(at(s, b, 2)).dot(at(s, 1).sub(at(s, 4)).normalize())); // how far apart two fingers end, across the palm
-    const open = { L: gap('L', 1, 4), R: gap('R', 1, 4) }, tips = () => at('R', 0, 2).distanceTo(at('R', 1, 1)), thumb = tips();
+    const open = { R: gap('R', 1, 4) }, tips = () => at('R', 0, 2).distanceTo(at('R', 1, 1)), thumb = tips();
     const a = createAvatar(r); a.setReducedMotion(true); const run = (n) => { for (let i = 0; i < n; i++) a.update(0.025); };
     run(4); const rest = { L: gap('L', 1, 4), R: gap('R', 1, 4) };
-    for (const s of ['L', 'R']) assert.ok(rest[s] < 0.9 * open[s], `${r.kind} ${s}`);
+    assert.ok(rest.R < 0.9 * open.R, `${r.kind}: the hand that hangs`); // the left one is in the pocket or on the hip (posing.js)
     assert.ok(tips() < 0.85 * thumb, `${r.kind} thumb ${tips()} ${thumb}`);
     assert.ok(Math.abs(rest.L - rest.R) > 1e-4, 'not two alike');
     a.play('nod'); run(25); assert.ok(Math.abs(gap('R', 1, 4) - rest.R) < 1e-4, 'a nod');
