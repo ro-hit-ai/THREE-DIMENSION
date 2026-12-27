@@ -18,6 +18,7 @@ It is for grown-ups: wonder, night, some unease. No blood, no weapons, nobody di
 | `src/story/flight.js` | flying after the sparks | controller |
 | `src/story/index.js`, `story.css` | the page: goes in and out, camera, words, buttons | controller |
 | `src/story/places/` `terrace.js`, `skyroad.js`, `circus.js`, `oldcity.js` | the places and the flying car | look session |
+| `src/story/places/` `heights.js`, `flyer.js` | what the floating city is made of (sky, sea of clouds, towers, lights) and Zoya's car | look session |
 | `src/story/holo/` `light.js`, `animals.js`, `phone.js` | what holograms look like, the animals, the phone in the hand | Hair session |
 
 Everything is fetched only when a story is opened (`import()`), so the first download stays as it is.

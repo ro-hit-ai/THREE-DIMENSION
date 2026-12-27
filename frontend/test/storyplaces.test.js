@@ -1,0 +1,38 @@
+// The places of the stories (src/story/places/, docs/STORY.md): what they may cost, that they give what the page needs, that calm is calm, and that nothing is left behind.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import { tiltOf } from '../src/story/flight.js';
+import { skyroad } from '../src/story/places/skyroad.js';
+
+const PLACES = { skyroad: [skyroad, ['crossing', 'flight']] };
+const parts = (g) => { const all = []; g.traverse((o) => { if (o.geometry) all.push(o); }); return all; };
+const fine = (list) => list.every((v) => Number.isFinite(v));
+
+for (const [name, [build, scenes]] of Object.entries(PLACES)) test(`${name}: light, whole, and gone completely afterwards`, () => {
+  const place = build(), all = parts(place.group), triangles = all.reduce((n, o) => n + (o.isPoints || o.isLineSegments ? 0 : ((o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3) * (o.geometry.instanceCount < 1e6 ? o.geometry.instanceCount : 1)), 0);
+  assert.ok(triangles < 60000, `${triangles} triangles`); assert.ok(all.length <= 14, `${all.length} meshes`); place.group.traverse((o) => assert.ok(!o.isLight));
+  for (const o of all) assert.ok(fine([...o.geometry.attributes.position.array]), o.name);
+  for (const k of ['eye', 'at', 'me', 'them']) assert.ok(place.spots[k].length === 3 && fine(place.spots[k]), k); assert.ok(place.background && place.light && place.fog.length === 3);
+  for (const s of scenes) for (const picks of [{}, { way: 'storm', take: 'lamp' }, { way: 'towers', take: 'whistle' }]) { place.when(s, picks); for (let i = 0; i < 20; i++) place.update(0.1); }
+  const things = new Set(all.flatMap((o) => [o.geometry, o.material])), gone = new Set(); for (const x of things) x.addEventListener('dispose', () => gone.add(x));
+  const scene = new THREE.Scene(); scene.add(place.group); place.dispose(); assert.equal(gone.size, things.size); assert.equal(scene.children.length, 0);
+});
+
+test('the sky road: the car is where the flight has it, and leans as the page leans the two in it', () => {
+  const p = skyroad(), car = p.group.getObjectByName('car'); p.when('flight', { way: 'towers' });
+  const at = { s: 900, x: 3, y: -2, lean: 0.8, rise: -0.5 }; p.fly(at, [{ k: 0, s: 930, x: 1, y: 1 }]); p.update(1 / 60); assert.deepEqual(car.position.toArray(), [3, -2, 0]);
+  const want = new THREE.Quaternion().setFromEuler(new THREE.Euler(...tiltOf(at))), seat = p.spots.seats.me, here = new THREE.Vector3(p.flyer.seats[0].x, p.flyer.floor, p.flyer.seats[0].z).applyQuaternion(car.quaternion), there = new THREE.Vector3(...seat).applyQuaternion(want);
+  assert.ok(here.distanceTo(there) < 1e-6, 'the page puts the driver on the driver’s seat'); assert.ok(new THREE.Vector3(0, 0, 1).applyQuaternion(car.quaternion).z < -0.9, 'it looks ahead'); assert.ok(seat[0] > 0 && p.spots.seats.them[0] < 0); p.dispose();
+});
+
+test('the sky road: towers only on the way between them, rain only in the storm, which comes slowly; the lightning swells and never flashes', () => {
+  const p = skyroad(), rain = p.group.getObjectByName('rain'), near = p.group.getObjectByName('near towers'), flash = p.group.getObjectByName('clouds').material.uniforms.flash;
+  p.when('flight', { way: 'towers' }); p.update(0.5); assert.ok(near.visible && !rain.visible);
+  p.when('flight', { way: 'storm' }); p.update(1 / 60); assert.ok(!near.visible && !rain.visible); let was = flash.value, most = 0; for (let i = 0; i < 60 * 25; i++) { p.update(1 / 60); most = Math.max(most, Math.abs(flash.value - was)); was = flash.value; } assert.ok(rain.visible); assert.ok(most < 0.02, `changes by ${most} from one picture to the next`);
+  p.when('crossing', {}); p.update(0.1); assert.ok(!rain.visible); p.dispose();
+});
+
+test('the sky road, calm: the clouds stand still, the lightning is only a glow', () => {
+  const p = skyroad({ calm: () => true }), u = p.group.getObjectByName('clouds').material.uniforms; p.when('flight', { way: 'storm' }); for (let i = 0; i < 300; i++) p.update(0.05); assert.equal(u.time.value, 0); const a = u.flash.value; p.update(1); assert.equal(u.flash.value, a); assert.ok(a < 0.2); p.dispose();
+});
