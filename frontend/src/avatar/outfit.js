@@ -269,6 +269,7 @@ export function createOutfit({ body, head, bones, model, fit = null, changed = n
     const pts = [], F = 18, B = 8;
     for (let i = 0; i <= F; i++) { const u = (i / F) * 2 - 1, x = width * Math.sin(u * 1.5), y = 1.515 - drop * (1 - Math.abs(u) ** sharp); pts.push(V(x, y, Math.max(frontZ(x, y), frontZ(x, y - 0.012)) + off)); }
     for (let i = 1; i < B; i++) { const u = 1 - (i / B) * 2, x = (width + 0.008) * Math.sin(u * 1.5), y = 1.525 + 0.012 * (1 - u * u); pts.push(V(x, y, Math.min(-0.045, backZ(x, y - 0.01)) - off + 0.05 * u ** 4)); }
+    if (off < 0.008) for (const p of pts) { const k = THREE.MathUtils.smoothstep(p.y, 1.44, 1.5); p.x *= 1 - 0.26 * k; p.y -= 0.04 * k; p.z -= Math.sign(p.z + 0.012) * 0.024 * k; } // an open shirt: under its collar, not round it
     // even it out: the collar's points must not kink the chain
     for (let pass = 0; pass < 3; pass++) for (let i = 0; i < pts.length; i++) { const a = pts[(i + pts.length - 1) % pts.length], b = pts[(i + 1) % pts.length]; pts[i].z = Math.abs(pts[i].x) < 0.05 && pts[i].z > 0 ? Math.max(pts[i].z, (a.z + b.z) / 2) : (a.z + b.z + 2 * pts[i].z) / 4; }
     return curve(pts, true);
@@ -402,9 +403,9 @@ export function createOutfit({ body, head, bones, model, fit = null, changed = n
     } else if (look.neckwear === 'scarf') {
       const parts = [], ring = (y, r, thick, tilt) => { const pts = Array.from({ length: 20 }, (_, i) => { const a = (i / 20) * 2 * Math.PI; return V(Math.sin(a) * (r + 0.004 + closed), y - tilt * Math.cos(a), -0.012 + Math.cos(a) * (r + 0.014 + closed)); }); const g = tube(pts, thick, true, 60, 12); clothPart(g); return mesh(g, cloth()); };
       parts.push(ring(1.52, 0.086, 0.02, 0.026), ring(1.49, 0.104, 0.027, 0.034));
-      for (const [x, y0, y1] of [[0.045, 1.5, 1.14], [-0.02, 1.49, 1.23]]) {
+      for (const [x, y0, y1] of [[0.045, 1.468, 1.14], [-0.02, 1.464, 1.23]]) {
         const ROWS = 14, W = 6, p = [], index = [];
-        for (let j = 0; j <= ROWS; j++) { const y = y0 + (y1 - y0) * (j / ROWS), z = Math.max(front(x - 0.03, y), front(x, y), front(x + 0.03, y)) + 0.012 + 0.012 * (1 - j / ROWS); for (let i = 0; i <= W; i++) { const u = (i / W) * 2 - 1; p.push(x + 0.036 * u, y, z + 0.004 * Math.cos(u * 5) - 0.006 * u * u); } }
+        for (let j = 0; j <= ROWS; j++) { const y = y0 + (y1 - y0) * (j / ROWS), z = Math.max(...[-0.036, -0.024, -0.012, 0, 0.012, 0.024, 0.036].flatMap((d) => [front(x + d, y - 0.012), front(x + d, y), front(x + d, y + 0.012)])) + 0.014 + 0.012 * (1 - j / ROWS); for (let i = 0; i <= W; i++) { const u = (i / W) * 2 - 1; p.push(x + 0.036 * u, y, z + 0.004 * Math.cos(u * 5) - 0.006 * u * u); } }
         for (let j = 0; j < ROWS; j++) for (let i = 0; i < W; i++) { const a = j * (W + 1) + i, b = a + W + 1; index.push(a, b, a + 1, a + 1, b, b + 1); }
         const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(index); g.computeVertexNormals(); clothPart(g); parts.push(mesh(g, cloth()));
       }

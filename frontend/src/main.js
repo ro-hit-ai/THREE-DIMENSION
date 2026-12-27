@@ -35,6 +35,7 @@ import { keepDrawing, keptDrawing } from './avatar/drawing.js';
 import { lookPicture } from './ui/pictures.js';
 import { DEFAULT_LOOK } from './avatar/wardrobe.js';
 import { initHeadPanel } from './heads/panel.js';
+import { clothesHere } from './avatar/outfit.js';
 import { initDressUp, keepBody, keepFigure, keepHair, keptBody, keptFigure, keptHair, startsFresh } from './dressUp.js';
 import { createParty } from './party.js';
 import { buildSplatHeadRig } from './heads/headRig.js';
@@ -130,6 +131,7 @@ function bringHer() {
 const fresh = startsFresh(localStorage); // before anything is kept
 const loaded = {}; // kind -> promise of the avatar, kept so switching back is instant
 const loadBody = (kind) => (loaded[kind] ??= BODIES[kind]().then(async (body) => {
+  await clothesHere(kind, dressing.getLook(), 1500); // or a jacket would come a moment after the shirt
   body.wear(dressing.getLook()); await stage.getReady(body.object3d); // dressed first: clothes have shaders too
   return body;
 }).catch((e) => { delete loaded[kind]; throw e; }));
