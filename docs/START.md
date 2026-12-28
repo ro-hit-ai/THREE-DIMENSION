@@ -18,7 +18,7 @@ cd /path/to/THREE-DIMENSION
 - It says `ok` or `FAILED` for each part, and for a failed one where its messages are (`storage/run/`, never in git).
 - What is running already is left alone, so it does no harm to run it twice. `stop` does not touch what was started in another way.
 - The programs go on when the terminal is closed. They end when the computer is switched off; they do not start by themselves.
-- The friends' page is built again first when the app is newer.
+- When the app is newer than the friends' page, it asks whether to update what your friends see. Only `y` or `yes` does; anything else, no answer for a minute, or a start without a terminal keeps the page as it was. Everything else starts either way.
 - The owner's page is not part of it: it asks for its password ([ADMIN.md](ADMIN.md)).
 - Setting up the first time: Requirements in the [README](../README.md); ngrok: [FRIENDS_ONLINE.md](FRIENDS_ONLINE.md).
 

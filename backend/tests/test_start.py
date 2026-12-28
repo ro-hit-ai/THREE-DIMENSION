@@ -49,8 +49,8 @@ def place(tmp_path):
     env = {**os.environ, "PATH": f"{tmp_path}/tools:{os.environ['PATH']}", **{k: free() for k in ("APP_PORT", "API_PORT", "ROOMS_PORT", "FRIENDS_PORT", "CHAT_PORT")}}
     env.pop("START_RUN", None)
 
-    def call(*words, **more):
-        return subprocess.run(["bash", str(tmp_path / "start.sh"), *words], env={**env, **more}, capture_output=True, text=True, timeout=60)
+    def call(*words, stdin=subprocess.DEVNULL, **more):
+        return subprocess.run(["bash", str(tmp_path / "start.sh"), *words], stdin=stdin, env={**env, **more}, capture_output=True, text=True, timeout=60)
 
     call.env, call.path = env, tmp_path
     yield call
@@ -105,3 +105,27 @@ def test_stops_only_what_it_started(place):
 def test_unknown_word_explains(place):
     r = place("everything")
     assert r.returncode == 2 and "./start.sh stop" in r.stdout
+
+
+@pytest.mark.parametrize("answer, page", [("y\n", "new"), ("yes\n", "new"), ("n\n", "old"), ("\n", "old"), ("", "old"), (None, "old")])
+def test_a_newer_app_reaches_the_friends_only_after_a_yes(place, answer, page):
+    import pty  # not on Windows, where this file is skipped
+
+    html = place.path / "frontend/dist-friends/index.html"
+    html.parent.mkdir()
+    html.write_text("old")
+    os.utime(html, (1000, 1000))
+    git = place.path / "tools/git"
+    git.write_text("#!/bin/sh\necho 2000\n")  # the app's last change is newer than the page
+    git.chmod(0o755)
+    mine, its = pty.openpty()  # its: a terminal. None: started without one
+    try:
+        if answer:
+            os.write(mine, answer.encode())
+        r = place(stdin=subprocess.DEVNULL if answer is None else its, ASK_SECONDS="1")
+    finally:
+        os.close(mine)
+        os.close(its)
+    assert r.returncode == 0 and "Ready." in r.stdout, r.stdout + r.stderr
+    assert html.read_text() == page and ("stays as it was" in r.stdout) == (page == "old") and ("Update what your friends see?" in r.stdout) == (answer is not None)
+    assert listens(place.env["FRIENDS_PORT"])  # the entrance opens either way

@@ -45,6 +45,7 @@
 .world-hint { bottom: 98px; font-size: var(--t-small); animation: world-away 1s 12s forwards; }
 .world-note { top: 16px; } .world-note:empty { display: none; }
 #world:has(> .world-card:not([hidden])) > .world-hint { opacity: 0; } /* it would show through the card */
+#world:has(> .world-card:not([hidden])) > .world-chat:not(.open) > :is(.world-starters, .world-said) { display: none; } /* they would lie over its buttons */
 @keyframes world-away { to { opacity: 0; visibility: hidden; } }
 .world-card { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); width: min(430px, calc(100% - 32px)); padding: 18px; display: grid; gap: 12px; text-align: center; animation: world-up 0.3s var(--ease); }
 @keyframes world-up { from { opacity: 0; transform: translate(-50%, 14px); } }
@@ -84,6 +85,7 @@ body.in-world #stage-record { display: none; } /* nobody is filmed by someone th
 .world-trouble:empty { display: none; }
 .world-photo { position: absolute; right: 16px; top: 16px; width: min(250px, 60%); padding: 10px; display: grid; gap: 8px; background: #fbf6ee; border-radius: var(--r-small); box-shadow: 0 8px 30px rgba(0, 0, 0, 0.45); transform: rotate(1.5deg); }
 .world-photo img { width: 100%; display: block; border-radius: 4px; }
+#world .world-photo button { background: none; border-color: rgb(43 33 24 / 0.45); color: #2b2118; } #world .world-photo button:hover { background: rgb(43 33 24 / 0.08); } /* dark on its white paper */
 .world-save { flex: 1; min-height: 40px; display: grid; place-items: center; border-radius: var(--r-card); background: var(--accent); color: var(--on-accent); font-weight: 600; text-decoration: none; }
 .world-rig { display: grid; gap: 10px; } .world-rig > [hidden], .world-side > [hidden] { display: none; }
 #world .world-safety button { min-height: 36px; padding: 4px 10px; }

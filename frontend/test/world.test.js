@@ -85,6 +85,10 @@ test('putting the report form away takes only the form: the other windows of the
   const at = (f) => readFileSync(new URL(`../src/world/${f}.js`, import.meta.url), 'utf8'), page = at('index'); assert.doesNotMatch(page, /querySelector\('\.world-report'\)/); assert.match(page, /className: 'world-report world-report-form'/);
   for (const f of ['groups', 'travel']) assert.doesNotMatch(at(f), /world-report-form/);
 });
+test('nothing lies over the buttons of "You met", and "Throw away" is dark on its white paper', () => {
+  const css = readFileSync(new URL('../src/world/world.css', import.meta.url), 'utf8');
+  assert.match(css, /\.world-card:not\(\[hidden\]\)\) > \.world-chat:not\(\.open\) > :is\(\.world-starters, \.world-said\) \{ display: none; \}/); assert.match(css, /#world \.world-photo button \{[^}]*color: #2b2118;/);
+});
 test('the square says who is here by name', () => {
   assert.equal(whoIsHere(['Leo']), 'Leo is here'); assert.equal(whoIsHere(['Leo', 'Asha']), 'Leo and Asha are here'); assert.equal(whoIsHere(['Leo', 'Asha', 'Ravi', 'Mia']), 'Leo, Asha and 2 more are here');
 });

@@ -48,10 +48,20 @@ demo_off() {
   (cd "$HERE/backend" && "$PY" -m app.demo remove)
 }
 
-page() { # the friends' page is built again when the app is newer
-  local built made; built=$(stat -c %Y "$HERE/frontend/dist-friends/index.html" 2>/dev/null || echo 0)
+page() { # the friends' page: made when there is none; when the app is newer, only after a yes, for friends see it at once
+  local built made answer=; built=$(stat -c %Y "$HERE/frontend/dist-friends/index.html" 2>/dev/null || echo 0)
   made=$(git -C "$HERE" log -1 --format=%ct -- frontend 2>/dev/null || echo 0)
   [ "$built" -gt "$made" ] && return 0
+  if [ "$built" != 0 ]; then
+    if [ -t 0 ]; then
+      printf "  ?       The app is newer than the friends' page. Update what your friends see? [y/N] "
+      read -r -t "${ASK_SECONDS:-60}" answer || echo
+    fi
+    case "$answer" in
+      [yY] | [yY][eE][sS]) ;;
+      *) echo "  -       the friends' page stays as it was. To update it, run ./start.sh in a terminal and answer y"; return 0 ;;
+    esac
+  fi
   if (cd "$HERE/frontend" && npm run build:friends) >"$RUN/page.log" 2>&1; then echo "  ok      the friends' page was built again"; else echo "  FAILED  building the friends' page. What it said: $RUN/page.log"; return 1; fi
 }
 address() { grep -oE 'url=https://[^ ]+' "$RUN/link.log" 2>/dev/null | tail -n1 | cut -d= -f2-; }
