@@ -17,7 +17,7 @@ export function createRoomReflections(renderer, { w = 128, h = 64 } = {}) {
   const tex = new THREE.DataTexture(half, w, h, THREE.RGBAFormat, THREE.HalfFloatType);
   tex.mapping = THREE.EquirectangularReflectionMapping; tex.colorSpace = THREE.LinearSRGBColorSpace; tex.magFilter = tex.minFilter = THREE.LinearFilter;
   const pmrem = new THREE.PMREMGenerator(renderer);
-  let target = null, old = null;
+  let target = null;
   return {
     /** picture: what the camera saw (ImageBitmap, canvas or video); light: from lightFrom, with keyWorld (its direction in the camera's space) */
     update(picture, { keyWorld, keyPower, around, tint }) {
@@ -26,11 +26,11 @@ export function createRoomReflections(renderer, { w = 128, h = 64 } = {}) {
       const map = roomMap(gs.getImageData(0, 0, small.width, small.height).data, small.width, small.height, lamps, w, h);
       for (let i = 0; i < map.length; i++) half[i] = THREE.DataUtils.toHalfFloat(Math.min(60000, map[i]));
       tex.needsUpdate = true;
-      old?.dispose(); old = target;
-      target = pmrem.fromEquirectangular(tex);
+      // into the same target each time: the materials keep the same environment texture, so nothing has to be set up again for them
+      target = pmrem.fromEquirectangular(tex, target);
       return target.texture;
     },
-    dispose() { old?.dispose(); target?.dispose(); pmrem.dispose(); tex.dispose(); },
+    dispose() { target?.dispose(); pmrem.dispose(); tex.dispose(); },
   };
 }
 
