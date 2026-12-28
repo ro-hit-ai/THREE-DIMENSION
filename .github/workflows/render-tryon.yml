@@ -1,16 +1,16 @@
 # Checks Magic Mirror (magic-mirror.html) in headless Chrome (software WebGL): moving rendered faces play through Chrome's fake camera, the real
 # face tracker follows them, and glasses and earrings are tried on (tools/render-tryon.mjs). No real face, no real camera, no real phone.
-# Runs every test and builds the app too. The pictures go on the branch render-shots-tryon (replaced each run).
+# Runs every test and builds the app too. The pictures go on the branch render-shots-tryon (render-shots-tryon-realism for step 2's branch), replaced each run.
 name: Magic Mirror check
 
 on:
   workflow_dispatch:
   push:
-    branches: [magic-mirror]
+    branches: [magic-mirror, magic-mirror-realism]
     paths: ['frontend/**', '.github/workflows/render-tryon.yml']
 
 permissions:
-  contents: write # only to replace the render-shots-tryon branch
+  contents: write # only to replace the render-shots-tryon branches
 
 jobs:
   tryon:
@@ -48,8 +48,9 @@ jobs:
           cd tryon-shots || exit 0
           rm -f *.y4m
           cp ../vite.log . 2>/dev/null || true
-          git init -q -b render-shots-tryon
+          OUT=render-shots-tryon; [ "${GITHUB_REF_NAME}" = magic-mirror-realism ] && OUT=render-shots-tryon-realism
+          git init -q -b "$OUT"
           echo "Magic Mirror check of ${GITHUB_SHA} (${GITHUB_REF_NAME}), made by .github/workflows/render-tryon.yml. Rendered faces only." > README.md
           git add -A
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Magic Mirror check of ${GITHUB_SHA}"
-          git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" render-shots-tryon
+          git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$OUT"
