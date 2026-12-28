@@ -1,0 +1,35 @@
+PASS  desktop: the camera starts and the face is followed  [following after 3 s]
+PASS  a photo is made when the shutter is pressed  [83166 bytes, image/jpeg]
+PASS  turning the camera off stops it  [{"live":false,"video":false}]
+PASS  desktop (second face): followed  [following after 3 s]
+PASS  phone: followed  [following after 2 s]
+PASS  phone: a swipe across the picture changes the glasses  [aurel-gold -> aurel-silver]
+PASS  desktopMale: a face was found in most frames  [134 of 134]
+PASS  desktopMale: the tracker's transform lands on its landmarks (median within 6% of the eyes' distance)  [median 0.026, 90% 0.045 of the eyes' distance (1.2 px)]
+PASS  desktopFemale: a face was found in most frames  [85 of 85]
+PASS  desktopFemale: the tracker's transform lands on its landmarks (median within 6% of the eyes' distance)  [median 0.029, 90% 0.042 of the eyes' distance (1.2 px)]
+PASS  phone: a face was found in most frames  [58 of 58]
+PASS  phone: the tracker's transform lands on its landmarks (median within 6% of the eyes' distance)  [median 0.029, 90% 0.037 of the eyes' distance (1.5 px)]
+PASS  nothing is loaded from outside this computer  [none]
+
+Speed here (software drawing, not a phone):
+desktopMale: 2.9 frames a second, tracker 268 ms, drawing 13 ms
+desktopFemale: 2.9 frames a second, tracker 367 ms, drawing 17 ms
+phone: 4.3 frames a second, tracker 237 ms, drawing 3 ms
+
+Light read from the face:
+desktopMale: {"key":[0.2538326011581106,0.39195208502285445,0.8790478017651151],"keyPower":1.8563258985067281,"around":0.42857534236077205,"tint":[0.9999898115195222,0.9390984140282279,0.8485478508013549],"exposure":0.8005616853185595}
+desktopFemale: {"key":[0.20558612672331988,0.3454286104955006,0.9104901462327608],"keyPower":2.109982570727893,"around":0.6427374940196474,"tint":[0.999898230108734,0.9659318725094197,0.8761437116427105],"exposure":1.0409853406626253}
+phone: {"key":[0.24715119571896763,0.3413766458124642,0.9007940709583746],"keyPower":2.3284545514664297,"around":0.6398750858133964,"tint":[0.9995711425158169,0.968789821372433,0.8719113757033043],"exposure":1.0903182555059616}
+
+Console:
+faces warning: [.WebGL-0x343c015a3800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+mirror 1280x800 warning: W1228 14:31:37.104000 2136208 face_landmarker_graph.cc:180] Sets FaceBlendshapesGraph acceleration to xnnpack by default.
+mirror 1280x800 warning: W1228 14:31:37.150000 2136208 gl_context.cc:1118] OpenGL error checking is disabled
+mirror 1280x800 error: INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+mirror 1280x800 warning: W1228 14:32:16.473999 2136208 face_landmarker_graph.cc:180] Sets FaceBlendshapesGraph acceleration to xnnpack by default.
+mirror 1280x800 warning: W1228 14:32:16.516999 2136208 gl_context.cc:1118] OpenGL error checking is disabled
+mirror 1280x800 error: INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+mirror 390x844 warning: W1228 14:32:54.480999 2136208 face_landmarker_graph.cc:180] Sets FaceBlendshapesGraph acceleration to xnnpack by default.
+mirror 390x844 warning: W1228 14:32:54.523000 2136208 gl_context.cc:1118] OpenGL error checking is disabled
+mirror 390x844 error: INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
