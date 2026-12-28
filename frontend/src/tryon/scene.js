@@ -9,9 +9,9 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { CANON } from './faceCanon.js';
-import { FOV_DEGREES, apply, coverCrop, createSwing, lightFrom } from './pose.js';
-import { HEAD, MIRA } from './items.js';
-import { makeEarrings, makeGlasses, dispose } from './pieces.js';
+import { FOV_DEGREES, apply, bodyMatrix, coverCrop, createSwing, lightFrom } from './pose.js';
+import { HEAD, LYRA, MIRA } from './items.js';
+import { makeEarrings, makeGlasses, makeNecklace, dispose } from './pieces.js';
 import { createRoomReflections, createSparkles, facetsOf } from './realism.js';
 
 const BACKGROUND_VERT = /* glsl */`varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 1.0, 1.0); }`;
@@ -50,11 +50,14 @@ export function createTryOnScene(canvas, { pixelRatio = Math.min(globalThis.devi
   const occluders = new THREE.Group();
   occluders.add(new THREE.Mesh(faceGeo, hidden));
   const egg = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), hidden); egg.position.fromArray(HEAD.centre); egg.scale.fromArray(HEAD.radii); occluders.add(egg);
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(HEAD.neck.radius, HEAD.neck.radius * 1.1, HEAD.neck.height, 24, 1, true), hidden); neck.position.fromArray(HEAD.neck.centre); occluders.add(neck);
   for (const s of [1, -1]) { // the ears, as flat ovals standing out from the head behind the face's edge
     const ear = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), hidden); ear.position.set(s * 7.95, 1.25, -4.5); ear.scale.set(0.35, 2.7, 1.55); ear.rotation.y = s * 0.25; occluders.add(ear);
   }
   occluders.traverse((o) => { o.renderOrder = -10; }); face.add(occluders);
+  // the neck: it hides the back of a chain and an earring behind it; it turns only partly with the head (pose.js bodyMatrix)
+  const body = new THREE.Group(); body.matrixAutoUpdate = false; body.visible = false; scene.add(body);
+  const N = LYRA.neck, neck = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.06, N.top - N.bottom, 28, 1, false), hidden);
+  neck.scale.set(N.rx, 1, N.rz); neck.position.set(N.x, (N.top + N.bottom) / 2, N.z); neck.renderOrder = -10; body.add(neck);
   const catcher = new THREE.Mesh(faceGeo, new THREE.ShadowMaterial({ opacity: 0.26, depthWrite: false })); catcher.receiveShadow = true; catcher.renderOrder = 1; face.add(catcher);
 
   // the lamps
@@ -67,14 +70,14 @@ export function createTryOnScene(canvas, { pixelRatio = Math.min(globalThis.devi
   let light = lightFrom({ left: [0.2, 0.15, 0.12], right: [0.2, 0.15, 0.12], top: [0.2, 0.15, 0.12], bottom: [0.2, 0.15, 0.12], all: [0.2, 0.2, 0.2] });
 
   // what is worn
-  const worn = { glasses: null, earrings: null };
-  let drops = null; const swings = [createSwing(), createSwing()];
-  let picture = null, pictureSize = [4, 3], splitAt = null, faceMatrix = null, faceScale = 1;
+  const worn = { glasses: null, earrings: null, necklaces: null };
+  let drops = null; const swings = [createSwing(), createSwing()], pendantSwing = createSwing();
+  let picture = null, pictureSize = [4, 3], splitAt = null, faceMatrix = null, faceScale = 1, lower = 0;
   const v = new THREE.Vector3(), out = new THREE.Vector3(), basis = new THREE.Matrix4();
 
   function wear(kind, item) {
     const was = worn[kind];
-    if (was) { face.remove(was.group ?? was.studs); dispose(was.group ?? was.studs); if (was.drops) for (const d of was.drops) { scene.remove(d); dispose(d); } }
+    if (was?.chain) { body.remove(was.chain); scene.remove(was.pendant); dispose(was.chain); dispose(was.pendant); } else if (was) { face.remove(was.group ?? was.studs); dispose(was.group ?? was.studs); if (was.drops) for (const d of was.drops) { scene.remove(d); dispose(d); } }
     worn[kind] = null;
     key.castShadow = shadows && (kind === 'glasses' ? !!item : !!worn.glasses); // only the glasses cast a shadow on the face: no shadow work without them
     if (!item) { if (kind === 'earrings') drops = null; return; }
@@ -85,12 +88,18 @@ export function createTryOnScene(canvas, { pixelRatio = Math.min(globalThis.devi
       worn.earrings = { item, ...e, stones: facets ? e.drops.map((d) => ({ mesh: d.children.find((c) => c.userData.stone), facets, tint: stone.material.color.getHex() })) : [] };
       drops = e; for (const s of swings) s.reset();
     }
+    if (kind === 'necklaces') {
+      const n = makeNecklace(item); body.add(n.chain); n.pendant.visible = false; scene.add(n.pendant);
+      const stone = n.pendant.children.find((c) => c.userData.stone);
+      worn.necklaces = { item, ...n, stones: [{ mesh: stone, facets: facetsOf(stone.geometry), tint: stone.material.color.getHex() }] };
+      pendantSwing.reset();
+    }
   }
 
   function size() {
     const w = canvas.clientWidth || 1, h = canvas.clientHeight || 1;
     renderer.setSize(w, h, false);
-    const crop = coverCrop(pictureSize[0] / pictureSize[1], w / h);
+    const crop = coverCrop(pictureSize[0] / pictureSize[1], w / h, lower);
     background.material.uniforms.crop.value.set(...crop);
     camera.aspect = pictureSize[0] / pictureSize[1];
     const W = 10000, H = W / camera.aspect;
@@ -110,9 +119,11 @@ export function createTryOnScene(canvas, { pixelRatio = Math.min(globalThis.devi
 
   function setFace(matrix, dt) {
     faceMatrix = matrix;
-    face.visible = !!matrix;
-    if (!matrix) { for (const s of swings) s.reset(); if (drops) for (const d of drops.drops) d.visible = false; return; }
+    face.visible = body.visible = !!matrix;
+    if (!matrix) { for (const s of swings) s.reset(); pendantSwing.reset(); if (drops) for (const d of drops.drops) d.visible = false; if (worn.necklaces) worn.necklaces.pendant.visible = false; return; }
     face.matrix.fromArray(matrix); face.matrixWorldNeedsUpdate = true;
+    const bm = bodyMatrix(matrix); body.matrix.fromArray(bm); body.matrixWorldNeedsUpdate = true;
+    if (worn.necklaces) hangPendant(bm, dt);
     faceScale = Math.cbrt(Math.abs(face.matrix.determinant()));
     // the main lamp, from the side the face is lit from, aimed at the face
     const dir = v.fromArray(light.key).transformDirection(face.matrix);
@@ -136,6 +147,16 @@ export function createTryOnScene(canvas, { pixelRatio = Math.min(globalThis.devi
     }
   }
 
+  // the pendant hangs from the chain's lowest point and swings in the camera's space; its face looks forwards from the chest
+  function hangPendant(bm, dt) {
+    const n = worn.necklaces, pivot = apply(bm, n.hang), bob = pendantSwing.step(pivot, dt, (0.32 + LYRA.stoneLength / 2) * faceScale);
+    const up = new THREE.Vector3(pivot[0] - bob[0], pivot[1] - bob[1], pivot[2] - bob[2]).normalize();
+    const facing = out.set(bm[8], bm[9], bm[10]).normalize();
+    const z = facing.addScaledVector(up, -facing.dot(up)).normalize(), x = new THREE.Vector3().crossVectors(up, z);
+    basis.makeBasis(x, up, z).scale(v.set(faceScale, faceScale, faceScale)).setPosition(pivot[0], pivot[1], pivot[2]);
+    n.pendant.matrixAutoUpdate = false; n.pendant.matrix.copy(basis); n.pendant.matrixWorldNeedsUpdate = true; n.pendant.visible = true;
+  }
+
   function setLight(samples) {
     const next = lightFrom(samples), k = 0.25; // eased, so the light does not flicker with the picture's noise
     light = { key: light.key.map((c, i) => c + (next.key[i] - c) * k), keyPower: light.keyPower + (next.keyPower - light.keyPower) * k, around: light.around + (next.around - light.around) * k, tint: light.tint.map((c, i) => c + (next.tint[i] - c) * k), exposure: light.exposure + (next.exposure - light.exposure) * k };
@@ -155,7 +176,7 @@ export function createTryOnScene(canvas, { pixelRatio = Math.min(globalThis.devi
   }
 
   function render() {
-    const stones = worn.earrings?.stones ?? [];
+    const stones = [...(worn.earrings?.stones ?? []), ...(worn.necklaces?.stones ?? [])];
     if (glints && stones.length && face.visible) {
       const k = keyWorld(), top = new THREE.Vector3(0, 1, 0.35).normalize().toArray();
       sparkles.update(stones, [{ dir: k, power: 0.5 * light.keyPower }, { dir: top, power: 0.7 * light.around }, { dir: [0, 0, 1], power: 0.45 }], faceScale, performance.now() / 1000); // the main lamp, the light overhead, the screen in front
@@ -164,13 +185,14 @@ export function createTryOnScene(canvas, { pixelRatio = Math.min(globalThis.devi
     renderer.render(scene, camera);
     if (splitAt != null && splitAt > 0) { // the part before: the picture alone
       const w = canvas.clientWidth, h = canvas.clientHeight;
-      const shown = [face.visible, ...(drops?.drops ?? []).map((d) => d.visible)];
-      face.visible = false; for (const d of drops?.drops ?? []) d.visible = false;
+      const extras = [...(drops?.drops ?? []), ...(worn.necklaces ? [worn.necklaces.pendant] : []), body];
+      const shown = [face.visible, ...extras.map((d) => d.visible)];
+      face.visible = false; for (const d of extras) d.visible = false;
       const glints = scene.children.filter((o) => o.isSprite && o.visible); for (const g of glints) g.visible = false;
       renderer.setScissorTest(true); renderer.setScissor(0, 0, splitAt * w, h); renderer.setViewport(0, 0, w, h);
       renderer.render(scene, camera);
       renderer.setScissorTest(false);
-      face.visible = shown[0]; (drops?.drops ?? []).forEach((d, i) => { d.visible = shown[i + 1]; }); for (const g of glints) g.visible = true;
+      face.visible = shown[0]; extras.forEach((d, i) => { d.visible = shown[i + 1]; }); for (const g of glints) g.visible = true;
     }
     if (toClose) { toClose.close?.(); toClose = null; }
   }
@@ -188,6 +210,10 @@ export function createTryOnScene(canvas, { pixelRatio = Math.min(globalThis.devi
       if (item.kind === 'glasses') {
         const g = makeGlasses(item); g.rotation.set(0.12, -0.55, 0); g.traverse((o) => { if (o.userData.onSkin) o.visible = false; }); holder.add(g);
         look.position.set(0, 4.5, 34); look.lookAt(0, 2.4, 0); look.fov = 28;
+      } else if (item.kind === 'necklaces') {
+        const n = makeNecklace(item); n.chain.traverse((o) => { if (o.userData.onSkin || o.userData.half === 'back') o.visible = false; });
+        n.pendant.position.fromArray(n.hang); holder.add(n.chain, n.pendant);
+        look.position.set(0, -16.5, 34); look.lookAt(0, -18.6, 0); look.fov = 23;
       } else {
         const e = makeEarrings(item);
         e.drops.forEach((d, i) => {
@@ -208,6 +234,8 @@ export function createTryOnScene(canvas, { pixelRatio = Math.min(globalThis.devi
   return { renderer, scene, camera, face, worn, setPicture, setFace, setLight, setRoom, wear, size, render, thumbnails,
     /** null: no before/after; else the share of the canvas, from its left, that shows the picture without the pieces. */
     split(x) { splitAt = x == null ? null : Math.max(0, Math.min(1, x)); },
+    /** 0: the picture centred; 1: as low as it goes, so the neck and chest show above the picker (for necklaces). */
+    lower(k) { if (k !== lower) { lower = k; size(); } },
     get light() { return light; }, get faceMatrix() { return faceMatrix; },
     dispose() { for (const k of Object.keys(worn)) wear(k, null); reflections.dispose(); renderer.dispose(); },
   };

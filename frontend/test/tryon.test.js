@@ -3,8 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CANON } from '../src/tryon/faceCanon.js';
-import { apply, compose, coverCrop, createPoseFilter, createSwing, decompose, faceSamples, facetGlints, jitter, lightFrom, project, roomMap } from '../src/tryon/pose.js';
-import { AUREL, CATALOG, HEAD, KINDS, MIRA, aurelLens, buildAurel, buildMira, findItem, gem, insideHead, pear, tube } from '../src/tryon/items.js';
+import { NECK_PIVOT, apply, bodyMatrix, compose, coverCrop, createPoseFilter, createSwing, decompose, faceSamples, facetGlints, jitter, lightFrom, project, roomMap } from '../src/tryon/pose.js';
+import { AUREL, CATALOG, HEAD, KINDS, LYRA, MIRA, aurelLens, buildAurel, buildLyra, buildMira, findItem, gem, insideHead, insideNeck, lyraPath, pathLength, pear, tube } from '../src/tryon/items.js';
 import { readCanon } from '../tools/make-face-canon.mjs';
 import fs from 'node:fs';
 
@@ -110,8 +110,9 @@ test('a drop earring hangs straight down, swings when the head moves, and settle
   for (let i = 0; i < 20; i++) { const q = t.step([i * 3, 0, 0], 1 / 60); const ang = Math.acos(-(q[1]) / 1.5); assert.ok(ang <= 1.1 + 1e-6, `angle ${ang}`); }
 });
 
-test('the catalogue: one pair of glasses in four finishes and one pair of earrings in three, every id different', () => {
-  assert.deepEqual(KINDS, ['glasses', 'earrings']);
+test('the catalogue: one pair of glasses in four finishes, one pair of earrings and one necklace in three each, every id different', () => {
+  assert.deepEqual(KINDS, ['glasses', 'earrings', 'necklaces']);
+  assert.ok(CATALOG.necklaces.length === 3 && CATALOG.necklaces.every((i) => i.name === 'Lyra'));
   const ids = KINDS.flatMap((k) => CATALOG[k].map((i) => i.id));
   assert.equal(new Set(ids).size, ids.length);
   assert.equal(findItem('mira-ruby').kind, 'earrings');
@@ -254,4 +255,35 @@ test('on a slow computer the earring does not fly up when the head has jumped be
   let b; for (let i = 1; i <= 6; i++) b = s.step([i * 6, 0, 0], 0.4); // 6 cm between frames that come 0.4 s apart
   const up = Math.acos(-(b[1]) / 1.6);
   assert.ok(up < 0.35, `it hangs ${up.toFixed(2)} radians from straight down`);
+});
+
+test('Lyra is a 45 cm chain round the base of the neck, lowest in front, behind the neck at the back', () => {
+  const l = buildLyra();
+  assert.ok(l.length > 42 && l.length < 47, `${l.length.toFixed(1)} cm long`);
+  assert.ok(Math.abs(pathLength(lyraPath(480)) - l.length) < 1e-9);
+  const ys = l.path.map((p) => p[1]), lowest = l.path[ys.indexOf(Math.min(...ys))];
+  assert.ok(Math.abs(lowest[0]) < 0.3 && lowest[2] > LYRA.neck.z + LYRA.neck.rz, 'the lowest point is in front, in the middle');
+  assert.ok(lowest[1] < P(152)[1] - 9, `it hangs ${(P(152)[1] - lowest[1]).toFixed(1)} cm under the chin`);
+  for (const p of l.path) assert.ok(!insideNeck(p), `the chain lies on the neck, not inside it (${p.map((v) => v.toFixed(2))})`);
+  const back = l.path.reduce((b, p) => (p[2] < b[2] ? p : b));
+  assert.ok(back[2] < LYRA.neck.z - LYRA.neck.rz * 0.9 && back[1] > lowest[1] + 6, 'behind the neck it sits higher, where the neck hides it from the front');
+  // the links: one every 1.3 mm, each turned a quarter from the last
+  assert.ok(Math.abs(l.links.length - l.length / LYRA.link) < 2);
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  assert.ok(Math.abs(dot(l.links[10].across, l.links[11].across)) < 0.2 && Math.abs(dot(l.links[10].along, l.links[10].across)) < 0.2);
+  assert.ok(Math.abs(l.hang[0]) < 1e-6, 'the pendant hangs in the middle');
+});
+
+test('the neck stays where the head sits on it, and turns only a little when the head turns', () => {
+  const straight = at(turnY(0), [0, 0, -50]), turned = at(turnY(0.6), [0, 0, -50]);
+  const a = bodyMatrix(straight), b = bodyMatrix(turned);
+  const throat = [0, -18.6, 2.7];
+  apply(a, throat).forEach((v, i) => assert.ok(Math.abs(v - apply(straight, throat)[i]) < 1e-9, 'with the head straight, as the face'));
+  const pa = apply(turned, NECK_PIVOT), pb = apply(b, NECK_PIVOT);
+  pa.forEach((v, i) => assert.ok(Math.abs(v - pb[i]) < 1e-9, 'the head sits on it'));
+  const yaw = Math.atan2(b[8], b[10]);
+  assert.ok(yaw > 0.12 && yaw < 0.25, `the neck turned ${yaw.toFixed(2)} of the head's 0.6`);
+  // the front of the chain moves far less than the chin when the head turns
+  const chin = Math.hypot(...apply(turned, P(152)).map((v, i) => v - apply(straight, P(152))[i])), chain = Math.hypot(...apply(b, throat).map((v, i) => v - apply(a, throat)[i]));
+  assert.ok(chain < chin * 0.6, `chin moves ${chin.toFixed(1)} cm, the chain's front ${chain.toFixed(1)} cm`);
 });
