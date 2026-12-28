@@ -23,8 +23,9 @@ const BRIDGE = [0, 3.9, 5.84]; // the glasses' bridge, canonical centimetres
 /** Starts the page. opts.loadTracker / opts.getUserMedia for tests. */
 export function startMagicMirror({ loadTracker = () => import('../mirror/tracker.js').then((t) => t.loadTrackerAside()), getUserMedia = (c) => navigator.mediaDevices.getUserMedia(c) } = {}) {
   const canvas = $('mm-canvas'), video = $('mm-video'), status = $('mm-status');
-  const debug = new URLSearchParams(location.search).has('debug'); // ?debug: frames a second and timings on the screen
-  const scene = createTryOnScene(canvas);
+  const query = new URLSearchParams(location.search), debug = query.has('debug'); // ?debug: frames a second and timings on the screen
+  const off = new Set((query.get('off') ?? '').split(',').filter(Boolean)); // ?off=room,glints,shadow: without these (to measure what each costs)
+  const scene = createTryOnScene(canvas, { glints: !off.has('glints'), shadows: !off.has('shadow') });
   const filter = createPoseFilter();
   const state = { running: false, kind: 'glasses', wearing: { glasses: CATALOG.glasses[0].id, earrings: null }, split: null, mirrored: true };
   const stats = { frames: 0, found: 0, fps: 0, trackMs: 0, drawMs: 0, align: [], started: 0, bridge: [] }; // bridge: where the glasses' bridge is drawn, raw and smoothed (pixels), for the shake check
@@ -140,7 +141,7 @@ export function startMagicMirror({ loadTracker = () => import('../mirror/tracker
       if (!back) { await nextFrame(); continue; }
       const t1 = performance.now(), dt = lastAt ? Math.min(0.25, (t1 - lastAt) / 1000) : 1 / 30; lastAt = t1;
       stats.trackMs = stats.trackMs ? stats.trackMs * 0.9 + (t1 - t0) * 0.1 : t1 - t0;
-      show(back, frame, dt, t1);
+      try { show(back, frame, dt, t1); } catch (e) { console.error('magic mirror: a frame failed', e); } // one bad frame never stops the mirror
       stats.drawMs = stats.drawMs ? stats.drawMs * 0.9 + (performance.now() - t1) * 0.1 : performance.now() - t1;
       frames++; stats.frames++;
       if (t1 - windowAt > 1000) { stats.fps = (frames * 1000) / (t1 - windowAt); frames = 0; windowAt = t1; if (debug) $('mm-debug').textContent = `${stats.fps.toFixed(1)} fps · tracker ${stats.trackMs.toFixed(0)} ms · drawing ${stats.drawMs.toFixed(0)} ms · ${back.width}×${back.height}`; }
@@ -152,7 +153,10 @@ export function startMagicMirror({ loadTracker = () => import('../mirror/tracker
   function show(picture, frame, dt, now) {
     const w = picture.width, h = picture.height;
     if (frame?.landmarks && (stats.frames % 6 === 0 || stats.frames < 3)) lightFrom(picture, frame.landmarks);
-    if (frame?.matrix && now - roomAt > 1000) { roomAt = now; scene.setRoom(picture); } // the reflections follow the room, about once a second
+    if (frame?.matrix && now - roomAt > 1000 && !off.has('room')) { // the reflections follow the room, about once a second
+      roomAt = now;
+      try { scene.setRoom(picture); } catch (e) { console.error('magic mirror: no room reflections', e); off.add('room'); } // the mirror goes on without them
+    }
     scene.setPicture(picture, w, h);
     let matrix = null;
     if (frame?.matrix) {

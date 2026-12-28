@@ -5,7 +5,7 @@
 //  - A soft touch shadow under each nose pad.
 // The picture is only ever drawn into small canvases here; nothing is kept or sent.
 import * as THREE from 'three';
-import { facetGlints } from './pose.js';
+import { facetGlints, roomMap } from './pose.js';
 
 /**
  * The environment the pieces reflect, made from the camera picture (pose.js roomMap), with the measured lamps in it. update(picture, light)

@@ -26,12 +26,12 @@ void main() {
  * @param canvas the WebGL canvas (the page shows it mirrored when the view is a mirror; this draws the camera's own view)
  * @returns { setPicture(picture, w, h), setFace(matrix|null, dt), setLight(samples), wear(kind, item|null), split(x|null), render(), size(), capture(), thumbnail(item) }
  */
-export function createTryOnScene(canvas, { pixelRatio = Math.min(globalThis.devicePixelRatio || 1, 2) } = {}) {
+export function createTryOnScene(canvas, { pixelRatio = Math.min(globalThis.devicePixelRatio || 1, 2), glints = true, shadows = true } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(pixelRatio);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05; // for the pieces; the picture is shown as it is
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.enabled = shadows; renderer.shadowMap.type = THREE.PCFShadowMap;
   const scene = new THREE.Scene();
   const pmrem = new THREE.PMREMGenerator(renderer);
   const room = new RoomEnvironment(); scene.environment = pmrem.fromScene(room, 0.03).texture; dispose(room); pmrem.dispose(); // until the camera's room is known
@@ -76,7 +76,7 @@ export function createTryOnScene(canvas, { pixelRatio = Math.min(globalThis.devi
     const was = worn[kind];
     if (was) { face.remove(was.group ?? was.studs); dispose(was.group ?? was.studs); if (was.drops) for (const d of was.drops) { scene.remove(d); dispose(d); } }
     worn[kind] = null;
-    key.castShadow = kind === 'glasses' ? !!item : !!worn.glasses; // only the glasses cast a shadow on the face: no shadow work without them
+    key.castShadow = shadows && (kind === 'glasses' ? !!item : !!worn.glasses); // only the glasses cast a shadow on the face: no shadow work without them
     if (!item) { if (kind === 'earrings') drops = null; return; }
     if (kind === 'glasses') { const group = makeGlasses(item); face.add(group); worn.glasses = { item, group }; }
     if (kind === 'earrings') {
@@ -156,7 +156,7 @@ export function createTryOnScene(canvas, { pixelRatio = Math.min(globalThis.devi
 
   function render() {
     const stones = worn.earrings?.stones ?? [];
-    if (stones.length && face.visible) {
+    if (glints && stones.length && face.visible) {
       const k = keyWorld(), top = new THREE.Vector3(0, 1, 0.35).normalize().toArray();
       sparkles.update(stones, [{ dir: k, power: 0.5 * light.keyPower }, { dir: top, power: 0.7 * light.around }, { dir: [0, 0, 1], power: 0.45 }], faceScale, performance.now() / 1000); // the main lamp, the light overhead, the screen in front
     } else sparkles.hide();

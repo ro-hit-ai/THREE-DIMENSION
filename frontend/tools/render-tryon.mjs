@@ -161,16 +161,33 @@ const f = (n, d = 2) => (n == null ? 'null' : n.toFixed(d));
   await browser.close();
 }
 
+// what each part of step 2 costs here: the same still face with all of it, and without each part (?off=)
+results.cost = {};
+for (const off of ['', 'room', 'shadow', 'glints', 'room,shadow,glints']) {
+  const browser = await chromium.launch({ args: [...ARGS, '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-video-capture=${videos.still.file}`] });
+  const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1, permissions: ['camera'] })).newPage();
+  watch(page, `cost ${off || 'all'}`);
+  await page.goto(`${base}/magic-mirror.html?debug&off=${off}`);
+  await page.click('#mm-start');
+  await page.waitForFunction(() => document.body.dataset.state === 'following', null, { timeout: 120000 }).catch(() => {});
+  await page.click('#mm-tabs [data-kind="earrings"]'); await page.click('#mm-cards .card[data-id="mira-emerald"]');
+  await page.waitForTimeout(4000);
+  const before = await page.evaluate(() => ({ frames: window.magicMirror.stats.frames, at: performance.now() }));
+  await page.waitForTimeout(15000);
+  results.cost[off || 'all'] = await page.evaluate((b) => ({ fps: (1000 * (window.magicMirror.stats.frames - b.frames)) / (performance.now() - b.at), trackMs: window.magicMirror.stats.trackMs, drawMs: window.magicMirror.stats.drawMs }), before);
+  await browser.close();
+}
+
 // ---- 3. the numbers ----
 check('earrings sparkle: glints were drawn on the stones', results.sparkles > 0, `${results.sparkles} glint stars made`);
 for (const [name, r] of Object.entries(results)) {
-  if (typeof r !== 'object' || r.frames == null) continue;
+  if (typeof r !== 'object' || r == null || r.frames == null) continue;
   check(`${name}: a face was found in most frames`, r.found / Math.max(1, r.frames) > 0.8, `${r.found} of ${r.frames}`);
   check(`${name}: the tracker's transform lands on its landmarks (median within 6% of the eyes' distance)`, r.alignOfEyes != null && r.alignOfEyes < 0.06, `median ${f(r.alignOfEyes, 3)}, 90% ${f(r.alignOfEyes90, 3)} of the eyes' distance (${f(r.alignPx, 1)} px)`);
 }
 check('nothing is loaded from outside this computer', outside.length === 0, outside.slice(0, 10).join(' | ') || 'none');
 fs.writeFileSync(path.join(out, 'results.json'), JSON.stringify(results, null, 1));
-const lines = [...checks.map((c) => `${c.ok ? 'PASS' : 'FAIL'}  ${c.what}  [${c.detail}]`), '', 'Speed here (software drawing, not a phone):', ...Object.entries(results).filter(([, r]) => r?.frames != null).map(([k, r]) => `${k}: ${f(r.fps, 1)} frames a second, tracker ${f(r.trackMs, 0)} ms, drawing ${f(r.drawMs, 0)} ms`), '', 'Light read from the face:', ...Object.entries(results).filter(([, r]) => r?.frames != null).map(([k, r]) => `${k}: ${JSON.stringify(r.light)}`), '', 'Console:', ...log.slice(0, 80)];
+const lines = [...checks.map((c) => `${c.ok ? 'PASS' : 'FAIL'}  ${c.what}  [${c.detail}]`), '', 'Speed here (software drawing, not a phone):', ...Object.entries(results).filter(([, r]) => r?.frames != null).map(([k, r]) => `${k}: ${f(r.fps, 1)} frames a second, tracker ${f(r.trackMs, 0)} ms, drawing ${f(r.drawMs, 0)} ms`), '', 'What each part costs here (a still face, glasses and earrings; without: the parts turned off):', ...Object.entries(results.cost).map(([k, r]) => `without ${k === 'all' ? 'nothing' : k}: ${f(r.fps, 2)} frames a second, tracker ${f(r.trackMs, 0)} ms, drawing ${f(r.drawMs, 0)} ms`), '', 'Light read from the face:', ...Object.entries(results).filter(([, r]) => r?.frames != null).map(([k, r]) => `${k}: ${JSON.stringify(r.light)}`), '', 'Console:', ...log.slice(0, 80)];
 fs.writeFileSync(path.join(out, 'checks.txt'), `${lines.join('\n')}\n`);
 for (const name of Object.keys(videos)) fs.rmSync(videos[name].file, { force: true });
 if (checks.some((c) => !c.ok)) process.exitCode = 1;
