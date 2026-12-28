@@ -6,7 +6,7 @@
 @media (max-width: 480px) {
   #topbar { gap: 6px; padding: 0 8px 0 12px; }
   #card-open, #stage-record[data-state='idle'], #stage-record:not([data-state]) { border-radius: 50%; } /* only a picture: an icon button, so round */
-  #card-open { display: grid; place-items: center; width: 44px; padding: 0; } #card-open span { display: none; }
+  #card-open, #tryon-open { display: grid; place-items: center; width: 44px; padding: 0; border-radius: 50%; } :is(#card-open, #tryon-open) span { display: none; }
   #stage-record[data-state='idle'], #stage-record:not([data-state]) { justify-content: center; width: 44px; padding: 0; }
   :is(#stage-record[data-state='idle'], #stage-record:not([data-state])) .text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }

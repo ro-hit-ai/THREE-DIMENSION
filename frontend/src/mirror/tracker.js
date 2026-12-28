@@ -35,6 +35,8 @@ export async function loadTracker({ modelUrl = MODEL_URL, fileset = { wasmLoader
       if (!r?.faceBlendshapes?.length || !r.facialTransformationMatrixes?.length) return null;
       return { scores: r.faceBlendshapes[0], matrix: Array.from(r.facialTransformationMatrixes[0].data), landmarks: r.faceLandmarks?.[0] ?? null };
     },
+    /** As the worker's read(): the same picture back, with what was found in it. */
+    async read(picture, timeMs) { let frame = null; try { frame = this.detect(picture, timeMs); } catch (e) { console.error(e); } return { frame, picture }; },
     close() { landmarker.close(); },
   };
 }
@@ -51,6 +53,8 @@ export async function loadTrackerAside() {
       delegate: r.ready,
       /** One at a time: the next only when the last has answered. */
       async detect(source, at) { const picture = await createImageBitmap(source); return (await answer({ picture, at }, [picture])).frame; },
+      /** A picture (ImageBitmap) is read and handed back with what was found in it, landmarks too: { frame, picture }. Used by the try-on (src/tryon/). */
+      async read(picture, at) { const r = await answer({ picture, at, keep: true }, [picture]); return { frame: r.frame, picture: r.picture }; },
       close() { worker.terminate(); },
     };
   } catch (e) { console.warn('face tracker: not in a worker here, on the page instead', e); worker?.terminate(); return loadTracker(); }

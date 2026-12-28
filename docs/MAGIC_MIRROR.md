@@ -1,0 +1,52 @@
+# Magic Mirror (try-on with the camera)
+
+Try glasses and earrings on your own face, live. Open **Magic Mirror** from the top bar of the app, or go to `http://localhost:5173/magic-mirror.html`.
+Press **Start the camera**. The picture is shown as a mirror, and what you pick sits on your face and moves with it.
+
+This is step 1 of the plan: one pair of glasses (**Aurel**, in gold, silver, matte black, and gold with brown sun lenses) and one pair of
+earrings (**Mira**, a stud with a pear-cut stone: emerald, ruby or sapphire). Both are our own designs, made in code (`src/tryon/items.js`).
+
+## Using it
+
+- **Glasses / Earrings** at the bottom: choose what to look at; tap a picture to wear it. Glasses and earrings can be worn together.
+- **Swipe** across the picture (or the arrow keys) for the next or the one before.
+- **Before / after**: a line across the picture; drag it. One side shows you without the pieces.
+- **The round button** takes a photo of what you see. **Save** downloads it; **Share** (on phones that can) hands it to another app.
+- `?debug` after the address shows frames a second and how long the tracker and the drawing take.
+
+## Privacy
+
+The camera picture stays in this browser. The face tracker (MediaPipe, the same one mirror mode uses) runs here, from files this app serves; no
+picture is stored or sent. A photo exists only after the shutter is pressed, and leaves the page only when Save or Share is pressed.
+
+## How it works (`frontend/src/tryon/`)
+
+| File | What it does |
+| --- | --- |
+| `app.js` | The page: camera, the loop (read a frame, place the pieces, draw), picker, swipe, before/after, photo. |
+| `scene.js` | Drawing (three.js): the camera frame as the background, the pieces, what hides them, the lamps. |
+| `pose.js` | Maths without three.js: smoothing the face's place (One Euro filters), the light read from the face, the earrings' swing. |
+| `items.js` | The shapes of Aurel and Mira, in the canonical face's centimetres. The catalogue. |
+| `pieces.js` | The shapes in their materials: metal, lenses, the cut stone. |
+| `faceCanon.js` | MediaPipe's canonical face (468 points, 898 triangles), read from `public/models/face-tracker/face_landmarker.task` by `tools/make-face-canon.mjs`. |
+
+- **Placing.** For every frame the tracker gives a 4x4 transform that carries the canonical face onto the face it sees, in a camera with a
+  vertical field of view of 63 degrees. The pieces are made in the canonical face's coordinates, so the same transform puts them on the face at its
+  size, and a three.js camera with the same field of view draws them where the face is. The check measures how well this lands.
+- **No lag.** The tracker gives back the very frame it read, and that frame is what is drawn, so the pieces never trail behind the picture.
+- **Steady.** The place, the turn and the size are each smoothed with One Euro filters: still when the head is still, quick when it moves.
+  If a frame or two is missed, the pieces stay where they were for a third of a second.
+- **Behind the face.** The canonical face, an egg for the rest of the head, the ears and the neck are drawn into depth only, so a temple or an
+  earring behind them is hidden. Ears are not tracked: their place is taken from the face's edge. Long hair over the ears is not followed.
+- **Light.** Every few frames the cheeks, forehead and chin are sampled: which side is brighter sets the main lamp's side, the overall level the
+  strength of the lamps and of the reflections, the face's colour a soft tint. The pieces cast soft shadows on the face.
+- **Swing.** Each earring's stone hangs on a short link and swings when the head moves (a damped pendulum, `createSwing`).
+
+## Checks
+
+- `npm test -- tryon`: the maths and the shapes (no browser).
+- `.github/workflows/render-tryon.yml` (`tools/render-tryon.mjs`): rendered faces (no real person) turn, nod, tilt and shake in front of
+  Chrome's fake camera; the real page follows them with the real tracker on a desktop window and a phone-sized one. Pictures go on the branch
+  `render-shots-tryon`. Its frame rates are those of software drawing on a cloud computer, not of a phone.
+
+Not checked by these: a real face, a real camera, a real phone's speed, Safari and Firefox.
