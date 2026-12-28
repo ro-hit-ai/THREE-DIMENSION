@@ -85,6 +85,7 @@ body.sheet-hidden #mm-sheet { background: none; padding-top: 0; }
 #mm-photo button:not(.primary) { min-height: 48px; padding: 0 22px; border-radius: var(--r-pill); border: 1px solid var(--mm-line); background: transparent; color: var(--mm-ink); cursor: pointer; }
 #mm-debug { position: fixed; left: 10px; top: calc(64px + env(safe-area-inset-top)); margin: 0; padding: 4px 8px; border-radius: var(--r-small); background: rgba(0, 0, 0, 0.6); font: var(--t-small) ui-monospace, monospace; z-index: 3; }
 
+@media (max-height: 760px), (max-width: 430px) { #mm-cards .card img { aspect-ratio: 16 / 10; } } /* a little lower on small screens: more of the picture shows */
 @media (min-width: 900px) {
   #mm-cards .card { width: 168px; }
   #mm-cards .card.none { width: 110px; }

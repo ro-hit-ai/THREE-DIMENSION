@@ -45,7 +45,7 @@ export const LYRA = Object.freeze({
   back: -12.8, sides: -15.6, front: -18.6, drop: 3.4, // heights of the chain: behind the neck, at the sides, at the hollow of the throat, and its fall below that onto the chest
   around: 6.05, ahead: 5.7, chest: 1.5, // half width at the sides, how far forward from the neck's middle, how far the chest pushes the front out
   link: 0.13, wire: 0.021, // a link's length, and the thickness of its wire: a 1.3 mm cable chain
-  stoneLength: 1.25, stoneWidth: 0.95, stoneDepth: 0.55,
+  stoneLength: 1.45, stoneWidth: 1.1, stoneDepth: 0.6,
 });
 
 const lerp = (a, b, t) => a + (b - a) * t;

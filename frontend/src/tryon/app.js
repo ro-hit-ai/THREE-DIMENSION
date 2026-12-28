@@ -65,6 +65,7 @@ export function startMagicMirror({ loadTracker = () => import('../mirror/tracker
     for (const b of cards.children) b.setAttribute('aria-pressed', String(b.dataset.id === (state.wearing[state.kind] ?? '')));
     cards.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
     if (toast) { const item = id && findItem(id); flash(item ? `${item.name} · ${item.finish}` : `No ${KIND_NAMES[kind].toLowerCase()}`); }
+    else if (kind === 'necklaces' && id && !toldOnce && state.running) { toldOnce = true; flash('Tap the picture to see the whole necklace'); } // on a phone the picker covers the chest
     if (!state.running) drawStill();
   }
   function step(by) { // the next or the one before in the kind shown, "none" included
