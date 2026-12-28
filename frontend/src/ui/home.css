@@ -56,5 +56,11 @@ body.at-home #stage { right: -34vw; } /* the picture goes on past the edge, so t
 #tonight-open svg { width: 17px; height: 17px; fill: none; stroke: var(--accent-ink); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 @media (pointer: coarse) { #tonight-open { min-height: 44px; } }
 /* a phone wider than 400 px shows the second lines: a little more height for them. A short one: the names at the foot of the pictures */
-@media (min-width: 401px) and (max-width: 560px) and (min-height: 641px) { body.at-home { --stage-bottom: calc(var(--nav-h) + 390px); } #home { height: 408px; } #home-go button:not([data-go='place']) span { white-space: nowrap; font-size: var(--t-small); letter-spacing: -0.01em; } }
+@media (min-width: 401px) and (max-width: 560px) and (min-height: 641px) { body.at-home { --stage-bottom: calc(var(--nav-h) + 390px); } #home { height: 408px; } #home-go button:not([data-go='place']) span { white-space: nowrap; font-size: var(--t-small); letter-spacing: -0.01em; } #home-go button:not([data-go='place']) img { height: 117px; aspect-ratio: auto; } }
 @media (max-width: 560px) and (max-height: 640px) { #home-go button strong { grid-area: 3 / 1; padding-bottom: 8px; } }
+/* the height of these four does not grow with the width of the phone (above): the panel under the avatar has a fixed one */
+@media (max-width: 400px) and (max-height: 640px) { #home-go button:not([data-go='place']) img { height: 100px; aspect-ratio: auto; } }
+/* a very low window */
+@media (max-height: 360px) and (min-width: 561px) { #home-text, #home h2 br { display: none; } #home h2 { font-size: var(--t-title); } #home { padding-block: 8px; } }
+/* a large screen held upright: one's own place as a low picture under the four */
+@media (min-width: 1101px) and (orientation: portrait) { body.at-home { --stage-bottom: 456px; } #home { height: 476px; } #home-go button[data-go='place'] { min-height: 0; } #home-go button:not([data-go='place']) img { height: 198px; aspect-ratio: auto; } }
