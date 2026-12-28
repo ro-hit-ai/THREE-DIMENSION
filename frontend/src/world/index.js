@@ -48,6 +48,7 @@ import { linesOf, reportForm } from '../dating/report.js';
 import { blockPerson, getDatingOptions } from '../api.js';
 import { normalizeSpec } from '../avatar/spec.js';
 import { createCompanion, TURN } from '../pets/companion.js';
+import { clearOfButtons } from '../pets/follow.js';
 import { ANIMALS, LOVE, normalizePet, tricksOf } from '../pets/pet.js';
 import { createPetPlay } from '../pets/play.js';
 import { createNoted, ideas } from './noted.js';
@@ -675,7 +676,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
       chat.tick(dt); clouds.tick(dt); lobby.tick(dt, push()); const asked = lobby.state.ask; if (asked && !asked.date && !coming) { coming = true; prepare('streets'); drive.prepare(); } // a ride may come of it
       const me = lobby.state.me, mine = getAvatar(), g = ground();
       if (!me || !g) return;
-      strokeNear(dt); pets?.own?.update(dt, me, me);
+      strokeNear(dt); { const own = pets?.own, spot = own?.rig.high > 1 ? clearOfButtons(stage.camera.aspect, me.speed) : null; own?.update(dt, spot ? { ...me, spot } : me, me); }
       if (!looked && !stage.gliding) { looked = true; look(); } // behind us, toward the fountain
       g.position.set(-me.x, 0, -me.z); mine.object3d.rotation.y = me.yaw; mine.setWalk?.(me.speed); mine.setSit?.(me.seat === null ? null : SEAT);
       sitWord.data = me.seat === null ? 'Sit' : 'Stand'; sitBtn.hidden = me.seat === null && lobby.seatBy(me.x, me.z, 3) === null;

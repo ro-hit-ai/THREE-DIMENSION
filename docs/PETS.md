@@ -14,7 +14,7 @@ A dog, a cat or a rabbit that stays at your avatar's side, walks with it in the 
 
 Left alone it sits down, and later it lies down.
 
-**Made of light**: a small lion like Noor of the story, a little higher than the knee. It has no coat and no collar; one chooses the colour of its light (warm gold, ivory, blue, rose). Its tricks are its own: it roars, and it does not beg. A small elephant, as high as the hip, raises its trunk and trumpets. A small whale floats at the height of the shoulder and swims along; it comes down to the hand when it is stroked, and it rolls and leaps.
+**Made of light**: a small lion like Noor of the story, a little higher than the knee. It has no coat and no collar; one chooses the colour of its light (warm gold, ivory, blue, rose). Its tricks are its own: it roars, and it does not beg. A small elephant, as high as the hip, raises its trunk and trumpets. A small whale floats at the height of the shoulder and swims along; it comes down to the hand when it is stroked, and it rolls and leaps. On the square, on a narrow upright screen, it swims on the left: at the right it would be behind the round buttons.
 
 ## How it works
 

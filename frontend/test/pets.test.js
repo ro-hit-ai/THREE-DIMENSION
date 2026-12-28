@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { ANIMALS, ANIMAL_NAMES, FURRED, LIGHT_COLOURS, NAME_LENGTH, OF_LIGHT, PATTERN_NAMES, REACTIONS, TRICKS, keepPets, keptPets, normalizePet, standardPet, tricksOf } from '../src/pets/pet.js';
 import { BONES, LEGS, animalShape } from '../src/pets/shape.js';
 import { posesFor, walk } from '../src/pets/moves.js';
-import { besides, createFollower } from '../src/pets/follow.js';
+import { besides, clearOfButtons, createFollower } from '../src/pets/follow.js';
 import { createPet } from '../src/pets/rig.js';
 import { createLightPet, loadLight } from '../src/pets/light/stand.js';
 import { stroke } from '../src/avatar/stroke.js';
@@ -162,4 +162,10 @@ test('the small lion’s paws do not slide while he walks', async () => {
 });
 test('left alone he sits, later he lies down, and gets up to walk', async () => {
   await loadLight(); const p = createLightPet(standardPet('lion')); p.now(); const high = () => { p.object3d.updateMatrixWorld(true); return p.bones.hips.getWorldPosition(new THREE.Vector3()).y; }, stood = high(); run(p, 5); assert.ok(p.sitting && high() < stood * 0.65); run(p, 28); assert.ok(!p.sitting && high() < stood * 0.55); p.setWalk(1); run(p, 4); assert.ok(Math.abs(high() - stood) < 0.03); p.dispose();
+});
+
+test('on a narrow, upright picture one that floats keeps to the left, clear of the round buttons, and still comes to the hand', () => {
+  assert.equal(clearOfButtons(1366 / 768), null); assert.equal(clearOfButtons(768 / 768), null); const f = createFollower(), o = { x: 0, z: 0, yaw: 0, speed: 0, spot: clearOfButtons(412 / 768) };
+  go(f, o, 0.1); assert.ok(f.state.x > 0.5, `${f.state.x}`); assert.ok(besides(o).x < 0, 'the others stay on the right');
+  f.call(3.6); go(f, o, 2.5); const b = besides(o, { side: -1, gap: 0.46, ahead: 0.45 }); assert.ok(Math.hypot(f.state.x - b.x, f.state.z - b.z) < 0.15); go(f, o, 5); assert.ok(f.state.x > 0.4, 'and back again');
 });

@@ -9,6 +9,9 @@ export function besides(owner, { side = -1, gap = BESIDE, ahead = 0.12 } = {}) {
   return { x: owner.x + side * gap * c + ahead * s, z: owner.z - side * gap * s + ahead * c };
 }
 
+/** One that floats would be behind the round buttons at the right of a narrow, upright picture: there it swims on the left, and nearer. null: its usual place. */
+export const clearOfButtons = (aspect, speed = 0) => (aspect < 0.8 ? { side: 1, gap: 0.56, ahead: speed > 0.2 ? 0.25 : 0.12 } : null);
+
 /** @param ground (x, z) -> [x, z]: where one can stand */
 export function createFollower({ ground = (x, z) => [x, z] } = {}) {
   const s = { x: 0, z: 0, yaw: 0, speed: 0, here: false };
