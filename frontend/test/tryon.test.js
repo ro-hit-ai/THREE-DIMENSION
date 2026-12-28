@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CANON } from '../src/tryon/faceCanon.js';
-import { apply, compose, coverCrop, createPoseFilter, createSwing, decompose, faceSamples, facetGlints, jitter, lightFrom, project } from '../src/tryon/pose.js';
+import { apply, compose, coverCrop, createPoseFilter, createSwing, decompose, faceSamples, facetGlints, jitter, lightFrom, project, roomMap } from '../src/tryon/pose.js';
 import { AUREL, CATALOG, HEAD, KINDS, MIRA, aurelLens, buildAurel, buildMira, findItem, gem, insideHead, pear, tube } from '../src/tryon/items.js';
 import { readCanon } from '../tools/make-face-canon.mjs';
 import fs from 'node:fs';
@@ -234,4 +234,17 @@ test('a facet glints when it mirrors a lamp into the camera, and not when it is 
   const tilted = facetGlints([[0, 0, 0]], [[0.6, 0, 0.8]].map((n) => n), m, [{ dir: [0.96, 0, 0.28], power: 1 }]);
   assert.equal(tilted.length, 1, 'but a lamp off to that side glints in it');
   assert.equal(jitter([[0, 0], [0, 0], [3, 4]]), Math.sqrt(12.5));
+});
+
+test('the reflected room: the camera\'s picture behind the person, its lamp as a bright patch where it is', () => {
+  const pw = 8, ph = 4, rgba = new Uint8ClampedArray(pw * ph * 4);
+  for (let y = 0; y < ph; y++) for (let x = 0; x < pw; x++) { const k = 4 * (y * pw + x); rgba[k] = x < pw / 2 ? 200 : 20; rgba[k + 1] = 60; rgba[k + 2] = 60; rgba[k + 3] = 255; } // red on the picture's left
+  const w = 64, h = 32, map = roomMap(rgba, pw, ph, [{ dir: [0.6, 0.3, 0.74], power: 8, width: 0.25 }], w, h);
+  assert.equal(map.length, w * h * 4);
+  const at = (d) => { const lat = Math.asin(d[1]), lon = Math.atan2(d[2], d[0]), i = Math.min(w - 1, Math.floor((lon / (2 * Math.PI) + 0.5) * w)), j = Math.min(h - 1, Math.floor((lat / Math.PI + 0.5) * h)); return [...map.slice(4 * (j * w + i), 4 * (j * w + i) + 3)]; };
+  const lamp = at([0.6, 0.3, 0.74]), away = at([-0.6, 0.3, 0.74]);
+  assert.ok(lamp[0] > 5 && away[0] < 1, `the lamp ${lamp[0].toFixed(2)}, elsewhere ${away[0].toFixed(2)}`);
+  const behindLeft = at([-0.5, 0, -0.86]), behindRight = at([0.5, 0, -0.86]);
+  assert.ok(behindLeft[0] > behindRight[0] * 3, 'behind the person, the picture\'s left is to the left');
+  assert.ok(at([0, 0.95, -0.3])[1] > at([0, -0.95, -0.3])[1], 'lighter above than below');
 });

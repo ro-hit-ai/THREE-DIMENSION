@@ -31,7 +31,7 @@ export function createTryOnScene(canvas, { pixelRatio = Math.min(globalThis.devi
   renderer.setPixelRatio(pixelRatio);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05; // for the pieces; the picture is shown as it is
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.VSMShadowMap; // blurred, so a wire's shadow is a soft shade as it is in life
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
   const scene = new THREE.Scene();
   const pmrem = new THREE.PMREMGenerator(renderer);
   const room = new RoomEnvironment(); scene.environment = pmrem.fromScene(room, 0.03).texture; dispose(room); pmrem.dispose(); // until the camera's room is known
@@ -60,7 +60,7 @@ export function createTryOnScene(canvas, { pixelRatio = Math.min(globalThis.devi
   // the lamps
   const around = new THREE.HemisphereLight(0xffffff, 0x8a7a70, 0.8); scene.add(around);
   const key = new THREE.DirectionalLight(0xffffff, 2); key.castShadow = true;
-  key.shadow.mapSize.set(512, 512); key.shadow.radius = 9; key.shadow.blurSamples = 16; // a thin wire's shadow is soft and faint
+  key.shadow.mapSize.set(256, 256); key.shadow.radius = 3; // coarse and filtered: a thin wire's shadow is a soft, faint shade, as in life
   key.shadow.bias = -0.0006; key.shadow.normalBias = 0.02;
   Object.assign(key.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 5, far: 120 });
   scene.add(key, key.target);
@@ -76,6 +76,7 @@ export function createTryOnScene(canvas, { pixelRatio = Math.min(globalThis.devi
     const was = worn[kind];
     if (was) { face.remove(was.group ?? was.studs); dispose(was.group ?? was.studs); if (was.drops) for (const d of was.drops) { scene.remove(d); dispose(d); } }
     worn[kind] = null;
+    key.castShadow = kind === 'glasses' ? !!item : !!worn.glasses; // only the glasses cast a shadow on the face: no shadow work without them
     if (!item) { if (kind === 'earrings') drops = null; return; }
     if (kind === 'glasses') { const group = makeGlasses(item); face.add(group); worn.glasses = { item, group }; }
     if (kind === 'earrings') {

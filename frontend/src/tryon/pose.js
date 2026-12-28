@@ -103,6 +103,38 @@ export function facetGlints(centres, normals, m, lights, { sharp = 80, most = 3 
   return out.sort((a, b) => b.strength - a.strength).slice(0, most);
 }
 
+/**
+ * The room the pieces reflect, as an equirectangular picture (w x h, linear RGBA floats, row 0 at the bottom, three.js's layout: direction
+ * x = cos(lat) cos(lon), z = cos(lat) sin(lon)). From a small sRGB picture of the camera (rgba, pw x ph): behind the person (-z) the room as the
+ * camera sees it, in front of them the same mirrored, light from above and a darker floor; and lamps: [{ dir, power, colour, width }] as soft
+ * bright patches (values above 1: the shine of a real lamp).
+ */
+export function roomMap(rgba, pw, ph, lamps, w = 128, h = 64) {
+  const lin = new Float32Array(256); for (let i = 0; i < 256; i++) { const c = i / 255; lin[i] = c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }
+  const out = new Float32Array(w * h * 4);
+  const pick = (x, y, k) => rgba[4 * (Math.min(ph - 1, Math.max(0, y)) * pw + Math.min(pw - 1, Math.max(0, x))) + k];
+  for (let j = 0; j < h; j++) {
+    const lat = ((j + 0.5) / h - 0.5) * Math.PI, cl = Math.cos(lat), sl = Math.sin(lat);
+    const shade = 1 + 0.35 * Math.max(0, sl) - 0.45 * Math.max(0, -sl); // light from above, a darker floor
+    for (let i = 0; i < w; i++) {
+      const lon = ((i + 0.5) / w - 0.5) * 2 * Math.PI, d = [cl * Math.cos(lon), sl, cl * Math.sin(lon)];
+      // where in the picture this direction falls (the picture spans about a quarter turn each way; beyond, its edge goes on)
+      const fx = 0.5 + Math.atan2(d[0], Math.abs(d[2])) / Math.PI, fy = 0.5 - lat / Math.PI;
+      const x = fx * (pw - 1), y = fy * (ph - 1), x0 = Math.floor(x), y0 = Math.floor(y), tx = x - x0, ty = y - y0, o = 4 * (j * w + i);
+      for (let k = 0; k < 3; k++) {
+        const v = (lin[pick(x0, y0, k)] * (1 - tx) + lin[pick(x0 + 1, y0, k)] * tx) * (1 - ty) + (lin[pick(x0, y0 + 1, k)] * (1 - tx) + lin[pick(x0 + 1, y0 + 1, k)] * tx) * ty;
+        out[o + k] = v * shade;
+      }
+      for (const l of lamps) {
+        const c = d[0] * l.dir[0] + d[1] * l.dir[1] + d[2] * l.dir[2], a = Math.acos(Math.max(-1, Math.min(1, c))) / (l.width ?? 0.3);
+        if (a < 3) { const g = l.power * Math.exp(-a * a); for (let k = 0; k < 3; k++) out[o + k] += g * (l.colour?.[k] ?? 1); }
+      }
+      out[o + 3] = 1;
+    }
+  }
+  return out;
+}
+
 /** The jitter of a point drawn on the face: the root mean square of its moves from frame to frame, in pixels ([[x, y], ...]). */
 export function jitter(points) {
   if (points.length < 3) return null;
