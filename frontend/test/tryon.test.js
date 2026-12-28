@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CANON } from '../src/tryon/faceCanon.js';
-import { apply, compose, coverCrop, createPoseFilter, createSwing, decompose, faceSamples, lightFrom, project } from '../src/tryon/pose.js';
+import { apply, compose, coverCrop, createPoseFilter, createSwing, decompose, faceSamples, facetGlints, jitter, lightFrom, project } from '../src/tryon/pose.js';
 import { AUREL, CATALOG, HEAD, KINDS, MIRA, aurelLens, buildAurel, buildMira, findItem, gem, insideHead, pear, tube } from '../src/tryon/items.js';
 import { readCanon } from '../tools/make-face-canon.mjs';
 import fs from 'node:fs';
@@ -206,4 +206,32 @@ test('the shapes face outwards (their lighting depends on it)', () => {
   assert.ok(outwards(tube(path, 0.1, { caps: false }), nearest) > 0.95, 'a tube');
   const g = gem(pear(1.2, 0.8), 0.5);
   assert.ok(outwards(g, () => [0, -0.05, 0]) > 0.95, 'a cut stone');
+});
+
+test('the tracker\'s depth wobble does not make the glasses grow and shrink, and turns are followed closely', () => {
+  let seed = 11; const noise = () => { seed = (seed * 16807) % 2147483647; return (seed / 2147483647 - 0.5) * 2; };
+  const frameAt = (yaw, z) => { const s = -z / 50, m = turnY(yaw).map((v, k) => (k < 12 && k % 4 < 3 ? v * s : v)); m[14] = z; return m; }; // depth and size wobble together: the face looks the same
+  const width = (m) => (project(apply(m, [6.5, 3, 4]), 4 / 3)[0] - project(apply(m, [-6.5, 3, 4]), 4 / 3)[0]) * 960;
+  const f = createPoseFilter(), widths = [];
+  for (let i = 0; i < 120; i++) widths.push(width(f.update(frameAt(0, -50 + noise() * 0.8), 1 / 30)));
+  const wobble = jitter(widths.slice(30).map((w) => [w, 0]));
+  assert.ok(wobble < 0.02, `the frame's width wobbles ${wobble.toFixed(3)} px`);
+  // a head turning to and fro (half a radian, about a third of a turn a second): the drawn bridge stays within a few pixels of the face
+  const g = createPoseFilter(); let lag = 0;
+  for (let i = 0; i < 150; i++) {
+    const m = frameAt(0.5 * Math.sin(2 * i / 30), -50), o = g.update(m, 1 / 30), p = (x) => project(apply(x, [0, 3.9, 5.84]), 4 / 3).map((c, k) => c * (k ? 720 : 960));
+    if (i > 20) lag = Math.max(lag, Math.hypot(p(o)[0] - p(m)[0], p(o)[1] - p(m)[1]));
+  }
+  assert.ok(lag < 8, `at most ${lag.toFixed(1)} px behind on a 960 px wide picture`);
+});
+
+test('a facet glints when it mirrors a lamp into the camera, and not when it is turned away', () => {
+  const m = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, -40, 1]; // a stone 40 cm in front of the camera, facing it
+  const front = { dir: [0, 0, 1], power: 1 }; // a lamp by the camera
+  assert.equal(facetGlints([[0, 0, 0]], [[0, 0, 1]], m, [front]).length, 1);
+  assert.equal(facetGlints([[0, 0, 0]], [[0, 0, -1]], m, [front]).length, 0, 'a facet facing away');
+  assert.equal(facetGlints([[0, 0, 0]], [[0.6, 0, 0.8]], m, [front]).length, 0, 'a tilted facet sends the lamp elsewhere');
+  const tilted = facetGlints([[0, 0, 0]], [[0.6, 0, 0.8]].map((n) => n), m, [{ dir: [0.96, 0, 0.28], power: 1 }]);
+  assert.equal(tilted.length, 1, 'but a lamp off to that side glints in it');
+  assert.equal(jitter([[0, 0], [0, 0], [3, 4]]), Math.sqrt(12.5));
 });

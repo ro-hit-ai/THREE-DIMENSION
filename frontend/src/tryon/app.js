@@ -4,7 +4,7 @@
 // when the person presses Save or Share.
 import './tryon.css';
 import { CATALOG, KINDS, findItem } from './items.js';
-import { createPoseFilter, faceSamples, project } from './pose.js';
+import { apply, createPoseFilter, faceSamples, jitter, project } from './pose.js';
 import { createTryOnScene } from './scene.js';
 import { CANON } from './faceCanon.js';
 import { whyNoCamera } from '../mirror/follow.js';
@@ -18,6 +18,7 @@ const SAYS = {
 const KIND_NAMES = { glasses: 'Glasses', earrings: 'Earrings' };
 const LOST_GRACE = 0.35; // seconds the pieces stay where they were when the tracker misses a frame or two
 const ALIGN_POINTS = [1, 33, 133, 362, 263, 168, 152, 234, 454, 10]; // landmarks the tracker's transform is checked against (the debug numbers)
+const BRIDGE = [0, 3.9, 5.84]; // the glasses' bridge, canonical centimetres
 
 /** Starts the page. opts.loadTracker / opts.getUserMedia for tests. */
 export function startMagicMirror({ loadTracker = () => import('../mirror/tracker.js').then((t) => t.loadTrackerAside()), getUserMedia = (c) => navigator.mediaDevices.getUserMedia(c) } = {}) {
@@ -26,8 +27,8 @@ export function startMagicMirror({ loadTracker = () => import('../mirror/tracker
   const scene = createTryOnScene(canvas);
   const filter = createPoseFilter();
   const state = { running: false, kind: 'glasses', wearing: { glasses: CATALOG.glasses[0].id, earrings: null }, split: null, mirrored: true };
-  const stats = { frames: 0, found: 0, fps: 0, trackMs: 0, drawMs: 0, align: [], started: 0 };
-  let stream = null, tracker = null, turn = 0, lastAt = 0, lastFound = -Infinity, held = null, samplesCanvas = null;
+  const stats = { frames: 0, found: 0, fps: 0, trackMs: 0, drawMs: 0, align: [], started: 0, bridge: [] }; // bridge: where the glasses' bridge is drawn, raw and smoothed (pixels), for the shake check
+  let stream = null, tracker = null, turn = 0, lastAt = 0, lastFound = -Infinity, held = null, samplesCanvas = null, roomAt = -Infinity, lastLandmarks = null;
 
   function say(key, extra = '') { status.textContent = (SAYS[key] ?? '') + extra; status.dataset.state = key; status.hidden = !status.textContent; document.body.dataset.state = key; }
 
@@ -116,7 +117,7 @@ export function startMagicMirror({ loadTracker = () => import('../mirror/tracker
       tracker ??= await loadTracker();
       if (mine !== turn) return;
     } catch (e) { if (mine !== turn) return; console.error(e); stop(); const why = whyNoCamera(e); say(why, why === 'failed' ? ` ${e?.message ?? e}` : ''); return; } finally { $('mm-start').disabled = false; }
-    state.running = true; lastAt = 0; stats.started = performance.now(); filter.reset(); held = null;
+    state.running = true; lastAt = 0; roomAt = -Infinity; stats.started = performance.now(); filter.reset(); held = null;
     document.body.classList.add('live'); say('look');
     loop(mine);
   }
@@ -151,12 +152,15 @@ export function startMagicMirror({ loadTracker = () => import('../mirror/tracker
   function show(picture, frame, dt, now) {
     const w = picture.width, h = picture.height;
     if (frame?.landmarks && (stats.frames % 6 === 0 || stats.frames < 3)) lightFrom(picture, frame.landmarks);
+    if (frame?.matrix && now - roomAt > 1000) { roomAt = now; scene.setRoom(picture); } // the reflections follow the room, about once a second
     scene.setPicture(picture, w, h);
     let matrix = null;
     if (frame?.matrix) {
       stats.found++; lastFound = now;
-      matrix = filter.update(frame.matrix, dt); held = matrix;
+      matrix = filter.update(frame.matrix, dt); held = matrix; lastLandmarks = frame.landmarks ?? lastLandmarks;
       if (frame.landmarks) check(frame, w / h, w);
+      const at = (m) => project(apply(m, BRIDGE), w / h).map((c, k) => c * (k ? h : w));
+      stats.bridge.push({ raw: at(frame.matrix), smooth: at(matrix), matrix: frame.matrix, size: [w, h] }); if (stats.bridge.length > 240) stats.bridge.shift();
     } else if ((now - lastFound) / 1000 < LOST_GRACE) matrix = held; // a missed frame: stay put
     else { filter.update(null); held = null; }
     scene.setFace(matrix, dt);
@@ -217,7 +221,17 @@ export function startMagicMirror({ loadTracker = () => import('../mirror/tracker
   $('mm-debug').hidden = !debug;
   scene.size(); say('idle');
 
-  const api = { start, stop, put, step, setSplit, shoot, get state() { return state; }, stats, get photo() { return photoBlob; }, get light() { return scene.light; }, scene };
+  /** How much the glasses' bridge shook over the last `frames` frames, in pixels of the picture: raw (as the tracker gave it) and as drawn. */
+  const shake = (frames = 60) => { const b = stats.bridge.slice(-frames); return { frames: b.length, raw: jitter(b.map((x) => x.raw)), drawn: jitter(b.map((x) => x.smooth)) }; };
+  /** Where the face is on the screen (CSS pixels: left, top, width, height), from the last landmarks; for close-up pictures in the checks. */
+  function faceBox() {
+    if (!lastLandmarks) return null;
+    const r = canvas.getBoundingClientRect(), crop = scene.size().crop, xs = [], ys = [];
+    for (const p of lastLandmarks) { const sx = (p.x - crop[0]) / (crop[2] - crop[0]), sy = (p.y - crop[1]) / (crop[3] - crop[1]); xs.push(r.left + (state.mirrored ? 1 - sx : sx) * r.width); ys.push(r.top + sy * r.height); }
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    return { left: x0, top: y0, width: x1 - x0, height: y1 - y0 };
+  }
+  const api = { start, stop, put, step, setSplit, shoot, shake, faceBox, get state() { return state; }, stats, get photo() { return photoBlob; }, get light() { return scene.light; }, scene };
   globalThis.magicMirror = api;
   return api;
 }

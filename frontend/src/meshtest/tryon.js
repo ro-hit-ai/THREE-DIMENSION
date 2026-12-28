@@ -54,17 +54,25 @@ async function start() {
   };
   const clocks = { male: 0, female: 0, portrait: 0 };
 
-  /** The next frame of a view's video (at `fps`), as Y, U and V planes in one base64 string. */
-  function frame(name, fps = 15) {
+  /**
+   * The next frame of a view's video (at `fps`), as Y, U and V planes in one base64 string.
+   * still: the head does not move (for the shake check); noise: a webcam's grain, levels up and down at random in each pixel, and a faint flicker.
+   */
+  let seed = 5; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  function frame(name, fps = 15, { still = false, noise = 0 } = {}) {
     const { stage, avatar } = views[name], dt = 1 / fps;
     const t = clocks[name] % LENGTH; clocks[name] += dt;
-    avatar.setMirror({ strength: 1, found: true, head: headAt(t), face: { eyeBlinkLeft: 0, eyeBlinkRight: 0 }, gaze: [0, 0], open: 0, widthFactor: 1 });
+    avatar.setMirror({ strength: 1, found: true, head: still ? { yaw: 0.12, pitch: 0, roll: 0 } : headAt(t), face: { eyeBlinkLeft: 0, eyeBlinkRight: 0 }, gaze: [0, 0], open: 0, widthFactor: 1 });
     avatar.update(dt); stage.render(dt);
     const c = stage.renderer.domElement, W = c.width, H = c.height;
     const copy = Object.assign(document.createElement('canvas'), { width: W, height: H }), g = copy.getContext('2d', { willReadFrequently: true });
     g.drawImage(c, 0, 0);
     const rgba = g.getImageData(0, 0, W, H).data, y = new Uint8Array(W * H), u = new Uint8Array(W * H / 4), v = new Uint8Array(W * H / 4);
-    for (let i = 0; i < W * H; i++) y[i] = Math.round(0.299 * rgba[4 * i] + 0.587 * rgba[4 * i + 1] + 0.114 * rgba[4 * i + 2]);
+    const flicker = noise ? (rnd() - 0.5) * noise * 0.6 : 0;
+    for (let i = 0; i < W * H; i++) {
+      const grain = noise ? (rnd() + rnd() + rnd() - 1.5) * noise : 0;
+      y[i] = Math.max(0, Math.min(255, Math.round(0.299 * rgba[4 * i] + 0.587 * rgba[4 * i + 1] + 0.114 * rgba[4 * i + 2] + grain + flicker)));
+    }
     for (let j = 0; j < H / 2; j++) for (let i = 0; i < W / 2; i++) {
       let r = 0, gg = 0, b = 0;
       for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const k = 4 * ((2 * j + dy) * W + 2 * i + dx); r += rgba[k]; gg += rgba[k + 1]; b += rgba[k + 2]; }
