@@ -157,7 +157,7 @@ export function createTryOnScene(canvas, { pixelRatio = Math.min(globalThis.devi
     shop.add(new THREE.HemisphereLight(0xffffff, 0xd9cfc6, 1.4));
     const lamp = new THREE.DirectionalLight(0xffffff, 2.2); lamp.position.set(-30, 50, 60); shop.add(lamp);
     const look = new THREE.PerspectiveCamera(30, w / h, 1, 500);
-    renderer.setSize(w, h, false); renderer.setClearColor(0x2c2830, 1); // dark, as the picker: metal shows its shine against it
+    renderer.setSize(w, h, false); renderer.setClearColor(0x4a4550, 1); // darkish, as the picker: metal shows its shine against it
     const urls = [];
     for (const item of items) {
       const holder = new THREE.Group(); shop.add(holder);

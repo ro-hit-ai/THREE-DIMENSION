@@ -20,7 +20,7 @@ body:not(.live) #mm-stage { background: radial-gradient(120% 80% at 50% 20%, #2a
 #mm-top h1 { flex: 1; margin: 0; font: 500 20px/1.2 var(--mm-serif); letter-spacing: 0.04em; }
 #mm-top a.back, #mm-top button { display: inline-flex; align-items: center; justify-content: center; min-height: 38px; padding: 0 14px; border-radius: var(--r-pill); border: 1px solid var(--mm-line); background: var(--mm-glass); color: var(--mm-ink); text-decoration: none; cursor: pointer; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
 #mm-top a.back, #mm-top button.round { width: 38px; padding: 0; }
-#mm-top svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#mm-top svg { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 #mm-compare { gap: 7px; }
 @media (max-width: 430px) { #mm-compare { width: 38px; padding: 0; } #mm-compare span { display: none; } }
 #mm-top button[aria-pressed="true"] { background: var(--mm-gold); color: #1d160c; border-color: transparent; }
@@ -62,7 +62,7 @@ body:not(.live) #mm-status { top: auto; bottom: calc(230px + env(safe-area-inset
 #mm-cards { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 4px max(16px, calc(50% - 260px)) 6px; scrollbar-width: none; }
 #mm-cards::-webkit-scrollbar { display: none; }
 #mm-cards .card { flex: 0 0 auto; width: 132px; scroll-snap-align: center; padding: 0; border-radius: var(--r-card); border: 1px solid var(--mm-line); background: rgba(255, 255, 255, 0.07); color: var(--mm-ink); text-align: left; cursor: pointer; overflow: hidden; transition: transform 0.15s, border-color 0.15s; }
-#mm-cards .card img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: #2c2830; }
+#mm-cards .card img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: #4a4550; }
 #mm-cards .card.none { width: 92px; display: flex; align-items: flex-end; min-height: 100%; }
 #mm-cards .card { position: relative; }
 #mm-cards .card.none::before { content: "∅"; position: absolute; top: 34%; left: 50%; transform: translate(-50%, -50%); font-size: 30px; color: var(--mm-soft); }
