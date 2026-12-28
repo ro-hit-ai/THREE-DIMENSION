@@ -90,7 +90,7 @@ export function lightFrom({ left, right, top, bottom, all }) {
   const lum = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
   const L = lum(left), R = lum(right), T = lum(top), B = lum(bottom), mean = (L + R + T + B) / 4 || 1e-4;
   const side = Math.max(-1, Math.min(1, (L - R) / mean)), up = Math.max(-1, Math.min(1, (T - B) / mean));
-  const key = normalise([side * 1.4, 0.35 + up * 0.9, 1]);
+  const key = normalise([side * 0.9, 0.45 + up * 0.6, 1.6]); // a camera is mostly lit from the screen in front: the lamp stays well in front, so shadows fall close
   const contrast = Math.min(1, Math.hypot(L - R, T - B) / mean); // a face lit from one side has strong shading: a strong key and little even light
   const overall = Math.max(0.03, lum(all) * 0.4 + mean * 0.6);
   const exposure = Math.max(0.35, Math.min(1.6, overall / 0.22));

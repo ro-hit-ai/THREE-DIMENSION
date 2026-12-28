@@ -53,12 +53,12 @@ export function createTryOnScene(canvas, { pixelRatio = Math.min(globalThis.devi
     const ear = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), hidden); ear.position.set(s * 7.95, 1.25, -4.5); ear.scale.set(0.35, 2.7, 1.55); ear.rotation.y = s * 0.25; occluders.add(ear);
   }
   occluders.traverse((o) => { o.renderOrder = -10; }); face.add(occluders);
-  const catcher = new THREE.Mesh(faceGeo, new THREE.ShadowMaterial({ opacity: 0.32, depthWrite: false })); catcher.receiveShadow = true; catcher.renderOrder = 1; face.add(catcher);
+  const catcher = new THREE.Mesh(faceGeo, new THREE.ShadowMaterial({ opacity: 0.2, depthWrite: false })); catcher.receiveShadow = true; catcher.renderOrder = 1; face.add(catcher);
 
   // the lamps
   const around = new THREE.HemisphereLight(0xffffff, 0x8a7a70, 0.8); scene.add(around);
   const key = new THREE.DirectionalLight(0xffffff, 2); key.castShadow = true;
-  key.shadow.mapSize.set(1024, 1024); key.shadow.radius = 4; key.shadow.bias = -0.0004; key.shadow.normalBias = 0.03;
+  key.shadow.mapSize.set(512, 512); key.shadow.radius = 7; // a thin wire's shadow is soft and faint key.shadow.bias = -0.0004; key.shadow.normalBias = 0.03;
   Object.assign(key.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 5, far: 120 });
   scene.add(key, key.target);
   let light = lightFrom({ left: [0.2, 0.15, 0.12], right: [0.2, 0.15, 0.12], top: [0.2, 0.15, 0.12], bottom: [0.2, 0.15, 0.12], all: [0.2, 0.2, 0.2] });
@@ -153,11 +153,11 @@ export function createTryOnScene(canvas, { pixelRatio = Math.min(globalThis.devi
 
   /** Pictures of the pieces for the picker, as image URLs (drawn on this canvas before the camera starts; the canvas is sized back afterwards). */
   function thumbnails(items, [w, h] = [360, 270]) {
-    const shop = new THREE.Scene(); shop.environment = scene.environment; shop.environmentIntensity = 1.1;
+    const shop = new THREE.Scene(); shop.environment = scene.environment; shop.environmentIntensity = 0.95;
     shop.add(new THREE.HemisphereLight(0xffffff, 0xd9cfc6, 1.4));
     const lamp = new THREE.DirectionalLight(0xffffff, 2.2); lamp.position.set(-30, 50, 60); shop.add(lamp);
     const look = new THREE.PerspectiveCamera(30, w / h, 1, 500);
-    renderer.setSize(w, h, false); renderer.setClearColor(0xefe9e3, 1);
+    renderer.setSize(w, h, false); renderer.setClearColor(0x2c2830, 1); // dark, as the picker: metal shows its shine against it
     const urls = [];
     for (const item of items) {
       const holder = new THREE.Group(); shop.add(holder);
@@ -170,7 +170,7 @@ export function createTryOnScene(canvas, { pixelRatio = Math.min(globalThis.devi
           const x = i ? -1.35 : 1.35, stud = e.studs.children[i].clone(); stud.position.set(x, 0, 0); stud.rotation.set(0, 0, 0);
           d.position.set(x, e.pivot[1], 0); d.rotation.y = i ? 0.35 : -0.35; holder.add(stud, d);
         });
-        look.position.set(0, -0.9, 9.5); look.lookAt(0, -1.05, 0); look.fov = 24;
+        look.position.set(0, -1.1, 10.5); look.lookAt(0, -1.35, 0); look.fov = 25;
       }
       look.aspect = w / h; look.updateProjectionMatrix();
       renderer.render(shop, look);

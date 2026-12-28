@@ -28,9 +28,9 @@ export const AUREL = Object.freeze({
   wire: 0.062, browBar: 0.055, bridge: 0.068, temple: 0.07,
 });
 export const MIRA = Object.freeze({
-  lobe: [7.95, -1.75, -3.35], // where the ear lobe is pierced, the face's own left side (ears are not tracked: from the face's edge, landmarks 234 and 93)
-  stud: 0.21, link: 1.45, // the stone's middle hangs this far under the stud
-  stoneLength: 1.2, stoneWidth: 0.78, stoneDepth: 0.48,
+  lobe: [7.95, -1.8, -3.8], // where the ear lobe is pierced, the face's own left side (ears are not tracked: from the face's edge, landmarks 234 and 93)
+  stud: 0.23, link: 1.7, // the stone's middle hangs this far under the stud
+  stoneLength: 1.5, stoneWidth: 0.95, stoneDepth: 0.56,
 });
 
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -86,7 +86,7 @@ export function aurelLens(n = 72, d = AUREL) {
   return out;
 }
 
-/** Aurel in parts by stuff: metal (frame, bridges, temples), lens, tip (the ear ends), pad (nose pads). Both sides. */
+/** Aurel in parts by stuff: metal (front: rims, bridges, hinges; temples; and both together), lens, tip (the ear ends), pad (nose pads). Both sides. */
 export function buildAurel(d = AUREL) {
   const z = (x) => d.frontZ - d.curve * x * x, rim = aurelLens(72, d);
   const at = (pred) => rim.reduce((b, p) => (pred(p) > pred(b) ? p : b), rim[0]);
@@ -107,7 +107,7 @@ export function buildAurel(d = AUREL) {
   metal.push(tube([[hinge[0] + 0.02, hinge[1] + 0.2, hinge[2] - 0.05], [hinge[0] + 0.02, hinge[1] - 0.2, hinge[2] - 0.05]], 0.095, { sides: 10 }));
   // the temple: back along the side of the head (wider than the face's edge there: 7.2 at z 0, 7.7 at z -2), over the ear, and down behind it
   const temple = [hinge, [hinge[0] + 0.2, hinge[1] - 0.03, hinge[2] - 1.2], [7.42, hinge[1] - 0.12, 1.2], [7.78, hinge[1] - 0.25, -0.6], [7.98, hinge[1] - 0.4, -2.4], [8.02, hinge[1] - 0.5, -3.6]];
-  metal.push(tube(smooth(temple, 4), d.temple, { sides: 8 }));
+  const temples = [tube(smooth(temple, 4), d.temple, { sides: 8 })];
   const tipPath = smooth([[8.02, hinge[1] - 0.5, -3.6], [7.98, hinge[1] - 0.65, -4.5], [7.8, hinge[1] - 1.35, -5.2], [7.55, hinge[1] - 2.3, -5.5]], 4);
   const tip = tube(tipPath, (i) => lerp(0.085, 0.11, i / (tipPath.length - 1)), { sides: 10 });
   // nose pads: little arms from the bridge down to clear pads lying on the sides of the nose (landmark 351 at x 0.56, y 2.31, z 5.57)
@@ -118,7 +118,8 @@ export function buildAurel(d = AUREL) {
   const mid = [0, 1].map((k) => rim.reduce((a, p) => a + p[k], 0) / rim.length);
   const lens = { position: [mid[0], mid[1], z(mid[0]) + 0.05, ...rim.flatMap((p) => [p[0], p[1], p[2] + 0.005])], index: [] };
   for (let i = 0; i < rim.length; i++) lens.index.push(0, 1 + i, 1 + ((i + 1) % rim.length));
-  return { metal: both(merge(metal)), lens: both(lens), tip: both(tip), pad: both(pad), hinge };
+  const front = both(merge(metal)), side = both(merge(temples));
+  return { front, temples: side, metal: merge([front, side]), lens: both(lens), tip: both(tip), pad: both(pad), hinge };
 }
 
 /** A path made rounder: each corner replaced by `k` points of a smooth curve through the middles (Chaikin-like, ends kept). */
