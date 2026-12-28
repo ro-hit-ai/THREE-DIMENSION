@@ -2,7 +2,7 @@
 // it to somebody new (hello.js). The page behind stays as it is, so nothing opens that one did not ask for.
 const KEY = 'studioWelcomed';
 export const STEPS = [
-  ['nav-avatar', 'Make your avatar', 'Pick a person, then the face, hair and clothes. A photo of you works too.', 'Pick a person, then the face, hair and clothes.'],
+  ['nav-avatar', 'Make your avatar', 'Pick a person, then the face, hair and clothes. A photo of you works too.'],
   ['nav-world', 'Walk in the World', 'A square in the evening. Walk about, meet whoever is there, take a car or find a place together.'],
   ['nav-dating', 'Find friends', 'See who shares your interests, write to them, or plan an evening under Tonight.'],
   ['nav-talk', 'Let it talk', 'Type a sentence and your avatar says it. In AI chat it answers you.', 'Type a sentence and your avatar says it.'],
@@ -18,7 +18,7 @@ export function placeCard(button, card, screen, gap = 16, edge = 12) {
 
 /**
  * @param opener the compass button; begin () brings the page the tour starts from
- * @param friends the page for invited friends, which has no photo and no AI chat
+ * @param friends the page for invited friends, which has no AI chat
  */
 export function initWelcome({ opener, begin = () => {}, storage = window.localStorage, friends = false }) {
   const box = document.createElement('section');

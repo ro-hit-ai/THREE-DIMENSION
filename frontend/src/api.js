@@ -1,5 +1,7 @@
 // Small fetch helpers. Every call resolves to { ok, status, body } and never throws on HTTP errors.
 import { OFFLINE } from './ui/trouble.js';
+import { FRIENDS } from './friends.js';
+import { createFriendPhotos } from './friendPhotos.js';
 async function call(url, opts) {
   let res;
   try {
@@ -12,19 +14,29 @@ async function call(url, opts) {
   return { ok: res.ok, status: res.status, body };
 }
 
+/** On the page for invited friends a photo is measured once and not kept by the backend: this browser has what came of it (friendPhotos.js). Elsewhere null. */
+export const friendPhotos = FRIENDS ? createFriendPhotos({ post: (blob) => call('/api/photo-avatar', { method: 'POST', headers: { 'Content-Type': 'image/jpeg', 'X-Consent': 'true' }, body: blob }) }) : null; // only called with the consent box ticked
+/** A new photo -> 201 and { id, photo_url, image, faces, checks }. */
+export const sendPhoto = (file, consent) => {
+  if (friendPhotos) return friendPhotos.send(file);
+  const form = new FormData();
+  form.append('consent', consent ? 'true' : 'false');
+  form.append('file', file);
+  return call('/api/avatars', { method: 'POST', body: form });
+};
 /** What is stored about a photo: { id, photo_url, image, faces, checks }. */
-export const getAvatarInfo = (id) => call(`/api/avatars/${id}`, { cache: 'no-store' });
-export const deleteAvatarPhoto = (id) => call(`/api/avatars/${id}`, { method: 'DELETE' });
-export const buildSpec = (id) => call(`/api/avatars/${id}/spec`, { method: 'POST' });
-export const saveSpec = (id, spec) =>
-  call(`/api/avatars/${id}/spec`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(spec) });
+export const getAvatarInfo = (id) => (friendPhotos ? friendPhotos.info(id) : call(`/api/avatars/${id}`, { cache: 'no-store' }));
+export const deleteAvatarPhoto = (id) => (friendPhotos ? friendPhotos.remove(id) : call(`/api/avatars/${id}`, { method: 'DELETE' }));
+export const buildSpec = (id) => (friendPhotos ? friendPhotos.spec(id) : call(`/api/avatars/${id}/spec`, { method: 'POST' }));
+export const saveSpec = (id, spec) => (friendPhotos ? Promise.resolve({ ok: true, status: 200, body: null }) : // main.js keeps it with the avatar
+  call(`/api/avatars/${id}/spec`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(spec) }));
 export const measureSide = (id, file) => {
   const form = new FormData();
   form.append('consent', 'true'); // only called with the consent box ticked
   form.append('file', file);
   return call(`/api/avatars/${id}/side-photo`, { method: 'POST', body: form });
 };
-export const buildFaceTexture = (id) => call(`/api/avatars/${id}/face-texture`, { method: 'POST' });
+export const buildFaceTexture = (id) => (friendPhotos ? friendPhotos.face(id) : call(`/api/avatars/${id}/face-texture`, { method: 'POST' }));
 
 export const getVoices = () => call('/api/speech/voices');
 export const createSpeech = (body) =>

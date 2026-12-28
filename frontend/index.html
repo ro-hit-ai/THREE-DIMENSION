@@ -155,12 +155,12 @@
     <aside id="upload-panel" aria-label="Photo upload" hidden>
       <label id="dropzone" for="photo-input">
         <span class="with-mouse">Drop a photo here or <u>choose one</u></span><span class="with-finger"><u>Choose a photo</u></span>
-        <small>JPG, PNG or WebP, up to 10 MB, one face looking at the camera</small>
+        <small id="photo-sizes">JPG, PNG or WebP, up to 10 MB, one face looking at the camera</small>
         <input id="photo-input" type="file" accept="image/jpeg,image/png,image/webp" />
       </label>
       <label class="consent">
         <input id="consent" type="checkbox" />
-        <span>This is a photo of me, or I have the person's permission. I agree it is stored on this computer to make an avatar.</span>
+        <span id="consent-text">This is a photo of me, or I have the person's permission. I agree it is stored on this computer to make an avatar.</span>
       </label>
       <button id="upload-submit" class="primary" type="button" disabled hidden>Try again</button>
       <p id="upload-status" role="status" aria-live="polite"></p>

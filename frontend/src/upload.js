@@ -1,10 +1,14 @@
 // Photo panel: choose a photo and tick the consent box, in any order; then it is checked, stored and built by itself. Preview with face box, checks list, delete.
 // Nothing is sent before the tick, and a tick is for one photo: once a photo was stored, the next one needs its own.
 import { OFFLINE } from './ui/trouble.js';
-import { buildSpec, measureSide } from './api.js';
+import { FRIENDS } from './friends.js';
+import { buildSpec, deleteAvatarPhoto, measureSide, sendPhoto } from './api.js';
 import { boxToPercent, containRect, cropSquare, pointToPercent, checkView, precheckFile, errorMessage } from './photoview.js';
 
-export function initUploadPanel(root, { onSpec = () => {}, onDeleted = () => {}, onSide = () => {}, onBuild = () => {}, onBuildFailed = () => {} } = {}) {
+/** What an invited friend agrees to. */
+export const CONSENT_FRIENDS = 'This is a photo of me, or I have the person\'s permission. I agree it goes over the internet, through ngrok, to the computer of the friend who invited me, to make an avatar. It is not kept there; the finished face stays in this browser.';
+
+export function initUploadPanel(root, { onSpec = () => {}, onDeleted = () => {}, onSide = () => {}, onBuild = () => {}, onBuildFailed = () => {}, friends = FRIENDS } = {}) {
   const $ = (sel) => root.querySelector(sel);
   const dropzone = $('#dropzone');
   const input = $('#photo-input');
@@ -22,6 +26,9 @@ export function initUploadPanel(root, { onSpec = () => {}, onDeleted = () => {},
   const sideRow = $('#side-row'), side = $('#side-input'), sideStatus = $('#side-status'), sideClear = $('#side-clear');
   let lastFaces = null, lastImage = null;
 
+  if (friends) { // the photo is measured on another computer and not kept there (friendPhotos.js)
+    $('#consent-text').textContent = CONSENT_FRIENDS; $('#photo-sizes').textContent = 'JPG, PNG or WebP, one face looking at the camera'; del.textContent = 'Remove my face';
+  }
   let file = null;
   let localUrl = null;
   let avatarId = null;
@@ -75,7 +82,7 @@ export function initUploadPanel(root, { onSpec = () => {}, onDeleted = () => {},
 
   function pick(f) {
     if (!f || working) return;
-    const problem = precheckFile(f);
+    const problem = precheckFile(f, friends ? 40 : 10); // a friend's browser makes it smaller before it is sent
     if (problem) { input.value = ''; setStatus(problem, 'error'); return; }
     if (avatarId) consent.checked = false;
     reset();
@@ -160,14 +167,8 @@ export function initUploadPanel(root, { onSpec = () => {}, onDeleted = () => {},
   async function upload() {
     working = true; submit.hidden = true; refresh();
     setStatus('Checking your photo...', 'busy');
-    const form = new FormData();
-    form.append('consent', consent.checked ? 'true' : 'false');
-    form.append('file', file);
-    let res, body;
-    try {
-      res = await fetch('/api/avatars', { method: 'POST', body: form });
-      body = await res.json().catch(() => null);
-    } catch {
+    const res = await sendPhoto(file, consent.checked), body = res.body;
+    if (!res.status) {
       working = false; submit.hidden = false; refresh();
       setStatus(OFFLINE, 'error');
       return;
@@ -176,9 +177,8 @@ export function initUploadPanel(root, { onSpec = () => {}, onDeleted = () => {},
     if (body?.checks) showChecks(body.checks);
     if (res.status === 201) {
       avatarId = body.id;
-      // Show the stored (rotated, metadata-free) copy so what you see is what is kept.
-      revoke();
-      img.src = body.photo_url;
+      // Show the stored (rotated, metadata-free) copy so what you see is what is kept. (An invited friend's photo is stored nowhere: it stays the one they chose.)
+      if (body.photo_url) { revoke(); img.src = body.photo_url; }
       del.hidden = false;
       build.hidden = false;
       await buildAvatar();
@@ -192,12 +192,12 @@ export function initUploadPanel(root, { onSpec = () => {}, onDeleted = () => {},
     if (!avatarId || working) return;
     del.disabled = true;
     try {
-      const res = await fetch(`/api/avatars/${avatarId}`, { method: 'DELETE' });
+      const res = await deleteAvatarPhoto(avatarId);
       if (res.status !== 204 && res.status !== 404) throw new Error(String(res.status));
       const gone = avatarId;
       reset();
       onDeleted(gone);
-      setStatus('Photo deleted.', 'ok');
+      setStatus(friends ? 'Your face is gone from this browser.' : 'Photo deleted.', 'ok');
     } catch {
       setStatus('Could not delete the photo. Try again.', 'error');
     } finally {
@@ -217,7 +217,7 @@ export function initUploadPanel(root, { onSpec = () => {}, onDeleted = () => {},
     measuring = false;
     working = false; refresh();
     if (r.ok) {
-      setStatus('Your avatar is ready. Change the hair, clothes and more in Character and Style.', 'ok');
+      setStatus(friends ? 'Your avatar is ready. Only you see your photo face; others see its shape, skin and hair.' : 'Your avatar is ready. Change the hair, clothes and more in Character and Style.', 'ok');
       onSpec({ id: avatarId, ...r.body });
       sideRow.hidden = false;
     } else {
@@ -249,7 +249,7 @@ export function initUploadPanel(root, { onSpec = () => {}, onDeleted = () => {},
     avatarId = info.id; img.src = info.photo_url; result.hidden = false;
     drawFaces(info.faces, info.image); showChecks(info.checks);
     del.hidden = build.hidden = sideRow.hidden = false;
-    setStatus('The photo of the avatar on the stage.');
+    setStatus(friends ? 'The face of the avatar on the stage. Only this browser has it.' : 'The photo of the avatar on the stage.');
     refresh();
   }
   side.addEventListener('change', addSide);

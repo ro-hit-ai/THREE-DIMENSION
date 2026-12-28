@@ -1,5 +1,5 @@
 // The page for invited friends on other computers (docs/FRIENDS_ONLINE.md): the same page, built with `npm run build:friends`. There the backend has only
-// Dating, the voices and the live rooms, so what needs more is left out (friends.css), and nothing is said to stay on "this computer".
+// Dating, the voices, the live rooms and one address that measures a photo, so what needs more is left out (friends.css), and nothing is said to stay on "this computer".
 
 export const FRIENDS = typeof __FRIENDS__ !== 'undefined' && __FRIENDS__; // set by vite.config.js
 /** Seconds between looks whether the backend is there: a free public address carries only so many requests a month. */

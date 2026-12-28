@@ -59,7 +59,7 @@ export function initMyAvatars(root, { capture, portrait, show, dropPhoto, store 
   async function remove(s) {
     if (busy) return;
     const last = s.photo && saved.filter((x) => x.photo?.id === s.photo.id).length === 1 && capture().photo?.id !== s.photo.id; // on the stage: the Photo panel still has it, with its own Delete
-    if (asked !== `remove ${s.id}`) { asked = `remove ${s.id}`; say(last ? `Remove ${s.name}? Its photo is deleted from this computer too.` : `Remove ${s.name}?`); draw(); return; }
+    if (asked !== `remove ${s.id}`) { asked = `remove ${s.id}`; say(last ? `Remove ${s.name}? Its photo is deleted too.` : `Remove ${s.name}?`); draw(); return; }
     busy = true; asked = null;
     try { await store.remove(s.id); saved = saved.filter((x) => x !== s); if (active === s.id) active = null; const ok = !last || await dropPhoto(s.photo.id); say(ok ? 'Removed.' : 'Removed, but its photo could not be deleted. Please try again in a moment.'); draw(); } finally { busy = false; }
   }

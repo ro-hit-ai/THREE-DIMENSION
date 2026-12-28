@@ -4,7 +4,8 @@
     .venv/bin/python -m app.friends
 
 A program of its own, next to the usual backend and off unless started. It gives out the built page, Dating, the voices and the live rooms, and nothing else:
-saved photos, 3D heads, the AI chat and the talking photo open without a password, so they are not here at all. It listens on this computer only (127.0.0.1);
+saved photos, 3D heads, the AI chat and the talking photo open without a password, so they are not here at all. A friend's own photo is measured and not kept
+(app/friends_photo.py). It listens on this computer only (127.0.0.1);
 ngrok gives it a public address. So nothing is shown without an invite (scripts/friends.py): opening one leaves a cookie in that browser, which every request
 and every live room needs. An invite opens in a few browsers, makes one profile, and taking it back shuts all of them out.
 """
@@ -32,7 +33,7 @@ from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.gzip import GZipMiddleware
 
-from . import db, speech
+from . import db, friends_photo, speech
 from .config import API_SCHEMA, Settings, get_settings
 from .dating import ProfileIn, SignUp, _error, _now, sign_up, update_profile
 from .dating import router as dating_router
@@ -246,7 +247,7 @@ def create_app(page: Path) -> FastAPI:
             size = request.headers.get("content-length", "")
             if not size.isdigit():
                 return _error(411, "length_required", "The size of the message is missing.")
-            if int(size) > MAX_BODY:
+            if int(size) > (friends_photo.MAX_PHOTO if request.method == "POST" and request.url.path == friends_photo.PATH else MAX_BODY):
                 return _error(413, "too_big", "That is too much at once.")
         request.state.invite = await run_in_threadpool(app.state.guests.invite, request.headers.get("cookie"))
         if request.state.invite is not None or (request.method == "POST" and request.url.path == "/enter"):
@@ -323,6 +324,8 @@ def create_app(page: Path) -> FastAPI:
 
     for router in (dating_router, matches_router, reports_router, video_router, reveal_router):
         app.include_router(router)
+
+    app.include_router(friends_photo.create_router())  # a photo is measured in memory and given back as an avatar; nothing is kept
 
     app.get("/api/speech/voices")(speech.list_voices)
 

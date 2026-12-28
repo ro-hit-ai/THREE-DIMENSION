@@ -99,4 +99,4 @@ const tour = initWelcome({ opener: $('welcome-open'), begin: home.open, friends:
 initHello({ go: { friends: () => show('dating-panel'), tour: tour.open }, me: () => !!loadMe(window.localStorage), friends: FRIENDS });
 home.open(); // what this is, and what one can do here
 // Making an avatar of oneself is what one comes for: always in sight.
-initMaker({ go: { photo: () => show('upload-panel'), self: () => show('spec-panel') }, friends: FRIENDS });
+initMaker({ go: { photo: () => show('upload-panel'), self: () => show('spec-panel') } });

@@ -30,7 +30,7 @@ import { initPets } from './pets/index.js';
 import { createFpsMeter, graphicsName } from './stats.js';
 import { createPacer, framesPerSecond } from './framePace.js';
 import { isRecording, whyNoRecording } from './record/hooks.js';
-import { buildFaceTexture, buildSpec, deleteAvatarPhoto, getAvatarInfo, saveSpec } from './api.js';
+import { buildFaceTexture, buildSpec, deleteAvatarPhoto, friendPhotos, getAvatarInfo, saveSpec } from './api.js';
 import { initMyAvatars } from './avatars/panel.js';
 import { keepDrawing, keptDrawing } from './avatar/drawing.js';
 import { lookPicture } from './ui/pictures.js';
@@ -167,7 +167,12 @@ async function showKind(kind) {
 }
 
 /** What the person made of the avatar is there again next time; one from a photo is not kept here. */
-function keepStage() { if (!linkedAvatarId) keepBody(localStorage, { kind: wanted, spec: editor.getSpec() }); }
+function keepStage() {
+  const spec = editor.getSpec();
+  if (linkedAvatarId && !friendPhotos) return;
+  if (linkedAvatarId) friendPhotos.change(linkedAvatarId, { kind: wanted, spec, on: photo.on }); // on the page for invited friends it is kept (friendPhotos.js); below, so that the page starts with its body
+  keepBody(localStorage, { kind: wanted, spec: linkedAvatarId && spec.hair_style === 'photo' ? { ...spec, hair_style: standardSpec(wanted).hair_style } : spec });
+}
 
 async function loadPhotoFace(id) {
   if (photo.id === id && photo.texture) return; // already loaded for this photo (e.g. after a reset of the values)
@@ -308,18 +313,19 @@ const editor = initSpecEditor(document.getElementById('spec-panel'), {
   onPhotoFace(on) {
     photo.on = on && !!photo.texture;
     editor.setPhotoFace(!!photo.texture, photo.on);
-    applyPhotoFace();
+    applyPhotoFace(); if (friendPhotos) keepStage();
   },
   async onReset() {
     if (!linkedAvatarId) return;
     const r = await buildSpec(linkedAvatarId);
-    if (r.ok) showPhotoSpec({ id: linkedAvatarId, ...r.body });
+    if (r.ok) { showPhotoSpec({ id: linkedAvatarId, ...r.body }); if (friendPhotos) keepStage(); }
   },
 });
 
 function showPhotoSpec({ id, spec, notes = [], measurements = {} }) {
   if (id !== linkedAvatarId) { sideProfile = null; living?.history.forget(); } // another person
   linkedAvatarId = id;
+  friendPhotos?.onStage(id);
   photoAnswer = { id, spec, notes, measurements };
   const s = normalizeSpec({ ...spec, ...keptFigure(localStorage) }); // a man or a woman is the person's choice: a new photo or a reset keeps it
   measured = s;
@@ -351,7 +357,7 @@ function showPhotoSpec({ id, spec, notes = [], measurements = {} }) {
 /** The photo is not the avatar's any more: the standard look, whether the photo is deleted or only put aside. */
 function unlinkPhoto() {
   living?.reveal.end();
-  linkedAvatarId = photoAnswer = null; living?.history.forget();
+  linkedAvatarId = photoAnswer = null; living?.history.forget(); friendPhotos?.onStage(null);
   clearPhotoTexture();
   measured = null;
   faceOval = faceMesh = outlineNow = faceRatioRaw = beardMeasured = lipsMeasured = earsMeasured = glassesMeasured = featuresMeasured = sideProfile = null;
@@ -372,7 +378,7 @@ function unlinkPhoto() {
 }
 
 const uploads = initUploadPanel(document.getElementById('upload-panel'), {
-  onSpec: showPhotoSpec,
+  onSpec(made) { showPhotoSpec(made); if (friendPhotos) mine.ready.then(() => friendPhotos.tidy(new Set([linkedAvatarId, ...mine.saved.map((s) => s.photo?.id)]))); }, // an earlier face goes, unless a saved avatar has it
   onBuild: (photo) => living?.reveal.begin(photo),
   onBuildFailed: () => living?.reveal.end(),
   onSide(id, profile) {
@@ -383,13 +389,13 @@ const uploads = initUploadPanel(document.getElementById('upload-panel'), {
   onDeleted(id) {
     mine.photoDeleted(id);
     if (id !== linkedAvatarId) return;
-    unlinkPhoto();
+    unlinkPhoto(); if (friendPhotos) keepStage();
     editor.setStatus('Photo deleted, back to the standard look.');
   },
 });
 
 editor.setSpec({ ...(!keptBody(localStorage) && fresh ? standardSpec('male') : editor.getSpec()), ...keptHair(localStorage), ...keptFigure(localStorage), ...keptBody(localStorage)?.spec }); // a photo loaded later brings its own hair
-showKind(keptBody(localStorage)?.kind ?? 'male');
+const begun = showKind(keptBody(localStorage)?.kind ?? 'male');
 
 // ---- photo-real 3D head from a video (heads/, docs/HEAD_3D.md) ----
 /** Shows a parsed head file instead of the body, close up. */
@@ -461,6 +467,13 @@ function portrait() {
   camera.position.copy(from); camera.quaternion.copy(turn); camera.updateMatrixWorld(); controls.update(0); renderer.render(scene, camera);
   return c.toDataURL('image/webp', 0.88);
 }
+/** A photo's avatar as it was kept: { id, spec, notes, measurements, side, on }; info: getAvatarInfo's. */
+async function showKeptPhoto(kept, info) {
+  const loading = showPhotoSpec(kept);
+  sideProfile = kept.side ?? null; uploads.adopt(info);
+  await loading;
+  if (!kept.on && photo.on) { photo.on = false; editor.setPhotoFace(true, false); }
+}
 const mine = initMyAvatars(document.getElementById('my-avatars'), {
   portrait,
   capture: () => ({ kind: wanted, spec: editor.getSpec(), look: dressing.getLook(), photo: linkedAvatarId && photoAnswer ? { ...photoAnswer, side: sideProfile, on: photo.on } : null }),
@@ -471,12 +484,7 @@ const mine = initMyAvatars(document.getElementById('my-avatars'), {
       if (r.ok) info = r.body; else if (r.status === 404) missing = 'The photo of this avatar was deleted, so it is shown without the face.'; else throw new Error('The photo could not be read. Please try again in a moment.');
     }
     living?.reveal.end(); wanted = saved.kind;
-    if (info) {
-      const loading = showPhotoSpec(saved.photo);
-      sideProfile = saved.photo.side ?? null; uploads.adopt(info);
-      await loading;
-      if (!saved.photo.on && photo.on) { photo.on = false; editor.setPhotoFace(true, false); }
-    } else { if (linkedAvatarId) unlinkPhoto(); await showKind(saved.kind); }
+    if (info) await showKeptPhoto(saved.photo, info); else { if (linkedAvatarId) unlinkPhoto(); await showKind(saved.kind); }
     castShare = saved.spec.colour_cast; // the skin kept with it is already the corrected one
     editor.change({ ...DEFAULT_SPEC, ...saved.spec }); // (an older one knows nothing of the ready faces)
     dressing.change({ ...DEFAULT_LOOK, ...saved.look }); applyPhotoFace(); showMood();
@@ -485,12 +493,27 @@ const mine = initMyAvatars(document.getElementById('my-avatars'), {
   async dropPhoto(id) { const r = await deleteAvatarPhoto(id); return r.ok || r.status === 404; },
 });
 
+// ---- on the page for invited friends the avatar from a photo is there again next time (friendPhotos.js) ----
+friendPhotos?.last().then(async (r) => {
+  if (!r) return;
+  await begun; for (let i = 0; i < 3; i++) await new Promise((next) => requestAnimationFrame(next)); // the body is seen first: a face that comes while the graphics chip gets ready makes everything wait
+  if (linkedAvatarId) return; // a new photo was quicker
+  const { body } = await getAvatarInfo(r.id), { kind = wanted, spec = r.spec, on = true } = r.kept ?? {}; // read first: showing it keeps it anew
+  wanted = kind;
+  await showKeptPhoto({ id: r.id, spec: r.spec, notes: r.notes, measurements: r.measurements, on }, body);
+  if (linkedAvatarId !== r.id) return;
+  castShare = spec.colour_cast; editor.change({ ...DEFAULT_SPEC, ...spec });
+  if (spec.colour_cast !== r.spec.colour_cast) applyPhotoFace(); // only then: putting a face on is much work for a phone
+}).catch((e) => console.warn('the avatar from the photo', e));
+
 // ---- mirror mode: the avatar copies the face in front of the webcam; the face view frames it ----
 const mirror = initMirrorPanel(document.getElementById('panel'), { getAvatar: () => avatar, onStart: () => { if (stage.view !== 'face') setFaceView(true); } });
 
 // ---- speech ----
-const speech = initSpeechPanel(document.getElementById('speech-panel'), { getAvatar: () => avatar, getAvatarId: () => linkedAvatarId });
-const recording = initRecordPanel({ stage, speech, advance, getAvatarId: () => linkedAvatarId });
+/** The photo the backend has of this avatar: none on the page for invited friends. */
+const storedPhoto = () => (FRIENDS ? null : linkedAvatarId);
+const speech = initSpeechPanel(document.getElementById('speech-panel'), { getAvatar: () => avatar, getAvatarId: storedPhoto });
+const recording = initRecordPanel({ stage, speech, advance, getAvatarId: storedPhoto });
 
 // ---- conversation: the man and the woman on the stage together, taking turns to say the lines of a script ----
 conversation = initConversation(document.getElementById('talk-panel'), document.getElementById('talk-toggle'), {
@@ -555,15 +578,15 @@ setInterval(checkHealth, HEALTH_SECONDS * 1000);
 // ---- live rooms: the avatar of someone on another computer next to this one, live (rooms/, docs/ROOMS.md) ----
 const rooms = initRooms({
   stage, speech, getAvatar: () => avatar, reducedMotion: () => mq.matches, pets: () => pets,
-  describe: () => ({ // how this avatar looks, for the other page; the photo face goes only when the person ticks it in the panel
+  describe: () => ({ // how this avatar looks, for the other page; the photo face goes only when the person ticks it in the panel, and from an invited friend never
     kind: ['male', 'female', 'styled', 'mannequin'].includes(avatar.kind) ? avatar.kind : 'male', spec: shown(editor.getSpec()), look: dressing.getLook(), hair: hairMeasured,
-    photo: photo.on && photo.texture ? { id: photo.texture.uuid, options: photoFaceOptions(), image: photo.texture.image } : null,
+    photo: !FRIENDS && photo.on && photo.texture ? { id: photo.texture.uuid, options: photoFaceOptions(), image: photo.texture.image } : null,
   }),
 });
 
 // ---- the dating profile (dating/, docs/DATING_PROFILES.md): links the avatar built from the photo, when there is one ----
 const dating = initDating({
-  currentAvatarId: () => linkedAvatarId, rooms, pets: () => pets, view: { stage, reducedMotion: () => mq.matches, hush: () => speech.stop(), lipDelay: () => Number(document.getElementById('speech-delay').value) / 1000 },
+  currentAvatarId: storedPhoto, rooms, pets: () => pets, view: { stage, reducedMotion: () => mq.matches, hush: () => speech.stop(), lipDelay: () => Number(document.getElementById('speech-delay').value) / 1000 },
   onStage: () => ({ kind: wanted, spec: shown(editor.getSpec()), look: dressing.getLook() }), say: (words) => speech.speakText(words), body: { now: () => wanted, use: (kind) => showKind(kind).then(keepStage), ahead: bringHer, kept: () => !!keptBody(localStorage),
     async wear({ kind, spec, wear }) { // the avatar from the dating card: what a card keeps, on the face shape that is there
       await showKind(kind);

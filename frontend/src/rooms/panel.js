@@ -78,7 +78,7 @@ export function initRooms({ stage, speech, getAvatar, describe, reducedMotion = 
     el('div', { className: 'row rooms-inside' }, micBtn, leaveBtn),
     micRow, micNote, log,
     el('form', { className: 'row rooms-inside', id: 'rooms-chat' }, chatIn, sendBtn),
-    el('label', { className: 'consent' }, share, el('span', { textContent: 'Show my photo face (it is sent to the others while we are in the room)' })),
+    el('label', { className: 'consent room-photo' }, share, el('span', { textContent: 'Show my photo face (it is sent to the others while we are in the room)' })),
     el('details', {},
       el('summary', { textContent: 'More settings' }),
       el('label', { className: 'rooms-field' }, el('span', { textContent: 'Room server' }), server),

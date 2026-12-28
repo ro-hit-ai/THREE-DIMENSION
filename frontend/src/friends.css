@@ -1,2 +1,3 @@
-/* What the friends' page leaves out: photos never leave a friend's computer (and video on a date comes only after the photo step), and the AI chat stays on the owner's. */
-body.friends :is(#nav-photo, #upload-panel, #chat-toggle, #chat-panel, #photo-face, #photo-face-hint, .dating-photos, .dating-photo-extra, .dating-video) { display: none !important; }
+/* What the friends' page leaves out. A friend's photo is measured and not kept (friendPhotos.js), so nothing that needs a stored one is here: the side photo, the photo steps
+   and the video after them. The 3D head and the AI chat stay on the owner's computer. */
+body.friends :is(#build-avatar, #side-row, #head-panel, .room-photo, #chat-toggle, #chat-panel, .dating-photos, .dating-photo-extra, .dating-video) { display: none !important; }

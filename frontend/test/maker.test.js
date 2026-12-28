@@ -12,9 +12,9 @@ function el() {
   return { kids: [], attrs, style: { setProperty() {} }, classList: { toggle: (n, v) => (v ? names.add(n) : names.delete(n)), has: (n) => names.has(n) }, focus() { this.focused = true; }, append(...k) { this.kids.push(...k); },
     setAttribute(k, v) { attrs[k] = v; }, addEventListener(t, f) { (on[t] ??= []).push(f); }, fire(t, e = {}) { for (const f of on[t] ?? []) f(e); } };
 }
-function page({ kept = {}, friends = false } = {}) {
+function page({ kept = {} } = {}) {
   const went = [], timers = new Map(); let id = 0;
-  const m = initMaker({ go: { photo: () => went.push('photo'), self: () => went.push('self') }, friends, doc: { body: el(), createElement: el },
+  const m = initMaker({ go: { photo: () => went.push('photo'), self: () => went.push('self') }, doc: { body: el(), createElement: el },
     storage: { getItem: (k) => kept[k] ?? null, setItem(k, v) { kept[k] = v; } }, later: (f, ms) => { timers.set(++id, [f, ms]); return id; }, never: (t) => timers.delete(t) });
   return { ...m, went, kept, timers, come() { const [[k, [f, ms]]] = timers; assert.equal(ms, FIRST); timers.delete(k); f(); } };
 }
@@ -26,5 +26,4 @@ test('two ways to begin, and after one the card does not come by itself', () => 
 test('closed, the button stays and goes straight to the photo', () => { const p = page(); p.come(); p.shut.fire('click'); assert.equal(p.card.hidden, true); assert.ok(p.pill.focused); assert.deepEqual(p.went, []); const q = page({ kept: p.kept }); q.pill.fire('click'); assert.deepEqual(q.went, ['photo']); assert.equal(q.card.hidden, true); });
 test('Escape closes the card only when it is open', () => { const p = page(); let stopped = 0; const e = { key: 'Escape', preventDefault: () => { stopped++; } }; p.box.fire('keydown', e); assert.equal(stopped, 0); p.come(); p.box.fire('keydown', e); assert.equal(stopped, 1); assert.equal(p.card.hidden, true); });
 test('pressing the button before the card came: the card does not come after', () => { const p = page(); p.pill.fire('click'); assert.equal(p.card.hidden, true); assert.equal(p.timers.size, 0); });
-test('an invited friend is not sent to photos: one way, and the button goes straight there', () => { const p = page({ friends: true }); assert.equal(p.ways.length, 1); p.pill.fire('click'); assert.deepEqual(p.went, ['self']); });
 test('every face is there', () => { for (const l of LOOKS) assert.ok(existsSync(new URL(`../public/ui/${l}.webp`, import.meta.url)), l); });

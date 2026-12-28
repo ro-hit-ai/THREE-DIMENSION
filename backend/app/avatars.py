@@ -89,23 +89,8 @@ async def _read_limited(file: UploadFile, limit: int) -> bytes | None:
     return bytes(buf)
 
 
-@router.post("", status_code=201)
-async def create_avatar(
-    file: UploadFile = File(...),
-    consent: str = Form("false"),
-    s: Settings = Depends(get_settings),
-    detector: FaceDetector = Depends(get_detector),
-):
-    if consent.strip().lower() not in {"true", "1", "yes", "on"}:
-        return _error(400, "consent_required", "You must confirm consent before uploading a photo.")
-
-    limit = int(s.max_upload_mb * 1024 * 1024)
-    data = await _read_limited(file, limit)
-    if data is None:
-        return _error(413, "file_too_large", f"The file is larger than {s.max_upload_mb:g} MB.")
-    if not data:
-        return _error(400, "empty_file", "The file is empty.")
-
+def examine(data: bytes, s: Settings, detector: FaceDetector):
+    """(CleanImage, faces, {image, faces, checks}) of an uploaded photo, or a JSONResponse error. Nothing is stored."""
     try:
         clean = load_and_clean(data, s)
     except UploadError as e:
@@ -124,9 +109,33 @@ async def create_avatar(
     }
     failed = hard_failures(results)
     if failed:
-        # Rejected: nothing is stored. The client still gets the faces and checks to explain why.
+        # Rejected. The client still gets the faces and checks to explain why.
         reasons = " ".join(r.message for r in failed)
         return _error(422, "checks_failed", f"This photo was not accepted. {reasons}", **info)
+    return clean, faces, info
+
+
+@router.post("", status_code=201)
+async def create_avatar(
+    file: UploadFile = File(...),
+    consent: str = Form("false"),
+    s: Settings = Depends(get_settings),
+    detector: FaceDetector = Depends(get_detector),
+):
+    if consent.strip().lower() not in {"true", "1", "yes", "on"}:
+        return _error(400, "consent_required", "You must confirm consent before uploading a photo.")
+
+    limit = int(s.max_upload_mb * 1024 * 1024)
+    data = await _read_limited(file, limit)
+    if data is None:
+        return _error(413, "file_too_large", f"The file is larger than {s.max_upload_mb:g} MB.")
+    if not data:
+        return _error(400, "empty_file", "The file is empty.")
+
+    looked = examine(data, s, detector)
+    if isinstance(looked, JSONResponse):
+        return looked
+    clean, _, info = looked
 
     avatar_id = uuid.uuid4().hex
     folder = _avatar_dir(s, avatar_id)
@@ -225,13 +234,8 @@ def _load_face_and_image(s: Settings, avatar_id: str):
     return face, image
 
 
-@router.post("/{avatar_id}/spec", response_model=SpecResponse)
-def build_spec(avatar_id: str, s: Settings = Depends(get_settings), ovals: OvalProvider | None = Depends(get_oval_provider)):
-    """Measure the stored photo (using the face found at upload time) and save a fresh spec."""
-    loaded = _load_face_and_image(s, avatar_id)
-    if isinstance(loaded, JSONResponse):
-        return loaded
-    face, image = loaded
+def measure(face: Face, image: np.ndarray, ovals: OvalProvider | None, name: str | None):
+    """(spec, notes, measurements) of a face, or a JSONResponse error. name: for the log; None: a friend's photo, whose numbers are not written down."""
     try:
         analysis = analyze_face(image, face)
     except AnalysisError as e:
@@ -252,14 +256,28 @@ def build_spec(avatar_id: str, s: Settings = Depends(get_settings), ovals: OvalP
         raw_features = result.features if result else None
         measurements["face_oval"] = oval.to_dict() if oval else None
         measurements["face_oval_reason"] = None if oval else (result.reason if result else "the landmark model failed")
-        log.info("face outline for %s: %s", avatar_id, "used" if oval else measurements["face_oval_reason"])  # numbers and reasons only
+        log.info("face outline for %s: %s", name or "a friend", "used" if oval else measurements["face_oval_reason"])  # numbers and reasons only
         mesh = result.mesh if result else None
         measurements["face_mesh"] = mesh
         measurements["face_mesh_reason"] = None if mesh else ((result.mesh_reason or result.reason or "the landmark model gave no 3D points") if result else "the landmark model failed")
     measurements["lips"] = lips_from_model(raw_lips, face) or trace_lips(image, face)
     measurements["features"] = features_from_model(raw_features, face, measurements["lips"])
     spec, notes = spec_from_analysis(analysis, oval, mesh=mesh is not None)
-    log.info("measured proportions for %s: %s -> spec face_ratio %s", avatar_id, analysis.measurements, spec.face_ratio)  # numbers only
+    if name:
+        log.info("measured proportions for %s: %s -> spec face_ratio %s", name, analysis.measurements, spec.face_ratio)  # numbers only
+    return spec, notes, measurements
+
+
+@router.post("/{avatar_id}/spec", response_model=SpecResponse)
+def build_spec(avatar_id: str, s: Settings = Depends(get_settings), ovals: OvalProvider | None = Depends(get_oval_provider)):
+    """Measure the stored photo (using the face found at upload time) and save a fresh spec."""
+    loaded = _load_face_and_image(s, avatar_id)
+    if isinstance(loaded, JSONResponse):
+        return loaded
+    measured = measure(*loaded, ovals, avatar_id)
+    if isinstance(measured, JSONResponse):
+        return measured
+    spec, notes, measurements = measured
     return _save_spec(s, avatar_id, spec, "photo", notes, measurements)
 
 

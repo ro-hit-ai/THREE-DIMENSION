@@ -26,8 +26,13 @@ rooms. Saved photos, 3D heads, the AI chat and the talking photo open without a 
 
 - **Everything needs an invite,** the page and the live rooms too. Opening the link leaves a cookie in the browser for 60 days. A link opens in three
   browsers at most, within a week, and makes one profile. Only hashes of the code and the cookie are stored.
-- **Photos:** none leave a friend's computer. The photo steps, and video on a hangout, which comes after them, are therefore not available with these friends. Showing one's face at the end of a date (DATING_REVEAL.md) works with the camera only: the picture goes straight between the two pages.
-- **Limits:** 64 KB for a message to it, 60 spoken sentences a minute for everyone together. At most six people are in the avatar world at once.
+- **An avatar from a photo** (`backend/app/friends_photo.py`, `frontend/src/friendPhotos.js`): My avatar > Photo, after a tick that says where the photo goes. The browser
+  draws the photo anew, at most 2200 px, so the place and time in it stay behind; it is sent once, measured **in memory**, and the answer holds everything: the measurements and
+  the face cut out. On your computer **nothing of it is kept**: no file, no row in the database, no numbers in the log, and there is no address to fetch one again. The friend's browser keeps
+  the answer (not the photo) and puts the avatar on the stage again next time; "Remove my face" deletes it. Limits: 4 MB, 12 photos an hour for one invite, 60 for everyone, one at a time.
+  **Others do not see the photo face**, only the shape, skin and hair measured from it. The side photo, the 3D head and the talking photo are not there.
+- **Photos between friends:** the photo steps, and video on a hangout, which comes after them, need a stored photo and are therefore not available with these friends. Showing one's face at the end of a date (DATING_REVEAL.md) works with the camera only: the picture goes straight between the two pages.
+- **Limits:** 64 KB for a message to it (a photo: above), 60 spoken sentences a minute for everyone together. At most six people are in the avatar world at once.
 
 ## What is stored on your computer
 
@@ -71,10 +76,11 @@ A friend who clears the browser's data loses the key of their profile, and needs
 - [ ] Open an invite there: the page opens and no banner says that the studio is not answering.
 - [ ] `/api/heads` after the address says that it is not part of the friends' page.
 - [ ] Make a profile; the same link in another browser does not make a second one.
+- [ ] My avatar > Photo: a photo of oneself becomes the avatar; after closing the page it is there again; "Remove my face" takes it away. The other device sees no photo face.
 - [ ] A connection and a hangout between both devices: both avatars, the typed words, then the microphone.
 - [ ] If the voice does not come through: note it. It needs a direct line between the browsers; everything else goes through the room server.
 
-Then docs/FRIENDS_TEST.md, without the photo step.
+Then docs/FRIENDS_TEST.md, without "Photos, step by step".
 
 ## How it is made
 
