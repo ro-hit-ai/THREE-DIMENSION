@@ -153,9 +153,12 @@ export function startMagicMirror({ loadTracker = () => import('../mirror/tracker
   function show(picture, frame, dt, now) {
     const w = picture.width, h = picture.height;
     if (frame?.landmarks && (stats.frames % 6 === 0 || stats.frames < 3)) lightFrom(picture, frame.landmarks);
-    if (frame?.matrix && now - roomAt > 1000 && !off.has('room')) { // the reflections follow the room, about once a second
-      roomAt = now;
+    // the reflections follow the room: every few seconds (a room's light changes slowly), less often where frames come slowly (a weak computer)
+    const every = stats.fps && stats.fps < 15 ? 6000 : 2500;
+    if (frame?.matrix && now - roomAt > every && !off.has('room')) {
+      roomAt = now; const t = performance.now();
       try { scene.setRoom(picture); } catch (e) { console.error('magic mirror: no room reflections', e); off.add('room'); } // the mirror goes on without them
+      stats.roomMs = performance.now() - t; stats.rooms = (stats.rooms ?? 0) + 1;
     }
     scene.setPicture(picture, w, h);
     let matrix = null;

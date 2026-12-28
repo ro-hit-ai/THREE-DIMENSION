@@ -174,7 +174,7 @@ for (const off of ['', 'room', 'shadow', 'glints', 'room,shadow,glints']) {
   await page.waitForTimeout(4000);
   const before = await page.evaluate(() => ({ frames: window.magicMirror.stats.frames, at: performance.now() }));
   await page.waitForTimeout(15000);
-  results.cost[off || 'all'] = await page.evaluate((b) => ({ fps: (1000 * (window.magicMirror.stats.frames - b.frames)) / (performance.now() - b.at), trackMs: window.magicMirror.stats.trackMs, drawMs: window.magicMirror.stats.drawMs }), before);
+  results.cost[off || 'all'] = await page.evaluate((b) => ({ fps: (1000 * (window.magicMirror.stats.frames - b.frames)) / (performance.now() - b.at), trackMs: window.magicMirror.stats.trackMs, drawMs: window.magicMirror.stats.drawMs, roomMs: window.magicMirror.stats.roomMs, rooms: window.magicMirror.stats.rooms }), before);
   await browser.close();
 }
 
@@ -187,7 +187,7 @@ for (const [name, r] of Object.entries(results)) {
 }
 check('nothing is loaded from outside this computer', outside.length === 0, outside.slice(0, 10).join(' | ') || 'none');
 fs.writeFileSync(path.join(out, 'results.json'), JSON.stringify(results, null, 1));
-const lines = [...checks.map((c) => `${c.ok ? 'PASS' : 'FAIL'}  ${c.what}  [${c.detail}]`), '', 'Speed here (software drawing, not a phone):', ...Object.entries(results).filter(([, r]) => r?.frames != null).map(([k, r]) => `${k}: ${f(r.fps, 1)} frames a second, tracker ${f(r.trackMs, 0)} ms, drawing ${f(r.drawMs, 0)} ms`), '', 'What each part costs here (a still face, glasses and earrings; without: the parts turned off):', ...Object.entries(results.cost).map(([k, r]) => `without ${k === 'all' ? 'nothing' : k}: ${f(r.fps, 2)} frames a second, tracker ${f(r.trackMs, 0)} ms, drawing ${f(r.drawMs, 0)} ms`), '', 'Light read from the face:', ...Object.entries(results).filter(([, r]) => r?.frames != null).map(([k, r]) => `${k}: ${JSON.stringify(r.light)}`), '', 'Console:', ...log.slice(0, 80)];
+const lines = [...checks.map((c) => `${c.ok ? 'PASS' : 'FAIL'}  ${c.what}  [${c.detail}]`), '', 'Speed here (software drawing, not a phone):', ...Object.entries(results).filter(([, r]) => r?.frames != null).map(([k, r]) => `${k}: ${f(r.fps, 1)} frames a second, tracker ${f(r.trackMs, 0)} ms, drawing ${f(r.drawMs, 0)} ms`), '', 'What each part costs here (a still face, glasses and earrings; without: the parts turned off):', ...Object.entries(results.cost).map(([k, r]) => `without ${k === 'all' ? 'nothing' : k}: ${f(r.fps, 2)} frames a second, tracker ${f(r.trackMs, 0)} ms, drawing ${f(r.drawMs, 0)} ms, room rebuilt ${r.rooms ?? 0} times (last ${f(r.roomMs, 0)} ms)`), '', 'Light read from the face:', ...Object.entries(results).filter(([, r]) => r?.frames != null).map(([k, r]) => `${k}: ${JSON.stringify(r.light)}`), '', 'Console:', ...log.slice(0, 80)];
 fs.writeFileSync(path.join(out, 'checks.txt'), `${lines.join('\n')}\n`);
 for (const name of Object.keys(videos)) fs.rmSync(videos[name].file, { force: true });
 if (checks.some((c) => !c.ok)) process.exitCode = 1;
