@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#111013" />
+<title>Magic Mirror · Avatar Studio</title>
+</head>
+<body>
+<!-- Magic Mirror: glasses and earrings on your own face, live (src/tryon/app.js, docs/MAGIC_MIRROR.md). The camera picture stays on this device. -->
+<main id="mm-stage" aria-label="Your camera picture, shown as a mirror, with what you are trying on">
+  <canvas id="mm-canvas"></canvas>
+  <video id="mm-video" muted playsinline aria-hidden="true"></video>
+  <div id="mm-divider" hidden aria-hidden="true"><span class="before">Before</span><span class="grip"></span><span class="after">After</span></div>
+  <p id="mm-status" role="status" aria-live="polite" hidden></p>
+  <p id="mm-toast" role="status" aria-live="polite" hidden></p>
+  <div id="mm-flash" aria-hidden="true"></div>
+</main>
+
+<header id="mm-top">
+  <a class="back" href="/" title="Back to Avatar Studio" aria-label="Back to Avatar Studio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7" /></svg></a>
+  <h1>Magic Mirror</h1>
+  <button id="mm-compare" class="live-only" type="button" aria-pressed="false" title="Compare with and without">Before / after</button>
+  <button id="mm-stop" class="live-only round" type="button" title="Turn the camera off" aria-label="Turn the camera off"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
+</header>
+
+<section id="mm-intro" aria-labelledby="mm-intro-title">
+  <h2 id="mm-intro-title">Try it on, live</h2>
+  <p>See glasses and earrings on your own face, through your camera. They follow your head and turn with you.</p>
+  <button id="mm-start" class="primary" type="button">Start the camera</button>
+  <p class="small">The camera picture stays on this device. Nothing is saved unless you take a photo and save it.</p>
+</section>
+
+<footer id="mm-sheet">
+  <div id="mm-tabs" role="tablist" aria-label="What to try on"></div>
+  <div id="mm-cards" aria-label="Choose one; or swipe across the picture"></div>
+  <button id="mm-shutter" class="live-only" type="button" title="Take a photo" aria-label="Take a photo"><span></span></button>
+</footer>
+
+<div id="mm-photo" role="dialog" aria-modal="true" aria-label="Your photo" hidden>
+  <img id="mm-photo-img" alt="Your photo with what you tried on" />
+  <div class="row">
+    <a id="mm-save" class="primary" href="#">Save</a>
+    <button id="mm-share" type="button" hidden>Share</button>
+    <button id="mm-photo-close" type="button">Close</button>
+  </div>
+</div>
+<p id="mm-debug" hidden></p>
+<script type="module" src="/src/tryon/main.js"></script>
+</body>
+</html>

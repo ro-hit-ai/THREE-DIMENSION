@@ -1,0 +1,206 @@
+// Magic Mirror's pieces, our own designs, as plain arrays (no three.js, testable in node). Everything is in the canonical face's centimetres
+// (faceCanon.js: x the face's own left, y up, z out of the face; the eyes at y 2.6, the nose tip at z 7.6), so the tracker's transform
+// puts it on any face at that face's size.
+//   Aurel: thin metal glasses, a soft panto lens under a straight brow bar, a keyhole bridge, nose pads on little arms, temples to the ears.
+//   Mira: drop earrings, a round stud with a pear-cut stone hanging under it on a short link; the stone swings (pose.js createSwing).
+
+export const CATALOG = Object.freeze({
+  glasses: Object.freeze([
+    { id: 'aurel-gold', name: 'Aurel', finish: 'Gold, clear lenses', metal: 'gold', lens: 'clear' },
+    { id: 'aurel-silver', name: 'Aurel', finish: 'Silver, clear lenses', metal: 'silver', lens: 'clear' },
+    { id: 'aurel-black', name: 'Aurel', finish: 'Matte black, clear lenses', metal: 'black', lens: 'clear' },
+    { id: 'aurel-sun', name: 'Aurel Sun', finish: 'Gold, brown gradient', metal: 'gold', lens: 'sun' },
+  ]),
+  earrings: Object.freeze([
+    { id: 'mira-emerald', name: 'Mira', finish: 'Gold and emerald', metal: 'gold', stone: 'emerald' },
+    { id: 'mira-ruby', name: 'Mira', finish: 'Gold and ruby', metal: 'rose', stone: 'ruby' },
+    { id: 'mira-sapphire', name: 'Mira', finish: 'Silver and sapphire', metal: 'silver', stone: 'sapphire' },
+  ]),
+});
+export const KINDS = Object.freeze(['glasses', 'earrings']);
+export const findItem = (id) => KINDS.flatMap((k) => CATALOG[k].map((i) => ({ ...i, kind: k }))).find((i) => i.id === id) ?? null;
+
+// ---- the shapes ----
+
+export const AUREL = Object.freeze({
+  lensX: 3.42, lensY: 2.42, halfW: 2.38, halfH: 1.92, // a 48 mm lens, 20 mm bridge, centred a little below the pupils (they are at y 2.6)
+  frontZ: 5.78, curve: 0.027, // the front bends back towards the temples: z = frontZ - curve x^2
+  wire: 0.062, browBar: 0.055, bridge: 0.068, temple: 0.07,
+});
+export const MIRA = Object.freeze({
+  lobe: [7.95, -1.75, -3.35], // where the ear lobe is pierced, the face's own left side (ears are not tracked: from the face's edge, landmarks 234 and 93)
+  stud: 0.21, link: 1.45, // the stone's middle hangs this far under the stud
+  stoneLength: 1.2, stoneWidth: 0.78, stoneDepth: 0.48,
+});
+
+const lerp = (a, b, t) => a + (b - a) * t;
+const sub = (a, b) => a.map((v, i) => v - b[i]), add = (a, b) => a.map((v, i) => v + b[i]), mul = (a, s) => a.map((v) => v * s);
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const unit = (v) => { const l = Math.hypot(...v) || 1; return v.map((c) => c / l); };
+
+/** A round tube along a path (parallel-transported rings, so it does not twist). radius: number or (i) => number. Returns { position, index }. */
+export function tube(points, radius, { closed = false, sides = 10, caps = true } = {}) {
+  const n = points.length, position = [], index = [], r = typeof radius === 'function' ? radius : () => radius;
+  const along = (i) => unit(sub(points[closed ? (i + 1) % n : Math.min(n - 1, i + 1)], points[closed ? (i - 1 + n) % n : Math.max(0, i - 1)]));
+  let t = along(0), side = unit(cross(t, Math.abs(t[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]));
+  for (let i = 0; i < n; i++) {
+    const ti = along(i);
+    side = unit(sub(side, mul(ti, dot(side, ti)))); // carried along without turning about the path
+    const up = cross(ti, side);
+    for (let k = 0; k < sides; k++) { const a = (k / sides) * 2 * Math.PI; position.push(...add(points[i], add(mul(side, Math.cos(a) * r(i)), mul(up, Math.sin(a) * r(i))))); }
+    t = ti;
+  }
+  for (let i = 0; i < (closed ? n : n - 1); i++) for (let k = 0; k < sides; k++) {
+    const p = i * sides, q = ((i + 1) % n) * sides, l = (k + 1) % sides;
+    index.push(p + k, p + l, q + k, p + l, q + l, q + k);
+  }
+  if (!closed && caps) for (const [i, flip] of [[0, true], [n - 1, false]]) {
+    const c = position.length / 3; position.push(...points[i]);
+    for (let k = 0; k < sides; k++) { const a = i * sides + k, b = i * sides + ((k + 1) % sides); index.push(...(flip ? [c, b, a] : [c, a, b])); }
+  }
+  return { position, index };
+}
+
+/** Joins parts made of the same stuff into one. */
+export function merge(parts) {
+  const out = { position: [], index: [] };
+  for (const p of parts) { const base = out.position.length / 3; out.position.push(...p.position); for (const i of p.index) out.index.push(i + base); }
+  return out;
+}
+const mirrorX = (p) => { const position = p.position.slice(); for (let i = 0; i < position.length; i += 3) position[i] = -position[i]; const index = []; for (let i = 0; i < p.index.length; i += 3) index.push(p.index[i], p.index[i + 2], p.index[i + 1]); return { position, index }; };
+const both = (p) => merge([p, mirrorX(p)]);
+
+/** Aurel's lens outline for the lens on the face's own left (+x), `n` points round it, counter-clockwise seen from the front, at the front's depth. */
+export function aurelLens(n = 72, d = AUREL) {
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * 2 * Math.PI, c = Math.cos(a), s = Math.sin(a);
+    const p = s > 0 ? 3.1 : 2.25; // flatter along the top, rounder underneath: a soft panto
+    let u = d.halfW * Math.sign(c) * Math.abs(c) ** (2 / p), v = d.halfH * Math.sign(s) * Math.abs(s) ** (2 / p);
+    if (c < 0 && s < 0) u *= 1 - 0.16 * (-s); // cut in at the bottom by the nose
+    if (s > 0) v += 0.12 * d.halfH * Math.max(0, c) * s; // the top rises a little towards the temple
+    const x = d.lensX + u, y = d.lensY + v;
+    out.push([x, y, d.frontZ - d.curve * x * x]);
+  }
+  return out;
+}
+
+/** Aurel in parts by stuff: metal (frame, bridges, temples), lens, tip (the ear ends), pad (nose pads). Both sides. */
+export function buildAurel(d = AUREL) {
+  const z = (x) => d.frontZ - d.curve * x * x, rim = aurelLens(72, d);
+  const at = (pred) => rim.reduce((b, p) => (pred(p) > pred(b) ? p : b), rim[0]);
+  const top = (p) => p[1] - 0.6 * Math.abs(p[0] - (d.lensX - 0.35 * d.halfW)); // the top of the rim on the nose side of the lens
+  const outer = at((p) => p[0] - 2 * Math.abs(p[1] - (d.lensY + 0.62 * d.halfH)));
+  const inner = at((p) => -p[0] - 1.5 * Math.abs(p[1] - (d.lensY + 0.45 * d.halfH)));
+  const metal = [tube(rim, d.wire, { closed: true, sides: 8 })];
+
+  // the keyhole bridge: an arch over the nose from rim to rim (made for one side, then mirrored, so it meets itself at x 0)
+  const arch = []; for (let i = 0; i <= 10; i++) { const u = i / 10, x = lerp(inner[0], 0, u); arch.push([x, lerp(inner[1], 3.92, Math.sin(u * Math.PI / 2)), z(x) + 0.06 * u]); }
+  metal.push(tube(arch, d.bridge, { sides: 8, caps: false }));
+  // the brow bar: straight across, just above the lenses, from rim to rim
+  const tp = at(top), brow = []; for (let i = 0; i <= 12; i++) { const x = lerp(0, tp[0] + 0.25, i / 12); brow.push([x, lerp(tp[1] + 0.2, tp[1] + 0.02, (i / 12) ** 2), z(x) + 0.05]); }
+  metal.push(tube(brow, d.browBar, { sides: 8, caps: false }));
+  // the end piece: from the rim's outer edge back to the hinge, and the hinge's barrel
+  const hinge = [outer[0] + 0.72, outer[1] + 0.02, z(outer[0]) - 0.3];
+  metal.push(tube(smooth([outer, [outer[0] + 0.4, outer[1] + 0.05, outer[2] - 0.06], hinge], 2), 0.075, { sides: 8 }));
+  metal.push(tube([[hinge[0] + 0.02, hinge[1] + 0.2, hinge[2] - 0.05], [hinge[0] + 0.02, hinge[1] - 0.2, hinge[2] - 0.05]], 0.095, { sides: 10 }));
+  // the temple: back along the side of the head (wider than the face's edge there: 7.2 at z 0, 7.7 at z -2), over the ear, and down behind it
+  const temple = [hinge, [hinge[0] + 0.2, hinge[1] - 0.03, hinge[2] - 1.2], [7.42, hinge[1] - 0.12, 1.2], [7.78, hinge[1] - 0.25, -0.6], [7.98, hinge[1] - 0.4, -2.4], [8.02, hinge[1] - 0.5, -3.6]];
+  metal.push(tube(smooth(temple, 4), d.temple, { sides: 8 }));
+  const tipPath = smooth([[8.02, hinge[1] - 0.5, -3.6], [7.98, hinge[1] - 0.65, -4.5], [7.8, hinge[1] - 1.35, -5.2], [7.55, hinge[1] - 2.3, -5.5]], 4);
+  const tip = tube(tipPath, (i) => lerp(0.085, 0.11, i / (tipPath.length - 1)), { sides: 10 });
+  // nose pads: little arms from the bridge down to clear pads lying on the sides of the nose (landmark 351 at x 0.56, y 2.31, z 5.57)
+  const padAt = [0.95, 2.52, 5.06], padN = unit([0.88, 0.05, 0.47]); // on the nose's side there (it slopes 2 in 1), a millimetre off it
+  metal.push(tube(smooth([[inner[0] + 0.05, inner[1] - 0.15, z(inner[0]) - 0.02], [inner[0] - 0.05, 2.95, z(inner[0]) - 0.3], add(add(padAt, mul(padN, 0.1)), [0, 0.18, 0])], 3), 0.03, { sides: 6 }));
+  const pad = ellipsoid(padAt, [0.19, 0.36, 0.07], padN, 12, 8);
+  // the lens: a fan inside the rim, bulging a little forwards
+  const mid = [0, 1].map((k) => rim.reduce((a, p) => a + p[k], 0) / rim.length);
+  const lens = { position: [mid[0], mid[1], z(mid[0]) + 0.05, ...rim.flatMap((p) => [p[0], p[1], p[2] + 0.005])], index: [] };
+  for (let i = 0; i < rim.length; i++) lens.index.push(0, 1 + i, 1 + ((i + 1) % rim.length));
+  return { metal: both(merge(metal)), lens: both(lens), tip: both(tip), pad: both(pad), hinge };
+}
+
+/** A path made rounder: each corner replaced by `k` points of a smooth curve through the middles (Chaikin-like, ends kept). */
+export function smooth(points, k = 3) {
+  let p = points;
+  for (let r = 0; r < Math.ceil(Math.log2(k + 1)); r++) {
+    const next = [p[0]];
+    for (let i = 0; i < p.length - 1; i++) { next.push(add(mul(p[i], 0.75), mul(p[i + 1], 0.25)), add(mul(p[i], 0.25), mul(p[i + 1], 0.75))); }
+    next.push(p[p.length - 1]); p = next;
+  }
+  return p;
+}
+
+/** An ellipsoid with radii r = [across, along, thin], its thin axis along `normal`, its long axis as near to up as the normal lets it. */
+export function ellipsoid(centre, r, normal, around = 12, rings = 8) {
+  const n = unit(normal), u = unit(sub([0, 1, 0], mul(n, dot([0, 1, 0], n)))), s = cross(u, n), position = [], index = [];
+  for (let j = 0; j <= rings; j++) {
+    const phi = (j / rings) * Math.PI, sp = Math.sin(phi), cp = Math.cos(phi);
+    for (let i = 0; i < around; i++) { const th = (i / around) * 2 * Math.PI; position.push(...add(centre, add(add(mul(s, r[0] * sp * Math.cos(th)), mul(u, r[1] * cp)), mul(n, r[2] * sp * Math.sin(th))))); }
+  }
+  for (let j = 0; j < rings; j++) for (let i = 0; i < around; i++) { const a = j * around + i, b = j * around + ((i + 1) % around); index.push(a, a + around, b, b, a + around, b + around); }
+  return { position, index };
+}
+
+/**
+ * Mira, one earring, in its own coordinates: the stud's middle at 0, the stone hanging down -y, its face towards +z. Parts: metal, stone
+ * (cut in flat facets: every triangle has its own corners, for sharp sparkle).
+ * The stud and the stone are separate, so the stone can swing: { stud: {metal}, drop: {metal, stone}, pivot } with the drop hung from `pivot`
+ * (its coordinates: pivot at 0).
+ */
+export function buildMira(d = MIRA) {
+  const stud = merge([ellipsoid([0, 0, 0], [d.stud, d.stud, d.stud], [0, 0, 1], 16, 10), tube(ring([0, 0, -0.02], d.stud * 1.12, 20), 0.03, { closed: true, sides: 6 })]);
+  const pivot = [0, -d.stud + 0.02, 0]; // the link hangs from the stud's underside
+  // the link: a small ring through the stud's loop, then the stone's cap
+  const top = -d.link + d.stoneLength / 2; // the stone's pointed top, under the pivot
+  const link = tube(ring([0, -0.16, 0], 0.13, 14, 'yz'), 0.028, { closed: true, sides: 6 });
+  const outline = pear(d.stoneLength, d.stoneWidth, 16).map(([x, y]) => [x, y - d.link, 0]); // the girdle, centred under the pivot
+  const bezel = tube(outline.map(([x, y]) => [x * 1.04, (y + d.link) * 1.04 - d.link, 0]), 0.045, { closed: true, sides: 6 });
+  const cap = merge([ellipsoid([0, top + 0.06, 0], [0.09, 0.14, 0.09], [0, 0, 1], 10, 6), tube([[0, -0.29, 0], [0, top + 0.12, 0]], 0.035, { sides: 6 })]);
+  return { stud: { metal: stud }, drop: { metal: merge([link, bezel, cap]), stone: gem(outline, d.stoneDepth) }, pivot };
+}
+
+/** A circle of points in the plane given ('xy' faces +z, 'yz' faces +x). */
+function ring(c, r, n, plane = 'xy') {
+  return Array.from({ length: n }, (_, i) => { const a = (i / n) * 2 * Math.PI, u = Math.cos(a) * r, v = Math.sin(a) * r; return plane === 'xy' ? [c[0] + u, c[1] + v, c[2]] : [c[0], c[1] + v, c[2] + u]; });
+}
+
+/** A pear's outline, its point up at +length/2, round end down; counter-clockwise from the front. */
+export function pear(length, width, n = 16) {
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const a = Math.PI / 2 + (i / n) * 2 * Math.PI, c = Math.cos(a), s = Math.sin(a);
+    const narrow = 0.5 + 0.5 * s; // 1 at the point, 0 at the round end
+    out.push([c * (1 - 0.72 * narrow ** 1.6), s * (length / 2) - 0.08 * length * (1 - narrow)]);
+  }
+  const widest = Math.max(...out.map((p) => Math.abs(p[0])));
+  return out.map(([x, y]) => [(x / widest) * (width / 2), y]);
+}
+
+/** A cut stone round a girdle outline: a table and crown facets in front, pavilion facets to a point behind. Flat facets. */
+export function gem(outline, depth) {
+  const n = outline.length, mid = [0, 1].map((k) => outline.reduce((a, p) => a + p[k], 0) / n);
+  const table = outline.map((p) => [mid[0] + (p[0] - mid[0]) * 0.55, mid[1] + (p[1] - mid[1]) * 0.55, depth * 0.36]);
+  const girdle = outline.map((p) => [p[0], p[1], 0]), back = [mid[0], mid[1], -depth * 0.64];
+  const tris = [];
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    tris.push([girdle[i], girdle[j], table[j]], [girdle[i], table[j], table[i]]); // crown
+    tris.push([[mid[0], mid[1], depth * 0.36], table[i], table[j]]); // table
+    tris.push([girdle[j], girdle[i], back]); // pavilion
+  }
+  return { position: tris.flat(2), index: tris.flatMap((_, i) => [3 * i, 3 * i + 1, 3 * i + 2]), flat: true };
+}
+
+// ---- what hides them: the parts of the person that come in front ----
+
+/**
+ * The head behind the tracked face, as depth only: an egg wide at the ears, kept a little inside the real head so the temples and earrings on the
+ * near side are never cut, and a neck. Centimetres, the canonical face's coordinates.
+ */
+export const HEAD = Object.freeze({ centre: [0, 1.4, -4.45], radii: [7.45, 10.6, 8.1], neck: { centre: [0, -16, -3.6], radius: 5.6, height: 20 } });
+export function insideHead([x, y, z], h = HEAD) {
+  const [cx, cy, cz] = h.centre, [rx, ry, rz] = h.radii;
+  return ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 + ((z - cz) / rz) ** 2 < 1;
+}

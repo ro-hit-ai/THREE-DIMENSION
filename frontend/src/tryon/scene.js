@@ -1,0 +1,190 @@
+// Magic Mirror's drawing: the camera picture and the pieces on it, in one WebGL canvas.
+//  - The picture is the very frame the tracker read (it comes back from the tracker with the face's place), so the pieces never lag behind it.
+//  - A camera with the tracker's field of view (pose.js FOV_DEGREES), cropped as the picture is to fill the screen, draws the pieces where the
+//    face is; the face's transform carries them from the canonical face's centimetres onto it.
+//  - The face (MediaPipe's canonical mesh), an egg for the rest of the head, the ears and the neck are drawn into depth only, so glasses
+//    temples and earrings go behind the face and the ears when the head turns. The face also catches the pieces' soft shadows.
+//  - The lamps and the reflections follow the light measured on the face (pose.js lightFrom).
+// Nothing here keeps or sends the picture.
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { CANON } from './faceCanon.js';
+import { FOV_DEGREES, apply, coverCrop, createSwing, lightFrom } from './pose.js';
+import { HEAD, MIRA } from './items.js';
+import { makeEarrings, makeGlasses, dispose } from './pieces.js';
+
+const BACKGROUND_VERT = /* glsl */`varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 1.0, 1.0); }`;
+const BACKGROUND_FRAG = /* glsl */`uniform sampler2D map; uniform vec4 crop; varying vec2 vUv;
+void main() {
+  vec2 p = mix(crop.xy, crop.zw, vec2(vUv.x, 1.0 - vUv.y));
+  gl_FragColor = texture2D(map, p);
+  #include <colorspace_fragment>
+}`;
+
+/**
+ * @param canvas the WebGL canvas (the page shows it mirrored when the view is a mirror; this draws the camera's own view)
+ * @returns { setPicture(picture, w, h), setFace(matrix|null, dt), setLight(samples), wear(kind, item|null), split(x|null), render(), size(), capture(), thumbnail(item) }
+ */
+export function createTryOnScene(canvas, { pixelRatio = Math.min(globalThis.devicePixelRatio || 1, 2) } = {}) {
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(pixelRatio);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05; // for the pieces; the picture is shown as it is
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+  const scene = new THREE.Scene();
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const room = new RoomEnvironment(); scene.environment = pmrem.fromScene(room, 0.03).texture; dispose(room); pmrem.dispose();
+  const camera = new THREE.PerspectiveCamera(FOV_DEGREES, 4 / 3, 2, 3000); // centimetres
+
+  // the picture, behind everything
+  const pictureTex = new THREE.Texture(); pictureTex.colorSpace = THREE.SRGBColorSpace; pictureTex.flipY = false; pictureTex.generateMipmaps = false; pictureTex.minFilter = THREE.LinearFilter;
+  const background = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { map: { value: pictureTex }, crop: { value: new THREE.Vector4(0, 0, 1, 1) } }, vertexShader: BACKGROUND_VERT, fragmentShader: BACKGROUND_FRAG, depthTest: false, depthWrite: false, toneMapped: false }));
+  background.frustumCulled = false; background.renderOrder = -1000; scene.add(background);
+
+  // the face: everything on it moves with this
+  const face = new THREE.Group(); face.matrixAutoUpdate = false; face.visible = false; scene.add(face);
+  const faceGeo = new THREE.BufferGeometry(); faceGeo.setAttribute('position', new THREE.Float32BufferAttribute(CANON.points, 3)); faceGeo.setIndex(CANON.triangles.slice()); faceGeo.computeVertexNormals();
+  const hidden = new THREE.MeshBasicMaterial({ colorWrite: false });
+  const occluders = new THREE.Group();
+  occluders.add(new THREE.Mesh(faceGeo, hidden));
+  const egg = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), hidden); egg.position.fromArray(HEAD.centre); egg.scale.fromArray(HEAD.radii); occluders.add(egg);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(HEAD.neck.radius, HEAD.neck.radius * 1.1, HEAD.neck.height, 24, 1, true), hidden); neck.position.fromArray(HEAD.neck.centre); occluders.add(neck);
+  for (const s of [1, -1]) { // the ears, as flat ovals standing out from the head behind the face's edge
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), hidden); ear.position.set(s * 7.95, 1.25, -4.5); ear.scale.set(0.35, 2.7, 1.55); ear.rotation.y = s * 0.25; occluders.add(ear);
+  }
+  occluders.traverse((o) => { o.renderOrder = -10; }); face.add(occluders);
+  const catcher = new THREE.Mesh(faceGeo, new THREE.ShadowMaterial({ opacity: 0.32, depthWrite: false })); catcher.receiveShadow = true; catcher.renderOrder = 1; face.add(catcher);
+
+  // the lamps
+  const around = new THREE.HemisphereLight(0xffffff, 0x8a7a70, 0.8); scene.add(around);
+  const key = new THREE.DirectionalLight(0xffffff, 2); key.castShadow = true;
+  key.shadow.mapSize.set(1024, 1024); key.shadow.radius = 4; key.shadow.bias = -0.0004; key.shadow.normalBias = 0.03;
+  Object.assign(key.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 5, far: 120 });
+  scene.add(key, key.target);
+  let light = lightFrom({ left: [0.2, 0.15, 0.12], right: [0.2, 0.15, 0.12], top: [0.2, 0.15, 0.12], bottom: [0.2, 0.15, 0.12], all: [0.2, 0.2, 0.2] });
+
+  // what is worn
+  const worn = { glasses: null, earrings: null };
+  let drops = null; const swings = [createSwing(), createSwing()];
+  let picture = null, pictureSize = [4, 3], splitAt = null, faceMatrix = null, faceScale = 1;
+  const v = new THREE.Vector3(), out = new THREE.Vector3(), basis = new THREE.Matrix4();
+
+  function wear(kind, item) {
+    const was = worn[kind];
+    if (was) { face.remove(was.group ?? was.studs); dispose(was.group ?? was.studs); if (was.drops) for (const d of was.drops) { scene.remove(d); dispose(d); } }
+    worn[kind] = null;
+    if (!item) { if (kind === 'earrings') drops = null; return; }
+    if (kind === 'glasses') { const group = makeGlasses(item); face.add(group); worn.glasses = { item, group }; }
+    if (kind === 'earrings') { const e = makeEarrings(item); face.add(e.studs); for (const d of e.drops) { d.visible = false; scene.add(d); } worn.earrings = { item, ...e }; drops = e; for (const s of swings) s.reset(); }
+  }
+
+  function size() {
+    const w = canvas.clientWidth || 1, h = canvas.clientHeight || 1;
+    renderer.setSize(w, h, false);
+    const crop = coverCrop(pictureSize[0] / pictureSize[1], w / h);
+    background.material.uniforms.crop.value.set(...crop);
+    camera.aspect = pictureSize[0] / pictureSize[1];
+    const W = 10000, H = W / camera.aspect;
+    camera.setViewOffset(W, H, crop[0] * W, crop[1] * H, (crop[2] - crop[0]) * W, (crop[3] - crop[1]) * H);
+    camera.updateProjectionMatrix();
+    return { w, h, crop };
+  }
+
+  /** The frame the tracker read. The previous one is closed once this one is drawn. */
+  let toClose = null;
+  function setPicture(next, w, h) {
+    if (!next) return;
+    toClose?.close?.(); toClose = picture; picture = next;
+    pictureTex.image = next; pictureTex.needsUpdate = true;
+    if (w !== pictureSize[0] || h !== pictureSize[1]) { pictureSize = [w, h]; size(); }
+  }
+
+  function setFace(matrix, dt) {
+    faceMatrix = matrix;
+    face.visible = !!matrix;
+    if (!matrix) { for (const s of swings) s.reset(); if (drops) for (const d of drops.drops) d.visible = false; return; }
+    face.matrix.fromArray(matrix); face.matrixWorldNeedsUpdate = true;
+    faceScale = Math.cbrt(Math.abs(face.matrix.determinant()));
+    // the main lamp, from the side the face is lit from, aimed at the face
+    const dir = v.fromArray(light.key).transformDirection(face.matrix);
+    key.target.position.set(matrix[12], matrix[13], matrix[14]);
+    key.position.copy(key.target.position).addScaledVector(dir, 50);
+    key.target.updateMatrixWorld();
+    if (drops) hang(matrix, dt);
+  }
+
+  // each drop hangs from its stud and swings in the camera's space; its stone faces out from the head, a little forwards
+  function hang(matrix, dt) {
+    for (let i = 0; i < 2; i++) {
+      const d = drops.drops[i], side = d.userData.side;
+      const pivot = apply(matrix, [side * MIRA.lobe[0], MIRA.lobe[1] + drops.pivot[1], MIRA.lobe[2]]);
+      const bob = swings[i].step(pivot, dt, drops.link * faceScale);
+      const up = new THREE.Vector3(pivot[0] - bob[0], pivot[1] - bob[1], pivot[2] - bob[2]).normalize();
+      const facing = out.set(side * 0.8, 0, 0.6).transformDirection(face.matrix);
+      const z = facing.addScaledVector(up, -facing.dot(up)).normalize(), x = new THREE.Vector3().crossVectors(up, z);
+      basis.makeBasis(x, up, z).scale(v.set(faceScale, faceScale, faceScale)).setPosition(pivot[0], pivot[1], pivot[2]);
+      d.matrixAutoUpdate = false; d.matrix.copy(basis); d.matrixWorldNeedsUpdate = true; d.visible = true;
+    }
+  }
+
+  function setLight(samples) {
+    const next = lightFrom(samples), k = 0.25; // eased, so the light does not flicker with the picture's noise
+    light = { key: light.key.map((c, i) => c + (next.key[i] - c) * k), keyPower: light.keyPower + (next.keyPower - light.keyPower) * k, around: light.around + (next.around - light.around) * k, tint: light.tint.map((c, i) => c + (next.tint[i] - c) * k), exposure: light.exposure + (next.exposure - light.exposure) * k };
+    const tint = new THREE.Color(...light.tint);
+    key.color.copy(tint); key.intensity = light.keyPower;
+    around.color.copy(tint); around.groundColor.copy(tint).multiplyScalar(0.55); around.intensity = light.around;
+    scene.environmentIntensity = light.exposure;
+  }
+
+  function render() {
+    renderer.setScissorTest(false);
+    renderer.render(scene, camera);
+    if (splitAt != null && splitAt > 0) { // the part before: the picture alone
+      const w = canvas.clientWidth, h = canvas.clientHeight;
+      const shown = [face.visible, ...(drops?.drops ?? []).map((d) => d.visible)];
+      face.visible = false; for (const d of drops?.drops ?? []) d.visible = false;
+      renderer.setScissorTest(true); renderer.setScissor(0, 0, splitAt * w, h); renderer.setViewport(0, 0, w, h);
+      renderer.render(scene, camera);
+      renderer.setScissorTest(false);
+      face.visible = shown[0]; (drops?.drops ?? []).forEach((d, i) => { d.visible = shown[i + 1]; });
+    }
+    if (toClose) { toClose.close?.(); toClose = null; }
+  }
+
+  /** Pictures of the pieces for the picker, as image URLs (drawn on this canvas before the camera starts; the canvas is sized back afterwards). */
+  function thumbnails(items, [w, h] = [360, 270]) {
+    const shop = new THREE.Scene(); shop.environment = scene.environment; shop.environmentIntensity = 1.1;
+    shop.add(new THREE.HemisphereLight(0xffffff, 0xd9cfc6, 1.4));
+    const lamp = new THREE.DirectionalLight(0xffffff, 2.2); lamp.position.set(-30, 50, 60); shop.add(lamp);
+    const look = new THREE.PerspectiveCamera(30, w / h, 1, 500);
+    renderer.setSize(w, h, false); renderer.setClearColor(0xefe9e3, 1);
+    const urls = [];
+    for (const item of items) {
+      const holder = new THREE.Group(); shop.add(holder);
+      if (item.kind === 'glasses') {
+        const g = makeGlasses(item); g.rotation.set(0.12, -0.55, 0); holder.add(g);
+        look.position.set(0, 4.5, 34); look.lookAt(0, 2.4, 0); look.fov = 28;
+      } else {
+        const e = makeEarrings(item);
+        e.drops.forEach((d, i) => {
+          const x = i ? -1.35 : 1.35, stud = e.studs.children[i].clone(); stud.position.set(x, 0, 0); stud.rotation.set(0, 0, 0);
+          d.position.set(x, e.pivot[1], 0); d.rotation.y = i ? 0.35 : -0.35; holder.add(stud, d);
+        });
+        look.position.set(0, -0.9, 9.5); look.lookAt(0, -1.05, 0); look.fov = 24;
+      }
+      look.aspect = w / h; look.updateProjectionMatrix();
+      renderer.render(shop, look);
+      urls.push(canvas.toDataURL('image/jpeg', 0.9));
+      shop.remove(holder); dispose(holder);
+    }
+    renderer.setClearColor(0x000000, 1); size();
+    return urls;
+  }
+
+  return { renderer, scene, camera, face, worn, setPicture, setFace, setLight, wear, size, render, thumbnails,
+    /** null: no before/after; else the share of the canvas, from its left, that shows the picture without the pieces. */
+    split(x) { splitAt = x == null ? null : Math.max(0, Math.min(1, x)); },
+    get light() { return light; }, get faceMatrix() { return faceMatrix; },
+    dispose() { for (const k of Object.keys(worn)) wear(k, null); renderer.dispose(); },
+  };
+}

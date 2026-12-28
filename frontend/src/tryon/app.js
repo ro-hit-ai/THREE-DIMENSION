@@ -1,0 +1,223 @@
+// Magic Mirror (magic-mirror.html): try glasses and earrings on your own face, live, through the camera. docs/MAGIC_MIRROR.md
+// The camera picture stays in this browser: the face tracker reads it here (src/mirror/tracker.js, all its files served by this app), the
+// picture is drawn on this page and nothing is stored or sent. A photo is made only when the shutter is pressed, and it is saved or shared only
+// when the person presses Save or Share.
+import './tryon.css';
+import { CATALOG, KINDS, findItem } from './items.js';
+import { createPoseFilter, faceSamples, project } from './pose.js';
+import { createTryOnScene } from './scene.js';
+import { CANON } from './faceCanon.js';
+import { whyNoCamera } from '../mirror/follow.js';
+
+const $ = (id) => document.getElementById(id);
+const SAYS = {
+  idle: '', loading: 'Starting your camera…', tracker: 'Getting the mirror ready…', look: 'Look at the camera', following: '', lost: 'Can’t see your face. Look at the camera, with light on your face.',
+  denied: 'The camera wasn’t allowed. Allow it for this page (the camera sign by the address), then try again.', none: 'No camera was found on this device.', busy: 'Another app is using the camera. Close it there, then try again.', failed: 'The mirror couldn’t start.',
+  gone: 'The camera was turned off.',
+};
+const KIND_NAMES = { glasses: 'Glasses', earrings: 'Earrings' };
+const LOST_GRACE = 0.35; // seconds the pieces stay where they were when the tracker misses a frame or two
+const ALIGN_POINTS = [1, 33, 133, 362, 263, 168, 152, 234, 454, 10]; // landmarks the tracker's transform is checked against (the debug numbers)
+
+/** Starts the page. opts.loadTracker / opts.getUserMedia for tests. */
+export function startMagicMirror({ loadTracker = () => import('../mirror/tracker.js').then((t) => t.loadTrackerAside()), getUserMedia = (c) => navigator.mediaDevices.getUserMedia(c) } = {}) {
+  const canvas = $('mm-canvas'), video = $('mm-video'), status = $('mm-status');
+  const debug = new URLSearchParams(location.search).has('debug'); // ?debug: frames a second and timings on the screen
+  const scene = createTryOnScene(canvas);
+  const filter = createPoseFilter();
+  const state = { running: false, kind: 'glasses', wearing: { glasses: CATALOG.glasses[0].id, earrings: null }, split: null, mirrored: true };
+  const stats = { frames: 0, found: 0, fps: 0, trackMs: 0, drawMs: 0, align: [], started: 0 };
+  let stream = null, tracker = null, turn = 0, lastAt = 0, lastFound = -Infinity, held = null, samplesCanvas = null;
+
+  function say(key, extra = '') { status.textContent = (SAYS[key] ?? '') + extra; status.dataset.state = key; status.hidden = !status.textContent; document.body.dataset.state = key; }
+
+  // ---- the picker ----
+  const all = KINDS.flatMap((k) => CATALOG[k].map((i) => ({ ...i, kind: k })));
+  let pictures = {};
+  try { const urls = scene.thumbnails(all); all.forEach((item, i) => { pictures[item.id] = urls[i]; }); } catch (e) { console.warn('magic mirror: no item pictures', e); pictures = {}; }
+
+  const tabs = $('mm-tabs'), cards = $('mm-cards');
+  for (const k of KINDS) {
+    const b = Object.assign(document.createElement('button'), { type: 'button', textContent: KIND_NAMES[k] }); b.dataset.kind = k; b.setAttribute('role', 'tab');
+    b.addEventListener('click', () => showKind(k)); tabs.append(b);
+  }
+  function showKind(k) {
+    state.kind = k;
+    for (const b of tabs.children) b.setAttribute('aria-selected', String(b.dataset.kind === k));
+    cards.replaceChildren(card(k, null), ...CATALOG[k].map((item) => card(k, item)));
+    cards.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }
+  function card(kind, item) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = item ? 'card' : 'card none'; b.dataset.id = item?.id ?? '';
+    b.setAttribute('aria-pressed', String((state.wearing[kind] ?? '') === (item?.id ?? '')));
+    if (item && pictures[item.id]) b.append(Object.assign(document.createElement('img'), { src: pictures[item.id], alt: '' }));
+    const words = document.createElement('span'); words.className = 'words';
+    words.append(Object.assign(document.createElement('strong'), { textContent: item ? item.name : `No ${KIND_NAMES[kind].toLowerCase()}` }), Object.assign(document.createElement('small'), { textContent: item ? item.finish : 'Take them off' }));
+    b.append(words);
+    b.addEventListener('click', () => put(kind, item?.id ?? null));
+    return b;
+  }
+  function put(kind, id, { toast = false } = {}) {
+    state.wearing[kind] = id;
+    scene.wear(kind, id ? findItem(id) : null);
+    for (const b of cards.children) b.setAttribute('aria-pressed', String(b.dataset.id === (state.wearing[state.kind] ?? '')));
+    cards.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+    if (toast) { const item = id && findItem(id); flash(item ? `${item.name} · ${item.finish}` : `No ${KIND_NAMES[kind].toLowerCase()}`); }
+    if (!state.running) drawStill();
+  }
+  function step(by) { // the next or the one before in the kind shown, "none" included
+    const ids = [null, ...CATALOG[state.kind].map((i) => i.id)], at = ids.indexOf(state.wearing[state.kind] ?? null);
+    put(state.kind, ids[(at + by + ids.length) % ids.length], { toast: true });
+  }
+  let flashTimer = 0;
+  function flash(text) { const t = $('mm-toast'); t.textContent = text; t.hidden = false; clearTimeout(flashTimer); flashTimer = setTimeout(() => { t.hidden = true; }, 1400); }
+  showKind('glasses');
+  for (const k of KINDS) scene.wear(k, state.wearing[k] ? findItem(state.wearing[k]) : null);
+
+  // ---- swipe on the picture to change, drag the line to compare ----
+  const stage = $('mm-stage');
+  let press = null;
+  const screenToCanvas = (x) => { const r = canvas.getBoundingClientRect(), f = (x - r.left) / r.width; return state.mirrored ? 1 - f : f; };
+  stage.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('button, a, input')) return;
+    const r = canvas.getBoundingClientRect(), line = state.split == null ? null : r.left + (state.mirrored ? 1 - state.split : state.split) * r.width;
+    press = { x: e.clientX, y: e.clientY, at: performance.now(), dragging: line != null && Math.abs(e.clientX - line) < 36 };
+    try { stage.setPointerCapture(e.pointerId); } catch { /* a pointer the browser no longer knows */ }
+  });
+  stage.addEventListener('pointermove', (e) => { if (press?.dragging) setSplit(screenToCanvas(e.clientX)); });
+  stage.addEventListener('pointerup', (e) => {
+    if (!press) return;
+    const dx = e.clientX - press.x, dy = e.clientY - press.y, quick = performance.now() - press.at < 700;
+    if (!press.dragging && quick && Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(dy)) step(dx < 0 ? 1 : -1);
+    press = null;
+  });
+  stage.addEventListener('pointercancel', () => { press = null; });
+  addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') step(1); if (e.key === 'ArrowLeft') step(-1); });
+
+  const compare = $('mm-compare'), divider = $('mm-divider');
+  function setSplit(x) {
+    state.split = x; scene.split(x);
+    compare.setAttribute('aria-pressed', String(x != null)); divider.hidden = x == null;
+    if (x != null) divider.style.left = `${100 * (state.mirrored ? 1 - x : x)}%`;
+    if (!state.running) drawStill();
+  }
+  compare.addEventListener('click', () => setSplit(state.split == null ? 0.5 : null));
+
+  // ---- the camera ----
+  async function start() {
+    stop(); const mine = turn;
+    say('loading'); $('mm-start').disabled = true;
+    try {
+      const media = await getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } }, audio: false });
+      if (mine !== turn) { for (const t of media.getTracks()) t.stop(); return; }
+      stream = media; for (const t of media.getTracks()) t.onended = () => { if (stream === media) { stop(); say('gone'); } };
+      video.srcObject = media; await video.play();
+      say('tracker');
+      tracker ??= await loadTracker();
+      if (mine !== turn) return;
+    } catch (e) { if (mine !== turn) return; console.error(e); stop(); const why = whyNoCamera(e); say(why, why === 'failed' ? ` ${e?.message ?? e}` : ''); return; } finally { $('mm-start').disabled = false; }
+    state.running = true; lastAt = 0; stats.started = performance.now(); filter.reset(); held = null;
+    document.body.classList.add('live'); say('look');
+    loop(mine);
+  }
+  function stop() {
+    turn++; state.running = false;
+    for (const t of stream?.getTracks() ?? []) { t.onended = null; t.stop(); }
+    stream = null; video.srcObject = null; document.body.classList.remove('live');
+    scene.setFace(null, 0);
+  }
+
+  async function loop(mine) {
+    let frames = 0, windowAt = performance.now();
+    while (mine === turn && state.running) {
+      if (video.readyState < 2) { await nextFrame(); continue; }
+      let picture;
+      try { picture = await createImageBitmap(video); } catch { await nextFrame(); continue; }
+      const t0 = performance.now();
+      const { frame, picture: back } = await tracker.read(picture, t0);
+      if (mine !== turn) { back?.close?.(); return; }
+      if (!back) { await nextFrame(); continue; }
+      const t1 = performance.now(), dt = lastAt ? Math.min(0.25, (t1 - lastAt) / 1000) : 1 / 30; lastAt = t1;
+      stats.trackMs = stats.trackMs ? stats.trackMs * 0.9 + (t1 - t0) * 0.1 : t1 - t0;
+      show(back, frame, dt, t1);
+      stats.drawMs = stats.drawMs ? stats.drawMs * 0.9 + (performance.now() - t1) * 0.1 : performance.now() - t1;
+      frames++; stats.frames++;
+      if (t1 - windowAt > 1000) { stats.fps = (frames * 1000) / (t1 - windowAt); frames = 0; windowAt = t1; if (debug) $('mm-debug').textContent = `${stats.fps.toFixed(1)} fps · tracker ${stats.trackMs.toFixed(0)} ms · drawing ${stats.drawMs.toFixed(0)} ms · ${back.width}×${back.height}`; }
+      await nextFrame(); // let the page breathe between frames
+    }
+  }
+  const nextFrame = () => new Promise((ok) => requestAnimationFrame(() => ok()));
+
+  function show(picture, frame, dt, now) {
+    const w = picture.width, h = picture.height;
+    if (frame?.landmarks && (stats.frames % 6 === 0 || stats.frames < 3)) lightFrom(picture, frame.landmarks);
+    scene.setPicture(picture, w, h);
+    let matrix = null;
+    if (frame?.matrix) {
+      stats.found++; lastFound = now;
+      matrix = filter.update(frame.matrix, dt); held = matrix;
+      if (frame.landmarks) check(frame, w / h, w);
+    } else if ((now - lastFound) / 1000 < LOST_GRACE) matrix = held; // a missed frame: stay put
+    else { filter.update(null); held = null; }
+    scene.setFace(matrix, dt);
+    scene.render();
+    const key = matrix ? 'following' : stats.found ? 'lost' : 'look';
+    if (status.dataset.state !== key) say(key);
+  }
+
+  function lightFrom(picture, landmarks) {
+    samplesCanvas ??= Object.assign(document.createElement('canvas'), { width: 96, height: 72 });
+    const g = samplesCanvas.getContext('2d', { willReadFrequently: true });
+    g.drawImage(picture, 0, 0, 96, 72);
+    scene.setLight(faceSamples(g.getImageData(0, 0, 96, 72).data, 96, 72, landmarks));
+  }
+
+  // how well the tracker's transform puts the canonical face back on the landmarks it found (pixels, and as a share of the eyes' distance)
+  function check(frame, aspect, w) {
+    const err = ALIGN_POINTS.map((id) => {
+      const [x, y] = project(applyTo(frame.matrix, id), aspect), p = frame.landmarks[id];
+      return Math.hypot((x - p.x) * w, (y - p.y) * (w / aspect));
+    });
+    const eyes = Math.hypot((frame.landmarks[33].x - frame.landmarks[263].x) * w, (frame.landmarks[33].y - frame.landmarks[263].y) * (w / aspect));
+    stats.align.push({ px: err.reduce((a, b) => a + b, 0) / err.length, ofEyes: err.reduce((a, b) => a + b, 0) / err.length / Math.max(1, eyes) });
+    if (stats.align.length > 300) stats.align.shift();
+  }
+  const applyTo = (m, id) => { const [x, y, z] = [0, 1, 2].map((k) => CANON.points[3 * id + k]); return [m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]]; };
+
+  function drawStill() { scene.render(); }
+
+  // ---- the photo ----
+  let photoUrl = null, photoBlob = null;
+  async function shoot() {
+    if (!state.running) return;
+    const was = state.split; scene.split(null); scene.render();
+    const gl = canvas, out = Object.assign(document.createElement('canvas'), { width: gl.width, height: gl.height }), g = out.getContext('2d');
+    if (state.mirrored) { g.translate(out.width, 0); g.scale(-1, 1); }
+    g.drawImage(gl, 0, 0); g.setTransform(1, 0, 0, 1, 0, 0);
+    scene.split(was);
+    const s = Math.max(12, out.width / 60); g.font = `600 ${s}px system-ui, sans-serif`; g.fillStyle = 'rgba(255,255,255,0.85)'; g.shadowColor = 'rgba(0,0,0,0.4)'; g.shadowBlur = s / 3;
+    g.fillText('Magic Mirror', s, out.height - s);
+    photoBlob = await new Promise((ok) => out.toBlob(ok, 'image/jpeg', 0.92));
+    if (photoUrl) URL.revokeObjectURL(photoUrl);
+    photoUrl = URL.createObjectURL(photoBlob);
+    $('mm-photo-img').src = photoUrl; $('mm-photo').hidden = false;
+    const save = $('mm-save'); save.href = photoUrl; save.download = `magic-mirror-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.jpg`;
+    const file = new File([photoBlob], save.download, { type: 'image/jpeg' });
+    $('mm-share').hidden = !navigator.canShare?.({ files: [file] });
+    $('mm-share').onclick = () => navigator.share({ files: [file], title: 'Magic Mirror' }).catch(() => {});
+    $('mm-flash').classList.remove('go'); void $('mm-flash').offsetWidth; $('mm-flash').classList.add('go');
+  }
+  $('mm-shutter').addEventListener('click', shoot);
+  $('mm-photo-close').addEventListener('click', () => { $('mm-photo').hidden = true; });
+
+  $('mm-start').addEventListener('click', start);
+  $('mm-stop').addEventListener('click', () => { stop(); say('idle'); });
+  addEventListener('resize', () => { scene.size(); if (!state.running) drawStill(); });
+  addEventListener('pagehide', stop);
+  $('mm-debug').hidden = !debug;
+  scene.size(); say('idle');
+
+  const api = { start, stop, put, step, setSplit, shoot, get state() { return state; }, stats, get photo() { return photoBlob; }, get light() { return scene.light; }, scene };
+  globalThis.magicMirror = api;
+  return api;
+}

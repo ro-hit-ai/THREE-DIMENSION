@@ -1,0 +1,145 @@
+// Checks Magic Mirror (magic-mirror.html) end to end in headless Chrome (used by .github/workflows/render-tryon.yml). No real person and no real camera:
+//  1. tryon-test.html renders moving faces (the Male with the drawn test face, the Character > Female); their frames become y4m videos.
+//  2. Chrome's fake camera plays each video to the real page: the real face tracker reads it, glasses and earrings are put on, the picture is
+//     compared before and after, a photo is taken, and on a phone-sized window a swipe changes the glasses. Screenshots of each.
+//  3. The numbers: how well the tracker's transform lands on its own landmarks (the drawing relies on it), how often a face was found, frame times,
+//     and that nothing was fetched from outside this computer.
+//   node tools/render-tryon.mjs http://localhost:5190 tryon-shots
+// Needs the `playwright` package and its Chromium, which the workflow installs outside the project's own dependencies.
+// Frame rates here are those of software drawing on a cloud computer (SwiftShader), far slower than a phone's graphics chip.
+import fs from 'node:fs';
+import path from 'node:path';
+import { chromium } from 'playwright';
+
+const [base = 'http://localhost:5190', out = 'tryon-shots'] = process.argv.slice(2);
+fs.mkdirSync(out, { recursive: true });
+const ARGS = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
+const origin = new URL(base).origin;
+const outside = [], log = [];
+function watch(page, label) {
+  page.on('request', (r) => { const u = r.url(); if (!u.startsWith(origin) && !u.startsWith('data:') && !u.startsWith('blob:')) outside.push(`${label}: ${u}`); });
+  page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') { log.push(`${label} ${m.type()}: ${m.text()}`); console.log(`${label} ${m.type()}: ${m.text().slice(0, 300)}`); } });
+  page.on('pageerror', (e) => { log.push(`${label} pageerror: ${e.message}`); console.log(`${label} pageerror: ${e.message}`); });
+}
+const checks = [];
+const check = (what, ok, detail) => { checks.push({ what, ok: !!ok, detail }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${what}  [${detail}]`); };
+
+// ---- 1. the videos ----
+const maker = await chromium.launch({ args: ARGS });
+const mp = await maker.newPage({ viewport: { width: 1140, height: 1000 }, deviceScaleFactor: 1 });
+watch(mp, 'faces');
+await mp.goto(`${base}/tryon-test.html`);
+await mp.waitForFunction(() => window.tryonTest?.ready || window.tryonTest?.error, null, { timeout: 240000 });
+const err = await mp.evaluate(() => window.tryonTest.error ?? null);
+if (err) { console.error(err); process.exit(1); }
+const videos = {};
+for (const name of ['male', 'female', 'portrait']) {
+  const fps = 15, n = Math.round(12 * fps), parts = [];
+  let w = 0, h = 0;
+  for (let i = 0; i < n; i++) {
+    const f = await mp.evaluate(([nm]) => window.tryonTest.frame(nm, 15), [name]);
+    w = f.w; h = f.h; parts.push(Buffer.from('FRAME\n'), Buffer.from(f.yuv, 'base64'));
+    if (i === 0) await mp.screenshot({ path: path.join(out, `face-${name}.png`) });
+  }
+  const file = path.resolve(out, `camera-${name}.y4m`);
+  fs.writeFileSync(file, Buffer.concat([Buffer.from(`YUV4MPEG2 W${w} H${h} F${fps}:1 Ip A1:1 C420jpeg\n`), ...parts]));
+  videos[name] = { file, w, h };
+  console.log(`video ${name}: ${w}x${h}, ${n} frames`);
+}
+await maker.close();
+
+// ---- 2. the page, with each video as its camera ----
+async function open(video, viewport, extra = {}) {
+  const browser = await chromium.launch({ args: [...ARGS, '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-video-capture=${video.file}`] });
+  const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, permissions: ['camera'], ...extra });
+  const page = await ctx.newPage();
+  watch(page, `mirror ${viewport.width}x${viewport.height}`);
+  await page.goto(`${base}/magic-mirror.html?debug`);
+  await page.waitForSelector('#mm-cards .card img', { timeout: 120000 }).catch(() => {});
+  return { browser, page };
+}
+const shot = (page, name) => page.screenshot({ path: path.join(out, `${name}.png`) });
+async function startCamera(page) {
+  await shot(page, `${page.viewportSize().width < 600 ? 'phone' : 'desktop'}-start`);
+  await page.click('#mm-start');
+  const t0 = Date.now();
+  await page.waitForFunction(() => document.body.dataset.state === 'following', null, { timeout: 180000 }).catch(() => {});
+  return { state: await page.evaluate(() => document.body.dataset.state), seconds: (Date.now() - t0) / 1000 };
+}
+const statsOf = (page) => page.evaluate(() => {
+  const s = window.magicMirror.stats, a = s.align.map((x) => x.ofEyes).sort((p, q) => p - q), px = s.align.map((x) => x.px).sort((p, q) => p - q);
+  return { frames: s.frames, found: s.found, fps: s.fps, trackMs: s.trackMs, drawMs: s.drawMs, alignOfEyes: a[Math.floor(a.length / 2)] ?? null, alignOfEyes90: a[Math.floor(a.length * 0.9)] ?? null, alignPx: px[Math.floor(px.length / 2)] ?? null, light: window.magicMirror.light, wearing: window.magicMirror.state.wearing };
+});
+const results = {};
+
+// desktop, the Male: glasses in each finish, before / after, a photo
+{
+  const { browser, page } = await open(videos.male, { width: 1280, height: 800 });
+  const started = await startCamera(page);
+  check('desktop: the camera starts and the face is followed', started.state === 'following', `${started.state} after ${started.seconds.toFixed(0)} s`);
+  for (let i = 0; i < 10; i++) { await page.waitForTimeout(1200); await shot(page, `desktop-glasses-gold-${i}`); }
+  for (const id of ['aurel-silver', 'aurel-black', 'aurel-sun']) { await page.click(`#mm-cards .card[data-id="${id}"]`); await page.waitForTimeout(2500); await shot(page, `desktop-${id}`); }
+  await page.click('#mm-cards .card[data-id="aurel-gold"]');
+  await page.click('#mm-compare'); await page.waitForTimeout(2500); await shot(page, 'desktop-before-after');
+  await page.click('#mm-compare');
+  await page.click('#mm-shutter'); await page.waitForSelector('#mm-photo:not([hidden])', { timeout: 20000 }).catch(() => {});
+  await page.waitForTimeout(800); await shot(page, 'desktop-photo');
+  const photo = await page.evaluate(async () => { const b = window.magicMirror.photo; if (!b) return null; const buf = new Uint8Array(await b.arrayBuffer()); let s = ''; for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode(...buf.subarray(i, i + 0x8000)); return { size: b.size, type: b.type, data: btoa(s) }; });
+  if (photo) fs.writeFileSync(path.join(out, 'photo-taken.jpg'), Buffer.from(photo.data, 'base64'));
+  check('a photo is made when the shutter is pressed', photo && photo.size > 20000 && photo.type === 'image/jpeg', photo ? `${photo.size} bytes, ${photo.type}` : 'none');
+  await page.click('#mm-photo-close');
+  results.desktopMale = await statsOf(page);
+  await page.click('#mm-stop'); await page.waitForTimeout(500);
+  const off = await page.evaluate(() => ({ live: document.body.classList.contains('live'), video: !!document.getElementById('mm-video').srcObject }));
+  check('turning the camera off stops it', !off.live && !off.video, JSON.stringify(off));
+  await browser.close();
+}
+
+// desktop, the Female: earrings (and sunglasses with them)
+{
+  const { browser, page } = await open(videos.female, { width: 1280, height: 800 });
+  const started = await startCamera(page);
+  check('desktop (second face): followed', started.state === 'following', `${started.state} after ${started.seconds.toFixed(0)} s`);
+  await page.click('#mm-tabs [data-kind="earrings"]'); await page.click('#mm-cards .card[data-id="mira-emerald"]');
+  await page.click('#mm-tabs [data-kind="glasses"]'); await page.click('#mm-cards .card[data-id=""]');
+  await page.click('#mm-tabs [data-kind="earrings"]');
+  for (let i = 0; i < 10; i++) { await page.waitForTimeout(1200); await shot(page, `desktop-earrings-${i}`); }
+  for (const id of ['mira-ruby', 'mira-sapphire']) { await page.click(`#mm-cards .card[data-id="${id}"]`); await page.waitForTimeout(2500); await shot(page, `desktop-${id}`); }
+  await page.click('#mm-tabs [data-kind="glasses"]'); await page.click('#mm-cards .card[data-id="aurel-sun"]'); await page.waitForTimeout(2500); await shot(page, 'desktop-earrings-and-sun');
+  results.desktopFemale = await statsOf(page);
+  await browser.close();
+}
+
+// a phone held upright, with an upright camera picture: the picker, a swipe across the picture, the photo
+{
+  const { browser, page } = await open(videos.portrait, { width: 390, height: 844 }, { isMobile: true, hasTouch: true });
+  const started = await startCamera(page);
+  check('phone: followed', started.state === 'following', `${started.state} after ${started.seconds.toFixed(0)} s`);
+  await page.waitForTimeout(3000); await shot(page, 'phone-glasses');
+  const before = await page.evaluate(() => window.magicMirror.state.wearing.glasses);
+  // a swipe to the left across the picture (pointer events, as a finger makes)
+  await page.evaluate(() => {
+    const st = document.getElementById('mm-stage'), at = (type, x) => st.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: 380, pointerId: 7, pointerType: 'touch', bubbles: true }));
+    at('pointerdown', 320); at('pointermove', 240); at('pointermove', 140); at('pointerup', 90);
+  });
+  await page.waitForTimeout(2500); await shot(page, 'phone-after-swipe');
+  const after = await page.evaluate(() => window.magicMirror.state.wearing.glasses);
+  check('phone: a swipe across the picture changes the glasses', before !== after, `${before} -> ${after}`);
+  await page.click('#mm-tabs [data-kind="earrings"]'); await page.click('#mm-cards .card[data-id="mira-ruby"]'); await page.waitForTimeout(3000); await shot(page, 'phone-earrings');
+  await page.click('#mm-compare'); await page.waitForTimeout(2500); await shot(page, 'phone-before-after'); await page.click('#mm-compare');
+  results.phone = await statsOf(page);
+  await browser.close();
+}
+
+// ---- 3. the numbers ----
+const f = (n, d = 2) => (n == null ? 'null' : n.toFixed(d));
+for (const [name, r] of Object.entries(results)) {
+  check(`${name}: a face was found in most frames`, r.found / Math.max(1, r.frames) > 0.8, `${r.found} of ${r.frames}`);
+  check(`${name}: the tracker's transform lands on its landmarks (median within 6% of the eyes' distance)`, r.alignOfEyes != null && r.alignOfEyes < 0.06, `median ${f(r.alignOfEyes, 3)}, 90% ${f(r.alignOfEyes90, 3)} of the eyes' distance (${f(r.alignPx, 1)} px)`);
+}
+check('nothing is loaded from outside this computer', outside.length === 0, outside.slice(0, 10).join(' | ') || 'none');
+fs.writeFileSync(path.join(out, 'results.json'), JSON.stringify(results, null, 1));
+const lines = [...checks.map((c) => `${c.ok ? 'PASS' : 'FAIL'}  ${c.what}  [${c.detail}]`), '', 'Speed here (software drawing, not a phone):', ...Object.entries(results).map(([k, r]) => `${k}: ${f(r.fps, 1)} frames a second, tracker ${f(r.trackMs, 0)} ms, drawing ${f(r.drawMs, 0)} ms`), '', 'Light read from the face:', ...Object.entries(results).map(([k, r]) => `${k}: ${JSON.stringify(r.light)}`), '', 'Console:', ...log.slice(0, 80)];
+fs.writeFileSync(path.join(out, 'checks.txt'), `${lines.join('\n')}\n`);
+for (const name of Object.keys(videos)) fs.rmSync(videos[name].file, { force: true });
+if (checks.some((c) => !c.ok)) process.exitCode = 1;
