@@ -198,6 +198,9 @@ export function createSwing({ length = 1.6, damping = 4.2, gravity = [0, -981, 0
     step(pivot, dt, len = length) {
       length = len;
       if (!bob || !(dt > 0) || dt > 0.5) { bob = [pivot[0], pivot[1] - length, pivot[2]]; vel = [0, 0, 0]; was = pivot.slice(); return bob.slice(); }
+      if (dt > 0.15) { // frames far apart (a slow computer): the head's jump between them is not a fling; the stone moves with the stud and calms down
+        bob = bob.map((b, k) => b + pivot[k] - was[k]); vel = vel.map((c) => c * 0.3); was = pivot.slice(); dt = 1 / 30;
+      }
       const h = Math.min(dt, 1 / 15), steps = Math.ceil(h / (1 / 240)), sub = h / steps;
       for (let i = 1; i <= steps; i++) {
         const at = was.map((p, k) => p + (pivot[k] - p) * (i / steps)), before = bob.slice(); // the stud moves smoothly through the frame

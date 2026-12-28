@@ -248,3 +248,10 @@ test('the reflected room: the camera\'s picture behind the person, its lamp as a
   assert.ok(behindLeft[0] > behindRight[0] * 3, 'behind the person, the picture\'s left is to the left');
   assert.ok(at([0, 0.95, -0.3])[1] > at([0, -0.95, -0.3])[1], 'lighter above than below');
 });
+
+test('on a slow computer the earring does not fly up when the head has jumped between two frames', () => {
+  const s = createSwing({ length: 1.6 }); s.step([0, 0, 0], 1 / 30);
+  let b; for (let i = 1; i <= 6; i++) b = s.step([i * 6, 0, 0], 0.4); // 6 cm between frames that come 0.4 s apart
+  const up = Math.acos(-(b[1]) / 1.6);
+  assert.ok(up < 0.35, `it hangs ${up.toFixed(2)} radians from straight down`);
+});

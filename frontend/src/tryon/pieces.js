@@ -44,7 +44,7 @@ export function makeGlasses(item) {
   const pad = new THREE.Mesh(geometry(shape.pad), new THREE.MeshPhysicalMaterial({ color: 0xf3eee6, roughness: 0.3, transparent: true, opacity: 0.55, depthWrite: false }));
   // the lens: a clear layer that reflects the room (with a faint blue-green coating), and for sun lenses a brown tint under it, dark at the top
   const lensGeo = geometry(shape.lens);
-  const lens = new THREE.Mesh(lensGeo, new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: item.lens === 'sun' ? 0.16 : 0.1, roughness: 0.03, metalness: 0, envMapIntensity: 1.8, iridescence: item.lens === 'sun' ? 0.2 : 0.7, iridescenceIOR: 1.5, side: THREE.DoubleSide, depthWrite: false }));
+  const lens = new THREE.Mesh(lensGeo, new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: item.lens === 'sun' ? 0.12 : 0.1, roughness: 0.03, metalness: 0, envMapIntensity: item.lens === 'sun' ? 0.9 : 1.2, iridescence: item.lens === 'sun' ? 0.2 : 0.7, iridescenceIOR: 1.5, side: THREE.DoubleSide, depthWrite: false }));
   lens.renderOrder = 4; pad.renderOrder = 2;
   group.add(front, temples, tip, pad, lens);
   // a soft shade on the nose where each pad rests (light cannot get in between)
@@ -56,7 +56,7 @@ export function makeGlasses(item) {
   }
   if (item.lens === 'sun') {
     const p = shape.lens.position, ys = p.filter((_, i) => i % 3 === 1), lo = Math.min(...ys), hi = Math.max(...ys), colors = [];
-    for (let i = 0; i < p.length; i += 3) { const t = (p[i + 1] - lo) / (hi - lo || 1); colors.push(0.16, 0.085, 0.045, 0.45 + 0.43 * t); }
+    for (let i = 0; i < p.length; i += 3) { const t = (p[i + 1] - lo) / (hi - lo || 1); colors.push(0.05, 0.026, 0.013, 0.5 + 0.42 * t); } // linear: a deep brown
     const tint = new THREE.Mesh(geometry(shape.lens, { colors }), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, side: THREE.DoubleSide, depthWrite: false, toneMapped: false }));
     tint.renderOrder = 3; group.add(tint);
   }
