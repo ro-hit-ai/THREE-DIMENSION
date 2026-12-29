@@ -44,6 +44,10 @@ jobs:
           npx vite --config vite.meshtest.config.js --port 5190 --strictPort > vite.log 2>&1 &
           for i in $(seq 60); do curl -sf -o /dev/null http://localhost:5190/magic-mirror.html && break; sleep 1; done
       - name: Check Magic Mirror
+        # a push whose message says [hand only] checks only step 5's hand (rings and watches), for quicker tries; run it by hand
+        # (workflow_dispatch) or push without it for every check
+        env:
+          HAND_ONLY: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[hand only]') && '1' || '' }}
         run: node tools/render-tryon.mjs http://localhost:5190 tryon-shots
       - name: Put the pictures on the render-shots-tryon branch
         if: always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')

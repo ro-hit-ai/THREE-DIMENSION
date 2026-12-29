@@ -23,6 +23,8 @@ function watch(page, label) {
   page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') { log.push(`${label} ${m.type()}: ${m.text()}`); console.log(`${label} ${m.type()}: ${m.text().slice(0, 300)}`); } });
   page.on('pageerror', (e) => { log.push(`${label} pageerror: ${e.message}`); console.log(`${label} pageerror: ${e.message}`); });
 }
+// HAND_ONLY=1: only step 5's hand (the rings and watches), for quicker tries; every check runs without it
+const HAND_ONLY = !!process.env.HAND_ONLY;
 const checks = [];
 const check = (what, ok, detail) => { checks.push({ what, ok: !!ok, detail }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${what}  [${detail}]`); };
 
@@ -35,7 +37,7 @@ await mp.waitForFunction(() => window.tryonTest?.ready || window.tryonTest?.erro
 const err = await mp.evaluate(() => window.tryonTest.error ?? null);
 if (err) { console.error(err); process.exit(1); }
 const videos = {};
-for (const [name, view, still, seconds] of [['male', 'male', false, 12], ['female', 'female', false, 12], ['portrait', 'portrait', false, 12], ['still', 'male', true, 8], ['hand', 'hand', false, 10]]) {
+for (const [name, view, still, seconds] of [['male', 'male', false, 12], ['female', 'female', false, 12], ['portrait', 'portrait', false, 12], ['still', 'male', true, 8], ['hand', 'hand', false, 10]].filter(([name]) => !HAND_ONLY || name === 'hand')) {
   const fps = 15, n = Math.round(seconds * fps), parts = [];
   let w = 0, h = 0;
   for (let i = 0; i < n; i++) { // every video has a webcam's grain; the still one a little more, as a dim room gives
@@ -83,6 +85,7 @@ const statsOf = (page) => page.evaluate(() => {
 const results = {};
 const f = (n, d = 2) => (n == null ? 'null' : n.toFixed(d));
 
+if (!HAND_ONLY) { // the faces (all but step 5)
 // desktop, the Male: glasses in each finish, before / after, a photo
 {
   const { browser, page } = await open(videos.male, { width: 1280, height: 800 });
@@ -278,6 +281,8 @@ for (const off of ['', 'room', 'shadow', 'glints', 'room,shadow,glints']) {
   await browser.close();
 }
 
+} // the faces
+
 // step 5: rings and watches on a rendered left hand, seen from its back
 /** The watch against the arm, a few frames apart (scene.js watchSeen). */
 async function watchFit(page, n = 6) {
@@ -314,20 +319,20 @@ for (const [size, viewport, extra] of [['desktop', { width: 1280, height: 800 },
   check(`hand (${size}): the watch is drawn on the wrist, just up the arm from the wrist point (median 3% to 30% of the palm's length up it, within 30% of it)`, h.wrist != null && h.wrist < 0.3 && h.up > 0.03 && h.up < 0.3, `median ${f(h.wrist, 3)} from it, ${f(h.up, 3)} up the arm`);
   // the watch against the arm in the picture (scene.js watchSeen): its strap down to the arm's edge on both sides, not out past it, the case
   // on the arm's middle, two thirds of its width
-  const fit = fits.filter((x) => x && x.sides.every((d) => d.arm > 0)).map(({ radius, sides: [a, b] }) => { const half = (a.arm + b.arm) / 2; return { reach: Math.min(a.watch - a.arm, b.watch - b.arm) / half, past: Math.max(a.watch - a.arm, b.watch - b.arm) / half, centred: Math.abs(a.arm - b.arm) / 2 / half, size: radius / half }; });
+  const fit = fits.filter((x) => x && x.fresh && x.sides.every((d) => d.arm > 0)).map(({ radius, sides: [a, b] }) => { const half = (a.arm + b.arm) / 2; return { reach: Math.min(a.watch - a.arm, b.watch - b.arm) / half, past: Math.max(a.watch - a.arm, b.watch - b.arm) / half, centred: Math.abs(a.arm - b.arm) / 2 / half, size: radius / half }; });
   const share = (ok) => fit.filter(ok).length / Math.max(1, fit.length), medOf = (k) => { const v = fit.map((x) => x[k]).sort((p, q) => p - q); return v[Math.floor(v.length / 2)]; };
   results[`watch-fit-${size}`] = { samples: fits.length, measured: fit.length, fit, arm: await page.evaluate(() => window.magicMirror.handStats.armLog.slice(-40)) };
-  check(`hand (${size}): the watch's strap goes round the wrist: seen down to the arm's edge on both sides (within 15% of its half width)`, fit.length >= 4 && share((x) => x.reach > -0.15) >= 0.75, `${fit.length} of ${fits.length} frames measured; the shorter side ends ${f(medOf('reach'), 2)} of the half width from the edge (median), ${(100 * share((x) => x.reach > -0.15)).toFixed(0)}% of frames reach`);
-  check(`hand (${size}): the watch's strap does not stick out past the arm (no more than 20% of its half width)`, fit.length >= 4 && share((x) => x.past < 0.2) >= 0.75, `the longer side ${f(medOf('past'), 2)} past the edge (median)`);
-  check(`hand (${size}): the watch sits on the arm's middle (within 25% of its half width)`, fit.length >= 4 && share((x) => x.centred < 0.25) >= 0.75, `off by ${f(medOf('centred'), 2)} (median)`);
-  check(`hand (${size}): the case is about two thirds of the wrist's width, as a 38 mm watch on an adult wrist (50% to 85%)`, fit.length >= 4 && share((x) => x.size > 0.5 && x.size < 0.85) >= 0.75, `${f(medOf('size'), 2)} (median)`);
+  check(`hand (${size}): the watch's strap goes round the wrist: seen down to the arm's edge on both sides (within 15% of its half width)`, fit.length >= 6 && share((x) => x.reach > -0.15) >= 0.75, `${fit.length} of ${fits.length} frames measured (by this check, and by the app in that frame); the shorter side ends ${f(medOf('reach'), 2)} of the half width from the edge (median), ${(100 * share((x) => x.reach > -0.15)).toFixed(0)}% of frames reach`);
+  check(`hand (${size}): the watch's strap does not stick out past the arm (no more than 20% of its half width)`, fit.length >= 6 && share((x) => x.past < 0.2) >= 0.75, `the longer side ${f(medOf('past'), 2)} past the edge (median)`);
+  check(`hand (${size}): the watch sits on the arm's middle (within 25% of its half width)`, fit.length >= 6 && share((x) => x.centred < 0.25) >= 0.75, `off by ${f(medOf('centred'), 2)} (median)`);
+  check(`hand (${size}): the case is about two thirds of the wrist's width, as a 38 mm watch on an adult wrist (50% to 85%)`, fit.length >= 6 && share((x) => x.size > 0.5 && x.size < 0.85) >= 0.75, `${f(medOf('size'), 2)} (median)`);
   check(`hand (${size}): the ring's stone is on the back of the hand (a curled finger turns it from the camera; never away from it)`, h.n && h.stone / h.n > 0.8, `${h.stone} of ${h.n} frames`);
   check(`hand (${size}): the watch's dial is on the back of the wrist, 12 o'clock towards the little finger`, h.n && h.dial / h.n > 0.8 && h.twelve / h.n > 0.8, `dial ${h.dial}, 12 o'clock ${h.twelve}, of ${h.n} frames`);
   await browser.close();
 }
 
 // ---- 3. the numbers ----
-check('earrings sparkle: glints were drawn on the stones', results.sparkles > 0, `${results.sparkles} glint stars made`);
+if (!HAND_ONLY) check('earrings sparkle: glints were drawn on the stones', results.sparkles > 0, `${results.sparkles} glint stars made`);
 for (const [name, r] of Object.entries(results)) {
   if (typeof r !== 'object' || r == null || r.frames == null || name.startsWith('hand-')) continue; // faces only: the hand has its own checks above
   check(`${name}: a face was found in most frames`, r.found / Math.max(1, r.frames) > 0.8, `${r.found} of ${r.frames}`);

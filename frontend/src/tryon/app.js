@@ -325,7 +325,7 @@ export function startMagicMirror({ loadTracker = () => import('../mirror/tracker
     const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
     return { left: x0, top: y0, width: x1 - x0, height: y1 - y0 };
   }
-  const api = { start, stop, put, step, setSplit, shoot, shake, faceBox, handBox, watchSeen: (w) => scene?.watchSeen(w) ?? null, showPicker, showKind, get state() { return state; }, stats, handStats, get photo() { return photoBlob; }, get light() { return scene.light; }, scene };
+  const api = { start, stop, put, step, setSplit, shoot, shake, faceBox, handBox, watchSeen: (w) => { const r = scene?.watchSeen(w) ?? null; return r && { ...r, fresh: handStats.arm?.a != null && handStats.arm?.b != null }; }, /* fresh: the arm's two edges were found in the frame drawn */ showPicker, showKind, get state() { return state; }, stats, handStats, get photo() { return photoBlob; }, get light() { return scene.light; }, scene };
   globalThis.magicMirror = api;
   return api;
 }
