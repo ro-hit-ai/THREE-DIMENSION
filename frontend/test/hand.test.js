@@ -108,7 +108,8 @@ test('Tide: the strap is one piece from the spring bar at one end of the case al
     const deep = wrist.deep ?? TIDE.az, path = tidePath(48, TIDE, wrist), pin = tidePin(deep);
     const inside = ([x, , z]) => (x / TIDE.ax) ** 2 + (z / deep) ** 2 < 1;
     for (const p of path) assert.ok(!inside(p), 'outside the wrist');
-    assert.ok(Math.hypot(path[0][0] - pin.x, path[0][2] - pin.z) < 1e-9 && Math.hypot(path.at(-1)[0] + pin.x, path.at(-1)[2] - pin.z) < 1e-9, 'its ends on the two spring bars');
+    assert.ok(Math.hypot(path[1][0] - pin.x, path[1][2] - pin.z) < 1e-9 && Math.hypot(path.at(-2)[0] + pin.x, path.at(-2)[2] - pin.z) < 1e-9, 'round the two spring bars');
+    assert.ok(path[0][0] < TIDE.case && path.at(-1)[0] > -TIDE.case && path[0][2] + TIDE.strapThick / 2 < deep + TIDE.strapThick * 0.6, 'its ends in under the case, no gap to it');
     assert.ok(Math.min(...path.map((p) => p[2])) < -deep, 'under the wrist');
     assert.ok(Math.max(...path.map((p) => p[0])) > TIDE.ax && Math.min(...path.map((p) => p[0])) < -TIDE.ax, 'down both sides of the wrist');
     for (let i = 1; i < path.length; i++) assert.ok(Math.hypot(path[i][0] - path[i - 1][0], path[i][2] - path[i - 1][2]) < 0.8, 'no gap in it');

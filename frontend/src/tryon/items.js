@@ -342,7 +342,8 @@ export const tidePin = (deep = TIDE.az, d = TIDE) => ({ x: d.case + 0.34, z: dee
 
 /**
  * Where Tide's strap runs, in the wrist's centimetres, round a wrist of half width `across` and half depth `deep` (an oval across x and z):
- * from the lug pin at +x down onto the side of the wrist, all the way round under it, and up to the pin at -x. The case covers the top.
+ * from under the case at +x, past the spring bar there, down onto the side of the wrist, all the way round under it, and up past the bar
+ * at -x to under the case again. The case covers the top.
  * Its middle runs `off` out from the skin. `n` points round the wrist.
  */
 export function tidePath(n = 64, d = TIDE, { across = d.ax, deep = d.az } = {}, off = d.strapThick / 2) {
@@ -351,7 +352,8 @@ export function tidePath(n = 64, d = TIDE, { across = d.ax, deep = d.az } = {}, 
   const round = [];
   for (let i = 0; i <= n; i++) { const t = leave + (2 * Math.PI - 2 * leave) * (i / n); round.push([Math.sin(t) * a, 0, Math.cos(t) * b]); }
   const top = [pin.x, 0, pin.z], down = [Math.sin(leave) * a * 1.02, 0, Math.cos(leave) * b + 0.35 * (pin.z - Math.cos(leave) * b)]; // from the pin it bends down to the skin
-  return smooth([top, down, ...round, [-down[0], 0, down[2]], [-pin.x, 0, pin.z]], 1);
+  const under = [d.case - 0.12, 0, pin.z]; // its ends go in under the case, past the bars, so no gap shows between the two
+  return [under, ...smooth([top, down, ...round, [-down[0], 0, down[2]], [-pin.x, 0, pin.z]], 1), [-under[0], 0, under[2]]];
 }
 
 /** Tide's strap: a flat ribbon `strapWidth` wide along the arm (y) and `strapThick` thick, along tidePath, joined to both lug pins. */

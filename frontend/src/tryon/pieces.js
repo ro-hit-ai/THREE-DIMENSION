@@ -165,7 +165,7 @@ export function makeWatch(item, { lite = false } = {}) {
   const caseH = dial[2] - base - 0.03; // its top just under the dial, so the two never fight over the same depth
   group.add(up(new THREE.Mesh(new THREE.CylinderGeometry(d.case, d.case * 0.96, caseH, 64), metal), base + caseH / 2));
   const bezel = new THREE.Mesh(new THREE.TorusGeometry(d.case - d.bezel / 2, d.bezel / 2, 12, 64), polish); bezel.position.z = dial[2] + 0.02; bezel.scale.z = 0.8; group.add(bezel);
-  const face = new THREE.Mesh(new THREE.CircleGeometry(d.case - d.bezel, 64), new THREE.MeshPhysicalMaterial({ color: DIAL[item.dial] ?? DIAL.navy, roughness: item.dial === 'cream' ? 0.55 : 0.32, metalness: item.dial === 'cream' ? 0 : 0.35, clearcoat: 0.3 }));
+  const face = new THREE.Mesh(new THREE.CircleGeometry(d.case - d.bezel, 64), new THREE.MeshPhysicalMaterial({ color: DIAL[item.dial] ?? DIAL.navy, ...(item.dial === 'black' ? { roughness: 0.55, metalness: 0.05, clearcoat: 0.05, envMapIntensity: 0.35 } : { roughness: item.dial === 'cream' ? 0.55 : 0.32, metalness: item.dial === 'cream' ? 0 : 0.35, clearcoat: 0.3 }) }) /* a black dial stays black: matte, hardly a reflection */);
   face.position.z = dial[2]; face.userData.dial = true; group.add(face);
   const mark = metalMaterial(item.metal === 'black' ? 'gold' : item.metal); mark.color.set(MARKS[item.dial] ?? MARKS.navy); mark.metalness = item.dial === 'cream' ? 0.6 : 0.9;
   for (let i = 0; i < 12; i++) { // hour marks, longer at 12, 3, 6 and 9 (12 at +x; turning clockwise seen from +z is turning by -angle about z)
