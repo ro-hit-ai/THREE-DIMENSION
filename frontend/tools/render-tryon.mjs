@@ -300,13 +300,13 @@ for (const [size, viewport, extra] of [['desktop', { width: 1280, height: 800 },
     await page.evaluate(() => window.magicMirror.setSplit(0.5)); await page.waitForTimeout(1500); await shot(page, 'desktop-hand-before-after'); await page.evaluate(() => window.magicMirror.setSplit(null));
   } else { await page.evaluate(() => { window.magicMirror.showKind('watches'); window.magicMirror.put('watches', 'tide-cream'); }); await page.waitForTimeout(3000); await shot(page, 'phone-watch-and-ring'); }
   const h = await page.evaluate(() => { const s = window.magicMirror.handStats, l = s.log.slice(5), med = (a) => { const b = [...a].sort((p, q) => p - q); return b[Math.floor(b.length / 2)] ?? null; };
-    return { found: s.found, frames: s.frames, n: l.length, off: med(l.map((x) => x.off)), off90: [...l.map((x) => x.off)].sort((p, q) => p - q)[Math.floor(l.length * 0.9)] ?? null, wrist: med(l.map((x) => x.wrist)), stone: l.filter((x) => x.stone > 0.6).length, dial: l.filter((x) => x.dial > 0.6).length, twelve: l.filter((x) => x.twelve > 0).length, left: l.filter((x) => x.left).length, sparkles: window.magicMirror.scene.scene.children.filter((o) => o.isSprite).length }; });
+    return { found: s.found, frames: s.frames, n: l.length, off: med(l.map((x) => x.off)), off90: [...l.map((x) => x.off)].sort((p, q) => p - q)[Math.floor(l.length * 0.9)] ?? null, wrist: med(l.map((x) => x.wrist)), stone: l.filter((x) => x.stoneBack > 0.6 && x.stone > 0).length, dial: l.filter((x) => x.dial > 0.6).length, twelve: l.filter((x) => x.twelve > 0).length, left: l.filter((x) => x.left).length, sparkles: window.magicMirror.scene.scene.children.filter((o) => o.isSprite).length }; });
   results[`hand-${size}`] = h;
   check(`hand (${size}): found in most frames`, h.found / Math.max(1, h.frames) > 0.75, `${h.found} of ${h.frames}`);
   check(`hand (${size}): it is seen as a left hand`, h.n && h.left / h.n > 0.8, `${h.left} of ${h.n} frames`);
   check(`hand (${size}): the ring is drawn on the ring finger (median within 15% of the palm's length)`, h.off != null && h.off < 0.15, `median ${f(h.off, 3)}, 90% ${f(h.off90, 3)}`);
   check(`hand (${size}): the watch is drawn on the wrist (median within 20% of the palm's length of the wrist point)`, h.wrist != null && h.wrist < 0.2, `median ${f(h.wrist, 3)}`);
-  check(`hand (${size}): the ring's stone is on the back of the hand, towards the camera`, h.n && h.stone / h.n > 0.8, `${h.stone} of ${h.n} frames`);
+  check(`hand (${size}): the ring's stone is on the back of the hand (a curled finger turns it from the camera; never away from it)`, h.n && h.stone / h.n > 0.8, `${h.stone} of ${h.n} frames`);
   check(`hand (${size}): the watch's dial is on the back of the wrist, 12 o'clock towards the little finger`, h.n && h.dial / h.n > 0.8 && h.twelve / h.n > 0.8, `dial ${h.dial}, 12 o'clock ${h.twelve}, of ${h.n} frames`);
   await browser.close();
 }

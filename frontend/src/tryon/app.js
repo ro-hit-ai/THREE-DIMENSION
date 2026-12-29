@@ -225,7 +225,8 @@ export function startMagicMirror({ loadTracker = () => import('../mirror/tracker
     const axis = (m, c) => { const v = m.slice(4 * c, 4 * c + 3), l = Math.hypot(...v) || 1; return v.map((x) => x / l); };
     const across = [0, 1, 2].map((k) => points[17][k] - points[5][k]), twelve = axis(placed.watch, 0);
     const wristAt = project(placed.watch.slice(12, 15), aspect), wrist = Math.hypot((wristAt[0] - image[0][0]) * aspect, wristAt[1] - image[0][1]) / Math.max(1e-6, palmSeen);
-    return { off: Math.hypot((at[0] - seen[0]) * aspect, at[1] - seen[1]) / Math.max(1e-6, palmSeen), wrist, stone: axis(placed.ring, 2)[2], dial: axis(placed.watch, 2)[2], twelve: twelve[0] * across[0] + twelve[1] * across[1] + twelve[2] * across[2], left };
+    const back = backOfHand(points, left), stoneUp = axis(placed.ring, 2);
+    return { off: Math.hypot((at[0] - seen[0]) * aspect, at[1] - seen[1]) / Math.max(1e-6, palmSeen), wrist, stone: stoneUp[2], stoneBack: stoneUp[0] * back[0] + stoneUp[1] * back[1] + stoneUp[2] * back[2], dial: axis(placed.watch, 2)[2], twelve: twelve[0] * across[0] + twelve[1] * across[1] + twelve[2] * across[2], left };
   }
 
   function lightFrom(picture, landmarks) {
