@@ -158,7 +158,7 @@ export function createTryOnScene(canvas, { pixelRatio = Math.min(globalThis.devi
     if (ringHolder.visible) { ringHolder.matrix.fromArray(h.ring); ringHolder.matrixWorldNeedsUpdate = true; ringScale = Math.cbrt(Math.abs(ringHolder.matrix.determinant())); }
     if (wristHolder.visible) {
       wristHolder.matrix.fromArray(h.watch); wristHolder.matrixWorldNeedsUpdate = true;
-      if (h.wrist) { worn.watches.fit({ across: h.wrist.across * 1.04, deep: h.wrist.deep * 1.04 }); arm.scale.set(h.wrist.across * 0.985, 17, h.wrist.deep * 0.985); } // a strap lies a little loose on the skin // the strap round this wrist, and the arm that hides its back
+      if (h.wrist) { worn.watches.fit(h.wrist); arm.scale.set(h.wrist.across * 0.985, 17, h.wrist.deep * 0.985); } // the strap round this wrist, and the arm that hides its back // the strap round this wrist, and the arm that hides its back
     }
     besides.forEach((m, i) => { m.visible = ringHolder.visible && !!h?.besides?.[i]; if (m.visible) { m.matrix.fromArray(h.besides[i]); m.matrixWorldNeedsUpdate = true; } });
   }
