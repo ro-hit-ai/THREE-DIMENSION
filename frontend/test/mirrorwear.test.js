@@ -48,7 +48,7 @@ test('the mirror hands what is worn to the avatar once, only its own pieces, and
 
 test('on the avatar the glasses keep their front and stretch their temples back to its ears, off the side of the head', () => {
   const sideAt = (y, z) => (z < 0.12 ? 0.074 : 0.05), warp = headWarp({ sideAt, noseZ: 0.142, ear: { y: 1.689, z: 0.012 } });
-  const [lx, ly] = warp([3.15115, 2.6246, 3.47]); assert.ok(Math.abs(lx - 0.0325) < 1e-6 && Math.abs(ly - 1.6845) < 1e-6, 'its eyes are the avatar\'s');
+  const [lx, ly] = warp([3.15115, 2.6246, 5.2]); assert.ok(Math.abs(lx - 0.0325) < 1e-6 && Math.abs(ly - 1.6845) < 1e-6, 'its eyes are the avatar\'s');
   assert.ok(Math.abs(warp([0, 2.4733, 5.7886])[2] - 0.142) < 1e-6, 'its bridge on the nose');
   const back = warp([8.02, 3.1, -3.6]); assert.ok(Math.abs(back[2] - 0.012) < 0.002 && back[0] >= 0.0755, `over the ear: ${back}`);
   assert.ok(Math.abs(back[1] - 1.689) < 0.004, 'at the ear\'s height');

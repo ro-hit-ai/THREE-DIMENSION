@@ -66,7 +66,7 @@ export function makeGlasses(item, { warp = null, shades = true } = {}) {
   lens.renderOrder = 4; pad.renderOrder = 2;
   group.add(front, temples, tip, pad, lens);
   // a soft shade on the nose where each pad rests (light cannot get in between)
-  const touch = new THREE.MeshBasicMaterial({ color: 0x2a160c, alphaMap: softBlob(), transparent: true, opacity: 0.38, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const touch = shades && new THREE.MeshBasicMaterial({ color: 0x2a160c, alphaMap: softBlob(), transparent: true, opacity: 0.38, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   if (shades) for (const s of [1, -1]) {
     const shade = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 1.0), touch), n = new THREE.Vector3(s * shape.padN[0], shape.padN[1], shape.padN[2]);
     shade.position.set(s * shape.padAt[0], shape.padAt[1] - 0.04, shape.padAt[2]).addScaledVector(n, -0.09);

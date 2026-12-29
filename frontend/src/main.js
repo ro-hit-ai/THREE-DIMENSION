@@ -448,7 +448,7 @@ if (fromMirror) try { localStorage.setItem('avatar-studio-look', JSON.stringify(
 if (qs.get('go') === 'world') { history.replaceState(null, '', location.pathname); walkInWhenReady(); }
 function walkInWhenReady(tries = 0) {
   const ready = avatar?.object3d.parent && ['male', 'female'].includes(avatar.kind) && !document.querySelector('#still:not(.gone)');
-  if (ready) { if (document.getElementById('world')?.hidden !== false) document.getElementById('nav-world').click(); return; }
+  if (ready) { if (!document.body.classList.contains('in-world')) document.getElementById('nav-world').click(); return; }
   if (tries < 300) setTimeout(() => walkInWhenReady(tries + 1), 300); // up to a minute and a half for the body to load
 }
 dressing = initDressUp(document.getElementById('dress-panel'), document.getElementById('dress-toggle'), {
