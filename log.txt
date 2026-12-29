@@ -1,0 +1,2 @@
+desktop: INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+phone: INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
