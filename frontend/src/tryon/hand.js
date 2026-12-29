@@ -28,6 +28,8 @@ export const RING_AT = 0.3;
 export const WATCH_BACK = 0.2;
 /** How far from the palm's guess the arm seen in the picture may make the wrist: a measured width outside this is taken for a wrong edge. */
 export const WRIST_SEEN = Object.freeze({ least: 0.6, most: 2.2, shift: 0.6 });
+/** How far the watch's dial is turned from the back of the hand's way towards the camera (0: none, 1: straight at it). */
+export const TURN_TO_SEE = 0.55;
 
 /**
  * Each of the 21 points in the camera's space (centimetres). hand: { image: [21 points {x,y,z}], world: [21 points {x,y,z}, metres] };
@@ -97,8 +99,11 @@ export function watchFrame(points, palm, left, seen = null) {
 /** The wrist's axes and middle, before any fitting to the arm seen: y along the arm towards the fingers, z out of its back, x across. */
 export function wristAxes(points, palm, left) {
   const knuckles = mul(add(points[5], points[17]), 0.5), y = unit(sub(add(knuckles, points[9]), mul(points[0], 2))), back = backOfHand(points, left);
-  const z = unit(sub(back, mul(y, dot(back, y))));
-  return { x: cross(y, z), y, z, at: add(points[0], mul(y, -WATCH_BACK * palm)) };
+  const at = add(points[0], mul(y, -WATCH_BACK * palm)), flat = (v) => unit(sub(v, mul(y, dot(v, y)))); // square to the arm
+  // out of the back of the wrist: the back of the hand's way, turned part of the way to the camera, as people turn a wrist to see a watch
+  // (and as the hand's back is not quite the arm's: a turn of the wrist moves the case off the arm's top, which the picture cannot show)
+  const z = flat(add(mul(flat(back), 1 - TURN_TO_SEE), mul(flat(mul(at, -1)), TURN_TO_SEE)));
+  return { x: cross(y, z), y, z, at };
 }
 
 /**
@@ -126,7 +131,7 @@ export function armEdges(px, w, h, centre, dir, expect) {
     const c = [centre[0] + along[0] * o * expect, centre[1] + along[1] * o * expect], pick = (t) => at(c[0] + dir[0] * t, c[1] + dir[1] * t);
     const ref = [0, 1, 2].map((k) => { const v = [-0.3, -0.2, -0.1, 0, 0.1, 0.2, 0.3].map((t) => pick(t * expect)[k]).sort((p, q) => p - q); return v[3]; });
     const sum = ref[0] + ref[1] + ref[2] + 1, chroma = [ref[0] / sum, ref[1] / sum];
-    const isArm = ([r, g, b]) => { const s = r + g + b + 1; return Math.hypot(r / s - chroma[0], g / s - chroma[1]) < 0.05 && s / sum > 0.4 && s / sum < 1.9; };
+    const isArm = ([r, g, b]) => { const s = r + g + b + 1; return Math.hypot(r / s - chroma[0], g / s - chroma[1]) < 0.075 && s / sum > 0.3 && s / sum < 2.1; }; // the arm's own colour, in its light or its shade
     for (const [side, sign] of [['a', 1], ['b', -1]]) {
       let off = 0;
       for (let t = Math.round(0.3 * expect); t <= (WRIST_SEEN.most + 0.4) * expect; t++) {
