@@ -234,7 +234,7 @@ export function startMagicMirror({ loadTracker = () => import('../mirror/tracker
       // the arm's width and middle against what the palm suggests, eased over frames: a frame where an edge is not found keeps the last
       if (e.a != null && e.b != null) {
         const ratio = (e.a + e.b) / 2 / expect, shift = (e.a - e.b) / 2 / expect;
-        if (ratio > WRIST_SEEN.least && ratio < WRIST_SEEN.most && Math.abs(shift) < WRIST_SEEN.shift) armFit = armFit ? { ratio: armFit.ratio * 0.7 + ratio * 0.3, shift: armFit.shift * 0.7 + shift * 0.3 } : { ratio, shift };
+        if (ratio > WRIST_SEEN.least && ratio < WRIST_SEEN.most && Math.abs(shift) < WRIST_SEEN.shift) armFit = armFit ? { ratio: (armFit.ratio + ratio) / 2, shift: (armFit.shift + shift) / 2 } : { ratio, shift };
       }
       if (!armFit) return null;
       const cm = (px) => (px / h) * line.perHeight;

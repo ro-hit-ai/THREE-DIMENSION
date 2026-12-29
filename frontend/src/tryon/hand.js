@@ -121,13 +121,13 @@ export function wristLine(points, palm, left, aspect, fov = FOV_DEGREES) {
 
 /**
  * The arm's edges either side of `centre` along `dir`, in a small picture (RGBA `px`, `w` by `h`; centre and expect in its pixels): how far
- * each edge is (+dir as a, -dir as b), from where its colour stops being the arm's (taken from the middle of the line). Three lines a little
+ * each edge is (+dir as a, -dir as b), from where its colour stops being the arm's (taken from the middle of the line). Five lines a little
  * apart along the arm, each side's middle value; a side with no edge found within reach is null.
  */
 export function armEdges(px, w, h, centre, dir, expect) {
   const at = (x, y) => { const i = 4 * (Math.min(h - 1, Math.max(0, Math.round(y))) * w + Math.min(w - 1, Math.max(0, Math.round(x)))); return [px[i], px[i + 1], px[i + 2]]; };
   const along = [-dir[1], dir[0]], found = { a: [], b: [] };
-  for (const o of [-0.25, 0, 0.25]) {
+  for (const o of [-0.3, -0.15, 0, 0.15, 0.3]) {
     const c = [centre[0] + along[0] * o * expect, centre[1] + along[1] * o * expect], pick = (t) => at(c[0] + dir[0] * t, c[1] + dir[1] * t);
     const ref = [0, 1, 2].map((k) => { const v = [-0.3, -0.2, -0.1, 0, 0.1, 0.2, 0.3].map((t) => pick(t * expect)[k]).sort((p, q) => p - q); return v[3]; });
     const sum = ref[0] + ref[1] + ref[2] + 1, chroma = [ref[0] / sum, ref[1] / sum];
