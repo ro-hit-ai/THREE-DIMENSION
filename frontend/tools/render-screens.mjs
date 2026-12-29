@@ -10,6 +10,7 @@ fs.mkdirSync(out, { recursive: true });
 const ARGS = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'], log = [];
 const watch = (page, label) => { page.on('pageerror', (e) => log.push(`${label} pageerror: ${e.message}`)); page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('502') && !m.text().includes('Failed to load resource')) log.push(`${label}: ${m.text()}`); }); };
 const shot = (page, name) => page.screenshot({ path: path.join(out, `${name}.png`), timeout: 120000 }).catch((e) => log.push(`no picture ${name}: ${e.message.split('\n')[0]}`));
+const OPEN = { waitUntil: 'domcontentloaded', timeout: 180000 }; // a slow software-drawn runner can take more than the usual 30 s to load a page, so wait for the page itself and longer
 const SIZES = { desktop: { viewport: { width: 1280, height: 800 } }, phone: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } };
 
 // a short video of a rendered face, for the camera
@@ -24,7 +25,7 @@ for (const [size, o] of Object.entries(SIZES)) {
   const ctx = await browser.newContext({ ...o, permissions: ['camera'] }), page = await ctx.newPage(); watch(page, size);
   await page.addInitScript(() => localStorage.setItem('studioWelcomed', 'yes'));
   // Home
-  await page.goto(`${base}/index.html`); await page.waitForSelector('#nav-world', { timeout: 120000 }).catch(() => {});
+  await page.goto(`${base}/index.html`, OPEN); await page.waitForSelector('#nav-world', { timeout: 120000 }).catch(() => {});
   await page.waitForFunction(() => !document.querySelector('#still:not(.gone)'), null, { timeout: 180000 }).catch(() => {}); await page.waitForTimeout(5000);
   await shot(page, `${size}-1-home`);
   // the World, and its year card
@@ -37,7 +38,7 @@ for (const [size, o] of Object.entries(SIZES)) {
   await page.evaluate(() => document.dispatchEvent(new Event('open-story'))); await page.waitForSelector('#story .story-pick', { timeout: 120000 }).catch(() => {}); await page.waitForTimeout(3000);
   await shot(page, `${size}-4-story`);
   // Magic Mirror: before the camera, then with it
-  await page.goto(`${base}/magic-mirror.html`); await page.waitForSelector('#mm-cards .card img', { timeout: 120000 }).catch(() => {}); await page.waitForTimeout(1500);
+  await page.goto(`${base}/magic-mirror.html`, OPEN); await page.waitForSelector('#mm-cards .card img', { timeout: 120000 }).catch(() => {}); await page.waitForTimeout(1500);
   await shot(page, `${size}-5-mirror-start`);
   await page.click('#mm-start').catch(() => {}); await page.waitForFunction(() => document.body.dataset.state === 'following', null, { timeout: 180000 }).catch(() => {}); await page.waitForTimeout(4000);
   await shot(page, `${size}-6-mirror-glasses`);
