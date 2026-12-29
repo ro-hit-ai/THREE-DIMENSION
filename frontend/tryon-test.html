@@ -9,13 +9,15 @@
   #male { width: 640px; height: 480px; }
   #female { width: 640px; height: 480px; top: 490px; }
   #portrait { width: 480px; height: 640px; left: 650px; }
+  #hand { width: 640px; height: 480px; top: 980px; }
 </style>
 </head>
 <body>
-<!-- Rendered faces that move, for Magic Mirror's check in headless Chrome (tools/render-tryon.mjs): they become the fake camera's videos. No real person. -->
+<!-- Rendered faces that move, and a rendered hand, for Magic Mirror's check in headless Chrome (tools/render-tryon.mjs): they become the fake camera's videos. No real person. -->
 <div class="view" id="male"></div>
 <div class="view" id="female"></div>
 <div class="view" id="portrait"></div>
+<div class="view" id="hand"></div>
 <script type="module" src="/src/meshtest/tryon.js"></script>
 </body>
 </html>

@@ -10,8 +10,9 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { CANON } from './faceCanon.js';
 import { FOV_DEGREES, apply, bodyMatrix, coverCrop, createSwing, lightFrom } from './pose.js';
-import { HEAD, LYRA, MIRA } from './items.js';
-import { makeEarrings, makeGlasses, makeNecklace, dispose } from './pieces.js';
+import { HEAD, LYRA, MIRA, SOL, TIDE } from './items.js';
+import { handsAt } from './hand.js';
+import { makeEarrings, makeGlasses, makeNecklace, makeRing, makeWatch, dispose } from './pieces.js';
 import { createRoomReflections, createSparkles, facetsOf } from './realism.js';
 
 const BACKGROUND_VERT = /* glsl */`varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 1.0, 1.0); }`;
@@ -58,6 +59,13 @@ export function createTryOnScene(canvas, { pixelRatio = Math.min(globalThis.devi
   const body = new THREE.Group(); body.matrixAutoUpdate = false; body.visible = false; scene.add(body);
   const N = LYRA.neck, neck = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.06, N.top - N.bottom, 28, 1, false), hidden);
   neck.scale.set(N.rx, 1, N.rz); neck.position.set(N.x, (N.top + N.bottom) / 2, N.z); neck.renderOrder = -10; body.add(neck);
+  // the hand (step 5): the ring on its finger and the watch on the wrist, each with what hides its back (hand.js places them)
+  const ringHolder = new THREE.Group(), wristHolder = new THREE.Group();
+  for (const g of [ringHolder, wristHolder]) { g.matrixAutoUpdate = false; g.visible = false; scene.add(g); }
+  const finger = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 24), hidden); finger.scale.set(SOL.inner * 0.985, 6, SOL.inner * 0.985); finger.position.y = 0.9; ringHolder.add(finger);
+  const arm = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 40), hidden); arm.scale.set(TIDE.ax * 0.985, 17, TIDE.az * 0.985); arm.position.y = -6; wristHolder.add(arm);
+  const besides = [0, 1].map(() => { const m = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 20), hidden); m.matrixAutoUpdate = false; m.visible = false; m.renderOrder = -10; scene.add(m); return m; }); // the middle and little fingers next to the ring
+  for (const o of [finger, arm]) o.renderOrder = -10;
   const catcher = new THREE.Mesh(faceGeo, new THREE.ShadowMaterial({ opacity: 0.26, depthWrite: false })); catcher.receiveShadow = true; catcher.renderOrder = 1; face.add(catcher);
 
   // the lamps
@@ -70,13 +78,21 @@ export function createTryOnScene(canvas, { pixelRatio = Math.min(globalThis.devi
   let light = lightFrom({ left: [0.2, 0.15, 0.12], right: [0.2, 0.15, 0.12], top: [0.2, 0.15, 0.12], bottom: [0.2, 0.15, 0.12], all: [0.2, 0.2, 0.2] });
 
   // what is worn
-  const worn = { glasses: null, earrings: null, necklaces: null };
+  const worn = { glasses: null, earrings: null, necklaces: null, rings: null, watches: null };
+  let ringScale = 1;
   let drops = null; const swings = [createSwing(), createSwing()], pendantSwing = createSwing();
   let picture = null, pictureSize = [4, 3], splitAt = null, faceMatrix = null, faceScale = 1, lower = 0;
   const v = new THREE.Vector3(), out = new THREE.Vector3(), basis = new THREE.Matrix4();
 
   function wear(kind, item) {
     const was = worn[kind];
+    if (kind === 'rings' || kind === 'watches') {
+      if (was) { was.group.parent?.remove(was.group); dispose(was.group); }
+      worn[kind] = null; if (!item) return;
+      if (kind === 'rings') { const group = makeRing(item), stone = group.children.find((c) => c.userData.stone); ringHolder.add(group); worn.rings = { item, group, stones: [{ mesh: stone, facets: facetsOf(stone.geometry), tint: stone.material.color.getHex() }] }; }
+      else { const w = makeWatch(item); wristHolder.add(w.group); worn.watches = { item, ...w }; }
+      return;
+    }
     if (was?.chain) { body.remove(was.chain); scene.remove(was.pendant); dispose(was.chain); dispose(was.pendant); } else if (was) { face.remove(was.group ?? was.studs); dispose(was.group ?? was.studs); if (was.drops) for (const d of was.drops) { scene.remove(d); dispose(d); } }
     worn[kind] = null;
     key.castShadow = shadows && (kind === 'glasses' ? !!item : !!worn.glasses); // only the glasses cast a shadow on the face: no shadow work without them
@@ -133,6 +149,16 @@ export function createTryOnScene(canvas, { pixelRatio = Math.min(globalThis.devi
     if (drops) hang(matrix, dt);
   }
 
+  /**
+   * The hand: hand.js's frames, smoothed by app.js. { ring: 4x4|null, watch: 4x4|null, besides: [4x4, 4x4]|null } or null when no hand is seen.
+   */
+  function setHand(h) {
+    ringHolder.visible = !!(h?.ring && worn.rings); wristHolder.visible = !!(h?.watch && worn.watches);
+    if (ringHolder.visible) { ringHolder.matrix.fromArray(h.ring); ringHolder.matrixWorldNeedsUpdate = true; ringScale = Math.cbrt(Math.abs(ringHolder.matrix.determinant())); }
+    if (wristHolder.visible) { wristHolder.matrix.fromArray(h.watch); wristHolder.matrixWorldNeedsUpdate = true; }
+    besides.forEach((m, i) => { m.visible = ringHolder.visible && !!h?.besides?.[i]; if (m.visible) { m.matrix.fromArray(h.besides[i]); m.matrixWorldNeedsUpdate = true; } });
+  }
+
   // each drop hangs from its stud and swings in the camera's space; its stone faces out from the head, a little forwards
   function hang(matrix, dt) {
     for (let i = 0; i < 2; i++) {
@@ -176,16 +202,17 @@ export function createTryOnScene(canvas, { pixelRatio = Math.min(globalThis.devi
   }
 
   function render() {
-    const stones = [...(worn.earrings?.stones ?? []), ...(worn.necklaces?.stones ?? [])];
-    if (glints && stones.length && face.visible) {
+    const stones = [...(face.visible ? [...(worn.earrings?.stones ?? []), ...(worn.necklaces?.stones ?? [])] : []), ...(ringHolder.visible ? worn.rings?.stones ?? [] : [])];
+    if (worn.watches && wristHolder.visible) worn.watches.setTime(handsAt());
+    if (glints && stones.length) {
       const k = keyWorld(), top = new THREE.Vector3(0, 1, 0.35).normalize().toArray();
-      sparkles.update(stones, [{ dir: k, power: 0.5 * light.keyPower }, { dir: top, power: 0.7 * light.around }, { dir: [0, 0, 1], power: 0.45 }], faceScale, performance.now() / 1000); // the main lamp, the light overhead, the screen in front
+      sparkles.update(stones, [{ dir: k, power: 0.5 * light.keyPower }, { dir: top, power: 0.7 * light.around }, { dir: [0, 0, 1], power: 0.45 }], face.visible ? faceScale : ringScale, performance.now() / 1000); // the main lamp, the light overhead, the screen in front
     } else sparkles.hide();
     renderer.setScissorTest(false);
     renderer.render(scene, camera);
     if (splitAt != null && splitAt > 0) { // the part before: the picture alone
       const w = canvas.clientWidth, h = canvas.clientHeight;
-      const extras = [...(drops?.drops ?? []), ...(worn.necklaces ? [worn.necklaces.pendant] : []), body];
+      const extras = [...(drops?.drops ?? []), ...(worn.necklaces ? [worn.necklaces.pendant] : []), body, ringHolder, wristHolder];
       const shown = [face.visible, ...extras.map((d) => d.visible)];
       face.visible = false; for (const d of extras) d.visible = false;
       const glints = scene.children.filter((o) => o.isSprite && o.visible); for (const g of glints) g.visible = false;
@@ -214,6 +241,13 @@ export function createTryOnScene(canvas, { pixelRatio = Math.min(globalThis.devi
         const n = makeNecklace(item); n.chain.traverse((o) => { if (o.userData.onSkin || o.userData.half === 'back') o.visible = false; });
         n.pendant.position.fromArray(n.hang); holder.add(n.chain, n.pendant);
         look.position.set(0, -16.5, 34); look.lookAt(0, -18.6, 0); look.fov = 23;
+      } else if (item.kind === 'rings') {
+        const r = makeRing(item); r.rotation.set(-1.05, 0, 0.18); holder.add(r); // standing up, a little turned, the stone towards the camera and up
+        look.position.set(0, 0.9, 11); look.lookAt(0, 0.55, 0); look.fov = 19;
+      } else if (item.kind === 'watches') {
+        const w = makeWatch(item); w.setTime({ hour: (10 / 12 + 10 / 720) * 2 * Math.PI, minute: (10 / 60) * 2 * Math.PI, second: (32 / 60) * 2 * Math.PI }); // ten past ten, as watches are shown
+        w.group.rotation.set(-0.5, 0, Math.PI / 2); holder.add(w.group); // 12 o'clock up, tipped back a little
+        look.position.set(0, 0.6, 20); look.lookAt(0, -0.2, 2.6); look.fov = 22;
       } else {
         const e = makeEarrings(item);
         e.drops.forEach((d, i) => {
@@ -231,7 +265,7 @@ export function createTryOnScene(canvas, { pixelRatio = Math.min(globalThis.devi
     return urls;
   }
 
-  return { renderer, scene, camera, face, worn, setPicture, setFace, setLight, setRoom, wear, size, render, thumbnails,
+  return { renderer, scene, camera, face, worn, setPicture, setFace, setHand, setLight, setRoom, wear, size, render, thumbnails,
     /** null: no before/after; else the share of the canvas, from its left, that shows the picture without the pieces. */
     split(x) { splitAt = x == null ? null : Math.max(0, Math.min(1, x)); },
     /** 0: the picture centred; 1: as low as it goes, so the neck and chest show above the picker (for necklaces). */

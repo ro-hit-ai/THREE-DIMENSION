@@ -5,7 +5,7 @@ import { FROM_MIRROR } from '../avatar/wardrobe.js';
 
 export const HANDOFF = 'avatar-studio-from-mirror';
 const FRESH_FOR = 10 * 60 * 1000; // an older note is from another visit: it is dropped, not worn
-const KEYS = { glasses: 'eyewear', earrings: 'earrings', necklaces: 'necklace' }; // the mirror's kinds, the avatar's look
+const KEYS = { glasses: 'eyewear', earrings: 'earrings', necklaces: 'necklace', watches: 'wrist', rings: 'rings' }; // the mirror's kinds, the avatar's look
 
 /** The part of the avatar's look that the mirror changes: each piece worn in it. A kind with nothing on keeps what the avatar wears. */
 export function mirrorPatch(wearing = {}) {

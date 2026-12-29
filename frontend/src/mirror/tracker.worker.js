@@ -12,6 +12,7 @@ self.onmessage = async ({ data }) => {
   }
   let frame = null;
   try { const r = tracker.detect(data.picture, data.at); frame = r && (data.keep ? r : { scores: r.scores, matrix: r.matrix }); } catch (e) { console.error(e); }
+  if (data.hands) { let hand = null; try { hand = await tracker.handIn(data.picture, data.at); } catch (e) { console.error(e); } frame = { ...frame, hand }; } // Magic Mirror's rings and watches: the hand in the same frame
   if (data.keep) { self.postMessage({ frame, picture: data.picture }, [data.picture]); return; } // the try-on draws the very frame that was read
   data.picture.close(); self.postMessage({ frame });
 };

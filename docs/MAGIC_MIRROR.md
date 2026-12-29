@@ -1,6 +1,6 @@
 # Magic Mirror (try-on with the camera)
 
-Try glasses and earrings on your own face, live. Open **Magic Mirror** from the top bar of the app, or go to `http://localhost:5173/magic-mirror.html`.
+Try glasses, earrings and necklaces on your own face, and rings and watches on your hand, live. Open **Magic Mirror** from the top bar of the app, or go to `http://localhost:5173/magic-mirror.html`.
 Press **Start the camera**. The picture is shown as a mirror, and what you pick sits on your face and moves with it.
 
 Steps 1 to 4 of the plan are built: one pair of glasses (**Aurel**, in gold, silver, matte black, and gold with brown sun lenses) and one pair of
@@ -88,14 +88,47 @@ gold and emerald, rose gold and ruby, silver and sapphire. The stone swings and 
   with the pendant at its lowest point. The avatar is seen from further away than a face in a mirror, so the earrings and pendant are drawn
   15% larger and the chain's links a little thicker; the stones let no light through there (that costs a drawing pass the World cannot spare).
 
+## Step 5: rings and watches
+
+**Sol** is a ring: a slim rounded band (2.4 mm wide) with one 6.2 mm round stone held up in four claws: gold and diamond, rose gold and ruby,
+silver and sapphire. **Tide** is a watch: a round 38 mm case with a polished bezel on a 19 mm leather strap, in steel with a navy dial and
+brown leather, gold with a cream dial and tan leather, and all black. Its hands show the real time, the seconds hand ticking. Our own designs,
+made in code (`items.js` SOL, TIDE; `pieces.js` makeRing, makeWatch).
+
+- **The hand tracker.** Google's MediaPipe Hand Landmarker (`public/models/hand-tracker/hand_landmarker.task`, 7.8 MB, Apache-2.0; downloaded
+  with Rohith's OK). It is loaded only when a ring or a watch is chosen or its tab is opened, and it reads the same frame as the face tracker,
+  in the same worker, so the hand never lags behind the picture either. One hand at a time.
+- **Where the hand is** (`hand.js`, maths only). The tracker gives 21 points of the hand in the picture, with their depth against the wrist,
+  and the same points in metres (the hand's true shape). The lengths of the palm's bones, as seen and as they are, give how far the hand is;
+  with that, every point is put in the camera's space in centimetres, where the face's pieces are drawn too.
+- **The ring** sits on the ring finger's first segment, 30% of the way from the knuckle, its stone on the back of the hand, sized to the
+  finger (the finger's width taken as 0.29 of the palm's width across the knuckles). The finger, and the middle and little fingers beside it,
+  are drawn into depth only, so the back of the band is hidden behind the finger.
+- **The watch** sits on the wrist a third of a palm up the arm from the wrist point, the dial on the back of the wrist, the strap round an
+  oval wrist sized from the palm. 12 o'clock points across the wrist to the little finger, so the crown is towards the hand on a left wrist
+  and towards the elbow on a right one, as people wear them. The arm is taken to go on straight from the hand; a bent wrist is not followed.
+  The arm is drawn into depth only, so the strap goes behind it.
+- **Back or palm.** The tracker says which hand it sees, but names it as if the picture were a selfie; the frames it reads here are the
+  camera's own, so its "Right" is a left hand (`isLeft`). From that and the knuckles' turn, the back of the hand is known, also when the palm
+  faces the camera (then the stone and the dial are behind the hand, and hidden).
+- **Steady.** The ring's and the watch's places are each smoothed (One Euro filters, quicker than the face's, as a hand moves quicker).
+- **Wear it in the world.** Sol goes onto the avatar's left ring finger and Tide onto its left wrist, where its own rings and watch go
+  (`avatar/mirrorWear.js` mirrorRing, mirrorWatch; `outfit.js`), sized to its finger and wrist; they are choices in Dress up too (Jewellery >
+  Rings and Wrist, marked 🪞). The avatar's watch shows the time it was put on.
+- **Not followed:** a hand held edge on (the tracker loses the finger), two hands at once, rings on other fingers, a sleeve over the wrist.
+
 ## Checks
 
 - `npm test -- mirrorwear`: the pieces on the male and female avatars (each where it belongs) and the hand-over.
 - `npm test -- tryon`: the maths and the shapes (no browser), the smoothing against a made-up depth wobble, the glints.
+- `npm test -- hand`: step 5's maths (made-up hands, left and right, back or palm to the camera): the hand found again in the camera's space,
+  the ring on its finger with its stone on the back of the hand, the watch on the wrist with 12 o'clock to the little finger, the hands' time.
 - `.github/workflows/render-tryon.yml` (`tools/render-tryon.mjs`): rendered faces (no real person) turn, nod, tilt and shake in front of
   Chrome's fake camera; the real page follows them with the real tracker on a desktop window and a phone-sized one. Pictures go on the branch
   `render-shots-tryon` (`-realism`, `-necklaces` and `-world` for the later steps' branches). Step 4: Aurel, Mira and Lyra are put on,
   **Wear it in the world** is pressed, and the app is checked to open the World with them in the avatar's look and in Dress up. A still face with a webcam's grain measures how much the glasses
-  shake, as drawn and as read. Its frame rates are those of software drawing on a cloud computer, not of a phone.
+  shake, as drawn and as read. Its frame rates are those of software drawing on a cloud computer, not of a phone. Step 5: a rendered left hand
+  (the Male's), seen close from its back and turning, is the camera: the hand tracker must find it, see it as a left hand, draw the ring on
+  the ring finger with its stone towards the camera, and the watch's dial towards the camera with 12 o'clock to the little finger.
 
-Not checked by these: a real face, a real camera, a real phone's speed, Safari and Firefox.
+Not checked by these: a real face, a real hand, a real camera, a real phone's speed (two trackers at once), Safari and Firefox.

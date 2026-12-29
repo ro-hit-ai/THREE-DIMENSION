@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { ARM, clothMaterial } from './cloth.js';
 import { MADE_OF, insideOf, keepOffLegs, loadTailored, sewTailored, tailoredHere, wearing } from './tailored.js';
 import { METALS } from './wardrobe.js';
-import { mirrorEarrings, mirrorItem, mirrorNecklace } from './mirrorWear.js';
+import { mirrorEarrings, mirrorItem, mirrorNecklace, mirrorRing, mirrorWatch } from './mirrorWear.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -455,9 +455,16 @@ export function createOutfit({ body, head, bones, model, fit = null, changed = n
     if (look.wrist !== 'none') {
       const d = V(...ARM.hand).sub(V(...ARM.elbow)).normalize(), at = (s, a) => { const p = V(...ARM.elbow).addScaledVector(d, a); p.x *= s; return p; }, axis = (s) => V(s * d.x, d.y, d.z);
       const sleeve = 0;
-      for (const s of look.wrist === 'watch' ? [1] : [1, -1]) {
+      const tide = mirrorItem(look.wrist, 'watches');
+      for (const s of look.wrist === 'watch' || tide ? [1] : [1, -1]) {
         const parts = [], loop = (a, o) => limbLoop(at(s, a), axis(s), o + sleeve, 0.07);
-        if (look.wrist === 'watch') {
+        if (tide) { // Magic Mirror's Tide (mirrorWear.js), sized to the wrist
+          const c = loop(0.236, 0.0015), mid = at(s, 0.236), pts = c.getPoints(96), top = pts.reduce((m, p) => (score(p, s) > score(m, s) ? p : m)), y = axis(s).normalize();
+          const n = top.clone().sub(mid); n.addScaledVector(y, -n.dot(y)).normalize(); const x = y.clone().cross(n);
+          const across = Math.max(...pts.map((p) => Math.abs(p.clone().sub(mid).dot(x)))), deep = Math.max(...pts.map((p) => Math.abs(p.clone().sub(mid).dot(n))));
+          const [index] = fingers[`${s > 0 ? 'L' : 'R'}1`], [ring] = fingers[`${s > 0 ? 'L' : 'R'}3`], pinky = ring.clone().sub(index); // across the knuckles, towards the little finger
+          parts.push(mirrorWatch(look.wrist, { mid, axis: y, top, across, deep, pinky }));
+        } else if (look.wrist === 'watch') {
           const c = loop(0.236, 0.002), top = c.getPoints(120).reduce((m, p) => (score(p, s) > score(m, s) ? p : m)), mid = at(s, 0.236), n = top.clone().sub(mid).normalize(), q = new THREE.Quaternion().setFromUnitVectors(UP, n);
           const strap = along(c, 90, new THREE.BoxGeometry(0.0024, 0.0035, 0.017), paint(look.metal === 'black' ? '#1b1d22' : '#4a2c18', 0.6)); aimFlat(strap, c, 90, mid, axis(s));
           const face = [[new THREE.CylinderGeometry(0.0185, 0.0185, 0.007, 40), metal(), 0.003], [new THREE.CylinderGeometry(0.016, 0.016, 0.0012, 40), paint('#0f1726', 0.15), 0.0068]].map(([g, m, h]) => { const o = mesh(g, m); o.quaternion.copy(q); o.position.copy(top).addScaledVector(n, h); return o; });
@@ -469,7 +476,11 @@ export function createOutfit({ body, head, bones, model, fit = null, changed = n
         group.add(s > 0 ? 'armL' : 'armR', ...parts);
       }
     }
-    if (look.rings !== 'none') for (const [side, finger, joint] of look.rings === 'many' ? [['L', 3, 'ringL'], ['L', 1, 'indexL'], ['R', 3, 'ringR'], ['R', 2, 'midR'], ['R', 1, 'indexR']] : [['L', 3, 'ringL']]) {
+    if (mirrorItem(look.rings, 'rings')) { // Magic Mirror's Sol (mirrorWear.js), on the left ring finger where the avatar's ring goes
+      const [a, b] = fingers.L3, mid = a.clone().lerp(b, 0.42), c = limbLoop(mid, b.clone().sub(a), 0, 0.016), pts = c.getPoints(48), axisF = b.clone().sub(a).normalize();
+      const top = pts.reduce((m, p) => (score(p, 1) > score(m, 1) ? p : m)), radius = pts.reduce((sum, p) => { const d = p.clone().sub(mid); return sum + d.addScaledVector(axisF, -d.dot(axisF)).length(); }, 0) / pts.length;
+      group.add('ringL', mirrorRing(look.rings, { mid, axis: axisF, top, radius }));
+    } else if (look.rings !== 'none') for (const [side, finger, joint] of look.rings === 'many' ? [['L', 3, 'ringL'], ['L', 1, 'indexL'], ['R', 3, 'ringR'], ['R', 2, 'midR'], ['R', 1, 'indexR']] : [['L', 3, 'ringL']]) {
       const [a, b] = fingers[`${side}${finger}`], mid = a.clone().lerp(b, 0.55), c = limbLoop(mid, b.clone().sub(a), 0.0006, 0.016), parts = [mesh(new THREE.TubeGeometry(c, 36, 0.0014, 8, true), metal())];
       if (look.rings !== 'band') { const s = side === 'L' ? 1 : -1, top = c.getPoints(60).reduce((m, p) => (score(p, s) > score(m, s) ? p : m)), n = top.clone().sub(mid).normalize(), o = mesh(new THREE.OctahedronGeometry(0.0044, 1), stone(), top.clone().addScaledVector(n, 0.002).toArray()); parts.push(o); }
       group.add(joint, ...parts);

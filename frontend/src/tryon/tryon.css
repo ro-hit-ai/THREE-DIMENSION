@@ -56,8 +56,9 @@ body:not(.live) #mm-status { top: auto; bottom: calc(230px + env(safe-area-inset
 
 /* the picker */
 #mm-sheet { position: fixed; left: 0; right: 0; bottom: 0; padding: 26px 0 calc(14px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, rgba(0, 0, 0, 0.55) 30%, rgba(0, 0, 0, 0.7)); z-index: 3; }
-#mm-tabs { display: flex; justify-content: center; gap: 6px; margin: 0 0 10px; }
-#mm-tabs button { min-height: 34px; padding: 0 16px; border-radius: var(--r-pill); border: 1px solid var(--mm-line); background: transparent; color: var(--mm-soft); cursor: pointer; letter-spacing: 0.03em; }
+#mm-tabs { display: flex; gap: 6px; margin: 0 0 10px; padding: 0 16px; overflow-x: auto; scrollbar-width: none; }
+#mm-tabs::-webkit-scrollbar { display: none; } #mm-tabs > :first-child { margin-left: auto; } #mm-tabs > :last-child { margin-right: auto; } /* five tabs: centred where they fit, and they scroll on a narrow phone */
+#mm-tabs button { flex: none; min-height: 34px; padding: 0 16px; border-radius: var(--r-pill); border: 1px solid var(--mm-line); background: transparent; color: var(--mm-soft); cursor: pointer; letter-spacing: 0.03em; }
 #mm-tabs button[aria-selected="true"] { background: var(--mm-ink); color: #18151a; border-color: transparent; font-weight: 600; }
 #mm-cards { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 4px 16px 6px; scrollbar-width: none; }
 #mm-cards > :first-child { margin-left: auto; } #mm-cards > :last-child { margin-right: auto; } /* centred when they fit, and still scrolls from the first card when they do not */
@@ -76,7 +77,7 @@ body:not(.live) #mm-status { top: auto; bottom: calc(230px + env(safe-area-inset
 #mm-shutter:active span { transform: scale(0.88); }
 #mm-world { position: absolute; right: 14px; bottom: calc(24px + env(safe-area-inset-bottom)); display: inline-flex; align-items: center; gap: 8px; max-width: calc(50% - 56px); min-height: 44px; padding: 6px 16px 6px 12px; border-radius: var(--r-pill); border: 1px solid transparent; background: var(--mm-gold); color: #1d160c; font-weight: 600; line-height: 1.15; text-align: left; cursor: pointer; }
 #mm-world { white-space: nowrap; } #mm-world .short { display: none; }
-@media (max-width: 520px) { #mm-world { max-width: none; padding-right: 14px; } #mm-world .long { display: none; } #mm-world .short { display: inline; } } /* on a phone: one short line beside the shutter */
+@media (max-width: 520px) { #mm-tabs { gap: 4px; } #mm-tabs button { padding: 0 12px; } #mm-world { max-width: none; padding-right: 14px; } #mm-world .long { display: none; } #mm-world .short { display: inline; } } /* on a phone: one short line beside the shutter */
 #mm-world svg { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 #mm-world:disabled { background: var(--mm-glass); color: var(--mm-soft); border-color: var(--mm-line); cursor: default; }
 
