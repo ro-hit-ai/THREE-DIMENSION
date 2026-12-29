@@ -1,0 +1,130 @@
+PASS  desktop: the camera starts and the face is followed  [following after 4 s]
+PASS  a photo is made when the shutter is pressed  [109792 bytes, image/jpeg]
+PASS  turning the camera off stops it  [{"live":false,"video":false}]
+PASS  desktop (second face): followed  [following after 3 s]
+PASS  a tap on the picture puts the picker away  [true]
+PASS  a necklace is worn and its pendant shown  [{"wearing":"lyra-sapphire","pendant":true}]
+PASS  phone: followed  [following after 3 s]
+PASS  phone: a swipe across the picture changes the glasses  [aurel-gold -> aurel-silver]
+PASS  world: followed  [following after 3 s]
+PASS  world: the button waits until something is on  [with nothing on: off; with Aurel, Mira and Lyra: on]
+PASS  world: the app opens the World by itself  [in the World after 26 s, at /]
+PASS  world: the avatar's look has the pieces from the mirror  [{"eyewear":"aurel-gold","earrings":"mira-emerald","necklace":"lyra-emerald"}]
+PASS  world: the note is used once, and a reload does not walk in again  [note null, at /]
+PASS  world: Dress up shows them as chosen  [Extras, None, Aurel gold, None, Jewellery, Gold, Lyra emerald, Mira emerald, Watch, None, None]
+PASS  still face: followed  [following after 3 s]
+PASS  still face: at 30 frames a second the glasses shake at most half as much as the tracker reads, and under half a pixel  [drawn 0.019 px, tracker 0.069 px a frame (70 real readings)]
+PASS  still face: here, at this computer's few frames a second, the drawn glasses shake less than the reading  [drawn 0.048 px, tracker 0.068 px a frame]
+PASS  earrings sparkle: glints were drawn on the stones  [4 glint stars made]
+PASS  desktopMale: a face was found in most frames  [123 of 123]
+PASS  desktopMale: the tracker's transform lands on its landmarks (median within 6% of the eyes' distance)  [median 0.025, 90% 0.050 of the eyes' distance (1.1 px)]
+PASS  desktopFemale: a face was found in most frames  [127 of 127]
+PASS  desktopFemale: the tracker's transform lands on its landmarks (median within 6% of the eyes' distance)  [median 0.031, 90% 0.042 of the eyes' distance (1.2 px)]
+PASS  phone: a face was found in most frames  [37 of 37]
+PASS  phone: the tracker's transform lands on its landmarks (median within 6% of the eyes' distance)  [median 0.028, 90% 0.043 of the eyes' distance (1.5 px)]
+PASS  still: a face was found in most frames  [77 of 77]
+PASS  still: the tracker's transform lands on its landmarks (median within 6% of the eyes' distance)  [median 0.024, 90% 0.025 of the eyes' distance (1.1 px)]
+PASS  nothing is loaded from outside this computer  [none]
+
+The app (not Magic Mirror) asked outside this computer for: nothing
+
+Speed here (software drawing, not a phone):
+desktopMale: 2.2 frames a second, tracker 552 ms, drawing 17 ms
+desktopFemale: 1.9 frames a second, tracker 769 ms, drawing 6 ms
+phone: 2.8 frames a second, tracker 489 ms, drawing 23 ms
+still: 1.0 frames a second, tracker 493 ms, drawing 3 ms
+
+What each part costs here (a still face, glasses and earrings; without: the parts turned off):
+without nothing: 1.40 frames a second, tracker 837 ms, drawing 27 ms, room rebuilt 4 times (last 8 ms)
+without room: 2.20 frames a second, tracker 477 ms, drawing 7 ms, room rebuilt 0 times (last null ms)
+without shadow: 1.33 frames a second, tracker 879 ms, drawing 20 ms, room rebuilt 4 times (last 6 ms)
+without glints: 1.33 frames a second, tracker 876 ms, drawing 29 ms, room rebuilt 4 times (last 6 ms)
+without room,shadow,glints: 2.20 frames a second, tracker 491 ms, drawing 5 ms, room rebuilt 0 times (last null ms)
+
+Light read from the face:
+desktopMale: {"key":[0.25803385655381583,0.41861449000264045,0.8675896322493184],"keyPower":1.9633526253036078,"around":0.41121714145420235,"tint":[0.9999818871458171,0.9392012721588292,0.8481897535246805],"exposure":0.8112926882701827}
+desktopFemale: {"key":[0.20941600458785717,0.3379291543014368,0.9125521536938503],"keyPower":2.1438802857575934,"around":0.6642934222038289,"tint":[0.9999864153593628,0.9664188550899411,0.8740259805366816],"exposure":1.067166107430023}
+phone: {"key":[0.22878586842441678,0.33905038177986035,0.8972407048610429],"keyPower":2.4561746596598457,"around":0.6438486251845845,"tint":[0.9989834489263808,0.9711636680613869,0.8791157370566789],"exposure":1.1239138932327717}
+still: {"key":[0.218164645963298,0.4352445488798016,0.872825875012192],"keyPower":1.9226196407546143,"around":0.4223332357545388,"tint":[0.9998190757488603,0.9388342802338107,0.846305512713148],"exposure":0.8110063239720202}
+
+Console:
+faces warning: [.WebGL-0x20cc000cf100]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+mirror 1280x800 warning: W1229 04:53:18.896999 2136208 face_landmarker_graph.cc:180] Sets FaceBlendshapesGraph acceleration to xnnpack by default.
+mirror 1280x800 warning: W1229 04:53:18.960000 2136208 gl_context.cc:1118] OpenGL error checking is disabled
+mirror 1280x800 error: INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+mirror 1280x800 warning: W1229 04:54:30.092999 2136208 face_landmarker_graph.cc:180] Sets FaceBlendshapesGraph acceleration to xnnpack by default.
+mirror 1280x800 warning: W1229 04:54:30.148999 2136208 gl_context.cc:1118] OpenGL error checking is disabled
+mirror 1280x800 error: INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+mirror 390x844 warning: W1229 04:56:19.156000 2136208 face_landmarker_graph.cc:180] Sets FaceBlendshapesGraph acceleration to xnnpack by default.
+mirror 390x844 warning: W1229 04:56:19.223000 2136208 gl_context.cc:1118] OpenGL error checking is disabled
+mirror 390x844 error: INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+mirror 1280x800 warning: W1229 04:56:50.545999 2136208 face_landmarker_graph.cc:180] Sets FaceBlendshapesGraph acceleration to xnnpack by default.
+mirror 1280x800 warning: W1229 04:56:50.600999 2136208 gl_context.cc:1118] OpenGL error checking is disabled
+mirror 1280x800 error: INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 warning: THREE.WebGLRenderer: KHR_parallel_shader_compile extension not supported.
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app warning: The AudioContext was not allowed to start. It must be resumed (or created) after a user gesture on the page. https://goo.gl/7K7WLu
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app warning: THREE.WebGLRenderer: KHR_parallel_shader_compile extension not supported.
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+app error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
