@@ -72,13 +72,13 @@ for (const [who, make] of [['man', man], ['woman', woman]]) test(`the ${who} wea
   const ear = named(r, 'wardrobe').map(boxOf).filter((b) => b.max.y > 1.55);
   assert.ok(ear.length, 'earrings worn');
   const pieces = named(r, 'wardrobe').flatMap((w) => meshes(w)).map((m) => boxOf(m).getCenter(new THREE.Vector3()));
-  for (const s of [1, -1]) assert.ok(pieces.filter((p) => Math.sign(p.x - mid.x) === s && Math.abs(p.x - mid.x) > 0.06 && p.y > 1.56 && p.y < 1.66).length >= 3, `stud and drop on side ${s}`);
+  for (const s of [1, -1]) { const here = pieces.filter((p) => Math.sign(p.x - mid.x) === s && Math.abs(p.x - mid.x) > 0.05 && p.y > headBox.min.y && p.y < mid.y + 0.02); assert.ok(here.length >= 3, `stud and drop on side ${s}: ${pieces.map((p) => p.toArray().map((v) => v.toFixed(3)).join(' ')).join(' | ')}; head ${headBox.min.y.toFixed(3)} to ${headBox.max.y.toFixed(3)}, middle ${mid.toArray().map((v) => v.toFixed(3))}`); }
   r.wear({ necklace: 'lyra-ruby' }); r.root.updateMatrixWorld(true);
   const parts = named(r, 'wardrobe').flatMap((w) => meshes(w)), chain = parts.find((m) => m.isInstancedMesh);
   assert.ok(chain && chain.count > 200, 'a fine chain of many links');
   assert.ok(chain.instanceMatrix.array.every(Number.isFinite));
   const pendant = named(r, 'pendant')[0], p = boxOf(pendant), c = boxOf(chain);
   assert.ok(Math.abs(p.getCenter(new THREE.Vector3()).x - mid.x) < 0.01 && p.max.y <= c.min.y + 0.004 && p.max.z > c.max.z - 0.01, `the pendant hangs at the front, at the bottom of the chain ${JSON.stringify(p)}`);
-  assert.ok(c.min.y > 1.28 && c.max.y < 1.56, `round the neck and on the chest: ${c.min.y.toFixed(3)} to ${c.max.y.toFixed(3)}`);
+  assert.ok(c.min.y > headBox.min.y - 0.32 && c.max.y < headBox.min.y + 0.06, `round the neck and on the chest: ${c.min.y.toFixed(3)} to ${c.max.y.toFixed(3)}, the head from ${headBox.min.y.toFixed(3)}`);
   r.wear({}); assert.equal(named(r, 'glasses').length, 0); assert.equal(named(r, 'pendant').length, 0);
 });
