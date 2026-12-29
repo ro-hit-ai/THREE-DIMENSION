@@ -27,7 +27,7 @@ export const RING_AT = 0.3;
  * bone, where people wear a watch, and where the arm is still where the hand says (a bent wrist turns the arm away from the hand's line further up). */
 export const WATCH_BACK = 0.2;
 /** How far from the palm's guess the arm seen in the picture may make the wrist: a measured width outside this is taken for a wrong edge. */
-export const WRIST_SEEN = Object.freeze({ least: 0.6, most: 2.1, shift: 0.6 });
+export const WRIST_SEEN = Object.freeze({ least: 0.6, most: 2.2, shift: 0.6 });
 
 /**
  * Each of the 21 points in the camera's space (centimetres). hand: { image: [21 points {x,y,z}], world: [21 points {x,y,z}, metres] };
@@ -129,7 +129,7 @@ export function armEdges(px, w, h, centre, dir, expect) {
     const isArm = ([r, g, b]) => { const s = r + g + b + 1; return Math.hypot(r / s - chroma[0], g / s - chroma[1]) < 0.05 && s / sum > 0.4 && s / sum < 1.9; };
     for (const [side, sign] of [['a', 1], ['b', -1]]) {
       let off = 0;
-      for (let t = Math.round(0.3 * expect); t <= 1.9 * expect; t++) {
+      for (let t = Math.round(0.3 * expect); t <= (WRIST_SEEN.most + 0.4) * expect; t++) {
         off = isArm(pick(sign * t)) ? 0 : off + 1;
         if (off === 3) { found[side].push(t - 2.5); break; }
       }

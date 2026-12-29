@@ -4,7 +4,7 @@
 // when the person presses Save or Share.
 import './tryon.css';
 import { CATALOG, HAND_KINDS, KINDS, findItem } from './items.js';
-import { armEdges, backOfHand, handPoints, isLeft, ringFrame, segment, watchFrame, wristLine } from './hand.js';
+import { WRIST_SEEN, armEdges, backOfHand, handPoints, isLeft, ringFrame, segment, watchFrame, wristLine } from './hand.js';
 import { apply, createPoseFilter, faceSamples, jitter, project } from './pose.js';
 import { createTryOnScene } from './scene.js';
 import { CANON } from './faceCanon.js';
@@ -36,7 +36,7 @@ export function startMagicMirror({ loadTracker = () => import('../mirror/tracker
   let handHeld = null, lastHand = -Infinity, wristSize = null;
   /** Whether the hand tracker is wanted: something is worn on the hand, or its tab is open. */
   const wantHands = () => HAND_KINDS.some((k) => state.wearing[k]) || HAND_KINDS.includes(state.kind);
-  let stream = null, tracker = null, turn = 0, lastAt = 0, lastFound = -Infinity, held = null, samplesCanvas = null, armCanvas = null, roomAt = -Infinity, lastLandmarks = null;
+  let stream = null, tracker = null, turn = 0, lastAt = 0, lastFound = -Infinity, held = null, samplesCanvas = null, armCanvas = null, armFit = null, roomAt = -Infinity, lastLandmarks = null;
 
   function say(key, extra = '') { status.textContent = (SAYS[key] ?? '') + extra; status.dataset.state = key; status.hidden = !status.textContent; document.body.dataset.state = key; }
 
@@ -215,7 +215,7 @@ export function startMagicMirror({ loadTracker = () => import('../mirror/tracker
       handStats.log.push(handNumbers(found.image, points, placed, aspect, left)); if (handStats.log.length > 600) handStats.log.shift();
       handHeld = placed;
     } else if ((now - lastHand) / 1000 < LOST_GRACE) placed = handHeld;
-    else { ringFilter.update(null); watchFilter.update(null); handHeld = null; }
+    else { ringFilter.update(null); watchFilter.update(null); handHeld = null; armFit = null; }
     scene.setHand(placed);
     return placed;
   }
@@ -225,13 +225,20 @@ export function startMagicMirror({ loadTracker = () => import('../mirror/tracker
     handStats.arm = null;
     if (!picture || state.kind !== 'watches') return null;
     try {
-      const line = wristLine(points, palm, left, aspect), h = 120, w = Math.round(h * aspect);
+      const line = wristLine(points, palm, left, aspect), h = 240, w = Math.round(h * aspect), expect = line.expect * h;
       armCanvas ??= document.createElement('canvas');
       if (armCanvas.width !== w || armCanvas.height !== h) Object.assign(armCanvas, { width: w, height: h });
       const g = armCanvas.getContext('2d', { willReadFrequently: true }); g.drawImage(picture, 0, 0, w, h);
-      const e = armEdges(g.getImageData(0, 0, w, h).data, w, h, [line.centre[0] * w, line.centre[1] * h], line.dir, line.expect * h);
-      handStats.arm = { ...e, expect: line.expect * h };
-      return e.a != null && e.b != null ? { a: (e.a / h) * line.perHeight, b: (e.b / h) * line.perHeight, u: line.u } : null;
+      const e = armEdges(g.getImageData(0, 0, w, h).data, w, h, [line.centre[0] * w, line.centre[1] * h], line.dir, expect);
+      handStats.arm = { ...e, expect };
+      // the arm's width and middle against what the palm suggests, eased over frames: a frame where an edge is not found keeps the last
+      if (e.a != null && e.b != null) {
+        const ratio = (e.a + e.b) / 2 / expect, shift = (e.a - e.b) / 2 / expect;
+        if (ratio > WRIST_SEEN.least && ratio < WRIST_SEEN.most && Math.abs(shift) < WRIST_SEEN.shift) armFit = armFit ? { ratio: armFit.ratio * 0.7 + ratio * 0.3, shift: armFit.shift * 0.7 + shift * 0.3 } : { ratio, shift };
+      }
+      if (!armFit) return null;
+      const cm = (px) => (px / h) * line.perHeight;
+      return { a: cm((armFit.ratio + armFit.shift) * expect), b: cm((armFit.ratio - armFit.shift) * expect), u: line.u };
     } catch (err) { console.error('magic mirror: no arm edges', err); return null; }
   }
 
