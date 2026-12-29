@@ -29,3 +29,10 @@ body.in-story :is(#topbar, #rail, #drawer, #world, #home) { display: none !impor
 .story-write { display: flex; gap: 8px; pointer-events: auto; } .story-write[hidden] { display: none; } .story-write input { flex: 1; min-width: 0; min-height: 44px; border-radius: var(--r-pill); padding-inline: 16px; background: rgb(var(--glass) / 0.88); } .story-write button { min-height: 44px; border-radius: var(--r-pill); }
 .story-does small { display: block; font-weight: 400; color: var(--accent-ink); }
 body.typing .story-card:not(:has(.theirs)) { display: none; } /* the keyboard is there: the words of the two */
+/* which story: one button for each, with its year and what it is about */
+.story-does button.story-pick { display: grid; gap: 2px; text-align: left; padding: 10px 14px; } .story-does button.story-pick small { color: inherit; opacity: 0.8; }
+/* a story in the colours of its year (stories.js era): gas light in 1934, the cold blue of the new city in 2049 */
+body.in-story[data-era] #stage canvas { transition: filter 0.6s; }
+body.in-story[data-era='1934'] #stage canvas { filter: grayscale(0.45) sepia(0.65) contrast(1.08) brightness(0.8); }
+body.in-story[data-era='2049'] #stage canvas { filter: saturate(1.15) hue-rotate(150deg) contrast(1.1) brightness(1.04); }
+body.in-story[data-era='1934'] #stage::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse farthest-corner, transparent 58%, rgb(14 10 4 / 0.55)); }

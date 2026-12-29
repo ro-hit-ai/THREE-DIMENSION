@@ -9,6 +9,22 @@ Each story is about ten minutes, for one or two, in five or six short scenes: re
 
 It is for grown-ups: wonder, night, some unease. No blood, no weapons, nobody dies on screen. Not a children's cartoon and not a neon arcade: few colours, dark, light with a direction.
 
+## Noor's years
+
+Three stories with Noor, picked on the first card (*Which story?*); the one who invites a friend picks, and the friend's page plays the same one
+(`story` in every message). Each is shown in the colours of its year (`era`, `story.css`):
+
+| Year | Story | What happens | Ends |
+|---|---|---|---|
+| 1934 | *The Lamplighter* (`lamplighter.js`) | a travelling circus in a town of gas lamps; you light the lamps; Noor is a real young lion who has run to the light. Hanna keeps the animals. No phone, no whale | 3 |
+| 2049 | *The Last Roar* (`lastRoar.js`) | the night the city is lifted above the clouds; Noor is the last real lion, left in the closed zoo below. Mina, Zoya's grandmother, sends her car | 4 |
+| 2090 | *The Last Circus* (`lastCircus.js`) | the lion of light, made after the real one, runs away from the Circus of Light | 4 |
+
+They hang together: the small lamp Noor takes in 1934 is the one that "is older than the city" in 2090; in 2049 Mina's whistle is answered for the last
+time for forty years; the roar recorded in 2049 is what the Circus of Light plays. A scene of a new story says which scene of its place it plays (`look`,
+`stories.js actOf`): the places, the animals and the music know those of the first story. `real` names the animals that are real, not made of light;
+`hide` those that are not there at all; `phone: false` keeps the glass phone away. `stories.js` lists them in the order of their years.
+
 ## Files
 
 | File | What | Who |
@@ -77,4 +93,4 @@ While developing: `/?story=noor&take=lamp` opens that scene after these choices 
 
 ## Adding a story
 
-A file like `lastCircus.js`. The test in `test/story.test.js` walks every way through it: each must end, each scene and each end must be reached, no line longer than 130 letters.
+A file like `lastCircus.js`, added to `stories.js`. `test/chapters.test.js` walks every way through the new ones (`test/story.test.js` the first): each must end, each scene and each end must be reached, no line longer than 130 letters.
