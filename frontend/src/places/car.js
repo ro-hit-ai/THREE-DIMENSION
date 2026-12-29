@@ -153,13 +153,14 @@ export function* carInSteps({ colour = '#d6463c', model = 'classic' } = {}) {
   holder.position.set(wheelAt.x, wheelAt.y, wheelAt.z); holder.rotation.x = wheelAt.tilt; const hand = kit.mesh(join(rim), gloss, 'steering wheel'); group.add(holder); holder.add(hand);
   kit.add(pipe([[wheelAt.x, wheelAt.y, wheelAt.z], [wheelAt.x, wheelAt.y - 0.3 * Math.sin(wheelAt.tilt), wheelAt.z + 0.3 * Math.cos(wheelAt.tilt)]], 0.02, 8, 2), dark, { floor: false });
 
-  // the big screen on the dashboard, between the two, leaning back a little: 16 by 9, its picture lit by itself (it is a screen)
-  const screen = new THREE.Group(); screen.name = 'screen'; screen.position.set(0, SCREEN.y, SCREEN.z); screen.rotation.set(-SCREEN.lean, Math.PI, 0, 'YXZ'); // facing the two (-z)
+  // the big screen on the dashboard, between the two, leaning back a little: 16 by 9. Its frame and foot are part of the car's own light;
+  // the picture is a mesh of its own, lit by itself (it is a screen), so a video can be put on it
+  kit.add(kit.box(SCREEN.w + 0.024, SCREEN.h + 0.024, 0.018), '#141519', { at: [0, SCREEN.y, SCREEN.z], turn: [SCREEN.lean, 0, 0], floor: false })
+    .add(kit.box(0.08, 0.05, 0.03), dark, { at: [0, SCREEN.y - SCREEN.h / 2 - 0.015, SCREEN.z + 0.012], floor: false });
   const glassOff = new THREE.MeshBasicMaterial({ color: '#0b0d12' }), shown = new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false });
-  const face = new THREE.Mesh(new THREE.PlaneGeometry(SCREEN.w, SCREEN.h), glassOff); face.name = 'screen picture'; face.position.z = 0.0095;
-  const bezel = new THREE.Mesh(new RoundedBoxGeometry(SCREEN.w + 0.024, SCREEN.h + 0.024, 0.018, 2, 0.008), new THREE.MeshBasicMaterial({ color: '#141519' }));
-  const foot = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.05, 0.03), new THREE.MeshBasicMaterial({ color: '#1c1d22' })); foot.position.set(0, -SCREEN.h / 2 - 0.02, -0.012);
-  screen.add(bezel, face, foot); group.add(screen);
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(SCREEN.w, SCREEN.h), glassOff); screen.name = 'screen picture';
+  screen.rotation.set(-SCREEN.lean, Math.PI, 0, 'YXZ'); screen.position.set(0, SCREEN.y, SCREEN.z).add(new THREE.Vector3(0, Math.sin(SCREEN.lean), -Math.cos(SCREEN.lean)).multiplyScalar(0.0095)); // facing the two (-z), on the frame's front
+  group.add(screen);
 
   yield; const long = NOSE - TAIL, mid = (NOSE + TAIL) / 2; kit.under(0, mid, 2.5 + 2 * more, long + 1.18, 0.85).under(0, mid, 1.9 + 2 * more, long + 0.18, 0.6); kit.done();
   const shade = group.children.find((o) => o.name === 'shadow'); group.remove(shade); // the ground it drives on has its own
@@ -180,8 +181,8 @@ export function* carInSteps({ colour = '#d6463c', model = 'classic' } = {}) {
     },
     /** For a photo from the front: with or without the windscreen, whose frame would run across the two. */
     windscreen(on) { sheet.visible = rim_.visible = on; },
-    screen: { group: screen, picture: face, set(texture) { if (texture) { shown.map = texture; shown.needsUpdate = true; face.material = shown; } else face.material = glassOff; } },
-    dispose() { even.dispose(); kit.dispose(); screen.traverse((o) => { o.geometry?.dispose(); o.material?.dispose?.(); }); glassOff.dispose(); shown.dispose(); all.removeFromParent(); },
+    screen: { picture: screen, set(texture) { if (texture) { shown.map = texture; shown.needsUpdate = true; screen.material = shown; } else screen.material = glassOff; } },
+    dispose() { even.dispose(); kit.dispose(); screen.geometry.dispose(); glassOff.dispose(); shown.dispose(); all.removeFromParent(); },
   };
 }
 export const createCar = (o) => finish(carInSteps(o));
