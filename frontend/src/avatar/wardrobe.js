@@ -4,8 +4,8 @@
 import { CATALOG } from '../tryon/items.js';
 
 /** Magic Mirror's own pieces (tryon/items.js), worn on the avatar too: [id, label, icon]. Drawn by avatar/mirrorWear.js. */
-const mirror = (list) => list.map((i) => [i.id, i.lens === 'sun' ? i.name : `${i.name} ${i.stone ?? i.metal}`, '🪞']);
-export const FROM_MIRROR = Object.freeze({ eyewear: mirror(CATALOG.glasses), earrings: mirror(CATALOG.earrings), necklace: mirror(CATALOG.necklaces) });
+const mirror = (list) => list.map((i) => [i.id, i.lens === 'sun' ? i.name : `${i.name} ${i.stone ?? i.dial ?? i.metal}`, '🪞']);
+export const FROM_MIRROR = Object.freeze({ eyewear: mirror(CATALOG.glasses), earrings: mirror(CATALOG.earrings), necklace: mirror(CATALOG.necklaces), wrist: mirror(CATALOG.watches), rings: mirror(CATALOG.rings) });
 /** Whether a value is one of Magic Mirror's pieces. */
 export const fromMirror = (v) => Object.values(FROM_MIRROR).some((l) => l.some(([id]) => id === v));
 
@@ -22,8 +22,8 @@ export const WARDROBE = {
   eyewear: [['photo', 'My own', '🙂'], ['none', 'None', '🚫'], ['round', 'Round', '🕶️'], ['aviator', 'Aviator', '✈️'], ['square', 'Square', '😎'], ['cateye', 'Cat-eye', '😼'], ['heart', 'Hearts', '😍'], ['star', 'Stars', '🤩'], ...FROM_MIRROR.eyewear],
   necklace: [['none', 'None', '🚫'], ['chain', 'Chain', '⛓️'], ['pendant', 'Pendant', '💎'], ['pearls', 'Pearls', '🦪'], ['beads', 'Beads', '📿'], ['bling', 'Big bling', '🤑'], ...FROM_MIRROR.necklace],
   earrings: [['none', 'None', '🚫'], ['studs', 'Studs', '💠'], ['hoops', 'Hoops', '⭕'], ['drops', 'Drops', '💧'], ['jhumka', 'Jhumka', '🔔'], ...FROM_MIRROR.earrings],
-  wrist: [['none', 'None', '🚫'], ['watch', 'Watch', '⌚'], ['bangles', 'Bangles', '⭕'], ['beads', 'Beads', '📿'], ['cuff', 'Cuff', '🔗']],
-  rings: [['none', 'None', '🚫'], ['band', 'Band', '💍'], ['gem', 'Gem', '💎'], ['many', 'Many', '🖐️']],
+  wrist: [['none', 'None', '🚫'], ['watch', 'Watch', '⌚'], ['bangles', 'Bangles', '⭕'], ['beads', 'Beads', '📿'], ['cuff', 'Cuff', '🔗'], ...FROM_MIRROR.wrist],
+  rings: [['none', 'None', '🚫'], ['band', 'Band', '💍'], ['gem', 'Gem', '💎'], ['many', 'Many', '🖐️'], ...FROM_MIRROR.rings],
   nosepin: [['none', 'None', '🚫'], ['stud', 'Stud', '✨'], ['ring', 'Ring', '⭕']],
   metal: [['gold', 'Gold', '🥇'], ['silver', 'Silver', '🥈'], ['rose', 'Rose gold', '🌹'], ['black', 'Black', '🖤']],
   hairFx: [['none', 'Natural', '💇'], ['tips', 'Dipped tips', '🖌️'], ['streaks', 'Streaks', '🎨'], ['rainbow', 'Rainbow', '🌈']],

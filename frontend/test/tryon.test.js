@@ -110,8 +110,9 @@ test('a drop earring hangs straight down, swings when the head moves, and settle
   for (let i = 0; i < 20; i++) { const q = t.step([i * 3, 0, 0], 1 / 60); const ang = Math.acos(-(q[1]) / 1.5); assert.ok(ang <= 1.1 + 1e-6, `angle ${ang}`); }
 });
 
-test('the catalogue: one pair of glasses in four finishes, one pair of earrings and one necklace in three each, every id different', () => {
-  assert.deepEqual(KINDS, ['glasses', 'earrings', 'necklaces']);
+test('the catalogue: one pair of glasses in four finishes, one pair of earrings, one necklace, one ring and one watch in three each, every id different', () => {
+  assert.deepEqual(KINDS, ['glasses', 'earrings', 'necklaces', 'rings', 'watches']);
+  assert.ok(CATALOG.rings.length === 3 && CATALOG.rings.every((i) => i.name === 'Sol') && CATALOG.watches.length === 3 && CATALOG.watches.every((i) => i.name === 'Tide'));
   assert.ok(CATALOG.necklaces.length === 3 && CATALOG.necklaces.every((i) => i.name === 'Lyra'));
   const ids = KINDS.flatMap((k) => CATALOG[k].map((i) => i.id));
   assert.equal(new Set(ids).size, ids.length);

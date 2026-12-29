@@ -1,4 +1,5 @@
-// Magic Mirror, step 4 ("Wear it in the world"): Aurel, Mira and Lyra, tried on in the mirror, worn by the avatar (avatar/mirrorWear.js).
+// Magic Mirror, step 4 ("Wear it in the world"): Aurel, Mira and Lyra, tried on in the mirror, worn by the avatar (avatar/mirrorWear.js);
+// step 5: Sol and Tide too, on its hand.
 // Read from the shipped GLBs; no pictures and no graphics chip needed.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -25,6 +26,8 @@ test('every piece of Magic Mirror can be chosen on the avatar too, and a look ke
   assert.deepEqual(FROM_MIRROR.eyewear.map(([id]) => id), CATALOG.glasses.map((i) => i.id));
   assert.deepEqual(FROM_MIRROR.earrings.map(([id]) => id), CATALOG.earrings.map((i) => i.id));
   assert.deepEqual(FROM_MIRROR.necklace.map(([id]) => id), CATALOG.necklaces.map((i) => i.id));
+  assert.deepEqual(FROM_MIRROR.rings.map(([id]) => id), CATALOG.rings.map((i) => i.id));
+  assert.deepEqual(FROM_MIRROR.wrist.map(([id]) => id), CATALOG.watches.map((i) => i.id));
   for (const [key, list] of Object.entries(FROM_MIRROR)) for (const [id] of list) { assert.ok(WARDROBE[key].some(([v]) => v === id)); assert.equal(normalizeLook({ [key]: id })[key], id); assert.ok(fromMirror(id)); }
   assert.ok(!fromMirror('pendant') && !fromMirror('aurel-gold-fake'));
   assert.deepEqual(wearing({ eyewear: 'aurel-sun', necklace: 'lyra-ruby' }), ['Aurel Sun glasses', 'Lyra ruby']);
@@ -33,6 +36,8 @@ test('every piece of Magic Mirror can be chosen on the avatar too, and a look ke
 test('the mirror hands what is worn to the avatar once, only its own pieces, and opens the World', () => {
   assert.deepEqual(mirrorPatch({ glasses: 'aurel-black', earrings: null, necklaces: 'lyra-sapphire' }), { eyewear: 'aurel-black', necklace: 'lyra-sapphire' });
   assert.deepEqual(mirrorPatch({ glasses: 'round', earrings: 'mira-ruby', necklaces: 'lyra-ruby-x' }), { earrings: 'mira-ruby' });
+  assert.deepEqual(mirrorPatch({ rings: 'sol-ruby', watches: 'tide-navy' }), { rings: 'sol-ruby', wrist: 'tide-navy' });
+  assert.deepEqual(mirrorPatch({ rings: 'gem', watches: 'watch' }), {}, 'only the mirror\'s own');
   const m = {}, storage = { getItem: (k) => m[k] ?? null, setItem: (k, v) => { m[k] = v; }, removeItem: (k) => { delete m[k]; } }, went = [];
   assert.equal(wearInWorld({ glasses: null, earrings: null, necklaces: null }, { storage, go: (u) => went.push(u) }), false);
   assert.deepEqual(went, []); assert.equal(m[HANDOFF], undefined);
@@ -83,4 +88,27 @@ for (const [who, make] of [['man', man], ['woman', woman]]) test(`the ${who} wea
   assert.ok(Math.abs(p.getCenter(new THREE.Vector3()).x - mid.x) < 0.01 && Math.abs(top.y - lowest.y) < 0.004 && p.max.z > c.max.z - 0.03, `the pendant hangs at the front, at the bottom of the chain: pendant ${JSON.stringify(p)} from ${top.toArray()}, chain ${JSON.stringify(c)}, lowest link ${JSON.stringify(lowest)} of ${chain.count}, pendant at ${pendant.position.toArray()}`);
   assert.ok(c.min.y > headBox.max.y - 0.55 && c.max.y < headBox.max.y - 0.2, `round the neck and on the chest: ${c.min.y.toFixed(3)} to ${c.max.y.toFixed(3)}, the top of the head at ${headBox.max.y.toFixed(3)}`);
   r.wear({}); assert.equal(named(r, 'glasses').length, 0); assert.equal(named(r, 'pendant').length, 0);
+});
+
+for (const [who, make] of [['man', man], ['woman', woman]]) test(`the ${who} wears Sol on the left ring finger and Tide on the left wrist`, async () => {
+  const r = await make(); r.root.updateMatrixWorld(true);
+  const bone = (n) => { let b = null; r.root.traverse((o) => { if (o.name === n && !b) b = o; }); return b.getWorldPosition(new THREE.Vector3()); };
+  for (const { id } of CATALOG.rings) {
+    r.wear({ rings: id }); r.root.updateMatrixWorld(true);
+    const [ring] = named(r, 'mirror-ring'); assert.ok(ring, `${id} worn`);
+    for (const m of meshes(ring)) assert.ok(m.geometry.attributes.position.array.every(Number.isFinite));
+    const b = boxOf(ring), c = b.getCenter(new THREE.Vector3()), size = b.getSize(new THREE.Vector3());
+    const base = bone('Bip01_L_Finger3'), next = bone('Bip01_L_Finger31');
+    assert.ok(c.distanceTo(base.clone().lerp(next, 0.5)) < 0.03, `${id} on the ring finger: ${c.toArray().map((v) => v.toFixed(3))}`);
+    assert.ok(Math.max(size.x, size.y, size.z) < 0.04 && Math.max(size.x, size.y, size.z) > 0.012, `${id} a ring's size: ${size.toArray().map((v) => v.toFixed(3))}`);
+  }
+  for (const { id } of CATALOG.watches) {
+    r.wear({ wrist: id }); r.root.updateMatrixWorld(true);
+    const [watch] = named(r, 'mirror-watch'); assert.ok(watch, `${id} worn`);
+    for (const m of meshes(watch)) assert.ok(m.geometry.attributes.position.array.every(Number.isFinite));
+    const b = boxOf(watch), c = b.getCenter(new THREE.Vector3()), size = b.getSize(new THREE.Vector3());
+    assert.ok(c.distanceTo(bone('Bip01_L_Hand')) < 0.09 && c.x * bone('Bip01_L_Hand').x > 0, `${id} on the left wrist: ${c.toArray().map((v) => v.toFixed(3))}`);
+    assert.ok(Math.max(size.x, size.y, size.z) < 0.11 && Math.max(size.x, size.y, size.z) > 0.04, `${id} a watch's size: ${size.toArray().map((v) => v.toFixed(3))}`);
+  }
+  r.wear({}); assert.equal(named(r, 'mirror-ring').length + named(r, 'mirror-watch').length, 0);
 });

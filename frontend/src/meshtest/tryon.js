@@ -1,6 +1,7 @@
 // Test page for Magic Mirror (tryon-test.html, used by tools/render-tryon.mjs). Rendered faces, no real person: the Male with the drawn test face as a
 // photo face, and the Character > Female, each in a webcam's framing (head and shoulders), turning, nodding, tilting and shaking the head. Each
 // frame is handed back as a frame of a y4m video (YUV 4:2:0), for Chrome's fake camera to play to the app.
+// Step 5: a rendered left hand too (the Male's), seen from the back of it, close, as a hand held up to a webcam: for rings and watches.
 import * as THREE from 'three';
 import { createStage } from '../stage.js';
 import { createAvatar } from '../avatar/index.js';
@@ -40,8 +41,34 @@ function viewOf(id, build) {
   return { stage, avatar };
 }
 
+/** The hand's video: the camera close to the back of the avatar's left hand, the hand turning a little and coming nearer and going back. */
+export const HAND_LENGTH = 10;
+function handView(id, build) {
+  const stage = createStage($(id)), avatar = createAvatar(build(stage.renderer));
+  stage.scene.add(avatar.object3d); avatar.setReducedMotion(true); stage.setView('face', { scale: avatar.viewScale, instant: true });
+  stage.camera.fov = 50; stage.camera.updateProjectionMatrix();
+  const bone = (n) => { let b = null; avatar.object3d.traverse((o) => { if (o.name === n && !b) b = o; }); return b; };
+  const bones = Object.fromEntries(['Bip01_L_Hand', 'Bip01_L_Finger1', 'Bip01_L_Finger2', 'Bip01_L_Finger21', 'Bip01_L_Finger3', 'Bip01_L_Finger31', 'Bip01_L_Finger4', 'Bip01_L_Forearm'].map((n) => [n, bone(n)]));
+  const at = (n) => bones[n].getWorldPosition(new THREE.Vector3());
+  /** Where the camera stands at time t, and what the check needs to know: where the ring and the wrist are in the picture, and which way the back of the hand faces. */
+  function aim(t) {
+    avatar.object3d.updateMatrixWorld(true);
+    const wrist = at('Bip01_L_Hand'), index = at('Bip01_L_Finger1'), pinky = at('Bip01_L_Finger4'), knuckle = at('Bip01_L_Finger2');
+    const back = new THREE.Vector3().crossVectors(index.clone().sub(wrist), pinky.clone().sub(wrist)).normalize(); // a left hand: out of its back
+    const along = knuckle.clone().sub(wrist).normalize(), middle = wrist.clone().lerp(knuckle, 0.75);
+    const turn = 0.42 * Math.sin((t / HAND_LENGTH) * 2 * Math.PI), tip = 0.25 * Math.sin((t / HAND_LENGTH) * 4 * Math.PI + 1), far = 0.34 + 0.06 * Math.cos((t / HAND_LENGTH) * 2 * Math.PI);
+    const dir = back.clone().applyAxisAngle(along, turn).applyAxisAngle(new THREE.Vector3().crossVectors(along, back).normalize(), tip);
+    stage.controls.target.copy(middle); stage.camera.position.copy(middle).addScaledVector(dir, far); stage.camera.lookAt(middle); stage.camera.updateMatrixWorld(true);
+    const ringAt = at('Bip01_L_Finger3').lerp(at('Bip01_L_Finger31'), 0.3);
+    const seen = (p) => { const q = p.clone().project(stage.camera); return [(q.x + 1) / 2, (1 - q.y) / 2]; };
+    const towards = (v) => v.clone().transformDirection(stage.camera.matrixWorldInverse).toArray(); // in the camera's space
+    return { ring: seen(ringAt), wrist: seen(wrist), back: towards(back) };
+  }
+  return { stage, avatar, aim };
+}
+
 async function start() {
-  const [m, f, f2] = await Promise.all([loadMaleBody(), loadFemaleBody(), loadFemaleBody()]);
+  const [m, f, f2, m2] = await Promise.all([loadMaleBody(), loadFemaleBody(), loadFemaleBody(), loadMaleBody()]);
   const views = {
     male: viewOf('male', (renderer) => {
       const rig = buildMaleRig(m, { renderer, spec: { ...DEFAULT_SPEC, skin_tone: '#b27c5d' } });
@@ -51,8 +78,11 @@ async function start() {
     }),
     female: viewOf('female', (renderer) => buildFemaleRig(f, { renderer, spec: { ...DEFAULT_SPEC, hair_color: FEMALE_HAIR } })),
     portrait: viewOf('portrait', (renderer) => buildFemaleRig(f2, { renderer, spec: { ...DEFAULT_SPEC, hair_color: FEMALE_HAIR } })),
+    hand: handView('hand', (renderer) => buildMaleRig(m2, { renderer, spec: { ...DEFAULT_SPEC, skin_tone: '#b27c5d' } })),
   };
-  const clocks = { male: 0, female: 0, portrait: 0 };
+  views.hand.avatar.wear?.({ layer: 'none', topColor: '#3d4f6a', wrist: 'none', rings: 'none' }); // bare wrists: the mirror's watch and ring, not the avatar's own
+  const clocks = { male: 0, female: 0, portrait: 0, hand: 0 };
+  let lastAim = null;
 
   /**
    * The next frame of a view's video (at `fps`), as Y, U and V planes in one base64 string.
@@ -61,9 +91,10 @@ async function start() {
   let seed = 5; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
   function frame(name, fps = 15, { still = false, noise = 0 } = {}) {
     const { stage, avatar } = views[name], dt = 1 / fps;
-    const t = clocks[name] % LENGTH; clocks[name] += dt;
+    const t = clocks[name] % (name === 'hand' ? HAND_LENGTH : LENGTH); clocks[name] += dt;
+    if (name === 'hand') { avatar.update(dt); stage.render(dt); lastAim = views.hand.aim(still ? 2.5 : t); stage.renderer.render(stage.scene, stage.camera); } else { // the camera put after the stage's own step, so nothing moves it back
     avatar.setMirror({ strength: 1, found: true, head: still ? { yaw: 0.12, pitch: 0, roll: 0 } : headAt(t), face: { eyeBlinkLeft: 0, eyeBlinkRight: 0 }, gaze: [0, 0], open: 0, widthFactor: 1 });
-    avatar.update(dt); stage.render(dt);
+    avatar.update(dt); stage.render(dt); }
     const c = stage.renderer.domElement, W = c.width, H = c.height;
     const copy = Object.assign(document.createElement('canvas'), { width: W, height: H }), g = copy.getContext('2d', { willReadFrequently: true });
     g.drawImage(c, 0, 0);
@@ -82,7 +113,7 @@ async function start() {
     }
     const all = new Uint8Array(W * H * 1.5); all.set(y); all.set(u, W * H); all.set(v, W * H * 1.25);
     let text = ''; for (let i = 0; i < all.length; i += 0x8000) text += String.fromCharCode(...all.subarray(i, i + 0x8000));
-    return { w: W, h: H, t, yuv: btoa(text) };
+    return { w: W, h: H, t, yuv: btoa(text), ...(name === 'hand' ? { truth: lastAim } : {}) };
   }
   window.tryonTest = { ready: true, frame, LENGTH };
 }

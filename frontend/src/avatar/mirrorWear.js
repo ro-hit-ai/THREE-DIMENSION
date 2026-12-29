@@ -5,11 +5,15 @@
 //   Earrings: a stud on each ear lobe, the stone hanging straight under it.
 //   Necklace: Lyra's fine chain along the line round the avatar's neck that its other necklaces follow (outfit.js neckLine), the pendant at the
 //   chain's lowest point.
+//   Ring: Sol round the avatar's ring finger, where its rings go (outfit.js), the band sized to the finger, the stone on the back of the hand.
+//   Watch: Tide round the avatar's left wrist, where its watch goes, the strap sized to the wrist, 12 o'clock towards the little finger; its
+//   hands show the time it was put on.
 // The avatar is seen from further away than a face in a mirror, so the chain's links are a little thicker than Lyra's 1.3 mm; the stones let no
 // light through (pieces.js stoneMaterial lite): that costs a drawing pass the World cannot spare.
 import * as THREE from 'three';
-import { buildAurel, findItem } from '../tryon/items.js';
-import { makeEarrings, makeGlasses, makePendant, metalMaterial } from '../tryon/pieces.js';
+import { SOL, TIDE, buildAurel, findItem } from '../tryon/items.js';
+import { handsAt } from '../tryon/hand.js';
+import { makeEarrings, makeGlasses, makePendant, makeRing, makeWatch, metalMaterial } from '../tryon/pieces.js';
 
 /** The canonical face (tryon/faceCanon.js): the middle of the eyes (landmarks 33, 133 and 263, 362), the nose's bridge (landmark 6). */
 export const CANON_EYES = Object.freeze({ x: 3.15115, y: 2.6246, bridge: [2.4733, 5.7886] });
@@ -86,4 +90,37 @@ export function mirrorNecklace(id, line, { off = 0.003 } = {}) {
   const pendant = makePendant(item, { metal, lite: true }); pendant.scale.setScalar(SCALE * 1.15); pendant.position.set(low.x, low.y + 0.0006, low.z + off);
   pendant.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = true; } });
   return [chain, pendant];
+}
+
+/** A 4x4 basis from the piece's own axes (y along the limb, z out of the back of the hand) at a place, scaled x, y, z. */
+function onLimb(object, { mid, axis, top, pinky = null }, [kx, ky, kz]) {
+  const y = axis.clone().normalize(), z = top.clone().sub(mid); z.addScaledVector(y, -z.dot(y)).normalize();
+  let x = new THREE.Vector3().crossVectors(y, z), yy = y;
+  if (pinky && x.dot(pinky) < 0) { x = x.negate(); yy = y.clone().negate(); } // half round about z: 12 o'clock towards the little finger
+  object.matrixAutoUpdate = false;
+  object.matrix.makeBasis(x.multiplyScalar(kx), yy.clone().multiplyScalar(ky), z.multiplyScalar(kz)).setPosition(mid);
+  return object;
+}
+
+/**
+ * Sol on the avatar: a Group in model metres. at: { mid (the finger's middle where the ring goes), axis (along the finger, to its tip), top
+ * (a point on the back of the finger), radius (the finger's, metres) }.
+ */
+export function mirrorRing(id, at) {
+  const item = mirrorItem(id, 'rings'), group = makeRing(item, { lite: true }), k = (at.radius * 1.04) / SOL.inner; // metres per centimetre of Sol: the band just round the finger
+  group.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = false; } });
+  const holder = new THREE.Group(); holder.name = 'mirror-ring'; holder.add(group);
+  return onLimb(holder, at, [k, k, k]);
+}
+
+/**
+ * Tide on the avatar: a Group in model metres. at: { mid (the wrist's middle), axis (along the arm, to the hand), top (a point on the back of
+ * the wrist), across, deep (the wrist's half width and half depth, metres), pinky (a direction across the wrist, towards the little finger) }.
+ */
+export function mirrorWatch(id, at) {
+  const item = mirrorItem(id, 'watches'), w = makeWatch(item, { lite: true }); w.setTime(handsAt());
+  w.group.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = false; } });
+  const holder = new THREE.Group(); holder.name = 'mirror-watch'; holder.add(w.group);
+  const kx = (at.across * 1.03) / TIDE.ax, kz = (at.deep * 1.03) / TIDE.az;
+  return onLimb(holder, at, [kx, kx, kz]);
 }

@@ -5,6 +5,10 @@
 //   Mira: drop earrings, a round stud with a pear-cut stone hanging under it on a short link; the stone swings (pose.js createSwing).
 //   Lyra: a fine cable chain round the base of the neck, 45 cm, with an oval stone in a bezel hanging at its lowest point. The neck is not
 //   tracked: it is placed from the face (pose.js bodyMatrix), in these same coordinates as if the head were straight on it.
+//   Sol: a ring, a slim rounded band with one round stone held up in four claws. In the finger's own centimetres (hand.js ringFrame): y along
+//   the finger towards its tip, z out of the back of the hand, the finger's middle at the origin.
+//   Tide: a watch, a round 38 mm case on a leather strap that goes round the wrist. In the wrist's own centimetres (hand.js watchFrame): y along
+//   the arm towards the fingers, z out of the back of the wrist, x across it; 12 o'clock at +x.
 
 export const CATALOG = Object.freeze({
   glasses: Object.freeze([
@@ -23,8 +27,20 @@ export const CATALOG = Object.freeze({
     { id: 'lyra-ruby', name: 'Lyra', finish: 'Rose gold, ruby', metal: 'rose', stone: 'ruby' },
     { id: 'lyra-sapphire', name: 'Lyra', finish: 'Silver chain, sapphire', metal: 'silver', stone: 'sapphire' },
   ]),
+  rings: Object.freeze([
+    { id: 'sol-diamond', name: 'Sol', finish: 'Gold and diamond', metal: 'gold', stone: 'diamond' },
+    { id: 'sol-ruby', name: 'Sol', finish: 'Rose gold and ruby', metal: 'rose', stone: 'ruby' },
+    { id: 'sol-sapphire', name: 'Sol', finish: 'Silver and sapphire', metal: 'silver', stone: 'sapphire' },
+  ]),
+  watches: Object.freeze([
+    { id: 'tide-navy', name: 'Tide', finish: 'Steel, navy dial, brown leather', metal: 'silver', dial: 'navy', strap: 'brown' },
+    { id: 'tide-cream', name: 'Tide', finish: 'Gold, cream dial, tan leather', metal: 'gold', dial: 'cream', strap: 'tan' },
+    { id: 'tide-black', name: 'Tide', finish: 'Black, black dial and strap', metal: 'black', dial: 'black', strap: 'black' },
+  ]),
 });
-export const KINDS = Object.freeze(['glasses', 'earrings', 'necklaces']);
+export const KINDS = Object.freeze(['glasses', 'earrings', 'necklaces', 'rings', 'watches']);
+/** The kinds worn on the hand: they need the hand tracker (hand.js). */
+export const HAND_KINDS = Object.freeze(['rings', 'watches']);
 export const findItem = (id) => KINDS.flatMap((k) => CATALOG[k].map((i) => ({ ...i, kind: k }))).find((i) => i.id === id) ?? null;
 
 // ---- the shapes ----
@@ -46,6 +62,22 @@ export const LYRA = Object.freeze({
   around: 6.05, ahead: 5.7, chest: 1.5, // half width at the sides, how far forward from the neck's middle, how far the chest pushes the front out
   link: 0.13, wire: 0.021, // a link's length, and the thickness of its wire: a 1.3 mm cable chain
   stoneLength: 1.45, stoneWidth: 1.1, stoneDepth: 0.6,
+});
+
+export const SOL = Object.freeze({
+  inner: 0.9, // the band's inner radius on a middling finger (an 18 mm ring); hand.js scales it to the finger seen
+  width: 0.24, thick: 0.17, // the band: 2.4 mm wide, 1.7 mm thick, rounded
+  stone: 0.62, stoneDepth: 0.42, // a 6.2 mm round stone
+  lift: 0.2, // how far the stone's girdle stands above the band's top
+  claw: 0.032,
+});
+
+export const TIDE = Object.freeze({
+  ax: 2.7, az: 1.85, // the wrist the watch is made on, an oval: half its width across, half its depth (hand.js scales it to the wrist seen)
+  case: 1.9, caseDepth: 0.62, bezel: 0.13, // a 38 mm case, 6.2 mm deep from the strap up, with a polished bezel
+  strapWidth: 1.9, strapThick: 0.26, // a 19 mm leather strap
+  lugs: 0.55, // how far the lugs reach out of the case along the arm, each side
+  crystal: 0.06,
 });
 
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -264,3 +296,65 @@ export function insideHead([x, y, z], h = HEAD) {
   const [cx, cy, cz] = h.centre, [rx, ry, rz] = h.radii;
   return ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 + ((z - cz) / rz) ** 2 < 1;
 }
+
+// ---- Sol and Tide, worn on the hand ----
+
+/**
+ * A rounded band round the y axis: inner radius r, `width` along y, `thick` outwards; its section a rectangle with round ends (comfort fit).
+ * Returns { position, index }.
+ */
+export function band(r, width, thick, { around = 72, section = 14 } = {}) {
+  const profile = [];
+  for (let k = 0; k < section; k++) { // round the section, counter-clockwise in (out, along)
+    const a = (k / section) * 2 * Math.PI, c = Math.cos(a), s = Math.sin(a);
+    profile.push([thick / 2 + (thick / 2) * Math.sign(c) * Math.abs(c) ** 0.6, (width / 2) * Math.sign(s) * Math.abs(s) ** 0.45]);
+  }
+  const position = [], index = [];
+  for (let i = 0; i < around; i++) {
+    const a = (i / around) * 2 * Math.PI, ox = Math.sin(a), oz = Math.cos(a);
+    for (const [out, along] of profile) position.push(ox * (r + out), along, oz * (r + out));
+  }
+  for (let i = 0; i < around; i++) for (let k = 0; k < section; k++) {
+    const p = i * section, q = ((i + 1) % around) * section, l = (k + 1) % section;
+    index.push(p + k, q + k, p + l, p + l, q + k, q + l);
+  }
+  return { position, index };
+}
+
+/** Sol in parts by stuff: metal (band, basket, claws) and the stone, its table facing +z (the back of the hand). */
+export function buildSol(d = SOL) {
+  const top = d.inner + d.thick, girdle = top + d.lift + d.stoneDepth * 0.64; // the stone's widest round, above the band
+  const outline = Array.from({ length: 16 }, (_, i) => { const a = (i / 16) * 2 * Math.PI; return [Math.cos(a) * d.stone / 2, Math.sin(a) * d.stone / 2]; });
+  const stone = gem(outline, d.stoneDepth);
+  const lifted = { ...stone, position: stone.position.map((v, i) => (i % 3 === 2 ? v + girdle : v)) };
+  const basket = tube(ring([0, 0, girdle - 0.05], d.stone * 0.4, 20), 0.03, { closed: true, sides: 6 });
+  const claws = [0, 1, 2, 3].map((k) => {
+    const a = Math.PI / 4 + (k * Math.PI) / 2, c = Math.cos(a), s = Math.sin(a), r = d.stone / 2;
+    return tube(smooth([[c * 0.16, s * 0.16, top - 0.03], [c * r * 0.82, s * r * 0.82, girdle - 0.12], [c * (r + 0.02), s * (r + 0.02), girdle + 0.05], [c * r * 0.86, s * r * 0.86, girdle + 0.11]], 3), d.claw, { sides: 6 });
+  });
+  return { metal: merge([band(d.inner, d.width, d.thick), basket, ...claws]), stone: lifted, girdle };
+}
+
+/** Where Tide's strap runs: round the wrist's oval, `off` outside it, from one lug under the wrist to the other, `n` points. */
+export function tidePath(n = 64, d = TIDE, off = d.strapThick / 2) {
+  const out = [], from = 0.5, to = 2 * Math.PI - 0.5; // angles from the top (+z): the case covers the top
+  for (let i = 0; i <= n; i++) { const a = lerp(from, to, i / n); out.push([Math.sin(a) * (d.ax + off), 0, Math.cos(a) * (d.az + off)]); }
+  return out;
+}
+
+/** Tide's strap: a flat ribbon `strapWidth` wide along the arm (y) and `strapThick` thick, along tidePath. Returns { position, index }. */
+export function tideStrap(d = TIDE, n = 64) {
+  const path = tidePath(n, d), position = [], index = [], h = d.strapWidth / 2, t = d.strapThick / 2;
+  path.forEach(([x, , z], i) => {
+    const o = unit([x / (d.ax ** 2), 0, z / (d.az ** 2)]); // out from the oval
+    for (const [along, out] of [[-h, -t], [h, -t], [h, t], [-h, t]]) position.push(x + o[0] * out, along, z + o[2] * out);
+  });
+  for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) { const p = 4 * i, q = 4 * (i + 1), l = (k + 1) % 4; index.push(p + k, p + l, q + k, p + l, q + l, q + k); }
+  for (const [i, flip] of [[0, true], [n, false]]) { const p = 4 * i; index.push(...(flip ? [p, p + 2, p + 1, p, p + 3, p + 2] : [p, p + 1, p + 2, p, p + 2, p + 3])); }
+  return { position, index };
+}
+
+/** Where the dial's middle is (the face of the dial, under the crystal), in the wrist's centimetres. */
+export const tideDial = (d = TIDE) => [0, 0, d.az + d.strapThick + d.caseDepth * 0.78];
+/** Is a point inside the wrist (and the arm behind it), as the watch is made on: an oval column along y. */
+export const insideWrist = ([x, , z], d = TIDE) => (x / d.ax) ** 2 + (z / d.az) ** 2 < 1;

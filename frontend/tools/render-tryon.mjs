@@ -2,6 +2,7 @@
 //  1. tryon-test.html renders moving faces (the Male with the drawn test face, the Character > Female); their frames become y4m videos.
 //  2. Chrome's fake camera plays each video to the real page: the real face tracker reads it, glasses and earrings are put on, the picture is
 //     compared before and after, a photo is taken, and on a phone-sized window a swipe changes the glasses. Screenshots of each.
+//  Step 5: a rendered left hand, seen from its back, is the camera for rings and watches: Sol on the ring finger, Tide on the wrist.
 //  3. The numbers: how well the tracker's transform lands on its own landmarks (the drawing relies on it), how often a face was found, frame times,
 //     and that nothing was fetched from outside this computer.
 //   node tools/render-tryon.mjs http://localhost:5190 tryon-shots
@@ -34,13 +35,14 @@ await mp.waitForFunction(() => window.tryonTest?.ready || window.tryonTest?.erro
 const err = await mp.evaluate(() => window.tryonTest.error ?? null);
 if (err) { console.error(err); process.exit(1); }
 const videos = {};
-for (const [name, view, still, seconds] of [['male', 'male', false, 12], ['female', 'female', false, 12], ['portrait', 'portrait', false, 12], ['still', 'male', true, 8]]) {
+for (const [name, view, still, seconds] of [['male', 'male', false, 12], ['female', 'female', false, 12], ['portrait', 'portrait', false, 12], ['still', 'male', true, 8], ['hand', 'hand', false, 10]]) {
   const fps = 15, n = Math.round(seconds * fps), parts = [];
   let w = 0, h = 0;
   for (let i = 0; i < n; i++) { // every video has a webcam's grain; the still one a little more, as a dim room gives
     const f = await mp.evaluate(([nm, st]) => window.tryonTest.frame(nm, 15, { still: st, noise: st ? 5 : 2.5 }), [view, still]);
     w = f.w; h = f.h; parts.push(Buffer.from('FRAME\n'), Buffer.from(f.yuv, 'base64'));
     if (i === 0) await mp.screenshot({ path: path.join(out, `face-${name}.png`) });
+    if (name === 'hand' && i === 0) await mp.screenshot({ path: path.join(out, 'hand-camera.png'), clip: { x: 0, y: 980, width: 640, height: 480 } }).catch(() => {});
   }
   const file = path.resolve(out, `camera-${name}.y4m`);
   fs.writeFileSync(file, Buffer.concat([Buffer.from(`YUV4MPEG2 W${w} H${h} F${fps}:1 Ip A1:1 C420jpeg\n`), ...parts]));
@@ -128,6 +130,7 @@ const f = (n, d = 2) => (n == null ? 'null' : n.toFixed(d));
     for (let i = 0; i < 3; i++) { await page.waitForTimeout(1800); await shot(page, `desktop-${id}-${i}`); await closeup(page, `close-${id}-${i}`, { below: 1.7 }); }
   }
   await page.evaluate(() => window.magicMirror.showPicker(true));
+  await page.waitForFunction(() => window.magicMirror.scene.worn.necklaces?.pendant.visible, null, { timeout: 15000 }).catch(() => {}); // a frame now and then without the face found hides it for that moment
   results.necklace = await page.evaluate(() => ({ wearing: window.magicMirror.state.wearing.necklaces, pendant: !!window.magicMirror.scene.worn.necklaces?.pendant.visible }));
   check('a necklace is worn and its pendant shown', results.necklace.wearing === 'lyra-sapphire' && results.necklace.pendant, JSON.stringify(results.necklace));
   results.desktopFemale = await statsOf(page);
@@ -162,9 +165,9 @@ const f = (n, d = 2) => (n == null ? 'null' : n.toFixed(d));
   await page.addInitScript(() => localStorage.setItem('studioWelcomed', 'yes')); // the app, when it opens: without the first-visit steps
   const started = await startCamera(page);
   check('world: followed', started.state === 'following', `${started.state} after ${started.seconds.toFixed(0)} s`);
-  for (const k of ['glasses', 'earrings', 'necklaces']) await page.evaluate((kind) => window.magicMirror.put(kind, null), k);
+  for (const k of ['glasses', 'earrings', 'necklaces', 'rings', 'watches']) await page.evaluate((kind) => window.magicMirror.put(kind, null), k);
   const offWhenBare = await page.evaluate(() => document.getElementById('mm-world').disabled);
-  for (const [k, id] of [['glasses', 'aurel-gold'], ['earrings', 'mira-emerald'], ['necklaces', 'lyra-emerald']]) await page.evaluate(([kind, i]) => window.magicMirror.put(kind, i), [k, id]);
+  for (const [k, id] of [['glasses', 'aurel-gold'], ['earrings', 'mira-emerald'], ['necklaces', 'lyra-emerald'], ['rings', 'sol-ruby'], ['watches', 'tide-navy']]) await page.evaluate(([kind, i]) => window.magicMirror.put(kind, i), [k, id]);
   const onWhenWorn = await page.evaluate(() => !document.getElementById('mm-world').disabled);
   check('world: the button waits until something is on', offWhenBare && onWhenWorn, `with nothing on: ${offWhenBare ? 'off' : 'on'}; with Aurel, Mira and Lyra: ${onWhenWorn ? 'on' : 'off'}`);
   await page.waitForTimeout(2500); await shot(page, 'world-1-mirror');
@@ -173,10 +176,10 @@ const f = (n, d = 2) => (n == null ? 'null' : n.toFixed(d));
   await page.waitForURL((u) => !u.pathname.includes('magic-mirror'), { timeout: 60000 }).catch(() => {});
   const t0 = Date.now();
   await page.waitForFunction(() => document.body.classList.contains('in-world'), null, { timeout: 240000 }).catch(() => {});
-  results.world = await page.evaluate(() => { let look = null; try { look = JSON.parse(localStorage.getItem('avatar-studio-look')); } catch { /* none */ } return { inWorld: document.body.classList.contains('in-world'), url: location.pathname + location.search, note: localStorage.getItem('avatar-studio-from-mirror'), look: look && { eyewear: look.eyewear, earrings: look.earrings, necklace: look.necklace } }; });
+  results.world = await page.evaluate(() => { let look = null; try { look = JSON.parse(localStorage.getItem('avatar-studio-look')); } catch { /* none */ } return { inWorld: document.body.classList.contains('in-world'), url: location.pathname + location.search, note: localStorage.getItem('avatar-studio-from-mirror'), look: look && { eyewear: look.eyewear, earrings: look.earrings, necklace: look.necklace, rings: look.rings, wrist: look.wrist } }; });
   results.world.seconds = (Date.now() - t0) / 1000;
   check('world: the app opens the World by itself', results.world.inWorld, `${results.world.inWorld ? 'in the World' : 'not in the World'} after ${results.world.seconds.toFixed(0)} s, at ${results.world.url}`);
-  check('world: the avatar\'s look has the pieces from the mirror', results.world.look?.eyewear === 'aurel-gold' && results.world.look?.earrings === 'mira-emerald' && results.world.look?.necklace === 'lyra-emerald', JSON.stringify(results.world.look));
+  check('world: the avatar\'s look has the pieces from the mirror', results.world.look?.eyewear === 'aurel-gold' && results.world.look?.earrings === 'mira-emerald' && results.world.look?.necklace === 'lyra-emerald' && results.world.look?.rings === 'sol-ruby' && results.world.look?.wrist === 'tide-navy', JSON.stringify(results.world.look));
   check('world: the note is used once, and a reload does not walk in again', results.world.note === null && !results.world.url.includes('go=world'), `note ${results.world.note}, at ${results.world.url}`);
   for (let i = 0; i < 2; i++) { await page.waitForTimeout(3000); await shot(page, `world-2-square-${i}`); }
   // the World in other years (world/years.js): each picked from the Year button, a picture of each
@@ -275,10 +278,42 @@ for (const off of ['', 'room', 'shadow', 'glints', 'room,shadow,glints']) {
   await browser.close();
 }
 
+// step 5: rings and watches on a rendered left hand, seen from its back
+async function handCloseup(page, name) {
+  const b = await page.evaluate(() => window.magicMirror.handBox()), vp = page.viewportSize();
+  if (!b) return;
+  const x = Math.max(0, b.left - b.width * 0.35), y = Math.max(0, b.top - b.height * 0.3), w = Math.min(vp.width - x, b.width * 1.7), h = Math.min(vp.height - y, b.height * 1.6);
+  await page.screenshot({ path: path.join(out, `${name}.png`), clip: { x, y, width: w, height: h } }).catch(() => {});
+}
+for (const [size, viewport, extra] of [['desktop', { width: 1280, height: 800 }, {}], ['phone', { width: 390, height: 844 }, { isMobile: true, hasTouch: true }]]) {
+  const { browser, page } = await open(videos.hand, viewport, extra);
+  await page.evaluate(() => { window.magicMirror.put('glasses', null); window.magicMirror.showKind('rings'); window.magicMirror.put('rings', 'sol-diamond'); });
+  await page.click('#mm-start'); const t0 = Date.now();
+  await page.waitForFunction(() => window.magicMirror.handStats.found > 5, null, { timeout: 240000 }).catch(() => {});
+  const seen = (Date.now() - t0) / 1000;
+  check(`hand (${size}): the hand tracker starts and finds the hand`, await page.evaluate(() => window.magicMirror.handStats.found > 5), `${await page.evaluate(() => window.magicMirror.handStats.found)} frames with a hand after ${seen.toFixed(0)} s`);
+  await page.waitForTimeout(3000); await shot(page, `${size}-ring-diamond`); await handCloseup(page, `close-${size}-ring-diamond`);
+  if (size === 'desktop') {
+    for (const id of ['sol-ruby', 'sol-sapphire']) { await page.evaluate((i) => window.magicMirror.put('rings', i), id); await page.waitForTimeout(2500); await handCloseup(page, `close-ring-${id}`); }
+    await page.evaluate(() => window.magicMirror.showKind('watches'));
+    for (const id of ['tide-navy', 'tide-cream', 'tide-black']) { await page.evaluate((i) => window.magicMirror.put('watches', i), id); await page.waitForTimeout(2500); await shot(page, `desktop-watch-${id}`); await handCloseup(page, `close-watch-${id}`); }
+    await page.evaluate(() => window.magicMirror.setSplit(0.5)); await page.waitForTimeout(1500); await shot(page, 'desktop-hand-before-after'); await page.evaluate(() => window.magicMirror.setSplit(null));
+  } else { await page.evaluate(() => { window.magicMirror.showKind('watches'); window.magicMirror.put('watches', 'tide-cream'); }); await page.waitForTimeout(3000); await shot(page, 'phone-watch-and-ring'); }
+  const h = await page.evaluate(() => { const s = window.magicMirror.handStats, l = s.log.slice(5), med = (a) => { const b = [...a].sort((p, q) => p - q); return b[Math.floor(b.length / 2)] ?? null; };
+    return { found: s.found, frames: s.frames, n: l.length, off: med(l.map((x) => x.off)), off90: [...l.map((x) => x.off)].sort((p, q) => p - q)[Math.floor(l.length * 0.9)] ?? null, stone: l.filter((x) => x.stone > 0.3).length, dial: l.filter((x) => x.dial > 0.3).length, twelve: l.filter((x) => x.twelve > 0).length, left: l.filter((x) => x.left).length, sparkles: window.magicMirror.scene.scene.children.filter((o) => o.isSprite).length }; });
+  results[`hand-${size}`] = h;
+  check(`hand (${size}): found in most frames`, h.found / Math.max(1, h.frames) > 0.75, `${h.found} of ${h.frames}`);
+  check(`hand (${size}): it is seen as a left hand`, h.n && h.left / h.n > 0.8, `${h.left} of ${h.n} frames`);
+  check(`hand (${size}): the ring is drawn on the ring finger (median within 15% of the palm's length)`, h.off != null && h.off < 0.15, `median ${f(h.off, 3)}, 90% ${f(h.off90, 3)}`);
+  check(`hand (${size}): the ring's stone is on the back of the hand, towards the camera`, h.n && h.stone / h.n > 0.8, `${h.stone} of ${h.n} frames`);
+  check(`hand (${size}): the watch's dial is on the back of the wrist, 12 o'clock towards the little finger`, h.n && h.dial / h.n > 0.8 && h.twelve / h.n > 0.8, `dial ${h.dial}, 12 o'clock ${h.twelve}, of ${h.n} frames`);
+  await browser.close();
+}
+
 // ---- 3. the numbers ----
 check('earrings sparkle: glints were drawn on the stones', results.sparkles > 0, `${results.sparkles} glint stars made`);
 for (const [name, r] of Object.entries(results)) {
-  if (typeof r !== 'object' || r == null || r.frames == null) continue;
+  if (typeof r !== 'object' || r == null || r.frames == null || name.startsWith('hand-')) continue; // faces only: the hand has its own checks above
   check(`${name}: a face was found in most frames`, r.found / Math.max(1, r.frames) > 0.8, `${r.found} of ${r.frames}`);
   check(`${name}: the tracker's transform lands on its landmarks (median within 6% of the eyes' distance)`, r.alignOfEyes != null && r.alignOfEyes < 0.06, `median ${f(r.alignOfEyes, 3)}, 90% ${f(r.alignOfEyes90, 3)} of the eyes' distance (${f(r.alignPx, 1)} px)`);
 }

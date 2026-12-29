@@ -1,7 +1,7 @@
 // Magic Mirror's pieces as three.js objects: the shapes from items.js in their materials. Metal and stones get their shine from the environment
 // map (scene.environment); the strength of that and of the lamps follows the room (scene.js).
 import * as THREE from 'three';
-import { buildAurel, buildLyra, buildMira, LYRA, MIRA } from './items.js';
+import { buildAurel, buildLyra, buildMira, buildSol, LYRA, MIRA, TIDE, tideDial, tideStrap } from './items.js';
 import { softBlob } from './realism.js';
 
 const METAL = {
@@ -15,7 +15,10 @@ const STONE = {
   emerald: { color: 0x1fa36d, attenuationColor: 0x0d7a4f, ior: 1.58 },
   ruby: { color: 0xe0234d, attenuationColor: 0xa30a2e, ior: 1.77 },
   sapphire: { color: 0x3561e0, attenuationColor: 0x13308f, ior: 1.77 },
+  diamond: { color: 0xffffff, attenuationColor: 0xeef3ff, ior: 2.42 },
 };
+const DIAL = { navy: 0x16233f, cream: 0xefe6d2, black: 0x141518 }, MARKS = { navy: 0xe9ecf2, cream: 0x2a2620, black: 0xd8c08a };
+const STRAP = { brown: 0x3a2417, tan: 0x8a5631, black: 0x151517 };
 
 function geometry(part, { colors = null } = {}) {
   const g = new THREE.BufferGeometry();
@@ -133,6 +136,61 @@ export function makePendant(item, { shape = buildLyra(), metal = metalMaterial(i
   const stone = new THREE.Mesh(geometry(shape.pendant.stone), stoneMaterial(item.stone, { lite })); stone.userData.stone = true;
   pendant.add(new THREE.Mesh(geometry(shape.pendant.metal), metal), stone);
   return pendant;
+}
+
+/**
+ * Sol for an item: a Group in the ring's own centimetres (items.js SOL; y along the finger, the stone towards +z). lite: as stoneMaterial.
+ */
+export function makeRing(item, { lite = false } = {}) {
+  const shape = buildSol(), group = new THREE.Group(); group.name = item.id;
+  const stone = new THREE.Mesh(geometry(shape.stone), stoneMaterial(item.stone, { lite })); stone.userData.stone = true;
+  const metal = new THREE.Mesh(geometry(shape.metal), metalMaterial(item.metal));
+  group.add(metal, stone);
+  return group;
+}
+
+/**
+ * Tide for an item: a Group in the wrist's own centimetres (items.js TIDE; y along the arm, the dial towards +z, 12 o'clock at +x), and its
+ * three hands, to be turned (scene.js, from hand.js handsAt): setTime({ hour, minute, second }) in radians clockwise from 12.
+ */
+export function makeWatch(item, { lite = false } = {}) {
+  const d = TIDE, group = new THREE.Group(); group.name = item.id;
+  const metal = metalMaterial(item.metal), polish = metalMaterial(item.metal === 'black' ? 'black' : item.metal); polish.roughness = Math.max(0.08, polish.roughness * 0.5);
+  const leather = new THREE.MeshPhysicalMaterial({ color: STRAP[item.strap] ?? STRAP.brown, roughness: 0.62, sheen: 0.4, sheenRoughness: 0.6, clearcoat: 0.15, clearcoatRoughness: 0.6 });
+  const dial = tideDial(d), base = d.az + d.strapThick * 0.6, up = (o, z) => { o.rotation.x = Math.PI / 2; o.position.z = z; return o; }; // a cylinder turned to stand along z
+  // the strap round the wrist, its two ends under the lugs
+  const strap = new THREE.Mesh(geometry(tideStrap(d)), leather); group.add(strap);
+  // the case: a middle, a polished bezel on it, the crystal, the dial and its marks
+  const caseH = dial[2] - base - 0.03; // its top just under the dial, so the two never fight over the same depth
+  group.add(up(new THREE.Mesh(new THREE.CylinderGeometry(d.case, d.case * 0.96, caseH, 64), metal), base + caseH / 2));
+  const bezel = new THREE.Mesh(new THREE.TorusGeometry(d.case - d.bezel / 2, d.bezel / 2, 12, 64), polish); bezel.position.z = dial[2] + 0.02; bezel.scale.z = 0.8; group.add(bezel);
+  const face = new THREE.Mesh(new THREE.CircleGeometry(d.case - d.bezel, 64), new THREE.MeshPhysicalMaterial({ color: DIAL[item.dial] ?? DIAL.navy, roughness: item.dial === 'cream' ? 0.55 : 0.32, metalness: item.dial === 'cream' ? 0 : 0.35, clearcoat: 0.3 }));
+  face.position.z = dial[2]; face.userData.dial = true; group.add(face);
+  const mark = metalMaterial(item.metal === 'black' ? 'gold' : item.metal); mark.color.set(MARKS[item.dial] ?? MARKS.navy); mark.metalness = item.dial === 'cream' ? 0.6 : 0.9;
+  for (let i = 0; i < 12; i++) { // hour marks, longer at 12, 3, 6 and 9 (12 at +x; turning clockwise seen from +z is turning by -angle about z)
+    const a = -(i / 12) * 2 * Math.PI, long = i % 3 === 0, m = new THREE.Mesh(new THREE.BoxGeometry(long ? 0.34 : 0.22, long ? 0.075 : 0.05, 0.03), mark), r = d.case - d.bezel - (long ? 0.3 : 0.24);
+    m.position.set(Math.cos(a) * r, Math.sin(a) * r, dial[2] + 0.015); m.rotation.z = a; group.add(m);
+  }
+  const hands = {};
+  for (const [name, length, width, colour] of [['hour', 0.95, 0.085, null], ['minute', 1.38, 0.06, null], ['second', 1.5, 0.018, item.dial === 'cream' ? 0x9b2a1f : 0xd9a441]]) {
+    const pivot = new THREE.Group(); pivot.position.z = dial[2] + (name === 'hour' ? 0.04 : name === 'minute' ? 0.07 : 0.1);
+    const g = new THREE.BoxGeometry(length, width, 0.02); g.translate(length / 2 - (name === 'second' ? 0.28 : 0.12), 0, 0); // pointing at 12 (+x)
+    const m = colour ? new THREE.MeshStandardMaterial({ color: colour, roughness: 0.4, metalness: 0.3 }) : mark;
+    pivot.add(new THREE.Mesh(g, m)); hands[name] = pivot; group.add(pivot);
+  }
+  group.add(up(new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.06, 16), mark), dial[2] + 0.12)); // the hands' middle
+  const glass = new THREE.Mesh(new THREE.CircleGeometry(d.case - d.bezel, 64), new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.08, roughness: 0.02, metalness: 0, envMapIntensity: 1.4, depthWrite: false }));
+  glass.position.z = dial[2] + 0.16; glass.renderOrder = 4; group.add(glass);
+  // the crown at 3 o'clock (-y), and the lugs holding the strap, out along the arm
+  const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.24, 24), polish); crown.position.set(0, -(d.case + 0.1), base + caseH * 0.55); group.add(crown);
+  for (const sx of [1, -1]) for (const sy of [1, -1]) {
+    const lug = new THREE.Mesh(new THREE.BoxGeometry(d.lugs + 0.2, 0.2, 0.28), metal);
+    lug.position.set(sx * (d.case - 0.05 + d.lugs / 2 - 0.1), sy * (d.strapWidth / 2 + 0.05), base + caseH * 0.4); lug.rotation.y = sx * 0.35; group.add(lug);
+  }
+  for (const o of group.children) if (o.isMesh && o !== glass) o.castShadow = false;
+  if (lite) group.traverse((o) => { if (o.material?.sheen) o.material.sheen = 0; });
+  const setTime = ({ hour, minute, second }) => { hands.hour.rotation.z = -hour; hands.minute.rotation.z = -minute; hands.second.rotation.z = -second; };
+  return { group, hands, setTime };
 }
 
 export function dispose(object) {
