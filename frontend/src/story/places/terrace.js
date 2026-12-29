@@ -10,7 +10,7 @@ const WAITS = [0.5, 0.15, -8.6], COMES = [14, 19, -30], AFTER = 13, TAKES = 6; /
 
 export function terrace({ calm = () => false } = {}) {
   const lampsAt = [[-4.3, 2.05, -1.6], [4.4, 2.05, 1.4]], kit = createKit({ sky: '#5b66a0', soil: '#2a2238', all: 0.46, sun: { from: [-0.5, 0.45, -0.74], colour: '#aab8ec', power: 0.5 }, lamps: [...lampsAt.map((at) => ({ at, colour: '#ffc27c', power: 1.35, reach: 1.5 })), { at: [0, 2.6, 6.4], colour: '#ffb870', power: 1.1, reach: 2.2 }], shadow: 0.42, shadowColour: 0x04050c }), u = air(), r = seeded(77), sky = nightSky(kit, { moon: [0.13, 0.2] });
-  const drift = { value: 40 }; cloudSea(kit, { ...u, gone: drift }); breathe(u, sky, AIR.clear); // the clouds move, the city stands
+  const drift = u.sea = { value: 40 }; cloudSea(kit, u); breathe(u, sky, AIR.clear); // the clouds move, the city stands
 
   // the city: towers all round, and four flat roofs close by
   const town = townKit(), beacons = [];

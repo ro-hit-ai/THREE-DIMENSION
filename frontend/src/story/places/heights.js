@@ -10,8 +10,21 @@ const FAR_GLSL = `
   vec4 far_(vec3 v) { float d = -v.z, c = d > 46.0 ? 46.0 + 10.0 * (1.0 - exp((46.0 - d) / 110.0)) : d; return projectionMatrix * vec4(d > 46.0 ? v * (c / d) : v, 1.0); }
   float slid(float z) { return mod(z + gone + ${(LOOP - BEHIND).toFixed(1)}, ${LOOP.toFixed(1)}) - ${(LOOP - BEHIND).toFixed(1)}; }`;
 
+/** The clouds' height over the ground plan and their colour there: the towers fade into the very cloud they stand in. sea: how far the clouds have moved. */
+const CLOUD_GLSL = `
+  uniform sampler2D hills; uniform vec3 dark, bright; uniform float flash, time;
+  float top_(float high) { return ${CLOUDS.toFixed(1)} + (high - 0.5) * 22.0; }
+  vec3 cloud_(vec2 on, float away, float beside) {
+    vec3 a = texture2D(hills, on).rgb, b = texture2D(hills, on * 3.7 + vec2(time * 0.0011, 0.3)).rgb, c = texture2D(hills, on * 11.0 - vec2(0.2, time * 0.002)).rgb;
+    vec2 steep = (a.rg - 0.5) * 1.7 + (b.rg - 0.5) * 0.62 + (c.rg - 0.5) * 0.2; float up = a.b * 0.62 + b.b * 0.3 + c.b * 0.08;
+    float lit = clamp(0.5 + dot(steep, vec2(0.75, 1.5)), 0.0, 1.4) * smoothstep(0.3, 0.62, up); // the sides towards the moon
+    vec3 k = mix(dark, bright, lit * 0.8) + bright * 0.16 * pow(max(0.0, lit - 0.6), 2.0);
+    k += vec3(0.62, 0.68, 0.9) * flash * smoothstep(0.62, 0.3, up) * (0.25 + 0.75 * exp(-away * 0.004)) * 0.5;
+    float to = beside + 0.11; return k + vec3(0.5, 0.53, 0.66) * (1.0 - flash) * bright * exp(-to * to * 26.0) * (0.25 + lit) * smoothstep(12.0, 90.0, away) * 0.8; // under the moon
+  }`, OVER_GLSL = 'vec2 over_(vec3 p) { return vec2(p.x, p.z - sea) * 0.0042 + vec2(time * 0.0006, 0.0); }';
+
 /** The colours of the air, shared by all: change them here and everything follows. flash: far lightning behind the clouds, 0 to 1; awake: how brightly the windows are lit. */
-export const air = () => ({ gone: { value: 0 }, time: { value: 0 }, haze: { value: new THREE.Color() }, dark: { value: new THREE.Color() }, bright: { value: new THREE.Color() }, clear: { value: 170 }, flash: { value: 0 }, flashAt: { value: -0.3 }, tall: { value: 800 }, awake: { value: 1 } });
+export const air = (gone = { value: 0 }) => ({ gone, sea: gone, hills: { value: null }, time: { value: 0 }, haze: { value: new THREE.Color() }, dark: { value: new THREE.Color() }, bright: { value: new THREE.Color() }, clear: { value: 170 }, flash: { value: 0 }, flashAt: { value: -0.3 }, tall: { value: 800 }, awake: { value: 1 } });
 export const AIR = {
   clear: { haze: '#42385c', dark: '#10142a', bright: '#8088b8', clear: 250, moon: 1 },
   storm: { haze: '#20263b', dark: '#0a0e1b', bright: '#46526f', clear: 74, moon: 0.12 },
@@ -60,22 +73,17 @@ export function hills(n = 256) {
 
 /** The clouds from above, in the light of a moon that stands ahead on the left. */
 export function cloudSea(kit, u) {
-  const map = kit.keep(hills()), rows = 54, across = 40, at = [], index = [];
+  u.hills.value = kit.keep(hills()); const rows = 54, across = 40, at = [], index = [];
   for (let j = 0; j <= rows; j++) { const z = 34 - 460 * (j / rows) ** 2.1; for (let i = 0; i <= across; i++) { const x = (2 * i) / across - 1; at.push(x * (60 + (34 - z) * 0.95), 0, z); if (i < across && j < rows) { const a = j * (across + 1) + i, b = a + across + 1; index.push(a, a + 1, b, a + 1, b + 1, b); } } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setIndex(index);
   const o = kit.mesh(g, new THREE.ShaderMaterial({
-    side: THREE.DoubleSide, uniforms: { ...u, map: { value: map } },
-    vertexShader: `uniform sampler2D map; uniform float gone, time; varying vec2 on; varying float away, high, beside; ${FAR_GLSL}
-      void main() { vec3 p = position; on = vec2(p.x, p.z - gone) * 0.0042 + vec2(time * 0.0006, 0.0); high = textureLod(map, on, 0.0).b; p.y = ${CLOUDS.toFixed(1)} + (high - 0.5) * 22.0;
+    side: THREE.DoubleSide, uniforms: u,
+    vertexShader: `uniform sampler2D hills; uniform float gone, sea, time; varying vec2 on; varying float away, beside; ${FAR_GLSL} ${OVER_GLSL}
+      void main() { vec3 p = position; on = over_(p); p.y = ${CLOUDS.toFixed(1)} + (textureLod(hills, on, 0.0).b - 0.5) * 22.0;
         vec4 v = modelViewMatrix * vec4(p, 1.0); away = -v.z; beside = v.x / max(1.0, away); gl_Position = far_(v.xyz); }`,
-    fragmentShader: `uniform sampler2D map; uniform vec3 haze, dark, bright; uniform float clear, flash, time, flashAt; varying vec2 on; varying float away, high, beside;
+    fragmentShader: `uniform vec3 haze; uniform float clear; varying vec2 on; varying float away, beside; ${CLOUD_GLSL}
       void main() {
-        vec3 a = texture2D(map, on).rgb, b = texture2D(map, on * 3.7 + vec2(time * 0.0011, 0.3)).rgb, c = texture2D(map, on * 11.0 - vec2(0.2, time * 0.002)).rgb;
-        vec2 steep = (a.rg - 0.5) * 1.7 + (b.rg - 0.5) * 0.62 + (c.rg - 0.5) * 0.2; float up = a.b * 0.62 + b.b * 0.3 + c.b * 0.08;
-        float lit = clamp(0.5 + dot(steep, vec2(0.75, 1.5)), 0.0, 1.4) * smoothstep(0.3, 0.62, up); // the sides towards the moon
-        vec3 k = mix(dark, bright, lit * 0.8) + bright * 0.16 * pow(max(0.0, lit - 0.6), 2.0);
-        k += vec3(0.62, 0.68, 0.9) * flash * smoothstep(0.62, 0.3, up) * (0.25 + 0.75 * exp(-away * 0.004)) * 0.5;
-        float to = beside + 0.11; k += vec3(0.5, 0.53, 0.66) * (1.0 - flash) * bright * exp(-to * to * 26.0) * (0.25 + lit) * smoothstep(12.0, 90.0, away) * 0.8; // under the moon
+        vec3 k = cloud_(on, away, beside);
         k = mix(k, haze, 1.0 - exp(-pow(away / clear, 1.7))); gl_FragColor = vec4(k, 1.0); ${FINISH}
       }`,
   }), 'clouds'); o.frustumCulled = false; o.renderOrder = 4; return o;
@@ -122,11 +130,12 @@ export function townKit() {
       const g = mergeGeometries(all); all.forEach((x) => x.dispose()); all.length = 0; g.deleteAttribute('normal'); u.rooms ??= { value: kit.keep(paint(512, 1024, rooms, { repeat: [1, 1], seed: 31 })) };
       const o = kit.mesh(g, new THREE.ShaderMaterial({
         side: THREE.DoubleSide, vertexColors: true, uniforms: u,
-        vertexShader: `attribute float base; uniform float gone; varying vec3 colour_; varying vec2 on; varying float away, low; ${FAR_GLSL}
-          void main() { colour_ = color; on = uv; low = position.y; vec4 v = modelViewMatrix * vec4(position.xy, slid(base) + position.z, 1.0); away = -v.z; gl_Position = far_(v.xyz); }`,
-        fragmentShader: `uniform sampler2D rooms; uniform vec3 haze, dark, bright; uniform float clear, flash, awake; varying vec3 colour_; varying vec2 on; varying float away, low;
+        vertexShader: `attribute float base; uniform float gone, sea, time; varying vec3 colour_; varying vec2 on, ground; varying float away, low, beside; ${FAR_GLSL} ${OVER_GLSL}
+          void main() { colour_ = color; on = uv; low = position.y; vec3 p = vec3(position.xy, slid(base) + position.z); ground = over_(p); vec4 v = modelViewMatrix * vec4(p, 1.0); away = -v.z; beside = v.x / max(1.0, away); gl_Position = far_(v.xyz); }`,
+        fragmentShader: `uniform sampler2D rooms; uniform vec3 haze; uniform float clear, awake; varying vec3 colour_; varying vec2 on, ground; varying float away, low, beside; ${CLOUD_GLSL}
           void main() { vec3 k = colour_ * (1.0 + flash * 1.4) + texture2D(rooms, on).rgb * 1.1 * awake; k *= 1.0 - 0.3 * smoothstep(0.62, 0.8, abs(fract(on.y * 64.0) - 0.5) * 2.0) * exp(-away * 0.014) * step(0.02, on.y + on.x);
-            k = mix(k, mix(dark, bright, 0.24), 1.0 - smoothstep(${(CLOUDS - 1).toFixed(1)}, ${(CLOUDS + 13).toFixed(1)}, low)); k = mix(k, haze, 1.0 - exp(-pow(away / clear, 1.7))); k = mix(k, haze, smoothstep(${(LOOP - BEHIND - 60).toFixed(1)}, ${(LOOP - BEHIND - 5).toFixed(1)}, away)); gl_FragColor = vec4(k, 1.0); ${FINISH} }`,
+            float over = low - top_(texture2D(hills, ground).b); k = mix(k, cloud_(ground - vec2(0.0, max(0.0, over) * 0.0042), away, beside), 1.0 - smoothstep(1.5, 14.0, over)); // mist, and at its foot the cloud itself
+            k = mix(k, haze, 1.0 - exp(-pow(away / clear, 1.7))); k = mix(k, haze, smoothstep(${(LOOP - BEHIND - 60).toFixed(1)}, ${(LOOP - BEHIND - 5).toFixed(1)}, away)); gl_FragColor = vec4(k, 1.0); ${FINISH} }`,
       }), name); o.frustumCulled = false; o.renderOrder = 2; return o;
     },
   };

@@ -5,7 +5,8 @@ import * as THREE from 'three';
 export const LIGHTS = { noor: { core: '#f07a08', edge: '#ffbe4a' }, pale: { core: '#8fb0cf', edge: '#f2ead8' }, phone: { core: '#a9c4d8', edge: '#fff3dc' } };
 
 // A leaf of hair parts into locks towards its tip. holoHair: across it (-1 … 1) and along it (0 … 1); 0, 0 where there is no hair.
-const LOCKS = 'float holoLock = abs( fract( vHair.x * 2.0 + 0.5 ) - 0.5 ) * 2.0; if ( vHair.y > 0.0 && holoLock > 1.25 - 0.95 * vHair.y ) discard;\n';
+// Where a lock is hardly wider than a dot of the screen the leaf ends in one point instead of two: finer, it would only be rough.
+const LOCKS = 'float holoFar = saturate( fwidth( vHair.x ) * 4.0 - 0.4 ), holoLock = mix( abs( fract( vHair.x * 2.0 + 0.5 ) - 0.5 ) * 2.0, abs( vHair.x ), holoFar ); if ( vHair.y > 0.0 && holoLock > 1.25 - 0.95 * vHair.y ) discard;\n';
 const VERTEX = '\nvHolo = position; vec4 holoAt = vec4( transformed, 1.0 ); vHoloY = ( modelMatrix * holoAt ).y; vHair = holoHair;';
 const HEAD = 'uniform vec3 holoCore, holoEdge; uniform float holoMood, holoSolid, holoTime, holoStrength, holoLines; varying vec3 vHolo; varying float vHoloY; varying vec2 vHair;\n';
 // The colour of the shape (vertex colours, lit by the place) is what it is when it is real; as light only its brightness counts.
