@@ -310,8 +310,8 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
 
   // ---- coming, going, being away together ----
   const nearest = () => { const m = lobby.state.me; return m ? [...lobby.people].sort((a, b) => Math.hypot(a.x - m.x, a.z - m.z) - Math.hypot(b.x - m.x, b.z - m.z))[0] ?? null : null; };
-  function look() { stage.controls.target.set(0, 1.15, 0); const m = lobby.state.me, p = nearest(), far = p ? Math.max(1.5, Math.hypot(p.x - m.x, p.z - m.z)) : 0, a = (p ? Math.atan2(p.x - m.x, p.z - m.z) + Math.asin(Math.min(0.5, 0.105 * (4.6 + far) / far)) : m?.yaw ?? 0) + Math.PI; if (p && !lobby.state.ask) lobby.face(p.x, p.z); /* toward whoever is there, and a little to the side: our own back does not hide them */ stage.camera.position.set(4.6 * Math.sin(a), 2.15, 4.6 * Math.cos(a)); stage.controls.update(); }
-  let looked = false;
+  function look(m = lobby.state.me) { stage.controls.target.set(0, 1.15, 0); const p = nearest(), far = p ? Math.max(1.5, Math.hypot(p.x - m.x, p.z - m.z)) : 0, a = (p ? Math.atan2(p.x - m.x, p.z - m.z) + Math.asin(Math.min(0.5, 0.105 * (4.6 + far) / far)) : m?.yaw ?? 0) + Math.PI; if (p && !lobby.state.ask) lobby.face(p.x, p.z); /* toward whoever is there, and a little to the side: our own back does not hide them */ stage.camera.position.set(4.6 * Math.sin(a), 2.15, 4.6 * Math.cos(a)); stage.controls.update(); }
+  let looked = false, waited = false; // waited: the view while the room server has not answered
   let noAway = 0;
   function tellNo(text) { // why not, for a moment, where it is seen
     let p = document.getElementById('world-no'); if (!p) { p = el('p', { id: 'world-no' }); p.setAttribute('role', 'status'); document.body.append(p); }
@@ -323,7 +323,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
     if (lobby.state.on || away) return null;
     allow ??= forbidRecording('Nobody is recorded in the World');
     onEnter(); root.hidden = false; document.body.classList.add('in-world', 'on-square'); side.hidden = signs.hidden = hint.hidden = false; chat.show(true); trip.hidden = true;
-    unfold(false); looked = false; openIn.checked = !lobby.state.open; place('plaza'); showTricks(false); toStroke = null; petBtn.hidden = !pets?.pet;
+    unfold(false); looked = false; waited = false; openIn.checked = !lobby.state.open; place('plaza'); showTricks(false); toStroke = null; petBtn.hidden = !pets?.pet;
     if (pets?.pet) { petBtn.lastChild.textContent = pets.pet.name; petBtn.setAttribute('aria-label', `${pets.pet.name}: tricks`); petRow.replaceChildren(...[[LOVE, 'Stroke'], ...tricksOf(pets.pet.animal)].map(([k, label]) => button(label, () => pets.act(k)))); } pets?.onSquare((act) => lobby.pet(act), onGround);
     opener.setAttribute('aria-pressed', 'true'); lobby.enter();
     if (document.activeElement !== opener) more.focus({ preventScroll: true }); // what was pressed is gone: the keyboard goes on here
@@ -675,6 +675,11 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
       if (!lobby.state.on) return;
       chat.tick(dt); clouds.tick(dt); lobby.tick(dt, push()); const asked = lobby.state.ask; if (asked && !asked.date && !coming) { coming = true; prepare('streets'); drive.prepare(); } // a ride may come of it
       const me = lobby.state.me, mine = getAvatar(), g = ground();
+      if (!me && g && lobby.where) { // the room server has not answered, or is off: by the fountain, not in it
+        const w = lobby.where; g.position.set(-w.x, 0, -w.z); mine.object3d.rotation.y = w.yaw; mine.setWalk?.(0); mine.setSit?.(null);
+        if (!waited && !stage.gliding) { waited = true; look(w); }
+        return;
+      }
       if (!me || !g) return;
       strokeNear(dt); { const own = pets?.own, spot = own?.rig.high > 1 ? clearOfButtons(stage.camera.aspect, me.speed) : null; own?.update(dt, spot ? { ...me, spot } : me, me); }
       if (!looked && !stage.gliding) { looked = true; look(); } // behind us, toward the fountain

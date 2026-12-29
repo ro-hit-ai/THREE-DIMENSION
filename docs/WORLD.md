@@ -14,6 +14,9 @@ A city square in the evening, with lit cafés all round, where people walk about
    There are also stickers, voice messages (up to 30 seconds, played when one presses them), and **Selfie**: a picture of you both, taken only when both
    say yes. Each keeps it or throws it away on their own page. **Block** ends it and hides you from each other; **Back** goes to the square.
 
+**Coming in.** The room server says where you appear: at the edge of the square, looking at the fountain. Until it answers, or when it is off,
+you stand at its first spot, six metres from the fountain (`lobby.js` `COMING_IN`), never in the fountain's middle; nobody else is seen then.
+
 **Places.** The quick way to get about: press it and type what you want ("the beach", "a car ride with Asha", "sit down", someone's name), or press a picture. Your avatar walks to a person, a seat or the
 fountain by itself, also when the person walks on. For the beach, the mountains or a car ride you pick someone, and they are asked wherever they stand; for the beach, the mountains and the rooftop the group
 hangouts there are shown too. Touching someone's avatar, or **Go** beside their name, opens it with that person. They can always say no, and are then not asked again by you for a minute. An invitation nobody

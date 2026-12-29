@@ -6,6 +6,8 @@ import { LOVE, TRICKS } from '../pets/pet.js';
 
 export const WALK = 1.7, FOUNTAIN = 1.9, EDGE = 8.02; // metres a second; how near the middle and how far out one can go
 const SEND = 0.1, TURN = 9;
+/** Where one stands while the room server has not answered, or is off: on the square by the fountain, looking at it, not in its middle. The server's first spot (backend/app/lobby.py enter). */
+export const COMING_IN = Object.freeze({ x: 0, z: 6, yaw: Math.PI, speed: 0, seat: null });
 export const SIGNS = { wave: '👋', smile: '😊', heart: '❤️', laugh: '😂', dance: '🕺' };
 export const WHERE = { beach: ['beach', 'the beach'], mountains: ['mountains', 'the mountains'], candle: ['candle', 'a candlelit table'], drive: ['car', 'a car ride'] };
 /** Where a group hangout can be (backend/app/groups.py), and how many it can be for. */
@@ -111,6 +113,8 @@ export function createLobby({ connect, describe, storage, onChange = () => {}, o
   }
   const api = {
     get state() { return s; },
+    /** Where we stand: as the server says, or until it says (and while it cannot), COMING_IN; null off the square. */
+    get where() { return s.me ?? (s.on ? COMING_IN : null); },
     get people() { return [...people.values()]; },
     get blocked() { return [...blocked]; },
     enter() {

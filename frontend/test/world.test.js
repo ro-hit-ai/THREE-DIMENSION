@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { EDGE, FOUNTAIN, WALK, createLobby, onGround, whoIsHere } from '../src/world/lobby.js';
+import { COMING_IN, EDGE, FOUNTAIN, WALK, createLobby, onGround, whoIsHere } from '../src/world/lobby.js';
+import { SEATS } from '../src/world/seats.js';
 
 const store = (o = {}) => ({ o, getItem: (k) => o[k] ?? null, setItem(k, v) { o[k] = String(v); } });
 function start({ storage = store() } = {}) {
@@ -91,4 +92,20 @@ test('nothing lies over the buttons of "You met", and "Throw away" is dark on it
 });
 test('the square says who is here by name', () => {
   assert.equal(whoIsHere(['Leo']), 'Leo is here'); assert.equal(whoIsHere(['Leo', 'Asha']), 'Leo and Asha are here'); assert.equal(whoIsHere(['Leo', 'Asha', 'Ravi', 'Mia']), 'Leo, Asha and 2 more are here');
+});
+
+test('while the room server has not answered, or is off, one stands by the fountain and not in it; then where the server says', () => {
+  let on; const lobby = createLobby({ storage: store(), random: () => '0123456789abcdef-key', describe: () => ({ name: 'Asha', avatar: {} }), connect(o) { on = o; return { open: false, send() {}, close() {} }; } });
+  assert.equal(lobby.where, null, 'off the square: nowhere');
+  lobby.enter(); assert.equal(lobby.state.me, null);
+  const w = lobby.where; assert.equal(w, COMING_IN);
+  assert.deepEqual(onGround(w.x, w.z), [w.x, w.z], 'on the ground one may stand on');
+  assert.ok(Math.hypot(w.x, w.z) > FOUNTAIN + 2, 'well clear of the fountain');
+  assert.ok(SEATS.every((st) => Math.hypot(st.x - w.x, st.z - w.z) > 1.5), 'not on a bench or couch');
+  assert.ok(Math.abs(Math.atan2(Math.sin(w.yaw), Math.cos(w.yaw)) - Math.atan2(-w.x, -w.z)) < 1e-9 || Math.abs(Math.abs(w.yaw) - Math.PI) < 1e-9, 'looking at the fountain');
+  on.state('lost', 'no server'); assert.equal(lobby.where, COMING_IN, 'still there when it cannot be reached');
+  on.message({ type: 'lobby', you: { id: 'p1', x: 3, z: 4, yaw: 1 }, people: [] }); assert.deepEqual([lobby.where.x, lobby.where.z], [3, 4], 'the server\'s spot once it answers');
+  lobby.leave(); assert.equal(lobby.where, null);
+  const page = readFileSync(new URL('../src/world/index.js', import.meta.url), 'utf8');
+  assert.match(page, /if \(!me && g && lobby\.where\)/, 'the square is drawn round that spot until the server answers');
 });
