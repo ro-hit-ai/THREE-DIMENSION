@@ -73,7 +73,8 @@ export const SOL = Object.freeze({
 });
 
 export const TIDE = Object.freeze({
-  ax: 2.7, az: 1.85, // the wrist the watch is made on, an oval: half its width across, half its depth (hand.js scales it to the wrist seen)
+  ax: 2.85, az: 1.95, // the wrist the watch is made on, an oval: half its width across, half its depth; a 57 mm wide adult wrist, which a 38 mm
+  // case covers two thirds of. On a wrist seen (hand.js) the whole watch is sized to its width, as the camera's centimetres are only a guess
   case: 1.9, caseDepth: 0.62, bezel: 0.13, // a 38 mm case, 6.2 mm deep from the strap up, with a polished bezel
   strapWidth: 1.9, strapThick: 0.26, // a 19 mm leather strap
   lugs: 0.55, // how far the lugs reach out of the case along the arm, each side
@@ -335,26 +336,40 @@ export function buildSol(d = SOL) {
   return { metal: merge([band(d.inner, d.width, d.thick), basket, ...claws]), stone: lifted, girdle };
 }
 
-/** Where Tide's strap runs: round the wrist's oval, `off` outside it, from one lug under the wrist to the other, `n` points. */
-export function tidePath(n = 64, d = TIDE, off = d.strapThick / 2) {
-  const out = [], from = 0.5, to = 2 * Math.PI - 0.5; // angles from the top (+z): the case covers the top
-  for (let i = 0; i <= n; i++) { const a = lerp(from, to, i / n); out.push([Math.sin(a) * (d.ax + off), 0, Math.cos(a) * (d.az + off)]); }
-  return out;
+/** Where Tide's spring bars are, that the strap's two ends are wrapped round: out from the case at 12 and 6 o'clock (+x and -x), the lugs
+ * curving down to them from the case's side, level with the case's back, over the side of the wrist (a 47 mm lug to lug). */
+export const tidePin = (deep = TIDE.az, d = TIDE) => ({ x: d.case + 0.34, z: deep + d.strapThick * 0.6 - 0.15 });
+
+/**
+ * Where Tide's strap runs, in the wrist's centimetres, round a wrist of half width `across` and half depth `deep` (an oval across x and z):
+ * from under the case at +x, past the spring bar there, down onto the side of the wrist, all the way round under it, and up past the bar
+ * at -x to under the case again. The case covers the top.
+ * Its middle runs `off` out from the skin. `n` points round the wrist.
+ */
+export function tidePath(n = 64, d = TIDE, { across = d.ax, deep = d.az } = {}, off = d.strapThick / 2) {
+  const pin = tidePin(deep, d), a = across + off, b = deep + off;
+  const leave = Math.max(0.5, Math.asin(Math.min(0.97, pin.x / a))); // where the strap meets the wrist, from the top: at the pins' width, or a little out
+  const round = [];
+  for (let i = 0; i <= n; i++) { const t = leave + (2 * Math.PI - 2 * leave) * (i / n); round.push([Math.sin(t) * a, 0, Math.cos(t) * b]); }
+  const top = [pin.x, 0, pin.z], down = [Math.sin(leave) * a * 1.02, 0, Math.cos(leave) * b + 0.35 * (pin.z - Math.cos(leave) * b)]; // from the pin it bends down to the skin
+  const under = [d.case - 0.12, 0, pin.z]; // its ends go in under the case, past the bars, so no gap shows between the two
+  return [under, ...smooth([top, down, ...round, [-down[0], 0, down[2]], [-pin.x, 0, pin.z]], 1), [-under[0], 0, under[2]]];
 }
 
-/** Tide's strap: a flat ribbon `strapWidth` wide along the arm (y) and `strapThick` thick, along tidePath. Returns { position, index }. */
-export function tideStrap(d = TIDE, n = 64) {
-  const path = tidePath(n, d), position = [], index = [], h = d.strapWidth / 2, t = d.strapThick / 2;
-  path.forEach(([x, , z], i) => {
-    const o = unit([x / (d.ax ** 2), 0, z / (d.az ** 2)]); // out from the oval
-    for (const [along, out] of [[-h, -t], [h, -t], [h, t], [-h, t]]) position.push(x + o[0] * out, along, z + o[2] * out);
+/** Tide's strap: a flat ribbon `strapWidth` wide along the arm (y) and `strapThick` thick, along tidePath, joined to both lug pins. */
+export function tideStrap(d = TIDE, n = 64, wrist = {}) {
+  const path = tidePath(n, d, wrist), position = [], index = [], h = d.strapWidth / 2, t = d.strapThick / 2, m = path.length;
+  path.forEach((p, i) => {
+    const q = path[Math.min(m - 1, i + 1)], r = path[Math.max(0, i - 1)], along = unit(sub(q, r));
+    let o = [along[2], 0, -along[0]]; if (o[0] * p[0] + o[2] * p[2] < 0) o = mul(o, -1); // out from the wrist, square to the strap
+    for (const [w, out] of [[-h, -t], [h, -t], [h, t], [-h, t]]) position.push(p[0] + o[0] * out, w, p[2] + o[2] * out);
   });
-  for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) { const p = 4 * i, q = 4 * (i + 1), l = (k + 1) % 4; index.push(p + k, p + l, q + k, p + l, q + l, q + k); }
-  for (const [i, flip] of [[0, true], [n, false]]) { const p = 4 * i; index.push(...(flip ? [p, p + 2, p + 1, p, p + 3, p + 2] : [p, p + 1, p + 2, p, p + 2, p + 3])); }
+  for (let i = 0; i < m - 1; i++) for (let k = 0; k < 4; k++) { const p = 4 * i, q = 4 * (i + 1), l = (k + 1) % 4; index.push(p + k, p + l, q + k, p + l, q + l, q + k); }
+  for (const [i, flip] of [[0, true], [m - 1, false]]) { const p = 4 * i; index.push(...(flip ? [p, p + 2, p + 1, p, p + 3, p + 2] : [p, p + 1, p + 2, p, p + 2, p + 3])); }
   return { position, index };
 }
 
-/** Where the dial's middle is (the face of the dial, under the crystal), in the wrist's centimetres. */
-export const tideDial = (d = TIDE) => [0, 0, d.az + d.strapThick + d.caseDepth * 0.78];
+/** Where the dial's middle is (the face of the dial, under the crystal), in the wrist's centimetres, on a wrist `deep` half deep. */
+export const tideDial = (d = TIDE, deep = d.az) => [0, 0, deep + d.strapThick + d.caseDepth * 0.78];
 /** Is a point inside the wrist (and the arm behind it), as the watch is made on: an oval column along y. */
 export const insideWrist = ([x, , z], d = TIDE) => (x / d.ax) ** 2 + (z / d.az) ** 2 < 1;

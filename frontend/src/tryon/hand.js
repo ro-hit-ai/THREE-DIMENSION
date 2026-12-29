@@ -23,9 +23,13 @@ export const FINGER_PER_PALM = 0.29;
 export const WRIST_PER_PALM = Object.freeze({ across: 0.86, deep: 0.59 });
 /** Where the ring sits along the finger's first segment, from the knuckle (13) to the middle joint (14). */
 export const RING_AT = 0.3;
-/** How far up the arm from the wrist point (0) the watch's middle sits, in palm widths: just above the wrist's joint, where the arm is
- * still where the hand says (a bent wrist turns the arm away from the hand's line further up). */
-export const WATCH_BACK = 0.08;
+/** How far up the arm from the wrist point (0) the watch's middle sits, in palm widths: about 1.5 cm, just above the wrist's joint and its
+ * bone, where people wear a watch, and where the arm is still where the hand says (a bent wrist turns the arm away from the hand's line further up). */
+export const WATCH_BACK = 0.2;
+/** How far from the palm's guess the arm seen in the picture may make the wrist: a measured width outside this is taken for a wrong edge. */
+export const WRIST_SEEN = Object.freeze({ least: 0.6, most: 2.2, shift: 0.6 });
+/** How far the watch's dial is turned from the back of the hand's way towards the camera (0: none, 1: straight at it). */
+export const TURN_TO_SEE = 0.9;
 
 /**
  * Each of the 21 points in the camera's space (centimetres). hand: { image: [21 points {x,y,z}], world: [21 points {x,y,z}, metres] };
@@ -78,13 +82,66 @@ export function ringFrame(points, palm, left) {
  * straight from the hand (from the knuckles' middle through the wrist). 12 o'clock points across the wrist towards the little finger, so
  * the crown (3 o'clock) is towards the hand on a left wrist and towards the elbow on a right one, as people wear them.
  */
-export function watchFrame(points, palm, left) {
-  const knuckles = mul(add(points[5], points[17]), 0.5), y = unit(sub(add(knuckles, points[9]), mul(points[0], 2))), back = backOfHand(points, left);
-  const z = unit(sub(back, mul(y, dot(back, y))));
-  let x = cross(y, z); // towards the little finger on a right hand, the thumb on a left one
-  const at = add(points[0], mul(y, -WATCH_BACK * palm));
+export function watchFrame(points, palm, left, seen = null) {
+  const { x: x0, y, z, at: at0 } = wristAxes(points, palm, left);
+  let x = x0, at = at0, across = (WRIST_PER_PALM.across * palm) / 2, fitted = false;
+  const k = WRIST_PER_PALM.deep / WRIST_PER_PALM.across;
+  if (seen && seen.a > 0 && seen.b > 0 && seen.u) {
+    // the arm's two edges in the picture, along u: an oval round the arm's middle shows half its width as sqrt((across x.u)^2 + (deep z.u)^2)
+    const u = unit(seen.u), half = (seen.a + seen.b) / 2, shift = (seen.a - seen.b) / 2;
+    const wide = half / Math.max(0.3, Math.hypot(dot(x, u), k * dot(z, u)));
+    if (wide > across * WRIST_SEEN.least && wide < across * WRIST_SEEN.most && Math.abs(shift) < across * WRIST_SEEN.shift) { across = wide; at = add(at, mul(u, shift)); fitted = true; }
+  }
   if (left) x = mul(x, -1); // turned half round about z: 12 o'clock towards the little finger there too
-  return { matrix: frame(x, left ? mul(y, -1) : y, z, at, 1), wrist: { across: (WRIST_PER_PALM.across * palm) / 2, deep: (WRIST_PER_PALM.deep * palm) / 2 } };
+  return { matrix: frame(x, left ? mul(y, -1) : y, z, at, 1), wrist: { across, deep: across * k }, fitted };
+}
+
+/** The wrist's axes and middle, before any fitting to the arm seen: y along the arm towards the fingers, z out of its back, x across. */
+export function wristAxes(points, palm, left) {
+  const knuckles = mul(add(points[5], points[17]), 0.5), y = unit(sub(add(knuckles, points[9]), mul(points[0], 2))), back = backOfHand(points, left);
+  const at = add(points[0], mul(y, -WATCH_BACK * palm)), flat = (v) => unit(sub(v, mul(y, dot(v, y)))); // square to the arm
+  // out of the back of the wrist: the back of the hand's way, turned part of the way to the camera, as people turn a wrist to see a watch
+  // (and as the hand's back is not quite the arm's: a turn of the wrist moves the case off the arm's top, which the picture cannot show)
+  const z = flat(add(mul(flat(back), 1 - TURN_TO_SEE), mul(flat(mul(at, -1)), TURN_TO_SEE)));
+  return { x: cross(y, z), y, z, at };
+}
+
+/**
+ * Where to look for the arm's edges in the picture, square to the arm through the watch's place. aspect: the picture's width over its height.
+ * Returns { centre: [x, y] (0..1 from the left and the top), dir: [dx, dy] (a unit step in the picture, x and y in picture heights, y down),
+ * expect: the arm's half width the palm suggests (picture heights), perHeight: centimetres for a picture height there, u: dir in the camera's space }.
+ */
+export function wristLine(points, palm, left, aspect, fov = FOV_DEGREES) {
+  const { y, at } = wristAxes(points, palm, left), T = Math.tan((fov * Math.PI) / 360);
+  const seenAt = (p) => [(p[0] / -p[2]) / (2 * T), -(p[1] / -p[2]) / (2 * T)]; // in picture heights, y down
+  const c = seenAt(at), up = seenAt(add(at, y)), along = unit([up[0] - c[0], up[1] - c[1], 0]), dir = [-along[1], along[0]];
+  const perHeight = 2 * T * -at[2];
+  return { centre: [c[0] / aspect + 0.5, c[1] + 0.5], dir, expect: ((WRIST_PER_PALM.across * palm) / 2) / perHeight, perHeight, u: [dir[0], -dir[1], 0] };
+}
+
+/**
+ * The arm's edges either side of `centre` along `dir`, in a small picture (RGBA `px`, `w` by `h`; centre and expect in its pixels): how far
+ * each edge is (+dir as a, -dir as b), from where its colour stops being the arm's (taken from the middle of the line). Five lines a little
+ * apart along the arm, each side's middle value; a side with no edge found within reach is null.
+ */
+export function armEdges(px, w, h, centre, dir, expect) {
+  const at = (x, y) => { const i = 4 * (Math.min(h - 1, Math.max(0, Math.round(y))) * w + Math.min(w - 1, Math.max(0, Math.round(x)))); return [px[i], px[i + 1], px[i + 2]]; };
+  const along = [-dir[1], dir[0]], found = { a: [], b: [] };
+  for (const o of [-0.3, -0.15, 0, 0.15, 0.3]) {
+    const c = [centre[0] + along[0] * o * expect, centre[1] + along[1] * o * expect], pick = (t) => at(c[0] + dir[0] * t, c[1] + dir[1] * t);
+    const ref = [0, 1, 2].map((k) => { const v = [-0.3, -0.2, -0.1, 0, 0.1, 0.2, 0.3].map((t) => pick(t * expect)[k]).sort((p, q) => p - q); return v[3]; });
+    const sum = ref[0] + ref[1] + ref[2] + 1, chroma = [ref[0] / sum, ref[1] / sum];
+    const isArm = ([r, g, b]) => { const s = r + g + b + 1; return Math.hypot(r / s - chroma[0], g / s - chroma[1]) < 0.075 && s / sum > 0.3 && s / sum < 2.1; }; // the arm's own colour, in its light or its shade
+    for (const [side, sign] of [['a', 1], ['b', -1]]) {
+      let off = 0;
+      for (let t = Math.round(0.3 * expect); t <= (WRIST_SEEN.most + 0.4) * expect; t++) {
+        off = isArm(pick(sign * t)) ? 0 : off + 1;
+        if (off === 3) { found[side].push(t - 2.5); break; }
+      }
+    }
+  }
+  const mid = (v) => (v.length ? [...v].sort((p, q) => p - q)[Math.floor(v.length / 2)] : null);
+  return { a: mid(found.a), b: mid(found.b) };
 }
 
 /** The hours, minutes and seconds hands' turns (radians, clockwise from 12) at a time. */
