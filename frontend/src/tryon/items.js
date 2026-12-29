@@ -119,7 +119,7 @@ export function buildAurel(d = AUREL) {
   const lens = { position: [mid[0], mid[1], z(mid[0]) + 0.05, ...rim.flatMap((p) => [p[0], p[1], p[2] + 0.005])], index: [] };
   for (let i = 0; i < rim.length; i++) lens.index.push(0, 1 + i, 1 + ((i + 1) % rim.length));
   const front = both(merge(metal)), side = both(merge(temples));
-  return { front, temples: side, metal: merge([front, side]), lens: both(lens), tip: both(tip), pad: both(pad), hinge };
+  return { front, temples: side, metal: merge([front, side]), lens: both(lens), tip: both(tip), pad: both(pad), hinge, padAt, padN };
 }
 
 /** A path made rounder: each corner replaced by `k` points of a smooth curve through the middles (Chaikin-like, ends kept). */

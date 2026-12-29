@@ -12,6 +12,7 @@ import { CANON } from './faceCanon.js';
 import { FOV_DEGREES, apply, coverCrop, createSwing, lightFrom } from './pose.js';
 import { HEAD, MIRA } from './items.js';
 import { makeEarrings, makeGlasses, dispose } from './pieces.js';
+import { createRoomReflections, createSparkles, facetsOf } from './realism.js';
 
 const BACKGROUND_VERT = /* glsl */`varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 1.0, 1.0); }`;
 const BACKGROUND_FRAG = /* glsl */`uniform sampler2D map; uniform vec4 crop; varying vec2 vUv;
@@ -25,15 +26,16 @@ void main() {
  * @param canvas the WebGL canvas (the page shows it mirrored when the view is a mirror; this draws the camera's own view)
  * @returns { setPicture(picture, w, h), setFace(matrix|null, dt), setLight(samples), wear(kind, item|null), split(x|null), render(), size(), capture(), thumbnail(item) }
  */
-export function createTryOnScene(canvas, { pixelRatio = Math.min(globalThis.devicePixelRatio || 1, 2) } = {}) {
+export function createTryOnScene(canvas, { pixelRatio = Math.min(globalThis.devicePixelRatio || 1, 2), glints = true, shadows = true } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(pixelRatio);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05; // for the pieces; the picture is shown as it is
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.enabled = shadows; renderer.shadowMap.type = THREE.PCFShadowMap;
   const scene = new THREE.Scene();
   const pmrem = new THREE.PMREMGenerator(renderer);
-  const room = new RoomEnvironment(); scene.environment = pmrem.fromScene(room, 0.03).texture; dispose(room); pmrem.dispose();
+  const room = new RoomEnvironment(); scene.environment = pmrem.fromScene(room, 0.03).texture; dispose(room); pmrem.dispose(); // until the camera's room is known
+  const reflections = createRoomReflections(renderer), sparkles = createSparkles(scene);
   const camera = new THREE.PerspectiveCamera(FOV_DEGREES, 4 / 3, 2, 3000); // centimetres
 
   // the picture, behind everything
@@ -53,12 +55,13 @@ export function createTryOnScene(canvas, { pixelRatio = Math.min(globalThis.devi
     const ear = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), hidden); ear.position.set(s * 7.95, 1.25, -4.5); ear.scale.set(0.35, 2.7, 1.55); ear.rotation.y = s * 0.25; occluders.add(ear);
   }
   occluders.traverse((o) => { o.renderOrder = -10; }); face.add(occluders);
-  const catcher = new THREE.Mesh(faceGeo, new THREE.ShadowMaterial({ opacity: 0.2, depthWrite: false })); catcher.receiveShadow = true; catcher.renderOrder = 1; face.add(catcher);
+  const catcher = new THREE.Mesh(faceGeo, new THREE.ShadowMaterial({ opacity: 0.26, depthWrite: false })); catcher.receiveShadow = true; catcher.renderOrder = 1; face.add(catcher);
 
   // the lamps
   const around = new THREE.HemisphereLight(0xffffff, 0x8a7a70, 0.8); scene.add(around);
   const key = new THREE.DirectionalLight(0xffffff, 2); key.castShadow = true;
-  key.shadow.mapSize.set(512, 512); key.shadow.radius = 7; // a thin wire's shadow is soft and faint key.shadow.bias = -0.0004; key.shadow.normalBias = 0.03;
+  key.shadow.mapSize.set(256, 256); key.shadow.radius = 3; // coarse and filtered: a thin wire's shadow is a soft, faint shade, as in life
+  key.shadow.bias = -0.0006; key.shadow.normalBias = 0.02;
   Object.assign(key.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 5, far: 120 });
   scene.add(key, key.target);
   let light = lightFrom({ left: [0.2, 0.15, 0.12], right: [0.2, 0.15, 0.12], top: [0.2, 0.15, 0.12], bottom: [0.2, 0.15, 0.12], all: [0.2, 0.2, 0.2] });
@@ -73,9 +76,15 @@ export function createTryOnScene(canvas, { pixelRatio = Math.min(globalThis.devi
     const was = worn[kind];
     if (was) { face.remove(was.group ?? was.studs); dispose(was.group ?? was.studs); if (was.drops) for (const d of was.drops) { scene.remove(d); dispose(d); } }
     worn[kind] = null;
+    key.castShadow = shadows && (kind === 'glasses' ? !!item : !!worn.glasses); // only the glasses cast a shadow on the face: no shadow work without them
     if (!item) { if (kind === 'earrings') drops = null; return; }
     if (kind === 'glasses') { const group = makeGlasses(item); face.add(group); worn.glasses = { item, group }; }
-    if (kind === 'earrings') { const e = makeEarrings(item); face.add(e.studs); for (const d of e.drops) { d.visible = false; scene.add(d); } worn.earrings = { item, ...e }; drops = e; for (const s of swings) s.reset(); }
+    if (kind === 'earrings') {
+      const e = makeEarrings(item); face.add(e.studs); for (const d of e.drops) { d.visible = false; scene.add(d); }
+      const stone = e.drops[0].children.find((c) => c.userData.stone), facets = stone ? facetsOf(stone.geometry) : null;
+      worn.earrings = { item, ...e, stones: facets ? e.drops.map((d) => ({ mesh: d.children.find((c) => c.userData.stone), facets, tint: stone.material.color.getHex() })) : [] };
+      drops = e; for (const s of swings) s.reset();
+    }
   }
 
   function size() {
@@ -133,20 +142,35 @@ export function createTryOnScene(canvas, { pixelRatio = Math.min(globalThis.devi
     const tint = new THREE.Color(...light.tint);
     key.color.copy(tint); key.intensity = light.keyPower;
     around.color.copy(tint); around.groundColor.copy(tint).multiplyScalar(0.55); around.intensity = light.around;
-    scene.environmentIntensity = light.exposure;
+    scene.environmentIntensity = roomKnown ? 1.15 : light.exposure;
+  }
+
+  // the main lamp's direction in the camera's space (it is measured in the face's own)
+  const keyWorld = () => { const d = v.fromArray(light.key); if (faceMatrix) d.transformDirection(face.matrix); return d.toArray(); };
+  let roomKnown = false;
+  /** The reflections from the camera picture (call about once a second; app.js does). */
+  function setRoom(picture) {
+    scene.environment = reflections.update(picture, { ...light, keyWorld: keyWorld() });
+    roomKnown = true; scene.environmentIntensity = 1.15;
   }
 
   function render() {
+    const stones = worn.earrings?.stones ?? [];
+    if (glints && stones.length && face.visible) {
+      const k = keyWorld(), top = new THREE.Vector3(0, 1, 0.35).normalize().toArray();
+      sparkles.update(stones, [{ dir: k, power: 0.5 * light.keyPower }, { dir: top, power: 0.7 * light.around }, { dir: [0, 0, 1], power: 0.45 }], faceScale, performance.now() / 1000); // the main lamp, the light overhead, the screen in front
+    } else sparkles.hide();
     renderer.setScissorTest(false);
     renderer.render(scene, camera);
     if (splitAt != null && splitAt > 0) { // the part before: the picture alone
       const w = canvas.clientWidth, h = canvas.clientHeight;
       const shown = [face.visible, ...(drops?.drops ?? []).map((d) => d.visible)];
       face.visible = false; for (const d of drops?.drops ?? []) d.visible = false;
+      const glints = scene.children.filter((o) => o.isSprite && o.visible); for (const g of glints) g.visible = false;
       renderer.setScissorTest(true); renderer.setScissor(0, 0, splitAt * w, h); renderer.setViewport(0, 0, w, h);
       renderer.render(scene, camera);
       renderer.setScissorTest(false);
-      face.visible = shown[0]; (drops?.drops ?? []).forEach((d, i) => { d.visible = shown[i + 1]; });
+      face.visible = shown[0]; (drops?.drops ?? []).forEach((d, i) => { d.visible = shown[i + 1]; }); for (const g of glints) g.visible = true;
     }
     if (toClose) { toClose.close?.(); toClose = null; }
   }
@@ -162,7 +186,7 @@ export function createTryOnScene(canvas, { pixelRatio = Math.min(globalThis.devi
     for (const item of items) {
       const holder = new THREE.Group(); shop.add(holder);
       if (item.kind === 'glasses') {
-        const g = makeGlasses(item); g.rotation.set(0.12, -0.55, 0); holder.add(g);
+        const g = makeGlasses(item); g.rotation.set(0.12, -0.55, 0); g.traverse((o) => { if (o.userData.onSkin) o.visible = false; }); holder.add(g);
         look.position.set(0, 4.5, 34); look.lookAt(0, 2.4, 0); look.fov = 28;
       } else {
         const e = makeEarrings(item);
@@ -181,10 +205,10 @@ export function createTryOnScene(canvas, { pixelRatio = Math.min(globalThis.devi
     return urls;
   }
 
-  return { renderer, scene, camera, face, worn, setPicture, setFace, setLight, wear, size, render, thumbnails,
+  return { renderer, scene, camera, face, worn, setPicture, setFace, setLight, setRoom, wear, size, render, thumbnails,
     /** null: no before/after; else the share of the canvas, from its left, that shows the picture without the pieces. */
     split(x) { splitAt = x == null ? null : Math.max(0, Math.min(1, x)); },
     get light() { return light; }, get faceMatrix() { return faceMatrix; },
-    dispose() { for (const k of Object.keys(worn)) wear(k, null); renderer.dispose(); },
+    dispose() { for (const k of Object.keys(worn)) wear(k, null); reflections.dispose(); renderer.dispose(); },
   };
 }

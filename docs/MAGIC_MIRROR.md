@@ -42,11 +42,24 @@ picture is stored or sent. A photo exists only after the shutter is pressed, and
   strength of the lamps and of the reflections, the face's colour a soft tint. The pieces cast soft shadows on the face.
 - **Swing.** Each earring's stone hangs on a short link and swings when the head moves (a damped pendulum, `createSwing`).
 
+## Step 2: realism (`realism.js`)
+
+- **Your room in the shine.** About once a second a heavily blurred copy of the camera picture becomes the environment the metal and the
+  stones reflect (the room behind you as the camera sees it; the same, mirrored, in front of you), with the main lamp measured on your face as a
+  bright patch and a soft light overhead. Gold in a warm room looks warm; in a dim room the shine is dim.
+- **Sparkle.** Each frame, every facet of a stone is checked against the lamps (the main lamp, the light overhead and the screen in front of
+  you): where a facet mirrors one into the camera, a small star is drawn (`facetGlints`). The stones also split light a little into colours.
+- **Shadows.** Soft (variance shadow maps, blurred), from the frame's front only, and a soft shade on the nose under each pad.
+- **Steadier.** The tracker knows well where the face is in the picture and how big it looks, and less well how far away it is: from frame to
+  frame the depth and the size wobble together. The face's place is now smoothed as the picture sees it, and its depth on its own, more
+  strongly, so that wobble no longer makes the glasses grow and shrink. Turns are followed more closely than in step 1.
+
 ## Checks
 
-- `npm test -- tryon`: the maths and the shapes (no browser).
+- `npm test -- tryon`: the maths and the shapes (no browser), the smoothing against a made-up depth wobble, the glints.
 - `.github/workflows/render-tryon.yml` (`tools/render-tryon.mjs`): rendered faces (no real person) turn, nod, tilt and shake in front of
   Chrome's fake camera; the real page follows them with the real tracker on a desktop window and a phone-sized one. Pictures go on the branch
-  `render-shots-tryon`. Its frame rates are those of software drawing on a cloud computer, not of a phone.
+  `render-shots-tryon` (`render-shots-tryon-realism` for step 2's branch). A still face with a webcam's grain measures how much the glasses
+  shake, as drawn and as read. Its frame rates are those of software drawing on a cloud computer, not of a phone.
 
 Not checked by these: a real face, a real camera, a real phone's speed, Safari and Firefox.
