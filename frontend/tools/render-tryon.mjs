@@ -59,7 +59,7 @@ async function open(video, viewport, extra = {}) {
   await page.waitForSelector('#mm-cards .card img', { timeout: 120000 }).catch(() => {});
   return { browser, page };
 }
-const shot = (page, name) => page.screenshot({ path: path.join(out, `${name}.png`) });
+const shot = (page, name) => page.screenshot({ path: path.join(out, `${name}.png`), timeout: 120000 }).catch((e) => console.log(`no picture ${name}: ${e.message.split('\n')[0]}`)); // the World's square draws slowly here: a missed picture is reported, it does not stop the checks
 /** A close-up of the face (and below it, for earrings) at the size the screen shows it. */
 async function closeup(page, name, { below = 0.35 } = {}) {
   const b = await page.evaluate(() => window.magicMirror.faceBox()), vp = page.viewportSize();
@@ -178,10 +178,11 @@ const f = (n, d = 2) => (n == null ? 'null' : n.toFixed(d));
   check('world: the app opens the World by itself', results.world.inWorld, `${results.world.inWorld ? 'in the World' : 'not in the World'} after ${results.world.seconds.toFixed(0)} s, at ${results.world.url}`);
   check('world: the avatar\'s look has the pieces from the mirror', results.world.look?.eyewear === 'aurel-gold' && results.world.look?.earrings === 'mira-emerald' && results.world.look?.necklace === 'lyra-emerald', JSON.stringify(results.world.look));
   check('world: the note is used once, and a reload does not walk in again', results.world.note === null && !results.world.url.includes('go=world'), `note ${results.world.note}, at ${results.world.url}`);
-  for (let i = 0; i < 3; i++) { await page.waitForTimeout(3000); await shot(page, `world-2-square-${i}`); }
+  for (let i = 0; i < 2; i++) { await page.waitForTimeout(3000); await shot(page, `world-2-square-${i}`); }
+  const ctx = page.context(); await page.close(); // the square, drawn in software, would slow the studio's pictures
   results.world.outside = outside.splice(fromHere); // the app's own requests are reported, not checked here (this check is about Magic Mirror)
   // closer: the avatar in the studio, Style > Extras shows the face, Jewellery stays there
-  const app = await page.context().newPage(); watch(app, 'app');
+  const app = await ctx.newPage(); watch(app, 'app');
   await app.goto(`${base}/index.html`);
   await app.waitForSelector('#dress-toggle', { timeout: 120000 }).catch(() => {});
   await app.waitForFunction(() => !document.querySelector('#still:not(.gone)'), null, { timeout: 180000 }).catch(() => {});
