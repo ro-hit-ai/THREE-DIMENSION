@@ -555,8 +555,11 @@ async function checkHealth() {
 }
 let missed = 0, bannerText = '';
 /** What is wrong, in plain words; detail: for whoever can repair it. Written only when it changes, so it is read out once. */
+/** How much room the message takes under the top bar: the rest of the page begins under it (style.css --top). */
+const roomForBanner = () => document.body.style.setProperty('--stale', staleBanner.hidden ? '0px' : `${staleBanner.offsetHeight}px`);
+new ResizeObserver(roomForBanner).observe(staleBanner);
 function banner(text, detail = '') {
-  staleBanner.hidden = !text;
+  staleBanner.hidden = !text; roomForBanner();
   if (text === bannerText) return;
   bannerText = text; staleBanner.textContent = text;
   if (detail && !FRIENDS) { const more = document.createElement('details'); more.className = 'trouble-how'; more.append(Object.assign(document.createElement('summary'), { textContent: 'How to fix it' }), Object.assign(document.createElement('p'), { textContent: detail })); staleBanner.append(more); }

@@ -57,7 +57,7 @@ import { YEARS, keepYear, keptYear, yearOf } from './years.js';
 import { createYearLook } from './yearsLook.js';
 
 const KEYS = { ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0] };
-const EYES = 1.686;
+const EYES = 1.686, ALONE_AFTER = 8000; // milliseconds without an answer from the room server before the line says one is alone here
 
 function el(tag, props = {}, ...kids) { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(Boolean)); return e; }
 const button = (text, act, className = '') => { const b = iconWords(el('button', { type: 'button', className }), text); b.addEventListener('click', act); return b; };
@@ -203,6 +203,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
     go(id) { const p = theirFriend(id); if (p) { closeFriends(); travel.open({ who: p.id }); } },
   }, () => { if (lobby.state.on) { drawFriends(); glass?.news(); } });
   const glass = dating?.phone ? createWorldPhone({ root, getAvatar, calm: reducedMotion, friends: dating.phone, here: (id) => !!theirFriend(id), go(id) { const p = theirFriend(id); if (p) travel.open({ who: p.id }); } }) : null; // a friend's message lights it up in our hand
+  let cameIn = 0; // when we came onto the square, for what the line says while the room server does not answer
   let listKey = '', unfolded = null; // whose Mute, Block and Report are open
   function personRow(p) {
     const named = (b, words) => { b.setAttribute('aria-label', words); return b; }, open = unfolded === p.id;
@@ -217,7 +218,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
     const s = lobby.state, people = lobby.people;
     if (!s.on) { note.textContent = ''; return; }
     sync();
-    count.textContent = s.error ? s.error : !s.ready ? 'Coming in…' : people.length ? whoIsHere(people.map((p) => p.name)) : nobodyHere(s.cars, s.groups.filter((g) => g.names.length < g.size));
+    count.textContent = s.error ? s.error : !s.ready ? (performance.now() - cameIn > ALONE_AFTER ? 'Just you here for now' : 'Coming in…') : people.length ? whoIsHere(people.map((p) => p.name)) : nobodyHere(s.cars, s.groups.filter((g) => g.names.length < g.size));
     count.dataset.kind = s.error ? 'error' : '';
     drawFriends(); hopIn.hidden = !s.ride; if (s.ride) iconWords(hopIn, `[car] Hop back in with ${s.ride.with}`);
     note.textContent = s.note; nameRow.hidden = s.dating; join.hidden = !s.ready || s.dating || !dating || !ownServer();
@@ -341,7 +342,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
     if (lobby.state.on || away) return null;
     allow ??= forbidRecording('Nobody is recorded in the World');
     onEnter(); root.hidden = false; document.body.classList.add('in-world', 'on-square'); side.hidden = signs.hidden = hint.hidden = false; chat.show(true); trip.hidden = true;
-    unfold(false); looked = false; waited = false; openIn.checked = !lobby.state.open; place('plaza'); showTricks(false); toStroke = null; petBtn.hidden = !pets?.pet;
+    unfold(false); looked = false; waited = false; cameIn = performance.now(); setTimeout(draw, ALONE_AFTER + 100); openIn.checked = !lobby.state.open; place('plaza'); showTricks(false); toStroke = null; petBtn.hidden = !pets?.pet;
     if (pets?.pet) { petBtn.lastChild.textContent = pets.pet.name; petBtn.setAttribute('aria-label', `${pets.pet.name}: tricks`); petRow.replaceChildren(...[[LOVE, 'Stroke'], ...tricksOf(pets.pet.animal)].map(([k, label]) => button(label, () => pets.act(k)))); } pets?.onSquare((act) => lobby.pet(act), onGround);
     opener.setAttribute('aria-pressed', 'true'); lobby.enter();
     if (document.activeElement !== opener) more.focus({ preventScroll: true }); // what was pressed is gone: the keyboard goes on here

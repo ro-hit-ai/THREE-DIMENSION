@@ -9,8 +9,10 @@
   --t-small: 12px; --t-body: 14px; --t-strong: 15px; --t-title: 18px; --t-big: 24px; /* the sizes of letters; only the greeting on Home is larger */
   --r-small: 10px; --r-card: 14px; --r-sheet: 20px; --r-pill: 999px; /* corners: small things, cards and tiles, sheets, buttons and chips */
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --top: 56px; --rail: 84px; --drawer: 376px; --stage-left: var(--rail); --stage-bottom: 0px;
+  --bar: 56px; --rail: 84px; --drawer: 376px; --stage-left: var(--rail); --stage-bottom: 0px;
 }
+/* --bar: the top bar's height; --top: where the rest begins, under the bar and under a message about the studio when there is one (main.js banner) */
+body { --top: calc(var(--bar) + var(--stale, 0px)); }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; } /* display rules must not win over the hidden attribute */
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); overflow: hidden; }
@@ -18,7 +20,7 @@ body { font-size: var(--t-body); line-height: 1.45; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* ---- layout: a computer or a tablet ---- */
-#topbar { position: fixed; z-index: 13; left: 0; right: 0; top: 0; height: var(--top); display: flex; align-items: center; gap: 10px; padding: 0 16px; background: var(--surface); border-bottom: 1px solid var(--line); }
+#topbar { position: fixed; z-index: 13; left: 0; right: 0; top: 0; height: var(--bar); display: flex; align-items: center; gap: 10px; padding: 0 16px; background: var(--surface); border-bottom: 1px solid var(--line); }
 #topbar h1 { display: flex; align-items: center; gap: 10px; margin: 0 auto 0 0; font-size: var(--t-strong); font-weight: 700; letter-spacing: -0.01em; white-space: nowrap; }
 #topbar h1 svg { width: 30px; height: 30px; padding: 6px; border-radius: var(--r-small); background: var(--accent); fill: none; stroke: var(--on-accent); stroke-width: 2.2; stroke-linecap: round; }
 #rail { position: fixed; z-index: 12; left: 0; top: var(--top); bottom: 0; width: var(--rail); display: flex; flex-direction: column; gap: 6px; padding: 12px 8px; overflow-y: auto; scrollbar-width: none; background: var(--surface); border-right: 1px solid var(--line); }
@@ -78,7 +80,7 @@ body:not([data-panel]) #drawer { display: none; }
 @media (max-width: 860px) { :root { --rail: 74px; --drawer: 306px; } #rail { padding: 10px 5px; } #drawer .drawer-tabs { margin-inline: 8px; } #drawer .drawer-tabs button { padding: 4px 3px; font-size: var(--t-small); } #drawer-head { padding-left: 14px; } #drawer > :is(aside, section) { padding-inline: 14px; } }
 /* ---- a low screen (a phone on its side): the menu is only pictures ---- */
 @media (max-height: 520px) and (min-width: 561px) {
-  :root { --top: 46px; --rail: 58px; --drawer: 330px; }
+  :root { --bar: 46px; --rail: 58px; --drawer: 330px; }
   #rail { padding: 6px; }
   .nav-btn { min-height: 46px; }
   .nav-btn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -87,7 +89,7 @@ body:not([data-panel]) #drawer { display: none; }
 }
 /* ---- a phone: the menu along the bottom, the drawer a sheet above it, the avatar over that ---- */
 @media (max-width: 560px), (max-width: 1100px) and (orientation: portrait) {
-  :root { --top: 50px; --nav-h: calc(62px + env(safe-area-inset-bottom)); --sheet: 47vh; --sheet: 47dvh; --stage-left: 0px; --stage-bottom: var(--nav-h); }
+  :root { --bar: 50px; --nav-h: calc(62px + env(safe-area-inset-bottom)); --sheet: 47vh; --sheet: 47dvh; --stage-left: 0px; --stage-bottom: var(--nav-h); }
   body[data-panel] { --stage-left: 0px; --stage-bottom: calc(var(--nav-h) + var(--sheet) - 18px); } /* the sheet's round corners lie on the picture */
   body[data-panel='chat-panel'] { --sheet: max(54dvh, min(390px, 62dvh)); } /* room for the answers */
   body[data-panel='speech-panel']:not(:has(#speech-options[open])) { --sheet: 272px; }
@@ -115,8 +117,8 @@ body:not([data-panel]) #drawer { display: none; }
 .badge[data-state='down'] .dot { background: var(--bad); }
 .badge[data-state='stale'] .dot { background: var(--warn); }
 /* one clear message when the backend and the page do not match (shown once, not repeated on every health check) */
-#stale-banner { position: fixed; top: calc(var(--top) + 10px); left: 50%; transform: translateX(-50%); max-width: min(640px, 90vw); z-index: 20; padding: 10px 14px; border-radius: var(--r-card); background: #3a2a10; color: #ffe2b5; border: 1px solid var(--warn); font-size: var(--t-body); }
-@media (min-width: 1000px) { #stale-banner { left: calc(50% + 170px); max-width: 520px; } } /* beside the panel and the photo card, not over them */
+#stale-banner { position: fixed; z-index: 12; top: var(--bar); left: 0; right: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; column-gap: 12px; padding: 7px 16px; background: #33260f; color: #ffe2b5; border-bottom: 1px solid rgb(255 190 90 / 0.35); font-size: var(--t-small); line-height: 1.35; text-align: center; } /* a strip under the bar: everything else begins under it (--top), so it never lies over a panel */
+body.in-story #stale-banner { display: none; } /* a story needs nothing of the studio */ #stale-banner .trouble-how { margin: 0; }
 
 /* ---- controls, the same everywhere ---- */
 button {

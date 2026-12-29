@@ -1,0 +1,48 @@
+# Pictures of the screens people see first (tools/render-screens.mjs): Home, the World, Magic Mirror and the story card, on a desktop window and a
+# phone-sized one, for a before and after of a polish. Rendered faces only. The pictures go on a branch named after the commit: render-screens-<commit>.
+name: Screens
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [polish-round]
+    paths: ['frontend/**', '.github/workflows/render-screens.yml']
+
+permissions:
+  contents: write # only to put the pictures on their branch
+
+jobs:
+  screens:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - name: Install Playwright (outside the project's dependencies)
+        run: |
+          npm install --no-save --no-package-lock playwright@1.49.1
+          npx playwright install --with-deps chromium
+      - name: Start the test page server
+        run: |
+          npx vite --config vite.meshtest.config.js --port 5190 --strictPort > vite.log 2>&1 &
+          for i in $(seq 60); do curl -sf -o /dev/null http://localhost:5190/index.html && break; sleep 1; done
+      - name: Take the pictures
+        run: node tools/render-screens.mjs http://localhost:5190 screens
+      - name: Put the pictures on their branch
+        if: always()
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          cd screens || exit 0
+          OUT="render-screens-${GITHUB_SHA::7}"
+          git init -q -b "$OUT"
+          echo "Screens of ${GITHUB_SHA} (${GITHUB_REF_NAME}), made by .github/workflows/render-screens.yml. Rendered faces only." > README.md
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Screens of ${GITHUB_SHA}"
+          git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$OUT"
