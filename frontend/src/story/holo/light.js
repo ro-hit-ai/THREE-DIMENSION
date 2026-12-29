@@ -20,7 +20,8 @@ const SHINE = `
   if ( vHair.y > 0.0 ) holoBody *= 1.12 - 0.55 * holoLock * ( 0.4 + 0.6 * vHair.y );
   float holoShine = saturate( holoBody * holoStrength ) * mix( 0.35, 1.0, holoMood ) * holoThin;
   vec3 holoLight = mix( holoCore, holoEdge, saturate( holoRim * 1.1 + holoTone * holoForm * 0.75 ) );
-  outgoingLight = mix( holoLight, outgoingLight, holoSolid );
+  // real: the skin is painted pale, for light; under the strong lamps of a place it is held back, so that it is fur and hide and not plaster
+  vec3 holoReal = outgoingLight * 0.5; holoReal /= 1.0 + 0.55 * dot( holoReal, vec3( 0.30, 0.59, 0.11 ) ); outgoingLight = mix( holoLight, holoReal, holoSolid );
   float holoCover = mix( holoShine, 1.0, holoSolid );
 `;
 

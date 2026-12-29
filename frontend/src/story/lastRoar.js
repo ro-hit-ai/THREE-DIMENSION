@@ -7,6 +7,7 @@ const M = 'Mina', line = (text, when, cue) => ({ text, when, cue }), mina = (tex
 export const LAST_ROAR = {
   id: 'last-roar', title: 'The Last Roar', year: '2049', era: '2049', minutes: 10,
   about: 'The city is rising above the clouds. Below, the last real lion is left behind.',
+  built: ['oldcity'], // the street was lived in until tonight
   real: ['lion'], // Noor is real; the circus at the end is already made of light
   first: 'call',
   scenes: {
@@ -36,7 +37,7 @@ export const LAST_ROAR = {
       place: 'skyroad', look: 'flight',
       says: [
         mina('Hold tight, the lifts make their own weather.', { way: 'storm' }),
-        mina('Look at the towers. Empty already. Nobody turned off the signs.', { way: 'towers' }),
+        mina('Look at the towers. Empty already, and nobody turned off the lights.', { way: 'towers' }),
         mina('The zoo’s guide lights are still on. Fly through them and the car finds the gate.'),
       ],
       task: { kind: 'fly', ask: 'Fly through the guide lights', ids: ['s1', 's2', 's3', 's4', 's5', 's6', 's7', 's8'], need: [{ when: { way: 'storm' }, n: 6 }, { n: 8 }] },
@@ -66,18 +67,18 @@ export const LAST_ROAR = {
           { id: 'record', words: 'Record his roar', when: { take: 'recorder' } }, { id: 'call', words: 'Blow the silver whistle', when: { take: 'whistle' } },
         ],
       },
-      next: [{ when: { fate: 'lift' }, go: 'lift' }, { when: { fate: 'stay' }, go: 'stay' }, { when: { fate: 'record' }, go: 'record' }, { go: 'whistle' }],
+      next: [{ when: { fate: 'lift' }, go: 'lift' }, { when: { fate: 'stay' }, go: 'stay' }, { when: { fate: 'record' }, go: 'voice' }, { go: 'whistle' }],
     },
     lift: {
-      place: 'terrace', look: 'free', end: 'lift',
+      place: 'terrace', look: 'free', cast: 'roof', end: 'lift',
       says: [
         'He fits, just. On the roof of the new city he steps out of the car and stands very still.',
-        'Then he runs, over the terraces and the gardens, and people come out of their homes to see a real lion.',
-        mina('Look at them. Nobody up here has ever seen one. Now they’ll remember.', undefined, 'midnight'),
+        line('Then he runs, round and round, and all over the city people come to their windows to see a real lion.', undefined, 'runs'),
+        mina('Look at them. Most of them never came to see him once. Now they’ll remember him.', undefined, 'midnight'),
       ],
     },
     stay: {
-      place: 'oldcity', look: 'light', end: 'stay',
+      place: 'oldcity', look: 'light', cast: 'away', cut: true, end: 'stay',
       says: [
         'You open the zoo gate as wide as it goes. Noor walks past you into the empty street, and does not look back.',
         'The lamps you woke stay on behind him, one after another, as far as you can see.',
@@ -85,11 +86,18 @@ export const LAST_ROAR = {
         'High in a dark house, a window opens. Not everybody went up after all.',
       ],
     },
+    voice: {
+      place: 'oldcity', look: 'noor',
+      says: [
+        line('He roars once, long and low, and the recorder in your hand shakes.', undefined, 'roars'),
+        line('Then he lies down and closes his eyes.', undefined, 'lies'),
+      ],
+      next: 'record',
+    },
     record: {
       place: 'circus', look: 'home', end: 'record', real: [], // years later: the Noor in the ring is made of light
       says: [
-        'He roars once, long and low, and the recorder in your hand shakes. Then he lies down and closes his eyes.',
-        'Years later that roar plays in a new circus above the clouds, under a lion made of light.',
+        line('Years later that roar plays in a new circus above the clouds, under a lion made of light.', undefined, 'roars'),
         mina('They called the lion of light Noor. It was my idea. It was the least I could do.', undefined, 'dance'),
         line('The lion of light lies down in the ring, his ears turned to the floor, as if he could still hear the real one.', undefined, 'lies'),
       ],

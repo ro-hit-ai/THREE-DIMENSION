@@ -29,6 +29,8 @@ export function createPlayer({ beats, notesOf, volume, make = () => new (window.
   }
   const api = {
     get playing() { return name; },
+    /** Whether it can be heard: a browser holds the sound back until the page is touched. */
+    get ready() { return !!ctx && ctx.state !== 'suspended'; },
     /** Every frame. what: one of the names, or null; clock: seconds since it began; loud: 0 to 1, for a while quieter. What sounds soon is given to the sound card a little ahead, so a slow picture does not make it stumble. */
     tick(what, clock = 0, loud = 1) {
       if (what !== name) { api.stop(); if (!what || !open()) return; name = what; level = loud; next = Math.ceil(clock / beats[name]); out = ctx.createGain(); out.gain.value = volume * loud; out.connect(ctx.destination); ctx.resume?.()?.catch?.(() => {}); }

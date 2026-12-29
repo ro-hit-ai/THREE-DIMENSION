@@ -25,7 +25,7 @@ one's own seat, looking out through the windscreen: the driver sees the steering
 **Screen** on the panel chooses what it shows (`carScreen.js`): **Map** (the way to the next stop, the car's front up), **Sea** (a calm sea
 at the end of the day, drawn here), **Music** (the radio's beat) or **Your video**: a video chosen from this device, which plays in this
 browser only and is never uploaded or sent. A video plays at its own size, a 4K one too where the device can play it; the shows drawn here
-are 1280 by 720. What the screen shows is one's own: the other one in the car does not see it. The checks: `npm test -- carscreen`, and
+are 960 by 540, and are drawn anew only when there is something new to see (the map of a standing car: once a minute). What the screen shows is one's own: the other one in the car does not see it. The checks: `npm test -- carscreen`, and
 `tools/render-car.mjs` (`car-test.html`, `.github/workflows/render-car.yml`), pictures on the branch `render-shots-car`.
 A video plays in the car only: in a place it stops, and it goes on when one is back in the car. One hears either the video or the music, whichever was chosen last;
 the picture goes on without its sound under the music, and the music goes on for the other one, whoever's video is heard.

@@ -23,7 +23,8 @@ Three stories with Noor, picked on the first card (*Which story?*); the one who 
 They hang together: the small lamp Noor takes in 1934 is the one that "is older than the city" in 2090; in 2049 Mina's whistle is answered for the last
 time for forty years; the roar recorded in 2049 is what the Circus of Light plays. A scene of a new story says which scene of its place it plays (`look`,
 `stories.js actOf`): the places, the animals and the music know those of the first story. `real` names the animals that are real, not made of light;
-`hide` those that are not there at all; `phone: false` keeps the glass phone away. `stories.js` lists them in the order of their years.
+`hide` those that are not there at all; `cast` says what the animals do where it is not what goes with the place's scene (`stories.js castOf`); `cut: true` lets it get dark for a
+moment although the place stays; `built` names the places that stand as they were in the story's year (`placeOf`: `oldcity-1934`, `oldcity-2049`, `circus-1934`); `sounds` changes the sound of a thing; `phone: false` keeps the glass phone away. `stories.js` lists them in the order of their years.
 
 ## Files
 
@@ -41,7 +42,8 @@ Everything is fetched only when a story is opened (`import()`), so the first dow
 
 ## How two play
 
-One page leads and alone says how far the story is; the other sends what it found and wants until it is heard. Each reads at its own speed. A choice counts when both want the same. If they
+One page leads and alone says how far the story is; the other sends what it found and wants until it is heard. Each reads at its own speed, and the next
+scene waits until both have read to the end (the other one says so with every message, `read`), 60 seconds at most. The one who was asked plays nothing until the first message says which story it is. A choice counts when both want the same. If they
 want different things they have 45 seconds to talk, then a coin decides; if only one answers, that counts after 60. If one leaves, the other goes on alone. The flight: both lean, and
 the car does what both together want. One cannot fail; a missed spark comes again.
 
@@ -71,6 +73,9 @@ A function like those in `src/places/index.js`: `(options) => { group, backgroun
 | `oldcity` | below, noor, light, answer | `l1` … `l4`, `lion`, `eyes` | a street that has been empty for sixty years: plants on the walls, one parked car, a bus stop, fog. The street lamps come on with `lit`. In `light` all lamps down the street wake up one after the other and a window opens; in `answer` two eyes that reflect light at the end of the street |
 
 Not heavier than the rooftop is now (triangles, draw calls), calm mode (`reducedMotion`) without fast movement, nothing downloaded, no package.
+
+A place may also give `cue(name)`, called when a line's cue comes; `spots.seats`: then the two sit; `spots.round`: the way a real lion runs on the terrace; `spots.beside`, `spots.far`: where Noor lies
+down at dawn, and where the two lions go. *Leave* goes back to where the story was opened: the World, or Home (`onOut`).
 
 ## What a hologram gives
 

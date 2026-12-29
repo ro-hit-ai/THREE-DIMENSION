@@ -9,5 +9,9 @@ export const storyOf = (id) => STORIES.find((s) => s.id === id) ?? null;
 export const yearOf = (story) => story.year ?? /\b(\d{4})\b/.exec(story.scenes[story.first].says[0])?.[1] ?? '';
 /** Which of its place's scenes a scene plays (places/, cast.js and sound.js know those of the first story). */
 export const actOf = (story, name) => story.scenes[name].look ?? name;
+/** What the animals do in a scene (cast.js): what goes with the place's scene, unless the story says something else. */
+export const castOf = (story, name) => story.scenes[name].cast ?? actOf(story, name);
+/** The place as it was in the story's year: its name in places/index.js. */
+export const placeOf = (story, place) => (story.built?.includes(place) ? `${place}-${story.era}` : place);
 /** The animals that are real in a scene, not made of light. */
 export const realIn = (story, name) => story.scenes[name].real ?? story.real ?? [];

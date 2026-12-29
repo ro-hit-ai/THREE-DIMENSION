@@ -11,7 +11,7 @@ export const LAST_CIRCUS = {
     call: {
       place: 'terrace',
       says: [
-        'The year is 2090. The city floats above the clouds, and nobody alive has seen a real lion.',
+        'The year is 2090. The city floats above the clouds, and hardly anyone alive has seen a real lion.',
         line('It is late. Your phone lights up in your hand.', undefined, 'ring'),
         zoya('You picked up. Good. I’m Zoya. I run the Circus of Light.'),
         zoya('Noor is gone. Our lion. He never leaves the ring, and tonight he walked out through the wall.'),

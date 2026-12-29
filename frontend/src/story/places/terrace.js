@@ -57,7 +57,8 @@ export function terrace({ calm = () => false } = {}) {
   }
   const place = {
     group: kit.group, background: '#10142a', fog: ['#42385c', 60, 200], light: { key: 0.84, keyTint: 0xffd8ac, front: 4.8, frontTint: 0xffd6ac, rim: 3.0, rimTint: 0xb0bcf4, room: 1 },
-    spots: { eye: [0, 1.95, 5.2], at: [0, 1.5, -2], me: [-0.55, 0.5, 0.5], them: [0.66, 0.35, -0.5], lion: [0.05, 0, -1.7, 0], run: [[0.05, 0, -1.7], [0.1, 1.1, EDGE], ...ROOFS.map(([x, y, z]) => [x, y + 0.05, z]), [-3, 8, -45], [3, 14, -50]] },
+    spots: { eye: [0, 1.95, 5.2], at: [0, 1.5, -2], me: [-0.55, 0.5, 0.5], them: [0.66, 0.35, -0.5], lion: [0.05, 0, -1.7, 0], run: [[0.05, 0, -1.7], [0.1, 1.1, EDGE], ...ROOFS.map(([x, y, z]) => [x, y + 0.05, z]), [-3, 8, -45], [3, 14, -50]],
+      round: [[0.05, 0, -1.7], [1.7, 0, -1.6], [2.9, 0, 0.3], [2.1, 0, 2.1], [0, 0, 2.7], [-2.2, 0, 2.2], [-3.1, 0, 0.4], [-1.8, 0, -1.5], [0.05, 0, -1.7]] }, // on the ground, round the two
     when(name) { scene = name; time = 0; const away = name === 'free'; place.spots.me = away ? [-0.72, 0.5, 2.7] : [-0.55, 0.5, 0.5]; place.spots.them = away ? [0.76, 0.35, -2.75] : [0.66, 0.35, -0.5]; drive(); }, // with the call one sees their faces, at the end what they see
     lit() {},
     update(dt) {

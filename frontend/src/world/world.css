@@ -130,7 +130,7 @@ body.in-world #stage-record { display: none; } /* nobody is filmed by someone th
 .world-pad { position: absolute; right: 18px; bottom: calc(var(--trip, 180px) + 24px); width: 124px; height: 124px; border-radius: 50%; background: rgb(var(--glass) / 0.55); border: 2px solid rgba(255, 255, 255, 0.35); touch-action: none; pointer-events: auto; }
 .world-pad[hidden] { display: none; } .world-pad i { position: absolute; inset: 36px; border-radius: 50%; background: rgba(255, 255, 255, 0.85); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4); }
 .world-trip.driving.open ~ .world-pad { display: none; }
-@media (min-width: 900px) and (orientation: landscape) { .world-trip.driving { left: 16px; bottom: 16px; transform: none; width: 316px; } .world-pad, .world-trip.driving.open ~ .world-pad { display: block; bottom: 40px; right: 40px; } .world-pad[hidden] { display: none !important; } }
+@media (min-width: 900px) and (orientation: landscape) { .world-trip.driving { left: 16px; bottom: 16px; transform: none; width: 316px; } .world-trip.driving.beside:has(~ .world-pad[hidden]) { left: auto; right: 16px; } /* the driver has the car's big screen on the left */ .world-pad, .world-trip.driving.open ~ .world-pad { display: block; bottom: 40px; right: 40px; } .world-pad[hidden] { display: none !important; } }
 /* the paint of the car: one row that is pushed sideways, in place of the wheel's row, so the car stays in sight; with somebody beside us it is under More */
 .world-paints { display: flex; gap: 8px; padding: 5px; overflow-x: auto; scrollbar-width: none; } .world-paints[hidden], .world-cars[hidden], .world-trip.painting > :is(.world-wheel, .world-where, form) { display: none; } #world .world-trip.painting > .world-foot > button:not(.world-colour, .world-back) { display: none; }
 #world .world-cars { gap: 6px; } #world .world-cars > button { flex: 1; padding-inline: 4px; white-space: nowrap; } #world .world-cars > button[aria-pressed='true'] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
@@ -323,9 +323,10 @@ body.on-square[data-panel='dating-panel'] #world { left: var(--stage-left); }
 @media (max-width: 560px) { .world-years { left: 10px; right: 78px; top: 62px; width: auto; max-height: calc(100% - 140px); } } /* under the line that says who is here, never over it, and clear of the chat at the bottom */
 /* the picture's colour in each year: the lamps' own light is laid on the place (world/yearsLook.js); this is the film of the time over all of it */
 body.in-world:not(.in-story)[data-year] #stage canvas { transition: filter 0.6s; }
-body.in-world:not(.in-story)[data-year='2026'] #stage canvas { filter: sepia(0.4) hue-rotate(178deg) saturate(0.75) contrast(1.2) brightness(1.1); } /* the warm place turned to the cold blue white of LED light */
+body.in-world:not(.in-story)[data-year='2026'] #stage canvas { filter: saturate(0.6) contrast(1.14) brightness(1.16); } /* the cold blue white of LED light: a cold glass over it (below), so every colour stays what it is */
 body.in-world:not(.in-story)[data-year='2010'] #stage canvas { filter: sepia(0.62) saturate(1.75) hue-rotate(-12deg) contrast(1.06) brightness(0.92); } /* one deep orange over everything, the sky too */
-body.in-world:not(.in-story)[data-year='1990'] #stage canvas { filter: saturate(0.8) contrast(0.94) brightness(0.84); }
+body.in-world:not(.in-story)[data-year='1990'] #stage canvas { filter: saturate(0.85) contrast(1.14) brightness(0.66); } /* fewer lamps: properly dark between two of them */
 body.in-world:not(.in-story)[data-year='1950'] #stage canvas { filter: sepia(0.5) saturate(0.75) contrast(1.04) brightness(0.82); }
 body.in-world:not(.in-story)[data-year='1934'] #stage canvas { filter: grayscale(0.5) sepia(0.6) contrast(1.08) brightness(0.74); }
+body.in-world:not(.in-story)[data-year='2026'] #stage::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: #bcd4ff; mix-blend-mode: multiply; }
 body.in-world:not(.in-story):is([data-year='1950'], [data-year='1934']) #stage::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse farthest-corner, transparent 58%, rgb(14 10 4 / 0.55)); } /* the dark round the edge of an old picture */
