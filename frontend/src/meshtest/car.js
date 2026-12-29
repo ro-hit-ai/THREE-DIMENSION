@@ -29,10 +29,11 @@ async function start() {
   /** A video made here, of a few seconds (a moving picture drawn on a canvas, recorded): to play on the screen as if chosen from the device. */
   async function madeVideo(seconds = 3) {
     const c = Object.assign(document.createElement('canvas'), { width: 640, height: 360 }), g = c.getContext('2d'), type = ['video/webm;codecs=vp8', 'video/webm'].find((t) => MediaRecorder.isTypeSupported(t));
-    const rec = new MediaRecorder(c.captureStream(24), { mimeType: type }), parts = [];
+    c.style.cssText = 'position:fixed;left:0;top:0;width:64px;height:36px;opacity:0.01'; document.body.append(c); // in the page: a canvas nowhere gives its stream no frames
+    const stream = c.captureStream(0), track = stream.getVideoTracks()[0], rec = new MediaRecorder(stream, { mimeType: type }), parts = [];
     rec.ondataavailable = (e) => { if (e.data.size) parts.push(e.data); }; rec.start(250); const t0 = performance.now();
-    await new Promise((done) => { (function draw() { const t = (performance.now() - t0) / 1000; g.fillStyle = `hsl(${(t * 90) % 360} 70% 45%)`; g.fillRect(0, 0, 640, 360); g.fillStyle = '#fff'; g.font = '600 64px sans-serif'; g.fillText('A test video', 120 + 40 * Math.sin(t * 2), 200); if (t < seconds) requestAnimationFrame(draw); else done(); })(); });
-    const stopped = new Promise((done) => { rec.onstop = done; }); rec.stop(); await stopped;
+    await new Promise((done) => { (function draw() { const t = (performance.now() - t0) / 1000; g.fillStyle = `hsl(${(t * 90) % 360} 70% 45%)`; g.fillRect(0, 0, 640, 360); g.fillStyle = '#fff'; g.font = '600 64px sans-serif'; g.fillText('A test video', 120 + 40 * Math.sin(t * 2), 200); track.requestFrame(); if (t < seconds) requestAnimationFrame(draw); else done(); })(); });
+    const stopped = new Promise((done) => { rec.onstop = done; }); rec.stop(); await stopped; c.remove();
     made = { type, parts: parts.length, bytes: parts.reduce((n, p) => n + p.size, 0) };
     return new File(parts, 'A test video.webm', { type: 'video/webm' });
   }
