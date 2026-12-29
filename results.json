@@ -1,0 +1,192 @@
+{
+ "desktopMale": {
+  "frames": 110,
+  "found": 110,
+  "fps": 2.618943692710607,
+  "trackMs": 437.66795872936075,
+  "drawMs": 17.56750446441599,
+  "alignOfEyes": 0.02436782349716437,
+  "alignOfEyes90": 0.05141029407406382,
+  "alignPx": 1.0986504541585425,
+  "light": {
+   "key": [
+    0.23139738210445668,
+    0.40507487774244194,
+    0.8804160396214178
+   ],
+   "keyPower": 1.87532983934504,
+   "around": 0.44560718165956303,
+   "tint": [
+    0.9999677993703416,
+    0.9406904942223271,
+    0.8612708537254361
+   ],
+   "exposure": 0.819405220189773
+  },
+  "wearing": {
+   "glasses": "aurel-gold",
+   "earrings": null,
+   "necklaces": null
+  }
+ },
+ "sparkles": 4,
+ "necklace": {
+  "wearing": "lyra-sapphire",
+  "pendant": true
+ },
+ "desktopFemale": {
+  "frames": 135,
+  "found": 135,
+  "fps": 0.7790588968525809,
+  "trackMs": 724.0917186696933,
+  "drawMs": 4.528986483656491,
+  "alignOfEyes": 0.029845620625510376,
+  "alignOfEyes90": 0.040932600387755015,
+  "alignPx": 1.2011657127195112,
+  "light": {
+   "key": [
+    0.2290247765166724,
+    0.34611225348148,
+    0.9067124688067167
+   ],
+   "keyPower": 2.1411243424949205,
+   "around": 0.6312852524082412,
+   "tint": [
+    0.9999898115195222,
+    0.9657047504187097,
+    0.8726145918000983
+   ],
+   "exposure": 1.0387170305136315
+  },
+  "wearing": {
+   "glasses": null,
+   "earrings": "mira-sapphire",
+   "necklaces": "lyra-sapphire"
+  }
+ },
+ "phone": {
+  "frames": 44,
+  "found": 44,
+  "fps": 0.5192916861401174,
+  "trackMs": 569.6403685426144,
+  "drawMs": 15.290309667529604,
+  "alignOfEyes": 0.03006388862513638,
+  "alignOfEyes90": 0.04002632896532522,
+  "alignPx": 1.589760918163537,
+  "light": {
+   "key": [
+    0.20853355160175757,
+    0.3491031285109505,
+    0.9000404104910614
+   ],
+   "keyPower": 2.3991396791387585,
+   "around": 0.6568024202128023,
+   "tint": [
+    0.9992375866947856,
+    0.9704185263263192,
+    0.8773866009717791
+   ],
+   "exposure": 1.1213140673436448
+  },
+  "wearing": {
+   "glasses": "aurel-silver",
+   "earrings": "mira-ruby",
+   "necklaces": "lyra-ruby"
+  }
+ },
+ "world": {
+  "inWorld": true,
+  "url": "/",
+  "note": null,
+  "look": {
+   "eyewear": "aurel-gold",
+   "earrings": "mira-emerald",
+   "necklace": "lyra-emerald"
+  },
+  "seconds": 22.289,
+  "outside": [],
+  "pressed": [
+   "Extras",
+   "None",
+   "Aurel gold",
+   "None",
+   "Jewellery",
+   "Gold",
+   "Lyra emerald",
+   "Mira emerald",
+   "Watch",
+   "None",
+   "None"
+  ]
+ },
+ "still": {
+  "frames": 80,
+  "found": 80,
+  "fps": 3.813518924588002,
+  "trackMs": 308.9726551268994,
+  "drawMs": 2.048213065833016,
+  "alignOfEyes": 0.02458826783197407,
+  "alignOfEyes90": 0.025264590637845658,
+  "alignPx": 1.1081806650518584,
+  "light": {
+   "key": [
+    0.22272850568198602,
+    0.4369921091624138,
+    0.8709362509475507
+   ],
+   "keyPower": 1.9521179404016011,
+   "around": 0.4206245035186619,
+   "tint": [
+    0.9998643068116453,
+    0.9389755844753095,
+    0.8462600553167421
+   ],
+   "exposure": 0.8165538309529367
+  },
+  "wearing": {
+   "glasses": "aurel-gold",
+   "earrings": null,
+   "necklaces": null
+  },
+  "shake": {
+   "frames": 70,
+   "raw": 0.09472024834924862,
+   "drawn": 0.06321331495466093,
+   "at30": 0.019270794212049025,
+   "raw30": 0.09305517762783226
+  }
+ },
+ "cost": {
+  "all": {
+   "fps": 1.6658004504324366,
+   "trackMs": 674.8621351885985,
+   "drawMs": 17.06271192893966,
+   "roomMs": 6.699999999953434,
+   "rooms": 4
+  },
+  "room": {
+   "fps": 2.331545814875262,
+   "trackMs": 446.8253557420886,
+   "drawMs": 5.8799914900793215
+  },
+  "shadow": {
+   "fps": 1.5995308042974161,
+   "trackMs": 691.2108343635635,
+   "drawMs": 13.790659650098647,
+   "roomMs": 7.899999999906868,
+   "rooms": 4
+  },
+  "glints": {
+   "fps": 1.5995841081318956,
+   "trackMs": 695.3410954757261,
+   "drawMs": 19.72536945985452,
+   "roomMs": 7,
+   "rooms": 4
+  },
+  "room,shadow,glints": {
+   "fps": 2.3327734677010707,
+   "trackMs": 444.63982916371157,
+   "drawMs": 3.916694939420436
+  }
+ }
+}
