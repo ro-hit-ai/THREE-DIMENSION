@@ -35,8 +35,8 @@ test('a year is kept in this browser; anything else stored means the World as it
 
 test('each year colours the picture in the World only, and the old ones darken its edges', () => {
   const css = fs.readFileSync(new URL('../src/world/world.css', import.meta.url), 'utf8');
-  for (const id of YEAR_IDS) assert.match(css, new RegExp(`body\\.in-world\\[data-year='${id}'\\] #stage canvas \\{ filter: [^}]+\\}`), id);
-  assert.match(css, /data-year='1950'\], \[data-year='1934'\]\) #stage::after/);
+  for (const id of YEAR_IDS) assert.match(css, new RegExp(`body\\.in-world:not\\(\\.in-story\\)\\[data-year='${id}'\\] #stage canvas \\{ filter: [^}]+\\}`), id);
+  assert.match(css, /data-year='1950'\], \[data-year='1934'\]\) #stage::after/); assert.doesNotMatch(css, /body\.in-world\[data-year/, 'not in a story');
 });
 
 function place() {
