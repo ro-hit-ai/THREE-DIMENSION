@@ -20,7 +20,9 @@ like then. Only you see it, and it is kept for your next visit; **As it is** goe
 lays its lamps over the place, and `world.css` gives the picture the colour of its time.
 
 **Coming in.** The room server says where you appear: at the edge of the square, looking at the fountain. Until it answers, or when it is off,
-you stand at its first spot, six metres from the fountain (`lobby.js` `COMING_IN`), never in the fountain's middle; nobody else is seen then.
+you stand at its first spot, six metres from the fountain (`lobby.js` `COMING_IN`), never in the fountain's middle; nobody else is seen then. The line at the top says "Coming in…" for the first eight seconds and "Just you here
+for now" after that, so it never hangs on "Coming in…". The "studio is not answering" warning is a strip under the top bar that moves the page down
+(`--stale` in `style.css`), so it never covers a panel.
 
 **Places.** The quick way to get about: press it and type what you want ("the beach", "a car ride with Asha", "sit down", someone's name), or press a picture. Your avatar walks to a person, a seat or the
 fountain by itself, also when the person walks on. For the beach, the mountains or a car ride you pick someone, and they are asked wherever they stand; for the beach, the mountains and the rooftop the group
