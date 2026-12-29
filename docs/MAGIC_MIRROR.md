@@ -99,7 +99,8 @@ made in code (`items.js` SOL, TIDE; `pieces.js` makeRing, makeWatch).
   with Rohith's OK). It is loaded only when a ring or a watch is chosen or its tab is opened, and it reads the same frame as the face tracker,
   in a worker of its own (`src/mirror/aside.js`), so the face goes on being followed while the hand's is loading; once it has found a hand, the
   picture waits for both, so the hand never lags behind it either. It runs on the processor, not the graphics card, whose first start held up the
-  whole mirror. One hand at a time.
+  whole mirror. It gets a small picture (640 pixels at most) already read into ordinary memory: from the card's own, it had to wait for the face
+  on every picture. One hand at a time.
 - **Where the hand is** (`hand.js`, maths only). The tracker gives 21 points of the hand in the picture, with their depth against the wrist,
   and the same points in metres (the hand's true shape). The lengths of the palm's bones, as seen and as they are, give how far the hand is;
   with that, every point is put in the camera's space in centimetres, where the face's pieces are drawn too.

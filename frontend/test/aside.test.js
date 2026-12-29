@@ -1,7 +1,7 @@
 // The face and the hand in two workers (src/mirror/aside.js): the mirror goes on while the hand's is loading.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readAside } from '../src/mirror/aside.js';
+import { HAND_PICTURE, handSize, readAside } from '../src/mirror/aside.js';
 
 const later = () => new Promise((ok) => setTimeout(ok));
 /** Workers that answer when they are told to; the face's at once. */
@@ -29,3 +29,6 @@ test('a hand tracker that cannot start or breaks does not harm the face', async 
   } finally { console.error = was; }
 });
 test('without workers the page reads by itself', async () => { const was = console.warn; console.warn = () => {}; try { assert.equal(await readAside({ open() { throw new Error('none'); }, here: () => 'on the page' }), 'on the page'); } finally { console.warn = was; } });
+test('the hand gets a small picture of the same shape, never a larger one', () => {
+  assert.deepEqual([handSize(1280, 720), handSize(720, 1280), handSize(640, 480), handSize(320, 240)], [[640, 360], [360, 640], [640, 480], [320, 240]]); assert.equal(Math.max(...handSize(1920, 1080)), HAND_PICTURE);
+});
