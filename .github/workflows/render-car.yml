@@ -1,13 +1,12 @@
 # The car's driver's view and its big screen (tools/render-car.mjs, car-test.html): checks and pictures, on a desktop window and a phone-sized
 # one, with software drawing. Also every test, and the app's build. The pictures go on the branch render-shots-car, replaced each run.
+# It runs for a pull request only (and by hand): a push and its pull request both running it would both put pictures on that branch at once.
 name: Car check
 
 on:
   workflow_dispatch:
   pull_request:
     paths: ['frontend/src/world/rideView.js', 'frontend/src/world/carScreen.js', 'frontend/src/places/car.js', 'frontend/car-test.html', 'frontend/src/meshtest/car.js', 'frontend/tools/render-car.mjs', '.github/workflows/render-car.yml']
-  push:
-    branches: [car-front-view]
 
 permissions:
   contents: write # only to put the pictures on their branch
