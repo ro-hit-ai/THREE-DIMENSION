@@ -165,7 +165,7 @@ export function makeWatch(item, { lite = false } = {}) {
   const caseH = dial[2] - base - 0.03; // its top just under the dial, so the two never fight over the same depth
   group.add(up(new THREE.Mesh(new THREE.CylinderGeometry(d.case, d.case * 0.96, caseH, 64), metal), base + caseH / 2));
   const bezel = new THREE.Mesh(new THREE.TorusGeometry(d.case - d.bezel / 2, d.bezel / 2, 12, 64), polish); bezel.position.z = dial[2] + 0.02; bezel.scale.z = 0.8; group.add(bezel);
-  const face = new THREE.Mesh(new THREE.CircleGeometry(d.case - d.bezel, 64), new THREE.MeshPhysicalMaterial({ color: DIAL[item.dial] ?? DIAL.navy, ...(item.dial === 'black' ? { roughness: 0.55, metalness: 0.05, clearcoat: 0.05, envMapIntensity: 0.35 } : { roughness: item.dial === 'cream' ? 0.55 : 0.32, metalness: item.dial === 'cream' ? 0 : 0.35, clearcoat: 0.3 }) }) /* a black dial stays black: matte, hardly a reflection */);
+  const face = new THREE.Mesh(new THREE.CircleGeometry(d.case - d.bezel, 64), new THREE.MeshPhysicalMaterial({ color: DIAL[item.dial] ?? DIAL.navy, ...(item.dial === 'black' ? { roughness: 0.6, metalness: 0.05, clearcoat: 0, envMapIntensity: 0.2 } : item.dial === 'navy' ? { roughness: 0.38, metalness: 0.25, clearcoat: 0.1, envMapIntensity: 0.35 } : { roughness: 0.55, metalness: 0, clearcoat: 0.3 }) }) /* dark dials stay dark when they face the camera: little of the room in them */);
   face.position.z = dial[2]; face.userData.dial = true; group.add(face);
   const mark = metalMaterial(item.metal === 'black' ? 'gold' : item.metal); mark.color.set(MARKS[item.dial] ?? MARKS.navy); mark.metalness = item.dial === 'cream' ? 0.6 : 0.9;
   for (let i = 0; i < 12; i++) { // hour marks, longer at 12, 3, 6 and 9 (12 at +x; turning clockwise seen from +z is turning by -angle about z)
@@ -180,7 +180,7 @@ export function makeWatch(item, { lite = false } = {}) {
     pivot.add(new THREE.Mesh(g, m)); hands[name] = pivot; group.add(pivot);
   }
   group.add(up(new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.06, 16), mark), dial[2] + 0.12)); // the hands' middle
-  const glass = new THREE.Mesh(new THREE.CircleGeometry(d.case - d.bezel, 64), new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.08, roughness: 0.02, metalness: 0, envMapIntensity: 1.4, depthWrite: false }));
+  const glass = new THREE.Mesh(new THREE.CircleGeometry(d.case - d.bezel, 64), new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.04, roughness: 0.02, metalness: 0, envMapIntensity: 0.45, depthWrite: false }) /* a crystal with a coating that keeps reflections off it: the dial shows its own colour */);
   glass.position.z = dial[2] + 0.16; glass.renderOrder = 4; group.add(glass);
   // the crown at 3 o'clock (-y), and the lugs holding the strap, out along the arm
   const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.24, 24), polish); crown.position.set(0, -(d.case + 0.1), base + caseH * 0.55); group.add(crown);
