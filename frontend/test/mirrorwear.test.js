@@ -77,8 +77,10 @@ for (const [who, make] of [['man', man], ['woman', woman]]) test(`the ${who} wea
   const parts = named(r, 'wardrobe').flatMap((w) => meshes(w)), chain = parts.find((m) => m.isInstancedMesh);
   assert.ok(chain && chain.count > 200, 'a fine chain of many links');
   assert.ok(chain.instanceMatrix.array.every(Number.isFinite));
-  const pendant = named(r, 'pendant')[0], p = boxOf(pendant), c = boxOf(chain);
-  assert.ok(Math.abs(p.getCenter(new THREE.Vector3()).x - mid.x) < 0.01 && p.max.y <= c.min.y + 0.004 && p.max.z > c.max.z - 0.03, `the pendant hangs at the front, at the bottom of the chain: pendant ${JSON.stringify(p)}, chain ${JSON.stringify(c)}`);
+  const pendant = named(r, 'pendant')[0], p = boxOf(pendant), c = boxOf(chain), M = new THREE.Matrix4(), at = new THREE.Vector3();
+  let lowest = null; for (let i = 0; i < chain.count; i++) { chain.getMatrixAt(i, M); at.setFromMatrixPosition(M).applyMatrix4(chain.matrixWorld); if (!lowest || at.y < lowest.y) lowest = { i, y: at.y, x: at.x, z: at.z, local: new THREE.Vector3().setFromMatrixPosition(M).toArray() }; }
+  const top = new THREE.Vector3(); pendant.getWorldPosition(top);
+  assert.ok(Math.abs(p.getCenter(new THREE.Vector3()).x - mid.x) < 0.01 && Math.abs(top.y - lowest.y) < 0.004 && p.max.z > c.max.z - 0.03, `the pendant hangs at the front, at the bottom of the chain: pendant ${JSON.stringify(p)} from ${top.toArray()}, chain ${JSON.stringify(c)}, lowest link ${JSON.stringify(lowest)} of ${chain.count}, pendant at ${pendant.position.toArray()}`);
   assert.ok(c.min.y > headBox.min.y - 0.32 && c.max.y < headBox.min.y + 0.06, `round the neck and on the chest: ${c.min.y.toFixed(3)} to ${c.max.y.toFixed(3)}, the head from ${headBox.min.y.toFixed(3)}`);
   r.wear({}); assert.equal(named(r, 'glasses').length, 0); assert.equal(named(r, 'pendant').length, 0);
 });
