@@ -32,7 +32,7 @@ const slab = (shape, high) => new THREE.ExtrudeGeometry(shape, { depth: high, be
 
 /** In small pieces, for places/ahead.js. */
 export function* streetsInSteps() {
-  const kit = createKit({ sky: '#a3aece', soil: '#7c6a68', all: 0.6, sun: { from: [-0.6, 0.42, -0.62], colour: '#ffb27c', power: 0.62 }, shadow: 0.38, shadowColour: 0x0a1424 }), r = seeded(23), pools = [];
+  const kit = createKit({ sky: '#a3aece', soil: '#7c6a68', all: 0.6, sun: { from: [-0.6, 0.42, -0.62], colour: '#ffb27c', power: 0.62 }, shadow: 0.38, shadowColour: 0x0a1424 }), r = seeded(23), pools = [], heads = [];
   const heaven = dome(kit, paint(2048, 1024, sky, { seed: 5 }), 56); yield;
   const flat = new THREE.PlaneGeometry(2 * (L + H + 1), 2 * (L + H + 1)).rotateX(-Math.PI / 2), road = kit.sheet(flat, paint(512, 512, asphalt, { repeat: [16, 16], seed: 3 }), { name: 'road' });
   Object.assign(road.material, { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 }); shine(road.material, { low: '#c08c70', high: '#27304a', power: 0.55 }); road.renderOrder = 5; // the lines on it lie 3 mm higher
@@ -91,7 +91,7 @@ export function* streetsInSteps() {
   function lamp(x, z, yaw) { // yaw: toward the road
     const s = Math.sin(yaw), c = Math.cos(yaw), inside = { at: [x, HIGH, z], turn: [0, yaw, 0] }, lx = x + 1.5 * s, lz = z + 1.5 * c;
     kit.add(kit.turned([[0.13, 0], [0.12, 0.3], [0.06, 0.4], [0.045, 4.9]], 8), POST, { inside }).add(kit.box(0.05, 0.05, 1.6), POST, { at: [0, 4.9, 0.75], turn: [-0.07, 0, 0], inside }).add(kit.box(0.2, 0.07, 0.5), '#ffe6b4', { at: [0, 4.92, 1.5], inside, glow: 1.4 });
-    kit.halo([lx, 4.95, lz], 2.2, '#ffb060', 0.8); pools.push([lx, lz, 11]);
+    kit.halo([lx, 4.95, lz], 2.2, '#ffb060', 0.8); pools.push([lx, lz, 11]); heads.push([lx, 4.92, lz]);
   }
   for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
     for (const [s, side] of [[14.5, 1], [25, -1]]) lamp(a * s + side * b * (H + 0.45), b * s + side * a * (H + 0.45), Math.atan2(-side * b, -side * a));
@@ -149,7 +149,8 @@ export function* streetsInSteps() {
   spot.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); spot.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); spot.setIndex(index);
   const light = kit.mesh(spot, new THREE.MeshBasicMaterial({ map: paint(64, 64, (g, w) => soft(g, w / 2, w / 2, w / 2, '255,255,255', 1)), color: '#b87a46', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }), 'pools'); light.renderOrder = -2;
 
-  yield; kit.done(); const shade = kit.group.children.find((o) => o.name === 'shadow'), eye = new THREE.Vector3();
+  yield; kit.done(); kit.group.userData.lamps = heads; // for the years in the World (world/yearsLook.js)
+  const shade = kit.group.children.find((o) => o.name === 'shadow'), eye = new THREE.Vector3();
   return {
     group: kit.group, background: '#5a5670', fog: ['#86737f', 26, 70], light: { key: 0.94, keyTint: 0xffe0c0, front: 4.5, frontTint: 0xffd8b4, rim: 2.1, rimTint: 0xffa878, room: 0.92 }, start: START, dispose: kit.dispose,
     /** The sky goes with whoever looks; the shadow stays under the one in the middle. */

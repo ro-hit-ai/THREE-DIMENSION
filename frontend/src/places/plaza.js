@@ -248,6 +248,7 @@ export function* plazaInSteps({ calm = () => false } = {}) {
   // small lights from lamp to lamp
   LAMPS.forEach(([x, z], i) => { const [x1, z1] = LAMPS[(i + 1) % 8], pts = Array.from({ length: 15 }, (_, k) => { const t = k / 14; return [x + (x1 - x) * t, 2.9 - 0.36 * 4 * t * (1 - t), z + (z1 - z) * t]; }); kit.add(pipe(pts, 0.004, 4, 24), METAL); for (const p of pts.slice(1, -1)) kit.add(kit.ball(0.03, 8), ['#ffe0a8', '#ffb0a0', '#ffe0a8', '#c8b0ff'][Math.round(p[0] * 9 + 90) % 4], { at: [p[0], p[1] - 0.03, p[2]], glow: 1.5 }).halo([p[0], p[1] - 0.03, p[2]], 0.24, '#ffbe74', 0.5); });
   yield; kit.done(); for (const o of kit.group.children) if (o.name === 'things' || o.name === 'glow') stepAside(o.material);
+  kit.group.userData.lamps = LAMPS.map(([x, z]) => [x, 2.62, z]); // the globes, for the years in the World (world/yearsLook.js)
   let t = 0; const shade = kit.group.children.find((o) => o.name === 'shadow');
   return {
     group: kit.group, background: '#1f3468', fog: ['#5a5070', 24, 100], light: EVENING, dispose: kit.dispose,

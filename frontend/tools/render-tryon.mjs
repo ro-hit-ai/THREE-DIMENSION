@@ -179,6 +179,16 @@ const f = (n, d = 2) => (n == null ? 'null' : n.toFixed(d));
   check('world: the avatar\'s look has the pieces from the mirror', results.world.look?.eyewear === 'aurel-gold' && results.world.look?.earrings === 'mira-emerald' && results.world.look?.necklace === 'lyra-emerald', JSON.stringify(results.world.look));
   check('world: the note is used once, and a reload does not walk in again', results.world.note === null && !results.world.url.includes('go=world'), `note ${results.world.note}, at ${results.world.url}`);
   for (let i = 0; i < 2; i++) { await page.waitForTimeout(3000); await shot(page, `world-2-square-${i}`); }
+  // the World in other years (world/years.js): each picked from the Year button, a picture of each
+  results.world.years = {};
+  await page.click('#world .world-years-open', { timeout: 30000 }).catch((e) => console.log(`no Year button: ${e.message.split('\n')[0]}`));
+  for (const id of ['2026', '2010', '1990', '1950', '1934', '']) {
+    await page.click(`#world .world-years-pick [data-year="${id}"]`, { timeout: 30000 }).catch(() => {});
+    await page.waitForTimeout(2500); await shot(page, `world-year-${id || 'as-it-is'}`);
+    results.world.years[id || 'as it is'] = await page.evaluate(() => ({ year: document.body.dataset.year ?? null, filter: getComputedStyle(document.querySelector('#stage canvas')).filter, pressed: document.querySelector('#world .world-years-pick [aria-pressed="true"]')?.dataset.year ?? null, story: document.querySelector('#world .world-years-story')?.textContent.slice(0, 40) }));
+  }
+  const ys = results.world.years;
+  check('world: each year can be picked, colours the picture and tells its story', ['2026', '2010', '1990', '1950', '1934'].every((id) => ys[id]?.year === id && ys[id].pressed === id && ys[id].filter !== 'none' && ys[id].story) && ys['as it is']?.year === null && ys['as it is'].filter === 'none', JSON.stringify(ys));
   const ctx = page.context(); await page.close(); // the square, drawn in software, would slow the studio's pictures
   results.world.outside = outside.splice(fromHere); // the app's own requests are reported, not checked here (this check is about Magic Mirror)
   // closer: the avatar in the studio, Style > Extras shows the face, Jewellery stays there
