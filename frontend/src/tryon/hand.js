@@ -29,7 +29,7 @@ export const WATCH_BACK = 0.2;
 /** How far from the palm's guess the arm seen in the picture may make the wrist: a measured width outside this is taken for a wrong edge. */
 export const WRIST_SEEN = Object.freeze({ least: 0.6, most: 2.2, shift: 0.6 });
 /** How far the watch's dial is turned from the back of the hand's way towards the camera (0: none, 1: straight at it). */
-export const TURN_TO_SEE = 0.75;
+export const TURN_TO_SEE = 0.9;
 
 /**
  * Each of the 21 points in the camera's space (centimetres). hand: { image: [21 points {x,y,z}], world: [21 points {x,y,z}, metres] };
