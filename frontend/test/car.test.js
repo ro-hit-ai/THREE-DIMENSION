@@ -38,9 +38,9 @@ test('the wheels roll as far as the car goes, forwards and back, also while they
   car.steer(0.4); car.roll(quarter); assert.ok(Math.abs(new THREE.Vector3(1, 0, 0).applyQuaternion(wheels[0].quaternion).y) < 1e-9, 'its axle stays level'); car.roll(NaN); assert.ok(Number.isFinite(wheels[0].rotation.x)); for (let i = 0; i < 50; i++) car.roll(100); assert.ok(Math.abs(wheels[0].rotation.x) < 7);
 });
 
-test('light enough for an ordinary laptop, painted as asked, and gone completely afterwards', () => {
+test('light enough for an ordinary laptop, painted as asked, and gone completely afterwards (ten meshes at most: the big screen\'s picture is one of its own, so a video can go on it)', () => {
   const car = createCar({ colour: '#2f6fd0' }), all = parts(car.group), triangles = all.reduce((n, o) => n + o.geometry.index.count / 3, 0);
-  assert.ok(triangles < 40000, `${triangles} triangles`); assert.ok(all.length <= 9, `${all.length} meshes`); car.group.traverse((o) => assert.ok(!o.isLight));
+  assert.ok(triangles < 40000, `${triangles} triangles`); assert.ok(all.length <= 10, `${all.length} meshes`); car.group.traverse((o) => assert.ok(!o.isLight));
   const c = named(car, 'paint')[0].geometry.attributes.color; assert.ok(c.getZ(5) > c.getX(5), 'blue');
   const things = new Set(all.flatMap((o) => [o.geometry, o.material, o.material.map].filter(Boolean))), gone = new Set(); for (const x of things) x.addEventListener('dispose', () => gone.add(x));
   const scene = new THREE.Scene(); scene.add(car.group); car.dispose(); assert.equal(gone.size, things.size); assert.equal(scene.children.length, 0);
@@ -65,7 +65,7 @@ test('every car: on the ground, room for the two, the hands and the wheel where 
     car.seats.forEach((s, i) => { assert.equal(s.x, classic.seats[i].x); assert.equal(s.z, classic.seats[i].z); assert.ok(Math.abs(s.y - lift - classic.seats[i].y) < 1e-9); }); assert.ok(Math.abs(car.wheelAt.y - lift - classic.wheelAt.y) < 1e-9);
     for (const p of corners(car, SOLID)) for (const s of car.seats) { const x = Math.abs(p.x - s.x), z = p.z - s.z, y = p.y - lift;
       assert.ok(!(x < 0.2 && z > -0.1 && z < 0.12 && p.y > s.y + 0.01), `${model} in the body: ${p.toArray()}`); assert.ok(!(x < 0.2 && z > -0.35 && z < 0.3 && y > 1.12), `${model} in the head: ${p.toArray()}`); assert.ok(!(x < 0.17 && z > 0.3 && z < 0.6 && y > CAR.floor + 0.03 && y < 0.68), `${model} in the legs: ${p.toArray()}`); }
-    const all = parts(car.group); assert.ok(all.reduce((n, o) => n + o.geometry.index.count / 3, 0) < 40000); assert.ok(all.length <= 9); for (const o of all) for (const v of o.geometry.attributes.position.array) assert.ok(Number.isFinite(v));
+    const all = parts(car.group); assert.ok(all.reduce((n, o) => n + o.geometry.index.count / 3, 0) < 40000); assert.ok(all.length <= 10); for (const o of all) for (const v of o.geometry.attributes.position.array) assert.ok(Number.isFinite(v));
     const scene = new THREE.Scene(); scene.add(car.group); car.dispose(); assert.equal(scene.children.length, 0);
   }
   assert.equal(createCar({ model: 'nonsense' }).group.name, 'car');

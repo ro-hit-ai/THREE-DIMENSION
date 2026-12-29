@@ -19,6 +19,15 @@ orange sodium, two kinds of lamp and darker gaps, bulbs under shades, gas light 
 like then. Only you see it, and it is kept for your next visit; **As it is** goes back. `world/years.js` says what each year is, `world/yearsLook.js`
 lays its lamps over the place, and `world.css` gives the picture the colour of its time.
 
+**In the car: the driver's seat and the big screen.** On a ride, **Driver's seat** (**Front seat** for the one beside) puts the camera in
+one's own seat, looking out through the windscreen: the driver sees the steering wheel and their hands on it, the other one beside them.
+**Behind the car** goes back (`rideView.js` look). On the dashboard between the two stands a big 16:9 screen (`places/car.js` SCREEN).
+**Screen** on the panel chooses what it shows (`carScreen.js`): **Map** (the way to the next stop, the car's front up), **Sea** (a calm sea
+at the end of the day, drawn here), **Music** (the radio's beat) or **Your video**: a video chosen from this device, which plays in this
+browser only and is never uploaded or sent. A video plays at its own size, a 4K one too where the device can play it; the shows drawn here
+are 1280 by 720. What the screen shows is one's own: the other one in the car does not see it. The checks: `npm test -- carscreen`, and
+`tools/render-car.mjs` (`car-test.html`, `.github/workflows/render-car.yml`), pictures on the branch `render-shots-car`.
+
 **Coming in.** The room server says where you appear: at the edge of the square, looking at the fountain. Until it answers, or when it is off,
 you stand at its first spot, six metres from the fountain (`lobby.js` `COMING_IN`), never in the fountain's middle; nobody else is seen then. The line at the top says "Coming in…" for the first eight seconds and "Just you here
 for now" after that, so it never hangs on "Coming in…". The "studio is not answering" warning is a strip under the top bar that moves the page down
