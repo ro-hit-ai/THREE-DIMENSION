@@ -3,7 +3,10 @@ import wasmLoaderPath from '@mediapipe/tasks-vision/vision_wasm_module_internal.
 import wasmBinaryPath from '@mediapipe/tasks-vision/vision_wasm_module_internal.wasm?url';
 import { loadTracker } from './tracker.js';
 
-self.import = (url) => import(/* @vite-ignore */ url); // how the package fetches its program in a worker
+// how the package fetches its program in a worker. It reads what the program sets as it runs, once for each tracker made: a module runs only
+// the first time it is imported, so each tracker after the first (the hand's, for Magic Mirror's rings and watches) gets it afresh.
+let imports = 0;
+self.import = (url) => import(/* @vite-ignore */ imports++ ? `${url}${url.includes('?') ? '&' : '?'}again=${imports}` : url);
 let tracker = null;
 self.onmessage = async ({ data }) => {
   if (data.load) {
