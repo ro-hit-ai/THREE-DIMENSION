@@ -25,7 +25,7 @@ for (const [size, o] of Object.entries({ desktop: { viewport: { width: 1280, hei
   for (const [i, k] of [[3, 'map'], [4, 'sea'], [5, 'beat']]) { await page.evaluate((s) => window.carTest.show(s), k); await page.waitForTimeout(2500); await shot(`${i}-driver-${k}`); }
   const shown = await page.evaluate(() => window.carTest.state); check(`${size}: the screen shows what is chosen`, shown.show === 'beat' && shown.screenOn, JSON.stringify(shown));
   await page.evaluate(() => window.carTest.video()); await page.waitForTimeout(4000); await shot('6-driver-video');
-  const v = await page.evaluate(() => window.carTest.state); check(`${size}: a video from the device plays on the screen`, v.show === 'video' && v.video === 'A test video' && v.screenOn, JSON.stringify(v));
+  const v = await page.evaluate(() => window.carTest.state); check(`${size}: a video from the device plays on the screen, its pictures coming`, v.show === 'video' && v.video === 'A test video' && v.screenOn && v.videoLight > 20 && v.playing?.time > 0, JSON.stringify(v));
   await page.evaluate(() => { window.carTest.show(null); window.carTest.look(false); }); await page.waitForTimeout(2500); await shot('7-behind-again');
   const back = await page.evaluate(() => window.carTest.state); check(`${size}: back behind the car, and the screen off`, !back.front && !back.screenOn && Math.hypot(back.camera[0], back.camera[2]) > 2, JSON.stringify(back));
 }

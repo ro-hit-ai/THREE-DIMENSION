@@ -28,18 +28,27 @@ async function start() {
   requestAnimationFrame(frame);
   /** A video made here, of a few seconds (a moving picture drawn on a canvas, recorded): to play on the screen as if chosen from the device. */
   async function madeVideo(seconds = 3) {
-    const c = Object.assign(document.createElement('canvas'), { width: 640, height: 360 }), g = c.getContext('2d'), rec = new MediaRecorder(c.captureStream(24), { mimeType: 'video/webm' }), parts = [];
-    rec.ondataavailable = (e) => parts.push(e.data); rec.start(); const t0 = performance.now();
+    const c = Object.assign(document.createElement('canvas'), { width: 640, height: 360 }), g = c.getContext('2d'), type = ['video/webm;codecs=vp8', 'video/webm'].find((t) => MediaRecorder.isTypeSupported(t));
+    const rec = new MediaRecorder(c.captureStream(24), { mimeType: type }), parts = [];
+    rec.ondataavailable = (e) => { if (e.data.size) parts.push(e.data); }; rec.start(250); const t0 = performance.now();
     await new Promise((done) => { (function draw() { const t = (performance.now() - t0) / 1000; g.fillStyle = `hsl(${(t * 90) % 360} 70% 45%)`; g.fillRect(0, 0, 640, 360); g.fillStyle = '#fff'; g.font = '600 64px sans-serif'; g.fillText('A test video', 120 + 40 * Math.sin(t * 2), 200); if (t < seconds) requestAnimationFrame(draw); else done(); })(); });
-    rec.stop(); await new Promise((done) => { rec.onstop = done; });
+    const stopped = new Promise((done) => { rec.onstop = done; }); rec.stop(); await stopped;
+    made = { type, parts: parts.length, bytes: parts.reduce((n, p) => n + p.size, 0) };
     return new File(parts, 'A test video.webm', { type: 'video/webm' });
+  }
+  let made = null;
+  /** How bright the video's picture is now (0 to 255), drawn small: whether its frames really come. */
+  function videoLight() {
+    const v = screen.videoElement; if (!v || v.readyState < 2) return 0;
+    const c = Object.assign(document.createElement('canvas'), { width: 32, height: 18 }), g = c.getContext('2d'); g.drawImage(v, 0, 0, 32, 18);
+    const d = g.getImageData(0, 0, 32, 18).data; let sum = 0; for (let i = 0; i < d.length; i += 4) sum += (d[i] + d[i + 1] + d[i + 2]) / 3; return sum / (d.length / 4);
   }
   window.carTest = {
     ready: true, drive, screen,
     look: (front) => drive.look(front),
     show: (k) => screen.pick(k),
     async video() { screen.playFile(await madeVideo()); },
-    get state() { return { front: drive.front, show: screen.show, video: screen.videoName, screenOn: !!drive.ride && stage.scene.getObjectByName('screen picture')?.material?.map != null, camera: stage.camera.position.toArray() }; },
+    get state() { const v = screen.videoElement; return { front: drive.front, show: screen.show, video: screen.videoName, made, playing: v ? { ready: v.readyState, time: +v.currentTime.toFixed(2), size: [v.videoWidth, v.videoHeight], paused: v.paused, error: v.error?.code ?? null } : null, videoLight: videoLight(), screenOn: !!drive.ride && stage.scene.getObjectByName('screen picture')?.material?.map != null, camera: stage.camera.position.toArray() }; },
   };
 }
 start().catch((e) => { console.error(e); window.carTest = { error: String(e?.stack ?? e) }; });

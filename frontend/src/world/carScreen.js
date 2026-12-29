@@ -93,7 +93,7 @@ export function createCarScreen({ button, trip, drawn, screen }) {
 
   return {
     opener, row, SHOWS,
-    get show() { return show; }, get videoName() { return name; }, canvas,
+    get show() { return show; }, get videoName() { return name; }, get videoElement() { return video; }, canvas,
     /** car: we sit in the car. */
     draw({ car: inCar }) {
       open &&= inCar && !trip.classList.contains('painting'); opener.hidden = !inCar; opener.setAttribute('aria-expanded', String(open));
