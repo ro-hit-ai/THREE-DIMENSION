@@ -189,6 +189,31 @@ const f = (n, d = 2) => (n == null ? 'null' : n.toFixed(d));
   }
   const ys = results.world.years;
   check('world: each year can be picked, colours the picture and tells its story', ['2026', '2010', '1990', '1950', '1934'].every((id) => ys[id]?.year === id && ys[id].pressed === id && ys[id].filter !== 'none' && ys[id].story) && ys['as it is']?.year === null && ys['as it is'].filter === 'none', JSON.stringify(ys));
+  // Noor's other years (src/story/stories.js): The Lamplighter (1934) and The Last Roar (2049), played through from the World's Story button
+  results.stories = {};
+  for (const [id, want] of [['lamplighter', { way: 'street', fate: 'lamp' }], ['last-roar', { take: 'recorder', way: 'towers', fate: 'record' }]]) {
+    await page.evaluate(() => document.dispatchEvent(new Event('open-story'))); // what the World's Story button does
+    await page.waitForSelector('#story .story-pick', { timeout: 120000 }).catch(() => {});
+    await shot(page, `story-${id}-0-pick`);
+    const year = await page.evaluate((i) => { const s = window.__story?.story && [...document.querySelectorAll('#story .story-pick')].find((b) => b.textContent.includes(i === 'lamplighter' ? '1934' : '2049')); s?.click(); return !!s; }, id);
+    const seen = [];
+    for (let k = 0; k < 90; k++) {
+      await page.waitForTimeout(1500);
+      const st = await page.evaluate(() => { const t = window.__story?.tale?.(); return t ? { scene: t.scene, step: t.now.step, end: t.end ?? null, story: window.__story.story().id, era: document.body.dataset.era ?? null, filter: getComputedStyle(document.querySelector('#stage canvas')).filter } : null; });
+      if (!st) continue;
+      if (seen.at(-1)?.scene !== st.scene) { seen.push(st); await page.waitForTimeout(2500); await shot(page, `story-${id}-${seen.length}-${st.scene}`); }
+      if (st.end) break;
+      if (st.step === 'read') await page.click('#story .story-does .primary', { timeout: 10000 }).catch(() => {});
+      else if (st.step === 'do') await page.evaluate(() => { const t = window.__story.tale(), s = window.__story.story().scenes[t.scene]; for (const i of s.task.ids) t.find(i); });
+      else if (st.step === 'choose') await page.evaluate((w) => { const t = window.__story.tale(), c = window.__story.story().scenes[t.scene].choice; t.vote(w[c.id] ?? t.now.options[0].id); }, want);
+    }
+    results.stories[id] = { picked: year, path: seen.map((x) => x.scene), end: seen.at(-1)?.end ?? null, era: seen[0]?.era, filter: seen[0]?.filter, story: seen[0]?.story };
+    await page.click('#story .story-out:not(.story-loud)', { timeout: 10000 }).catch(() => {});
+    await page.waitForTimeout(3000);
+  }
+  const so = results.stories;
+  check('stories: The Lamplighter is played through in 1934, in its colours, to the end chosen', so.lamplighter?.story === 'lamplighter' && so.lamplighter.era === '1934' && so.lamplighter.filter !== 'none' && so.lamplighter.end === 'lamp', JSON.stringify(so.lamplighter));
+  check('stories: The Last Roar is played through in 2049, in its colours, to the end chosen', so['last-roar']?.story === 'last-roar' && so['last-roar'].era === '2049' && so['last-roar'].filter !== 'none' && so['last-roar'].end === 'record', JSON.stringify(so['last-roar']));
   const ctx = page.context(); await page.close(); // the square, drawn in software, would slow the studio's pictures
   results.world.outside = outside.splice(fromHere); // the app's own requests are reported, not checked here (this check is about Magic Mirror)
   // closer: the avatar in the studio, Style > Extras shows the face, Jewellery stays there
