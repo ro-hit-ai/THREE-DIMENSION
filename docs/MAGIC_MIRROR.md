@@ -17,6 +17,9 @@ What you try on can then be worn by your avatar in the World (step 4, below).
   World with it, where your friends see it on you.
 - `?debug` after the address shows frames a second and how long the tracker and the drawing take.
 
+It is on the friends' page too (`npm run build:friends`, docs/FRIENDS_ONLINE.md): that build makes `magic-mirror.html` as well, and the
+face tracker's files are already there for mirror mode. A friend's camera picture stays on the friend's own device.
+
 ## Privacy
 
 The camera picture stays in this browser. The face tracker (MediaPipe, the same one mirror mode uses) runs here, from files this app serves; no
