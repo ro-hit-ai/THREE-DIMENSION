@@ -106,7 +106,7 @@ made in code (`items.js` SOL, TIDE; `pieces.js` makeRing, makeWatch).
   are drawn into depth only, so the back of the band is hidden behind the finger.
 - **The watch** sits about 1.5 cm up the arm from the wrist point (a fifth of a palm), just above the wrist's joint and its bone, where
   people wear one and where a bent wrist does not yet turn the arm away from the hand's line, the dial on the back of the wrist, turned
-  a little over half way from the back of the hand's way towards the camera, as people turn a wrist to see a watch. Its size and
+  three quarters of the way from the back of the hand's way towards the camera, as people turn a wrist to see a watch. Its size and
   place come from the arm as the picture shows it: along a line across the arm through the watch, the arm's two edges are found where the
   colour stops being the arm's (hand.js armEdges, on a small copy of the frame). The watch goes on the arm's middle, its strap round an oval
   wrist that wide (as deep as about seven tenths of its width), and the whole watch is sized to that wrist as a 38 mm case is to a 57 mm
