@@ -209,7 +209,7 @@ export function startMagicMirror({ loadTracker = () => import('../mirror/tracker
       const { points, palm } = handPoints(found, aspect), left = isLeft(found.label), ring = ringFrame(points, palm, left), armAt = armSeen(picture, points, palm, left, aspect), watch = watchFrame(points, palm, left, armAt);
       const besides = [segment(points, 9, 10, ring.radius * 0.95, { from: 0.05, to: 0.75 }), segment(points, 17, 18, ring.radius * 0.82, { from: 0.05, to: 0.75 })];
       if (handStats.arm) { handStats.armLog.push({ ...handStats.arm, guess: (0.43 * palm), seen: armAt ? (armAt.a + armAt.b) / 2 : null, used: watch.fitted }); if (handStats.armLog.length > 200) handStats.armLog.shift(); }
-      wristSize = wristSize ? { across: wristSize.across * 0.9 + watch.wrist.across * 0.1, deep: wristSize.deep * 0.9 + watch.wrist.deep * 0.1 } : watch.wrist; // a wrist does not change size: eased
+      wristSize = watch.fitted || !wristSize ? watch.wrist : { across: wristSize.across * 0.9 + watch.wrist.across * 0.1, deep: wristSize.deep * 0.9 + watch.wrist.deep * 0.1 }; // the arm seen (already eased, armSeen); else the palm's guess, eased a lot
       placed = { ring: ringFilter.update(ring.matrix, dt), watch: watchFilter.update(watch.matrix, dt), wrist: wristSize, besides };
       handStats.last = { points, palm, left, back: backOfHand(points, left), ring: placed.ring, watch: placed.watch, label: found.label, aspect }; handStats.image = found.image;
       handStats.log.push(handNumbers(found.image, points, placed, aspect, left)); if (handStats.log.length > 600) handStats.log.shift();
