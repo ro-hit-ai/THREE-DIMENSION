@@ -62,7 +62,8 @@ test('Sol sits on the ring finger\'s first segment, its stone on the back of the
 
 test('Tide sits on the wrist above the hand, its dial on the back of the wrist and 12 o\'clock towards the little finger', () => {
   const cam = place(RIGHT, [0, -5, -40]), { points, palm } = handPoints(report(cam, 'Right'), ASPECT), { matrix, wrist } = watchFrame(points, palm, false);
-  assert.ok(matrix[13] < cam[0][1] - 1, 'up the arm from the wrist point');
+  assert.ok(matrix[13] < cam[0][1] - 0.2 && matrix[13] > cam[0][1] - 1.5, 'just up the arm from the wrist point');
+  assert.ok(Math.abs(len(col(matrix, 0)) - 1) < 1e-9, 'a watch at its own size, whatever the wrist');
   assert.ok(unit(col(matrix, 2))[2] > 0.95, 'the dial towards the camera');
   assert.ok(unit(col(matrix, 0))[0] > 0.9, 'a right hand from behind: the little finger is to the right');
   assert.ok(Math.abs(wrist.across * 2 - 0.86 * palm) < 1e-9 && wrist.deep < wrist.across);

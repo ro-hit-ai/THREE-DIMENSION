@@ -6,12 +6,12 @@
 //   Necklace: Lyra's fine chain along the line round the avatar's neck that its other necklaces follow (outfit.js neckLine), the pendant at the
 //   chain's lowest point.
 //   Ring: Sol round the avatar's ring finger, where its rings go (outfit.js), the band sized to the finger, the stone on the back of the hand.
-//   Watch: Tide round the avatar's left wrist, where its watch goes, the strap sized to the wrist, 12 o'clock towards the little finger; its
+//   Watch: Tide round the avatar's left wrist, where its watch goes, the strap fitted to the wrist and the case its own size, 12 o'clock towards the little finger; its
 //   hands show the time it was put on.
 // The avatar is seen from further away than a face in a mirror, so the chain's links are a little thicker than Lyra's 1.3 mm; the stones let no
 // light through (pieces.js stoneMaterial lite): that costs a drawing pass the World cannot spare.
 import * as THREE from 'three';
-import { SOL, TIDE, buildAurel, findItem } from '../tryon/items.js';
+import { SOL, buildAurel, findItem } from '../tryon/items.js';
 import { handsAt } from '../tryon/hand.js';
 import { makeEarrings, makeGlasses, makePendant, makeRing, makeWatch, metalMaterial } from '../tryon/pieces.js';
 
@@ -121,6 +121,7 @@ export function mirrorWatch(id, at) {
   const item = mirrorItem(id, 'watches'), w = makeWatch(item, { lite: true }); w.setTime(handsAt());
   w.group.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = false; } });
   const holder = new THREE.Group(); holder.name = 'mirror-watch'; holder.add(w.group);
-  const kx = (at.across * 1.03) / TIDE.ax, kz = (at.deep * 1.03) / TIDE.az;
-  return onLimb(holder, at, [kx, kx, kz]);
+  const k = 0.0115; // metres per centimetre of Tide: its own size, 15% larger, as the avatar is seen from further away than a wrist in a mirror
+  w.fit({ across: (at.across * 1.03) / k, deep: (at.deep * 1.03) / k }); // the strap round its wrist, a little loose
+  return onLimb(holder, at, [k, k, k]);
 }

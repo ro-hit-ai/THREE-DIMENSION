@@ -151,7 +151,8 @@ export function makeRing(item, { lite = false } = {}) {
 
 /**
  * Tide for an item: a Group in the wrist's own centimetres (items.js TIDE; y along the arm, the dial towards +z, 12 o'clock at +x), and its
- * three hands, to be turned (scene.js, from hand.js handsAt): setTime({ hour, minute, second }) in radians clockwise from 12.
+ * three hands, to be turned (scene.js, from hand.js handsAt): setTime({ hour, minute, second }) in radians clockwise from 12. fit({ across,
+ * deep }): the strap round a wrist of that half width and half depth (cm), the case on top of it at its own size.
  */
 export function makeWatch(item, { lite = false } = {}) {
   const d = TIDE, group = new THREE.Group(); group.name = item.id;
@@ -189,8 +190,10 @@ export function makeWatch(item, { lite = false } = {}) {
   }
   for (const o of group.children) if (o.isMesh && o !== glass) o.castShadow = false;
   if (lite) group.traverse((o) => { if (o.material?.sheen) o.material.sheen = 0; });
+  const head = new THREE.Group(); head.name = 'case'; head.add(...group.children.filter((o) => o !== strap)); group.add(head); // all but the strap: the size of a watch on any wrist
   const setTime = ({ hour, minute, second }) => { hands.hour.rotation.z = -hour; hands.minute.rotation.z = -minute; hands.second.rotation.z = -second; };
-  return { group, hands, setTime };
+  const fit = ({ across = d.ax, deep = d.az } = {}) => { strap.scale.set(across / d.ax, 1, deep / d.az); head.position.z = deep - d.az; };
+  return { group, hands, setTime, fit };
 }
 
 export function dispose(object) {
