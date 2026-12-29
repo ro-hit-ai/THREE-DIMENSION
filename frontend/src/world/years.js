@@ -8,7 +8,7 @@
  * neon: whether lit signs stand over the shops; fog: the haze far off; tint: how much of the lamp's colour the other small lights take.
  */
 export const YEARS = Object.freeze([
-  Object.freeze({ id: '2026', title: 'White light', lamp: ['#f2f6ff'], glare: [3.4, 1.6], star: true, flicker: 0, pool: '#c8d4ea', neon: true, fog: '#39435a', tint: 0.75,
+  Object.freeze({ id: '2026', title: 'White light', lamp: ['#f2f6ff'], glare: [4.6, 2.2], star: true, flicker: 0, pool: '#c8d4ea', neon: true, fog: '#39435a', tint: 0.75,
     story: 'The new lamps are white, bright, and use a fraction of the power. Up close they glare: lamps and headlights come at you as hard white stars, and the dark between them looks darker still. You see everything, except what stands right beside the light.' }),
   Object.freeze({ id: '2010', title: 'Sodium orange', lamp: ['#ff9a3a'], glare: [2.6, 1.1], star: false, flicker: 0, pool: '#c4681e', neon: true, fog: '#6a4632', tint: 0.85,
     story: 'Most streets glowed orange. The sodium lamps gave one warm colour to everything: the road, the trees, the faces in the car. A red car and a brown one looked the same, but the night felt soft, and nothing hurt your eyes.' }),
