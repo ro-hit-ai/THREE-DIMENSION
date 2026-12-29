@@ -64,7 +64,7 @@ body:not(.live) #mm-status { top: auto; bottom: calc(230px + env(safe-area-inset
 #mm-cards::-webkit-scrollbar { display: none; }
 #mm-cards .card { flex: 0 0 auto; width: 132px; scroll-snap-align: center; padding: 0; border-radius: var(--r-card); border: 1px solid var(--mm-line); background: rgba(255, 255, 255, 0.07); color: var(--mm-ink); text-align: left; cursor: pointer; overflow: hidden; transition: transform 0.15s, border-color 0.15s; display: flex; flex-direction: column; justify-content: flex-start; } /* picture at the top of every card, however tall the row is */
 #mm-cards .card img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: #4a4550; }
-#mm-cards .card.none { width: 92px; justify-content: flex-end; }
+#mm-cards .card.none { width: 108px; justify-content: flex-end; } /* wide enough for "No glasses" on one line */
 #mm-cards .card { position: relative; }
 #mm-cards .card.none::before { content: "∅"; position: absolute; top: 34%; left: 50%; transform: translate(-50%, -50%); font-size: 30px; color: var(--mm-soft); }
 #mm-cards .card .words { display: block; padding: 7px 10px 9px; }
