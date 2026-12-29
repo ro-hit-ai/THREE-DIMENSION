@@ -104,13 +104,14 @@ made in code (`items.js` SOL, TIDE; `pieces.js` makeRing, makeWatch).
 - **The ring** sits on the ring finger's first segment, 30% of the way from the knuckle, its stone on the back of the hand, sized to the
   finger (the finger's width taken as 0.29 of the palm's width across the knuckles). The finger, and the middle and little fingers beside it,
   are drawn into depth only, so the back of the band is hidden behind the finger.
-- **The watch** sits on the wrist a third of a palm up the arm from the wrist point, the dial on the back of the wrist, the strap round an
+- **The watch** sits on the wrist a quarter of a palm up the arm from the wrist point, the dial on the back of the wrist, the strap round an
   oval wrist sized from the palm. 12 o'clock points across the wrist to the little finger, so the crown is towards the hand on a left wrist
   and towards the elbow on a right one, as people wear them. The arm is taken to go on straight from the hand; a bent wrist is not followed.
   The arm is drawn into depth only, so the strap goes behind it.
-- **Back or palm.** The tracker says which hand it sees, but names it as if the picture were a selfie; the frames it reads here are the
-  camera's own, so its "Right" is a left hand (`isLeft`). From that and the knuckles' turn, the back of the hand is known, also when the palm
-  faces the camera (then the stone and the dial are behind the hand, and hidden).
+- **Back or palm.** The tracker says which hand it sees. Its guide says it names hands as if the picture were a selfie, but on the camera's
+  own frames, as the mirror gives them to it, its "Left" is a left hand: the check with a rendered left hand seen from its back shows it
+  (`isLeft`). From that and the knuckles' turn, the back of the hand is known, also when the palm faces the camera (then the stone and the
+  dial are behind the hand, and hidden).
 - **Steady.** The ring's and the watch's places are each smoothed (One Euro filters, quicker than the face's, as a hand moves quicker).
 - **Wear it in the world.** Sol goes onto the avatar's left ring finger and Tide onto its left wrist, where its own rings and watch go
   (`avatar/mirrorWear.js` mirrorRing, mirrorWatch; `outfit.js`), sized to its finger and wrist; they are choices in Dress up too (Jewellery >

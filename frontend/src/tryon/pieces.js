@@ -161,7 +161,7 @@ export function makeWatch(item, { lite = false } = {}) {
   // the strap round the wrist, its two ends under the lugs
   const strap = new THREE.Mesh(geometry(tideStrap(d)), leather); group.add(strap);
   // the case: a middle, a polished bezel on it, the crystal, the dial and its marks
-  const caseH = dial[2] - base;
+  const caseH = dial[2] - base - 0.03; // its top just under the dial, so the two never fight over the same depth
   group.add(up(new THREE.Mesh(new THREE.CylinderGeometry(d.case, d.case * 0.96, caseH, 64), metal), base + caseH / 2));
   const bezel = new THREE.Mesh(new THREE.TorusGeometry(d.case - d.bezel / 2, d.bezel / 2, 12, 64), polish); bezel.position.z = dial[2] + 0.02; bezel.scale.z = 0.8; group.add(bezel);
   const face = new THREE.Mesh(new THREE.CircleGeometry(d.case - d.bezel, 64), new THREE.MeshPhysicalMaterial({ color: DIAL[item.dial] ?? DIAL.navy, roughness: item.dial === 'cream' ? 0.55 : 0.32, metalness: item.dial === 'cream' ? 0 : 0.35, clearcoat: 0.3 }));

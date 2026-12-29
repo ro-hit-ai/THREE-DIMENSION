@@ -24,7 +24,7 @@ export const WRIST_PER_PALM = Object.freeze({ across: 0.86, deep: 0.59 });
 /** Where the ring sits along the finger's first segment, from the knuckle (13) to the middle joint (14). */
 export const RING_AT = 0.3;
 /** How far up the arm from the wrist point (0) the watch's middle sits, in palm widths. */
-export const WATCH_BACK = 0.36;
+export const WATCH_BACK = 0.25;
 
 /**
  * Each of the 21 points in the camera's space (centimetres). hand: { image: [21 points {x,y,z}], world: [21 points {x,y,z}, metres] };
@@ -43,10 +43,11 @@ export function handPoints(hand, aspect, fov = FOV_DEGREES) {
 }
 
 /**
- * Whether the hand is a left hand. The tracker names hands as if the picture were mirrored (a selfie); the frames it reads here are the
- * camera's own, not mirrored, so its "Right" is a left hand. mirrored: true where the picture given to it was mirrored.
+ * Whether the hand is a left hand. On the camera's own frames (not mirrored), as Magic Mirror gives them to it, the tracker's "Left" is a left
+ * hand: the check with a rendered left hand seen from its back shows it (tools/render-tryon.mjs). mirrored: true where the picture given to it
+ * was mirrored first, as a selfie camera's can be.
  */
-export const isLeft = (label, mirrored = false) => (label === 'Right') !== mirrored;
+export const isLeft = (label, mirrored = false) => (label === 'Left') !== mirrored;
 
 /** Out of the back of the hand (unit vector, camera space). For a right hand the knuckles' turn (index, then little finger, about the wrist) points out of the palm. */
 export function backOfHand(points, left) {

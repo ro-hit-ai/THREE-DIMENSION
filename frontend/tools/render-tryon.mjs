@@ -130,6 +130,7 @@ const f = (n, d = 2) => (n == null ? 'null' : n.toFixed(d));
     for (let i = 0; i < 3; i++) { await page.waitForTimeout(1800); await shot(page, `desktop-${id}-${i}`); await closeup(page, `close-${id}-${i}`, { below: 1.7 }); }
   }
   await page.evaluate(() => window.magicMirror.showPicker(true));
+  await page.waitForFunction(() => window.magicMirror.scene.worn.necklaces?.pendant.visible, null, { timeout: 15000 }).catch(() => {}); // a frame now and then without the face found hides it for that moment
   results.necklace = await page.evaluate(() => ({ wearing: window.magicMirror.state.wearing.necklaces, pendant: !!window.magicMirror.scene.worn.necklaces?.pendant.visible }));
   check('a necklace is worn and its pendant shown', results.necklace.wearing === 'lyra-sapphire' && results.necklace.pendant, JSON.stringify(results.necklace));
   results.desktopFemale = await statsOf(page);

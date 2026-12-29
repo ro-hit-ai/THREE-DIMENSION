@@ -24,31 +24,31 @@ function report(cam, label) {
 const place = (pts, at, flip = 1) => pts.map(([x, y, z]) => [flip * x + at[0], y + at[1], z + at[2]]);
 
 test('a hand\'s points are found again in the camera\'s space from what the tracker reports, to a few millimetres', () => {
-  const cam = place(RIGHT, [3, -6, -42]), { points, palm, far } = handPoints(report(cam, 'Left'), ASPECT);
+  const cam = place(RIGHT, [3, -6, -42]), { points, palm, far } = handPoints(report(cam, 'Right'), ASPECT);
   assert.ok(Math.abs(far - 42) < 1.5, `distance ${far}`);
   assert.ok(Math.abs(palm - len(sub(RIGHT[5], RIGHT[17]))) < 1e-6);
   for (const i of [0, 5, 9, 13, 14, 17]) assert.ok(len(sub(points[i], cam[i])) < 0.9, `point ${i} off by ${len(sub(points[i], cam[i]))}`);
   // twice as far: the same hand, found twice as far
-  assert.ok(Math.abs(handPoints(report(place(RIGHT, [3, -6, -84]), 'Left'), ASPECT).far - 84) < 3);
+  assert.ok(Math.abs(handPoints(report(place(RIGHT, [3, -6, -84]), 'Right'), ASPECT).far - 84) < 3);
 });
 
-test('the tracker names hands as in a mirror: on the camera\'s own picture its "Left" is a right hand', () => {
-  assert.equal(isLeft('Left'), false); assert.equal(isLeft('Right'), true);
-  assert.equal(isLeft('Left', true), true);
+test('on the camera\'s own picture the tracker\'s "Left" is a left hand; on a mirrored one, a right hand', () => {
+  assert.equal(isLeft('Right'), false); assert.equal(isLeft('Left'), true);
+  assert.equal(isLeft('Right', true), true);
 });
 
 test('the back of the hand is found on the right side, for a right and a left hand, facing the camera or away', () => {
-  const right = handPoints(report(place(RIGHT, [0, -5, -40]), 'Left'), ASPECT).points;
+  const right = handPoints(report(place(RIGHT, [0, -5, -40]), 'Right'), ASPECT).points;
   assert.ok(backOfHand(right, false)[2] > 0.95, 'a right hand\'s back, towards the camera');
-  const left = handPoints(report(place(RIGHT, [0, -5, -40], -1), 'Right'), ASPECT).points; // its mirror image: a left hand, its back to the camera
+  const left = handPoints(report(place(RIGHT, [0, -5, -40], -1), 'Left'), ASPECT).points; // its mirror image: a left hand, its back to the camera
   assert.ok(backOfHand(left, true)[2] > 0.95, 'a left hand\'s back, towards the camera');
   // the same right hand turned round (the palm to the camera: x and z turned over): its back is away
-  const turned = handPoints(report(RIGHT.map(([x, y, z]) => [-x, y - 5, -z - 40]), 'Left'), ASPECT).points;
+  const turned = handPoints(report(RIGHT.map(([x, y, z]) => [-x, y - 5, -z - 40]), 'Right'), ASPECT).points;
   assert.ok(backOfHand(turned, false)[2] < -0.95, 'the palm to the camera');
 });
 
 test('Sol sits on the ring finger\'s first segment, its stone on the back of the hand, sized to the finger', () => {
-  const cam = place(RIGHT, [0, -5, -40]), { points, palm } = handPoints(report(cam, 'Left'), ASPECT), { matrix, radius } = ringFrame(points, palm, false);
+  const cam = place(RIGHT, [0, -5, -40]), { points, palm } = handPoints(report(cam, 'Right'), ASPECT), { matrix, radius } = ringFrame(points, palm, false);
   const want = cam[13].map((v, i) => v + (cam[14][i] - v) * RING_AT);
   assert.ok(len(sub(matrix.slice(12, 15), want)) < 0.8, 'on the finger');
   assert.ok(unit(col(matrix, 2))[2] > 0.95, 'the stone towards the camera, on the back of the hand');
@@ -56,17 +56,17 @@ test('Sol sits on the ring finger\'s first segment, its stone on the back of the
   assert.ok(Math.abs(radius - (FINGER_PER_PALM * palm) / 2) < 1e-9 && radius > 0.62 && radius < 1.1);
   assert.ok(Math.abs(len(col(matrix, 0)) - radius / SOL.inner) < 1e-6, 'scaled to the finger');
   // a left hand: the stone still on its back
-  const l = handPoints(report(place(RIGHT, [0, -5, -40], -1), 'Right'), ASPECT);
+  const l = handPoints(report(place(RIGHT, [0, -5, -40], -1), 'Left'), ASPECT);
   assert.ok(unit(col(ringFrame(l.points, l.palm, true).matrix, 2))[2] > 0.95);
 });
 
 test('Tide sits on the wrist above the hand, its dial on the back of the wrist and 12 o\'clock towards the little finger', () => {
-  const cam = place(RIGHT, [0, -5, -40]), { points, palm } = handPoints(report(cam, 'Left'), ASPECT), { matrix, wrist } = watchFrame(points, palm, false);
+  const cam = place(RIGHT, [0, -5, -40]), { points, palm } = handPoints(report(cam, 'Right'), ASPECT), { matrix, wrist } = watchFrame(points, palm, false);
   assert.ok(matrix[13] < cam[0][1] - 1, 'up the arm from the wrist point');
   assert.ok(unit(col(matrix, 2))[2] > 0.95, 'the dial towards the camera');
   assert.ok(unit(col(matrix, 0))[0] > 0.9, 'a right hand from behind: the little finger is to the right');
   assert.ok(Math.abs(wrist.across * 2 - 0.86 * palm) < 1e-9 && wrist.deep < wrist.across);
-  const l = handPoints(report(place(RIGHT, [0, -5, -40], -1), 'Right'), ASPECT), lw = watchFrame(l.points, l.palm, true).matrix;
+  const l = handPoints(report(place(RIGHT, [0, -5, -40], -1), 'Left'), ASPECT), lw = watchFrame(l.points, l.palm, true).matrix;
   assert.ok(unit(col(lw, 2))[2] > 0.95 && unit(col(lw, 0))[0] < -0.9, 'a left hand: its little finger is to the left');
   // right-handed axes either way, so the dial is not drawn mirrored
   for (const m of [matrix, lw]) { const [x, y, z] = [0, 1, 2].map((c) => unit(col(m, c))); const c = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]]; assert.ok(c[0] * z[0] + c[1] * z[1] + c[2] * z[2] > 0.99); }
