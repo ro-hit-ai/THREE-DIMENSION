@@ -104,8 +104,9 @@ made in code (`items.js` SOL, TIDE; `pieces.js` makeRing, makeWatch).
 - **The ring** sits on the ring finger's first segment, 30% of the way from the knuckle, its stone on the back of the hand, sized to the
   finger (the finger's width taken as 0.29 of the palm's width across the knuckles). The finger, and the middle and little fingers beside it,
   are drawn into depth only, so the back of the band is hidden behind the finger.
-- **The watch** sits on the wrist a quarter of a palm up the arm from the wrist point, the dial on the back of the wrist, the strap round an
-  oval wrist sized from the palm. 12 o'clock points across the wrist to the little finger, so the crown is towards the hand on a left wrist
+- **The watch** sits just above the wrist's joint (a twelfth of a palm up the arm from the wrist point, where a bent wrist does not yet turn
+  the arm away from the hand's line), the dial on the back of the wrist. The case is its own size, 38 mm, on any wrist; only the strap is
+  fitted, round an oval wrist sized from the palm (its width eased over frames, as a wrist does not change size). 12 o'clock points across the wrist to the little finger, so the crown is towards the hand on a left wrist
   and towards the elbow on a right one, as people wear them. The arm is taken to go on straight from the hand; a bent wrist is not followed.
   The arm is drawn into depth only, so the strap goes behind it.
 - **Back or palm.** The tracker says which hand it sees. Its guide says it names hands as if the picture were a selfie, but on the camera's

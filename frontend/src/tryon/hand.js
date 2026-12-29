@@ -5,7 +5,7 @@
 // view the face tracker uses (pose.js FOV_DEGREES), so the hand and the face are drawn by one camera.
 //   0 wrist; 1 to 4 thumb; 5 to 8 index; 9 to 12 middle; 13 to 16 ring finger; 17 to 20 little finger (base, middle joint, last joint, tip).
 import { FOV_DEGREES } from './pose.js';
-import { SOL, TIDE } from './items.js';
+import { SOL } from './items.js';
 
 const sub = (a, b) => a.map((v, i) => v - b[i]), add = (a, b) => a.map((v, i) => v + b[i]), mul = (a, s) => a.map((v) => v * s);
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -23,8 +23,9 @@ export const FINGER_PER_PALM = 0.29;
 export const WRIST_PER_PALM = Object.freeze({ across: 0.86, deep: 0.59 });
 /** Where the ring sits along the finger's first segment, from the knuckle (13) to the middle joint (14). */
 export const RING_AT = 0.3;
-/** How far up the arm from the wrist point (0) the watch's middle sits, in palm widths. */
-export const WATCH_BACK = 0.25;
+/** How far up the arm from the wrist point (0) the watch's middle sits, in palm widths: just above the wrist's joint, where the arm is
+ * still where the hand says (a bent wrist turns the arm away from the hand's line further up). */
+export const WATCH_BACK = 0.08;
 
 /**
  * Each of the 21 points in the camera's space (centimetres). hand: { image: [21 points {x,y,z}], world: [21 points {x,y,z}, metres] };
@@ -72,17 +73,18 @@ export function ringFrame(points, palm, left) {
 }
 
 /**
- * Where Tide goes: its 4x4 from the watch's own centimetres (items.js TIDE) into the camera's, sized to the wrist. The arm is taken to go on
- * straight from the hand (from the middle finger's knuckle through the wrist). 12 o'clock points across the wrist towards the little finger,
- * so the crown (3 o'clock) is towards the hand on a left wrist and towards the elbow on a right one, as people wear them.
+ * Where Tide goes: its 4x4 from the watch's own centimetres (items.js TIDE) into the camera's, at its true size (a watch is 38 mm on any
+ * wrist), and the wrist's half width and half depth, which its strap is fitted to (pieces.js makeWatch fit). The arm is taken to go on
+ * straight from the hand (from the knuckles' middle through the wrist). 12 o'clock points across the wrist towards the little finger, so
+ * the crown (3 o'clock) is towards the hand on a left wrist and towards the elbow on a right one, as people wear them.
  */
 export function watchFrame(points, palm, left) {
-  const y = unit(sub(points[9], points[0])), back = backOfHand(points, left);
+  const knuckles = mul(add(points[5], points[17]), 0.5), y = unit(sub(add(knuckles, points[9]), mul(points[0], 2))), back = backOfHand(points, left);
   const z = unit(sub(back, mul(y, dot(back, y))));
   let x = cross(y, z); // towards the little finger on a right hand, the thumb on a left one
-  const at = add(points[0], mul(y, -WATCH_BACK * palm)), size = (WRIST_PER_PALM.across * palm) / 2 / TIDE.ax;
+  const at = add(points[0], mul(y, -WATCH_BACK * palm));
   if (left) x = mul(x, -1); // turned half round about z: 12 o'clock towards the little finger there too
-  return { matrix: frame(x, left ? mul(y, -1) : y, z, at, size), wrist: { across: (WRIST_PER_PALM.across * palm) / 2, deep: (WRIST_PER_PALM.deep * palm) / 2 } };
+  return { matrix: frame(x, left ? mul(y, -1) : y, z, at, 1), wrist: { across: (WRIST_PER_PALM.across * palm) / 2, deep: (WRIST_PER_PALM.deep * palm) / 2 } };
 }
 
 /** The hours, minutes and seconds hands' turns (radians, clockwise from 12) at a time. */

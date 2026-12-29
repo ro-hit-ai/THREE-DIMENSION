@@ -33,7 +33,7 @@ export function startMagicMirror({ loadTracker = () => import('../mirror/tracker
   const stats = { frames: 0, found: 0, fps: 0, trackMs: 0, drawMs: 0, align: [], started: 0, bridge: [] }; // bridge: where the glasses' bridge is drawn, raw and smoothed (pixels), for the shake check
   const ringFilter = createPoseFilter({ across: { minCutoff: 1.2, beta: 30 }, looks: { minCutoff: 1, beta: 30 }, depth: { minCutoff: 0.6, beta: 0.05 }, turn: { minCutoff: 1.6, beta: 4 } }), watchFilter = createPoseFilter({ across: { minCutoff: 1.2, beta: 30 }, looks: { minCutoff: 1, beta: 30 }, depth: { minCutoff: 0.6, beta: 0.05 }, turn: { minCutoff: 1.6, beta: 4 } }); // a hand moves quicker than a head
   const handStats = { found: 0, frames: 0, last: null, image: null, log: [] }; // the last hand seen, and a few numbers a frame: for the checks (tools/render-tryon.mjs)
-  let handHeld = null, lastHand = -Infinity;
+  let handHeld = null, lastHand = -Infinity, wristSize = null;
   /** Whether the hand tracker is wanted: something is worn on the hand, or its tab is open. */
   const wantHands = () => HAND_KINDS.some((k) => state.wearing[k]) || HAND_KINDS.includes(state.kind);
   let stream = null, tracker = null, turn = 0, lastAt = 0, lastFound = -Infinity, held = null, samplesCanvas = null, roomAt = -Infinity, lastLandmarks = null;
@@ -207,7 +207,8 @@ export function startMagicMirror({ loadTracker = () => import('../mirror/tracker
       handStats.found++; lastHand = now;
       const { points, palm } = handPoints(found, aspect), left = isLeft(found.label), ring = ringFrame(points, palm, left), watch = watchFrame(points, palm, left);
       const besides = [segment(points, 9, 10, ring.radius * 0.95, { from: 0.05, to: 0.75 }), segment(points, 17, 18, ring.radius * 0.82, { from: 0.05, to: 0.75 })];
-      placed = { ring: ringFilter.update(ring.matrix, dt), watch: watchFilter.update(watch.matrix, dt), besides };
+      wristSize = wristSize ? { across: wristSize.across * 0.9 + watch.wrist.across * 0.1, deep: wristSize.deep * 0.9 + watch.wrist.deep * 0.1 } : watch.wrist; // a wrist does not change size: eased
+      placed = { ring: ringFilter.update(ring.matrix, dt), watch: watchFilter.update(watch.matrix, dt), wrist: wristSize, besides };
       handStats.last = { points, palm, left, back: backOfHand(points, left), ring: placed.ring, watch: placed.watch, label: found.label, aspect }; handStats.image = found.image;
       handStats.log.push(handNumbers(found.image, points, placed, aspect, left)); if (handStats.log.length > 600) handStats.log.shift();
       handHeld = placed;
@@ -223,7 +224,9 @@ export function startMagicMirror({ loadTracker = () => import('../mirror/tracker
     const palmSeen = Math.hypot((image[9][0] - image[0][0]) * aspect, image[9][1] - image[0][1]);
     const axis = (m, c) => { const v = m.slice(4 * c, 4 * c + 3), l = Math.hypot(...v) || 1; return v.map((x) => x / l); };
     const across = [0, 1, 2].map((k) => points[17][k] - points[5][k]), twelve = axis(placed.watch, 0);
-    return { off: Math.hypot((at[0] - seen[0]) * aspect, at[1] - seen[1]) / Math.max(1e-6, palmSeen), stone: axis(placed.ring, 2)[2], dial: axis(placed.watch, 2)[2], twelve: twelve[0] * across[0] + twelve[1] * across[1] + twelve[2] * across[2], left };
+    const wristAt = project(placed.watch.slice(12, 15), aspect), wrist = Math.hypot((wristAt[0] - image[0][0]) * aspect, wristAt[1] - image[0][1]) / Math.max(1e-6, palmSeen);
+    const back = backOfHand(points, left), stoneUp = axis(placed.ring, 2);
+    return { off: Math.hypot((at[0] - seen[0]) * aspect, at[1] - seen[1]) / Math.max(1e-6, palmSeen), wrist, stone: stoneUp[2], stoneBack: stoneUp[0] * back[0] + stoneUp[1] * back[1] + stoneUp[2] * back[2], dial: axis(placed.watch, 2)[2], twelve: twelve[0] * across[0] + twelve[1] * across[1] + twelve[2] * across[2], left };
   }
 
   function lightFrom(picture, landmarks) {

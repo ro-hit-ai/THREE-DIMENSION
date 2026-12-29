@@ -150,12 +150,16 @@ export function createTryOnScene(canvas, { pixelRatio = Math.min(globalThis.devi
   }
 
   /**
-   * The hand: hand.js's frames, smoothed by app.js. { ring: 4x4|null, watch: 4x4|null, besides: [4x4, 4x4]|null } or null when no hand is seen.
+   * The hand: hand.js's frames, smoothed by app.js. { ring: 4x4|null, watch: 4x4|null, wrist: { across, deep } (cm), besides: [4x4, 4x4]|null }
+   * or null when no hand is seen.
    */
   function setHand(h) {
     ringHolder.visible = !!(h?.ring && worn.rings); wristHolder.visible = !!(h?.watch && worn.watches);
     if (ringHolder.visible) { ringHolder.matrix.fromArray(h.ring); ringHolder.matrixWorldNeedsUpdate = true; ringScale = Math.cbrt(Math.abs(ringHolder.matrix.determinant())); }
-    if (wristHolder.visible) { wristHolder.matrix.fromArray(h.watch); wristHolder.matrixWorldNeedsUpdate = true; }
+    if (wristHolder.visible) {
+      wristHolder.matrix.fromArray(h.watch); wristHolder.matrixWorldNeedsUpdate = true;
+      if (h.wrist) { worn.watches.fit(h.wrist); arm.scale.set(h.wrist.across * 0.985, 17, h.wrist.deep * 0.985); } // the strap round this wrist, and the arm that hides its back
+    }
     besides.forEach((m, i) => { m.visible = ringHolder.visible && !!h?.besides?.[i]; if (m.visible) { m.matrix.fromArray(h.besides[i]); m.matrixWorldNeedsUpdate = true; } });
   }
 
