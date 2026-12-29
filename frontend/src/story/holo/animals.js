@@ -48,6 +48,7 @@ export function* animalSkinInSteps(kind, fine = 'whole') {
   const body = A.roots ?? A.skins[0].pieces, small = body.map((p) => scaled(p, f)), onto = (at) => { const q = onSkin(small, at.map((v) => v * f), 8); return { point: q.point.map((v) => v / f), normal: q.normal }; };
   // what is no skin: eyes, nose, tusks: a geometry on one bone
   for (const { bone, geometry, paint } of A.parts?.(onto) ?? []) {
+    if (fine === 'far' && bone === 'maw') { geometry.dispose(); continue; } // so far away one sees no mouth
     const g = geometry.index ? geometry.toNonIndexed() : geometry, P = g.attributes.position, N = g.attributes.normal, b = names.indexOf(bone);
     for (let i = 0; i < P.count; i++) { const p = [P.getX(i), P.getY(i), P.getZ(i)], n = [N.getX(i), N.getY(i), N.getZ(i)]; index.push(point(p, n, paint(p, n), [[b, 0, 0, 0], [1, 0, 0, 0]])); }
     if (g !== geometry) g.dispose(); geometry.dispose(); yield;
@@ -110,7 +111,7 @@ export function createHoloAnimal(kind, { calm = false, colour = null, lines = nu
     P.quaternion.setFromAxisAngle(X, toe - bend);
   }
 
-  const k = { walk: 0, lie: 0, listen: 0 }, want = { walk: 0, lie: 0, listen: 0 }, turn = [0, 0], to = [0, 0], slow = { walk: quick, lie: 0.45, listen: 1.5 }; let time = 3, gone = 0, pace = A.speed, target = null, aimed = null, glow = 1, glowTo = 1, real = 0, realTo = 0;
+  const k = { walk: 0, lie: 0, listen: 0, shut: 0, roar: 0 }, want = { ...k }, turn = [0, 0], to = [0, 0], slow = { walk: quick, lie: 0.45, listen: 1.5, shut: 0.9, roar: 2.6 }; let time = 3, gone = 0, pace = A.speed, target = null, aimed = null, glow = 1, glowTo = 1, real = 0, realTo = 0;
   const pose = { set: (n, x, y = 0, z = 0) => bones[n].rotation.set(x, y, z), size: (n, s) => bones[n].scale.setScalar(s), raise: (y, z = 0) => bones[names[0]].position.set(rest[names[0]].x, rest[names[0]].y + y, rest[names[0]].z + z) };
   function update(dt) {
     time += dt; nearer(); material.userData.holo.tick(calm ? dt * 0.4 : dt);
@@ -119,13 +120,15 @@ export function createHoloAnimal(kind, { calm = false, colour = null, lines = nu
     const walks = smooth(k.walk); gone += dt * pace * walks;
     if (target) { root.updateMatrixWorld(true); v.set(...target); if (root.parent) root.parent.localToWorld(v); body.worldToLocal(v); v.sub(t.fromArray(A.gaze)); to[0] = clamp(Math.atan2(v.x, v.z), -A.turns, A.turns); to[1] = clamp(-Math.atan2(v.y, Math.hypot(v.x, v.z)), -0.55, 0.6); } else { to[0] = clamp(aimed?.[0] ?? 0, -A.turns, A.turns); to[1] = clamp(aimed?.[1] ?? 0, -0.55, 0.6); }
     for (const i of [0, 1]) turn[i] += (to[i] - turn[i]) * (1 - Math.exp(-dt * A.quick));
-    const at = { time, gone, walk: walks, lie: smooth(k.lie), listen: smooth(k.listen), look: turn, calm }, feet = (move ?? A.move)(pose, at) ?? {};
+    const at = { time, gone, walk: walks, lie: smooth(k.lie), listen: smooth(k.listen), look: turn, calm }, feet = (move ?? A.move)(pose, at) ?? {}; if (bones.eyes) { bones.eyes.scale.y = 1 - 0.85 * smooth(k.shut); const o = Math.max(0.001, smooth(k.roar)); bones.maw.scale.set(0.6 + 0.4 * o, o, Math.max(0.3, o)); }
     root.updateMatrixWorld(true); inv.copy(body.matrixWorld).invert(); for (const l of legs) reach(l, feet[l.n] ?? {});
   }
   update(0);
   return {
     object3d: root, kind, bones, speed: A.speed, update, triangles: geometry.index.count / 3,
     walk(on) { want.walk = on ? 1 : 0; if (on) want.lie = 0; }, lie(on) { want.lie = on && A.lies ? 1 : 0; if (on) want.walk = 0; }, listen(on) { want.listen = on ? 1 : 0; },
+    /** The lion only: his mouth open, his eyes closed. */
+    roar(on) { want.roar = on ? 1 : 0; }, shut(on) { want.shut = on ? 1 : 0; },
     /** A point in the place it stands in, or null: straight on. */
     look(p) { target = p ? [...p] : null; },
     /** Where it looks as angles from its own front, [aside, down], or null; how fast it goes, in its own metres; less motion. */

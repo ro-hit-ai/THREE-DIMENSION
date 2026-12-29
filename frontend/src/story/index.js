@@ -23,7 +23,7 @@ export function keepEnd(story, end, storage = globalThis.localStorage) { const l
 export function initStory(o) {
   const { stage, getAvatar } = o, { camera, controls } = stage, canvas = stage.renderer.domElement, held = new Set(), v = new THREE.Vector3(), turn = new THREE.Euler();
   let story = LAST_CIRCUS, picking = null; // picking: which story, before one begins: what then
-  let follow = [0, 0], on = false, tale = null, set = null, setName = '', flight = null, dark = 0, going = null, told = '', friend = null, met = false, waits = '', saidKey = '', key = '', drag = null, cast = null, cued = null, time = 0, spots = new Map();
+  let follow = [0, 0], on = false, tale = null, set = null, setName = '', flight = null, dark = 0, going = null, told = '', friend = null, met = false, waits = '', saidKey = '', key = '', drag = null, cast = null, cued = null, time = 0, idle = 0, had = 0, hint = '', spots = new Map();
   for (const [name, build] of Object.entries(STORY_PLACES)) DATE_PLACES[`story-${name}`] = { real: (options) => (set = build(options)) };
 
   // ---- the screen ----
@@ -53,7 +53,7 @@ export function initStory(o) {
     const name = going; going = null; const place = story.scenes[name].place; if (place !== setName) { setName = place; cast.clear(); o.place(`story-${placeOf(story, place)}`); } begin(name); shade.classList.remove('on');
   }
   function begin(name) {
-    follow = [0, 0]; const act = actOf(story, name); set.when?.(act, tale.picks); const s = story.scenes[name]; flight = null;
+    follow = [0, 0]; idle = had = 0; hint = ''; const act = actOf(story, name); set.when?.(act, tale.picks); const s = story.scenes[name]; flight = null;
     const seat = !!set.spots.seats, me = at4(mine()), a = getAvatar();
     set.group.position.set(-me[0], -me[1], -me[2]); a.object3d.position.set(0, 0, 0); a.object3d.rotation.set(0, me[3], 0); a.setWalk?.(0); a.setSit?.(seat ? SEATED : null);
     aim();
@@ -91,12 +91,12 @@ export function initStory(o) {
       return;
     }
     if (!tale) return;
-    const n = tale.now, s = story.scenes[tale.scene], now = JSON.stringify([tale.scene, told, n.step, n.text, n.found, n.me, n.them, n.split && n.left, n.slow]); if (now === key) return; key = now;
+    const n = tale.now, s = story.scenes[tale.scene], now = JSON.stringify([tale.scene, told, n.step, n.text, n.found, n.me, n.them, n.split && n.left, n.slow, hint]); if (now === key) return; key = now;
     const say = (who, words, ...buttons) => { by.textContent = who ?? ''; text.textContent = words; card.classList.toggle('story-phone', !!who && story.phone !== false); does.replaceChildren(...buttons.filter(Boolean)); };
     dots.textContent = ''; card.hidden = false; card.classList.remove('low');
     if (told) say(null, told, button('Go on', () => { told = ''; draw(); }, 'primary'));
     else if (n.step === 'read') say(n.by, n.text, button('Go on', () => tale.next(), 'primary'));
-    else if (n.step === 'do') { say(null, n.ask + (n.kind === 'fly' ? STEER : '.')); dots.textContent = `${n.found} of ${n.need}`; card.classList.add('low'); } else if (n.step === 'choose') {
+    else if (n.step === 'do') { say(null, hint ? `Steer ${hint} to reach the next light.` : n.ask + (n.kind === 'fly' ? STEER : '.')); dots.textContent = `${n.found} of ${n.need}`; card.classList.add('low'); } else if (n.step === 'choose') {
       say(null, n.split ? `You want different things. Talk about it: ${n.left} seconds, then a coin decides.` : n.ask, ...n.options.map((x) => { const b = button(x.words, () => tale.vote(x.id)); b.setAttribute('aria-pressed', String(n.me === x.id)); if (n.them === x.id) { b.classList.add('theirs'); b.append(el('small', { textContent: `${friend?.with ?? 'The other one'} wants this` })); } return b; }));
     } else if (n.step === 'end') {
       const e = story.ends[n.end], seen = keptEnds(story).length, all = Object.keys(story.ends).length;
@@ -128,6 +128,11 @@ export function initStory(o) {
   addEventListener('keydown', (e) => { if (on && flight && KEYS[e.code]) { held.add(e.code); e.preventDefault(); } }); addEventListener('keyup', (e) => held.delete(e.code)); addEventListener('blur', () => held.clear());
   function steer() { let x = drag?.[2] ?? 0, y = drag?.[3] ?? 0; for (const k of held) { x += KEYS[k][0]; y += KEYS[k][1]; } flight.lean(x, y); }
 
+  /** Nobody steers and nothing is caught for a while: which way the next light is. */
+  function helps(dt) {
+    const n = tale.found.length; idle = held.size || drag || n !== had ? 0 : idle + dt; had = n; const p = idle > LOST && flight.ahead[0], x = p ? p.x - flight.at.x : 0, y = p ? p.y - flight.at.y : 0;
+    const to = Math.max(Math.abs(x), Math.abs(y)) < 0.8 ? '' : Math.abs(x) > Math.abs(y) ? (x > 0 ? 'right' : 'left') : y > 0 ? 'up' : 'down'; if (to !== hint) { hint = to; draw(); }
+  }
   /** from: { name, picks }, to try one scene (door.js); nothing: from the beginning. */
   /** Who comes along: we wait until both are there. */
   async function meet() {
@@ -158,7 +163,7 @@ export function initStory(o) {
     tale = createTale({ story, from, two, leader: !friend?.code, send: (d) => o.rooms.date({ ...d, story: story.id }), onChange: () => draw(), onScene: (name) => { if (tale) goTo(name); }, onFound: (id) => { set.lit?.(id); sound.play(story.sounds?.[id] ?? (id === 'radio' ? id : { fly: 'spark', light: 'lamp' }[story.scenes[tale.scene].task?.kind] ?? 'find')); told = story.scenes[tale.scene].found?.[id] ?? ''; } });
     goTo(tale.scene);
   }
-  function enter({ from = null, friend: f = null } = {}) { if (on) return; on = true; o.onEnter(); root.hidden = false; document.body.classList.add('in-world', 'in-story'); friend = f; cast = createCast({ avatar: getAvatar(), calm: o.reducedMotion() }); useStory(storyOf(from?.story) ?? LAST_CIRCUS); if (f?.code) { title.textContent = `A story with ${f.with}`; delete document.body.dataset.era; } if (f?.code) meet(); else if (from) start(from); else choose(() => (f ? meet() : start())); }
+  function enter({ from = null, friend: f = null } = {}) { if (on) return; on = true; o.onEnter(); root.hidden = false; document.body.classList.add('in-world', 'in-story'); friend = f; cast = createCast({ avatar: getAvatar(), calm: o.reducedMotion(), narrow: () => camera.aspect < 0.75 }); useStory(storyOf(from?.story) ?? LAST_CIRCUS); if (f?.code) { title.textContent = `A story with ${f.with}`; delete document.body.dataset.era; } if (f?.code) meet(); else if (from) start(from); else choose(() => (f ? meet() : start())); }
   function leave() {
     if (!on) return; const f = friend; on = false; friend = null; picking = null; delete document.body.dataset.era; waits = ''; met = false; form.hidden = true; said.replaceChildren(); o.rooms.debug.remote.ride(null); if (f) o.rooms.leave(); cast.dispose(); sound.stop(); tale = cast = flight = set = going = drag = null; setName = ''; held.clear(); clearMarks(); root.hidden = true; document.body.classList.remove('in-world', 'in-story');
     const a = getAvatar(); a.setSit?.(null); a.setLookAt?.(null); a.object3d.position.set(0, 0, 0); a.object3d.rotation.set(0, 0, 0); a.object3d.rotation.order = 'XYZ'; Object.assign(controls, { enabled: true, minPolarAngle: 0.2, maxPolarAngle: Math.PI * 0.495 }); o.place(null); stage.resetView(); f?.back();
@@ -178,7 +183,7 @@ export function initStory(o) {
       if (going) { if ((dark -= dt) <= 0) arrive(); return; }
       if (!tale) return; sound.tick(dt, musicFor(actOf(story, tale.scene), tale.picks));
       tale.tick(dt, { still: !!told }); if (!tale || going || !set) return;
-      if (flight) { const flies = tale.now.step === 'do'; controls.enabled = !flies; if (flies) steer(); else flight.lean(0, 0); if (flies || tale.now.step === 'rest') flight.tick(dt); set.fly?.(flight.at, flight.ahead); ride(); } else getAvatar().object3d.rotation.set(0, getAvatar().object3d.rotation.y, 0);
+      if (flight) { const flies = tale.now.step === 'do'; controls.enabled = !flies; if (flies) { steer(); helps(dt); } else flight.lean(0, 0); if (flies || tale.now.step === 'rest') flight.tick(dt); set.fly?.(flight.at, flight.ahead); ride(); } else getAvatar().object3d.rotation.set(0, getAvatar().object3d.rotation.y, 0);
       const cue = tale.now.cue; if (cue && cue !== cued) { cued = cue; sound.play({ ring: 'ring', answers: 'roar', roars: 'roar' }[cue]); set.cue?.(cue); }
       cast.update(dt, tale.now, !!set.spots.seats || story.phone === false); placeMarks(); // no glass phone in a year before phones
     },
@@ -186,6 +191,8 @@ export function initStory(o) {
 }
 /** How far the camera goes along with the car: not wholly, so one sees it lean and move; upright on a phone nearly, or it would leave the narrow picture. */
 const FOLLOWS = 0.88;
+/** Seconds until somebody who does not steer is told where the next light is. */
+const LOST = 7;
 /** With a mouse there are keys too. */
 const STEER = globalThis.matchMedia?.('(pointer: fine)').matches ? '. Pull the picture, or use the arrow keys.' : '. Pull the picture to steer.';
 /** Seconds that what was written stays in sight. */

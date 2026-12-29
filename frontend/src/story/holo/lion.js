@@ -12,9 +12,10 @@ const { joints: feet, parents: legParents, pieces: legPieces } = legsOf({
 });
 const joints = {
   hips: [0, 0.90, -0.42], chest: [0, 0.90, 0.14], ribs: [0, 0.84, 0.18], neck: [0, 1.02, 0.60], head: [0, 1.23, 0.93], ear_l: [0.10, 1.37, 0.98], ear_r: [-0.10, 1.37, 0.98],
+  eyes: [0, 1.299, 1.176], maw: [0, 1.176, 1.271], // both eyes, to close them; the open mouth, which is not there until he roars
   tail1: [0, 0.96, -0.74], tail2: [0, 0.74, -0.92], tail3: [0, 0.46, -0.99], ...feet,
 };
-const parents = { hips: null, chest: 'hips', ribs: 'chest', neck: 'chest', head: 'neck', ear_l: 'head', ear_r: 'head', tail1: 'hips', tail2: 'tail1', tail3: 'tail2', ...legParents };
+const parents = { hips: null, chest: 'hips', ribs: 'chest', neck: 'chest', head: 'neck', ear_l: 'head', ear_r: 'head', eyes: 'head', maw: 'head', tail1: 'hips', tail2: 'tail1', tail3: 'tail2', ...legParents };
 
 const mane = [
   ball('neck', [0, 1.13, 0.76], [0.235, 0.29, 0.21], 0.1), ball('neck', [0, 1.33, 0.86], [0.15, 0.13, 0.17], 0.08), ball('neck', [0, 0.95, 0.76], [0.19, 0.24, 0.13], 0.1), ball('chest', [0, 0.82, 0.62], [0.16, 0.2, 0.14], 0.1),
@@ -65,7 +66,7 @@ export const LION = {
     const [x, y, z] = p, side = Math.abs(x);
     if (z > 0.93 && y > 1.08) { // the head
       if (z > 1.302 && y > 1.222 && y < 1.262 && side < 0.034 - (1.262 - y) * -0.1) return C.nose;
-      const eye = Math.hypot((side - 0.066) / 1.5, y - 1.292); if (z > 1.11 && eye < 0.02) return C.dark;
+      const eye = Math.hypot((side - 0.066) / 1.5, y - 1.292); if (z > 1.11 && eye < 0.018) return mixed(C.fur, C.dark, 0.1);
       if (z > 1.2 && y < 1.215) return C.light; if (z > 1.1 && y < 1.28 && eye < 0.042) return mixed(C.fur, C.light, 0.35);
       if (y > 1.38 && side > 0.08) return n[2] > 0.2 ? mixed(C.fur, C.belly, 0.4) : mixed(C.fur, C.dark, 0.5); return mixed(C.fur, C.belly, (z - 1.1) * 3 * (1 - Math.min(1, Math.abs(y - 1.28) * 9)));
     }
@@ -73,14 +74,16 @@ export const LION = {
     return n[1] > 0 ? mixed(C.fur, C.back, n[1] * 0.8) : mixed(C.fur, C.belly, -n[1] * 1.2);
   },
   parts() {
-    const out = [], put = (geometry, paint, ...m) => { for (const [k, ...a] of m) geometry[k](...a); geometry.translate(0, -1.22, -0.93).scale(1.1, 1.1, 1.1).translate(0, 1.22, 0.93); out.push({ bone: 'head', geometry, paint: (p) => paint([p[0] / 1.1, 1.22 + (p[1] - 1.22) / 1.1, 0.93 + (p[2] - 0.93) / 1.1]) }); };
-    for (const s of [1, -1]) {
+    const out = []; let bone = 'head'; const put = (geometry, paint, ...m) => { for (const [k, ...a] of m) geometry[k](...a); geometry.translate(0, -1.22, -0.93).scale(1.1, 1.1, 1.1).translate(0, 1.22, 0.93); out.push({ bone, geometry, paint: (p) => paint([p[0] / 1.1, 1.22 + (p[1] - 1.22) / 1.1, 0.93 + (p[2] - 0.93) / 1.1]) }); };
+    bone = 'maw'; put(new THREE.SphereGeometry(1, 10, 7), (p) => (p[2] > 1.262 && p[1] < 1.128 ? '#8a3a36' : '#1c0807'), ['scale', 0.05, 0.05, 0.062], ['translate', 0, 1.135, 1.262]); // dark, with the tongue in it, the jaw below and two teeth
+    put(new THREE.SphereGeometry(1, 10, 5), () => C.light, ['scale', 0.055, 0.02, 0.07], ['rotateX', 0.25], ['translate', 0, 1.088, 1.25]); for (const s of [1, -1]) put(new THREE.ConeGeometry(0.0075, 0.034, 4, 1, true), () => '#f3ead6', ['rotateX', Math.PI], ['translate', 0.026 * s, 1.158, 1.312]);
+    bone = 'eyes'; for (const s of [1, -1]) {
       // a calm amber eye: the ball, a round pupil on it, and the dark line of the lid above
       const at = [0.064 * s, 1.292, 1.154], to = new THREE.Vector3(0.38 * s, 0.02, 1).normalize().multiplyScalar(0.0145);
       put(new THREE.SphereGeometry(0.0195, 12, 9), () => ({ hex: C.eye, lift: 1.35 }), ['translate', ...at]); put(new THREE.SphereGeometry(0.0082, 8, 6), () => '#050302', ['translate', at[0] + to.x, at[1] + to.y, at[2] + to.z]);
       const lid = [-1, -0.5, 0, 0.5, 1].map((t) => new THREE.Vector3(at[0] + 0.0215 * t + 0.3 * s * 0.012, at[1] + 0.0145 * (1 - t * t) - 0.003 - 0.003 * t * s * -1, at[2] + 0.0165 * Math.sqrt(1 - 0.75 * t * t) - 0.006 * t * s)); put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(lid), 8, 0.0052, 4), () => C.dark);
     }
-    put(new THREE.SphereGeometry(1, 12, 8), () => C.nose, ['scale', 0.034, 0.02, 0.016], ['rotateX', 0.35], ['translate', 0, 1.243, 1.318]);
+    bone = 'head'; put(new THREE.SphereGeometry(1, 12, 8), () => C.nose, ['scale', 0.034, 0.02, 0.016], ['rotateX', 0.35], ['translate', 0, 1.243, 1.318]);
     const line = (pts, r) => put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((q) => new THREE.Vector3(...q))), 10, r, 4), () => C.dark);
     line([[0, 1.228, 1.326], [0, 1.2, 1.322], [0, 1.176, 1.312]], 0.0035); line([[0.075, 1.17, 1.215], [0.045, 1.163, 1.285], [0, 1.177, 1.314], [-0.045, 1.163, 1.285], [-0.075, 1.17, 1.215]], 0.004);
     return out;
