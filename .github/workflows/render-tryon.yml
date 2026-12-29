@@ -6,7 +6,7 @@ name: Magic Mirror check
 on:
   workflow_dispatch:
   push:
-    branches: [magic-mirror, magic-mirror-realism, magic-mirror-necklaces, magic-mirror-world]
+    branches: [magic-mirror, magic-mirror-realism, magic-mirror-necklaces, magic-mirror-world, magic-mirror-friends]
     paths: ['frontend/**', '.github/workflows/render-tryon.yml']
 
 permissions:
@@ -30,6 +30,11 @@ jobs:
         run: |
           npx vite build
           ls -la dist/magic-mirror.html dist/models/face-tracker/face_landmarker.task
+      - name: Build the friends' page (Magic Mirror's button is there too, so its page must be)
+        run: |
+          npm run build:friends
+          ls -la dist-friends/magic-mirror.html dist-friends/models/face-tracker/face_landmarker.task
+          grep -q 'src="/assets/' dist-friends/magic-mirror.html
       - name: Install Playwright (outside the project's dependencies)
         run: |
           npm install --no-save --no-package-lock playwright@1.49.1
@@ -48,7 +53,7 @@ jobs:
           cd tryon-shots || exit 0
           rm -f *.y4m
           cp ../vite.log . 2>/dev/null || true
-          OUT=render-shots-tryon; [ "${GITHUB_REF_NAME}" = magic-mirror-realism ] && OUT=render-shots-tryon-realism; [ "${GITHUB_REF_NAME}" = magic-mirror-necklaces ] && OUT=render-shots-tryon-necklaces; [ "${GITHUB_REF_NAME}" = magic-mirror-world ] && OUT=render-shots-tryon-world
+          OUT=render-shots-tryon; [ "${GITHUB_REF_NAME}" = magic-mirror-realism ] && OUT=render-shots-tryon-realism; [ "${GITHUB_REF_NAME}" = magic-mirror-necklaces ] && OUT=render-shots-tryon-necklaces; [ "${GITHUB_REF_NAME}" = magic-mirror-world ] && OUT=render-shots-tryon-world; [ "${GITHUB_REF_NAME}" = magic-mirror-friends ] && OUT=render-shots-tryon-friends
           git init -q -b "$OUT"
           echo "Magic Mirror check of ${GITHUB_SHA} (${GITHUB_REF_NAME}), made by .github/workflows/render-tryon.yml. Rendered faces only." > README.md
           git add -A
