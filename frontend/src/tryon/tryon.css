@@ -56,23 +56,33 @@ body:not(.live) #mm-status { top: auto; bottom: calc(230px + env(safe-area-inset
 
 /* the picker */
 #mm-sheet { position: fixed; left: 0; right: 0; bottom: 0; padding: 26px 0 calc(14px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, rgba(0, 0, 0, 0.55) 30%, rgba(0, 0, 0, 0.7)); z-index: 3; }
-#mm-tabs { display: flex; justify-content: center; gap: 6px; margin: 0 0 10px; }
-#mm-tabs button { min-height: 34px; padding: 0 16px; border-radius: var(--r-pill); border: 1px solid var(--mm-line); background: transparent; color: var(--mm-soft); cursor: pointer; letter-spacing: 0.03em; }
+#mm-tabs { display: flex; gap: 6px; margin: 0 0 10px; padding: 0 16px; overflow-x: auto; scrollbar-width: none; }
+#mm-tabs::-webkit-scrollbar { display: none; } #mm-tabs > :first-child { margin-left: auto; } #mm-tabs > :last-child { margin-right: auto; } /* five tabs: centred where they fit, and they scroll on a narrow phone */
+#mm-tabs button { flex: none; min-height: 34px; padding: 0 16px; border-radius: var(--r-pill); border: 1px solid var(--mm-line); background: transparent; color: var(--mm-soft); cursor: pointer; letter-spacing: 0.03em; }
 #mm-tabs button[aria-selected="true"] { background: var(--mm-ink); color: #18151a; border-color: transparent; font-weight: 600; }
-#mm-cards { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 4px max(16px, calc(50% - 260px)) 6px; scrollbar-width: none; }
+#mm-cards { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 4px 16px 6px; scrollbar-width: none; }
+#mm-cards > :first-child { margin-left: auto; } #mm-cards > :last-child { margin-right: auto; } /* centred when they fit, and still scrolls from the first card when they do not */
 #mm-cards::-webkit-scrollbar { display: none; }
-#mm-cards .card { flex: 0 0 auto; width: 132px; scroll-snap-align: center; padding: 0; border-radius: var(--r-card); border: 1px solid var(--mm-line); background: rgba(255, 255, 255, 0.07); color: var(--mm-ink); text-align: left; cursor: pointer; overflow: hidden; transition: transform 0.15s, border-color 0.15s; }
+#mm-cards .card { flex: 0 0 auto; width: 132px; scroll-snap-align: center; padding: 0; border-radius: var(--r-card); border: 1px solid var(--mm-line); background: rgba(255, 255, 255, 0.07); color: var(--mm-ink); text-align: left; cursor: pointer; overflow: hidden; transition: transform 0.15s, border-color 0.15s; display: flex; flex-direction: column; justify-content: flex-start; } /* picture at the top of every card, however tall the row is */
 #mm-cards .card img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: #4a4550; }
-#mm-cards .card.none { width: 92px; display: flex; align-items: flex-end; min-height: 100%; }
+#mm-cards .card.none { width: 108px; justify-content: flex-end; } /* wide enough for "No glasses" on one line */
 #mm-cards .card { position: relative; }
 #mm-cards .card.none::before { content: "∅"; position: absolute; top: 34%; left: 50%; transform: translate(-50%, -50%); font-size: 30px; color: var(--mm-soft); }
 #mm-cards .card .words { display: block; padding: 7px 10px 9px; }
-#mm-cards .card strong { display: block; font: 500 15px/1.2 var(--mm-serif); }
+#mm-cards .card strong { display: block; font-size: 14px; font-weight: 600; line-height: 1.25; letter-spacing: 0.01em; }
 #mm-cards .card small { display: block; color: var(--mm-soft); font-size: var(--t-small); line-height: 1.3; margin-top: 2px; }
 #mm-cards .card[aria-pressed="true"] { border-color: var(--mm-gold); box-shadow: 0 0 0 2px var(--mm-gold) inset; transform: translateY(-2px); }
 #mm-shutter { display: block; margin: 12px auto 0; width: 64px; height: 64px; border-radius: 50%; border: 3px solid rgba(255, 255, 255, 0.92); background: transparent; padding: 4px; cursor: pointer; }
 #mm-shutter span { display: block; width: 100%; height: 100%; border-radius: 50%; background: #fff; transition: transform 0.1s; }
 #mm-shutter:active span { transform: scale(0.88); }
+#mm-world { position: absolute; right: 14px; bottom: calc(24px + env(safe-area-inset-bottom)); display: inline-flex; align-items: center; gap: 8px; max-width: calc(50% - 56px); min-height: 44px; padding: 6px 16px 6px 12px; border-radius: var(--r-pill); border: 1px solid transparent; background: var(--mm-gold); color: #1d160c; font-weight: 600; line-height: 1.15; text-align: left; cursor: pointer; }
+#mm-world { white-space: nowrap; } #mm-world .short { display: none; }
+@media (max-width: 520px) { #mm-tabs { gap: 4px; } #mm-tabs button { padding: 0 12px; } #mm-world { max-width: none; padding-right: 14px; } #mm-world .long { display: none; } #mm-world .short { display: inline; } } /* on a phone: one short line beside the shutter */
+#mm-world svg { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#mm-world:disabled { background: var(--mm-glass); color: var(--mm-soft); border-color: var(--mm-line); cursor: default; }
+
+body.sheet-hidden #mm-tabs, body.sheet-hidden #mm-cards { display: none; }
+body.sheet-hidden #mm-sheet { background: none; padding-top: 0; }
 
 /* the photo */
 #mm-photo { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; background: rgba(10, 9, 11, 0.92); z-index: 5; }
@@ -82,6 +92,7 @@ body:not(.live) #mm-status { top: auto; bottom: calc(230px + env(safe-area-inset
 #mm-photo button:not(.primary) { min-height: 48px; padding: 0 22px; border-radius: var(--r-pill); border: 1px solid var(--mm-line); background: transparent; color: var(--mm-ink); cursor: pointer; }
 #mm-debug { position: fixed; left: 10px; top: calc(64px + env(safe-area-inset-top)); margin: 0; padding: 4px 8px; border-radius: var(--r-small); background: rgba(0, 0, 0, 0.6); font: var(--t-small) ui-monospace, monospace; z-index: 3; }
 
+@media (max-height: 760px), (max-width: 430px) { #mm-cards .card img { aspect-ratio: 16 / 10; } } /* a little lower on small screens: more of the picture shows */
 @media (min-width: 900px) {
   #mm-cards .card { width: 168px; }
   #mm-cards .card.none { width: 110px; }

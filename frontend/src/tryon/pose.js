@@ -9,9 +9,9 @@ import { oneEuro } from '../avatar/mirror.js';
 
 export const FOV_DEGREES = 63; // MediaPipe's face geometry assumes this camera; drawing with the same one puts things back where the face is seen
 
-/** Where a picture of aspect `image` shows in a screen of aspect `screen` when it fills it (cover): the part seen, 0..1 from the left and the top. */
-export function coverCrop(image, screen) {
-  if (screen > image) { const h = image / screen; return [0, (1 - h) / 2, 1, (1 + h) / 2]; }
+/** Where a picture of aspect `image` shows in a screen of aspect `screen` when it fills it (cover): the part seen, 0..1 from the left and the top. Centred, or moved down by `lower` (0..1) where the picture is cut at the top and bottom. */
+export function coverCrop(image, screen, lower = 0) {
+  if (screen > image) { const h = image / screen, top = ((1 - h) / 2) * (1 + Math.max(-1, Math.min(1, lower))); return [0, top, 1, top + h]; } // lower: 1 shows the bottom of the picture (for necklaces)
   const w = screen / image; return [(1 - w) / 2, 0, (1 + w) / 2, 1];
 }
 
@@ -43,6 +43,27 @@ export function compose({ t, q, s }) {
 
 const normalise = (v) => { const l = Math.hypot(...v) || 1; return v.map((c) => c / l); };
 
+/** Spherical interpolation from no turn (0) to the quaternion q (1). */
+export function partTurn(q, k) {
+  const w = Math.min(1, Math.abs(q[3])), sign = q[3] < 0 ? -1 : 1, angle = 2 * Math.acos(w);
+  if (angle < 1e-6) return [0, 0, 0, 1];
+  const axis = normalise(q.slice(0, 3).map((c) => c * sign)), half = (angle * k) / 2;
+  return [...axis.map((c) => c * Math.sin(half)), Math.cos(half)];
+}
+
+// where the head turns on the neck (the top of the spine, behind the jaw), canonical centimetres
+export const NECK_PIVOT = Object.freeze([0, -6.5, -3.8]);
+/**
+ * The neck and chest's place, from the face's (the tracker sees only the face): the neck stays where the head sits on it and turns only a
+ * share of the way when the head turns (shoulders rarely follow a head turn far). Things worn on the neck are made in the canonical face's
+ * coordinates as if the head were straight on it; this matrix carries them into the camera's space.
+ */
+export function bodyMatrix(m, share = 0.3) {
+  const d = decompose(m), pivot = apply(m, NECK_PIVOT), q = partTurn(d.q, share);
+  const r = compose({ t: [0, 0, 0], q, s: d.s }), p = apply(r, NECK_PIVOT);
+  return compose({ t: pivot.map((c, i) => c - p[i]), q, s: d.s });
+}
+
 /** A point in the canonical face's coordinates, carried into the camera's space by a column-major matrix. */
 export function apply(m, [x, y, z]) {
   return [m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]];
@@ -60,23 +81,87 @@ export function project([x, y, z], aspect, fov = FOV_DEGREES) {
 /**
  * The face's place, smoothed (One Euro filters, as mirror mode): still when the face is still, little lag when it moves.
  * update(matrix, dt) -> the smoothed matrix; null in, null out, and the next face starts afresh.
- * The rotation is filtered as a quaternion kept on one side (q and -q are the same turn), then made whole again.
+ * The tracker is sure where the face is in the picture and how big it looks there, and unsure how far away it is: from one frame to the next its
+ * depth and its size wobble together. So the place is smoothed as the picture sees it (where the face is across the picture, how large it looks)
+ * and the depth on its own, much more, and then put together again: the wobble in depth no longer shows as glasses that grow and shrink.
+ * The turn is a quaternion kept on one side (q and -q are the same turn), smoothed and made whole again.
  */
-export function createPoseFilter({ move = { minCutoff: 1.2, beta: 0.06 }, turn = { minCutoff: 1.4, beta: 0.9 }, size = { minCutoff: 0.6, beta: 0.04 } } = {}) {
-  let ft = null, fq = null, fs = null, lastQ = null;
-  const fresh = () => { ft = [0, 1, 2].map(() => oneEuro(move)); fq = [0, 1, 2, 3].map(() => oneEuro(turn)); fs = oneEuro(size); lastQ = null; };
+export function createPoseFilter({ across = { minCutoff: 0.8, beta: 20 }, looks = { minCutoff: 0.5, beta: 25 }, depth = { minCutoff: 0.25, beta: 0.02 }, turn = { minCutoff: 1.0, beta: 2.5 } } = {}) {
+  let fu, fv, fa, fz, fq, lastQ;
+  const fresh = () => { fu = oneEuro(across); fv = oneEuro(across); fa = oneEuro(looks); fz = oneEuro(depth); fq = [0, 1, 2, 3].map(() => oneEuro(turn)); lastQ = null; };
   fresh();
   return {
     update(m, dt) {
       if (!m) { fresh(); return null; }
-      const d = decompose(m);
+      const d = decompose(m), far = Math.max(1, -d.t[2]);
       if (lastQ && d.q.reduce((a, c, i) => a + c * lastQ[i], 0) < 0) d.q = d.q.map((c) => -c);
-      const t = d.t.map((v, i) => ft[i].filter(v, dt)), q = normalise(d.q.map((v, i) => fq[i].filter(v, dt))), s = fs.filter(d.s, dt);
+      const u = fu.filter(d.t[0] / far, dt), v = fv.filter(d.t[1] / far, dt), a = fa.filter(d.s / far, dt), z = fz.filter(far, dt);
+      const q = normalise(d.q.map((c, i) => fq[i].filter(c, dt)));
       lastQ = q;
-      return compose({ t, q, s });
+      return compose({ t: [u * z, v * z, -z], q, s: a * z });
     },
     reset: fresh,
   };
+}
+
+/**
+ * Where light glints off a cut stone's facets, as the camera sees it: a facet glints when it mirrors a lamp straight into the camera.
+ * centres, normals: the facets' in the stone's own coordinates; m: the stone's 4x4 (column-major) into the camera's space (the camera at 0);
+ * lights: [{ dir (towards the lamp, unit), power }]. Returns the `most` brightest facets facing the camera: [{ at, strength }], brightest first.
+ */
+export function facetGlints(centres, normals, m, lights, { sharp = 80, most = 3 } = {}) {
+  const out = [];
+  for (let i = 0; i < centres.length; i++) {
+    const p = apply(m, centres[i]), n0 = normals[i];
+    const n = normalise([m[0] * n0[0] + m[4] * n0[1] + m[8] * n0[2], m[1] * n0[0] + m[5] * n0[1] + m[9] * n0[2], m[2] * n0[0] + m[6] * n0[1] + m[10] * n0[2]]);
+    const view = normalise(p.map((c) => -c)), nv = n[0] * view[0] + n[1] * view[1] + n[2] * view[2];
+    if (nv <= 0.05) continue; // turned away
+    const r = n.map((c, k) => 2 * nv * c - view[k]);
+    let strength = 0;
+    for (const { dir, power } of lights) strength += power * Math.max(0, r[0] * dir[0] + r[1] * dir[1] + r[2] * dir[2]) ** sharp;
+    if (strength > 0.02) out.push({ at: p, strength });
+  }
+  return out.sort((a, b) => b.strength - a.strength).slice(0, most);
+}
+
+/**
+ * The room the pieces reflect, as an equirectangular picture (w x h, linear RGBA floats, row 0 at the bottom, three.js's layout: direction
+ * x = cos(lat) cos(lon), z = cos(lat) sin(lon)). From a small sRGB picture of the camera (rgba, pw x ph): behind the person (-z) the room as the
+ * camera sees it, in front of them the same mirrored, light from above and a darker floor; and lamps: [{ dir, power, colour, width }] as soft
+ * bright patches (values above 1: the shine of a real lamp).
+ */
+export function roomMap(rgba, pw, ph, lamps, w = 128, h = 64) {
+  const lin = new Float32Array(256); for (let i = 0; i < 256; i++) { const c = i / 255; lin[i] = c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }
+  const out = new Float32Array(w * h * 4);
+  const pick = (x, y, k) => rgba[4 * (Math.min(ph - 1, Math.max(0, y)) * pw + Math.min(pw - 1, Math.max(0, x))) + k];
+  for (let j = 0; j < h; j++) {
+    const lat = ((j + 0.5) / h - 0.5) * Math.PI, cl = Math.cos(lat), sl = Math.sin(lat);
+    const shade = 1 + 0.35 * Math.max(0, sl) - 0.45 * Math.max(0, -sl); // light from above, a darker floor
+    for (let i = 0; i < w; i++) {
+      const lon = ((i + 0.5) / w - 0.5) * 2 * Math.PI, d = [cl * Math.cos(lon), sl, cl * Math.sin(lon)];
+      // where in the picture this direction falls (the picture spans about a quarter turn each way; beyond, its edge goes on)
+      const fx = 0.5 + Math.atan2(d[0], Math.abs(d[2])) / Math.PI, fy = 0.5 - lat / Math.PI;
+      const x = fx * (pw - 1), y = fy * (ph - 1), x0 = Math.floor(x), y0 = Math.floor(y), tx = x - x0, ty = y - y0, o = 4 * (j * w + i);
+      for (let k = 0; k < 3; k++) {
+        const v = (lin[pick(x0, y0, k)] * (1 - tx) + lin[pick(x0 + 1, y0, k)] * tx) * (1 - ty) + (lin[pick(x0, y0 + 1, k)] * (1 - tx) + lin[pick(x0 + 1, y0 + 1, k)] * tx) * ty;
+        out[o + k] = v * shade;
+      }
+      for (const l of lamps) {
+        const c = d[0] * l.dir[0] + d[1] * l.dir[1] + d[2] * l.dir[2], a = Math.acos(Math.max(-1, Math.min(1, c))) / (l.width ?? 0.3);
+        if (a < 3) { const g = l.power * Math.exp(-a * a); for (let k = 0; k < 3; k++) out[o + k] += g * (l.colour?.[k] ?? 1); }
+      }
+      out[o + 3] = 1;
+    }
+  }
+  return out;
+}
+
+/** The jitter of a point drawn on the face: the root mean square of its moves from frame to frame, in pixels ([[x, y], ...]). */
+export function jitter(points) {
+  if (points.length < 3) return null;
+  let sum = 0;
+  for (let i = 1; i < points.length; i++) sum += (points[i][0] - points[i - 1][0]) ** 2 + (points[i][1] - points[i - 1][1]) ** 2;
+  return Math.sqrt(sum / (points.length - 1));
 }
 
 /**
@@ -134,6 +219,9 @@ export function createSwing({ length = 1.6, damping = 4.2, gravity = [0, -981, 0
     step(pivot, dt, len = length) {
       length = len;
       if (!bob || !(dt > 0) || dt > 0.5) { bob = [pivot[0], pivot[1] - length, pivot[2]]; vel = [0, 0, 0]; was = pivot.slice(); return bob.slice(); }
+      if (dt > 0.15) { // frames far apart (a slow computer): the head's jump between them is not a fling; the stone moves with the stud and calms down
+        bob = bob.map((b, k) => b + pivot[k] - was[k]); vel = vel.map((c) => c * 0.3); was = pivot.slice(); dt = 1 / 30;
+      }
       const h = Math.min(dt, 1 / 15), steps = Math.ceil(h / (1 / 240)), sub = h / steps;
       for (let i = 1; i <= steps; i++) {
         const at = was.map((p, k) => p + (pivot[k] - p) * (i / steps)), before = bob.slice(); // the stud moves smoothly through the frame

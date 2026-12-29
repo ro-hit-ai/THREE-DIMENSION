@@ -23,3 +23,11 @@ test('the look choice shows the same face in both looks, for a man and a woman',
   for (const kind of ['male', 'female', 'styled']) for (const look of ['realistic', 'stylized']) assert.ok(fs.existsSync(new URL(`../public${lookPicture(look, kind)}`, import.meta.url)), `${kind} ${look}`);
   for (const look of ['realistic', 'stylized']) assert.ok(html.includes(`src="${lookPicture(look, 'male')}"`));
 });
+
+test('Magic Mirror\'s button is on the friends\' page, so its page is built there too, and says nothing about "this computer"', async () => {
+  const { default: config } = await import('../vite.config.js'), html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(html, /id="tryon-open"[^>]*magic-mirror\.html/);
+  for (const mode of ['production', 'friends']) assert.equal(config({ mode, command: 'build' }).build.rolldownOptions.input['magic-mirror'], 'magic-mirror.html', mode);
+  assert.doesNotMatch(fs.readFileSync(new URL('../src/friends.css', import.meta.url), 'utf8'), /tryon-open/);
+  assert.doesNotMatch(fs.readFileSync(new URL('../magic-mirror.html', import.meta.url), 'utf8'), /this computer/);
+});

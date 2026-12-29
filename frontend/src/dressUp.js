@@ -4,7 +4,7 @@ import { hairPicture, outfitPicture, picture, wearPicture } from './ui/pictures.
 import { icon, label as withIcon } from './ui/icons.js';
 import { standardSpec } from './avatar/faces.js';
 import { FIGURES, MALE_HAIR_STYLES, normalizeSpec } from './avatar/spec.js';
-import { DEFAULT_LOOK, LOOKS, LOOK_GROUPS, PRINT_LENGTH, START_LOOKS, WARDROBE, normalizeLook, surpriseLook } from './avatar/wardrobe.js';
+import { DEFAULT_LOOK, LOOKS, LOOK_GROUPS, PRINT_LENGTH, START_LOOKS, WARDROBE, fromMirror, normalizeLook, surpriseLook } from './avatar/wardrobe.js';
 
 const KEY = 'avatar-studio-look', SAVED = 'avatar-studio-looks', MOST_SAVED = 12;
 export const HAIR_COLOURS = ['#17110e', '#2b1f1a', '#5a3825', '#a0522d', '#c99a5b', '#e8d3a0', '#b9bcc2', '#d6303a', '#ff4fa3', '#8b3ff2', '#2f7de0', '#18b59b', '#4cc46a'];
@@ -65,7 +65,7 @@ const TABS = [
     { title: 'Bottom' }, { tiles: 'bottom' }, { colour: 'bottomColor', label: 'Colour', none: true }, { tiles: 'pattern', key: 'bottomPattern' }, { tiles: 'legs', label: 'Under the skirt', when: (l) => l.bottom !== 'trousers' }, { colour: 'legColor', label: 'Leggings', when: (l) => l.bottom !== 'trousers' && l.legs === 'leggings' }, { colour: 'bottomColor2', label: '2nd colour', when: (l) => l.bottom !== 'trousers' || two('bottomPattern')(l) },
     { title: 'Shoes' }, { colour: 'shoeColor', label: 'Colour', none: true }]],
   ['extras', 'glasses', 'Extras', [
-    { title: 'Hats' }, { tiles: 'hat' }, { colour: 'hatColor', label: 'Colour', when: (l) => !['none', 'crown', 'flowers', 'halo'].includes(l.hat) }, { title: 'Glasses' }, { tiles: 'eyewear' }, { colour: 'eyeColor', label: 'Frame', when: (l) => !['photo', 'none'].includes(l.eyewear) },
+    { title: 'Hats' }, { tiles: 'hat' }, { colour: 'hatColor', label: 'Colour', when: (l) => !['none', 'crown', 'flowers', 'halo'].includes(l.hat) }, { title: 'Glasses' }, { tiles: 'eyewear' }, { colour: 'eyeColor', label: 'Frame', when: (l) => !['photo', 'none'].includes(l.eyewear) && !fromMirror(l.eyewear) },
     { title: 'Neck' }, { tiles: 'neckwear' }, { colour: 'neckColor', label: 'Colour', when: has('neckwear') }, { tiles: 'pattern', key: 'neckPattern', when: has('neckwear') }, { colour: 'neckColor2', label: '2nd colour', when: (l) => l.neckwear !== 'none' && two('neckPattern')(l) }]],
   ['jewels', 'gem', 'Jewellery', [{ tiles: 'metal', label: 'Metal' }, { colour: 'gemColor', label: 'Stones' }, { title: 'Necklace' }, { tiles: 'necklace' }, { title: 'Earrings' }, { tiles: 'earrings' }, { title: 'Wrist' }, { tiles: 'wrist' }, { title: 'Rings' }, { tiles: 'rings' }, { title: 'Nose pin' }, { tiles: 'nosepin' }]],
   ['scene', 'picture', 'Scene', [{ title: 'Backdrop' }, { tiles: 'backdrop' }, { title: 'Moves' }, { moves: true }, { title: 'Photo' }, { fun: true }]],

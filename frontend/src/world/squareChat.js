@@ -27,7 +27,7 @@ export function createSquareChat({ lobby, onSaid = () => {}, now = () => perform
     if (box.hidden) return;
     box.classList.toggle('signing', signing); signs.setAttribute('aria-expanded', String(signing));
     const seen = seenLines(lobby.state.log, open, now()), here = lobby.people.length > 0, k = JSON.stringify([open, seen.map((l) => l.n), here]);
-    starters.hidden = signing || wrote || !here || (doc.activeElement !== words && lobby.state.log.length > 0); words.placeholder = here ? 'Say something…' : 'Nobody else is here yet'; send.disabled = !lobby.state.ready;
+    starters.hidden = signing || wrote || !here || (doc.activeElement !== words && lobby.state.log.length > 0); words.placeholder = here ? 'Say something…' : 'Nobody here yet'; send.disabled = !lobby.state.ready;
     if (k === key) return; key = k;
     all.setAttribute('aria-expanded', String(open)); all.setAttribute('aria-label', open ? 'Close the chat' : 'Show the whole chat'); box.classList.toggle('open', open);
     list.replaceChildren(...(open && !seen.length ? [el('li', { className: 'none', textContent: 'Nobody has written yet.' })] : seen.map((l) => el('li', { className: l.id === 'me' ? 'mine' : '' }, el('b', { textContent: l.id === 'me' ? 'You' : l.name }), ` ${l.text}`))));

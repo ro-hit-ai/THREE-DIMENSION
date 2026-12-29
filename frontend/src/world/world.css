@@ -137,11 +137,14 @@ body.in-world #stage-record { display: none; } /* nobody is filmed by someone th
 #world .world-paints > button { flex: none; width: 44px; height: 44px; min-height: 0; padding: 0; border-radius: 50%; background: radial-gradient(circle at 35% 28%, rgba(255, 255, 255, 0.55), transparent 45%), var(--paint); border: 2px solid rgba(255, 255, 255, 0.35); }
 #world .world-paints > button[aria-pressed='true'] { outline: 3px solid var(--accent); outline-offset: 1px; }
 /* the car's radio (radio.js): the stations in place of the wheel's row; with somebody beside us its button is only the note, for the row is full */
-.world-radio { display: grid; gap: 8px; } .world-radio[hidden], .world-radio > [hidden], .world-music[hidden], .world-trip.tuning > :is(.world-wheel, .world-where, .world-rig, .world-safety, form) { display: none; } #world .world-trip.tuning > .world-foot > button:not(.world-music, .world-back) { display: none; }
+.world-radio { display: grid; gap: 8px; } .world-radio[hidden], .world-radio > [hidden], .world-music[hidden], .world-trip:is(.tuning, .screening) > :is(.world-wheel, .world-where, .world-rig, .world-safety, form) { display: none; } #world .world-trip.tuning > .world-foot > button:not(.world-music, .world-back), #world .world-trip.screening > .world-foot > button:not(.world-screen-open, .world-back) { display: none; }
 .world-radio > p { margin: 0; text-align: left; } .world-stations { display: flex; flex-wrap: wrap; gap: 6px; } #world .world-stations > button { flex: 1 1 30%; padding-inline: 4px; white-space: nowrap; } #world .world-stations > button[aria-pressed='true'] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .world-loud { align-items: center; } .world-loud label { flex: 2; display: flex; align-items: center; gap: 10px; min-width: 0; font-size: var(--t-small); } .world-loud input { flex: 1; min-width: 0; height: 44px; margin: 0; accent-color: var(--accent); }
-@media (max-width: 560px) { #world .world-trip.two.driving .world-foot { gap: 5px; } #world .world-trip.two.driving .world-foot > button { min-width: 0; padding-inline: 5px; } #world .world-trip.two.driving:not(.tuning) .world-back svg { display: none; } }
-#world .world-trip.two:not(.tuning) .world-music { flex: none; width: 44px; padding: 0; font-size: 0; gap: 0; } #world .world-music.on { border-color: var(--accent); color: var(--accent); }
+/* in the car there are up to seven: equal widths, the icon over its word, so every one is whole on a phone and in the narrow panel of a laptop */
+#world .world-trip.in-car:not(.tuning, .screening, .painting) > .world-foot { gap: 4px; align-items: stretch; }
+#world .world-trip.in-car:not(.tuning, .screening, .painting) > .world-foot > button:not([hidden]) { display: flex; flex: 1 1 0; flex-direction: column; align-items: center; justify-content: center; min-width: 0; min-height: 52px; padding: 7px 1px 5px; gap: 3px; font-size: 11px; line-height: 1.12; white-space: normal; text-align: center; }
+#world .world-trip.in-car:not(.tuning, .screening, .painting) > .world-foot > button svg { flex: none; width: 19px; height: 19px; margin: 0; }
+ #world .world-music.on { border-color: var(--accent); color: var(--accent); }
 /* something to do for two (doing.js) */
 .world-doing { display: grid; gap: 8px; } .world-doing[hidden], .world-doing > [hidden] { display: none; } .world-doing > p { margin: 0; text-align: left; } .world-doing .world-row > button { flex: 1; white-space: nowrap; } .world-doing .many { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); } #world .world-doing :is(.many, .four) > button { padding-inline: 4px; }
 /* games (games/) */
@@ -309,3 +312,20 @@ body.on-square[data-panel='dating-panel'] #world { left: var(--stage-left); }
 @media (max-width: 560px) and (max-height: 400px) {
   body.typing .world-group > .world-head, body.typing .world-group .game-score, body.typing .travel-body > h4 { display: none; } body.typing .world-group .world-log { max-height: 74px; } .world-travel { padding-block: 8px; } #world .world-travel .world-places button { padding-block: 4px; }
 }
+
+/* the years (world/years.js): a small card beside the round buttons, with a year to pick and a few lines about its nights */
+.world-years { position: absolute; right: 92px; top: 16px; z-index: 3; box-sizing: border-box; width: min(340px, calc(100% - 120px)); max-height: calc(100% - 32px); overflow: auto; display: grid; gap: 10px; padding: 14px; background: var(--pane); border: 1px solid var(--rim); box-shadow: var(--float); border-radius: var(--r-sheet); }
+.world-years[hidden], .world-side[hidden] ~ .world-years { display: none; }
+.world-years-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; } .world-years h3 { margin: 0; font-size: 1rem; }
+.world-years-pick { display: flex; flex-wrap: wrap; gap: 6px; } #world .world-years-pick button { min-height: 36px; padding: 6px 12px; font-variant-numeric: tabular-nums; }
+#world .world-years-pick button[aria-pressed='true'] { background: var(--accent); border-color: transparent; color: var(--on-accent); font-weight: 600; }
+.world-years-story { margin: 0; color: var(--ink); line-height: 1.5; }
+@media (max-width: 560px) { .world-years { left: 10px; right: 78px; top: 62px; width: auto; max-height: calc(100% - 140px); } } /* under the line that says who is here, never over it, and clear of the chat at the bottom */
+/* the picture's colour in each year: the lamps' own light is laid on the place (world/yearsLook.js); this is the film of the time over all of it */
+body.in-world:not(.in-story)[data-year] #stage canvas { transition: filter 0.6s; }
+body.in-world:not(.in-story)[data-year='2026'] #stage canvas { filter: sepia(0.4) hue-rotate(178deg) saturate(0.75) contrast(1.2) brightness(1.1); } /* the warm place turned to the cold blue white of LED light */
+body.in-world:not(.in-story)[data-year='2010'] #stage canvas { filter: sepia(0.62) saturate(1.75) hue-rotate(-12deg) contrast(1.06) brightness(0.92); } /* one deep orange over everything, the sky too */
+body.in-world:not(.in-story)[data-year='1990'] #stage canvas { filter: saturate(0.8) contrast(0.94) brightness(0.84); }
+body.in-world:not(.in-story)[data-year='1950'] #stage canvas { filter: sepia(0.5) saturate(0.75) contrast(1.04) brightness(0.82); }
+body.in-world:not(.in-story)[data-year='1934'] #stage canvas { filter: grayscale(0.5) sepia(0.6) contrast(1.08) brightness(0.74); }
+body.in-world:not(.in-story):is([data-year='1950'], [data-year='1934']) #stage::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse farthest-corner, transparent 58%, rgb(14 10 4 / 0.55)); } /* the dark round the edge of an old picture */

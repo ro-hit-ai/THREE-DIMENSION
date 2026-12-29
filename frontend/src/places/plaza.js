@@ -77,7 +77,12 @@ function front(g, w, h, r) {
     if (x === 1) for (let i = 0; i < 420; i++) { const a = r(), b = r(); g.fillStyle = ['#d8486a', '#f0c25a', '#fff6ee', '#2c6b47', '#2f7a52', '#1f5a3c', '#3d8558', '#e0764a'][Math.floor(r() * 8)]; g.beginPath(); g.arc(x0 + ww * a, low - 6 - hh * (0.08 + 0.5 * Math.abs(Math.sin(a * 9.4))) * b, 2.5 + 3.5 * r(), 0, 7); g.fill(); }
     if (x === 2) for (let i = 0; i < 6; i++) { const a = x0 + ww * (0.06 + 0.155 * i), t = low - 84 - 6 * (i % 2); g.fillStyle = '#170c40'; g.beginPath(); g.roundRect(a, t, ww * 0.13, 90, [8, 8, 0, 0]); g.fill(); g.fillStyle = ['#7fe3ee', '#f07fae', '#f2cf72'][i % 3]; g.beginPath(); g.roundRect(a + 6, t + 14, ww * 0.13 - 12, 26, 3); g.fill(); g.fillStyle = '#ff5f7a'; for (let j = 0; j < 3; j++) g.fillRect(a + 8 + 6 * j, t + 50, 3, 4); }
     if (x === 3) { shelf(0.04, 0.96, 2, (a, y, v) => { g.fillStyle = ['#ff8fb0', '#ffe08a', '#fff', '#b58aff'][Math.floor(v * 4)]; g.beginPath(); g.arc(a, y - 9, 6, 0, 7); g.fill(); g.fillStyle = '#c98a4f'; g.beginPath(); g.moveTo(a - 5, y - 7); g.lineTo(a + 5, y - 7); g.lineTo(a, y); g.fill(); }); g.fillStyle = 'rgba(255,255,255,0.75)'; g.fillRect(x0, low - 34, ww, 34); }
-    if (x !== 1) for (let i = 0; i < 4; i++) { const px = x0 + ww * ((x === 0 ? 0.42 : 0.1) + (x === 0 ? 0.55 : 0.85) * ((i + 0.5 * r()) / 4)), s = 15 + 3 * r(), y = low - 44 - 8 * (i % 3); g.fillStyle = 'rgba(58,20,56,0.72)'; g.beginPath(); g.ellipse(px, y, s * 0.46, s * 0.56, 0, 0, 7); g.fill(); g.beginPath(); g.roundRect(px - s * 0.95, y + 12, s * 1.9, 60, [s * 0.8, s * 0.8, 0, 0]); g.fill(); }
+    if (x !== 1) for (let i = 0; i < 4; i++) { // people inside, seen through the glass: soft and dim, as through a window at night, not cut out
+      const px = x0 + ww * ((x === 0 ? 0.42 : 0.1) + (x === 0 ? 0.55 : 0.85) * ((i + 0.5 * r()) / 4)), s = 13 + 4 * r(), y = low - 46 - 9 * (i % 3), deep = 0.3 + 0.18 * r();
+      soft(g, px, y, s * 0.95, '52,22,46', deep + 0.12); const body = g.createLinearGradient(0, y + 6, 0, low); body.addColorStop(0, `rgba(52,22,46,${deep})`); body.addColorStop(1, 'rgba(52,22,46,0)');
+      g.fillStyle = body; g.beginPath(); g.ellipse(px, y + 6 + (low - y) * 0.42, s * 1.05, (low - y) * 0.48, 0, 0, 7); g.fill();
+    }
+    { const sheen = g.createLinearGradient(x0, top, x0 + ww * 0.7, low); sheen.addColorStop(0, 'rgba(255,255,255,0.2)'); sheen.addColorStop(0.35, 'rgba(255,255,255,0.04)'); sheen.addColorStop(0.36, 'rgba(255,255,255,0.1)'); sheen.addColorStop(0.5, 'rgba(255,255,255,0)'); g.fillStyle = sheen; g.fillRect(x0, top, ww, hh); } // the glass between
     for (let i = 0; i < 6; i++) { const a = x0 + ww * ((i + 0.5) / 6); g.fillStyle = 'rgba(60,24,50,0.7)'; g.fillRect(a - 1, top, 2, 16); soft(g, a, top + 20, 20, '255,250,230', 1); }
     g.restore(); g.fillStyle = '#b98d4e'; for (const p of [0, 0.36, 0.64, 1]) g.fillRect(x0 + (ww - 3) * p, top, 3, hh); g.fillRect(x0, top - 4, ww, 5); g.fillRect(x0, low - 2, ww, 5);
   }
@@ -248,6 +253,7 @@ export function* plazaInSteps({ calm = () => false } = {}) {
   // small lights from lamp to lamp
   LAMPS.forEach(([x, z], i) => { const [x1, z1] = LAMPS[(i + 1) % 8], pts = Array.from({ length: 15 }, (_, k) => { const t = k / 14; return [x + (x1 - x) * t, 2.9 - 0.36 * 4 * t * (1 - t), z + (z1 - z) * t]; }); kit.add(pipe(pts, 0.004, 4, 24), METAL); for (const p of pts.slice(1, -1)) kit.add(kit.ball(0.03, 8), ['#ffe0a8', '#ffb0a0', '#ffe0a8', '#c8b0ff'][Math.round(p[0] * 9 + 90) % 4], { at: [p[0], p[1] - 0.03, p[2]], glow: 1.5 }).halo([p[0], p[1] - 0.03, p[2]], 0.24, '#ffbe74', 0.5); });
   yield; kit.done(); for (const o of kit.group.children) if (o.name === 'things' || o.name === 'glow') stepAside(o.material);
+  kit.group.userData.lamps = LAMPS.map(([x, z]) => [x, 2.62, z]); // the globes, for the years in the World (world/yearsLook.js)
   let t = 0; const shade = kit.group.children.find((o) => o.name === 'shadow');
   return {
     group: kit.group, background: '#1f3468', fog: ['#5a5070', 24, 100], light: EVENING, dispose: kit.dispose,

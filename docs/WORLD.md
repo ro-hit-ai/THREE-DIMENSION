@@ -14,6 +14,27 @@ A city square in the evening, with lit cafés all round, where people walk about
    There are also stickers, voice messages (up to 30 seconds, played when one presses them), and **Selfie**: a picture of you both, taken only when both
    say yes. Each keeps it or throws it away on their own page. **Block** ends it and hides you from each other; **Back** goes to the square.
 
+**Year.** The round **Year** button shows the same square and streets at night in 2026, 2010, 1990, 1950 or 1934: white LED lamps with hard glare,
+orange sodium, two kinds of lamp and darker gaps, bulbs under shades, gas light that wavers. Each comes with a few lines about what a night out was
+like then. Only you see it, and it is kept for your next visit; **As it is** goes back. `world/years.js` says what each year is, `world/yearsLook.js`
+lays its lamps over the place, and `world.css` gives the picture the colour of its time.
+
+**In the car: the driver's seat and the big screen.** On a ride, **Driver's seat** (**Front seat** for the one beside) puts the camera in
+one's own seat, looking out through the windscreen: the driver sees the steering wheel and their hands on it, the other one beside them.
+**Behind the car** goes back (`rideView.js` look). On the dashboard between the two stands a big 16:9 screen (`places/car.js` SCREEN).
+**Screen** on the panel chooses what it shows (`carScreen.js`): **Map** (the way to the next stop, the car's front up), **Sea** (a calm sea
+at the end of the day, drawn here), **Music** (the radio's beat) or **Your video**: a video chosen from this device, which plays in this
+browser only and is never uploaded or sent. A video plays at its own size, a 4K one too where the device can play it; the shows drawn here
+are 1280 by 720. What the screen shows is one's own: the other one in the car does not see it. The checks: `npm test -- carscreen`, and
+`tools/render-car.mjs` (`car-test.html`, `.github/workflows/render-car.yml`), pictures on the branch `render-shots-car`.
+A video plays in the car only: in a place it stops, and it goes on when one is back in the car. One hears either the video or the music, whichever was chosen last;
+the picture goes on without its sound under the music, and the music goes on for the other one, whoever's video is heard.
+
+**Coming in.** The room server says where you appear: at the edge of the square, looking at the fountain. Until it answers, or when it is off,
+you stand at its first spot, six metres from the fountain (`lobby.js` `COMING_IN`), never in the fountain's middle; nobody else is seen then. The line at the top says "Coming in…" for the first eight seconds and "Just you here
+for now" after that, so it never hangs on "Coming in…". The "studio is not answering" warning is a strip under the top bar that moves the page down
+(`--stale` in `style.css`), so it never covers a panel.
+
 **Places.** The quick way to get about: press it and type what you want ("the beach", "a car ride with Asha", "sit down", someone's name), or press a picture. Your avatar walks to a person, a seat or the
 fountain by itself, also when the person walks on. For the beach, the mountains or a car ride you pick someone, and they are asked wherever they stand; for the beach, the mountains and the rooftop the group
 hangouts there are shown too. Touching someone's avatar, or **Go** beside their name, opens it with that person. They can always say no, and are then not asked again by you for a minute. An invitation nobody

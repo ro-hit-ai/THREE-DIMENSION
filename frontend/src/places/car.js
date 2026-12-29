@@ -12,6 +12,8 @@ export const CAR = { width: 1.86, length: 3.82, height: 1.27, floor: 0.16, sit: 
 const { floor: FLOOR, most: MOST } = CAR;
 const IN = -0.72, OUT = 0.64; // the cockpit is from IN to OUT
 const SEAT = { x: 0.36, y: 0.5, z: -0.28 };
+/** The big screen on the dashboard: its middle, size (metres, 16 by 9) and how far it leans back. */
+export const SCREEN = Object.freeze({ y: 1.0, z: 0.5, w: 0.4, h: 0.225, lean: 0.22 });
 
 // ---- the body: its outline at every z
 function bodyOf(m) {
@@ -68,11 +70,12 @@ function shiny(options) {
 }
 
 /**
- * colour: of the paint; model: a name in SHAPES (carModels.js). Returns { group, model, floor, seats, steer, roll, paint, windscreen, dispose, wheelAt }.
+ * colour: of the paint; model: a name in SHAPES (carModels.js). Returns { group, model, floor, seats, steer, roll, paint, windscreen, screen, dispose, wheelAt }.
  * seats: [driver, passenger], where they sit: x, z, and y = the top of the cushion. The driver sits on the right, for streets where one keeps left.
  * paint(colour): in another colour, at once.
  * steer(angle): of the front wheels in radians, more than 0 = to the left (+x); roll(metres): how far it has gone since the last call, back is less than 0.
  * wheelAt: the steering wheel { x, y, z, radius, tilt }, for the driver's hands.
+ * screen: the big screen on the dashboard, between the two: set(texture) shows a picture or a video on it (world/carScreen.js), set(null) turns it off.
  */
 /** In small pieces, for places/ahead.js. */
 export function* carInSteps({ colour = '#d6463c', model = 'classic' } = {}) {
@@ -150,6 +153,15 @@ export function* carInSteps({ colour = '#d6463c', model = 'classic' } = {}) {
   holder.position.set(wheelAt.x, wheelAt.y, wheelAt.z); holder.rotation.x = wheelAt.tilt; const hand = kit.mesh(join(rim), gloss, 'steering wheel'); group.add(holder); holder.add(hand);
   kit.add(pipe([[wheelAt.x, wheelAt.y, wheelAt.z], [wheelAt.x, wheelAt.y - 0.3 * Math.sin(wheelAt.tilt), wheelAt.z + 0.3 * Math.cos(wheelAt.tilt)]], 0.02, 8, 2), dark, { floor: false });
 
+  // the big screen on the dashboard, between the two, leaning back a little: 16 by 9. Its frame and foot are part of the car's own light;
+  // the picture is a mesh of its own, lit by itself (it is a screen), so a video can be put on it
+  kit.add(kit.box(SCREEN.w + 0.024, SCREEN.h + 0.024, 0.018), '#141519', { at: [0, SCREEN.y, SCREEN.z], turn: [SCREEN.lean, 0, 0], floor: false })
+    .add(kit.box(0.08, 0.05, 0.03), dark, { at: [0, SCREEN.y - SCREEN.h / 2 - 0.015, SCREEN.z + 0.012], floor: false });
+  const glassOff = new THREE.MeshBasicMaterial({ color: '#0b0d12' }), shown = new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false });
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(SCREEN.w, SCREEN.h), glassOff); screen.name = 'screen picture';
+  screen.rotation.set(-SCREEN.lean, Math.PI, 0, 'YXZ'); screen.position.set(0, SCREEN.y, SCREEN.z).add(new THREE.Vector3(0, Math.sin(SCREEN.lean), -Math.cos(SCREEN.lean)).multiplyScalar(0.0095)); // facing the two (-z), on the frame's front
+  group.add(screen);
+
   yield; const long = NOSE - TAIL, mid = (NOSE + TAIL) / 2; kit.under(0, mid, 2.5 + 2 * more, long + 1.18, 0.85).under(0, mid, 1.9 + 2 * more, long + 0.18, 0.6); kit.done();
   const shade = group.children.find((o) => o.name === 'shadow'); group.remove(shade); // the ground it drives on has its own
   const sheet = kit.mesh(join(glass), shiny({ transparent: true, opacity: 0.1, depthWrite: false }), 'glass'); sheet.renderOrder = 2;
@@ -169,7 +181,8 @@ export function* carInSteps({ colour = '#d6463c', model = 'classic' } = {}) {
     },
     /** For a photo from the front: with or without the windscreen, whose frame would run across the two. */
     windscreen(on) { sheet.visible = rim_.visible = on; },
-    dispose() { even.dispose(); kit.dispose(); all.removeFromParent(); },
+    screen: { picture: screen, set(texture) { if (texture) { shown.map = texture; shown.needsUpdate = true; screen.material = shown; } else screen.material = glassOff; } },
+    dispose() { even.dispose(); kit.dispose(); screen.geometry.dispose(); glassOff.dispose(); shown.dispose(); all.removeFromParent(); },
   };
 }
 export const createCar = (o) => finish(carInSteps(o));

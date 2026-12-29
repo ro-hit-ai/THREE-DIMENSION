@@ -1,21 +1,21 @@
 # Checks Magic Mirror (magic-mirror.html) in headless Chrome (software WebGL): moving rendered faces play through Chrome's fake camera, the real
 # face tracker follows them, and glasses and earrings are tried on (tools/render-tryon.mjs). No real face, no real camera, no real phone.
-# Runs every test and builds the app too. The pictures go on the branch render-shots-tryon (replaced each run).
+# Runs every test and builds the app too. The pictures go on the branch render-shots-tryon (render-shots-tryon-realism for step 2's branch), replaced each run.
 name: Magic Mirror check
 
 on:
   workflow_dispatch:
   push:
-    branches: [magic-mirror]
+    branches: [magic-mirror, magic-mirror-realism, magic-mirror-necklaces, magic-mirror-world, magic-mirror-friends, world-fountain-spawn, world-years, noor-years, polish-round, step5-rings-watches, watch-wrap]
     paths: ['frontend/**', '.github/workflows/render-tryon.yml']
 
 permissions:
-  contents: write # only to replace the render-shots-tryon branch
+  contents: write # only to replace the render-shots-tryon branches
 
 jobs:
   tryon:
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 70
     defaults:
       run:
         working-directory: frontend
@@ -29,7 +29,12 @@ jobs:
       - name: Build the app (Magic Mirror is a page of its own in it)
         run: |
           npx vite build
-          ls -la dist/magic-mirror.html dist/models/face-tracker/face_landmarker.task
+          ls -la dist/magic-mirror.html dist/models/face-tracker/face_landmarker.task dist/models/hand-tracker/hand_landmarker.task
+      - name: Build the friends' page (Magic Mirror's button is there too, so its page must be)
+        run: |
+          npm run build:friends
+          ls -la dist-friends/magic-mirror.html dist-friends/models/face-tracker/face_landmarker.task dist-friends/models/hand-tracker/hand_landmarker.task
+          grep -q 'src="/assets/' dist-friends/magic-mirror.html
       - name: Install Playwright (outside the project's dependencies)
         run: |
           npm install --no-save --no-package-lock playwright@1.49.1
@@ -48,8 +53,9 @@ jobs:
           cd tryon-shots || exit 0
           rm -f *.y4m
           cp ../vite.log . 2>/dev/null || true
-          git init -q -b render-shots-tryon
+          OUT=render-shots-tryon; [ "${GITHUB_REF_NAME}" = magic-mirror-realism ] && OUT=render-shots-tryon-realism; [ "${GITHUB_REF_NAME}" = magic-mirror-necklaces ] && OUT=render-shots-tryon-necklaces; [ "${GITHUB_REF_NAME}" = magic-mirror-world ] && OUT=render-shots-tryon-world; [ "${GITHUB_REF_NAME}" = magic-mirror-friends ] && OUT=render-shots-tryon-friends; [ "${GITHUB_REF_NAME}" = world-fountain-spawn ] && OUT=render-shots-world-fountain; [ "${GITHUB_REF_NAME}" = world-years ] && OUT=render-shots-world-years; [ "${GITHUB_REF_NAME}" = noor-years ] && OUT=render-shots-noor-years; [ "${GITHUB_REF_NAME}" = polish-round ] && OUT=render-shots-polish; [ "${GITHUB_REF_NAME}" = step5-rings-watches ] && OUT=render-shots-rings-watches; [ "${GITHUB_REF_NAME}" = watch-wrap ] && OUT=render-shots-watch-wrap
+          git init -q -b "$OUT"
           echo "Magic Mirror check of ${GITHUB_SHA} (${GITHUB_REF_NAME}), made by .github/workflows/render-tryon.yml. Rendered faces only." > README.md
           git add -A
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Magic Mirror check of ${GITHUB_SHA}"
-          git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" render-shots-tryon
+          git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$OUT"

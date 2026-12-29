@@ -37,7 +37,9 @@ import { lookPicture } from './ui/pictures.js';
 import { DEFAULT_LOOK } from './avatar/wardrobe.js';
 import { initHeadPanel } from './heads/panel.js';
 import { clothesHere } from './avatar/outfit.js';
-import { initDressUp, keepBody, keepFigure, keepHair, keptBody, keptFigure, keptHair, startsFresh } from './dressUp.js';
+import { initDressUp, keepBody, keepFigure, keepHair, kept, keptBody, keptFigure, keptHair, startLook, startsFresh } from './dressUp.js';
+import { takeHandoff } from './tryon/toWorld.js';
+import { normalizeLook } from './avatar/wardrobe.js';
 import { createParty } from './party.js';
 import { buildSplatHeadRig } from './heads/headRig.js';
 import { initPresenter } from './present/panel.js';
@@ -445,6 +447,16 @@ function takePhoto() {
   stage.render(0);
   stage.renderer.domElement.toBlob((blob) => { if (!blob) return; const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'my-avatar.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }, 'image/png');
 }
+// Magic Mirror's "Wear it in the world" (tryon/toWorld.js): the pieces tried on there become part of the kept look before Dress up reads it, so
+// the avatar comes with them on, and they stay like any other choice; /?go=world then walks into the World as soon as the avatar is there.
+const fromMirror = takeHandoff(localStorage);
+if (fromMirror) try { localStorage.setItem('avatar-studio-look', JSON.stringify(normalizeLook({ ...(kept(localStorage, 'avatar-studio-look', null) ?? startLook(localStorage, keptBody(localStorage)?.kind ?? 'male')), ...fromMirror }))); } catch { /* a private window: nothing is kept */ }
+if (qs.get('go') === 'world') { history.replaceState(null, '', location.pathname); walkInWhenReady(); }
+function walkInWhenReady(tries = 0) {
+  const ready = avatar?.object3d.parent && ['male', 'female'].includes(avatar.kind) && !document.querySelector('#still:not(.gone)');
+  if (ready) { if (!document.body.classList.contains('in-world')) document.getElementById('nav-world').click(); return; }
+  if (tries < 300) setTimeout(() => walkInWhenReady(tries + 1), 300); // up to a minute and a half for the body to load
+}
 dressing = initDressUp(document.getElementById('dress-panel'), document.getElementById('dress-toggle'), {
   onWear(look) { if (!avatar.canWear && wanted !== 'male') showKind('male'); avatar.wear(look); showPlace(look); },
   onHair(patch) { editor.change(patch); avatar.wear(dressing.getLook()); }, // a hat sits on the new hair
@@ -566,8 +578,11 @@ async function checkHealth() {
 }
 let missed = 0, bannerText = '';
 /** What is wrong, in plain words; detail: for whoever can repair it. Written only when it changes, so it is read out once. */
+/** How much room the message takes under the top bar: the rest of the page begins under it (style.css --top). */
+const roomForBanner = () => document.body.style.setProperty('--stale', staleBanner.hidden ? '0px' : `${staleBanner.offsetHeight}px`);
+new ResizeObserver(roomForBanner).observe(staleBanner);
 function banner(text, detail = '') {
-  staleBanner.hidden = !text;
+  staleBanner.hidden = !text; roomForBanner();
   if (text === bannerText) return;
   bannerText = text; staleBanner.textContent = text;
   if (detail && !FRIENDS) { const more = document.createElement('details'); more.className = 'trouble-how'; more.append(Object.assign(document.createElement('summary'), { textContent: 'How to fix it' }), Object.assign(document.createElement('p'), { textContent: detail })); staleBanner.append(more); }
