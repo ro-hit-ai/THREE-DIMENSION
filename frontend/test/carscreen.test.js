@@ -2,8 +2,11 @@
 // tools/render-car.mjs checks the driver's view and the screen in one (.github/workflows/render-car.yml).
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import * as THREE from 'three';
 import fs from 'node:fs';
 import { SHOWS, W, H, createCarScreen, fitInto, wayAhead } from '../src/world/carScreen.js';
+import { createRide } from '../src/world/ride.js';
+import { START, onRoad } from '../src/world/roads.js';
 import { CAR, SCREEN } from '../src/places/car.js';
 
 test('a video is shown whole and centred on the 16 by 9 screen, whatever its shape', () => {
@@ -14,11 +17,11 @@ test('a video is shown whole and centred on the 16 by 9 screen, whatever its sha
 });
 
 test('the map shows the way ahead from the car, its front up', () => {
-  const ahead = wayAhead([{ x: 0, z: 10 }, { x: 5, z: 10 }], { x: 0, z: 0, yaw: 0 }); // the car looks down +z
+  const ahead = wayAhead([[0, 10], [5, 10]], { x: 0, z: 0, yaw: 0 }); // the car looks down +z
   assert.ok(Math.abs(ahead[0][0]) < 1e-9 && Math.abs(ahead[0][1] - 10) < 1e-9, 'straight on is up');
-  const turned = wayAhead([{ x: 10, z: 0 }], { x: 0, z: 0, yaw: Math.PI / 2 }); // looking down +x
+  const turned = wayAhead([[10, 0]], { x: 0, z: 0, yaw: Math.PI / 2 }); // looking down +x
   assert.ok(Math.abs(turned[0][1] - 10) < 1e-9 && Math.abs(turned[0][0]) < 1e-9, 'whichever way the car faces');
-  const side = wayAhead([{ x: 3, z: 0 }], { x: 0, z: 0, yaw: 0 }); assert.ok(side[0][0] < 0, '+x is the car\'s left, drawn on the left');
+  const side = wayAhead([[3, 0]], { x: 0, z: 0, yaw: 0 }); assert.ok(side[0][0] < 0, '+x is the car\'s left, drawn on the left');
 });
 
 test('the screen stands on the dashboard between the two, 16 by 9, below the eyes, in front of the steering wheel', () => {
@@ -33,8 +36,24 @@ test('from a car seat the view is wide enough to see the road and, under it, the
   const { frontFov } = await import('../src/world/rideView.js');
   assert.equal(frontFov(16 / 10), 62);
   const across = (fov, aspect) => (2 * Math.atan(Math.tan((fov * Math.PI) / 360) * aspect) * 180) / Math.PI;
-  for (const aspect of [0.46, 0.75, 1, 1.78]) assert.ok(across(frontFov(aspect), aspect) >= 63.9 || frontFov(aspect) === 105, `${aspect}: ${frontFov(aspect)}`);
-  assert.ok(frontFov(0.1) <= 105);
+  for (const aspect of [0.46, 0.75, 1, 1.78]) assert.ok(across(frontFov(aspect), aspect) >= 68.9 || frontFov(aspect) === 114, `${aspect}: ${frontFov(aspect)}`);
+  assert.ok(frontFov(0.1) <= 114);
+});
+
+test('the map understands the way of a real ride: a distance and a route, from the start and after driving', () => {
+  const ride = createRide({ first: true, start: START, onRoad, send() {} });
+  const seen = () => { const w = ride.way(), pts = wayAhead(w.points, ride.car); assert.ok(pts.length > 1 && pts.flat().every(Number.isFinite), JSON.stringify(pts)); const far = pts.reduce((n, p, i) => n + (i ? Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0), 0); assert.ok(far > 1 && Math.abs(far - w.far) < 1e-6, `${far} m on the map, ${w.far} m on the road`); return far; };
+  const first = seen(); for (let i = 0; i < 120; i++) ride.tick(1 / 60, [0, -1]); assert.ok(seen() < first, 'nearer after driving');
+});
+
+test('all of the big screen is in the picture from either front seat, upright phones included; a wide window looks straight ahead', async () => {
+  const { frontFov, frontTurn } = await import('../src/world/rideView.js'), z = 0.5 - 0.65;
+  for (const x of [-0.36, 0.36]) for (const y of [1.04, 1.1, 1.18]) for (const aspect of [0.42, 0.46, 0.5, 0.56, 0.75, 1, 1.6, 2.2]) {
+    const turn = frontTurn(aspect, { x, y, z }), camera = new THREE.PerspectiveCamera(frontFov(aspect), aspect, 0.01, 50), eye = new THREE.Vector3(x, y, z), way = -Math.sign(x) * turn;
+    camera.position.copy(eye); camera.lookAt(eye.clone().add(new THREE.Vector3(6 * Math.sin(way), -1.25, 6 * Math.cos(way)))); camera.updateMatrixWorld();
+    for (const a of [-1, 1]) for (const b of [-1, 1]) { const p = new THREE.Vector3((a * SCREEN.w) / 2, SCREEN.y + (b * SCREEN.h) / 2, SCREEN.z).project(camera); assert.ok(Math.abs(p.x) <= 0.96 && Math.abs(p.y) <= 0.96, `${aspect} from ${x}, ${y}: ${p.x.toFixed(2)}, ${p.y.toFixed(2)}`); }
+    if (aspect >= 1.6) assert.ok(turn < 0.01, `${aspect}: ${turn}`); else assert.ok(turn < 0.2, `${aspect}: ${turn}`);
+  }
 });
 
 /** A panel and buttons that only remember what was done to them; the videos made are in .videos. */

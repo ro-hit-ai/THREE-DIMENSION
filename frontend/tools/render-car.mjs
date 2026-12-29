@@ -22,6 +22,7 @@ for (const [size, o] of Object.entries({ desktop: { viewport: { width: 1280, hei
   await page.evaluate(() => window.carTest.look(true)); await page.waitForTimeout(3000); await shot('2-driver-screen-off');
   const front = await page.evaluate(() => window.carTest.state);
   check(`${size}: the driver's view is from the driver's seat, inside the car`, front.front && front.camera[1] > 0.8 && front.camera[1] < 1.6 && Math.hypot(front.camera[0], front.camera[2]) < 0.4, JSON.stringify(front.camera.map((v) => +v.toFixed(2))));
+  check(`${size}: the whole big screen is in the picture, all four corners`, front.corners?.length === 4 && front.corners.flat().every((v) => Math.abs(v) <= 0.98), JSON.stringify(front.corners?.map((c) => c.map((v) => +v.toFixed(2)))));
   for (const [i, k] of [[3, 'map'], [4, 'sea'], [5, 'beat']]) { await page.evaluate((s) => window.carTest.show(s), k); await page.waitForTimeout(2500); await shot(`${i}-driver-${k}`); }
   const shown = await page.evaluate(() => window.carTest.state); check(`${size}: the screen shows what is chosen`, shown.show === 'beat' && shown.screenOn, JSON.stringify(shown));
   await page.evaluate(() => window.carTest.video()); const t0 = Date.now();

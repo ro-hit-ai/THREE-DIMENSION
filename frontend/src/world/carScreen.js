@@ -16,10 +16,10 @@ export function fitInto(w, h, sw = W, sh = H) {
   return [(sw - fw) / 2, (sh - fh) / 2, fw, fh];
 }
 
-/** The way ahead as the map shows it: points relative to the car, turned so that the car's front is up, in metres (x right, y ahead). */
+/** The way ahead as the map shows it: points [x, z] (ride.way().points) relative to the car, turned so that the car's front is up, in metres (x right, y ahead). */
 export function wayAhead(points, car) {
   const s = Math.sin(car.yaw), c = Math.cos(car.yaw);
-  return points.map((p) => { const dx = p.x - car.x, dz = p.z - car.z; return [-(dx * c - dz * s), dx * s + dz * c]; });
+  return points.map(([x, z]) => { const dx = x - car.x, dz = z - car.z; return [-(dx * c - dz * s), dx * s + dz * c]; });
 }
 
 /** @param button (words, onPress, class) of the World; trip: the panel; drawn () draws the panel anew; screen (texture|null): puts it on the car */
