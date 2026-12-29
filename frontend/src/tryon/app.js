@@ -32,7 +32,7 @@ export function startMagicMirror({ loadTracker = () => import('../mirror/tracker
   const state = { running: false, kind: 'glasses', wearing: { glasses: CATALOG.glasses[0].id, earrings: null, necklaces: null, rings: null, watches: null }, split: null, mirrored: true };
   const stats = { frames: 0, found: 0, fps: 0, trackMs: 0, drawMs: 0, align: [], started: 0, bridge: [] }; // bridge: where the glasses' bridge is drawn, raw and smoothed (pixels), for the shake check
   const ringFilter = createPoseFilter({ across: { minCutoff: 1.2, beta: 30 }, looks: { minCutoff: 1, beta: 30 }, depth: { minCutoff: 0.6, beta: 0.05 }, turn: { minCutoff: 1.6, beta: 4 } }), watchFilter = createPoseFilter({ across: { minCutoff: 1.2, beta: 30 }, looks: { minCutoff: 1, beta: 30 }, depth: { minCutoff: 0.6, beta: 0.05 }, turn: { minCutoff: 1.6, beta: 4 } }); // a hand moves quicker than a head
-  const handStats = { found: 0, frames: 0, last: null, image: null, log: [] }; // the last hand seen, and a few numbers a frame: for the checks (tools/render-tryon.mjs)
+  const handStats = { found: 0, frames: 0, last: null, image: null, log: [], arm: null, armLog: [] }; // the last hand seen, and a few numbers a frame: for the checks (tools/render-tryon.mjs)
   let handHeld = null, lastHand = -Infinity, wristSize = null;
   /** Whether the hand tracker is wanted: something is worn on the hand, or its tab is open. */
   const wantHands = () => HAND_KINDS.some((k) => state.wearing[k]) || HAND_KINDS.includes(state.kind);
@@ -121,6 +121,7 @@ export function startMagicMirror({ loadTracker = () => import('../mirror/tracker
     state.split = x; scene.split(x);
     compare.setAttribute('aria-pressed', String(x != null)); divider.hidden = x == null;
     if (x != null) divider.style.left = `${100 * (state.mirrored ? 1 - x : x)}%`;
+    divider.classList.toggle('mirrored', !!state.mirrored); // drawn mirrored, the picture alone is on the divider's other side: its labels swap
     if (!state.running) drawStill();
   }
   compare.addEventListener('click', () => setSplit(state.split == null ? 0.5 : null));
@@ -205,8 +206,9 @@ export function startMagicMirror({ loadTracker = () => import('../mirror/tracker
     let placed = null;
     if (found?.image?.length === 21 && found.world?.length === 21) {
       handStats.found++; lastHand = now;
-      const { points, palm } = handPoints(found, aspect), left = isLeft(found.label), ring = ringFrame(points, palm, left), watch = watchFrame(points, palm, left, armSeen(picture, points, palm, left, aspect));
+      const { points, palm } = handPoints(found, aspect), left = isLeft(found.label), ring = ringFrame(points, palm, left), armAt = armSeen(picture, points, palm, left, aspect), watch = watchFrame(points, palm, left, armAt);
       const besides = [segment(points, 9, 10, ring.radius * 0.95, { from: 0.05, to: 0.75 }), segment(points, 17, 18, ring.radius * 0.82, { from: 0.05, to: 0.75 })];
+      if (handStats.arm) { handStats.armLog.push({ ...handStats.arm, guess: (0.43 * palm), seen: armAt ? (armAt.a + armAt.b) / 2 : null, used: watch.fitted }); if (handStats.armLog.length > 200) handStats.armLog.shift(); }
       wristSize = wristSize ? { across: wristSize.across * 0.9 + watch.wrist.across * 0.1, deep: wristSize.deep * 0.9 + watch.wrist.deep * 0.1 } : watch.wrist; // a wrist does not change size: eased
       placed = { ring: ringFilter.update(ring.matrix, dt), watch: watchFilter.update(watch.matrix, dt), wrist: wristSize, besides };
       handStats.last = { points, palm, left, back: backOfHand(points, left), ring: placed.ring, watch: placed.watch, label: found.label, aspect }; handStats.image = found.image;
@@ -220,6 +222,7 @@ export function startMagicMirror({ loadTracker = () => import('../mirror/tracker
 
   /** The arm's edges either side of the watch, as the picture shows them (hand.js armEdges), in the camera's centimetres, for the strap's fit. */
   function armSeen(picture, points, palm, left, aspect) {
+    handStats.arm = null;
     if (!picture || state.kind !== 'watches') return null;
     try {
       const line = wristLine(points, palm, left, aspect), h = 120, w = Math.round(h * aspect);

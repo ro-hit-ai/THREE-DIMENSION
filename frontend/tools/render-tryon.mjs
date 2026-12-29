@@ -316,7 +316,7 @@ for (const [size, viewport, extra] of [['desktop', { width: 1280, height: 800 },
   // on the arm's middle, two thirds of its width
   const fit = fits.filter((x) => x && x.sides.every((d) => d.arm > 0)).map(({ radius, sides: [a, b] }) => { const half = (a.arm + b.arm) / 2; return { reach: Math.min(a.watch - a.arm, b.watch - b.arm) / half, past: Math.max(a.watch - a.arm, b.watch - b.arm) / half, centred: Math.abs(a.arm - b.arm) / 2 / half, size: radius / half }; });
   const share = (ok) => fit.filter(ok).length / Math.max(1, fit.length), medOf = (k) => { const v = fit.map((x) => x[k]).sort((p, q) => p - q); return v[Math.floor(v.length / 2)]; };
-  results[`watch-fit-${size}`] = { samples: fits.length, measured: fit.length, fit };
+  results[`watch-fit-${size}`] = { samples: fits.length, measured: fit.length, fit, arm: await page.evaluate(() => window.magicMirror.handStats.armLog.slice(-40)) };
   check(`hand (${size}): the watch's strap goes round the wrist: seen down to the arm's edge on both sides (within 15% of its half width)`, fit.length >= 4 && share((x) => x.reach > -0.15) >= 0.75, `${fit.length} of ${fits.length} frames measured; the shorter side ends ${f(medOf('reach'), 2)} of the half width from the edge (median), ${(100 * share((x) => x.reach > -0.15)).toFixed(0)}% of frames reach`);
   check(`hand (${size}): the watch's strap does not stick out past the arm (no more than 20% of its half width)`, fit.length >= 4 && share((x) => x.past < 0.2) >= 0.75, `the longer side ${f(medOf('past'), 2)} past the edge (median)`);
   check(`hand (${size}): the watch sits on the arm's middle (within 25% of its half width)`, fit.length >= 4 && share((x) => x.centred < 0.25) >= 0.75, `off by ${f(medOf('centred'), 2)} (median)`);

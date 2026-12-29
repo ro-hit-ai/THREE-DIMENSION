@@ -53,6 +53,7 @@ body:not(.live) #mm-status { top: auto; bottom: calc(230px + env(safe-area-inset
 #mm-divider .grip::after { right: 2px; border-left-color: #333; }
 #mm-divider .before, #mm-divider .after { position: absolute; top: calc(78px + env(safe-area-inset-top)); padding: 4px 10px; border-radius: var(--r-pill); background: var(--mm-glass); font-size: 13px; white-space: nowrap; }
 #mm-divider .before { right: 10px; } #mm-divider .after { left: 10px; }
+#mm-divider.mirrored .before { right: auto; left: 10px; } #mm-divider.mirrored .after { left: auto; right: 10px; }
 
 /* the picker */
 #mm-sheet { position: fixed; left: 0; right: 0; bottom: 0; padding: 26px 0 calc(14px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, rgba(0, 0, 0, 0.55) 30%, rgba(0, 0, 0, 0.7)); z-index: 3; }

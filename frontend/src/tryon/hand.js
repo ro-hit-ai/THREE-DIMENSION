@@ -27,7 +27,7 @@ export const RING_AT = 0.3;
  * bone, where people wear a watch, and where the arm is still where the hand says (a bent wrist turns the arm away from the hand's line further up). */
 export const WATCH_BACK = 0.2;
 /** How far from the palm's guess the arm seen in the picture may make the wrist: a measured width outside this is taken for a wrong edge. */
-export const WRIST_SEEN = Object.freeze({ least: 0.72, most: 1.4, shift: 0.4 });
+export const WRIST_SEEN = Object.freeze({ least: 0.6, most: 2.1, shift: 0.6 });
 
 /**
  * Each of the 21 points in the camera's space (centimetres). hand: { image: [21 points {x,y,z}], world: [21 points {x,y,z}, metres] };
@@ -82,16 +82,16 @@ export function ringFrame(points, palm, left) {
  */
 export function watchFrame(points, palm, left, seen = null) {
   const { x: x0, y, z, at: at0 } = wristAxes(points, palm, left);
-  let x = x0, at = at0, across = (WRIST_PER_PALM.across * palm) / 2;
+  let x = x0, at = at0, across = (WRIST_PER_PALM.across * palm) / 2, fitted = false;
   const k = WRIST_PER_PALM.deep / WRIST_PER_PALM.across;
   if (seen && seen.a > 0 && seen.b > 0 && seen.u) {
     // the arm's two edges in the picture, along u: an oval round the arm's middle shows half its width as sqrt((across x.u)^2 + (deep z.u)^2)
     const u = unit(seen.u), half = (seen.a + seen.b) / 2, shift = (seen.a - seen.b) / 2;
-    const fitted = half / Math.max(0.3, Math.hypot(dot(x, u), k * dot(z, u)));
-    if (fitted > across * WRIST_SEEN.least && fitted < across * WRIST_SEEN.most && Math.abs(shift) < across * WRIST_SEEN.shift) { across = fitted; at = add(at, mul(u, shift)); }
+    const wide = half / Math.max(0.3, Math.hypot(dot(x, u), k * dot(z, u)));
+    if (wide > across * WRIST_SEEN.least && wide < across * WRIST_SEEN.most && Math.abs(shift) < across * WRIST_SEEN.shift) { across = wide; at = add(at, mul(u, shift)); fitted = true; }
   }
   if (left) x = mul(x, -1); // turned half round about z: 12 o'clock towards the little finger there too
-  return { matrix: frame(x, left ? mul(y, -1) : y, z, at, 1), wrist: { across, deep: across * k } };
+  return { matrix: frame(x, left ? mul(y, -1) : y, z, at, 1), wrist: { across, deep: across * k }, fitted };
 }
 
 /** The wrist's axes and middle, before any fitting to the arm seen: y along the arm towards the fingers, z out of its back, x across. */
