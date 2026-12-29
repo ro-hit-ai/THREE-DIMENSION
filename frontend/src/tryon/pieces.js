@@ -1,7 +1,7 @@
 // Magic Mirror's pieces as three.js objects: the shapes from items.js in their materials. Metal and stones get their shine from the environment
 // map (scene.environment); the strength of that and of the lamps follows the room (scene.js).
 import * as THREE from 'three';
-import { buildAurel, buildLyra, buildMira, buildSol, LYRA, MIRA, TIDE, tideDial, tideStrap } from './items.js';
+import { buildAurel, buildLyra, buildMira, buildSol, LYRA, MIRA, TIDE, tideDial, tidePin, tideStrap } from './items.js';
 import { softBlob } from './realism.js';
 
 const METAL = {
@@ -159,7 +159,7 @@ export function makeWatch(item, { lite = false } = {}) {
   const metal = metalMaterial(item.metal), polish = metalMaterial(item.metal === 'black' ? 'black' : item.metal); polish.roughness = Math.max(0.08, polish.roughness * 0.5);
   const leather = new THREE.MeshPhysicalMaterial({ color: STRAP[item.strap] ?? STRAP.brown, roughness: 0.62, sheen: 0.4, sheenRoughness: 0.6, clearcoat: 0.15, clearcoatRoughness: 0.6 });
   const dial = tideDial(d), base = d.az + d.strapThick * 0.6, up = (o, z) => { o.rotation.x = Math.PI / 2; o.position.z = z; return o; }; // a cylinder turned to stand along z
-  // the strap round the wrist, its two ends under the lugs
+  // the strap all the way round the wrist, from the spring bar at one end of the case to the one at the other
   const strap = new THREE.Mesh(geometry(tideStrap(d)), leather); group.add(strap);
   // the case: a middle, a polished bezel on it, the crystal, the dial and its marks
   const caseH = dial[2] - base - 0.03; // its top just under the dial, so the two never fight over the same depth
@@ -184,15 +184,31 @@ export function makeWatch(item, { lite = false } = {}) {
   glass.position.z = dial[2] + 0.16; glass.renderOrder = 4; group.add(glass);
   // the crown at 3 o'clock (-y), and the lugs holding the strap, out along the arm
   const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.24, 24), polish); crown.position.set(0, -(d.case + 0.1), base + caseH * 0.55); group.add(crown);
-  for (const sx of [1, -1]) for (const sy of [1, -1]) {
-    const lug = new THREE.Mesh(new THREE.BoxGeometry(d.lugs + 0.2, 0.2, 0.28), metal);
-    lug.position.set(sx * (d.case - 0.05 + d.lugs / 2 - 0.1), sy * (d.strapWidth / 2 + 0.05), base + caseH * 0.4); lug.rotation.y = sx * 0.35; group.add(lug);
+  // the lugs: two horns either end, from the case's side down to the pin the strap's end is wrapped round
+  const pin = tidePin(d.az, d), from = [d.case - 0.2, base + caseH * 0.62], to = [pin.x + 0.12, pin.z];
+  const lugLength = Math.hypot(to[0] - from[0], to[1] - from[1]), lugTilt = Math.atan2(from[1] - to[1], to[0] - from[0]);
+  for (const sx of [1, -1]) {
+    for (const sy of [1, -1]) {
+      const lug = new THREE.Mesh(new THREE.BoxGeometry(lugLength, 0.18, 0.24), metal);
+      lug.position.set(sx * (from[0] + to[0]) / 2, sy * (d.strapWidth / 2 + 0.1), (from[1] + to[1]) / 2); lug.rotation.y = sx * lugTilt; group.add(lug);
+    }
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, d.strapWidth + 0.2, 10), polish); bar.position.set(sx * pin.x, 0, pin.z); group.add(bar); // the spring bar
   }
   for (const o of group.children) if (o.isMesh && o !== glass) o.castShadow = false;
   if (lite) group.traverse((o) => { if (o.material?.sheen) o.material.sheen = 0; });
   const head = new THREE.Group(); head.name = 'case'; head.add(...group.children.filter((o) => o !== strap)); group.add(head); // all but the strap: the size of a watch on any wrist
   const setTime = ({ hour, minute, second }) => { hands.hour.rotation.z = -hour; hands.minute.rotation.z = -minute; hands.second.rotation.z = -second; };
-  const fit = ({ across = d.ax, deep = d.az } = {}) => { strap.scale.set(across / d.ax, 1, deep / d.az); head.position.z = deep - d.az; };
+  // on a wrist across by deep (cm, half width and half depth): the whole watch sized to the wrist (a 38 mm case on a 57 mm wrist), and if the
+  // wrist is rounder or flatter than the one it is made on, the strap remade round it and the case lifted or lowered onto its top
+  let shape = d.az;
+  const fit = ({ across = d.ax, deep = d.az } = {}) => {
+    const size = Math.min(1.35, Math.max(0.7, across / d.ax)), want = deep / size;
+    group.scale.setScalar(size);
+    if (Math.abs(want - shape) > 0.02 * d.az) {
+      shape = want; strap.geometry.dispose(); strap.geometry = geometry(tideStrap(d, 64, { across: d.ax, deep: shape }));
+      head.position.z = shape - d.az;
+    }
+  };
   return { group, hands, setTime, fit };
 }
 

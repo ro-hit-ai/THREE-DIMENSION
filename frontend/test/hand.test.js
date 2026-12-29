@@ -2,9 +2,9 @@
 // shapes of Sol and Tide (src/tryon/items.js). No browser and no camera: the hands here are made up. tools/render-tryon.mjs checks the real thing.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FINGER_PER_PALM, RING_AT, backOfHand, handPoints, handsAt, isLeft, ringFrame, segment, watchFrame } from '../src/tryon/hand.js';
+import { FINGER_PER_PALM, RING_AT, armEdges, backOfHand, handPoints, handsAt, isLeft, ringFrame, segment, watchFrame, wristLine } from '../src/tryon/hand.js';
 import { FOV_DEGREES } from '../src/tryon/pose.js';
-import { CATALOG, HAND_KINDS, SOL, TIDE, band, buildSol, findItem, insideWrist, tideDial, tidePath, tideStrap } from '../src/tryon/items.js';
+import { CATALOG, HAND_KINDS, SOL, TIDE, band, buildSol, findItem, insideWrist, tideDial, tidePath, tidePin, tideStrap } from '../src/tryon/items.js';
 
 // a right hand, flat, its back to the camera and its fingers up: seen from the camera, the thumb is on the left and the little finger on the right
 const RIGHT = [[0, 0, 0], [-2.5, 2, 0.6], [-4, 4, 0.8], [-5, 6, 0.9], [-5.8, 7.5, 1], [-2.6, 8.5, 0], [-2.8, 12.5, -0.3], [-2.9, 14.8, -0.5], [-3, 16.6, -0.7],
@@ -103,13 +103,46 @@ test('Sol: a closed band round the finger, the stone above it in four claws, eve
   assert.ok(Math.abs(s.girdle - (SOL.inner + SOL.thick + SOL.lift + SOL.stoneDepth * 0.64)) < 1e-9);
 });
 
-test('Tide: the strap runs round the wrist outside it, from under the case on one side to the other; the dial above the strap', () => {
-  const path = tidePath(48);
-  for (const p of path) assert.ok(!insideWrist(p), 'outside the wrist');
-  assert.ok(path[0][0] > 0 && path.at(-1)[0] < 0 && path[0][2] > TIDE.az * 0.8, 'from the top on one side round to the other');
-  assert.ok(Math.min(...path.map((p) => p[2])) < -TIDE.az, 'under the wrist');
-  const s = tideStrap(); assert.equal(s.position.length / 3, 4 * 65); assert.ok(s.index.every((i) => i < 260));
+test('Tide: the strap is one piece from the spring bar at one end of the case all the way round the wrist to the other', () => {
+  for (const wrist of [{}, { across: TIDE.ax, deep: TIDE.az * 0.8 }, { across: TIDE.ax, deep: TIDE.az * 1.2 }]) {
+    const deep = wrist.deep ?? TIDE.az, path = tidePath(48, TIDE, wrist), pin = tidePin(deep);
+    const inside = ([x, , z]) => (x / TIDE.ax) ** 2 + (z / deep) ** 2 < 1;
+    for (const p of path) assert.ok(!inside(p), 'outside the wrist');
+    assert.ok(Math.hypot(path[0][0] - pin.x, path[0][2] - pin.z) < 1e-9 && Math.hypot(path.at(-1)[0] + pin.x, path.at(-1)[2] - pin.z) < 1e-9, 'its ends on the two spring bars');
+    assert.ok(Math.min(...path.map((p) => p[2])) < -deep, 'under the wrist');
+    assert.ok(Math.max(...path.map((p) => p[0])) > TIDE.ax && Math.min(...path.map((p) => p[0])) < -TIDE.ax, 'down both sides of the wrist');
+    for (let i = 1; i < path.length; i++) assert.ok(Math.hypot(path[i][0] - path[i - 1][0], path[i][2] - path[i - 1][2]) < 0.8, 'no gap in it');
+    assert.ok(pin.x > TIDE.case && pin.x < TIDE.ax && pin.z > deep, 'the bars just out of the case, over the wrist');
+  }
+  const s = tideStrap(); assert.equal(s.index.length % 3, 0); assert.ok(s.index.every((i) => i < s.position.length / 3));
   assert.ok(tideDial()[2] > TIDE.az + TIDE.strapThick);
+  assert.ok(TIDE.case / TIDE.ax > 0.6 && TIDE.case / TIDE.ax < 0.72, 'a 38 mm case covers about two thirds of an adult wrist');
+});
+
+test('the arm\'s edges are found in the picture, either side of the watch', () => {
+  const w = 160, h = 120, px = new Uint8ClampedArray(w * h * 4), dir = [Math.SQRT1_2, -Math.SQRT1_2];
+  // an arm going down to the right, 50 px wide, its middle 6 px off the line's start; shaded darker to its edges; a blue shirt behind
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const d = (x - 80) * dir[0] + (y - 60) * dir[1] - 6, i = 4 * (y * w + x), on = Math.abs(d) < 25, shade = 1 - 0.35 * (d / 25) ** 2;
+    px.set(on ? [205 * shade, 130 * shade, 92 * shade, 255] : [40, 62, 105, 255], i);
+  }
+  const e = armEdges(px, w, h, [80, 60], dir, 22);
+  assert.ok(Math.abs(e.a - 31) < 2 && Math.abs(e.b - 19) < 2, JSON.stringify(e));
+  const none = armEdges(new Uint8ClampedArray(w * h * 4).fill(180), w, h, [80, 60], dir, 22);
+  assert.ok(none.a == null && none.b == null, 'no edge, no width');
+});
+
+test('Tide fits the arm seen: its strap round the arm\'s width, the watch on the arm\'s middle; a wrong edge is not believed', () => {
+  const cam = place(RIGHT, [0, -5, -40]), { points, palm } = handPoints(report(cam, 'Right'), ASPECT), guess = watchFrame(points, palm, false);
+  const line = wristLine(points, palm, false, ASPECT), at = guess.matrix.slice(12, 15);
+  const seen = [0.5 + (at[0] / -at[2]) / (2 * T * ASPECT), 0.5 - (at[1] / -at[2]) / (2 * T)];
+  assert.ok(Math.hypot(line.centre[0] - seen[0], line.centre[1] - seen[1]) < 1e-9, 'the line goes through the watch');
+  assert.ok(Math.abs(line.dir[0]) > 0.95, 'an upright arm: the line goes across it');
+  const wider = watchFrame(points, palm, false, { a: guess.wrist.across * 1.3, b: guess.wrist.across * 1.1, u: line.u });
+  assert.ok(Math.abs(wider.wrist.across - guess.wrist.across * 1.2) < 0.02 && Math.abs(wider.wrist.deep / wider.wrist.across - guess.wrist.deep / guess.wrist.across) < 1e-9);
+  assert.ok(Math.abs(wider.matrix[12] - at[0] - Math.sign(line.u[0]) * guess.wrist.across * 0.1) < 0.02, 'moved to the arm\'s middle');
+  const wrong = watchFrame(points, palm, false, { a: guess.wrist.across * 3, b: guess.wrist.across * 0.4, u: line.u });
+  assert.deepEqual(wrong.wrist, guess.wrist);
 });
 
 test('the catalogue of the hand: Sol and Tide, worn on the hand', () => {

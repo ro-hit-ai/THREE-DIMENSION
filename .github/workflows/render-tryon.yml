@@ -6,7 +6,7 @@ name: Magic Mirror check
 on:
   workflow_dispatch:
   push:
-    branches: [magic-mirror, magic-mirror-realism, magic-mirror-necklaces, magic-mirror-world, magic-mirror-friends, world-fountain-spawn, world-years, noor-years, polish-round, step5-rings-watches, watch-wrap]
+    branches: [magic-mirror, magic-mirror-realism, magic-mirror-necklaces, magic-mirror-world, magic-mirror-friends, world-fountain-spawn, world-years, noor-years, polish-round, step5-rings-watches, watch-wrap, watch-strap]
     paths: ['frontend/**', '.github/workflows/render-tryon.yml']
 
 permissions:
@@ -53,7 +53,7 @@ jobs:
           cd tryon-shots || exit 0
           rm -f *.y4m
           cp ../vite.log . 2>/dev/null || true
-          OUT=render-shots-tryon; [ "${GITHUB_REF_NAME}" = magic-mirror-realism ] && OUT=render-shots-tryon-realism; [ "${GITHUB_REF_NAME}" = magic-mirror-necklaces ] && OUT=render-shots-tryon-necklaces; [ "${GITHUB_REF_NAME}" = magic-mirror-world ] && OUT=render-shots-tryon-world; [ "${GITHUB_REF_NAME}" = magic-mirror-friends ] && OUT=render-shots-tryon-friends; [ "${GITHUB_REF_NAME}" = world-fountain-spawn ] && OUT=render-shots-world-fountain; [ "${GITHUB_REF_NAME}" = world-years ] && OUT=render-shots-world-years; [ "${GITHUB_REF_NAME}" = noor-years ] && OUT=render-shots-noor-years; [ "${GITHUB_REF_NAME}" = polish-round ] && OUT=render-shots-polish; [ "${GITHUB_REF_NAME}" = step5-rings-watches ] && OUT=render-shots-rings-watches; [ "${GITHUB_REF_NAME}" = watch-wrap ] && OUT=render-shots-watch-wrap
+          OUT=render-shots-tryon; [ "${GITHUB_REF_NAME}" = magic-mirror-realism ] && OUT=render-shots-tryon-realism; [ "${GITHUB_REF_NAME}" = magic-mirror-necklaces ] && OUT=render-shots-tryon-necklaces; [ "${GITHUB_REF_NAME}" = magic-mirror-world ] && OUT=render-shots-tryon-world; [ "${GITHUB_REF_NAME}" = magic-mirror-friends ] && OUT=render-shots-tryon-friends; [ "${GITHUB_REF_NAME}" = world-fountain-spawn ] && OUT=render-shots-world-fountain; [ "${GITHUB_REF_NAME}" = world-years ] && OUT=render-shots-world-years; [ "${GITHUB_REF_NAME}" = noor-years ] && OUT=render-shots-noor-years; [ "${GITHUB_REF_NAME}" = polish-round ] && OUT=render-shots-polish; [ "${GITHUB_REF_NAME}" = step5-rings-watches ] && OUT=render-shots-rings-watches; [ "${GITHUB_REF_NAME}" = watch-wrap ] && OUT=render-shots-watch-wrap; [ "${GITHUB_REF_NAME}" = watch-strap ] && OUT=render-shots-watch-strap
           git init -q -b "$OUT"
           echo "Magic Mirror check of ${GITHUB_SHA} (${GITHUB_REF_NAME}), made by .github/workflows/render-tryon.yml. Rendered faces only." > README.md
           git add -A

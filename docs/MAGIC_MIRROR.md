@@ -104,11 +104,18 @@ made in code (`items.js` SOL, TIDE; `pieces.js` makeRing, makeWatch).
 - **The ring** sits on the ring finger's first segment, 30% of the way from the knuckle, its stone on the back of the hand, sized to the
   finger (the finger's width taken as 0.29 of the palm's width across the knuckles). The finger, and the middle and little fingers beside it,
   are drawn into depth only, so the back of the band is hidden behind the finger.
-- **The watch** sits just above the wrist's joint (a twelfth of a palm up the arm from the wrist point, where a bent wrist does not yet turn
-  the arm away from the hand's line), the dial on the back of the wrist. The case is its own size, 38 mm, on any wrist; only the strap is
-  fitted, round an oval wrist sized from the palm (its width eased over frames, as a wrist does not change size). 12 o'clock points across the wrist to the little finger, so the crown is towards the hand on a left wrist
-  and towards the elbow on a right one, as people wear them. The arm is taken to go on straight from the hand; a bent wrist is not followed.
-  The arm is drawn into depth only, so the strap goes behind it.
+- **The watch** sits about 1.5 cm up the arm from the wrist point (a fifth of a palm), just above the wrist's joint and its bone, where
+  people wear one and where a bent wrist does not yet turn the arm away from the hand's line, the dial on the back of the wrist. Its size and
+  place come from the arm as the picture shows it: along a line across the arm through the watch, the arm's two edges are found where the
+  colour stops being the arm's (hand.js armEdges, on a small copy of the frame). The watch goes on the arm's middle, its strap round an oval
+  wrist that wide (as deep as about seven tenths of its width), and the whole watch is sized to that wrist as a 38 mm case is to a 57 mm
+  adult wrist, two thirds of it, as the tracker's own centimetres can be a quarter out either way. An edge that disagrees too much with the
+  palm (an arm against a background of its own colour) is not believed, and the palm's guess is used. The width is eased over frames.
+- **The strap** is one piece of leather from the spring bar between one pair of lugs, down the side of the wrist, all the way round under it,
+  and up the other side to the other bar; the lugs curve down from the case's side to the bars (47 mm lug to lug). The arm is drawn into
+  depth only, so the strap goes behind it where it goes round the back. 12 o'clock points across the wrist to the little finger, so the
+  crown is towards the hand on a left wrist and towards the elbow on a right one, as people wear them. The arm is taken to go on straight
+  from the hand; a bent wrist is not followed.
 - **Back or palm.** The tracker says which hand it sees. Its guide says it names hands as if the picture were a selfie, but on the camera's
   own frames, as the mirror gives them to it, its "Left" is a left hand: the check with a rendered left hand seen from its back shows it
   (`isLeft`). From that and the knuckles' turn, the back of the hand is known, also when the palm faces the camera (then the stone and the
@@ -124,13 +131,15 @@ made in code (`items.js` SOL, TIDE; `pieces.js` makeRing, makeWatch).
 - `npm test -- mirrorwear`: the pieces on the male and female avatars (each where it belongs) and the hand-over.
 - `npm test -- tryon`: the maths and the shapes (no browser), the smoothing against a made-up depth wobble, the glints.
 - `npm test -- hand`: step 5's maths (made-up hands, left and right, back or palm to the camera): the hand found again in the camera's space,
-  the ring on its finger with its stone on the back of the hand, the watch on the wrist with 12 o'clock to the little finger, the hands' time.
+  the ring on its finger with its stone on the back of the hand, the watch on the wrist with 12 o'clock to the little finger, the hands' time; the strap from one spring bar all the way round to the other, the arm's edges found in a made-up picture.
 - `.github/workflows/render-tryon.yml` (`tools/render-tryon.mjs`): rendered faces (no real person) turn, nod, tilt and shake in front of
   Chrome's fake camera; the real page follows them with the real tracker on a desktop window and a phone-sized one. Pictures go on the branch
   `render-shots-tryon` (`-realism`, `-necklaces` and `-world` for the later steps' branches). Step 4: Aurel, Mira and Lyra are put on,
   **Wear it in the world** is pressed, and the app is checked to open the World with them in the avatar's look and in Dress up. A still face with a webcam's grain measures how much the glasses
   shake, as drawn and as read. Its frame rates are those of software drawing on a cloud computer, not of a phone. Step 5: a rendered left hand
   (the Male's), seen close from its back and turning, is the camera: the hand tracker must find it, see it as a left hand, draw the ring on
-  the ring finger with its stone towards the camera, and the watch's dial towards the camera with 12 o'clock to the little finger.
+  the ring finger with its stone towards the camera, and the watch's dial towards the camera with 12 o'clock to the little finger. The watch
+  is measured against the arm in the frame (drawn with it and without it): its strap must be seen down to the arm's edge on both sides and
+  not stick out past it, the case on the arm's middle and about two thirds of its width.
 
 Not checked by these: a real face, a real hand, a real camera, a real phone's speed (two trackers at once), Safari and Firefox.

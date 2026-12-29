@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { CANON } from './faceCanon.js';
 import { FOV_DEGREES, apply, bodyMatrix, coverCrop, createSwing, lightFrom } from './pose.js';
-import { HEAD, LYRA, MIRA, SOL, TIDE } from './items.js';
+import { HEAD, LYRA, MIRA, SOL, TIDE, tideDial } from './items.js';
 import { handsAt } from './hand.js';
 import { makeEarrings, makeGlasses, makeNecklace, makeRing, makeWatch, dispose } from './pieces.js';
 import { createRoomReflections, createSparkles, facetsOf } from './realism.js';
@@ -228,6 +228,40 @@ export function createTryOnScene(canvas, { pixelRatio = Math.min(globalThis.devi
     if (toClose) { toClose.close?.(); toClose = null; }
   }
 
+  let probe = null;
+  /**
+   * For the checks (tools/render-tryon.mjs): the watch as drawn against the arm in the picture, along a line square to the arm through the
+   * dial. Draws the frame with the watch and without it; where they differ is the watch, and where the picture without it stops being skin
+   * is the arm's edge. Returns { radius: the case's (pixels of a `width` wide copy), sides: [{ watch, arm }, { watch, arm }] (how far each
+   * reaches from the dial's middle, either way) }, or null.
+   */
+  function watchSeen(width = 360) {
+    if (!worn.watches || !wristHolder.visible) return null;
+    const c = renderer.domElement, W = width, H = Math.round((width * c.height) / Math.max(1, c.width));
+    probe ??= document.createElement('canvas'); Object.assign(probe, { width: W, height: H });
+    const g = probe.getContext('2d', { willReadFrequently: true }), grab = () => { g.clearRect(0, 0, W, H); g.drawImage(c, 0, 0, W, H); return g.getImageData(0, 0, W, H).data; };
+    render(); const on = grab();
+    wristHolder.visible = false; render(); const off = grab(); wristHolder.visible = true; render();
+    const head = worn.watches.group.getObjectByName('case'), dz = tideDial()[2];
+    const px = (v) => { const p = v.clone().project(camera); return [((p.x + 1) / 2) * W, ((1 - p.y) / 2) * H]; };
+    const mid = px(head.localToWorld(new THREE.Vector3(0, 0, dz))), rim = px(head.localToWorld(new THREE.Vector3(TIDE.case, 0, dz))), rim2 = px(head.localToWorld(new THREE.Vector3(0, TIDE.case, dz)));
+    const o = new THREE.Vector3().setFromMatrixPosition(wristHolder.matrix), up = new THREE.Vector3().setFromMatrixColumn(wristHolder.matrix, 1).normalize();
+    const a0 = px(o), a1 = px(o.clone().add(up)), l = Math.hypot(a1[0] - a0[0], a1[1] - a0[1]) || 1, dir = [-(a1[1] - a0[1]) / l, (a1[0] - a0[0]) / l];
+    const radius = Math.max(Math.hypot(rim[0] - mid[0], rim[1] - mid[1]), Math.hypot(rim2[0] - mid[0], rim2[1] - mid[1]));
+    const at = (data, t) => { const x = Math.round(mid[0] + dir[0] * t), y = Math.round(mid[1] + dir[1] * t); if (x < 0 || y < 0 || x >= W || y >= H) return null; const i = 4 * (y * W + x); return [data[i], data[i + 1], data[i + 2]]; };
+    const skin = (p) => p && p[0] > 60 && p[0] > p[1] && p[1] > p[2] && (p[0] - p[2]) / (p[0] + 1) > 0.28;
+    const sides = [1, -1].map((sign) => {
+      let watch = 0, gap = 0, arm = null, out = 0;
+      for (let t = 0; t < radius * 5; t++) {
+        const a = at(on, sign * t), b = at(off, sign * t); if (!a || !b) break;
+        if (Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) > 24) { watch = t; gap = 0; } else if (++gap > 5 && t > radius) { if (arm != null) break; }
+        if (arm == null) { out = skin(b) ? 0 : out + 1; if (out === 3 && t > 3) arm = t - 2; }
+      }
+      return { watch, arm };
+    });
+    return { radius, sides };
+  }
+
   /** Pictures of the pieces for the picker, as image URLs (drawn on this canvas before the camera starts; the canvas is sized back afterwards). */
   function thumbnails(items, [w, h] = [360, 270]) {
     const shop = new THREE.Scene(); shop.environment = scene.environment; shop.environmentIntensity = 0.95;
@@ -269,7 +303,7 @@ export function createTryOnScene(canvas, { pixelRatio = Math.min(globalThis.devi
     return urls;
   }
 
-  return { renderer, scene, camera, face, worn, setPicture, setFace, setHand, setLight, setRoom, wear, size, render, thumbnails,
+  return { renderer, scene, camera, face, worn, setPicture, setFace, setHand, setLight, setRoom, wear, size, render, thumbnails, watchSeen,
     /** null: no before/after; else the share of the canvas, from its left, that shows the picture without the pieces. */
     split(x) { splitAt = x == null ? null : Math.max(0, Math.min(1, x)); },
     /** 0: the picture centred; 1: as low as it goes, so the neck and chest show above the picker (for necklaces). */
