@@ -1,0 +1,13 @@
+PASS  desktop: the car test page starts  [ready]
+PASS  desktop: the driver's view is from the driver's seat, inside the car  [[0,1.15,0.13]]
+PASS  desktop: the screen shows what is chosen  [{"front":true,"show":"beat","video":"","made":null,"playing":null,"videoLight":0,"screenOn":true,"camera":[7.347880794884119e-16,1.1459999999999997,0.1299999999999999]}]
+PASS  desktop: a video from the device plays on the screen, its pictures coming  [{"front":true,"show":"video","video":"A test video","made":{"type":"video/webm;codecs=vp8","parts":3,"bytes":10535},"playing":{"ready":4,"time":0.13,"size":[640,360],"paused":false,"error":null},"videoLight":92.46412037037038,"screenOn":true,"camera":[7.347880794884119e-16,1.1459999999999997,0.1299999999999999]}]
+PASS  desktop: back behind the car, and the screen off  [{"front":false,"show":null,"video":"","made":{"type":"video/webm;codecs=vp8","parts":3,"bytes":10535},"playing":null,"videoLight":0,"screenOn":false,"camera":[0.8599999999999997,2.67,-4.819999999999998]}]
+PASS  phone: the car test page starts  [ready]
+PASS  phone: the driver's view is from the driver's seat, inside the car  [[0,1.15,0.13]]
+PASS  phone: the screen shows what is chosen  [{"front":true,"show":"beat","video":"","made":null,"playing":null,"videoLight":0,"screenOn":true,"camera":[7.347880794884119e-16,1.1459999999999997,0.1299999999999999]}]
+PASS  phone: a video from the device plays on the screen, its pictures coming  [{"front":true,"show":"video","video":"A test video","made":{"type":"video/webm;codecs=vp8","parts":3,"bytes":12853},"playing":{"ready":4,"time":0.62,"size":[640,360],"paused":false,"error":null},"videoLight":92.42824074074073,"screenOn":true,"camera":[7.347880794884119e-16,1.1459999999999997,0.1299999999999999]}]
+PASS  phone: back behind the car, and the screen off  [{"front":false,"show":null,"video":"","made":{"type":"video/webm;codecs=vp8","parts":3,"bytes":12853},"playing":null,"videoLight":0,"screenOn":false,"camera":[0.8600000000000018,2.469999999999999,-7.019999999999998]}]
+
+desktop: the video's first pictures after 12.6 s
+phone: the video's first pictures after 17.8 s
