@@ -27,6 +27,8 @@ at the end of the day, drawn here), **Music** (the radio's beat) or **Your video
 browser only and is never uploaded or sent. A video plays at its own size, a 4K one too where the device can play it; the shows drawn here
 are 1280 by 720. What the screen shows is one's own: the other one in the car does not see it. The checks: `npm test -- carscreen`, and
 `tools/render-car.mjs` (`car-test.html`, `.github/workflows/render-car.yml`), pictures on the branch `render-shots-car`.
+A video plays in the car only: in a place it stops, and it goes on when one is back in the car. One hears either the video or the music, whichever was chosen last;
+the picture goes on without its sound under the music, and the music goes on for the other one, whoever's video is heard.
 
 **Coming in.** The room server says where you appear: at the edge of the square, looking at the fountain. Until it answers, or when it is off,
 you stand at its first spot, six metres from the fountain (`lobby.js` `COMING_IN`), never in the fountain's middle; nobody else is seen then. The line at the top says "Coming in…" for the first eight seconds and "Just you here

@@ -27,6 +27,8 @@ export function createCarScreen({ button, trip, drawn, screen }) {
   const canvas = Object.assign(document.createElement('canvas'), { width: W, height: H }), g = canvas.getContext('2d');
   const drawnTex = new THREE.CanvasTexture(canvas); drawnTex.colorSpace = THREE.SRGBColorSpace;
   let open = false, show = null, video = null, videoTex = null, videoUrl = null, clock = 0, since = 1, way = null, car = null, name = '', trouble = '';
+  // One sound in the car: the video's or the music's, whichever was chosen last (first: the video's). seated: we sit in the car; shy: the browser wants the video silent.
+  let first = false, seated = true, shy = false, music = null;
   const opener = button('', () => { open = !open; if (open && trip.classList.contains('open')) trip.querySelector('.world-ride-more')?.click(); drawn(); }, 'world-screen-open'); opener.setAttribute('aria-expanded', 'false');
   const file = el('input', { type: 'file', accept: 'video/*', hidden: true });
   const choice = el('div', { className: 'world-stations world-shows' }, ...[[null, 'Off'], ...Object.entries(SHOWS)].map(([k, words]) => { const b = button(words, () => pick(k)); b.dataset.show = k ?? ''; return b; }));
@@ -37,8 +39,15 @@ export function createCarScreen({ button, trip, drawn, screen }) {
 
   function pick(k) {
     trouble = '';
-    if (k === 'video') { if (!video) { file.click(); return; } } else stopVideo();
+    if (k === 'video') { if (!video) { file.click(); return; } first = true; shy = false; sound(); } else stopVideo();
     show = k; since = 1; put(); drawn();
+  }
+  function sound() { if (video) video.muted = shy || (!!music && !first); }
+  /** Plays in the car only: in a place there is no button to stop it. */
+  function run() {
+    const mine = video; if (!mine) return;
+    if (!seated) { mine.pause(); return; }
+    mine.play()?.catch?.(() => { if (video !== mine || !seated) return; shy = true; sound(); mine.play()?.catch?.(() => {}); }); // a browser may want it quiet first
   }
   function put() { screen(show === 'video' ? videoTex : show ? drawnTex : null); }
   function stopVideo() { video?.pause(); if (video) video.removeAttribute('src'); video?.load?.(); videoTex?.dispose(); if (videoUrl) URL.revokeObjectURL(videoUrl); video = videoTex = videoUrl = null; name = ''; }
@@ -48,7 +57,7 @@ export function createCarScreen({ button, trip, drawn, screen }) {
     video = Object.assign(document.createElement('video'), { src: videoUrl, loop: true, playsInline: true, muted: false, crossOrigin: 'anonymous' });
     videoTex = new THREE.VideoTexture(video); videoTex.colorSpace = THREE.SRGBColorSpace;
     const mine = video; video.addEventListener('error', () => { if (video !== mine) return; const was = name; stopVideo(); show = null; put(); trouble = `${was || 'That video'} can’t be played in this browser. Try another file (MP4 or WebM).`; open = true; drawn(); }); // a file the browser cannot read: say so, not a black screen
-    video.play().catch(() => { video.muted = true; video.play().catch(() => {}); }); // a browser may want it quiet first
+    first = true; shy = false; sound(); run();
     show = 'video'; put(); drawn();
   }
 
@@ -95,21 +104,27 @@ export function createCarScreen({ button, trip, drawn, screen }) {
 
   return {
     opener, row, SHOWS,
+    /** The video has the sound now: the music waits. */
+    get sounds() { return !!video && seated && first && !shy; },
+    /** Music was chosen: it has the sound now. */
+    giveWay() { first = false; sound(); },
     get show() { return show; }, get videoName() { return name; }, get trouble() { return trouble; }, get videoElement() { return video; }, canvas,
     /** car: we sit in the car. */
     draw({ car: inCar }) {
-      open &&= inCar && !trip.classList.contains('painting'); opener.hidden = !inCar; opener.setAttribute('aria-expanded', String(open));
+      if (seated !== !!inCar) { seated = !!inCar; run(); }
+      open &&= inCar && !trip.classList.contains('painting'); opener.hidden = !inCar; opener.setAttribute('aria-expanded', String(open)); trip.classList.toggle('screening', open); trip.classList.toggle('in-car', !!inCar);
       iconWords(opener, open ? 'Done' : '[screen] Screen'); opener.classList.toggle('on', !!show && !open);
-      const words = !open ? '' : trouble || (show === 'video' ? `On the screen: ${name || 'your video'}. It plays on this device only.` : show ? `On the screen: ${SHOWS[show]}.` : 'The big screen in the car. What it shows is yours: nobody else sees it.');
+      const words = !open ? '' : trouble || (show === 'video' ? `On the screen: ${name || 'your video'}. ${music && !first ? 'You hear the music; press “Your video” to hear the video.' : 'It plays on this device only.'}` : show ? `On the screen: ${SHOWS[show]}.` : 'The big screen in the car. What it shows is yours: nobody else sees it.');
       row.hidden = !inCar || !open; if (says.textContent !== words) says.textContent = words;
       for (const b of choice.children) b.setAttribute('aria-pressed', String((b.dataset.show || null) === show));
     },
-    /** Every frame while there is a ride: the shows move (20 times a second is enough for them). ride: drive.ride, or null. */
-    tick(dt, ride) {
+    /** Every frame while there is a ride: the shows move (20 times a second is enough for them). ride: drive.ride, or null; station: the music we would hear, or null. */
+    tick(dt, ride, station = null) {
+      if (station !== music) { if (station) first = false; music = station; sound(); if (open) drawn(); }
       clock += dt; since += dt; way = ride?.way?.().points ?? null; car = ride?.car ?? null;
       if (show && show !== 'video' && since >= 0.05) { since = 0; frame(clock); drawnTex.needsUpdate = true; }
     },
     pick, playFile,
-    end() { open = false; stopVideo(); show = null; screen(null); },
+    end() { open = false; first = shy = false; music = null; stopVideo(); show = null; screen(null); },
   };
 }
