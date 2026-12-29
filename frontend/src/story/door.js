@@ -11,8 +11,8 @@ export function createStoryDoor(o) {
     story.enter(how); return null;
   }
   document.addEventListener('open-story', () => open());
-  const ask = import.meta.env?.DEV ? new URLSearchParams(location.search) : null, name = ask?.get('story'); // ?story=noor&take=lamp&way=storm: only while developing
-  if (name) setTimeout(() => open({ from: { name, picks: Object.fromEntries(['take', 'way', 'fate'].filter((k) => ask.has(k)).map((k) => [k, ask.get(k)])) } }), 1500);
+  const ask = import.meta.env?.DEV ? new URLSearchParams(location.search) : null, name = ask?.get('story'); // ?story=noor&in=last-roar&take=lamp&way=storm: only while developing
+  if (name) setTimeout(() => open({ from: { name, story: ask.get('in'), picks: Object.fromEntries(['take', 'way', 'fate'].filter((k) => ask.has(k)).map((k) => [k, ask.get(k)])) } }), 1500);
   if (import.meta.env?.DEV) globalThis.__play = (friend) => open({ friend }); // for tries by a script
   return {
     /** friend: { code of their invitation or null, with, name, photo, invite (code, title) -> whether it went, back () to the chat } */

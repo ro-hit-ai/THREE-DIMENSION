@@ -77,3 +77,8 @@ test('the glare of a white lamp has rays; the others are round', () => {
 test('the places say where their lamps are', () => {
   for (const f of ['plaza', 'streets']) assert.match(fs.readFileSync(new URL(`../src/places/${f}.js`, import.meta.url), 'utf8'), /kit\.group\.userData\.lamps = /, f);
 });
+
+test('no year turns the colours round: skin stays skin and trees stay green', async () => {
+  const { readFile } = await import('node:fs/promises'), css = await readFile(new URL('../src/world/world.css', import.meta.url), 'utf8');
+  for (const id of YEAR_IDS) { const f = new RegExp(`\\[data-year='${id}'\\] #stage canvas \\{ filter: ([^}]+);`).exec(css)[1], turn = Number(/hue-rotate\((-?\d+)deg\)/.exec(f)?.[1] ?? 0); assert.ok(Math.abs(turn) <= 20, `${id}: ${f}`); }
+});

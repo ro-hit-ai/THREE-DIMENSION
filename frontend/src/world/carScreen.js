@@ -4,6 +4,7 @@
 // a 4K one too where the device can play it; the shows drawn here are drawn at 1280 by 720.
 import * as THREE from 'three';
 import { iconWords } from '../ui/icons.js';
+import { metres } from './map.js';
 
 export const SHOWS = Object.freeze({ map: 'Map', sea: 'Sea', beat: 'Music', video: 'Your video' });
 export const W = 1280, H = 720;
@@ -79,7 +80,7 @@ export function createCarScreen({ button, trip, drawn, screen }) {
     }
     g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(cx, cy - 22); g.lineTo(cx + 15, cy + 16); g.lineTo(cx, cy + 8); g.lineTo(cx - 15, cy + 16); g.closePath(); g.fill();
     const left = pts.length > 1 ? pts.reduce((sum, p, i) => (i ? sum + Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0), 0) : 0;
-    g.fillStyle = 'rgba(255,255,255,0.9)'; g.font = '600 34px system-ui, sans-serif'; g.fillText(pts.length > 1 ? `${Math.max(0, Math.round(left / 10) * 10)} m to the next stop` : 'Choose where to go', 40, 60);
+    g.fillStyle = 'rgba(255,255,255,0.9)'; g.font = '600 34px system-ui, sans-serif'; g.fillText(pts.length > 1 ? `${metres(left)} to the next stop` : 'Choose where to go', 40, 60);
   }
   function drawSea(t) {
     const sky = g.createLinearGradient(0, 0, 0, H * 0.58); sky.addColorStop(0, '#2b2a55'); sky.addColorStop(0.55, '#c8657a'); sky.addColorStop(1, '#ffb36b'); g.fillStyle = sky; g.fillRect(0, 0, W, H * 0.58);

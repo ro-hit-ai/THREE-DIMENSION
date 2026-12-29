@@ -53,7 +53,7 @@ let dressing = null; // the dress-up panel, made further down
 let presenter = null; // slides beside the avatar (present/), made further down
 let conversation = null; // the two avatars talking (conversation/), made further down
 let world = null; // the avatar world (world/), made further down
-let myPlace = null, story = null; // one's own flat (home/) and the stories (story/), made further down
+let myPlace = null, story = null, storyFromWorld = false; // one's own flat (home/) and the stories (story/), made further down
 let living = null; // touch to change, the film camera and the mood light (living/), made further down
 const stage = createStage(document.getElementById('stage'));
 const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -618,7 +618,7 @@ world = initWorld({
 myPlace = createDoor({ stage, pets, getAvatar: () => avatar, place(name) { datePlace = name; showPlace(); }, allowed: () => (world.away ? 'Come back from where you are first.' : mayWalk()), onEnter() { if (world.on) world.leave(); clearStage(); } });
 
 // ---- stories one plays (story/, docs/STORY.md) ----
-story = createStoryDoor({ stage, getAvatar: () => avatar, place(name) { datePlace = name; showPlace(); }, rooms, reducedMotion: () => mq.matches, allowed: () => (world.away ? 'Come back from where you are first.' : mayWalk()), tell: (words) => world.tell(words), onEnter() { if (world.on) world.leave(); if (myPlace.on) myPlace.leave(); clearStage(); } });
+story = createStoryDoor({ stage, getAvatar: () => avatar, place(name) { datePlace = name; showPlace(); }, rooms, reducedMotion: () => mq.matches, allowed: () => (world.away ? 'Come back from where you are first.' : mayWalk()), tell: (words) => world.tell(words), onOut() { if (storyFromWorld) document.getElementById('nav-world').click(); }, onEnter() { storyFromWorld = world.on; if (world.on) world.leave(); if (myPlace.on) myPlace.leave(); clearStage(); } });
 
 dating?.stories?.(story);
 

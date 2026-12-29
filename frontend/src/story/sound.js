@@ -3,7 +3,7 @@ import { createPlayer } from '../world/tones.js';
 
 export const BEATS = { night: 0.9, road: 0.44, storm: 0.38, ring: 0.52, home: 0.46, below: 1.15, free: 0.42, dawn: 0.8 }; // seconds
 /** Which music a scene has. */
-export const musicFor = (scene, picks = {}) => ({ call: 'night', crossing: 'road', flight: picks.way === 'storm' ? 'storm' : 'road', ring: 'ring', news: 'ring', below: 'below', noor: 'below', home: 'home', free: 'free', light: 'dawn', answer: 'below' })[scene] ?? 'night';
+export const musicFor = (scene, picks = {}) => ({ call: 'night', crossing: 'road', flight: picks.way === 'storm' ? 'storm' : 'road', ring: 'ring', news: 'ring', below: 'below', noor: 'below', home: 'home', free: 'free', light: 'dawn', answer: 'below', dawn: 'dawn' })[scene] ?? 'night';
 
 const MINOR = [[57, 60, 64], [53, 57, 60], [48, 55, 64], [55, 59, 62]], BRIGHT = [[53, 57, 60], [48, 55, 64], [50, 57, 65], [55, 59, 62]]; // chords: a minor, F, C, G; F, C, d minor, G
 const TUNE = [76, null, 74, 72, null, 69, 71, null, 72, 69, null, null, 67, null, 69, null], WALTZ = [69, 72, 76, 75, null, 72, 71, 74, 77, 76, null, null, 74, 77, 81, 80, null, 77, 76, 72, 68, 69, null, null];
@@ -49,13 +49,14 @@ export function createStorySound({ volume = 0.32, storage = globalThis.localStor
   const SOUNDS = {
     spark() { tone(81, 0, 0.7, 0.07); tone(88, 0.07, 0.9, 0.06); }, find() { tone(76, 0, 1.1, 0.08); }, lamp() { tone(64, 0, 1.8, 0.1); tone(71, 0.1, 1.8, 0.06); breath(0, 0.5, 0.05, 1800); },
     ring() { for (const late of [0, 1.7]) { tone(79, late, 0.5, 0.05); tone(84, late + 0.16, 0.7, 0.05); } }, radio() { breath(0, 1.4, 0.06, 5200); roar(0.4); }, roar() { roar(1); },
+    gramophone() { breath(0, 2.6, 0.03, 3800); [69, 72, 76, 75].forEach((n, i) => tone(n, 0.2 + i * 0.42, 0.7, 0.045, { type: 'triangle', cut: 1500 })); }, // a record: a little hiss, and the first notes of the circus's waltz
   };
   return {
     get off() { return off; },
     /** Every frame; name: what the music is, or null. */
-    tick(dt, name) { if (name !== last) { last = name; clock = 0; } clock += dt; player.tick(off ? null : name, clock); },
+    tick(dt, name) { if (name !== last) { last = name; clock = 0; } player.tick(off ? null : name, clock); if (player.ready) clock += dt; }, // from its very first beat, and that one waits until it can be heard
     /** One of the short sounds. */
     play(what) { if (off || !SOUNDS[what]) return; try { make(); ctx.resume?.()?.catch?.(() => {}); SOUNDS[what](); } catch { /* no sound here: the words say it too */ } },
-    turn(on) { off = !on; try { storage?.setItem(KEEP, off ? 'off' : 'on'); } catch { /* until the page is closed */ } }, stop() { player.stop(); last = null; },
+    turn(on) { off = !on; clock = 0; try { storage?.setItem(KEEP, off ? 'off' : 'on'); } catch { /* until the page is closed */ } }, stop() { player.stop(); last = null; },
   };
 }

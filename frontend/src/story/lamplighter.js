@@ -8,6 +8,8 @@ export const LAMPLIGHTER = {
   id: 'lamplighter', title: 'The Lamplighter', year: '1934', era: '1934', minutes: 8,
   about: 'A circus has come to a town lit by gas. Its young lion is out in the dark streets.',
   phone: false, // nobody carries a phone in 1934
+  built: ['oldcity', 'circus'], // a town where people live, and a tent of canvas
+  sounds: { radio: 'gramophone' },
   real: ['lion', 'elephant0', 'elephant1', 'elephant2'], hide: ['whale'], // real animals, and no whale under a tent of canvas
   first: 'dusk',
   scenes: {
@@ -70,12 +72,12 @@ export const LAMPLIGHTER = {
       ],
     },
     stay: {
-      place: 'oldcity', look: 'answer', end: 'stay',
+      place: 'oldcity', look: 'dawn', cut: true, end: 'stay',
       says: [
-        'You sit down on the kerb. After a long time Noor lies down beside you, and his breathing slows.',
+        'You sit down on a bench. After a while Noor comes and lies down beside you, and his breathing slows.',
         line('Just before dawn, from the far end of the street, something answers his breathing.', undefined, 'answers'),
-        hanna('That’s his mother. She came all the way out to find him.'),
-        'Two lions walk back to the circus in the grey light, and you put out the lamps behind them.',
+        hanna('That’s old Sultan, his father. He came all the way out to find him.'),
+        line('Two lions walk back to the circus in the grey light, and you put out the lamps behind them.', undefined, 'leaves'),
       ],
     },
   },
