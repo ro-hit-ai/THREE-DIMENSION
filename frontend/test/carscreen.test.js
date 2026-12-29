@@ -27,3 +27,11 @@ test('the screen stands on the dashboard between the two, 16 by 9, below the eye
   assert.ok(SCREEN.z > 0.44 && SCREEN.z < CAR.front, 'on the dashboard');
   assert.deepEqual(Object.keys(SHOWS), ['map', 'sea', 'beat', 'video']);
 });
+
+test('from a car seat the view is wide enough to see the road and, under it, the wheel and the screen, on a phone held upright too', async () => {
+  const { frontFov } = await import('../src/world/rideView.js');
+  assert.equal(frontFov(16 / 10), 62);
+  const across = (fov, aspect) => (2 * Math.atan(Math.tan((fov * Math.PI) / 360) * aspect) * 180) / Math.PI;
+  for (const aspect of [0.46, 0.75, 1, 1.78]) assert.ok(across(frontFov(aspect), aspect) >= 63.9 || frontFov(aspect) === 105, `${aspect}: ${frontFov(aspect)}`);
+  assert.ok(frontFov(0.1) <= 105);
+});

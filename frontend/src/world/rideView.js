@@ -13,7 +13,9 @@ import { LANE, START, along, leftOf, lengthOf, onRoad } from './roads.js';
 
 const UP = new THREE.Vector3(0, 1, 0), ARROWS = 4, EVERY = 5, NEAR = 6;
 /** How high the eyes are of someone sitting in the car, over the stage's floor (our avatar's seat is at the middle of the stage). */
-const SEAT_EYE = (a) => 1.686 * a.viewScale + sitPose(CAR.sit, a.viewScale).rootY; // arrows on the road: how many, how far apart, and how far ahead of the car they begin (metres)
+const SEAT_EYE = (a) => 1.686 * a.viewScale + sitPose(CAR.sit, a.viewScale).rootY;
+/** The camera's height of view from a car seat: 62 degrees, and more on a narrow screen so that at least 64 degrees show across. */
+export const frontFov = (aspect) => Math.min(105, Math.max(62, (2 * Math.atan(Math.tan((32 * Math.PI) / 180) / Math.max(0.3, aspect)) * 180) / Math.PI)); // arrows on the road: how many, how far apart, and how far ahead of the car they begin (metres)
 
 /** @param remote rooms/remote.js: the other one's avatar; ground () -> the streets' group, or null while they are not up */
 export function createRideView({ stage, remote, ground, getAvatar, send, onChange, onStop = () => {}, ahead = null, paint = () => FIRST, model = () => FIRST_CAR }) {
@@ -47,12 +49,18 @@ export function createRideView({ stage, remote, ground, getAvatar, send, onChang
   }
   /** The car stands beside the panel, or over it on a phone. */
   function aside() { const { clientWidth: w, clientHeight: h } = stage.renderer.domElement; stage.standAt(w < h * 0.8 ? { x: 0, y: 0.02 } : { x: w < 1200 ? 0.17 : 0.1 }); }
-  /** From one's own seat: the eyes a hand ahead of where they are, so one's own head is behind the camera, looking down the road. */
+  /**
+   * From one's own seat: the eyes a hand ahead of where they are, so one's own head is behind the camera, looking down the road a little,
+   * as wide as a person sees from a car seat (frontFov), so the steering wheel, the hands on it and the screen show under the road.
+   */
+  let fovWas = null;
   function fromSeat() {
     const { camera, controls } = stage, me = getAvatar(), yaw = ride.car.yaw, ahead = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
-    const eye = new THREE.Vector3(0, SEAT_EYE(me), 0).addScaledVector(ahead, 0.13);
-    camera.position.copy(eye); controls.target.copy(eye).addScaledVector(ahead, 6).add(new THREE.Vector3(0, -0.55, 0)); camera.lookAt(controls.target);
+    const eye = new THREE.Vector3(0, SEAT_EYE(me) - 0.06, 0).addScaledVector(ahead, 0.13); // a little lower than the avatar's eyes: through the windscreen, not over it
+    fovWas ??= camera.fov; const fov = frontFov(camera.aspect); if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
+    camera.position.copy(eye); controls.target.copy(eye).addScaledVector(ahead, 6).add(new THREE.Vector3(0, -1.25, 0)); camera.lookAt(controls.target);
   }
+  function fovBack() { if (fovWas == null) return; stage.camera.fov = fovWas; stage.camera.updateProjectionMatrix(); fovWas = null; }
   function behind() {
     const { camera, controls } = stage, tall = camera.aspect < 0.8; controls.minDistance = 2.2; controls.maxDistance = 11;
     looked = ride.car.yaw; controls.target.copy(middle()); camera.position.set(0.5, tall ? 1.75 : 1.95, tall ? -7.4 : -5.2).applyAxisAngle(UP, looked).add(controls.target); controls.update();
@@ -65,11 +73,11 @@ export function createRideView({ stage, remote, ground, getAvatar, send, onChang
     /** In a place the stage is as on a walk; the ride itself goes on being told (ride.js). Back in the car the streets are there again. */
     inside(on) {
       if (!ride || on === out) return; out = on; seen = false; mid = null;
-      if (on) { stage.controls.enabled = true; mark?.removeFromParent(); arrows?.removeFromParent(); mark = arrows = null; stage.standAt(null); car.group.removeFromParent(); remote.ride(null); const a = getAvatar(); a.setSit?.(null); a.setLookAt?.(null); a.object3d.rotation.y = 0; sat = null; }
+      if (on) { stage.controls.enabled = true; fovBack(); mark?.removeFromParent(); arrows?.removeFromParent(); mark = arrows = null; stage.standAt(null); car.group.removeFromParent(); remote.ride(null); const a = getAvatar(); a.setSit?.(null); a.setLookAt?.(null); a.object3d.rotation.y = 0; sat = null; }
       else { car.group.visible = false; stage.scene.add(car.group); remote.ride(place); aside(); stage.controls.enabled = !front; }
     },
     begin(first) { out = false; mid = null; const k = first ? model() : FIRST_CAR; car = got(k); ride = createRide({ send, first, start: START, onRoad, paint: first ? paint() : FIRST, model: k, onChange, onStop }); seen = false; car.group.visible = false; stage.scene.add(car.group); remote.ride(place); aside(); },
-    end() { front = false; stage.controls.enabled = true; if (!ride) return; if (out) { ride = null; out = false; return; } ride = null; mark?.removeFromParent(); arrows?.removeFromParent(); stage.standAt(null); car.group.removeFromParent(); remote.ride(null); const a = getAvatar(); a.setSit?.(null); a.setLookAt?.(null); a.object3d.rotation.y = 0; },
+    end() { front = false; fovBack(); stage.controls.enabled = true; if (!ride) return; if (out) { ride = null; out = false; return; } ride = null; mark?.removeFromParent(); arrows?.removeFromParent(); stage.standAt(null); car.group.removeFromParent(); remote.ride(null); const a = getAvatar(); a.setSit?.(null); a.setLookAt?.(null); a.object3d.rotation.y = 0; },
     /** Every frame, before our avatar's update. theirs: their avatar, or null. */
     tick(dt, push, theirs) {
       if (out) { ride?.tick(dt); return; }
@@ -95,7 +103,7 @@ export function createRideView({ stage, remote, ground, getAvatar, send, onChang
     look(on) {
       on = !!on; if (on === front) return; front = on; const { controls } = stage; controls.enabled = !on;
       if (!ride || out) return;
-      if (on) { stage.standAt(null); fromSeat(); } else { aside(); behind(); }
+      if (on) { stage.standAt(null); fromSeat(); } else { fovBack(); aside(); behind(); }
     },
     /** What the screen on the dashboard shows: a texture (world/carScreen.js), or null for off. */
     screen(texture) { screenShows = texture ?? null; if (car?.screen) { car.screen.set(screenShows); shownOn.set(car, screenShows); } },
