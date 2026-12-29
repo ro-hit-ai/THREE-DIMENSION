@@ -1,0 +1,70 @@
+PASS  desktop: the camera starts and the face is followed  [following after 3 s]
+PASS  a photo is made when the shutter is pressed  [109940 bytes, image/jpeg]
+PASS  turning the camera off stops it  [{"live":false,"video":false}]
+PASS  desktop (second face): followed  [following after 3 s]
+PASS  a tap on the picture puts the picker away  [true]
+PASS  a necklace is worn and its pendant shown  [{"wearing":"lyra-sapphire","pendant":true}]
+PASS  phone: followed  [following after 3 s]
+PASS  phone: a swipe across the picture changes the glasses  [aurel-gold -> aurel-silver]
+PASS  still face: followed  [following after 3 s]
+PASS  still face: at 30 frames a second the glasses shake at most half as much as the tracker reads, and under half a pixel  [drawn 0.021 px, tracker 0.089 px a frame (70 real readings)]
+PASS  still face: here, at this computer's few frames a second, the drawn glasses shake less than the reading  [drawn 0.060 px, tracker 0.090 px a frame]
+PASS  earrings sparkle: glints were drawn on the stones  [4 glint stars made]
+PASS  desktopMale: a face was found in most frames  [106 of 106]
+PASS  desktopMale: the tracker's transform lands on its landmarks (median within 6% of the eyes' distance)  [median 0.025, 90% 0.051 of the eyes' distance (1.2 px)]
+PASS  desktopFemale: a face was found in most frames  [133 of 134]
+PASS  desktopFemale: the tracker's transform lands on its landmarks (median within 6% of the eyes' distance)  [median 0.031, 90% 0.042 of the eyes' distance (1.2 px)]
+PASS  phone: a face was found in most frames  [37 of 37]
+PASS  phone: the tracker's transform lands on its landmarks (median within 6% of the eyes' distance)  [median 0.029, 90% 0.040 of the eyes' distance (1.5 px)]
+PASS  still: a face was found in most frames  [76 of 76]
+PASS  still: the tracker's transform lands on its landmarks (median within 6% of the eyes' distance)  [median 0.025, 90% 0.025 of the eyes' distance (1.1 px)]
+PASS  nothing is loaded from outside this computer  [none]
+
+Speed here (software drawing, not a phone):
+desktopMale: 2.2 frames a second, tracker 544 ms, drawing 14 ms
+desktopFemale: 0.6 frames a second, tracker 838 ms, drawing 7 ms
+phone: 0.7 frames a second, tracker 697 ms, drawing 24 ms
+still: 1.0 frames a second, tracker 459 ms, drawing 2 ms
+
+What each part costs here (a still face, glasses and earrings; without: the parts turned off):
+without nothing: 1.33 frames a second, tracker 881 ms, drawing 29 ms, room rebuilt 4 times (last 7 ms)
+without room: 2.20 frames a second, tracker 483 ms, drawing 7 ms, room rebuilt 0 times (last null ms)
+without shadow: 1.33 frames a second, tracker 883 ms, drawing 23 ms, room rebuilt 4 times (last 9 ms)
+without glints: 1.33 frames a second, tracker 911 ms, drawing 34 ms, room rebuilt 4 times (last 7 ms)
+without room,shadow,glints: 2.20 frames a second, tracker 473 ms, drawing 5 ms, room rebuilt 0 times (last null ms)
+
+Light read from the face:
+desktopMale: {"key":[0.25344255898526635,0.41524749292925944,0.8683794690490104],"keyPower":1.9546451225662524,"around":0.41385640357700637,"tint":[0.9999570658271222,0.9403432776554803,0.8565120254638678],"exposure":0.8114529215147493}
+desktopFemale: {"key":[0.20820757327490963,0.34892707991923777,0.9051502455969076],"keyPower":2.256194332368223,"around":0.6508167506225075,"tint":[0.9999898115195222,0.9669829833547753,0.8769684390357346],"exposure":1.0824180266114276}
+phone: {"key":[0.18520115237930973,0.3552048121682724,0.9013268665184722],"keyPower":2.385174779378257,"around":0.6660614510582608,"tint":[0.9989834489263808,0.9713863480742687,0.8818692684777416],"exposure":1.1258036696912805}
+still: {"key":[0.22057050064187353,0.4351922510738729,0.8722327970756525],"keyPower":1.910138803536292,"around":0.4171796785472128,"tint":[0.9998190757488603,0.9383485583664151,0.845563401239029],"exposure":0.8037104985615116}
+
+Console:
+faces warning: [.WebGL-0x36cc010b5500]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+mirror 1280x800 warning: W1229 03:07:13.332000 2136208 face_landmarker_graph.cc:180] Sets FaceBlendshapesGraph acceleration to xnnpack by default.
+mirror 1280x800 warning: W1229 03:07:13.387000 2136208 gl_context.cc:1118] OpenGL error checking is disabled
+mirror 1280x800 error: INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+mirror 1280x800 warning: W1229 03:08:18.254000 2136208 face_landmarker_graph.cc:180] Sets FaceBlendshapesGraph acceleration to xnnpack by default.
+mirror 1280x800 warning: W1229 03:08:18.312999 2136208 gl_context.cc:1118] OpenGL error checking is disabled
+mirror 1280x800 error: INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+mirror 390x844 warning: W1229 03:10:12.664999 2136208 face_landmarker_graph.cc:180] Sets FaceBlendshapesGraph acceleration to xnnpack by default.
+mirror 390x844 warning: W1229 03:10:12.718000 2136208 gl_context.cc:1118] OpenGL error checking is disabled
+mirror 390x844 error: INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+mirror 1280x800 warning: W1229 03:10:44.547000 2136208 face_landmarker_graph.cc:180] Sets FaceBlendshapesGraph acceleration to xnnpack by default.
+mirror 1280x800 warning: W1229 03:10:44.604999 2136208 gl_context.cc:1118] OpenGL error checking is disabled
+mirror 1280x800 error: INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+cost all warning: W1229 03:11:28.568999 2136208 face_landmarker_graph.cc:180] Sets FaceBlendshapesGraph acceleration to xnnpack by default.
+cost all warning: W1229 03:11:28.652999 2136208 gl_context.cc:1118] OpenGL error checking is disabled
+cost all error: INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+cost room warning: W1229 03:12:00.824999 2136208 face_landmarker_graph.cc:180] Sets FaceBlendshapesGraph acceleration to xnnpack by default.
+cost room warning: W1229 03:12:00.923000 2136208 gl_context.cc:1118] OpenGL error checking is disabled
+cost room error: INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+cost shadow warning: W1229 03:12:31.400000 2136208 face_landmarker_graph.cc:180] Sets FaceBlendshapesGraph acceleration to xnnpack by default.
+cost shadow warning: W1229 03:12:31.484999 2136208 gl_context.cc:1118] OpenGL error checking is disabled
+cost shadow error: INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+cost glints warning: W1229 03:13:03.700000 2136208 face_landmarker_graph.cc:180] Sets FaceBlendshapesGraph acceleration to xnnpack by default.
+cost glints warning: W1229 03:13:03.769999 2136208 gl_context.cc:1118] OpenGL error checking is disabled
+cost glints error: INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+cost room,shadow,glints warning: W1229 03:13:36.172000 2136208 face_landmarker_graph.cc:180] Sets FaceBlendshapesGraph acceleration to xnnpack by default.
+cost room,shadow,glints warning: W1229 03:13:36.249999 2136208 gl_context.cc:1118] OpenGL error checking is disabled
+cost room,shadow,glints error: INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
