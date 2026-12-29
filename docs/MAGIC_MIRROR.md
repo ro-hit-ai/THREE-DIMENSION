@@ -3,8 +3,8 @@
 Try glasses and earrings on your own face, live. Open **Magic Mirror** from the top bar of the app, or go to `http://localhost:5173/magic-mirror.html`.
 Press **Start the camera**. The picture is shown as a mirror, and what you pick sits on your face and moves with it.
 
-This is step 1 of the plan: one pair of glasses (**Aurel**, in gold, silver, matte black, and gold with brown sun lenses) and one pair of
-earrings (**Mira**, a stud with a pear-cut stone: emerald, ruby or sapphire). Both are our own designs, made in code (`src/tryon/items.js`).
+Steps 1 to 3 of the plan are built: one pair of glasses (**Aurel**, in gold, silver, matte black, and gold with brown sun lenses) and one pair of
+earrings (**Mira**, a stud with a pear-cut stone: emerald, ruby or sapphire), and a necklace (**Lyra**, below). All are our own designs, made in code (`src/tryon/items.js`).
 
 ## Using it
 
@@ -53,6 +53,18 @@ picture is stored or sent. A photo exists only after the shutter is pressed, and
 - **Steadier.** The tracker knows well where the face is in the picture and how big it looks, and less well how far away it is: from frame to
   frame the depth and the size wobble together. The face's place is now smoothed as the picture sees it, and its depth on its own, more
   strongly, so that wobble no longer makes the glasses grow and shrink. Turns are followed more closely than in step 1.
+
+## Step 3: necklaces
+
+**Lyra** is a 45 cm fine cable chain (each 1.3 mm link drawn) round the base of the neck, with an oval stone in a bezel at its lowest point:
+gold and emerald, rose gold and ruby, silver and sapphire. The stone swings and sparkles as the earrings' do.
+
+- **Where the neck is.** The tracker sees only the face, so the neck is placed from it (`pose.js bodyMatrix`): it stays where the head sits
+  on it (the top of the spine, behind the jaw) and turns only a third as far as the head, since the shoulders seldom follow a head turn.
+  Shoulders, a lean of the body and clothes are not seen: the chain lies over a collar as if on skin.
+- **Behind the neck.** The neck is an oval column drawn into depth only, so the back of the chain is hidden; a faint shade lies under the front.
+- **Room on the screen.** While the Necklaces tab is open the picture moves down as far as it can, so the chest shows above the picker. A
+  tap on the picture puts the picker away (on a phone held upright it covers the chest), and another tap brings it back.
 
 ## Checks
 

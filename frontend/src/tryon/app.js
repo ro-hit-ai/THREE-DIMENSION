@@ -15,7 +15,7 @@ const SAYS = {
   denied: 'The camera wasn’t allowed. Allow it for this page (the camera sign by the address), then try again.', none: 'No camera was found on this device.', busy: 'Another app is using the camera. Close it there, then try again.', failed: 'The mirror couldn’t start.',
   gone: 'The camera was turned off.',
 };
-const KIND_NAMES = { glasses: 'Glasses', earrings: 'Earrings' };
+const KIND_NAMES = { glasses: 'Glasses', earrings: 'Earrings', necklaces: 'Necklaces' };
 const LOST_GRACE = 0.35; // seconds the pieces stay where they were when the tracker misses a frame or two
 const ALIGN_POINTS = [1, 33, 133, 362, 263, 168, 152, 234, 454, 10]; // landmarks the tracker's transform is checked against (the debug numbers)
 const BRIDGE = [0, 3.9, 5.84]; // the glasses' bridge, canonical centimetres
@@ -27,7 +27,7 @@ export function startMagicMirror({ loadTracker = () => import('../mirror/tracker
   const off = new Set((query.get('off') ?? '').split(',').filter(Boolean)); // ?off=room,glints,shadow: without these (to measure what each costs)
   const scene = createTryOnScene(canvas, { glints: !off.has('glints'), shadows: !off.has('shadow') });
   const filter = createPoseFilter();
-  const state = { running: false, kind: 'glasses', wearing: { glasses: CATALOG.glasses[0].id, earrings: null }, split: null, mirrored: true };
+  const state = { running: false, kind: 'glasses', wearing: { glasses: CATALOG.glasses[0].id, earrings: null, necklaces: null }, split: null, mirrored: true };
   const stats = { frames: 0, found: 0, fps: 0, trackMs: 0, drawMs: 0, align: [], started: 0, bridge: [] }; // bridge: where the glasses' bridge is drawn, raw and smoothed (pixels), for the shake check
   let stream = null, tracker = null, turn = 0, lastAt = 0, lastFound = -Infinity, held = null, samplesCanvas = null, roomAt = -Infinity, lastLandmarks = null;
 
@@ -44,7 +44,7 @@ export function startMagicMirror({ loadTracker = () => import('../mirror/tracker
     b.addEventListener('click', () => showKind(k)); tabs.append(b);
   }
   function showKind(k) {
-    state.kind = k;
+    state.kind = k; scene.lower(k === 'necklaces' ? 1 : 0); if (!state.running) drawStill();
     for (const b of tabs.children) b.setAttribute('aria-selected', String(b.dataset.kind === k));
     cards.replaceChildren(card(k, null), ...CATALOG[k].map((item) => card(k, item)));
     cards.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
@@ -54,7 +54,7 @@ export function startMagicMirror({ loadTracker = () => import('../mirror/tracker
     b.setAttribute('aria-pressed', String((state.wearing[kind] ?? '') === (item?.id ?? '')));
     if (item && pictures[item.id]) b.append(Object.assign(document.createElement('img'), { src: pictures[item.id], alt: '' }));
     const words = document.createElement('span'); words.className = 'words';
-    words.append(Object.assign(document.createElement('strong'), { textContent: item ? item.name : `No ${KIND_NAMES[kind].toLowerCase()}` }), Object.assign(document.createElement('small'), { textContent: item ? item.finish : 'Take them off' }));
+    words.append(Object.assign(document.createElement('strong'), { textContent: item ? item.name : `No ${KIND_NAMES[kind].toLowerCase()}` }), Object.assign(document.createElement('small'), { textContent: item ? item.finish : kind === 'necklaces' ? 'Take it off' : 'Take them off' }));
     b.append(words);
     b.addEventListener('click', () => put(kind, item?.id ?? null));
     return b;
@@ -65,11 +65,18 @@ export function startMagicMirror({ loadTracker = () => import('../mirror/tracker
     for (const b of cards.children) b.setAttribute('aria-pressed', String(b.dataset.id === (state.wearing[state.kind] ?? '')));
     cards.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
     if (toast) { const item = id && findItem(id); flash(item ? `${item.name} · ${item.finish}` : `No ${KIND_NAMES[kind].toLowerCase()}`); }
+    else if (kind === 'necklaces' && id && !toldOnce && state.running) { toldOnce = true; flash('Tap the picture to see the whole necklace'); } // on a phone the picker covers the chest
     if (!state.running) drawStill();
   }
   function step(by) { // the next or the one before in the kind shown, "none" included
     const ids = [null, ...CATALOG[state.kind].map((i) => i.id)], at = ids.indexOf(state.wearing[state.kind] ?? null);
     put(state.kind, ids[(at + by + ids.length) % ids.length], { toast: true });
+  }
+  /** The picker along the bottom, shown or put away (a tap on the picture), so that the whole picture shows: a necklace, the chest. */
+  let toldOnce = false;
+  function showPicker(on) {
+    document.body.classList.toggle('sheet-hidden', !on);
+    if (!on && !toldOnce) { toldOnce = true; flash('Tap the picture to choose again'); }
   }
   let flashTimer = 0;
   function flash(text) { const t = $('mm-toast'); t.textContent = text; t.hidden = false; clearTimeout(flashTimer); flashTimer = setTimeout(() => { t.hidden = true; }, 1400); }
@@ -91,6 +98,7 @@ export function startMagicMirror({ loadTracker = () => import('../mirror/tracker
     if (!press) return;
     const dx = e.clientX - press.x, dy = e.clientY - press.y, quick = performance.now() - press.at < 700;
     if (!press.dragging && quick && Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(dy)) step(dx < 0 ? 1 : -1);
+    else if (!press.dragging && quick && Math.hypot(dx, dy) < 10 && state.running) showPicker(document.body.classList.contains('sheet-hidden')); // a tap: the picker away or back
     press = null;
   });
   stage.addEventListener('pointercancel', () => { press = null; });
@@ -238,7 +246,7 @@ export function startMagicMirror({ loadTracker = () => import('../mirror/tracker
     const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
     return { left: x0, top: y0, width: x1 - x0, height: y1 - y0 };
   }
-  const api = { start, stop, put, step, setSplit, shoot, shake, faceBox, get state() { return state; }, stats, get photo() { return photoBlob; }, get light() { return scene.light; }, scene };
+  const api = { start, stop, put, step, setSplit, shoot, shake, faceBox, showPicker, showKind, get state() { return state; }, stats, get photo() { return photoBlob; }, get light() { return scene.light; }, scene };
   globalThis.magicMirror = api;
   return api;
 }

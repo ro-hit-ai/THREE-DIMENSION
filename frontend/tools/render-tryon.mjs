@@ -64,7 +64,7 @@ const shot = (page, name) => page.screenshot({ path: path.join(out, `${name}.png
 async function closeup(page, name, { below = 0.35 } = {}) {
   const b = await page.evaluate(() => window.magicMirror.faceBox()), vp = page.viewportSize();
   if (!b) return;
-  const x = Math.max(0, b.left - b.width * 0.45), y = Math.max(0, b.top - b.height * 0.1), w = Math.min(vp.width - x, b.width * 1.9), h = Math.min(vp.height - y, b.height * (1.1 + below));
+  const x = Math.max(0, b.left - b.width * (0.45 + below * 0.25)), y = Math.max(0, b.top - b.height * 0.1), w = Math.min(vp.width - x, b.width * (1.9 + below * 0.5)), h = Math.min(vp.height - y, b.height * (1.1 + below));
   await page.screenshot({ path: path.join(out, `${name}.png`), clip: { x, y, width: w, height: h } });
 }
 async function startCamera(page) {
@@ -116,6 +116,20 @@ const f = (n, d = 2) => (n == null ? 'null' : n.toFixed(d));
   for (const id of ['mira-ruby', 'mira-sapphire']) { await page.click(`#mm-cards .card[data-id="${id}"]`); await page.waitForTimeout(2500); await shot(page, `desktop-${id}`); await closeup(page, `close-${id}`); }
   results.sparkles = await page.evaluate(() => window.magicMirror.scene.scene.children.filter((o) => o.isSprite).length);
   await page.click('#mm-tabs [data-kind="glasses"]'); await page.click('#mm-cards .card[data-id="aurel-sun"]'); await page.waitForTimeout(2500); await shot(page, 'desktop-earrings-and-sun');
+  // necklaces: Lyra in each finish, with the Mira earrings, and the glasses off
+  await page.click('#mm-cards .card[data-id=""]');
+  await page.click('#mm-tabs [data-kind="necklaces"]');
+  await page.click('#mm-cards .card[data-id="lyra-emerald"]'); await page.waitForTimeout(2500); await shot(page, 'desktop-necklace-picker');
+  await page.mouse.click(640, 300); await page.waitForTimeout(1500); // a tap on the picture puts the picker away
+  const away = await page.evaluate(() => document.body.classList.contains('sheet-hidden'));
+  check('a tap on the picture puts the picker away', away, String(away));
+  for (const id of ['lyra-emerald', 'lyra-ruby', 'lyra-sapphire']) {
+    await page.evaluate((i) => window.magicMirror.put('necklaces', i), id);
+    for (let i = 0; i < 3; i++) { await page.waitForTimeout(1800); await shot(page, `desktop-${id}-${i}`); await closeup(page, `close-${id}-${i}`, { below: 1.7 }); }
+  }
+  await page.evaluate(() => window.magicMirror.showPicker(true));
+  results.necklace = await page.evaluate(() => ({ wearing: window.magicMirror.state.wearing.necklaces, pendant: !!window.magicMirror.scene.worn.necklaces?.pendant.visible }));
+  check('a necklace is worn and its pendant shown', results.necklace.wearing === 'lyra-sapphire' && results.necklace.pendant, JSON.stringify(results.necklace));
   results.desktopFemale = await statsOf(page);
   await browser.close();
 }
@@ -137,6 +151,7 @@ const f = (n, d = 2) => (n == null ? 'null' : n.toFixed(d));
   check('phone: a swipe across the picture changes the glasses', before !== after, `${before} -> ${after}`);
   await page.click('#mm-tabs [data-kind="earrings"]'); await page.click('#mm-cards .card[data-id="mira-ruby"]'); await page.waitForTimeout(3000); await shot(page, 'phone-earrings');
   await page.click('#mm-compare'); await page.waitForTimeout(2500); await shot(page, 'phone-before-after'); await page.click('#mm-compare');
+  await page.click('#mm-tabs [data-kind="necklaces"]'); await page.click('#mm-cards .card[data-id="lyra-ruby"]'); await page.waitForTimeout(3000); await shot(page, 'phone-necklace');
   results.phone = await statsOf(page);
   await browser.close();
 }

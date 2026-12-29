@@ -1,7 +1,7 @@
 // Magic Mirror's pieces as three.js objects: the shapes from items.js in their materials. Metal and stones get their shine from the environment
 // map (scene.environment); the strength of that and of the lamps follows the room (scene.js).
 import * as THREE from 'three';
-import { buildAurel, buildMira, MIRA } from './items.js';
+import { buildAurel, buildLyra, buildMira, LYRA, MIRA } from './items.js';
 import { softBlob } from './realism.js';
 
 const METAL = {
@@ -83,6 +83,36 @@ export function makeEarrings(item) {
     drops.push(drop);
   }
   return { studs, drops, pivot: shape.pivot, link: MIRA.link };
+}
+
+/**
+ * Lyra for an item: the chain (a Group in the neck's coordinates, pose.js bodyMatrix), split into the half in front of the neck and the half
+ * behind it, with a faint shade under the front half where it lies on the skin; and the pendant, to hang in the camera's space (scene.js swings
+ * it), its origin at the bail's top, hanging down -y, its face towards +z.
+ */
+export function makeNecklace(item) {
+  const shape = buildLyra(), metal = metalMaterial(item.metal), s = STONE[item.stone] ?? STONE.emerald;
+  const chain = new THREE.Group(); chain.name = item.id;
+  const ring = new THREE.TorusGeometry(LYRA.link * 0.5, LYRA.wire, 5, 10); ring.scale(1.3, 0.85, 1); // one oval link, its length along x
+  const halves = [shape.links.filter((l) => l.at[2] >= LYRA.neck.z), shape.links.filter((l) => l.at[2] < LYRA.neck.z)];
+  const m = new THREE.Matrix4(), x = new THREE.Vector3(), y = new THREE.Vector3(), z = new THREE.Vector3();
+  halves.forEach((links, i) => {
+    const mesh = new THREE.InstancedMesh(ring, metal, links.length);
+    links.forEach((l, j) => { x.fromArray(l.along); y.fromArray(l.across); z.crossVectors(x, y); m.makeBasis(x, y, z).setPosition(...l.at); mesh.setMatrixAt(j, m); });
+    mesh.instanceMatrix.needsUpdate = true; mesh.computeBoundingSphere(); mesh.userData.half = i ? 'back' : 'front';
+    chain.add(mesh);
+  });
+  // the shade: a soft, wider line just under the front of the chain, towards the neck and a little down
+  const front = shape.path.filter((p) => p[2] > LYRA.neck.z + 1).map(([px, py, pz]) => { const o = new THREE.Vector3(px, 0, pz - LYRA.neck.z).normalize(); return [px - o.x * 0.12, py - 0.12, pz - o.z * 0.12]; });
+  const order = front.map((p, i) => [Math.atan2(p[0], p[2] - LYRA.neck.z), i]).sort((a, b) => a[0] - b[0]).map(([, i]) => front[i]); // left to right
+  const shade = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(order.map((p) => new THREE.Vector3(...p))), 160, 0.16, 5, false), new THREE.MeshBasicMaterial({ color: 0x1b0f0a, transparent: true, opacity: 0.16, depthWrite: false }));
+  shade.renderOrder = 1; shade.userData.onSkin = true; chain.add(shade);
+  // the pendant
+  const stoneStuff = new THREE.MeshPhysicalMaterial({ color: s.color, metalness: 0, roughness: 0, transmission: 0.62, dispersion: 0.4, thickness: 0.55, ior: s.ior, attenuationColor: s.attenuationColor, attenuationDistance: 0.7, specularIntensity: 1, clearcoat: 1, clearcoatRoughness: 0, envMapIntensity: 3.4, flatShading: true });
+  const pendant = new THREE.Group(); pendant.name = 'pendant';
+  const stone = new THREE.Mesh(geometry(shape.pendant.stone), stoneStuff); stone.userData.stone = true;
+  pendant.add(new THREE.Mesh(geometry(shape.pendant.metal), metal), stone);
+  return { chain, pendant, hang: shape.hang };
 }
 
 export function dispose(object) {

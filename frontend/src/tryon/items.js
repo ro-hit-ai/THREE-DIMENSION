@@ -3,6 +3,8 @@
 // puts it on any face at that face's size.
 //   Aurel: thin metal glasses, a soft panto lens under a straight brow bar, a keyhole bridge, nose pads on little arms, temples to the ears.
 //   Mira: drop earrings, a round stud with a pear-cut stone hanging under it on a short link; the stone swings (pose.js createSwing).
+//   Lyra: a fine cable chain round the base of the neck, 45 cm, with an oval stone in a bezel hanging at its lowest point. The neck is not
+//   tracked: it is placed from the face (pose.js bodyMatrix), in these same coordinates as if the head were straight on it.
 
 export const CATALOG = Object.freeze({
   glasses: Object.freeze([
@@ -16,8 +18,13 @@ export const CATALOG = Object.freeze({
     { id: 'mira-ruby', name: 'Mira', finish: 'Gold and ruby', metal: 'rose', stone: 'ruby' },
     { id: 'mira-sapphire', name: 'Mira', finish: 'Silver and sapphire', metal: 'silver', stone: 'sapphire' },
   ]),
+  necklaces: Object.freeze([
+    { id: 'lyra-emerald', name: 'Lyra', finish: 'Gold chain, emerald', metal: 'gold', stone: 'emerald' },
+    { id: 'lyra-ruby', name: 'Lyra', finish: 'Rose gold, ruby', metal: 'rose', stone: 'ruby' },
+    { id: 'lyra-sapphire', name: 'Lyra', finish: 'Silver chain, sapphire', metal: 'silver', stone: 'sapphire' },
+  ]),
 });
-export const KINDS = Object.freeze(['glasses', 'earrings']);
+export const KINDS = Object.freeze(['glasses', 'earrings', 'necklaces']);
 export const findItem = (id) => KINDS.flatMap((k) => CATALOG[k].map((i) => ({ ...i, kind: k }))).find((i) => i.id === id) ?? null;
 
 // ---- the shapes ----
@@ -31,6 +38,14 @@ export const MIRA = Object.freeze({
   lobe: [7.95, -1.8, -3.8], // where the ear lobe is pierced, the face's own left side (ears are not tracked: from the face's edge, landmarks 234 and 93)
   stud: 0.23, link: 1.7, // the stone's middle hangs this far under the stud
   stoneLength: 1.5, stoneWidth: 0.95, stoneDepth: 0.56,
+});
+
+export const LYRA = Object.freeze({
+  neck: { x: 0, z: -3.0, rx: 5.65, rz: 5.0, top: -6, bottom: -26 }, // the neck, an oval column behind the chin (chin landmark 152 at y -9.4, z 4.3)
+  back: -12.8, sides: -15.6, front: -18.6, drop: 3.4, // heights of the chain: behind the neck, at the sides, at the hollow of the throat, and its fall below that onto the chest
+  around: 6.05, ahead: 5.7, chest: 1.5, // half width at the sides, how far forward from the neck's middle, how far the chest pushes the front out
+  link: 0.13, wire: 0.021, // a link's length, and the thickness of its wire: a 1.3 mm cable chain
+  stoneLength: 1.45, stoneWidth: 1.1, stoneDepth: 0.6,
 });
 
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -194,13 +209,57 @@ export function gem(outline, depth) {
   return { position: tris.flat(2), index: tris.flatMap((_, i) => [3 * i, 3 * i + 1, 3 * i + 2]), flat: true };
 }
 
+/** Lyra's chain as a closed path round the neck, `n` points from the front (the lowest point) round by the face's own left. */
+export function lyraPath(n = 240, d = LYRA) {
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * 2 * Math.PI, c = Math.cos(a), s = Math.sin(a), f = Math.max(0, c), b = Math.max(0, -c);
+    const y = d.sides + (d.front - d.sides) * f + (d.back - d.sides) * b - d.drop * f ** 4; // up behind, down in front, and a fall in the middle
+    out.push([d.around * s * (1 + 0.12 * f), y, d.neck.z + d.ahead * c * (c > 0 ? 1 : 0.98) + d.chest * f ** 3]);
+  }
+  return out;
+}
+export const pathLength = (p, closed = true) => p.reduce((sum, q, i) => (i || closed ? sum + Math.hypot(...q.map((v, k) => v - p[(i - 1 + p.length) % p.length][k])) : sum), 0);
+
+/**
+ * Lyra's pieces: the chain's links (centres, along and across directions, for an instanced ring each), the path, and the pendant (its own
+ * coordinates: the bail's top at 0, hanging down -y, its face towards +z): metal (bail and bezel) and stone (facets).
+ */
+export function buildLyra(d = LYRA) {
+  const path = lyraPath(480, d), total = pathLength(path), links = [];
+  let at = 0, k = 0;
+  const point = (len) => { // the point `len` along the path, and the direction there
+    let acc = 0;
+    for (let i = 0; i < path.length; i++) {
+      const p = path[i], q = path[(i + 1) % path.length], l = Math.hypot(...q.map((v, j) => v - p[j]));
+      if (acc + l >= len) { const t = (len - acc) / l; return { at: p.map((v, j) => v + (q[j] - v) * t), along: unit(sub(q, p)) }; }
+      acc += l;
+    }
+    return { at: path[0], along: unit(sub(path[1], path[0])) };
+  };
+  for (; at < total; at += d.link, k++) {
+    const { at: c, along } = point(at), outward = unit([c[0], 0, c[2] - d.neck.z]);
+    links.push({ at: c, along, across: k % 2 ? outward : unit(cross(along, outward)) }); // each link turned a quarter from the one before
+  }
+  const outline = ring2(d.stoneWidth / 2, d.stoneLength / 2, 18).map(([x, y]) => [x, y - 0.32 - d.stoneLength / 2, 0]);
+  const bezel = tube(outline.map(([x, y]) => [x * 1.06, (y + 0.32 + d.stoneLength / 2) * 1.06 - 0.32 - d.stoneLength / 2, -0.04]), 0.05, { closed: true, sides: 6 });
+  const bail = tube(ring([0, -0.13, 0], 0.13, 14, 'yz'), 0.03, { closed: true, sides: 6 });
+  const cup = ellipsoid([0, -0.32 - d.stoneLength / 2, -0.18], [d.stoneWidth * 0.52, d.stoneLength * 0.52, 0.16], [0, 0, 1], 18, 8); // the setting's back
+  return { path, links, length: total, pendant: { metal: merge([bezel, bail, cup]), stone: gem(outline, d.stoneDepth) }, hang: point(0).at };
+}
+/** An oval of points, counter-clockwise from the front. */
+function ring2(rx, ry, n) { return Array.from({ length: n }, (_, i) => { const a = Math.PI / 2 + (i / n) * 2 * Math.PI; return [Math.cos(a) * rx, Math.sin(a) * ry]; }); }
+
+/** Whether a point (Lyra's coordinates) is inside the neck that hides the back of the chain. */
+export function insideNeck([x, y, z], d = LYRA) { return y < d.neck.top && y > d.neck.bottom && (x / d.neck.rx) ** 2 + ((z - d.neck.z) / d.neck.rz) ** 2 < 1; }
+
 // ---- what hides them: the parts of the person that come in front ----
 
 /**
  * The head behind the tracked face, as depth only: an egg wide at the ears, kept a little inside the real head so the temples and earrings on the
- * near side are never cut, and a neck. Centimetres, the canonical face's coordinates.
+ * near side are never cut. Centimetres, the canonical face's coordinates.
  */
-export const HEAD = Object.freeze({ centre: [0, 1.4, -4.45], radii: [7.45, 10.6, 8.1], neck: { centre: [0, -16, -3.6], radius: 5.6, height: 20 } });
+export const HEAD = Object.freeze({ centre: [0, 1.4, -4.45], radii: [7.45, 10.6, 8.1] }); // the neck is LYRA.neck: it turns with the body, not the head
 export function insideHead([x, y, z], h = HEAD) {
   const [cx, cy, cz] = h.centre, [rx, ry, rz] = h.radii;
   return ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 + ((z - cz) / rz) ** 2 < 1;

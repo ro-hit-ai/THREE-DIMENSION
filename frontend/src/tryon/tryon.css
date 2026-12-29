@@ -74,6 +74,9 @@ body:not(.live) #mm-status { top: auto; bottom: calc(230px + env(safe-area-inset
 #mm-shutter span { display: block; width: 100%; height: 100%; border-radius: 50%; background: #fff; transition: transform 0.1s; }
 #mm-shutter:active span { transform: scale(0.88); }
 
+body.sheet-hidden #mm-tabs, body.sheet-hidden #mm-cards { display: none; }
+body.sheet-hidden #mm-sheet { background: none; padding-top: 0; }
+
 /* the photo */
 #mm-photo { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; background: rgba(10, 9, 11, 0.92); z-index: 5; }
 #mm-photo[hidden] { display: none; }
@@ -82,6 +85,7 @@ body:not(.live) #mm-status { top: auto; bottom: calc(230px + env(safe-area-inset
 #mm-photo button:not(.primary) { min-height: 48px; padding: 0 22px; border-radius: var(--r-pill); border: 1px solid var(--mm-line); background: transparent; color: var(--mm-ink); cursor: pointer; }
 #mm-debug { position: fixed; left: 10px; top: calc(64px + env(safe-area-inset-top)); margin: 0; padding: 4px 8px; border-radius: var(--r-small); background: rgba(0, 0, 0, 0.6); font: var(--t-small) ui-monospace, monospace; z-index: 3; }
 
+@media (max-height: 760px), (max-width: 430px) { #mm-cards .card img { aspect-ratio: 16 / 10; } } /* a little lower on small screens: more of the picture shows */
 @media (min-width: 900px) {
   #mm-cards .card { width: 168px; }
   #mm-cards .card.none { width: 110px; }
