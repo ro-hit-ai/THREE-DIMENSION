@@ -14,6 +14,11 @@ A city square in the evening, with lit cafés all round, where people walk about
    There are also stickers, voice messages (up to 30 seconds, played when one presses them), and **Selfie**: a picture of you both, taken only when both
    say yes. Each keeps it or throws it away on their own page. **Block** ends it and hides you from each other; **Back** goes to the square.
 
+**Year.** The round **Year** button shows the same square and streets at night in 2026, 2010, 1990, 1950 or 1934: white LED lamps with hard glare,
+orange sodium, two kinds of lamp and darker gaps, bulbs under shades, gas light that wavers. Each comes with a few lines about what a night out was
+like then. Only you see it, and it is kept for your next visit; **As it is** goes back. `world/years.js` says what each year is, `world/yearsLook.js`
+lays its lamps over the place, and `world.css` gives the picture the colour of its time.
+
 **Coming in.** The room server says where you appear: at the edge of the square, looking at the fountain. Until it answers, or when it is off,
 you stand at its first spot, six metres from the fountain (`lobby.js` `COMING_IN`), never in the fountain's middle; nobody else is seen then.
 

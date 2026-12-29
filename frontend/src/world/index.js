@@ -53,6 +53,8 @@ import { ANIMALS, LOVE, normalizePet, tricksOf } from '../pets/pet.js';
 import { createPetPlay } from '../pets/play.js';
 import { createNoted, ideas } from './noted.js';
 import { normalizeLook } from '../avatar/wardrobe.js';
+import { YEARS, keepYear, keptYear, yearOf } from './years.js';
+import { createYearLook } from './yearsLook.js';
 
 const KEYS = { ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0] };
 const EYES = 1.686;
@@ -125,7 +127,23 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
   const side = el('aside', { className: 'world-side' }, more, el('div', { className: 'world-head' }, el('h2', { textContent: 'On the square' }), button('Leave', () => { leave(); document.getElementById('nav-home')?.click(); }, 'world-leave'), fold), hopIn, going, list, nameRow,
     el('label', { className: 'world-check' }, openIn, el('span', { textContent: 'Don’t approach me' })), keptBox, join, how);
   side.setAttribute('aria-label', 'World');
-  const ways = el('div', { className: 'world-ways', role: 'group' }, hangBtn, driveBtn, storyBtn, travel.opener, friendsBtn); ways.setAttribute('aria-label', 'What to do'); // round buttons at the other edge; shown with the panel (world.css)
+  // ---- the years (years.js): the same World under the street lights of another year, with a few lines about it; only this browser sees it ----
+  let year = yearOf(keptYear(storage));
+  const yearLook = createYearLook(), yearBtn = withIcon(button('', () => showYears(yearsBox.hidden), 'world-years-open'), 'lamp', 'Year');
+  yearBtn.setAttribute('aria-expanded', 'false'); yearBtn.title = 'See the World under the street lights of another year';
+  const yearTitle = el('h3', {}), yearStory = el('p', { className: 'world-years-story' }), yearChips = el('div', { className: 'world-years-pick', role: 'group' });
+  yearChips.setAttribute('aria-label', 'Which year');
+  const yearsBox = el('section', { className: 'world-years', hidden: true }, el('div', { className: 'world-years-head' }, yearTitle, button('✕', () => { showYears(false); yearBtn.focus({ preventScroll: true }); }, 'world-x')), yearChips, yearStory);
+  yearsBox.setAttribute('aria-label', 'Years');
+  function showYears(open) { yearsBox.hidden = !open; yearBtn.setAttribute('aria-expanded', String(open)); if (open) { drawYears(); travel.close(); unfold(false); } }
+  function drawYears() {
+    yearTitle.textContent = year ? `${year.id}: ${year.title}` : 'The World as it is';
+    yearStory.textContent = year ? year.story : 'A warm evening on the square, as we made it. Pick a year to see the same streets under the lights of that time.';
+    yearChips.replaceChildren(...[null, ...YEARS].map((y) => { const b = button(y ? y.id : 'As it is', () => pickYear(y)); b.dataset.year = y?.id ?? ''; b.setAttribute('aria-pressed', String((y?.id ?? null) === (year?.id ?? null))); return b; }));
+  }
+  function pickYear(y) { year = y; keepYear(storage, y?.id ?? null); if (y) document.body.dataset.year = y.id; else delete document.body.dataset.year; drawYears(); }
+  if (year) document.body.dataset.year = year.id;
+  const ways = el('div', { className: 'world-ways', role: 'group' }, hangBtn, driveBtn, storyBtn, yearBtn, travel.opener, friendsBtn); ways.setAttribute('aria-label', 'What to do'); // round buttons at the other edge; shown with the panel (world.css)
   const signs = el('div', { className: 'world-signs', role: 'group' }, ...Object.entries(SIGNS).map(([k, sign]) => { const b = button('', () => lobby.sign(k)); b.append(el('span', { textContent: sign, ariaHidden: 'true' }), k[0].toUpperCase() + k.slice(1)); return b; })); signs.setAttribute('aria-label', 'Signs');
   const sitBtn = button('', () => { const me = lobby.state.me; if (!me) return; if (me.seat !== null) lobby.stand(); else { const n = lobby.seatBy(me.x, me.z, 3); if (n !== null) lobby.sit(n); } }, 'world-sit'), sitWord = document.createTextNode('Sit'); sitBtn.append(icon('sofa'), sitWord); sitBtn.hidden = true; signs.append(sitBtn);
   const petRow = el('div', { className: 'world-pet', role: 'group', hidden: true }); petRow.setAttribute('aria-label', 'Your pet');
@@ -149,7 +167,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
   const tellGame = (activity, what, info) => noted.game(activity, what, info, { people: 1 + (rooms.view?.peers.length ?? 0) });
   const groupRoom = createGroupRoom({ tell: tellGame, rooms, stage, calm: reducedMotion, sit: seatBtn(), pets, face, say, getAvatar, float, leave: (why) => { if (away?.group) backToSquare(why); }, blocked: (m) => lobby.blockTag(String(m.tag), m.name, m.profile), report: (name, whom, lines, block) => askReport(name, whom, lines, block) });
   const chat = createSquareChat({ lobby: { get state() { return lobby.state; }, get people() { return lobby.people; }, say: (t) => lobby.say(t) } });
-  const root = el('div', { id: 'world', hidden: true }, side, ways, chat.box, signs, petRow, hint, note, card, groupList.box, travel.box, trip, groupRoom.box);
+  const root = el('div', { id: 'world', hidden: true }, side, ways, yearsBox, chat.box, signs, petRow, hint, note, card, groupList.box, travel.box, trip, groupRoom.box);
   document.body.append(root);
 
   /** Suggesting a place to someone: one press, and they are asked. */
@@ -662,6 +680,8 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
 
   return {
     enter, leave, lobby, tell: tellNo,
+    /** The year shown (years.js), and the one laid over the place now; pick (id or null). */
+    years: { get chosen() { return year?.id ?? null; }, get shown() { return yearLook.year; }, pick: (id) => pickYear(yearOf(id)) },
     get on() { return lobby.state.on; },
     get away() { return !!away; },
     /** After our avatar has moved. */
@@ -672,6 +692,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
       if (floats.some((f) => f.at > 2.6)) { floats.filter((f) => f.at > 2.6).forEach((f) => dropTag(f.t)); floats = floats.filter((f) => f.at <= 2.6); }
       if (away?.group) groupRoom.tick(dt); else if (away) { if (evening) { const here = !!rooms.view?.peers.length; if (here) evening.met(); evening.tick(dt, { here, busy: doing.state.phase !== 'none' || duo.on }); if (reveal) { reveal.cover(over(trip).right, trip.offsetHeight + 12); reveal.tick(dt); } away.meter.tick(dt, here, rooms.speaker); } together.tick(dt); doing.tick(dt); doingStage.tick(dt); visit.tick(dt); visitTick(dt); duo.tick(dt); if (drive.ride) { drive.tick(dt, away.met ? steering() : null, rooms.debug.remote.avatarOf(rooms.view?.peer)); if (drive.on) drawStop(dt); } radio.tick(dt, { ride: !!drive.ride, car: drive.on && (away.met || !!evening), here: !!rooms.view?.peers.length, talking: !!rooms.speaker || !!rooms.micOn, recording: !!note_ }); map.tick(dt, drive.on && away.met); bubbles.tick(dt); if (performance.now() / 1000 > heardGoes) { heardGoes = Infinity; heard.hidden = true; } } if (away) { seats(); noted.tick(dt, 1 + (rooms.view?.peers.length ?? 0)); } lift(dt); putSign();
       glass?.tick(dt, lobby.state.on && !!lobby.state.me && !lobby.state.ask && dating.me != null, lobby.state.me?.seat != null);
+      yearLook.tick(dt, document.body.classList.contains('in-world') && !document.body.classList.contains('in-story') ? ground() : null, year); // on the square and the streets of a ride
       if (!lobby.state.on) return;
       chat.tick(dt); clouds.tick(dt); lobby.tick(dt, push()); const asked = lobby.state.ask; if (asked && !asked.date && !coming) { coming = true; prepare('streets'); drive.prepare(); } // a ride may come of it
       const me = lobby.state.me, mine = getAvatar(), g = ground();
