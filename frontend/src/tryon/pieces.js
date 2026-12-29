@@ -31,11 +31,29 @@ function geometry(part, { colors = null } = {}) {
   return g;
 }
 
+/** A cut stone's material. lite: no light through it (no extra drawing pass), for the avatar's stage where many people stand. */
+export function stoneMaterial(name, { lite = false } = {}) {
+  const s = STONE[name] ?? STONE.emerald;
+  if (lite) return new THREE.MeshPhysicalMaterial({ color: s.color, metalness: 0.1, roughness: 0.04, specularIntensity: 1, clearcoat: 1, clearcoatRoughness: 0, ior: s.ior, emissive: s.attenuationColor, emissiveIntensity: 0.12, envMapIntensity: 2.6, flatShading: true });
+  return new THREE.MeshPhysicalMaterial({ color: s.color, metalness: 0, roughness: 0, transmission: 0.62, dispersion: 0.4, /* a little colour fire */ thickness: 0.55, ior: s.ior, attenuationColor: s.attenuationColor, attenuationDistance: 0.7, specularIntensity: 1, clearcoat: 1, clearcoatRoughness: 0, envMapIntensity: 3.4, flatShading: true });
+}
 export function metalMaterial(name) { return new THREE.MeshPhysicalMaterial({ ...METAL[name] ?? METAL.gold, envMapIntensity: 1.25 }); }
 
-/** Aurel glasses for an item of the catalog; a Group in the canonical face's centimetres. */
-export function makeGlasses(item) {
-  const shape = buildAurel(), group = new THREE.Group();
+/** Moves every point of a part (items.js { position, index }) with `warp`, a function of [x, y, z]. */
+function warped(part, warp) {
+  if (!warp) return part;
+  const position = part.position.slice();
+  for (let i = 0; i < position.length; i += 3) { const [x, y, z] = warp([position[i], position[i + 1], position[i + 2]]); position[i] = x; position[i + 1] = y; position[i + 2] = z; }
+  return { ...part, position };
+}
+
+/**
+ * Aurel glasses for an item of the catalog; a Group in the canonical face's centimetres. warp: moves the shape's points first (the avatar's
+ * head, avatar/mirrorWear.js); shades: the soft touch shadows on the nose (only on a camera picture).
+ */
+export function makeGlasses(item, { warp = null, shades = true } = {}) {
+  const raw = buildAurel(), group = new THREE.Group();
+  const shape = warp ? { ...raw, ...Object.fromEntries(['front', 'temples', 'tip', 'pad', 'lens'].map((k) => [k, warped(raw[k], warp)])) } : raw;
   group.name = item.id;
   const metalStuff = metalMaterial(item.metal);
   const front = new THREE.Mesh(geometry(shape.front), metalStuff), temples = new THREE.Mesh(geometry(shape.temples), metalStuff);
@@ -49,7 +67,7 @@ export function makeGlasses(item) {
   group.add(front, temples, tip, pad, lens);
   // a soft shade on the nose where each pad rests (light cannot get in between)
   const touch = new THREE.MeshBasicMaterial({ color: 0x2a160c, alphaMap: softBlob(), transparent: true, opacity: 0.38, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  for (const s of [1, -1]) {
+  if (shades) for (const s of [1, -1]) {
     const shade = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 1.0), touch), n = new THREE.Vector3(s * shape.padN[0], shape.padN[1], shape.padN[2]);
     shade.position.set(s * shape.padAt[0], shape.padAt[1] - 0.04, shape.padAt[2]).addScaledVector(n, -0.09);
     shade.lookAt(shade.position.clone().add(n)); shade.renderOrder = 1; shade.userData.onSkin = true; group.add(shade);
@@ -67,9 +85,8 @@ export function makeGlasses(item) {
  * Mira earrings for an item: studs (one Group to put in the face's coordinates, both ears) and two drops to hang in the camera's space
  * (scene.js swings them). Each drop's origin is its pivot; it hangs down -y with its stone's face towards +z.
  */
-export function makeEarrings(item) {
-  const shape = buildMira(), metal = metalMaterial(item.metal), s = STONE[item.stone] ?? STONE.emerald;
-  const stone = new THREE.MeshPhysicalMaterial({ color: s.color, metalness: 0, roughness: 0, transmission: 0.62, dispersion: 0.4, /* a little colour fire */ thickness: 0.55, ior: s.ior, attenuationColor: s.attenuationColor, attenuationDistance: 0.7, specularIntensity: 1, clearcoat: 1, clearcoatRoughness: 0, envMapIntensity: 3.4, flatShading: true });
+export function makeEarrings(item, { lite = false } = {}) {
+  const shape = buildMira(), metal = metalMaterial(item.metal), stone = stoneMaterial(item.stone, { lite });
   const studs = new THREE.Group(), drops = [];
   const studGeo = geometry(shape.stud.metal), dropMetal = geometry(shape.drop.metal), dropStone = geometry(shape.drop.stone);
   for (const side of [1, -1]) {
@@ -91,7 +108,7 @@ export function makeEarrings(item) {
  * it), its origin at the bail's top, hanging down -y, its face towards +z.
  */
 export function makeNecklace(item) {
-  const shape = buildLyra(), metal = metalMaterial(item.metal), s = STONE[item.stone] ?? STONE.emerald;
+  const shape = buildLyra(), metal = metalMaterial(item.metal);
   const chain = new THREE.Group(); chain.name = item.id;
   const ring = new THREE.TorusGeometry(LYRA.link * 0.5, LYRA.wire, 5, 10); ring.scale(1.3, 0.85, 1); // one oval link, its length along x
   const halves = [shape.links.filter((l) => l.at[2] >= LYRA.neck.z), shape.links.filter((l) => l.at[2] < LYRA.neck.z)];
@@ -107,12 +124,15 @@ export function makeNecklace(item) {
   const order = front.map((p, i) => [Math.atan2(p[0], p[2] - LYRA.neck.z), i]).sort((a, b) => a[0] - b[0]).map(([, i]) => front[i]); // left to right
   const shade = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(order.map((p) => new THREE.Vector3(...p))), 160, 0.16, 5, false), new THREE.MeshBasicMaterial({ color: 0x1b0f0a, transparent: true, opacity: 0.16, depthWrite: false }));
   shade.renderOrder = 1; shade.userData.onSkin = true; chain.add(shade);
-  // the pendant
-  const stoneStuff = new THREE.MeshPhysicalMaterial({ color: s.color, metalness: 0, roughness: 0, transmission: 0.62, dispersion: 0.4, thickness: 0.55, ior: s.ior, attenuationColor: s.attenuationColor, attenuationDistance: 0.7, specularIntensity: 1, clearcoat: 1, clearcoatRoughness: 0, envMapIntensity: 3.4, flatShading: true });
+  return { chain, pendant: makePendant(item, { shape, metal }), hang: shape.hang };
+}
+
+/** Lyra's pendant alone: its origin at the bail's top, hanging down -y, its face towards +z (centimetres). */
+export function makePendant(item, { shape = buildLyra(), metal = metalMaterial(item.metal), lite = false } = {}) {
   const pendant = new THREE.Group(); pendant.name = 'pendant';
-  const stone = new THREE.Mesh(geometry(shape.pendant.stone), stoneStuff); stone.userData.stone = true;
+  const stone = new THREE.Mesh(geometry(shape.pendant.stone), stoneMaterial(item.stone, { lite })); stone.userData.stone = true;
   pendant.add(new THREE.Mesh(geometry(shape.pendant.metal), metal), stone);
-  return { chain, pendant, hang: shape.hang };
+  return pendant;
 }
 
 export function dispose(object) {

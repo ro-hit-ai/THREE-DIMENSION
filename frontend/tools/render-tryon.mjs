@@ -156,6 +156,49 @@ const f = (n, d = 2) => (n == null ? 'null' : n.toFixed(d));
   await browser.close();
 }
 
+// step 4, "Wear it in the world": what is worn in the mirror goes onto the avatar, and the app opens the World with it on
+{
+  const { browser, page } = await open(videos.male, { width: 1280, height: 800 });
+  await page.addInitScript(() => localStorage.setItem('studioWelcomed', 'yes')); // the app, when it opens: without the first-visit steps
+  const started = await startCamera(page);
+  check('world: followed', started.state === 'following', `${started.state} after ${started.seconds.toFixed(0)} s`);
+  for (const k of ['glasses', 'earrings', 'necklaces']) await page.evaluate((kind) => window.magicMirror.put(kind, null), k);
+  const offWhenBare = await page.evaluate(() => document.getElementById('mm-world').disabled);
+  for (const [k, id] of [['glasses', 'aurel-gold'], ['earrings', 'mira-emerald'], ['necklaces', 'lyra-emerald']]) await page.evaluate(([kind, i]) => window.magicMirror.put(kind, i), [k, id]);
+  const onWhenWorn = await page.evaluate(() => !document.getElementById('mm-world').disabled);
+  check('world: the button waits until something is on', offWhenBare && onWhenWorn, `with nothing on: ${offWhenBare ? 'off' : 'on'}; with Aurel, Mira and Lyra: ${onWhenWorn ? 'on' : 'off'}`);
+  await page.waitForTimeout(2500); await shot(page, 'world-1-mirror');
+  const fromHere = outside.length;
+  await page.click('#mm-world');
+  await page.waitForURL((u) => !u.pathname.includes('magic-mirror'), { timeout: 60000 }).catch(() => {});
+  const t0 = Date.now();
+  await page.waitForFunction(() => document.body.classList.contains('in-world'), null, { timeout: 240000 }).catch(() => {});
+  results.world = await page.evaluate(() => { let look = null; try { look = JSON.parse(localStorage.getItem('avatar-studio-look')); } catch { /* none */ } return { inWorld: document.body.classList.contains('in-world'), url: location.pathname + location.search, note: localStorage.getItem('avatar-studio-from-mirror'), look: look && { eyewear: look.eyewear, earrings: look.earrings, necklace: look.necklace } }; });
+  results.world.seconds = (Date.now() - t0) / 1000;
+  check('world: the app opens the World by itself', results.world.inWorld, `${results.world.inWorld ? 'in the World' : 'not in the World'} after ${results.world.seconds.toFixed(0)} s, at ${results.world.url}`);
+  check('world: the avatar\'s look has the pieces from the mirror', results.world.look?.eyewear === 'aurel-gold' && results.world.look?.earrings === 'mira-emerald' && results.world.look?.necklace === 'lyra-emerald', JSON.stringify(results.world.look));
+  check('world: the note is used once, and a reload does not walk in again', results.world.note === null && !results.world.url.includes('go=world'), `note ${results.world.note}, at ${results.world.url}`);
+  for (let i = 0; i < 3; i++) { await page.waitForTimeout(3000); await shot(page, `world-2-square-${i}`); }
+  results.world.outside = outside.splice(fromHere); // the app's own requests are reported, not checked here (this check is about Magic Mirror)
+  // closer: the avatar in the studio, Style > Extras shows the face, Jewellery stays there
+  const app = await page.context().newPage(); watch(app, 'app');
+  await app.goto(`${base}/index.html`);
+  await app.waitForSelector('#dress-toggle', { timeout: 120000 }).catch(() => {});
+  await app.waitForFunction(() => !document.querySelector('#still:not(.gone)'), null, { timeout: 180000 }).catch(() => {});
+  await app.waitForTimeout(4000); await shot(app, 'world-3-studio');
+  await app.click('#nav-avatar', { timeout: 5000 }).catch(() => {});
+  await app.click('#dress-toggle', { timeout: 10000 }).catch(() => {});
+  await app.locator('#dress-panel .dress-tab', { hasText: 'Extras' }).click().catch(() => {});
+  await app.waitForTimeout(3500); await shot(app, 'world-4-face');
+  results.world.pressed = await app.evaluate(() => [...document.querySelectorAll('#dress-panel [aria-pressed="true"]')].map((b) => b.textContent.trim()).filter(Boolean));
+  await app.locator('#dress-panel .dress-tab', { hasText: 'Jewellery' }).click().catch(() => {});
+  await app.waitForTimeout(3000); await shot(app, 'world-5-jewellery');
+  results.world.pressed.push(...await app.evaluate(() => [...document.querySelectorAll('#dress-panel [aria-pressed="true"]')].map((b) => b.textContent.trim()).filter(Boolean)));
+  check('world: Dress up shows them as chosen', ['Aurel gold', 'Mira emerald', 'Lyra emerald'].every((n) => results.world.pressed.some((t) => t.includes(n))), results.world.pressed.join(', '));
+  results.world.outside.push(...outside.splice(fromHere));
+  await browser.close();
+}
+
 // a still face, with a webcam's grain: how much the glasses shake as drawn, against how much the tracker's own reading shakes
 {
   const { browser, page } = await open(videos.still, { width: 1280, height: 800 });
@@ -202,7 +245,7 @@ for (const [name, r] of Object.entries(results)) {
 }
 check('nothing is loaded from outside this computer', outside.length === 0, outside.slice(0, 10).join(' | ') || 'none');
 fs.writeFileSync(path.join(out, 'results.json'), JSON.stringify(results, null, 1));
-const lines = [...checks.map((c) => `${c.ok ? 'PASS' : 'FAIL'}  ${c.what}  [${c.detail}]`), '', 'Speed here (software drawing, not a phone):', ...Object.entries(results).filter(([, r]) => r?.frames != null).map(([k, r]) => `${k}: ${f(r.fps, 1)} frames a second, tracker ${f(r.trackMs, 0)} ms, drawing ${f(r.drawMs, 0)} ms`), '', 'What each part costs here (a still face, glasses and earrings; without: the parts turned off):', ...Object.entries(results.cost).map(([k, r]) => `without ${k === 'all' ? 'nothing' : k}: ${f(r.fps, 2)} frames a second, tracker ${f(r.trackMs, 0)} ms, drawing ${f(r.drawMs, 0)} ms, room rebuilt ${r.rooms ?? 0} times (last ${f(r.roomMs, 0)} ms)`), '', 'Light read from the face:', ...Object.entries(results).filter(([, r]) => r?.frames != null).map(([k, r]) => `${k}: ${JSON.stringify(r.light)}`), '', 'Console:', ...log.slice(0, 80)];
+const lines = [...checks.map((c) => `${c.ok ? 'PASS' : 'FAIL'}  ${c.what}  [${c.detail}]`), '', `The app (not Magic Mirror) asked outside this computer for: ${results.world?.outside?.slice(0, 10).join(' | ') || 'nothing'}`, '', 'Speed here (software drawing, not a phone):', ...Object.entries(results).filter(([, r]) => r?.frames != null).map(([k, r]) => `${k}: ${f(r.fps, 1)} frames a second, tracker ${f(r.trackMs, 0)} ms, drawing ${f(r.drawMs, 0)} ms`), '', 'What each part costs here (a still face, glasses and earrings; without: the parts turned off):', ...Object.entries(results.cost).map(([k, r]) => `without ${k === 'all' ? 'nothing' : k}: ${f(r.fps, 2)} frames a second, tracker ${f(r.trackMs, 0)} ms, drawing ${f(r.drawMs, 0)} ms, room rebuilt ${r.rooms ?? 0} times (last ${f(r.roomMs, 0)} ms)`), '', 'Light read from the face:', ...Object.entries(results).filter(([, r]) => r?.frames != null).map(([k, r]) => `${k}: ${JSON.stringify(r.light)}`), '', 'Console:', ...log.slice(0, 80)];
 fs.writeFileSync(path.join(out, 'checks.txt'), `${lines.join('\n')}\n`);
 for (const name of Object.keys(videos)) fs.rmSync(videos[name].file, { force: true });
 if (checks.some((c) => !c.ok)) process.exitCode = 1;

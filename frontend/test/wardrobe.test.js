@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { DEFAULT_LOOK, LOOKS, LOOK_GROUPS, PRINT_LENGTH, WARDROBE, normalizeLook, surpriseLook } from '../src/avatar/wardrobe.js';
+import { DEFAULT_LOOK, LOOKS, LOOK_GROUPS, PRINT_LENGTH, WARDROBE, fromMirror, normalizeLook, surpriseLook } from '../src/avatar/wardrobe.js';
 import { LAYERS, planShades } from '../src/avatar/outfit.js';
 import { buildGlasses } from '../src/avatar/glasses.js';
 import { buildMaleRig } from '../src/avatar/maleRig.js';
@@ -90,7 +90,7 @@ test('chosen hair is kept for the next visit, the hair of a photo is not', () =>
 });
 
 test('fashion glasses fit the face and have whole rims', () => {
-  for (const kind of names('eyewear').slice(2)) {
+  for (const kind of names('eyewear').slice(2).filter((k) => !fromMirror(k))) { // Magic Mirror's own glasses: mirrorwear.test.js
     const plan = planShades(kind, '#112233'), made = buildGlasses(plan, { sideAt: () => 0.075, noseZ: 0.14, ear: { y: 1.689, z: 0.012 } });
     assert.ok(plan.rim.every(([x, y]) => x > 0.003 && x < 0.075 && Math.abs(y - 1.6845) < 0.04), kind);
     assert.ok(made.frame.position.every(Number.isFinite) && made.lenses.index.length > 0, kind);

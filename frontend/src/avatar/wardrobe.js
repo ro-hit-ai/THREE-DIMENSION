@@ -1,6 +1,14 @@
 // What the avatar can wear: the catalogue, the checks and the ready-made looks. Data and pure functions only (drawn by outfit.js, chosen in dressUp.js).
 // A look is kept in this browser (localStorage), not on the backend: nothing about it comes from the photo.
 
+import { CATALOG } from '../tryon/items.js';
+
+/** Magic Mirror's own pieces (tryon/items.js), worn on the avatar too: [id, label, icon]. Drawn by avatar/mirrorWear.js. */
+const mirror = (list) => list.map((i) => [i.id, i.lens === 'sun' ? i.name : `${i.name} ${i.stone ?? i.metal}`, '🪞']);
+export const FROM_MIRROR = Object.freeze({ eyewear: mirror(CATALOG.glasses), earrings: mirror(CATALOG.earrings), necklace: mirror(CATALOG.necklaces) });
+/** Whether a value is one of Magic Mirror's pieces. */
+export const fromMirror = (v) => Object.values(FROM_MIRROR).some((l) => l.some(([id]) => id === v));
+
 /** Every choice as [value, label, icon]. The first one is what the avatar has without dressing up. */
 export const WARDROBE = {
   pattern: [['plain', 'Plain', '⬜'], ['stripes', 'Stripes', '🦓'], ['pinstripe', 'Pinstripe', '📏'], ['check', 'Check', '🏁'], ['dots', 'Dots', '⚪'], ['hearts', 'Hearts', '💗'], ['floral', 'Floral', '🌺'],
@@ -11,9 +19,9 @@ export const WARDROBE = {
   neckwear: [['none', 'None', '🚫'], ['tie', 'Tie', '👔'], ['bowtie', 'Bow tie', '🎀'], ['scarf', 'Scarf', '🧣']],
   hat: [['none', 'None', '🚫'], ['cap', 'Cap', '🧢'], ['beanie', 'Beanie', '🧶'], ['tophat', 'Top hat', '🎩'], ['cowboy', 'Cowboy', '🤠'], ['turban', 'Turban', '👳'], ['graduate', 'Graduate', '🎓'], ['party', 'Party', '🥳'],
     ['crown', 'Crown', '👑'], ['flowers', 'Flowers', '🌸'], ['headphones', 'Headphones', '🎧'], ['cat', 'Cat ears', '🐱'], ['bunny', 'Bunny', '🐰'], ['halo', 'Halo', '😇']],
-  eyewear: [['photo', 'My own', '🙂'], ['none', 'None', '🚫'], ['round', 'Round', '🕶️'], ['aviator', 'Aviator', '✈️'], ['square', 'Square', '😎'], ['cateye', 'Cat-eye', '😼'], ['heart', 'Hearts', '😍'], ['star', 'Stars', '🤩']],
-  necklace: [['none', 'None', '🚫'], ['chain', 'Chain', '⛓️'], ['pendant', 'Pendant', '💎'], ['pearls', 'Pearls', '🦪'], ['beads', 'Beads', '📿'], ['bling', 'Big bling', '🤑']],
-  earrings: [['none', 'None', '🚫'], ['studs', 'Studs', '💠'], ['hoops', 'Hoops', '⭕'], ['drops', 'Drops', '💧'], ['jhumka', 'Jhumka', '🔔']],
+  eyewear: [['photo', 'My own', '🙂'], ['none', 'None', '🚫'], ['round', 'Round', '🕶️'], ['aviator', 'Aviator', '✈️'], ['square', 'Square', '😎'], ['cateye', 'Cat-eye', '😼'], ['heart', 'Hearts', '😍'], ['star', 'Stars', '🤩'], ...FROM_MIRROR.eyewear],
+  necklace: [['none', 'None', '🚫'], ['chain', 'Chain', '⛓️'], ['pendant', 'Pendant', '💎'], ['pearls', 'Pearls', '🦪'], ['beads', 'Beads', '📿'], ['bling', 'Big bling', '🤑'], ...FROM_MIRROR.necklace],
+  earrings: [['none', 'None', '🚫'], ['studs', 'Studs', '💠'], ['hoops', 'Hoops', '⭕'], ['drops', 'Drops', '💧'], ['jhumka', 'Jhumka', '🔔'], ...FROM_MIRROR.earrings],
   wrist: [['none', 'None', '🚫'], ['watch', 'Watch', '⌚'], ['bangles', 'Bangles', '⭕'], ['beads', 'Beads', '📿'], ['cuff', 'Cuff', '🔗']],
   rings: [['none', 'None', '🚫'], ['band', 'Band', '💍'], ['gem', 'Gem', '💎'], ['many', 'Many', '🖐️']],
   nosepin: [['none', 'None', '🚫'], ['stud', 'Stud', '✨'], ['ring', 'Ring', '⭕']],

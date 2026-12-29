@@ -3,8 +3,9 @@
 Try glasses and earrings on your own face, live. Open **Magic Mirror** from the top bar of the app, or go to `http://localhost:5173/magic-mirror.html`.
 Press **Start the camera**. The picture is shown as a mirror, and what you pick sits on your face and moves with it.
 
-Steps 1 to 3 of the plan are built: one pair of glasses (**Aurel**, in gold, silver, matte black, and gold with brown sun lenses) and one pair of
+Steps 1 to 4 of the plan are built: one pair of glasses (**Aurel**, in gold, silver, matte black, and gold with brown sun lenses) and one pair of
 earrings (**Mira**, a stud with a pear-cut stone: emerald, ruby or sapphire), and a necklace (**Lyra**, below). All are our own designs, made in code (`src/tryon/items.js`).
+What you try on can then be worn by your avatar in the World (step 4, below).
 
 ## Using it
 
@@ -12,6 +13,8 @@ earrings (**Mira**, a stud with a pear-cut stone: emerald, ruby or sapphire), an
 - **Swipe** across the picture (or the arrow keys) for the next or the one before.
 - **Before / after**: a line across the picture; drag it. One side shows you without the pieces.
 - **The round button** takes a photo of what you see. **Save** downloads it; **Share** (on phones that can) hands it to another app.
+- **Wear it in the world** (bottom right, once something is on): your avatar puts on what you are wearing in the mirror, and the app opens the
+  World with it, where your friends see it on you.
 - `?debug` after the address shows frames a second and how long the tracker and the drawing take.
 
 ## Privacy
@@ -66,12 +69,30 @@ gold and emerald, rose gold and ruby, silver and sapphire. The stone swings and 
 - **Room on the screen.** While the Necklaces tab is open the picture moves down as far as it can, so the chest shows above the picker. A
   tap on the picture puts the picker away (on a phone held upright it covers the chest), and another tap brings it back.
 
+## Step 4: wear it in the world
+
+**Wear it in the world** puts the very pieces you tried on onto your avatar and walks it into the World.
+
+- **The hand-over.** The mirror leaves a short note in this browser (localStorage `avatar-studio-from-mirror`) with the ids of what is worn,
+  and opens `/?go=world`. The app reads the note once as it starts (`src/main.js`, `src/tryon/toWorld.js`), adds the pieces to the look Dress
+  up keeps, removes the note, and presses World as soon as the avatar is there. A kind with nothing on keeps what the avatar wore before. A
+  note older than ten minutes is dropped. Nothing else passes through it, and nothing is sent.
+- **The same pieces.** Aurel, Mira and Lyra are choices in Dress up too (Extras > Glasses; Jewellery > Necklace, Earrings, marked 🪞), so
+  they can be taken off or put on again there, and others in the World see them as they see any other piece of the look.
+- **On the avatar** (`src/avatar/mirrorWear.js`): the glasses' front keeps its shape, scaled so that its eyes are the avatar's and its bridge
+  rests on the avatar's nose; the temples are stretched back to its ears and kept just off the side of its head. The earrings hang straight
+  from its ear lobes. Lyra's chain follows the line round the neck that the avatar's other necklaces follow, over the collar of what it wears,
+  with the pendant at its lowest point. The avatar is seen from further away than a face in a mirror, so the earrings and pendant are drawn
+  15% larger and the chain's links a little thicker; the stones let no light through there (that costs a drawing pass the World cannot spare).
+
 ## Checks
 
+- `npm test -- mirrorwear`: the pieces on the male and female avatars (each where it belongs) and the hand-over.
 - `npm test -- tryon`: the maths and the shapes (no browser), the smoothing against a made-up depth wobble, the glints.
 - `.github/workflows/render-tryon.yml` (`tools/render-tryon.mjs`): rendered faces (no real person) turn, nod, tilt and shake in front of
   Chrome's fake camera; the real page follows them with the real tracker on a desktop window and a phone-sized one. Pictures go on the branch
-  `render-shots-tryon` (`render-shots-tryon-realism` for step 2's branch). A still face with a webcam's grain measures how much the glasses
+  `render-shots-tryon` (`-realism`, `-necklaces` and `-world` for the later steps' branches). Step 4: Aurel, Mira and Lyra are put on,
+  **Wear it in the world** is pressed, and the app is checked to open the World with them in the avatar's look and in Dress up. A still face with a webcam's grain measures how much the glasses
   shake, as drawn and as read. Its frame rates are those of software drawing on a cloud computer, not of a phone.
 
 Not checked by these: a real face, a real camera, a real phone's speed, Safari and Firefox.

@@ -37,7 +37,9 @@ import { lookPicture } from './ui/pictures.js';
 import { DEFAULT_LOOK } from './avatar/wardrobe.js';
 import { initHeadPanel } from './heads/panel.js';
 import { clothesHere } from './avatar/outfit.js';
-import { initDressUp, keepBody, keepFigure, keepHair, keptBody, keptFigure, keptHair, startsFresh } from './dressUp.js';
+import { initDressUp, keepBody, keepFigure, keepHair, kept, keptBody, keptFigure, keptHair, startLook, startsFresh } from './dressUp.js';
+import { takeHandoff } from './tryon/toWorld.js';
+import { normalizeLook } from './avatar/wardrobe.js';
 import { createParty } from './party.js';
 import { buildSplatHeadRig } from './heads/headRig.js';
 import { initPresenter } from './present/panel.js';
@@ -438,6 +440,16 @@ function takePhoto() {
   // the picture is gone from the graphics chip after the frame: draw and read it in one go
   stage.render(0);
   stage.renderer.domElement.toBlob((blob) => { if (!blob) return; const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'my-avatar.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }, 'image/png');
+}
+// Magic Mirror's "Wear it in the world" (tryon/toWorld.js): the pieces tried on there become part of the kept look before Dress up reads it, so
+// the avatar comes with them on, and they stay like any other choice; /?go=world then walks into the World as soon as the avatar is there.
+const fromMirror = takeHandoff(localStorage);
+if (fromMirror) try { localStorage.setItem('avatar-studio-look', JSON.stringify(normalizeLook({ ...(kept(localStorage, 'avatar-studio-look', null) ?? startLook(localStorage, keptBody(localStorage)?.kind ?? 'male')), ...fromMirror }))); } catch { /* a private window: nothing is kept */ }
+if (qs.get('go') === 'world') { history.replaceState(null, '', location.pathname); walkInWhenReady(); }
+function walkInWhenReady(tries = 0) {
+  const ready = avatar?.object3d.parent && ['male', 'female'].includes(avatar.kind) && !document.querySelector('#still:not(.gone)');
+  if (ready) { if (document.getElementById('world')?.hidden !== false) document.getElementById('nav-world').click(); return; }
+  if (tries < 300) setTimeout(() => walkInWhenReady(tries + 1), 300); // up to a minute and a half for the body to load
 }
 dressing = initDressUp(document.getElementById('dress-panel'), document.getElementById('dress-toggle'), {
   onWear(look) { if (!avatar.canWear && wanted !== 'male') showKind('male'); avatar.wear(look); showPlace(look); },
