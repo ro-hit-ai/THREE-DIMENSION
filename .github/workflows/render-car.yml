@@ -1,0 +1,51 @@
+# The car's driver's view and its big screen (tools/render-car.mjs, car-test.html): checks and pictures, on a desktop window and a phone-sized
+# one, with software drawing. Also every test, and the app's build. The pictures go on the branch render-shots-car, replaced each run.
+name: Car check
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['frontend/src/world/rideView.js', 'frontend/src/world/carScreen.js', 'frontend/src/places/car.js', 'frontend/car-test.html', 'frontend/src/meshtest/car.js', 'frontend/tools/render-car.mjs', '.github/workflows/render-car.yml']
+  push:
+    branches: [car-front-view]
+
+permissions:
+  contents: write # only to put the pictures on their branch
+
+jobs:
+  car:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm test
+      - run: npx vite build
+      - name: Install Playwright (outside the project's dependencies)
+        run: |
+          npm install --no-save --no-package-lock playwright@1.49.1
+          npx playwright install --with-deps chromium
+      - name: Start the test page server
+        run: |
+          npx vite --config vite.meshtest.config.js --port 5190 --strictPort > vite.log 2>&1 &
+          for i in $(seq 60); do curl -sf -o /dev/null http://localhost:5190/car-test.html && break; sleep 1; done
+      - name: Check the car
+        run: node tools/render-car.mjs http://localhost:5190 car-shots
+      - name: Put the pictures on their branch
+        if: always()
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          cd car-shots || exit 0
+          OUT=render-shots-car
+          git init -q -b "$OUT"
+          echo "The car's driver's view and screen, ${GITHUB_SHA} (${GITHUB_REF_NAME}), made by .github/workflows/render-car.yml. Rendered only." > README.md
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Car pictures of ${GITHUB_SHA}"
+          git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$OUT"
