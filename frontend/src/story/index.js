@@ -1,6 +1,6 @@
 // The page of the story mode (docs/STORY.md): goes in and out, sets the place, the two people and the camera, and shows the words, the choices and the end. The rules are in tale.js, the
 // words in lastCircus.js. Loaded when a story is first opened (door.js).
-import { createCast } from './cast.js';
+import { createCast, ofItsTime } from './cast.js';
 import { createStorySound, musicFor } from './sound.js';
 import * as THREE from 'three';
 import './story.css';
@@ -59,7 +59,7 @@ export function initStory(o) {
     if (s.task?.kind === 'fly') flight = createFlight({ ids: s.task.ids, found: () => tale.found, onCatch: (id) => tale.find(id), rough: tale.picks.way === 'storm', two: tale.two, leader: !friend?.code || !tale.two, send: (d) => o.rooms.date({ ...d, story: story.id }) });
     o.rooms.debug.remote.ride(tale.two ? spotOf : null);
     cast.begin(act, set); cued = null; if (s.end) keepEnd(story, s.end);
-    const real = realIn(story, name); for (const [id, a] of cast.actors) { if (real.includes(id)) a.solid?.(1, true); if (story.hide?.includes(id)) a.object3d.visible = false; } // real animals in a story of their own time
+    ofItsTime(cast.actors, { real: realIn(story, name), hide: story.hide }); // real animals in a story of their own time
     draw();
   }
   /** Where each of us is: the one who invited stands at `me`, the other one at `them`; ours is always the middle of the stage. */

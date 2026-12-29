@@ -45,3 +45,9 @@ test('the phone lies in the hand of every body, before the chest, and the arm is
     p.close(); run(both, 3); assert.ok(!p.object3d.visible); assert.ok(at(hand).y < hung + 0.12 * big); p.ring(); run(both, 1); assert.ok(p.object3d.visible); p.dispose(); run(both, 0.5); assert.equal(p.object3d.parent, null);
   }
 });
+test('in a story of another year an animal that is hidden stays hidden in every frame, and the others are real', async () => {
+  const { ofItsTime } = await import('../src/story/cast.js'), { default: old } = await import('../src/story/lamplighter.js').then((m) => ({ default: m.default ?? Object.values(m).find((x) => x?.hide) }));
+  const all = new Map([['lion', 'lion'], ['whale', 'whale'], ['elephant0', 'elephant']].map(([id, kind]) => [id, createHoloAnimal(kind)])); assert.deepEqual(old.hide, ['whale']);
+  ofItsTime(all, { real: old.real, hide: old.hide }); for (let i = 0; i < 90; i++) { for (const a of all.values()) a.update(1 / 30); assert.equal(all.get('whale').object3d.visible, false, `frame ${i}`); }
+  assert.ok(all.get('lion').object3d.visible && all.get('elephant0').object3d.visible); const plain = createHoloAnimal('whale'); ofItsTime(new Map([['whale', plain]]), {}); plain.update(0.1); assert.ok(plain.object3d.visible, 'in the first story she swims');
+});

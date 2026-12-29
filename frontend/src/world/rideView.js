@@ -4,7 +4,7 @@
 // the middle, as on the square, so its light and shadow need nothing new. The rules are in ride.js; the car is places/car.js, the streets places/streets.js.
 import * as THREE from 'three';
 import { warm } from '../places/ahead.js';
-import { CAR, carInSteps, createCar } from '../places/car.js';
+import { CAR, SCREEN, carInSteps, createCar } from '../places/car.js';
 import { FIRST, FIRST_CAR, PAINTS } from './paints.js';
 import { createRide } from './ride.js';
 import { turnTo } from './lobby.js';
@@ -14,8 +14,18 @@ import { LANE, START, along, leftOf, lengthOf, onRoad } from './roads.js';
 const UP = new THREE.Vector3(0, 1, 0), ARROWS = 4, EVERY = 5, NEAR = 6;
 /** How high the eyes are of someone sitting in the car, over the stage's floor (our avatar's seat is at the middle of the stage). */
 const SEAT_EYE = (a) => 1.686 * a.viewScale + sitPose(CAR.sit, a.viewScale).rootY;
-/** The camera's height of view from a car seat: 62 degrees, and more on a narrow screen so that at least 64 degrees show across. */
-export const frontFov = (aspect) => Math.min(105, Math.max(62, (2 * Math.atan(Math.tan((32 * Math.PI) / 180) / Math.max(0.3, aspect)) * 180) / Math.PI)); // arrows on the road: how many, how far apart, and how far ahead of the car they begin (metres)
+/** The camera's height of view from a car seat: 62 degrees, and more on a narrow screen so that about 69 degrees show across: the wheel, both hands and the big screen. */
+export const frontFov = (aspect) => Math.min(114, Math.max(62, (2 * Math.atan(Math.tan((34.5 * Math.PI) / 180) / Math.max(0.3, aspect)) * 180) / Math.PI));
+const DOWN = Math.atan(1.25 / 6), EDGE = 0.95; // how far one looks down from a car seat; how near the edge of the picture (1) the big screen may come
+/**
+ * How far one looks to the side from a car seat (radians, towards the middle of the car), so that the whole big screen is in the picture: nothing on a
+ * wide window, a little on a phone. eye: how high (over the car's floor) and how far ahead of the middle of the car the eyes are, and how far beside it.
+ */
+export function frontTurn(aspect, { y, z, x }) {
+  const across = Math.tan((frontFov(aspect) * Math.PI) / 360) * aspect, far = Math.abs(x) + SCREEN.w / 2 + 0.012; // 0.012: its frame
+  const out = (turn) => Math.max(...[-1, 1].map((e) => { const up = SCREEN.y + (e * SCREEN.h) / 2 - y, on = SCREEN.z - z, side = far * Math.cos(turn) - on * Math.sin(turn), ahead = on * Math.cos(turn) + far * Math.sin(turn); return side / ((ahead * Math.cos(DOWN) - up * Math.sin(DOWN)) * across); }));
+  let turn = 0; while (turn < 0.5 && out(turn) > EDGE) turn += 0.005; return turn;
+} // arrows on the road: how many, how far apart, and how far ahead of the car they begin (metres)
 
 /** @param remote rooms/remote.js: the other one's avatar; ground () -> the streets' group, or null while they are not up */
 export function createRideView({ stage, remote, ground, getAvatar, send, onChange, onStop = () => {}, ahead = null, paint = () => FIRST, model = () => FIRST_CAR }) {
@@ -51,14 +61,15 @@ export function createRideView({ stage, remote, ground, getAvatar, send, onChang
   function aside() { const { clientWidth: w, clientHeight: h } = stage.renderer.domElement; stage.standAt(w < h * 0.8 ? { x: 0, y: 0.02 } : { x: w < 1200 ? 0.17 : 0.1 }); }
   /**
    * From one's own seat: the eyes a hand ahead of where they are, so one's own head is behind the camera, looking down the road a little,
-   * as wide as a person sees from a car seat (frontFov), so the steering wheel, the hands on it and the screen show under the road.
+   * as wide as a person sees from a car seat (frontFov), and on a phone a little towards the middle of the car (frontTurn), so the steering wheel,
+   * the hands on it and the whole screen show under the road.
    */
   let fovWas = null;
   function fromSeat() {
     const { camera, controls } = stage, me = getAvatar(), yaw = ride.car.yaw, ahead = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
-    const eye = new THREE.Vector3(0, SEAT_EYE(me) - 0.06, 0).addScaledVector(ahead, 0.13); // a little lower than the avatar's eyes: through the windscreen, not over it
+    const eye = new THREE.Vector3(0, SEAT_EYE(me) - 0.06, 0).addScaledVector(ahead, 0.13), seat = car.seats[ride.driving ? 0 : 1]; // a little lower than the avatar's eyes: through the windscreen, not over it
     fovWas ??= camera.fov; const fov = frontFov(camera.aspect); if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
-    camera.position.copy(eye); controls.target.copy(eye).addScaledVector(ahead, 6).add(new THREE.Vector3(0, -1.25, 0)); camera.lookAt(controls.target);
+    camera.position.copy(eye); ahead.applyAxisAngle(UP, -Math.sign(seat.x) * frontTurn(camera.aspect, { x: seat.x, y: eye.y + CAR.floor, z: seat.z + 0.13 })); controls.target.copy(eye).addScaledVector(ahead, 6).add(new THREE.Vector3(0, -1.25, 0)); camera.lookAt(controls.target);
   }
   function fovBack() { if (fovWas == null) return; stage.camera.fov = fovWas; stage.camera.updateProjectionMatrix(); fovWas = null; }
   function behind() {
@@ -100,6 +111,8 @@ export function createRideView({ stage, remote, ground, getAvatar, send, onChang
     plain(on) { car?.windscreen(!on); },
     /** Looking out from one's own seat (true) or from behind the car (false). */
     get front() { return front; },
+    /** Where the big screen's four corners are in the picture, from -1 to 1 both ways (for the checks): further out than that is cut off. */
+    get screenCorners() { const o = car?.screen?.picture; if (!o) return null; o.updateWorldMatrix(true, false); stage.camera.updateMatrixWorld(); return [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([a, b]) => { const p = new THREE.Vector3((a * SCREEN.w) / 2, (b * SCREEN.h) / 2, 0).applyMatrix4(o.matrixWorld).project(stage.camera); return [p.x, p.y]; }); },
     look(on) {
       on = !!on; if (on === front) return; front = on; const { controls } = stage; controls.enabled = !on;
       if (!ride || out) return;

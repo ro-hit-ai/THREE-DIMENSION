@@ -14,6 +14,11 @@ export function pathOf(points) {
 /** What the phone does: it rings at its cue, is open while somebody speaks to us, and is away otherwise, and always in the car. */
 export const phoneFor = ({ by = null, cue = null, step }, sits) => (sits || step !== 'read' ? 'close' : by ? 'open' : cue === 'ring' ? 'ring' : 'close');
 
+/** The animals as a story of another year has them. real: no longer light; hide: not there. Their light goes out: an animal shows itself in every frame in which it has any. */
+export function ofItsTime(actors, { real = [], hide = [] }) {
+  for (const [id, a] of actors) { if (hide.includes(id)) { a.light(0, true); a.object3d.visible = false; } else if (real.includes(id)) a.solid(1, true); }
+}
+
 const STANDS = 1.4; // seconds he waits before he runs
 const PACE = 7; // metres a second when he runs free
 const WAY = 9; // metres he comes out of the dark
