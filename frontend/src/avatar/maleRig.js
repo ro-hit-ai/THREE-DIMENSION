@@ -31,6 +31,7 @@ import { bodyDress } from './cloth.js';
 import { LAYERS, createOutfit, planShades, printTexture } from './outfit.js';
 import { DEFAULT_LOOK, WARDROBE, normalizeLook } from './wardrobe.js';
 import { buildGlasses, planGlasses, sideFinder } from './glasses.js';
+import { BRIDGE_Y, mirrorGlasses, mirrorItem } from './mirrorWear.js';
 import { FEATURE_POINTS, featurePairs, placeFeatures, planProfile, profileOffset } from './faceProfile.js';
 import { addFitMorph, chinRow, chinZone, earOffset, fitDeltas, photoLift, planEars, planFit, setFit, setFitDeltas, moveWithSkin, skinMoves, trimToOutline } from './headFit.js';
 import { SHIPPED_READING, checkFit, fitFace, loadFaceModel, meshPoints, shapeDeltas, usedWeights } from './faceModel.js';
@@ -954,16 +955,22 @@ export function buildMaleRig({ model, textures, faceModel = null }, { renderer =
   let glasses = null, glassesMeasured = null, earsNow = null;
   function wearGlasses(measured, ears) {
     glassesMeasured = measured; earsNow = ears;
-    if (glasses) { glasses.removeFromParent(); for (const m of glasses.children) { m.geometry.dispose(); m.material.dispose(); } glasses = null; }
-    const plan = worn.eyewear === 'photo' ? planGlasses(measured) : worn.eyewear === 'none' ? null : planShades(worn.eyewear, worn.eyeColor);
-    if (!plan) return;
+    if (glasses) { glasses.removeFromParent(); glasses.traverse((m) => { m.geometry?.dispose(); m.material?.dispose(); }); glasses = null; }
+    const fromMirror = mirrorItem(worn.eyewear, 'glasses');
+    const plan = fromMirror ? null : worn.eyewear === 'photo' ? planGlasses(measured) : worn.eyewear === 'none' ? null : planShades(worn.eyewear, worn.eyeColor);
+    if (!plan && !fromMirror) return;
     const at = Float32Array.from(head.geometry.attributes.position.array), moved = headMoved ?? fitDeltas(shippedHead, fit, ears, forward);
     for (let i = 0; i < at.length; i++) at[i] += moved[i];
     const wide = fit ? Math.max(1, ...fit.scale.slice(0, 4)) : shaped ? Math.max(1, shaped.temple) : 1;
     const sideAt = sideFinder(at, (y, z) => (z < 0.034 ? (y > 1.695 ? 0.084 : 0.0765) * wide : Infinity)); // not the ears
     let noseZ = 0.136;
-    for (let i = 0; i < at.length; i += 3) if (Math.abs(at[i]) < 0.005 && Math.abs(at[i + 1] - plan.bridge.y) < 0.005) noseZ = Math.max(noseZ, at[i + 2]);
-    const made = buildGlasses(plan, { sideAt, noseZ: Math.min(noseZ, 0.148), ear: { y: 1.689 + (ears ? earOffset(ears, 0.08, 1.689, 0.01).dy : 0), z: 0.012 } });
+    const bridgeY = fromMirror ? BRIDGE_Y : plan.bridge.y;
+    for (let i = 0; i < at.length; i += 3) if (Math.abs(at[i]) < 0.005 && Math.abs(at[i + 1] - bridgeY) < 0.005) noseZ = Math.max(noseZ, at[i + 2]);
+    const ear = { y: 1.689 + (ears ? earOffset(ears, 0.08, 1.689, 0.01).dy : 0), z: 0.012 };
+    if (fromMirror) { // Magic Mirror's own glasses (mirrorWear.js)
+      glasses = mirrorGlasses(worn.eyewear, { sideAt, noseZ: Math.min(noseZ, 0.148), ear }); glasses.matrixAutoUpdate = false; glasses.matrix.copy(toBone); bone.add(glasses); return;
+    }
+    const made = buildGlasses(plan, { sideAt, noseZ: Math.min(noseZ, 0.148), ear });
     const mesh = ({ position, index }, material) => {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3)); g.setIndex(index); g.computeVertexNormals();

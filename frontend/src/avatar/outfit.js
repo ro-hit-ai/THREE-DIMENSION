@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { ARM, clothMaterial } from './cloth.js';
 import { MADE_OF, insideOf, keepOffLegs, loadTailored, sewTailored, tailoredHere, wearing } from './tailored.js';
 import { METALS } from './wardrobe.js';
+import { mirrorEarrings, mirrorItem, mirrorNecklace } from './mirrorWear.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -422,7 +423,8 @@ export function createOutfit({ body, head, bones, model, fit = null, changed = n
   function wearJewellery(look, closed, faceAt) {
     const metal = () => paint(METALS[look.metal], look.metal === 'black' ? 0.4 : 0.22, look.metal === 'black' ? 0.6 : 1), stone = () => gem(look.gemColor), pearl = () => paint('#fbf3e6', 0.18, 0.05);
     const off = 0.0035 + closed;
-    if (look.necklace !== 'none') {
+    if (mirrorItem(look.necklace, 'necklaces')) group.add('chest', ...mirrorNecklace(look.necklace, neckLine(0.165, off, { sharp: 1.25 }), { off: 0.0025 }));
+    else if (look.necklace !== 'none') {
       const parts = [], kind = look.necklace;
       const chain = (c, size) => along(c, Math.round(c.getLength() / (size * 2.7)), new THREE.TorusGeometry(size, size * 0.3, 6, 12), metal(), { turn: (i) => (i % 2 ? Math.PI / 2 : 0), stretch: [0.72, 1.5, 0.72] });
       const lowest = (c) => c.getPointAt(0).clone().set(0, 0, 0).copy(c.getPoints(200).reduce((a, b) => (b.y < a.y ? b : a)));
@@ -433,7 +435,8 @@ export function createOutfit({ body, head, bones, model, fit = null, changed = n
       if (kind === 'bling') { const c = neckLine(0.22, off + 0.004), p = lowest(c), coin = new THREE.CylinderGeometry(0.031, 0.031, 0.006, 40); coin.rotateX(Math.PI / 2); const star = starShape(0.021, 0.0095, 5); parts.push(chain(c, 0.0058), mesh(coin, metal(), [p.x, p.y - 0.034, p.z + 0.004]), mesh(new THREE.TorusGeometry(0.03, 0.0032, 10, 40), metal(), [p.x, p.y - 0.034, p.z + 0.007]), mesh(new THREE.ExtrudeGeometry(star, { depth: 0.003, bevelEnabled: false }), stone(), [p.x, p.y - 0.034, p.z + 0.007])); }
       group.add('chest', ...parts);
     }
-    if (look.earrings !== 'none') {
+    if (mirrorItem(look.earrings, 'earrings')) group.add('head', ...mirrorEarrings(look.earrings, [1, -1].map((s) => { const lobe = faceAt(s * 0.0812, 1.6328, 0.0175); return { side: s, at: lobe.setX(lobe.x + s * 0.0018) }; })));
+    else if (look.earrings !== 'none') {
       const parts = [];
       for (const s of [1, -1]) {
         const lobe = faceAt(s * 0.0812, 1.6328, 0.0175), x = lobe.x + s * 0.0018, y = lobe.y, z = lobe.z;

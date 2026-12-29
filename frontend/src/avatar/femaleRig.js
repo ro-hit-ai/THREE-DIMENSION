@@ -22,6 +22,7 @@ import { bodyDress } from './cloth.js';
 import { LAYERS, createOutfit, planShades, printTexture } from './outfit.js';
 import { DEFAULT_LOOK, WARDROBE, normalizeLook } from './wardrobe.js';
 import { buildGlasses, sideFinder } from './glasses.js';
+import { BRIDGE_Y, mirrorGlasses, mirrorItem } from './mirrorWear.js';
 import { HEAD_TOP, buildScalp, capGrow, fuzzOf, fuzzOnly, hairHigher, hairTint, scalpDarkness, skinAlong } from './hairStyles.js';
 import { buildFuzz } from './hairFuzz.js';
 import { herOwn } from './hairAhead.js';
@@ -238,12 +239,18 @@ export function buildFemaleRig({ model, textures, faceModel = null, faceMap = nu
   }
   const eyeDrop = fit.boneAt('Bip01_LEye') && herEyeInMan(fit, model) - fit.boneAt('Bip01_LEye').y; // her eyes sit a little lower on the head than his: glasses follow them
   function wearGlasses() {
-    if (glasses) { glasses.removeFromParent(); for (const m of glasses.children) { m.geometry.dispose(); m.material.dispose(); } glasses = null; }
-    const plan = ['photo', 'none'].includes(worn.eyewear) ? null : planShades(worn.eyewear, worn.eyeColor);
-    if (!plan) return;
+    if (glasses) { glasses.removeFromParent(); glasses.traverse((m) => { m.geometry?.dispose(); m.material?.dispose(); }); glasses = null; }
+    const fromMirror = mirrorItem(worn.eyewear, 'glasses');
+    const plan = fromMirror || ['photo', 'none'].includes(worn.eyewear) ? null : planShades(worn.eyewear, worn.eyeColor);
+    if (!plan && !fromMirror) return;
     const at = Float32Array.from(headPlace), sideAt = sideFinder(at, (y, z) => (z < 0.034 ? (y > 1.695 ? 0.084 : 0.0765) : Infinity));
     let noseZ = 0.13;
-    for (let i = 0; i < at.length; i += 3) if (Math.abs(at[i]) < 0.005 && Math.abs(at[i + 1] - plan.bridge.y - eyeDrop) < 0.005) noseZ = Math.max(noseZ, at[i + 2]);
+    const bridgeY = fromMirror ? BRIDGE_Y : plan.bridge.y;
+    for (let i = 0; i < at.length; i += 3) if (Math.abs(at[i]) < 0.005 && Math.abs(at[i + 1] - bridgeY - eyeDrop) < 0.005) noseZ = Math.max(noseZ, at[i + 2]);
+    if (fromMirror) { // Magic Mirror's own glasses (mirrorWear.js), measured on her head as if her eyes were his: the group puts them down to hers
+      glasses = mirrorGlasses(worn.eyewear, { sideAt: (y, z) => sideAt(y + eyeDrop, z), noseZ: Math.min(noseZ, 0.148), ear: { y: 1.689, z: 0.012 } });
+      glasses.matrixAutoUpdate = false; glasses.matrix.copy(onHead).multiply(new THREE.Matrix4().makeTranslation(0, eyeDrop, 0)); headBone.add(glasses); return;
+    }
     const made = buildGlasses(plan, { sideAt, noseZ: Math.min(noseZ, 0.148), ear: { y: 1.689, z: 0.012 } });
     const mesh = ({ position, index }, material) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3)); g.setIndex(index); g.computeVertexNormals(); const m = new THREE.Mesh(g, material); m.frustumCulled = false; return m; };
     const frame = mesh(made.frame, new THREE.MeshStandardMaterial({ color: plan.color, roughness: 0.38 }));

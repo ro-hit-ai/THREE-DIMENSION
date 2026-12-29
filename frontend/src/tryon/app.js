@@ -8,12 +8,13 @@ import { apply, createPoseFilter, faceSamples, jitter, project } from './pose.js
 import { createTryOnScene } from './scene.js';
 import { CANON } from './faceCanon.js';
 import { whyNoCamera } from '../mirror/follow.js';
+import { wearInWorld } from './toWorld.js';
 
 const $ = (id) => document.getElementById(id);
 const SAYS = {
   idle: '', loading: 'Starting your camera…', tracker: 'Getting the mirror ready…', look: 'Look at the camera', following: '', lost: 'Can’t see your face. Look at the camera, with light on your face.',
   denied: 'The camera wasn’t allowed. Allow it for this page (the camera sign by the address), then try again.', none: 'No camera was found on this device.', busy: 'Another app is using the camera. Close it there, then try again.', failed: 'The mirror couldn’t start.',
-  gone: 'The camera was turned off.',
+  gone: 'The camera was turned off.', world: 'Putting them on your avatar…',
 };
 const KIND_NAMES = { glasses: 'Glasses', earrings: 'Earrings', necklaces: 'Necklaces' };
 const LOST_GRACE = 0.35; // seconds the pieces stay where they were when the tracker misses a frame or two
@@ -66,8 +67,13 @@ export function startMagicMirror({ loadTracker = () => import('../mirror/tracker
     cards.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
     if (toast) { const item = id && findItem(id); flash(item ? `${item.name} · ${item.finish}` : `No ${KIND_NAMES[kind].toLowerCase()}`); }
     else if (kind === 'necklaces' && id && !toldOnce && state.running) { toldOnce = true; flash('Tap the picture to see the whole necklace'); } // on a phone the picker covers the chest
+    canWearInWorld();
     if (!state.running) drawStill();
   }
+  // ---- "Wear it in the world" (toWorld.js): what is on goes onto the avatar, and the app opens the World ----
+  const toWorld = $('mm-world');
+  function canWearInWorld() { const any = KINDS.some((k) => state.wearing[k]); toWorld.disabled = !any; toWorld.title = any ? 'Put what you have on onto your avatar, and walk into the World with it' : 'Put something on first'; }
+  toWorld.addEventListener('click', () => { if (wearInWorld(state.wearing)) { stop(); say('world'); } else flash('Put something on first'); });
   function step(by) { // the next or the one before in the kind shown, "none" included
     const ids = [null, ...CATALOG[state.kind].map((i) => i.id)], at = ids.indexOf(state.wearing[state.kind] ?? null);
     put(state.kind, ids[(at + by + ids.length) % ids.length], { toast: true });
@@ -80,7 +86,7 @@ export function startMagicMirror({ loadTracker = () => import('../mirror/tracker
   }
   let flashTimer = 0;
   function flash(text) { const t = $('mm-toast'); t.textContent = text; t.hidden = false; clearTimeout(flashTimer); flashTimer = setTimeout(() => { t.hidden = true; }, 1400); }
-  showKind('glasses');
+  showKind('glasses'); canWearInWorld();
   for (const k of KINDS) scene.wear(k, state.wearing[k] ? findItem(state.wearing[k]) : null);
 
   // ---- swipe on the picture to change, drag the line to compare ----

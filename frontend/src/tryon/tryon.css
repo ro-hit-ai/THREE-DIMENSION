@@ -73,6 +73,9 @@ body:not(.live) #mm-status { top: auto; bottom: calc(230px + env(safe-area-inset
 #mm-shutter { display: block; margin: 12px auto 0; width: 64px; height: 64px; border-radius: 50%; border: 3px solid rgba(255, 255, 255, 0.92); background: transparent; padding: 4px; cursor: pointer; }
 #mm-shutter span { display: block; width: 100%; height: 100%; border-radius: 50%; background: #fff; transition: transform 0.1s; }
 #mm-shutter:active span { transform: scale(0.88); }
+#mm-world { position: absolute; right: 14px; bottom: calc(24px + env(safe-area-inset-bottom)); display: inline-flex; align-items: center; gap: 8px; max-width: calc(50% - 56px); min-height: 44px; padding: 6px 16px 6px 12px; border-radius: var(--r-pill); border: 1px solid transparent; background: var(--mm-gold); color: #1d160c; font-weight: 600; line-height: 1.15; text-align: left; cursor: pointer; }
+#mm-world svg { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#mm-world:disabled { background: var(--mm-glass); color: var(--mm-soft); border-color: var(--mm-line); cursor: default; }
 
 body.sheet-hidden #mm-tabs, body.sheet-hidden #mm-cards { display: none; }
 body.sheet-hidden #mm-sheet { background: none; padding-top: 0; }
