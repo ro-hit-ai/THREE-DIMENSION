@@ -49,7 +49,7 @@ async function start() {
     look: (front) => drive.look(front),
     show: (k) => screen.pick(k),
     async video() { screen.playFile(await madeVideo()); },
-    get state() { const v = screen.videoElement; return { front: drive.front, show: screen.show, video: screen.videoName, made, playing: v ? { ready: v.readyState, time: +v.currentTime.toFixed(2), size: [v.videoWidth, v.videoHeight], paused: v.paused, error: v.error?.code ?? null } : null, videoLight: videoLight(), screenOn: !!drive.ride && stage.scene.getObjectByName('screen picture')?.material?.map != null, camera: stage.camera.position.toArray() }; },
+    get state() { const v = screen.videoElement; return { front: drive.front, show: screen.show, video: screen.videoName, made, playing: v ? { ready: v.readyState, time: +v.currentTime.toFixed(2), size: [v.videoWidth, v.videoHeight], paused: v.paused, error: v.error?.code ?? null } : null, videoLight: videoLight(), screenOn: !!drive.ride && stage.scene.getObjectByName('screen picture')?.material?.map != null, camera: stage.camera.position.toArray(), corners: drive.screenCorners, way: drive.ride?.way().far }; },
   };
 }
 start().catch((e) => { console.error(e); window.carTest = { error: String(e?.stack ?? e) }; });
