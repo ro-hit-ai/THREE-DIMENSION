@@ -41,7 +41,8 @@ Everything is fetched only when a story is opened (`import()`), so the first dow
 
 ## How two play
 
-One page leads and alone says how far the story is; the other sends what it found and wants until it is heard. Each reads at its own speed. A choice counts when both want the same. If they
+One page leads and alone says how far the story is; the other sends what it found and wants until it is heard. Each reads at its own speed, and the next
+scene waits until both have read to the end (the other one says so with every message, `read`), 60 seconds at most. The one who was asked plays nothing until the first message says which story it is. A choice counts when both want the same. If they
 want different things they have 45 seconds to talk, then a coin decides; if only one answers, that counts after 60. If one leaves, the other goes on alone. The flight: both lean, and
 the car does what both together want. One cannot fail; a missed spark comes again.
 
