@@ -1,0 +1,260 @@
+{
+ "desktopMale": {
+  "frames": 104,
+  "found": 104,
+  "fps": 2.3237800154918666,
+  "trackMs": 526.1199350817247,
+  "drawMs": 11.143695894780548,
+  "alignOfEyes": 0.025141193816603853,
+  "alignOfEyes90": 0.05154423158187295,
+  "alignPx": 1.1482407050895536,
+  "light": {
+   "key": [
+    0.2731077846579427,
+    0.39525533514638933,
+    0.8710092616063725
+   ],
+   "keyPower": 1.9496798475638517,
+   "around": 0.4237624704544164,
+   "tint": [
+    0.9999570658271222,
+    0.9402596780256901,
+    0.8531618243706951
+   ],
+   "exposure": 0.8186188863846312
+  },
+  "wearing": {
+   "glasses": "aurel-gold",
+   "earrings": null,
+   "necklaces": null
+  }
+ },
+ "sparkles": 4,
+ "necklace": {
+  "wearing": "lyra-sapphire",
+  "pendant": true
+ },
+ "desktopFemale": {
+  "frames": 138,
+  "found": 137,
+  "fps": 0.8125677139761647,
+  "trackMs": 845.5902164718865,
+  "drawMs": 5.223302846290327,
+  "alignOfEyes": 0.030196936797639816,
+  "alignOfEyes90": 0.04191515563575774,
+  "alignPx": 1.2083985331289702,
+  "light": {
+   "key": [
+    0.2245344000799572,
+    0.3441141826675622,
+    0.905269411518796
+   ],
+   "keyPower": 2.1759097133868717,
+   "around": 0.6272106875734785,
+   "tint": [
+    0.9999864153593628,
+    0.9658631054849943,
+    0.873677853225235
+   ],
+   "exposure": 1.0435244584956094
+  },
+  "wearing": {
+   "glasses": null,
+   "earrings": "mira-sapphire",
+   "necklaces": "lyra-sapphire"
+  }
+ },
+ "phone": {
+  "frames": 36,
+  "found": 36,
+  "fps": 0.4056630562654506,
+  "trackMs": 717.3294428838307,
+  "drawMs": 24.88918133055063,
+  "alignOfEyes": 0.027530172101306614,
+  "alignOfEyes90": 0.04325053687609997,
+  "alignPx": 1.5214964371293862,
+  "light": {
+   "key": [
+    0.20342275615122138,
+    0.33794369374888267,
+    0.8999266112554982
+   ],
+   "keyPower": 2.38518240075629,
+   "around": 0.6443923344524531,
+   "tint": [
+    0.9986445985685077,
+    0.9715855691815414,
+    0.8835865729820025
+   ],
+   "exposure": 1.107557797612766
+  },
+  "wearing": {
+   "glasses": "aurel-silver",
+   "earrings": "mira-ruby",
+   "necklaces": "lyra-ruby"
+  }
+ },
+ "world": {
+  "inWorld": true,
+  "url": "/",
+  "note": null,
+  "look": {
+   "eyewear": "aurel-gold",
+   "earrings": "mira-emerald",
+   "necklace": "lyra-emerald"
+  },
+  "seconds": 30.672,
+  "years": {
+   "1934": {
+    "year": "1934",
+    "filter": "grayscale(0.5) sepia(0.6) contrast(1.08) brightness(0.74)",
+    "pressed": "1934",
+    "story": "In many towns the lamps still burned gas"
+   },
+   "1950": {
+    "year": "1950",
+    "filter": "sepia(0.5) saturate(0.75) contrast(1.04) brightness(0.82)",
+    "pressed": "1950",
+    "story": "Streets were lit by plain bulbs under me"
+   },
+   "1990": {
+    "year": "1990",
+    "filter": "saturate(0.8) contrast(0.94) brightness(0.84)",
+    "pressed": "1990",
+    "story": "Some lamps were the new orange ones, som"
+   },
+   "2010": {
+    "year": "2010",
+    "filter": "sepia(0.62) saturate(1.75) hue-rotate(-12deg) contrast(1.06) brightness(0.92)",
+    "pressed": "2010",
+    "story": "Most streets glowed orange. The sodium l"
+   },
+   "2026": {
+    "year": "2026",
+    "filter": "sepia(0.4) hue-rotate(178deg) saturate(0.75) contrast(1.2) brightness(1.1)",
+    "pressed": "2026",
+    "story": "The new lamps are white, bright, and use"
+   },
+   "as it is": {
+    "year": null,
+    "filter": "none",
+    "pressed": "",
+    "story": "A warm evening on the square, as we made"
+   }
+  },
+  "outside": [],
+  "pressed": [
+   "Extras",
+   "None",
+   "Aurel gold",
+   "None",
+   "Jewellery",
+   "Gold",
+   "Lyra emerald",
+   "Mira emerald",
+   "Watch",
+   "None",
+   "None"
+  ]
+ },
+ "stories": {
+  "lamplighter": {
+   "picked": true,
+   "path": [
+    "dusk",
+    "street",
+    "meet",
+    "lamp"
+   ],
+   "end": "lamp",
+   "era": "1934",
+   "filter": "grayscale(0) sepia(0) contrast(1) brightness(1)",
+   "story": "lamplighter"
+  },
+  "last-roar": {
+   "picked": true,
+   "path": [
+    "call",
+    "crossing",
+    "flight",
+    "zoo",
+    "noor",
+    "record"
+   ],
+   "end": "record",
+   "era": "2049",
+   "filter": "saturate(1) contrast(1) brightness(1)",
+   "story": "last-roar"
+  }
+ },
+ "still": {
+  "frames": 78,
+  "found": 78,
+  "fps": 3.855421686746988,
+  "trackMs": 432.17215965853836,
+  "drawMs": 2.353336738362651,
+  "alignOfEyes": 0.02456120713581414,
+  "alignOfEyes90": 0.02519496036384232,
+  "alignPx": 1.1082426721571557,
+  "light": {
+   "key": [
+    0.22041502923979173,
+    0.4338446809606461,
+    0.8729431554786395
+   ],
+   "keyPower": 1.9281608330361208,
+   "around": 0.42400121628527543,
+   "tint": [
+    0.9998190757488603,
+    0.9389001528598186,
+    0.8464921177875901
+   ],
+   "exposure": 0.8137233268014186
+  },
+  "wearing": {
+   "glasses": "aurel-gold",
+   "earrings": null,
+   "necklaces": null
+  },
+  "shake": {
+   "frames": 70,
+   "raw": 0.0831507949193954,
+   "drawn": 0.054191729176333,
+   "at30": 0.02080643763193894,
+   "raw30": 0.08669180374554247
+  }
+ },
+ "cost": {
+  "all": {
+   "fps": 1.3328090950892733,
+   "trackMs": 873.6234559110602,
+   "drawMs": 29.965387963218394,
+   "roomMs": 6.2000000001862645,
+   "rooms": 4
+  },
+  "room": {
+   "fps": 2.1995161064565387,
+   "trackMs": 482.810877042568,
+   "drawMs": 7.269142532562941
+  },
+  "shadow": {
+   "fps": 1.2661602025856324,
+   "trackMs": 936.0879847273163,
+   "drawMs": 23.733279388635985,
+   "roomMs": 5.600000000093132,
+   "rooms": 4
+  },
+  "glints": {
+   "fps": 1.332773568434566,
+   "trackMs": 885.4949823540827,
+   "drawMs": 33.4028791824576,
+   "roomMs": 9.700000000186265,
+   "rooms": 4
+  },
+  "room,shadow,glints": {
+   "fps": 2.199736031676158,
+   "trackMs": 477.835652195947,
+   "drawMs": 5.501747365374274
+  }
+ }
+}

@@ -1,0 +1,133 @@
+PASS  desktop: the camera starts and the face is followed  [following after 4 s]
+PASS  a photo is made when the shutter is pressed  [109656 bytes, image/jpeg]
+PASS  turning the camera off stops it  [{"live":false,"video":false}]
+PASS  desktop (second face): followed  [following after 3 s]
+PASS  a tap on the picture puts the picker away  [true]
+PASS  a necklace is worn and its pendant shown  [{"wearing":"lyra-sapphire","pendant":true}]
+PASS  phone: followed  [following after 4 s]
+PASS  phone: a swipe across the picture changes the glasses  [aurel-gold -> aurel-silver]
+PASS  world: followed  [following after 4 s]
+PASS  world: the button waits until something is on  [with nothing on: off; with Aurel, Mira and Lyra: on]
+PASS  world: the app opens the World by itself  [in the World after 31 s, at /]
+PASS  world: the avatar's look has the pieces from the mirror  [{"eyewear":"aurel-gold","earrings":"mira-emerald","necklace":"lyra-emerald"}]
+PASS  world: the note is used once, and a reload does not walk in again  [note null, at /]
+PASS  world: each year can be picked, colours the picture and tells its story  [{"1934":{"year":"1934","filter":"grayscale(0.5) sepia(0.6) contrast(1.08) brightness(0.74)","pressed":"1934","story":"In many towns the lamps still burned gas"},"1950":{"year":"1950","filter":"sepia(0.5) saturate(0.75) contrast(1.04) brightness(0.82)","pressed":"1950","story":"Streets were lit by plain bulbs under me"},"1990":{"year":"1990","filter":"saturate(0.8) contrast(0.94) brightness(0.84)","pressed":"1990","story":"Some lamps were the new orange ones, som"},"2010":{"year":"2010","filter":"sepia(0.62) saturate(1.75) hue-rotate(-12deg) contrast(1.06) brightness(0.92)","pressed":"2010","story":"Most streets glowed orange. The sodium l"},"2026":{"year":"2026","filter":"sepia(0.4) hue-rotate(178deg) saturate(0.75) contrast(1.2) brightness(1.1)","pressed":"2026","story":"The new lamps are white, bright, and use"},"as it is":{"year":null,"filter":"none","pressed":"","story":"A warm evening on the square, as we made"}}]
+PASS  stories: The Lamplighter is played through in 1934, in its colours, to the end chosen  [{"picked":true,"path":["dusk","street","meet","lamp"],"end":"lamp","era":"1934","filter":"grayscale(0) sepia(0) contrast(1) brightness(1)","story":"lamplighter"}]
+PASS  stories: The Last Roar is played through in 2049, in its colours, to the end chosen  [{"picked":true,"path":["call","crossing","flight","zoo","noor","record"],"end":"record","era":"2049","filter":"saturate(1) contrast(1) brightness(1)","story":"last-roar"}]
+PASS  world: Dress up shows them as chosen  [Extras, None, Aurel gold, None, Jewellery, Gold, Lyra emerald, Mira emerald, Watch, None, None]
+PASS  still face: followed  [following after 4 s]
+PASS  still face: at 30 frames a second the glasses shake at most half as much as the tracker reads, and under half a pixel  [drawn 0.021 px, tracker 0.087 px a frame (70 real readings)]
+PASS  still face: here, at this computer's few frames a second, the drawn glasses shake less than the reading  [drawn 0.054 px, tracker 0.083 px a frame]
+PASS  earrings sparkle: glints were drawn on the stones  [4 glint stars made]
+PASS  desktopMale: a face was found in most frames  [104 of 104]
+PASS  desktopMale: the tracker's transform lands on its landmarks (median within 6% of the eyes' distance)  [median 0.025, 90% 0.052 of the eyes' distance (1.1 px)]
+PASS  desktopFemale: a face was found in most frames  [137 of 138]
+PASS  desktopFemale: the tracker's transform lands on its landmarks (median within 6% of the eyes' distance)  [median 0.030, 90% 0.042 of the eyes' distance (1.2 px)]
+PASS  phone: a face was found in most frames  [36 of 36]
+PASS  phone: the tracker's transform lands on its landmarks (median within 6% of the eyes' distance)  [median 0.028, 90% 0.043 of the eyes' distance (1.5 px)]
+PASS  still: a face was found in most frames  [78 of 78]
+PASS  still: the tracker's transform lands on its landmarks (median within 6% of the eyes' distance)  [median 0.025, 90% 0.025 of the eyes' distance (1.1 px)]
+PASS  nothing is loaded from outside this computer  [none]
+
+The app (not Magic Mirror) asked outside this computer for: nothing
+
+Speed here (software drawing, not a phone):
+desktopMale: 2.3 frames a second, tracker 526 ms, drawing 11 ms
+desktopFemale: 0.8 frames a second, tracker 846 ms, drawing 5 ms
+phone: 0.4 frames a second, tracker 717 ms, drawing 25 ms
+still: 3.9 frames a second, tracker 432 ms, drawing 2 ms
+
+What each part costs here (a still face, glasses and earrings; without: the parts turned off):
+without nothing: 1.33 frames a second, tracker 874 ms, drawing 30 ms, room rebuilt 4 times (last 6 ms)
+without room: 2.20 frames a second, tracker 483 ms, drawing 7 ms, room rebuilt 0 times (last null ms)
+without shadow: 1.27 frames a second, tracker 936 ms, drawing 24 ms, room rebuilt 4 times (last 6 ms)
+without glints: 1.33 frames a second, tracker 885 ms, drawing 33 ms, room rebuilt 4 times (last 10 ms)
+without room,shadow,glints: 2.20 frames a second, tracker 478 ms, drawing 6 ms, room rebuilt 0 times (last null ms)
+
+Light read from the face:
+desktopMale: {"key":[0.2731077846579427,0.39525533514638933,0.8710092616063725],"keyPower":1.9496798475638517,"around":0.4237624704544164,"tint":[0.9999570658271222,0.9402596780256901,0.8531618243706951],"exposure":0.8186188863846312}
+desktopFemale: {"key":[0.2245344000799572,0.3441141826675622,0.905269411518796],"keyPower":2.1759097133868717,"around":0.6272106875734785,"tint":[0.9999864153593628,0.9658631054849943,0.873677853225235],"exposure":1.0435244584956094}
+phone: {"key":[0.20342275615122138,0.33794369374888267,0.8999266112554982],"keyPower":2.38518240075629,"around":0.6443923344524531,"tint":[0.9986445985685077,0.9715855691815414,0.8835865729820025],"exposure":1.107557797612766}
+still: {"key":[0.22041502923979173,0.4338446809606461,0.8729431554786395],"keyPower":1.9281608330361208,"around":0.42400121628527543,"tint":[0.9998190757488603,0.9389001528598186,0.8464921177875901],"exposure":0.8137233268014186}
+
+Console:
+faces warning: [.WebGL-0x3b8c027e4000]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+mirror 1280x800 warning: W1229 08:19:14.983000 2136208 face_landmarker_graph.cc:180] Sets FaceBlendshapesGraph acceleration to xnnpack by default.
+mirror 1280x800 warning: W1229 08:19:15.040000 2136208 gl_context.cc:1118] OpenGL error checking is disabled
+mirror 1280x800 error: INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+mirror 1280x800 warning: W1229 08:20:19.524999 2136208 face_landmarker_graph.cc:180] Sets FaceBlendshapesGraph acceleration to xnnpack by default.
+mirror 1280x800 warning: W1229 08:20:19.582000 2136208 gl_context.cc:1118] OpenGL error checking is disabled
+mirror 1280x800 error: INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+mirror 390x844 warning: W1229 08:22:19.100000 2136208 face_landmarker_graph.cc:180] Sets FaceBlendshapesGraph acceleration to xnnpack by default.
+mirror 390x844 warning: W1229 08:22:19.155000 2136208 gl_context.cc:1118] OpenGL error checking is disabled
+mirror 390x844 error: INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+mirror 1280x800 warning: W1229 08:22:50.790000 2136208 face_landmarker_graph.cc:180] Sets FaceBlendshapesGraph acceleration to xnnpack by default.
+mirror 1280x800 warning: W1229 08:22:50.844999 2136208 gl_context.cc:1118] OpenGL error checking is disabled
+mirror 1280x800 error: INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 warning: THREE.WebGLRenderer: KHR_parallel_shader_compile extension not supported.
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 warning: WebSocket connection to 'ws://localhost:5190/rooms' failed: WebSocket is closed before the connection is established.
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+mirror 1280x800 error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)
