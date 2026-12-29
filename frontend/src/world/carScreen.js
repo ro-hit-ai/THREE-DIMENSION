@@ -1,13 +1,16 @@
 // The big screen in the car (places/car.js SCREEN), on the ride panel: one button opens its row, as the radio's does. What it shows is one's
 // own, not the other one's, and nothing of it is sent: the map of the way, a calm sea at the end of the day, the radio's beat, or a video
 // chosen from this device, which plays here only (it is read from the file in this browser, never uploaded). A video plays at its own size,
-// a 4K one too where the device can play it; the shows drawn here are drawn at 1280 by 720.
+// a 4K one too where the device can play it. The shows drawn here have 960 by 540 points, more than the screen fills of the picture, and are
+// drawn anew only as often as one can see it: every new picture has to go to the graphics chip, which takes time.
 import * as THREE from 'three';
 import { iconWords } from '../ui/icons.js';
 import { metres } from './map.js';
+import { ROAD } from './roads.js';
 
 export const SHOWS = Object.freeze({ map: 'Map', sea: 'Sea', beat: 'Music', video: 'Your video' });
-export const W = 1280, H = 720;
+export const W = 1280, H = 720; // what they are drawn in; SHARP: points for each of these
+const SHARP = 0.75, EVERY = { map: 0.1, sea: 0.05, beat: 0.05 }; // seconds between two pictures
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 
 /** Where a picture of w by h goes on a screen of W by H, whole and centred (the rest is black): [x, y, width, height]. */
@@ -23,11 +26,18 @@ export function wayAhead(points, car) {
   return points.map(([x, z]) => { const dx = x - car.x, dz = z - car.z; return [-(dx * c - dz * s), dx * s + dz * c]; });
 }
 
+/** The streets as lines of points [x, z]: the two that cross, and the loop with its round corners. */
+export const STREETS = Object.freeze((() => {
+  const { loop: L, bend: B } = ROAD, S = L - B, round = [];
+  for (const [a, b, from] of [[1, 1, 0], [1, -1, -1], [-1, -1, -2], [-1, 1, -3]]) for (let i = 0; i <= 8; i++) { const w = ((from + 1 - i / 8) * Math.PI) / 2; round.push([a * S + B * Math.cos(w), b * S + B * Math.sin(w)]); }
+  return [[[0, -L], [0, L]], [[-L, 0], [L, 0]], [...round, round[0]]];
+})());
+
 /** @param button (words, onPress, class) of the World; trip: the panel; drawn () draws the panel anew; screen (texture|null): puts it on the car */
 export function createCarScreen({ button, trip, drawn, screen }) {
-  const canvas = Object.assign(document.createElement('canvas'), { width: W, height: H }), g = canvas.getContext('2d');
+  const canvas = Object.assign(document.createElement('canvas'), { width: W * SHARP, height: H * SHARP }), g = canvas.getContext('2d'); g.setTransform(SHARP, 0, 0, SHARP, 0, 0);
   const drawnTex = new THREE.CanvasTexture(canvas); drawnTex.colorSpace = THREE.SRGBColorSpace;
-  let open = false, show = null, video = null, videoTex = null, videoUrl = null, clock = 0, since = 1, way = null, car = null, name = '', trouble = '';
+  let open = false, show = null, video = null, videoTex = null, videoUrl = null, clock = 0, since = 1, way = null, car = null, name = '', trouble = '', drew = '';
   // One sound in the car: the video's or the music's, whichever was chosen last (first: the video's). seated: we sit in the car; shy: the browser wants the video silent.
   let first = false, seated = true, shy = false, music = null;
   const opener = button('', () => { open = !open; if (open && trip.classList.contains('open')) trip.querySelector('.world-ride-more')?.click(); drawn(); }, 'world-screen-open'); opener.setAttribute('aria-expanded', 'false');
@@ -41,7 +51,7 @@ export function createCarScreen({ button, trip, drawn, screen }) {
   function pick(k) {
     trouble = '';
     if (k === 'video') { if (!video) { file.click(); return; } first = true; shy = false; sound(); } else stopVideo();
-    show = k; since = 1; put(); drawn();
+    show = k; since = 1; drew = ''; put(); drawn();
   }
   function sound() { if (video) video.muted = shy || (!!music && !first); }
   /** Plays in the car only: in a place there is no button to stop it. */
@@ -73,15 +83,18 @@ export function createCarScreen({ button, trip, drawn, screen }) {
     g.strokeStyle = 'rgba(120,150,190,0.12)'; g.lineWidth = 1; for (let x = 0; x < W; x += 80) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); } for (let y = 0; y < H; y += 80) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
     const k = 6, cx = W / 2, cy = H * 0.72; // pixels a metre; the car low in the middle, the way ahead above it
     const pts = way && car ? wayAhead(way, car) : [];
+    const line = (list) => { g.beginPath(); list.forEach(([x, y], i) => (i ? g.lineTo(cx + x * k, cy - y * k) : g.moveTo(cx + x * k, cy - y * k))); g.stroke(); };
+    g.lineCap = g.lineJoin = 'round'; if (car) for (const [width, colour] of [[2 * ROAD.half * k, '#33445c'], [2 * ROAD.half * k - 6, '#26344a']]) { g.lineWidth = width; g.strokeStyle = colour; for (const s of STREETS) line(wayAhead(s, car)); }
     if (pts.length > 1) {
-      g.lineCap = g.lineJoin = 'round';
-      for (const [width, colour] of [[26, 'rgba(76,156,255,0.25)'], [12, '#4c9cff']]) { g.strokeStyle = colour; g.lineWidth = width; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(cx + x * k, cy - y * k) : g.moveTo(cx + x * k, cy - y * k))); g.stroke(); }
+      for (const [width, colour] of [[26, 'rgba(76,156,255,0.25)'], [12, '#4c9cff']]) { g.strokeStyle = colour; g.lineWidth = width; line(pts); }
       const [ex, ey] = pts.at(-1); g.fillStyle = '#ffd27a'; g.beginPath(); g.arc(cx + ex * k, cy - ey * k, 14, 0, 7); g.fill();
     }
     g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(cx, cy - 22); g.lineTo(cx + 15, cy + 16); g.lineTo(cx, cy + 8); g.lineTo(cx - 15, cy + 16); g.closePath(); g.fill();
     const left = pts.length > 1 ? pts.reduce((sum, p, i) => (i ? sum + Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0), 0) : 0;
     g.fillStyle = 'rgba(255,255,255,0.9)'; g.font = '600 34px system-ui, sans-serif'; g.fillText(pts.length > 1 ? `${metres(left)} to the next stop` : 'Choose where to go', 40, 60);
   }
+  /** All that is seen on the map, as fine as one can tell: while it stays the same there is nothing to draw. */
+  function mapSays() { const end = way?.at(-1); return [new Date().getMinutes(), way?.length, ...(end ?? []).map((v) => v.toFixed(1)), car && [car.x.toFixed(1), car.z.toFixed(1), car.yaw.toFixed(3)]].join(); }
   function drawSea(t) {
     const sky = g.createLinearGradient(0, 0, 0, H * 0.58); sky.addColorStop(0, '#2b2a55'); sky.addColorStop(0.55, '#c8657a'); sky.addColorStop(1, '#ffb36b'); g.fillStyle = sky; g.fillRect(0, 0, W, H * 0.58);
     const sunY = H * 0.5 + 8 * Math.sin(t * 0.05); const sun = g.createRadialGradient(W * 0.62, sunY, 10, W * 0.62, sunY, 220); sun.addColorStop(0, 'rgba(255,240,200,1)'); sun.addColorStop(0.25, 'rgba(255,200,130,0.9)'); sun.addColorStop(1, 'rgba(255,170,110,0)'); g.fillStyle = sun; g.fillRect(0, 0, W, H * 0.58);
@@ -119,11 +132,12 @@ export function createCarScreen({ button, trip, drawn, screen }) {
       row.hidden = !inCar || !open; if (says.textContent !== words) says.textContent = words;
       for (const b of choice.children) b.setAttribute('aria-pressed', String((b.dataset.show || null) === show));
     },
-    /** Every frame while there is a ride: the shows move (20 times a second is enough for them). ride: drive.ride, or null; station: the music we would hear, or null. */
+    /** Every frame while there is a ride: the shows move; the map only when there is something new on it. ride: drive.ride, or null; station: the music we would hear, or null. */
     tick(dt, ride, station = null) {
       if (station !== music) { if (station) first = false; music = station; sound(); if (open) drawn(); }
       clock += dt; since += dt; way = ride?.way?.().points ?? null; car = ride?.car ?? null;
-      if (show && show !== 'video' && since >= 0.05) { since = 0; frame(clock); drawnTex.needsUpdate = true; }
+      if (!show || show === 'video' || since < EVERY[show]) return;
+      since = 0; const now = show === 'map' ? mapSays() : null; if (now !== null && now === drew) return; drew = now; frame(clock); drawnTex.needsUpdate = true;
     },
     pick, playFile,
     end() { open = false; first = shy = false; music = null; stopVideo(); show = null; screen(null); },

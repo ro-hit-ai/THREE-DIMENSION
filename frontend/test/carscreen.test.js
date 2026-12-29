@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import fs from 'node:fs';
-import { SHOWS, W, H, createCarScreen, fitInto, wayAhead } from '../src/world/carScreen.js';
+import { SHOWS, STREETS, W, H, createCarScreen, fitInto, wayAhead } from '../src/world/carScreen.js';
 import { createRide } from '../src/world/ride.js';
 import { START, onRoad } from '../src/world/roads.js';
 import { CAR, SCREEN } from '../src/places/car.js';
@@ -67,8 +67,8 @@ function dashboard({ refuses = false } = {}) {
   };
   const was = globalThis.document; globalThis.document = { createElement: node, createElementNS: (_, t) => node(t) }; URL.createObjectURL = () => 'blob:v'; URL.revokeObjectURL = () => {};
   const trip = node('div'), button = (words, press, name) => { const b = node('button'); b.textContent = words; b.addEventListener('click', press); if (name) b.classList.add(name); return b; };
-  const s = createCarScreen({ button, trip, drawn() {}, screen() {} }); s.draw({ car: true });
-  return { s, trip, videos, done() { globalThis.document = was; } };
+  const on = { texture: null }, s = createCarScreen({ button, trip, drawn() {}, screen(t) { on.texture = t; } }); s.draw({ car: true });
+  return { s, trip, videos, on, done() { globalThis.document = was; } };
 }
 const film = { name: 'holiday.webm' }, later = () => new Promise((r) => setTimeout(r));
 
@@ -89,4 +89,18 @@ test('a browser that wants it quiet first shows the video without its sound, and
 test('while the screen is chosen the other buttons of the car make room, as they do for the music', () => {
   const css = fs.readFileSync(new URL('../src/world/world.css', import.meta.url), 'utf8'), d = dashboard(); assert.ok(d.trip.classList.contains('in-car')); d.s.opener.click(); d.s.draw({ car: true }); assert.ok(d.trip.classList.contains('screening'));
   assert.match(css, /\.screening > \.world-foot > button:not\(\.world-screen-open, \.world-back\) \{ display: none; \}/); d.s.draw({ car: false }); assert.ok(!d.trip.classList.contains('screening') && !d.trip.classList.contains('in-car')); d.done();
+});
+
+test('the map goes to the graphics chip only when there is something new on it; the sea moves on', () => {
+  const d = dashboard(), car = { x: 0, z: 0, yaw: 0 }, ride = { car, way: () => ({ points: [[0, 0], [0, 40]] }) }, sent = (s, each) => { const was = d.on.texture.version; for (let i = 0; i < s * 60; i++) { each?.(); d.s.tick(1 / 60, ride); } return d.on.texture.version - was; };
+  d.s.pick('map'); assert.ok(sent(1) >= 1); assert.ok(sent(5) <= 1, 'the car stands: nothing, or a new minute'); const n = sent(2, () => { car.z += 8 / 60; }); assert.ok(n >= 15 && n <= 21, `it drives: ${n}`);
+  car.yaw += 0.1; assert.equal(sent(0.5), 1, 'it turned'); d.s.pick('sea'); assert.ok(sent(2) > 25); assert.ok(d.s.canvas.width / d.s.canvas.height === W / H && d.s.canvas.width === 960); d.done();
+});
+test('on a laptop the panel stands on the other side in the driver’s seat, clear of the big screen, unless the round pad is there', () => {
+  const css = fs.readFileSync(new URL('../src/world/world.css', import.meta.url), 'utf8'), page = fs.readFileSync(new URL('../src/world/index.js', import.meta.url), 'utf8');
+  assert.match(css, /@media \(min-width: 900px\) and \(orientation: landscape\) \{[^\n]*\.world-trip\.driving\.beside:has\(~ \.world-pad\[hidden\]\) \{ left: auto; right: 16px; \}/); assert.match(page, /toggle\('beside', !!\(car && drive\.front && drive\.ride\?\.driving\)\)/);
+});
+test('the streets on the car’s map are the ones one drives on', async () => {
+  const { onRoad } = await import('../src/world/roads.js'); assert.equal(STREETS.length, 3);
+  for (const s of STREETS) s.forEach(([x, z], i) => { assert.deepEqual(onRoad(x, z).map((v) => +v.toFixed(6)), [x, z].map((v) => +v.toFixed(6))); if (i && s.length > 2) { const [a, b] = s[i - 1], m = [(a + x) / 2, (b + z) / 2]; assert.deepEqual(onRoad(...m), m, 'and between two points'); } });
 });
