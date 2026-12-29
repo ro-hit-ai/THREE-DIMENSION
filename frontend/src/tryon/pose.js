@@ -9,9 +9,9 @@ import { oneEuro } from '../avatar/mirror.js';
 
 export const FOV_DEGREES = 63; // MediaPipe's face geometry assumes this camera; drawing with the same one puts things back where the face is seen
 
-/** Where a picture of aspect `image` shows in a screen of aspect `screen` when it fills it (cover): the part seen, 0..1 from the left and the top. */
-export function coverCrop(image, screen) {
-  if (screen > image) { const h = image / screen; return [0, (1 - h) / 2, 1, (1 + h) / 2]; }
+/** Where a picture of aspect `image` shows in a screen of aspect `screen` when it fills it (cover): the part seen, 0..1 from the left and the top. Centred, or moved down by `lower` (0..1) where the picture is cut at the top and bottom. */
+export function coverCrop(image, screen, lower = 0) {
+  if (screen > image) { const h = image / screen, top = ((1 - h) / 2) * (1 + Math.max(-1, Math.min(1, lower))); return [0, top, 1, top + h]; } // lower: 1 shows the bottom of the picture (for necklaces)
   const w = screen / image; return [(1 - w) / 2, 0, (1 + w) / 2, 1];
 }
 
@@ -42,6 +42,27 @@ export function compose({ t, q, s }) {
 }
 
 const normalise = (v) => { const l = Math.hypot(...v) || 1; return v.map((c) => c / l); };
+
+/** Spherical interpolation from no turn (0) to the quaternion q (1). */
+export function partTurn(q, k) {
+  const w = Math.min(1, Math.abs(q[3])), sign = q[3] < 0 ? -1 : 1, angle = 2 * Math.acos(w);
+  if (angle < 1e-6) return [0, 0, 0, 1];
+  const axis = normalise(q.slice(0, 3).map((c) => c * sign)), half = (angle * k) / 2;
+  return [...axis.map((c) => c * Math.sin(half)), Math.cos(half)];
+}
+
+// where the head turns on the neck (the top of the spine, behind the jaw), canonical centimetres
+export const NECK_PIVOT = Object.freeze([0, -6.5, -3.8]);
+/**
+ * The neck and chest's place, from the face's (the tracker sees only the face): the neck stays where the head sits on it and turns only a
+ * share of the way when the head turns (shoulders rarely follow a head turn far). Things worn on the neck are made in the canonical face's
+ * coordinates as if the head were straight on it; this matrix carries them into the camera's space.
+ */
+export function bodyMatrix(m, share = 0.3) {
+  const d = decompose(m), pivot = apply(m, NECK_PIVOT), q = partTurn(d.q, share);
+  const r = compose({ t: [0, 0, 0], q, s: d.s }), p = apply(r, NECK_PIVOT);
+  return compose({ t: pivot.map((c, i) => c - p[i]), q, s: d.s });
+}
 
 /** A point in the canonical face's coordinates, carried into the camera's space by a column-major matrix. */
 export function apply(m, [x, y, z]) {
