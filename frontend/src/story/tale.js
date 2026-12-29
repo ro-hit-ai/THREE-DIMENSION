@@ -2,9 +2,9 @@
 // No DOM and no three.js, so the tests play whole stories, and two pages against each other. What arrives from the other page is checked here.
 //
 // For two, one page leads: it alone says how far the story is. The other one sends what it found and what it wants, again and again until it is heard, so a lost message does no harm.
-// How far one has read is one's own: nobody turns the page for the other.
+// How far one has read is one's own: nobody turns the page for the other. The next scene waits until both have read to the end, but not for ever.
 
-export const AGAIN = 2, PAUSE = 2.5, TALK = 45, LONE = 60; // seconds: all is said again; before the next scene; to agree when both want something else; until one voice is enough
+export const AGAIN = 2, PAUSE = 2.5, TALK = 45, LONE = 60, SLOW = 60; // seconds: all is said again; before the next scene; to agree when both want something else; until one voice is enough; how long the next scene waits for a slow reader
 
 /** Whether a condition holds. when: { choice: option } of choices made before; nothing: always. */
 export const holds = (when, picks) => Object.entries(when ?? {}).every(([k, v]) => picks[k] === v);
@@ -22,12 +22,14 @@ const nextOf = (scene, picks) => (typeof scene.next === 'string' ? scene.next : 
  * @param send (data) to the other page; onScene (name): it has just begun, also the first one; onFound (id, who); onPick (choice, option, how), how: 'both' | 'one' | 'coin'
  */
 export function createTale({ story, send = () => {}, leader = true, two = false, from = null, onChange = () => {}, onScene = () => {}, onFound = () => {}, onPick = () => {}, random = Math.random }) {
-  let name = from?.name ?? story.first, n = 0, read = 0, wait = 0, rest = 0, clock = 0, found = [], picks = { ...from?.picks }, votes = { me: null, them: null };
+  let name = from?.name ?? story.first, n = 0, read = 0, wait = 0, rest = 0, clock = 0, found = [], picks = { ...from?.picks }, votes = { me: null, them: null }, theyRead = false, shown = false, told = false; // theyRead: the other one is through with this scene's words; shown: something is being shown here; told: what we said about that last
   const scene = () => story.scenes[name], task = () => scene().task, choice = () => scene().choice;
   const options = () => (choice() ? those(choice().options, picks) : []), may = (o) => options().some((x) => x.id === o);
   const worked = () => found.length >= needs(task(), picks), chosen = () => !choice() || Object.hasOwn(picks, choice().id);
-  const say = () => { wait = AGAIN; if (two) send({ tale: leader ? { n, name, found, picks, vote: votes.me } : { n, found, vote: votes.me } }); };
-  function enter(to, at) { name = to; n = at; read = rest = clock = 0; found = []; votes = { me: null, them: null }; onScene(name); }
+  const done = () => !shown && read >= those(scene().says, picks).length;
+  const say = () => { wait = AGAIN; told = done(); if (two) send({ tale: leader ? { n, name, found, picks, vote: votes.me } : { n, found, vote: votes.me, read: told } }); };
+  const slow = () => two && !theyRead && rest >= PAUSE && rest < SLOW; // everything is done here, only the other one still reads
+  function enter(to, at) { name = to; n = at; read = rest = clock = 0; theyRead = false; found = []; votes = { me: null, them: null }; onScene(name); }
   function find(id, who) { if (!task()?.ids.includes(id) || found.includes(id) || worked()) return false; found = [...found, id]; onFound(id, who); return true; }
   function pick(option, how) { picks = { ...picks, [choice().id]: option }; onPick(choice().id, option, how); }
   /** The leading page: does what was chosen count now? */
@@ -47,7 +49,7 @@ export function createTale({ story, send = () => {}, leader = true, two = false,
       if (scene().end) return { step: 'end', end: scene().end };
       if (!worked()) return { step: 'do', kind: task().kind, ask: task().ask, found: found.length, need: needs(task(), picks) };
       if (!chosen()) return { step: 'choose', ask: choice().ask, options: options(), ...votes, split: !!(votes.me && votes.them && votes.me !== votes.them), left: Math.max(0, Math.ceil(TALK - clock)) };
-      return { step: 'rest' };
+      return { step: 'rest', slow: slow() };
     },
     /** The next line. */
     next() { if (read < those(scene().says, picks).length) { read++; onChange(); } },
@@ -65,17 +67,19 @@ export function createTale({ story, send = () => {}, leader = true, two = false,
         if (t.n > n) { enter(t.name, t.n); news = true; }
       }
       if (t.n !== n) { if (news) onChange(); return; } // of a scene that is over, or not ours yet
+      if (leader) theyRead = t.read !== false; // a page from before this was told does not say it: then nobody waits
       for (const id of t.found) if (find(id, 'them')) news = true;
       if ((t.vote === null || may(t.vote)) && t.vote !== votes.them && !chosen()) { if (votes.them === null) clock = 0; votes = { ...votes, them: t.vote }; news = true; }
       count(); if (news) { if (leader) say(); onChange(); }
     },
     /** Every frame. here: the other one is in the room; still: something is being shown, so the next scene waits. */
     tick(dt, { here = true, still = false } = {}) {
-      if (two && here && (wait -= dt) <= 0) say();
+      shown = still; if (two && here && ((wait -= dt) <= 0 || (!leader && done() !== told))) say();
       if (scene().end) return;
       const before = Math.ceil(clock); clock += dt; const had = picks; count(); if (picks !== had) { say(); onChange(); } else if (votes.me && votes.them && Math.ceil(clock) !== before) onChange();
       if (!leader || !worked() || !chosen() || read < those(scene().says, picks).length || still) return;
-      if ((rest += dt) >= PAUSE) { enter(nextOf(scene(), picks), n + 1); say(); onChange(); }
+      const waited = slow(); rest += dt; if (here && slow()) { if (!waited) onChange(); return; }
+      if (rest >= PAUSE) { enter(nextOf(scene(), picks), n + 1); say(); onChange(); }
     },
   };
 }

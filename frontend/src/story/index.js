@@ -90,7 +90,7 @@ export function initStory(o) {
       return;
     }
     if (!tale) return;
-    const n = tale.now, s = story.scenes[tale.scene], now = JSON.stringify([tale.scene, told, n.step, n.text, n.found, n.me, n.them, n.split && n.left]); if (now === key) return; key = now;
+    const n = tale.now, s = story.scenes[tale.scene], now = JSON.stringify([tale.scene, told, n.step, n.text, n.found, n.me, n.them, n.split && n.left, n.slow]); if (now === key) return; key = now;
     const say = (who, words, ...buttons) => { by.textContent = who ?? ''; text.textContent = words; card.classList.toggle('story-phone', !!who); does.replaceChildren(...buttons.filter(Boolean)); };
     dots.textContent = ''; card.hidden = false; card.classList.remove('low');
     if (told) say(null, told, button('Go on', () => { told = ''; draw(); }, 'primary'));
@@ -100,7 +100,7 @@ export function initStory(o) {
     } else if (n.step === 'end') {
       const e = story.ends[n.end], seen = keptEnds(story).length, all = Object.keys(story.ends).length;
       say(null, `${e.says} You have found ${seen} of ${all} endings.${seen < all ? ' What if you had chosen something else?' : ''}`, tale.two ? null : button('Play again', () => start()), tale.two ? null : button('Another story', () => { tale = null; choose(() => start()); }), button('Leave', () => leave(), 'primary')); by.textContent = e.name; dots.textContent = story.soon;
-    } else card.hidden = true;
+    } else if (n.slow) say(null, `${friend?.with ?? 'The other one'} is still reading…`); else card.hidden = true;
     if (n.step === 'do' && n.kind !== 'fly' && !told) drawMarks(s); else if (n.step !== 'do') clearMarks();
     if (does.querySelector('.primary') && document.activeElement === document.body) does.querySelector('.primary').focus({ preventScroll: true });
   }
@@ -146,10 +146,10 @@ export function initStory(o) {
   o.rooms.on({
     view(v) {
       if (!on || !friend) return;
-      if (!met && v?.peers.length) { met = true; begins(); } else if (met && tale?.two && !v?.peers.length) { tale.left(); flight?.left(); form.hidden = true; told = `${friend.with} has left. The story goes on with you.`; o.rooms.debug.remote.ride(null); key = ''; draw(); } else if (!met && v?.error) { waits = v.error; draw(); }
+      if (!met && v?.peers.length) { met = true; if (friend.code) { waits = `${friend.with} is here. Your story begins in a moment…`; draw(); } else begins(); } else if (met && !tale && !v?.peers.length) { waits = `${friend.with} has left.`; draw(); } else if (met && tale?.two && !v?.peers.length) { tale.left(); flight?.left(); form.hidden = true; told = `${friend.with} has left. The story goes on with you.`; o.rooms.debug.remote.ride(null); key = ''; draw(); } else if (!met && v?.error) { waits = v.error; draw(); }
       drawSaid();
     },
-    date(id, data) { if (import.meta.env?.DEV) globalThis.__got = [(globalThis.__got?.[0] ?? 0) + 1, id, data]; if (on && tale?.two && id === o.rooms.view?.peer) { const s = friend?.code && storyOf(data?.story); if (s && s !== story) { useStory(s); start(); } tale.take(data); flight?.take(data); } }, // the one who was asked plays the story that the one who asked chose
+    date(id, data) { if (import.meta.env?.DEV) globalThis.__got = [(globalThis.__got?.[0] ?? 0) + 1, id, data]; if (!on || id !== o.rooms.view?.peer) return; if (friend?.code && met && (!tale || tale.two)) { const s = storyOf(data?.story) ?? (tale ? story : LAST_CIRCUS); if (!tale || s !== story) { useStory(s); begins(); } } if (tale?.two) { tale.take(data); flight?.take(data); } }, // the one who was asked plays the story that the one who asked chose, and waits until it is known (a page from before there were several does not say it)
   });
   function start(from = null) {
     going = null; setName = ''; told = ''; key = '';
@@ -157,7 +157,7 @@ export function initStory(o) {
     tale = createTale({ story, from, two, leader: !friend?.code, send: (d) => o.rooms.date({ ...d, story: story.id }), onChange: () => draw(), onScene: (name) => { if (tale) goTo(name); }, onFound: (id) => { set.lit?.(id); sound.play(id === 'radio' ? id : { fly: 'spark', light: 'lamp' }[story.scenes[tale.scene].task?.kind] ?? 'find'); told = story.scenes[tale.scene].found?.[id] ?? ''; } });
     goTo(tale.scene);
   }
-  function enter({ from = null, friend: f = null } = {}) { if (on) return; on = true; o.onEnter(); root.hidden = false; document.body.classList.add('in-world', 'in-story'); friend = f; cast = createCast({ avatar: getAvatar(), calm: o.reducedMotion() }); useStory(storyOf(from?.story) ?? LAST_CIRCUS); if (f?.code) meet(); else if (from) start(from); else choose(() => (f ? meet() : start())); }
+  function enter({ from = null, friend: f = null } = {}) { if (on) return; on = true; o.onEnter(); root.hidden = false; document.body.classList.add('in-world', 'in-story'); friend = f; cast = createCast({ avatar: getAvatar(), calm: o.reducedMotion() }); useStory(storyOf(from?.story) ?? LAST_CIRCUS); if (f?.code) { title.textContent = `A story with ${f.with}`; delete document.body.dataset.era; } if (f?.code) meet(); else if (from) start(from); else choose(() => (f ? meet() : start())); }
   function leave() {
     if (!on) return; const f = friend; on = false; friend = null; picking = null; delete document.body.dataset.era; waits = ''; met = false; form.hidden = true; said.replaceChildren(); o.rooms.debug.remote.ride(null); if (f) o.rooms.leave(); cast.dispose(); sound.stop(); tale = cast = flight = set = going = drag = null; setName = ''; held.clear(); clearMarks(); root.hidden = true; document.body.classList.remove('in-world', 'in-story');
     const a = getAvatar(); a.setSit?.(null); a.setLookAt?.(null); a.object3d.position.set(0, 0, 0); a.object3d.rotation.set(0, 0, 0); a.object3d.rotation.order = 'XYZ'; Object.assign(controls, { enabled: true, minPolarAngle: 0.2, maxPolarAngle: Math.PI * 0.495 }); o.place(null); stage.resetView(); f?.back();

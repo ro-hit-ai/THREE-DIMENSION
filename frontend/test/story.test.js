@@ -1,7 +1,7 @@
 // The story mode (docs/STORY.md): the rules, the first story from end to end, and flying.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { AGAIN, LONE, PAUSE, TALK, createTale, needs, those, waysThrough } from '../src/story/tale.js';
+import { AGAIN, LONE, PAUSE, SLOW, TALK, createTale, needs, those, waysThrough } from '../src/story/tale.js';
 import { LAST_CIRCUS } from '../src/story/lastCircus.js';
 import { GAP, HIGH, LEAN, SPEED, WIDE, createFlight, sparkAt } from '../src/story/flight.js';
 
@@ -104,4 +104,18 @@ test('every scene has music, of sounds that are known, never too many at once, a
   const { BEATS, musicFor, notesOf } = await import('../src/story/sound.js'), { KINDS } = await import('../src/world/tones.js');
   for (const s of Object.keys(LAST_CIRCUS.scenes)) assert.ok(BEATS[musicFor(s, { way: 'storm' })], s);
   for (const name of Object.keys(BEATS)) { let some = 0; for (let b = 0; b < 96; b++) { const n = notesOf(name, b); some += n.length; assert.deepEqual(n, notesOf(name, b)); assert.ok(n.length <= 5, name); for (const x of n) { assert.ok(KINDS[x.kind], x.kind); assert.ok(x.long > 0); for (const k of x.notes ?? []) assert.ok(k >= 28 && k <= 96, `${name} ${k}`); } } assert.ok(some > 20, name); }
+});
+
+test('the next scene waits for a slow reader, whoever leads, and says so; nobody waits for ever', () => {
+  const story = { id: 'x', first: 'a', scenes: { a: { place: 'p', says: ['1', '2', '3'], next: 'b' }, b: { place: 'p', says: ['4'], next: 'c' }, c: { place: 'p', says: ['5'], end: 'z' } }, ends: { z: {} } };
+  const make = () => { const lines = [[], []], two = [0, 1].map((i) => createTale({ story, two: true, leader: i === 0, send: (d) => lines[1 - i].push(JSON.parse(JSON.stringify(d))) })); return { two, run(s, still = [false, false]) { for (let t = 0; t < s; t += 0.5) { two.forEach((p, i) => p.tick(0.5, { still: still[i] })); for (const i of [0, 1]) for (const d of lines[i].splice(0)) two[i].take(d); } } }; };
+  for (const fast of [0, 1]) {
+    const { two, run } = make(), slow = two[1 - fast]; for (let i = 0; i < 3; i++) two[fast].next(); slow.next(); slow.next(); run(20);
+    assert.deepEqual([two[0].scene, two[1].scene, slow.now.text], ['a', 'a', '3'], 'the last line is still there'); if (!fast) assert.equal(two[0].now.slow, true);
+    slow.next(); run(4); assert.deepEqual([two[0].scene, two[1].scene], ['b', 'b']);
+  }
+  const shown = make(); for (const p of shown.two) for (let i = 0; i < 3; i++) p.next(); shown.run(20, [false, true]); assert.equal(shown.two[0].scene, 'a', 'what was found is still being read'); shown.run(4); assert.equal(shown.two[1].scene, 'b');
+  const away = make(); for (let i = 0; i < 3; i++) away.two[0].next(); away.run(SLOW - 5); assert.equal(away.two[0].scene, 'a'); away.run(10); assert.equal(away.two[1].scene, 'b', 'then it goes on');
+  const old = createTale({ story, two: true }); for (let i = 0; i < 3; i++) old.next(); old.take({ tale: { n: 0, found: [], vote: null } }); old.tick(PAUSE); assert.equal(old.scene, 'b', 'a page from before does not say how far it is');
+  const gone = createTale({ story, two: true }); for (let i = 0; i < 3; i++) gone.next(); gone.tick(PAUSE); assert.equal(gone.scene, 'a'); gone.left(); gone.tick(0.1); assert.equal(gone.scene, 'b', 'whoever is alone waits for nobody');
 });
