@@ -84,3 +84,9 @@ function openWorker() {
 
 /** The same in a worker, where the browser can (aside.js). Else here on the page. */
 export const loadTrackerAside = () => readAside({ open: openWorker, here: () => loadTracker() });
+
+/** Only the hand, in a worker of its own (wonders/gravity/): { read (source, timeMs) -> as loadHandTracker's read, close () }; throws when it cannot start. */
+export async function loadHandAside() {
+  const w = openWorker(), a = await w.ask({ loadHand: true, delegate: 'CPU' }).catch((e) => ({ failed: e.message })); if (!a.ready) { w.end(); throw new Error(a.failed ?? 'the hand tracker could not start'); }
+  return { async read(source, at) { const picture = await createImageBitmap(source); return (await w.ask({ picture, at }, [picture])).hand; }, close: () => w.end() };
+}

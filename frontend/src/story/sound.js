@@ -50,6 +50,7 @@ export function createStorySound({ volume = 0.32, storage = globalThis.localStor
     spark() { tone(81, 0, 0.7, 0.07); tone(88, 0.07, 0.9, 0.06); }, find() { tone(76, 0, 1.1, 0.08); }, lamp() { tone(64, 0, 1.8, 0.1); tone(71, 0.1, 1.8, 0.06); breath(0, 0.5, 0.05, 1800); },
     ring() { for (const late of [0, 1.7]) { tone(79, late, 0.5, 0.05); tone(84, late + 0.16, 0.7, 0.05); } }, radio() { breath(0, 1.4, 0.06, 5200); roar(0.4); }, roar() { roar(1); },
     breath() { breath(0, 1.5, 0.16, 520); breath(1.7, 1.9, 0.1, 420); }, shies() { breath(0, 0.45, 0.14, 700); tone(41, 0, 0.7, 0.1, { type: 'sawtooth', to: 36, cut: 220, soft: 0.08 }); }, // Noor, near by
+    tick() { tone(86, 0, 0.09, 0.025); }, // something small and light strikes the ring (wonders/gravity/)
     light() { tone(64, 0, 2.2, 0.05, { soft: 0.4 }); tone(71, 0.25, 2.2, 0.04, { soft: 0.4 }); }, home() { tone(57, 0, 0.9, 0.05, { to: 69, soft: 0.2 }); breath(0, 0.8, 0.05, 1500); }, free() { [69, 72, 76].forEach((n, i) => tone(n, i * 0.16, 0.7, 0.035)); }, call() { tone(88, 0, 0.4, 0.02); }, blow() { breath(0, 0.9, 0.12, 2600); },
     gramophone() { breath(0, 2.6, 0.03, 3800); [69, 72, 76, 75].forEach((n, i) => tone(n, 0.2 + i * 0.42, 0.7, 0.045, { type: 'triangle', cut: 1500 })); }, // a record: a little hiss, and the first notes of the circus's waltz
   };
