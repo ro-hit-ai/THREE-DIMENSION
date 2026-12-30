@@ -104,6 +104,9 @@ Zoya, which pass by themselves, the hints, and `seen`, a sentence for whoever he
   At the end each is a `tale.vote`, so ends, ways and the rules for two are the same as with buttons. For two, a thing the other one holds shows itself too, with their name.
 - **Hints** come only after 8 seconds of nothing, after a tap that was too short, or when he has shied twice.
 - **Without holding or a microphone**: *Choose with buttons* shows the plain buttons. By keys: Tab to a thing, hold Enter or the space bar.
+- **Nothing lies over the things**: what is said, the hints and the last lines of the chat are above, under the title; *Choose with buttons* is in the lower corner. While two disagree, the hint for the whistle is shown together with the countdown.
+- **A hold lasts until the finger or the mouse button is lifted**, also when the page loses the focus. By keys it ends with the focus.
+- **Stepping aside**: each to their own side, out of his way. On a narrow picture the camera goes along, and turns less far, so that we and Noor both stay in it.
 - **The microphone** (`ears.js`) is asked for only when the whistle is at the lips, without the browser's noise filters (they take a breath for noise). Only its loudness is looked at; nothing is recorded, kept or sent, and it is switched off
   as soon as one has blown, after 9 seconds, or when one leaves. Refused or not there: the whistle is simply held longer. A page that is not on https or this computer has no microphone at all.
 

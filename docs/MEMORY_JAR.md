@@ -4,7 +4,7 @@ Wonders, then **The Memory Jar**. A glass jar on a table by the window at night.
 
 ## Putting a moment in
 - **Magic Mirror**: take a photo with the round button, then press **Keep in the jar**. **Open the jar** takes you there.
-- **My avatar, now** (in the jar): your avatar waves, and that moment is kept. No camera needed.
+- **My avatar, now** (in the jar): your avatar waves, and that moment is kept, with the whole of the lifted arm. No camera needed.
 
 Taking a photo alone does not put it in the jar: a photo is only kept if you say so. The jar holds 24.
 
@@ -33,6 +33,8 @@ So it is a relief, not a whole body: from the side it is good, from behind there
 | `moment.js` | one moment in 3D, small and large |
 | `place.js` | the room with the jar |
 | `index.js`, `jar.css` | the page |
+
+A turned head: the hair, a ponytail and the shoulders are looked for behind the face (`skullOf`). Who is in a picture is worked out when it is kept, so a moment from before 30 December that is torn stays so: take it again.
 
 ## Not checked
 A real face before a real camera (tried with drawn moving faces and the real tracker), shaking a real phone, an iPhone, and how smoothly a full jar runs on a phone.

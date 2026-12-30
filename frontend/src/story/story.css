@@ -42,6 +42,10 @@ body.in-story[data-era='1934'] #stage::after { content: ''; position: absolute; 
 .story-help { margin: 0; justify-self: center; padding: 6px 14px; border-radius: var(--r-pill); background: rgb(8 12 22 / 0.55); color: #ffe3ae; font-size: 15px; line-height: 1.4; text-align: center; text-wrap: balance; }
 #story .story-plain { justify-self: center; min-height: 44px; padding: 0 16px; border-radius: var(--r-pill); background: rgb(var(--glass) / 0.6); font-size: var(--t-body); }
 .story-heard { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.story-help { white-space: pre-line; }
+/* what is said there is above, and the button in the corner: the things to hold are in the lower half of the picture, and nothing may lie over them */
+.story-talk { position: absolute; left: 50%; top: calc(62px + env(safe-area-inset-top)); transform: translateX(-50%); width: min(520px, calc(100% - 24px)); display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+#story.plays .story-plain { justify-self: start; } @media (max-height: 520px) { .story-talk { top: 54px; gap: 4px; } .plays .story-low { left: calc(12px + env(safe-area-inset-left)); transform: none; width: min(300px, 38%); } }
 #story .story-thing { width: 72px; height: 72px; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .story-thing::before { inset: 16px; } .story-thing::after { content: ''; position: absolute; inset: 6px; border-radius: 50%; background: conic-gradient(#ffd98c calc(var(--far, 0) * 1turn), transparent 0); mask: radial-gradient(closest-side, transparent 86%, #000 88%); }
 .story-thing span { position: absolute; left: calc(50% + var(--in, 0px)); bottom: 100%; translate: -50% 0; width: max-content; max-width: 160px; padding: 4px 10px; border-radius: var(--r-pill); background: rgb(8 12 22 / 0.72); font-size: 14px; opacity: 0; transition: opacity 0.2s; pointer-events: none; }
