@@ -88,8 +88,8 @@ body.sheet-hidden #mm-sheet { background: none; padding-top: 0; }
 /* the photo */
 #mm-photo { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; background: rgba(10, 9, 11, 0.92); z-index: 5; }
 #mm-photo[hidden] { display: none; }
-#mm-photo img { max-width: 100%; max-height: calc(100% - 90px); border-radius: var(--r-card); box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5); }
-#mm-photo .row { display: flex; gap: 10px; }
+#mm-photo img { max-width: 100%; min-height: 0; flex: 0 1 auto; object-fit: contain; border-radius: var(--r-card); box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5); }
+#mm-photo .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; } #mm-photo [hidden] { display: none; } #mm-jar-says { margin: 0; min-height: 1.4em; text-align: center; } #mm-photo button:disabled { opacity: 0.5; }
 #mm-photo button:not(.primary) { min-height: 48px; padding: 0 22px; border-radius: var(--r-pill); border: 1px solid var(--mm-line); background: transparent; color: var(--mm-ink); cursor: pointer; }
 #mm-debug { position: fixed; left: 10px; top: calc(64px + env(safe-area-inset-top)); margin: 0; padding: 4px 8px; border-radius: var(--r-small); background: rgba(0, 0, 0, 0.6); font: var(--t-small) ui-monospace, monospace; z-index: 3; }
 
@@ -100,3 +100,4 @@ body.sheet-hidden #mm-sheet { background: none; padding-top: 0; }
 }
 :focus-visible { outline: 2px solid var(--mm-gold); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { #mm-flash.go { animation: none; } #mm-cards .card { transition: none; } }
+@media (max-height: 520px) { body:not(.live) #mm-sheet { display: none; } #mm-intro { top: 50%; } #mm-intro h2 { font-size: 26px; } #mm-intro p { margin-bottom: 12px; } } /* a phone on its side: the cards would lie over the Start button */

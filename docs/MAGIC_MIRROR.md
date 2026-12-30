@@ -12,7 +12,7 @@ What you try on can then be worn by your avatar in the World (step 4, below).
 - **Glasses / Earrings** at the bottom: choose what to look at; tap a picture to wear it. Glasses and earrings can be worn together.
 - **Swipe** across the picture (or the arrow keys) for the next or the one before.
 - **Before / after**: a line across the picture; drag it. One side shows you without the pieces.
-- **The round button** takes a photo of what you see. **Save** downloads it; **Share** (on phones that can) hands it to another app.
+- **The round button** takes a photo of what you see. **Save** downloads it; **Share** (on phones that can) hands it to another app. **Keep in the jar** makes a small 3D copy of it in this browser (docs/MEMORY_JAR.md).
 - **Wear it in the world** (bottom right, once something is on): your avatar puts on what you are wearing in the mirror, and the app opens the
   World with it, where your friends see it on you.
 - `?debug` after the address shows frames a second and how long the tracker and the drawing take.
@@ -23,7 +23,7 @@ face tracker's files are already there for mirror mode. A friend's camera pictur
 ## Privacy
 
 The camera picture stays in this browser. The face tracker (MediaPipe, the same one mirror mode uses) runs here, from files this app serves; no
-picture is stored or sent. A photo exists only after the shutter is pressed, and leaves the page only when Save or Share is pressed.
+picture is stored or sent. A photo exists only after the shutter is pressed, and leaves the page only when Save or Share is pressed. With Keep in the jar a copy stays in this browser until it is let go there.
 
 ## How it works (`frontend/src/tryon/`)
 
