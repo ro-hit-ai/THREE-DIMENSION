@@ -1,7 +1,7 @@
 # The Gravity Ring
 
 A small world with one strange rule: **down is where you point.** You stand in the middle of a great ring over the clouds. Everything loose falls to where your arm points: sparks, a little flying car, and your own hair. Three rooms; in each, every lamp
-wants a spark. At the end the ring lets go, and nothing is heavy any more. Opened with *Gravity* in the World. It is loaded only then.
+wants a spark. At the end the ring lets go, and nothing is heavy any more. Opened with *Wonders* in the World. It is loaded only then.
 
 ## Pointing
 

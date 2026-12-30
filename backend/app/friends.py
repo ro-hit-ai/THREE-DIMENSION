@@ -42,6 +42,7 @@ from .dating_reveal import Say as Ready
 from .dating_reveal import router as reveal_router
 from .dating_reveal import say as say_ready
 from .dating_video import router as video_router
+from .whispers import router as whispers_router
 
 MAX_BODY = 64 * 1024  # a whole profile is about 10 KB
 SPEECH_A_MINUTE = 60  # for all friends together: the voices are made by this computer
@@ -321,7 +322,7 @@ def create_app(page: Path) -> FastAPI:
     def ready(user_id: str, other_id: str, body: Ready, s: Settings = Depends(get_settings), x_profile_key: str | None = Header(None)):
         return _error(409, "no_photo", "There is no photo to show here. You can use your camera.") if body.how == "photo" else say_ready(user_id, other_id, body, s, x_profile_key)
 
-    for router in (dating_router, matches_router, reports_router, video_router, reveal_router):
+    for router in (dating_router, matches_router, reports_router, video_router, reveal_router, whispers_router):
         app.include_router(router)
 
     app.get("/api/speech/voices")(speech.list_voices)

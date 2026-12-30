@@ -99,7 +99,7 @@ def test_nothing_else_of_the_backend_is_here(inside, client):
     others = set(client.app.openapi()["paths"])
     here = set(door.app.openapi()["paths"]) - {"/", "/enter", "/rooms/info"}
     assert here <= others
-    assert {p.split("/")[2] for p in here} == {"health", "dating", "speech"} and not any("photos" in p for p in here)
+    assert {p.split("/")[2] for p in here} == {"health", "dating", "speech", "whispers"} and not any("photos" in p for p in here)
     for path in ("/api/avatars/" + "0" * 32, "/api/heads", "/api/chat/status", "/api/talking/status", "/docs", "/openapi.json"):
         assert door.get(path).status_code == 404
     assert door.delete("/api/speech").status_code in (404, 405), "one friend does not delete everybody's sound"

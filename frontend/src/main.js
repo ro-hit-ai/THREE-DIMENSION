@@ -623,7 +623,7 @@ story = createStoryDoor({ stage, getAvatar: () => avatar, place(name) { datePlac
 
 // ---- small worlds with one strange rule each (wonders/, docs/GRAVITY_RING.md) ----
 let wonderFromWorld = false;
-wonders = createWonders({ stage, getAvatar: () => avatar, place(name) { datePlace = name; showPlace(); }, reducedMotion: () => mq.matches, allowed: () => (story.on ? 'Finish the story first.' : world.away ? 'Come back from where you are first.' : mayWalk()), tell: (words) => world.tell(words), onOut() { if (wonderFromWorld) document.getElementById('nav-world').click(); }, onEnter() { wonderFromWorld = world.on; if (world.on) world.leave(); if (myPlace.on) myPlace.leave(); clearStage(); } });
+wonders = createWonders({ stage, getAvatar: () => avatar, name: () => { try { return localStorage.getItem('roomName') ?? ''; } catch { return ''; } }, blocked: () => world.lobby.blocked.map((b) => b.tag), block: (tag, name) => world.lobby.blockTag(tag, name), place(name) { datePlace = name; showPlace(); }, reducedMotion: () => mq.matches, allowed: () => (story.on ? 'Finish the story first.' : world.away ? 'Come back from where you are first.' : mayWalk()), tell: (words) => world.tell(words), onOut() { if (wonderFromWorld) document.getElementById('nav-world').click(); }, onEnter() { wonderFromWorld = world.on; if (world.on) world.leave(); if (myPlace.on) myPlace.leave(); clearStage(); } });
 
 dating?.stories?.(story);
 
