@@ -103,7 +103,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
   const friendsBtn = withIcon(button('', () => (glass ? glass.toggle() : document.getElementById('nav-dating')?.click()), 'world-friends-open'), 'friends', 'Friends'); friendsBtn.hidden = true;
   const hopIn = button('', () => lobby.rejoin(), 'world-hop-in primary'); hopIn.hidden = true;
   // what one can do at once, and what goes on now: nobody has to fill in anything or go looking
-  const hangBtn = withIcon(button('', () => lobby.hangout(), 'primary'), 'smile', 'Hang out'), driveBtn = withIcon(button('', () => lobby.drive(), 'primary'), 'car', 'Drive'), storyBtn = withIcon(button('', () => document.dispatchEvent(new Event('open-story'))), 'story', 'Story');
+  const hangBtn = withIcon(button('', () => lobby.hangout(), 'primary'), 'smile', 'Hang out'), driveBtn = withIcon(button('', () => lobby.drive(), 'primary'), 'car', 'Drive'), storyBtn = withIcon(button('', () => document.dispatchEvent(new Event('open-story'))), 'story', 'Story'), gravityBtn = withIcon(button('', () => document.dispatchEvent(new CustomEvent('open-wonder', { detail: 'gravity' }))), 'orbit', 'Gravity'); gravityBtn.title = 'The Gravity Ring: down is where you point';
   hangBtn.title = 'To the rooftop, with whoever is there'; driveBtn.title = 'Off in a car. Others can hop in';
   const going = el('ul', { className: 'world-going', hidden: true }); going.setAttribute('aria-label', 'Going on now'); let goingKey = '';
   function drawGoing() {
@@ -144,7 +144,7 @@ export function initWorld({ stage, opener, getAvatar, describe, rooms, place, pr
   }
   function pickYear(y) { year = y; keepYear(storage, y?.id ?? null); if (y) document.body.dataset.year = y.id; else delete document.body.dataset.year; drawYears(); }
   if (year) document.body.dataset.year = year.id;
-  const ways = el('div', { className: 'world-ways', role: 'group' }, hangBtn, driveBtn, storyBtn, yearBtn, travel.opener, friendsBtn); ways.setAttribute('aria-label', 'What to do'); // round buttons at the other edge; shown with the panel (world.css)
+  const ways = el('div', { className: 'world-ways', role: 'group' }, hangBtn, driveBtn, storyBtn, gravityBtn, yearBtn, travel.opener, friendsBtn); ways.setAttribute('aria-label', 'What to do'); // round buttons at the other edge; shown with the panel (world.css)
   const signs = el('div', { className: 'world-signs', role: 'group' }, ...Object.entries(SIGNS).map(([k, sign]) => { const b = button('', () => lobby.sign(k)); b.append(el('span', { textContent: sign, ariaHidden: 'true' }), k[0].toUpperCase() + k.slice(1)); return b; })); signs.setAttribute('aria-label', 'Signs');
   const sitBtn = button('', () => { const me = lobby.state.me; if (!me) return; if (me.seat !== null) lobby.stand(); else { const n = lobby.seatBy(me.x, me.z, 3); if (n !== null) lobby.sit(n); } }, 'world-sit'), sitWord = document.createTextNode('Sit'); sitBtn.append(icon('sofa'), sitWord); sitBtn.hidden = true; signs.append(sitBtn);
   const petRow = el('div', { className: 'world-pet', role: 'group', hidden: true }); petRow.setAttribute('aria-label', 'Your pet');

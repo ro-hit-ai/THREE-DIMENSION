@@ -26,6 +26,7 @@ import { initRooms } from './rooms/panel.js';
 import { initDating } from './dating/panel.js';
 import { initWorld } from './world/index.js';
 import { createStoryDoor } from './story/door.js';
+import { createWonders } from './wonders/door.js';
 import { initPets } from './pets/index.js';
 import { createFpsMeter, graphicsName } from './stats.js';
 import { createPacer, framesPerSecond } from './framePace.js';
@@ -53,7 +54,7 @@ let dressing = null; // the dress-up panel, made further down
 let presenter = null; // slides beside the avatar (present/), made further down
 let conversation = null; // the two avatars talking (conversation/), made further down
 let world = null; // the avatar world (world/), made further down
-let myPlace = null, story = null, storyFromWorld = false; // one's own flat (home/) and the stories (story/), made further down
+let myPlace = null, story = null, wonders = null, storyFromWorld = false; // one's own flat (home/) and the stories (story/), made further down
 let living = null; // touch to change, the film camera and the mood light (living/), made further down
 const stage = createStage(document.getElementById('stage'));
 const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -600,7 +601,7 @@ const dating = initDating({
 const pets = initPets({
   stage, root: document.getElementById('pet-panel'), getAvatar: () => avatar, speaking: () => speech.speaking, reducedMotion: () => mq.matches, toWorld: () => document.getElementById('nav-world').click(),
   room: { act: (name, of) => rooms.pet(name, of), on: (ray) => rooms.petOn(ray) },
-  where: () => (world?.on || myPlace?.on || story?.on ? 'world' : conversation?.playing || presenter?.on || living?.reveal.scene || !avatar.object3d.parent || !['male', 'female', 'styled'].includes(avatar.kind) ? null : rooms.together ? 'room' : 'stage'),
+  where: () => (world?.on || myPlace?.on || story?.on || wonders?.on ? 'world' : conversation?.playing || presenter?.on || living?.reveal.scene || !avatar.object3d.parent || !['male', 'female', 'styled'].includes(avatar.kind) ? null : rooms.together ? 'room' : 'stage'),
 });
 
 // ---- the avatar world: walk about and meet others (world/, docs/WORLD.md) ----
@@ -618,7 +619,11 @@ world = initWorld({
 myPlace = createDoor({ stage, pets, getAvatar: () => avatar, place(name) { datePlace = name; showPlace(); }, allowed: () => (world.away ? 'Come back from where you are first.' : mayWalk()), onEnter() { if (world.on) world.leave(); clearStage(); } });
 
 // ---- stories one plays (story/, docs/STORY.md) ----
-story = createStoryDoor({ stage, getAvatar: () => avatar, place(name) { datePlace = name; showPlace(); }, rooms, reducedMotion: () => mq.matches, allowed: () => (world.away ? 'Come back from where you are first.' : mayWalk()), tell: (words) => world.tell(words), onOut() { if (storyFromWorld) document.getElementById('nav-world').click(); }, onEnter() { storyFromWorld = world.on; if (world.on) world.leave(); if (myPlace.on) myPlace.leave(); clearStage(); } });
+story = createStoryDoor({ stage, getAvatar: () => avatar, place(name) { datePlace = name; showPlace(); }, rooms, reducedMotion: () => mq.matches, allowed: () => (world.away ? 'Come back from where you are first.' : mayWalk()), tell: (words) => world.tell(words), onOut() { if (storyFromWorld) document.getElementById('nav-world').click(); }, onEnter() { storyFromWorld = world.on; if (world.on) world.leave(); if (myPlace.on) myPlace.leave(); wonders.leave(); clearStage(); } });
+
+// ---- small worlds with one strange rule each (wonders/, docs/GRAVITY_RING.md) ----
+let wonderFromWorld = false;
+wonders = createWonders({ stage, getAvatar: () => avatar, place(name) { datePlace = name; showPlace(); }, reducedMotion: () => mq.matches, allowed: () => (story.on ? 'Finish the story first.' : world.away ? 'Come back from where you are first.' : mayWalk()), tell: (words) => world.tell(words), onOut() { if (wonderFromWorld) document.getElementById('nav-world').click(); }, onEnter() { wonderFromWorld = world.on; if (world.on) world.leave(); if (myPlace.on) myPlace.leave(); clearStage(); } });
 
 dating?.stories?.(story);
 
@@ -639,21 +644,21 @@ function advance(dt, step) {
   speech.tick(dt);
   presenter?.update(dt);
   conversation?.tick(dt); // before the avatar's update: where both look and whose mouth moves
-  myPlace.tick(dt); story.tick(dt); world.tick(dt); // before the avatar's update: how fast it walks
+  myPlace.tick(dt); story.tick(dt); wonders.tick(dt); world.tick(dt); // before the avatar's update: how fast it walks
   avatar.update(dt);
   pets.update(dt);
   rooms.tick(dt); // the other person's avatar, and what this one did, for them
   party.update(dt);
   stage.followHeight(avatar.viewScale);
   living.update(dt);
-  story.late(dt); world.late(dt);
+  story.late(dt); wonders.late(dt); world.late(dt);
   stage.render(step);
 }
 // ---- the share card: a picture of the avatar to send to friends (card/, docs/SHARE_CARD.md) ----
 const card = initCard({
   opener: document.getElementById('card-open'), stage, getAvatar: () => avatar, getLook: () => (avatar.canWear ? dressing.getLook() : {}), fromPhoto: () => !!linkedAvatarId && photo.on && avatar.kind !== 'mannequin', getPet: () => pets.pet,
   scene: () => party.picture ?? (party.place ? placePicture(stage, party.place) : null),
-  allowed: () => whyNoRecording() ?? (isRecording() || recording.drives ? 'Finish the video first.' : presenter?.on ? 'Stop presenting first.' : conversation?.playing ? 'Stop the conversation first.' : world.on || world.away ? 'Leave the avatar world first.' : myPlace.on || story.on ? 'Leave your place first.' : null),
+  allowed: () => whyNoRecording() ?? (isRecording() || recording.drives ? 'Finish the video first.' : presenter?.on ? 'Stop presenting first.' : conversation?.playing ? 'Stop the conversation first.' : world.on || world.away ? 'Leave the avatar world first.' : myPlace.on || story.on || wonders.on ? 'Leave your place first.' : null),
   onOpen() { living?.reveal.end(); speech.stop(); },
 });
 let chat = null; // the AI chat panel, made below
@@ -662,11 +667,11 @@ const pacer = createPacer();
 let turning = false, turnedAt = -Infinity;
 stage.controls.addEventListener('start', () => { turning = true; });
 stage.controls.addEventListener('end', () => { turning = false; turnedAt = performance.now(); }); // it glides on for a moment
-const smooth = (now) => turning || now - turnedAt < 700 || isRecording() || recording.drives || mirror.running || !!conversation?.playing || !!presenter?.playing || !!rooms.view?.peers.length || world.on || myPlace.on;
+const smooth = (now) => turning || now - turnedAt < 700 || isRecording() || recording.drives || mirror.running || !!conversation?.playing || !!presenter?.playing || !!rooms.view?.peers.length || world.on || myPlace.on || wonders.on;
 living = initLiving({
   stage, container: document.getElementById('stage'), getAvatar: () => avatar, editor, dressing, reducedMotion: () => mq.matches,
   speaking: () => speech.speaking, writing: () => !!chat?.writing, turning: () => stage.controls.autoRotate,
-  busy: () => isRecording() || recording.drives || mirror.running || !!conversation?.playing || !!presenter?.on || !!rooms.view?.peers.length || world.on || world.away || myPlace.on || story.on || avatar.kind === 'head3d' || avatar.kind === 'mannequin',
+  busy: () => isRecording() || recording.drives || mirror.running || !!conversation?.playing || !!presenter?.on || !!rooms.view?.peers.length || world.on || world.away || myPlace.on || story.on || wonders.on || avatar.kind === 'head3d' || avatar.kind === 'mannequin',
   tools: {
     card: () => card.open(),
     draw: chooseDrawing,

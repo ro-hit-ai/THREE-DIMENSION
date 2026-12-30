@@ -1,0 +1,14 @@
+/* The Gravity Ring (docs/GRAVITY_RING.md): the page, with the look of the stories (story/story.css). */
+#gravity { position: fixed; inset: 0; z-index: 8; pointer-events: none; } #gravity[hidden], #gravity [hidden] { display: none; }
+#gravity button { pointer-events: auto; } #gravity > header { position: absolute; inset: env(safe-area-inset-top) 0 auto; display: flex; align-items: center; gap: 8px; padding: 10px 12px 34px 18px; background: linear-gradient(rgb(7 8 12 / 0.7), transparent); }
+#gravity h2 { margin: 0; font-size: var(--t-strong); font-weight: 600; } .gravity-nth { margin-inline-end: auto; color: var(--accent-ink); font-size: var(--t-body); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.gravity-low { position: absolute; inset-inline: 0; margin-inline: auto; bottom: calc(12px + env(safe-area-inset-bottom)); width: min(520px, calc(100% - 24px)); display: grid; justify-items: center; gap: 8px; } .gravity-low .story-card { width: 100%; text-align: center; }
+.gravity-ways { display: flex; gap: 8px; } #gravity.over .gravity-ways { display: none; }
+.gravity-pad { display: grid; grid-template-columns: repeat(3, 48px); gap: 4px; pointer-events: auto; } #gravity .gravity-pad button { position: relative; width: 48px; height: 48px; min-height: 0; padding: 0; border-radius: var(--r-card); background: rgb(var(--glass) / 0.8); }
+.gravity-pad button::before { content: ''; position: absolute; inset: 14px; rotate: var(--to); background: currentColor; clip-path: polygon(50% 0, 100% 58%, 64% 58%, 64% 100%, 36% 100%, 36% 58%, 0 58%); }
+/* what the camera sees, as in a mirror: a ring round it says whether the hand is found and whether it pinches */
+.gravity-seen { position: absolute; right: 12px; top: calc(64px + env(safe-area-inset-top)); width: 104px; aspect-ratio: 4 / 3; overflow: hidden; border: 2px solid rgb(255 255 255 / 0.25); border-radius: var(--r-card); } .gravity-seen video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+.gravity-seen.found { border-color: #a9ccff; } .gravity-seen.pinched { border-color: #ffc572; box-shadow: 0 0 18px rgb(255 178 78 / 0.6); }
+body.in-story #stage canvas { touch-action: none; }
+@media (min-width: 700px) { .gravity-low { width: min(520px, calc(100% - 380px)); } .gravity-pad { position: fixed; right: 20px; bottom: 16px; } #gravity.over .gravity-pad { display: none; } }
+@media (max-height: 520px) { .gravity-low { bottom: 8px; gap: 6px; } .gravity-pad { position: fixed; right: 12px; bottom: 8px; } }
