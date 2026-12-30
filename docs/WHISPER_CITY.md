@@ -7,7 +7,7 @@ Opened with *Wonders* in the World. It is loaded only then.
 
 | | |
 |---|---|
-| Walk | hold *Walk* or *Back*, the up and down keys or W and S, or pull the picture up or down. *Next word* goes to the next one by itself |
+| Walk | hold *Walk* or *Back*, the up and down keys or W and S, or pull the picture up or down. *Next word* goes to the next one by itself. No two words hang equally far along, so each can be opened, however many were left at one place |
 | Whisper | *Whisper*, then say it close to the microphone; or write it in the line beside it. Up to 6 words and 40 characters, in any script |
 | Decide | the word floats for you alone until you press *Leave it here* or *Let it go* |
 | Find | the word a step ahead drifts to you, with who left it and when, and its answers above it |
