@@ -29,7 +29,7 @@ const turned = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from)
 
 /** narrow () -> whether the picture is one of a phone held upright: then a lion that runs stays in front of us, in sight. */
 export function createCast({ avatar, calm = false, narrow = () => false }) {
-  const actors = new Map(), phone = createHoloPhone(avatar, { calm }); let set = null, name = '', cue = null, heard = 0, time = 0,  moves = null, says = 'close', kept = null, meets = null; // kept: the lamp or the whistle in our hand; meets: meeting.js, while it is played
+  const actors = new Map(); let phone = createHoloPhone(avatar, { calm }), set = null, name = '', cue = null, heard = 0, time = 0,  moves = null, says = 'close', kept = null, meets = null; // kept: the lamp or the whistle in our hand; meets: meeting.js, while it is played
   const at = (a, [x, y, z, yaw = 0]) => { a.object3d.position.set(x, y, z); a.object3d.rotation.set(0, yaw, 0); };
   function get(id, kind = id) { let a = actors.get(id); if (!a) { a = createHoloAnimal(kind, { calm }); actors.set(id, a); set.group.add(a.object3d); } return a; }
   function clear() { for (const a of actors.values()) a.dispose(); actors.clear(); moves = null; set = null; }
@@ -98,13 +98,16 @@ export function createCast({ avatar, calm = false, narrow = () => false }) {
   };
   return {
     /** A scene begins in this place. The animals are made now, while the screen is still dark. */
-    begin(scene, place, { meeting = null, keeps = null } = {}) { meets = meeting; if (keeps !== kept?.kind) { kept?.dispose(); kept = null; } if (keeps && !kept) { kept = createKeepsake(avatar, keeps, { calm }); phone.close(); says = 'close'; kept.take(); } const stays = set === place && name === scene; if (set !== place) { clear(); set = place; } name = scene; time = 0; cue = null; for (const a of actors.values()) { a.walk(false); a.look(null); a.listen(false); a.lie(false); a.roar(false); a.shut(false); } moves = SCENES[scene]?.(stays) ?? null; moves?.(0); },
+    begin(scene, place, { meeting = null, keeps = null } = {}) { meets = meeting; if (keeps !== kept?.kind) { kept?.dispose(); kept = null; } if (keeps && !kept) { kept = createKeepsake(avatar, keeps, { calm }); phone.drop(); says = 'close'; kept.take(); } const stays = set === place && name === scene; if (set !== place) { clear(); set = place; } name = scene; time = 0; cue = null; for (const a of actors.values()) { a.walk(false); a.look(null); a.listen(false); a.lie(false); a.roar(false); a.shut(false); } moves = SCENES[scene]?.(stays) ?? null; moves?.(0); },
     /** now: what the tale says (tale.js); sits: in the car. */
     update(dt, now, sits) { time += dt; heard += dt; if (now.cue && now.cue !== cue) { cue = now.cue; heard = 0; } actors.get('lion')?.roar(cue === 'roars' && heard < ROARS); moves?.(dt); for (const a of actors.values()) a.update(dt); const want = phoneFor(now, sits);
-      if (kept) { const id = kept.kind === 'whistle' ? 'call' : 'light', k = meets ? meets.far(id) : 0; kept.hold(meets ? k : name === 'answer' ? 1 : 0.35); kept.shine(meets ? 0.45 + (meets.here ? 0.2 : 0) + 0.6 * k : name === 'light' ? 0 : 0.4); if (want !== 'close') { kept.away(); if (!kept.gone) return; } } // the hand is needed for the phone
+      if (kept) { const id = kept.kind === 'whistle' ? 'call' : 'light', k = meets ? meets.far(id) : 0; kept.hold(meets ? k : name === 'answer' ? 1 : 0.35); kept.shine(meets ? 0.45 + (meets.here ? 0.2 : 0) + 0.6 * k : name === 'light' ? 0 : name === 'below' ? 0.2 + 0.5 * Math.min(1, time / 9) : 0.4); // in the old street it grows brighter by itself
+      if (want !== 'close') { kept.away(); if (!kept.gone) return; } } // the hand is needed for the phone
       if (want !== says) { says = want; phone[want](); } },
     /** After the avatar has moved. */
     late(dt) { phone.update(dt); kept?.update(dt); },
+    /** Our body is another one now: it holds what the old one held. */
+    wears(a) { avatar = a; phone.dispose(); phone = createHoloPhone(avatar, { calm }); says = 'close'; if (kept) { const { kind } = kept; kept.dispose(); kept = createKeepsake(avatar, kind, { calm }); kept.take(); } },
     /** Where what we hold is, in the world, or null. */
     keeps(v) { return kept && !kept.gone ? kept.at(v) : null; },
     clear, get scene() { return name; }, get actors() { return actors; }, dispose() { clear(); kept?.dispose(); kept = null; phone.dispose(); },

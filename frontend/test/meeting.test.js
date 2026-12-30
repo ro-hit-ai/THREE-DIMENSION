@@ -77,3 +77,15 @@ test('in the street: he comes out of the dark, backs off facing us, goes to the 
     cast.dispose(); set.dispose(); assert.equal(carried, null);
   }
 });
+
+test('a body that is loaded late holds what the first one held; the lamp comes into the hand after the phone without being taken away again', async () => {
+  const { createCast } = await import('../src/story/cast.js'), { oldcity } = await import('../src/story/places/oldcity.js'), THREE = await import('three');
+  const who = () => { const a = { object3d: new THREE.Group(), bones: {}, bone: () => null, has: null, setCarry(c) { a.has = c; }, setLookAt() {} }; return a; }, first = who(), own = who(), set = oldcity(), cast = createCast({ avatar: first }), run = (n, now) => { for (let i = 0; i < n; i++) { cast.update(0.05, now, false); cast.late(0.05); } };
+  cast.begin('news', { group: new THREE.Group(), spots: {} }); run(60, { step: 'read', by: 'Zoya' }); const phone = first.has; assert.ok(phone); cast.begin('below', set, { keeps: 'lamp' }); run(80, { step: 'read', by: null }); assert.ok(first.has && first.has !== phone && first.has.k > 0.99, 'the lamp');
+  cast.wears(own); run(40, { step: 'read', by: null }); assert.equal(first.has, null); assert.ok(own.has?.k > 0.99); cast.dispose(); assert.equal(own.has, null); set.dispose();
+});
+
+test('the page: the camera gets its limits when the meeting is already there, and no comment swallows code', () => {
+  const page = fs.readFileSync(new URL('../src/story/index.js', import.meta.url), 'utf8'), begin = /function begin\(name\) \{[\s\S]*?\n  \}/.exec(page)[0]; assert.ok(begin.indexOf('meeting = startMeeting') < begin.indexOf('aim();'));
+  for (const f of ['index.js', 'cast.js', 'meeting.js', 'ears.js', 'holo/keepsake.js', 'places/meetingPlace.js']) for (const l of fs.readFileSync(new URL(`../src/story/${f}`, import.meta.url), 'utf8').split('\n')) { const c = / \/\/ (.*)$/.exec(l)?.[1]; if (c) assert.doesNotMatch(c, /;\s*(const |let |if \(|for \(|\w+\.\w+)|\w = .*;/, `${f}: ${c}`); }
+});

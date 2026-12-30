@@ -27,7 +27,7 @@ export function initStory(o) {
   let story = LAST_CIRCUS, picking = null; // picking: which story, before one begins: what then
   let follow = [0, 0], on = false, tale = null, set = null, setName = '', flight = null, dark = 0, going = null, told = '', friend = null, met = false, waits = '', saidKey = '', key = '', drag = null, cast = null, cued = null, time = 0, idle = 0, had = 0, hint = '', spots = new Map();
   let meeting = null, ears = null, plain = false, aside = 0, turned = 0; // a scene one plays (meeting.js); the microphone while the whistle is up; plain: its choices as buttons; how far we stepped aside; how fast the keys turn the picture
-  let pull = null, keyed = 0; // the finger on the picture, and for how long a key has been held
+  let body = null, pull = null, keyed = 0; // the finger on the picture, and for how long a key has been held
   for (const [name, build] of Object.entries(STORY_PLACES)) DATE_PLACES[`story-${name}`] = { real: (options) => (set = build(options)) };
 
   // ---- the screen ----
@@ -60,24 +60,27 @@ export function initStory(o) {
   }
   function begin(name) {
     follow = [0, 0]; idle = had = 0; hint = ''; meeting = null; plain = false; aside = turned = 0; shutEars(); const act = actOf(story, name); set.when?.(act, tale.picks); const s = story.scenes[name]; flight = null;
-    const seat = !!set.spots.seats, me = at4(mine()), a = getAvatar();
-    set.group.position.set(-me[0], -me[1], -me[2]); a.object3d.position.set(0, 0, 0); a.object3d.rotation.set(0, me[3], 0); a.setWalk?.(0); a.setSit?.(seat ? SEATED : null);
+    const me = at4(mine());
+    set.group.position.set(-me[0], -me[1], -me[2]); stand();
+    if (s.task?.kind === 'meet') meeting = startMeeting(s); // before the camera, which has narrower limits then
     aim();
     if (s.task?.kind === 'fly') flight = createFlight({ ids: s.task.ids, found: () => tale.found, onCatch: (id) => tale.find(id), rough: tale.picks.way === 'storm', two: tale.two, leader: !friend?.code || !tale.two, send: (d) => o.rooms.date({ ...d, story: story.id }) });
     o.rooms.debug.remote.ride(tale.two ? spotOf : null);
-    if (s.task?.kind === 'meet') meeting = startMeeting(s);
-    cast.begin(castOf(story, name), set, { meeting, keeps: meeting || KEPT.includes(name) ? tale.picks.take : null }); cued = null; if (s.end) keepEnd(story, s.end);
+    cast.begin(castOf(story, name), set, { meeting, keeps: meeting || KEPT.includes(name) || (story === LAST_CIRCUS && act === 'below' && tale.picks.take === 'lamp') ? tale.picks.take : null }); cued = null; if (s.end) keepEnd(story, s.end);
     ofItsTime(cast.actors, { real: realIn(story, name), hide: story.hide }); // real animals in a story of their own time
     draw();
   }
+  /** Our body, where the scene has it. */
+  function stand() { body = getAvatar(); const { object3d } = body; object3d.position.set(0, 0, 0); object3d.rotation.set(0, at4(mine())[3], 0); body.setWalk?.(0); body.setSit?.(set.spots.seats ? SEATED : null); }
   /** Where each of us is: the one who invited stands at `me`, the other one at `them`; ours is always the middle of the stage. */
   const mine = () => (friend?.code && tale?.two ? 'them' : 'me'), at4 = (which) => { const p = set.spots, s = p.seats?.[which]; return s ?? [p[which][0], 0, p[which][1], p[which][2]]; };
   function spotOf(id) { const a = at4(mine()), b = at4(mine() === 'me' ? 'them' : 'me'); return id === 'me' ? { x: 0, z: 0, yaw: a[3], ahead: !!flight } : { x: b[0] - a[0], z: b[2] - a[2], yaw: b[3], ahead: !!flight }; }
   const theirs = () => (tale?.two ? o.rooms.debug.remote.avatarOf(o.rooms.view?.peer) : null);
   /** The camera at the place's own spot, a little further back on a narrow screen. */
   function aim() {
-    stage.resetView(); Object.assign(controls, { minDistance: 0.5, maxDistance: 30, minPolarAngle: 0.6, maxPolarAngle: 1.75, minAzimuthAngle: meeting ? -0.4 : -Infinity, maxAzimuthAngle: meeting ? 0.4 : Infinity }); // whatever moved it before has ended
+    stage.resetView(); Object.assign(controls, { minDistance: 0.5, maxDistance: 30, minPolarAngle: 0.6, maxPolarAngle: 1.75, minAzimuthAngle: !meeting ? -Infinity : mine() === 'me' ? -0.14 : -0.4, maxAzimuthAngle: !meeting ? Infinity : mine() === 'me' ? 0.4 : 0.14 }); // whatever moved it before has ended
     const { eye, at } = set.spots, g = set.group.position, far = camera.aspect < 0.75 ? 1.12 : 1;
+    if (meeting) Object.assign(controls, { minDistance: 4.5, maxDistance: Math.hypot(...eye.map((e, i) => e - at[i])) * far * 1.04, minPolarAngle: 1.35, maxPolarAngle: 1.58 }); // not behind a wall, nor under the street, nor so that we stand before Noor
     controls.target.set(at[0] + g.x, at[1] + g.y, at[2] + g.z); camera.position.set(at[0] + (eye[0] - at[0]) * far + g.x, at[1] + (eye[1] - at[1]) * far + g.y, at[2] + (eye[2] - at[2]) * far + g.z); controls.update();
   }
 
@@ -163,7 +166,8 @@ export function initStory(o) {
   function placeMarks() {
     const w = canvas.clientWidth, h = canvas.clientHeight, g = set.group.position;
     for (const { b, at } of spots.values()) {
-      if (at) v.set(at[0] + g.x, at[1] + g.y, at[2] + g.z); else if (!cast.keeps(v)) { b.hidden = true; continue; } v.project(camera); // null: it is in our hand b.hidden = v.z > 1 || !!told; const x = ((v.x + 1) / 2) * w, half = 88; b.style.setProperty('--in', `${(Math.max(half, Math.min(w - half, x)) - Math.max(30, Math.min(w - 30, x))).toFixed(0)}px`); // its words stay in the picture
+      if (at) v.set(at[0] + g.x, at[1] + g.y, at[2] + g.z); else if (!cast.keeps(v)) { b.hidden = true; continue; } // no place of its own: it is in our hand
+      v.project(camera); b.hidden = v.z > 1 || !!told; const x = ((v.x + 1) / 2) * w, half = 88; b.style.setProperty('--in', `${(Math.max(half, Math.min(w - half, x)) - Math.max(30, Math.min(w - 30, x))).toFixed(0)}px`); // its words stay in the picture
       b.style.transform = `translate(${Math.max(30, Math.min(w - 30, ((v.x + 1) / 2) * w)).toFixed(1)}px, ${Math.max(90, Math.min(h - 60, ((1 - v.y) / 2) * h)).toFixed(1)}px) translate(-50%, -50%)`; // what is beside the picture has its mark at the edge
     }
   }
@@ -229,6 +233,7 @@ export function initStory(o) {
     tick(dt) {
       if (!on) return; time += dt; if (friend) drawSaid();
       if (going) { if ((dark -= dt) <= 0) arrive(); return; }
+      if (tale && set && body && body !== getAvatar()) { stand(); cast.wears(body); } // our own body was loaded only now
       if (!tale) return; sound.tick(dt, musicFor(actOf(story, tale.scene), tale.picks), ears ? 0.25 : 1);
       tale.tick(dt, { still: !!told }); if (!tale || going || !set) return;
       if (flight) { const flies = tale.now.step === 'do'; controls.enabled = !flies; if (flies) { steer(); helps(dt); } else flight.lean(0, 0); if (flies || tale.now.step === 'rest') flight.tick(dt); set.fly?.(flight.at, flight.ahead); ride(); } else getAvatar().object3d.rotation.set(0, getAvatar().object3d.rotation.y, 0); if (meeting) tickMeeting(dt); if (!tale || !set) return;

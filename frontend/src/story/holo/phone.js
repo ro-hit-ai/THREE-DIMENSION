@@ -69,6 +69,8 @@ export function createHoloPhone(avatar, { calm = false } = {}) {
     /** Up before the chest, with the pane of light over it. */
     open() { if (state === 'closed') take(); state = 'open'; },
     close() { state = 'closed'; },
+    /** Away at once: something else is taken into the hand. */
+    drop() { state = 'closed'; mine = false; up = wide = lit = carry.k = 0; root.visible = false; },
     update(dt) {
       time += dt; const goal = state === 'open' ? 2 : state === 'rings' ? 1 : 0;
       if (state === 'closed' && wide > 0.02) wide = near(wide, 0, dt / 0.3); // first the pane folds, then the arm goes down
