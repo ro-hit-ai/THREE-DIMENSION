@@ -1,7 +1,7 @@
 // Magic Mirror (magic-mirror.html): try glasses and earrings on your own face, live, through the camera. docs/MAGIC_MIRROR.md
 // The camera picture stays in this browser: the face tracker reads it here (src/mirror/tracker.js, all its files served by this app), the
 // picture is drawn on this page and nothing is stored or sent. A photo is made only when the shutter is pressed, and it is saved or shared only
-// when the person presses Save or Share.
+// when the person presses Save or Share, and kept in this browser only when they press Keep in the jar (wonders/jar/).
 import './tryon.css';
 import { CATALOG, HAND_KINDS, KINDS, findItem } from './items.js';
 import { WRIST_SEEN, armEdges, backOfHand, handPoints, isLeft, ringFrame, segment, watchFrame, wristLine } from './hand.js';
@@ -277,7 +277,13 @@ export function startMagicMirror({ loadTracker = () => import('../mirror/tracker
   function drawStill() { scene.render(); }
 
   // ---- the photo ----
-  let photoUrl = null, photoBlob = null;
+  let photoUrl = null, photoBlob = null, jarPhoto = null;
+  const showJar = (words = '', done = false) => { $('mm-jar').hidden = done; $('mm-jar').disabled = false; $('mm-jar-open').hidden = !done; $('mm-jar-says').textContent = words; };
+  /** The Memory Jar (wonders/jar/): a small 3D copy of this photo, kept in this browser. */
+  async function keepInJar() {
+    const mine = jarPhoto; if (!mine) return; $('mm-jar').disabled = true; $('mm-jar-says').textContent = 'Making it 3D…';
+    try { const { putInJar } = await import('../wonders/jar/fromMirror.js'), r = await putInJar(mine.photo, mine.face); if (mine === jarPhoto) showJar(r.ok ? 'It is in the jar, on this device only.' : r.why, r.ok); } catch (e) { console.error('magic mirror: not in the jar', e); if (mine === jarPhoto) showJar('It could not be put in the jar.'); }
+  }
   async function shoot() {
     if (!state.running) return;
     const was = state.split; scene.split(null); scene.render();
@@ -285,6 +291,9 @@ export function startMagicMirror({ loadTracker = () => import('../mirror/tracker
     if (state.mirrored) { g.translate(out.width, 0); g.scale(-1, 1); }
     g.drawImage(gl, 0, 0); g.setTransform(1, 0, 0, 1, 0, 0);
     scene.split(was);
+    // the photo and the face in it as they are now, for the Memory Jar: only if the person asks for it (keepInJar)
+    const crop = scene.size().crop, wide = crop[2] - crop[0], face = lastLandmarks && performance.now() - lastFound < 600 ? lastLandmarks.map((p) => { const x = (p.x - crop[0]) / wide; return { x: (state.mirrored ? 1 - x : x) * out.width, y: ((p.y - crop[1]) / (crop[3] - crop[1])) * out.height, z: ((p.z ?? 0) / wide) * out.width }; }) : null;
+    const clean = Object.assign(document.createElement('canvas'), { width: out.width, height: out.height }); clean.getContext('2d').drawImage(out, 0, 0); jarPhoto = { photo: clean, face }; showJar();
     const s = Math.max(12, out.width / 60); g.font = `600 ${s}px system-ui, sans-serif`; g.fillStyle = 'rgba(255,255,255,0.85)'; g.shadowColor = 'rgba(0,0,0,0.4)'; g.shadowBlur = s / 3;
     g.fillText('Magic Mirror', s, out.height - s);
     photoBlob = await new Promise((ok) => out.toBlob(ok, 'image/jpeg', 0.92));
@@ -298,7 +307,8 @@ export function startMagicMirror({ loadTracker = () => import('../mirror/tracker
     $('mm-flash').classList.remove('go'); void $('mm-flash').offsetWidth; $('mm-flash').classList.add('go');
   }
   $('mm-shutter').addEventListener('click', shoot);
-  $('mm-photo-close').addEventListener('click', () => { $('mm-photo').hidden = true; });
+  $('mm-photo-close').addEventListener('click', () => { $('mm-photo').hidden = true; jarPhoto = null; });
+  $('mm-jar').addEventListener('click', keepInJar);
 
   $('mm-start').addEventListener('click', start);
   $('mm-stop').addEventListener('click', () => { stop(); say('idle'); });

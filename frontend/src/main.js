@@ -447,10 +447,11 @@ function takePhoto() {
 const fromMirror = takeHandoff(localStorage);
 if (fromMirror) try { localStorage.setItem('avatar-studio-look', JSON.stringify(normalizeLook({ ...(kept(localStorage, 'avatar-studio-look', null) ?? startLook(localStorage, keptBody(localStorage)?.kind ?? 'male')), ...fromMirror }))); } catch { /* a private window: nothing is kept */ }
 if (qs.get('go') === 'world') { history.replaceState(null, '', location.pathname); walkInWhenReady(); }
-function walkInWhenReady(tries = 0) {
+if (qs.get('go') === 'jar') { history.replaceState(null, '', location.pathname); walkInWhenReady(0, () => document.dispatchEvent(new CustomEvent('open-wonder', { detail: 'jar' }))); } // the mirror's photo is in the Memory Jar (wonders/jar/)
+function walkInWhenReady(tries = 0, then = () => { if (!document.body.classList.contains('in-world')) document.getElementById('nav-world').click(); }) {
   const ready = avatar?.object3d.parent && ['male', 'female'].includes(avatar.kind) && !document.querySelector('#still:not(.gone)');
-  if (ready) { if (!document.body.classList.contains('in-world')) document.getElementById('nav-world').click(); return; }
-  if (tries < 300) setTimeout(() => walkInWhenReady(tries + 1), 300); // up to a minute and a half for the body to load
+  if (ready) { then(); return; }
+  if (tries < 300) setTimeout(() => walkInWhenReady(tries + 1, then), 300); // up to a minute and a half for the body to load
 }
 dressing = initDressUp(document.getElementById('dress-panel'), document.getElementById('dress-toggle'), {
   onWear(look) { if (!avatar.canWear && wanted !== 'male') showKind('male'); avatar.wear(look); showPlace(look); },

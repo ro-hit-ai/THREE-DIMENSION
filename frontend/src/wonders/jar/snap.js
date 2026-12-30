@@ -1,0 +1,18 @@
+// A moment of one's avatar (docs/MEMORY_JAR.md), for who has no camera or does not want one: drawn once more from the front, with how far each point stands out taken from its own body.
+import * as THREE from 'three';
+import { DEEP, H, W, WIDE, soften, spread } from './shape.js';
+
+const LAYER = 6, HALF = 0.36, TALL = 0.98; // half the depth that is measured; how much of the avatar is in the picture, in metres
+/** middle: of its head in the world. -> { tall, from, picture, mask, depth } */
+export async function snapAvatar({ renderer, scene, avatar, middle, hide = [] }) {
+  const o = avatar.object3d, touched = [], turn = o.rotation.y, eye = new THREE.OrthographicCamera((-TALL * WIDE) / 2, (TALL * WIDE) / 2, TALL / 2, -TALL / 2, 0.1, 20), up = new THREE.Vector3(middle.x, middle.y - 0.17, middle.z); eye.position.set(up.x + 3 * Math.sin(turn), up.y, up.z + 3 * Math.cos(turn)); eye.lookAt(up); eye.updateMatrixWorld();
+  const was = { target: renderer.getRenderTarget(), over: scene.overrideMaterial, back: scene.background, alpha: renderer.getClearAlpha(), shadows: renderer.shadowMap.autoUpdate, clear: renderer.getClearColor(new THREE.Color()), view: renderer.getViewport(new THREE.Vector4()), seen: hide.map((x) => x.visible) }, rt = new THREE.WebGLRenderTarget(W, H, { samples: 4 }), deep = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide }), px = new Uint8Array(4 * W * H), c = document.createElement('canvas');
+  try {
+    // how deep: only the avatar, near and far close round it
+    o.traverse((m) => { if (m.isMesh && !m.layers.isEnabled(LAYER)) { m.layers.enable(LAYER); touched.push(m); } }); eye.layers.set(LAYER); eye.near = 3 - HALF; eye.far = 3 + HALF; eye.updateProjectionMatrix(); scene.overrideMaterial = deep; scene.background = null; renderer.shadowMap.autoUpdate = false; renderer.setClearColor(0, 0); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, eye); renderer.readRenderTargetPixels(rt, 0, 0, W, H, px); renderer.setRenderTarget(was.target);
+    // and how it looks: on the page's own canvas, read before anybody can see it
+    scene.overrideMaterial = was.over; scene.background = was.back; renderer.setClearColor(was.clear, was.alpha); hide.forEach((x) => { x.visible = false; }); eye.layers.set(0); eye.near = 0.1; eye.far = 20; eye.updateProjectionMatrix(); const size = renderer.getSize(new THREE.Vector2()), h = Math.min(size.y, size.x / WIDE), w = h * WIDE, r = renderer.domElement.height / size.y; renderer.setViewport(0, 0, w, h); renderer.setScissor(0, 0, w, h); renderer.setScissorTest(true); renderer.clear(); renderer.render(scene, eye); c.height = Math.min(1024, Math.round(h * r)); c.width = Math.round(c.height * WIDE); c.getContext('2d').drawImage(renderer.domElement, 0, renderer.domElement.height - Math.round(h * r), Math.round(w * r), Math.round(h * r), 0, 0, c.width, c.height);
+  } finally { renderer.setScissorTest(false); renderer.setRenderTarget(was.target); renderer.setViewport(was.view); renderer.setClearColor(was.clear, was.alpha); scene.overrideMaterial = was.over; scene.background = was.back; renderer.shadowMap.autoUpdate = was.shadows; hide.forEach((x, i) => { x.visible = was.seen[i]; }); touched.forEach((m) => m.layers.disable(LAYER)); rt.dispose(); deep.dispose(); }
+  const mask = new Uint8Array(W * H), depth = new Uint8Array(W * H); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x, j = 4 * ((H - 1 - y) * W + x); mask[i] = px[j + 3]; depth[i] = Math.round(255 * Math.min(1, Math.max(0, ((px[j] / 255) * 2 * HALF - HALF + 0.08) / DEEP))); }
+  const picture = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.9)); return { tall: TALL, from: 'avatar', picture, mask: soften(mask), depth: spread(depth, mask) };
+}
