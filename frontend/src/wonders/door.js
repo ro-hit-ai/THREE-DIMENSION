@@ -1,14 +1,29 @@
-// The way into the wonders (docs/GRAVITY_RING.md): small worlds with one strange rule each. Everything behind the door is loaded when it is first opened.
-const ALL = { gravity: () => import('./gravity/index.js').then((m) => m.initGravity) };
+// The way into the wonders (docs/GRAVITY_RING.md, docs/WHISPER_CITY.md): small worlds with one strange rule each. Everything behind the door is loaded when it is first opened.
+import { icon } from '../ui/icons.js';
+
+const ALL = { gravity: () => import('./gravity/index.js').then((m) => m.initGravity), whisper: () => import('./whisper/index.js').then((m) => m.initWhisper) };
+/** What the list says of each. */
+export const WONDERS = [
+  { id: 'gravity', icon: 'orbit', title: 'The Gravity Ring', says: 'Down is where you point' },
+  { id: 'whisper', icon: 'whisper', title: 'The Whisper City', says: 'Whisper a word, and it floats down the street' },
+];
+
+/** The list one chooses from; pick (id) */
+function createList(pick) {
+  const box = Object.assign(document.createElement('dialog'), { id: 'wonders' }), close = Object.assign(document.createElement('button'), { type: 'button', className: 'wonders-close', textContent: 'Close' }), head = Object.assign(document.createElement('h2'), { id: 'wonders-title', textContent: 'Wonders' }); box.setAttribute('aria-labelledby', head.id);
+  const list = WONDERS.map((w) => { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'wonder' }), words = document.createElement('span'); words.append(Object.assign(document.createElement('strong'), { textContent: w.title }), Object.assign(document.createElement('small'), { textContent: w.says })); b.append(icon(w.icon), words); b.addEventListener('click', () => { box.close(); pick(w.id); }); return b; });
+  close.addEventListener('click', () => box.close()); box.addEventListener('click', (e) => { if (e.target === box) box.close(); }); box.append(head, ...list, close); document.body.append(box); return () => box.showModal();
+}
 
 /** o: what the pages need; allowed () -> why one cannot go now, or null; tell (words) shows them for a moment */
-export function createWonders(o, all = ALL) {
-  const made = {}; let now = null, coming = false;
+export function createWonders(o, all = ALL, list = createList) {
+  const made = {}; let now = null, coming = false, show = null;
   async function open(name) {
     const no = o.allowed(); if (no) { o.tell(no); return no; } if (now?.on || coming || !Object.hasOwn(all, name)) return null; coming = true;
     try { made[name] ??= (await all[name]())(o); } catch (e) { console.warn('wonder', e); const why = 'It could not be loaded. Please try again.'; o.tell(why); return why; } finally { coming = false; }
     const late = o.allowed(); if (late) { o.tell(late); return late; } now = made[name]; now.enter(); return null; // something else was begun meanwhile
   }
-  document.addEventListener('open-wonder', (e) => open(e.detail));
-  return { open, get on() { return !!now?.on; }, tick(dt) { now?.tick(dt); }, late(dt) { now?.late(dt); }, leave() { now?.leave(); } };
+  function choose() { if (!now?.on) (show ??= list(open))(); }
+  document.addEventListener('open-wonder', (e) => (e.detail ? open(e.detail) : choose()));
+  return { open, choose, get on() { return !!now?.on; }, tick(dt) { now?.tick(dt); }, late(dt) { now?.late(dt); }, leave() { now?.leave(); } };
 }

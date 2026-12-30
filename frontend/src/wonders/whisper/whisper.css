@@ -1,0 +1,15 @@
+/* The Whisper City (docs/WHISPER_CITY.md): the page, with the look of the stories (story/story.css). */
+#whisper { position: fixed; inset: 0; z-index: 8; pointer-events: none; } #whisper[hidden], #whisper [hidden] { display: none; }
+#whisper :is(button, input, details) { pointer-events: auto; } #whisper > header { position: absolute; inset: env(safe-area-inset-top) 0 auto; display: flex; align-items: center; gap: 8px; padding: 10px 12px 34px 18px; background: linear-gradient(rgb(7 8 12 / 0.7), transparent); }
+#whisper h2 { margin: 0; margin-inline-end: auto; font-size: var(--t-strong); font-weight: 600; }
+.whisper-low { position: absolute; inset-inline: 0; margin-inline: auto; bottom: calc(12px + env(safe-area-inset-bottom)); width: min(520px, calc(100% - 24px)); display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.whisper-card { max-height: 46vh; max-height: 46dvh; overflow: auto; } .whisper-card :is(p, li) { overflow-wrap: anywhere; } .whisper-card small { color: var(--accent-ink); font-size: var(--t-body); line-height: 1.4; } .whisper-card .story-does button { flex: 1 1 40%; }
+.whisper-found { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; } .whisper-found strong { font-size: 20px; }
+.whisper-card summary { min-height: 32px; align-content: center; color: var(--accent-ink); font-size: var(--t-body); cursor: pointer; } .whisper-card ul { list-style: none; display: grid; gap: 8px; margin: 6px 0 0; padding: 0; } .whisper-card li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; font-size: var(--t-body); }
+.whisper-acts { display: flex; flex-wrap: wrap; gap: 6px; } #whisper .whisper-small { min-height: 44px; padding: 0 14px; border-radius: var(--r-pill); background: rgb(255 255 255 / 0.08); font-size: var(--t-body); font-weight: 500; }
+.whisper-write button { padding: 0 18px; font-weight: 600; } #whisper.hearing .whisper-write button { box-shadow: 0 0 0 4px rgb(255 197 114 / 0.35), 0 0 26px rgb(255 178 78 / 0.55); }
+.whisper-ways { display: flex; justify-content: center; gap: 8px; } .whisper-ways button { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+body.in-story #stage canvas { touch-action: none; }
+@media (max-width: 360px) { .whisper-write button { padding: 0 12px; } }
+@media (max-height: 520px) { .whisper-low { bottom: 8px; gap: 6px; } .whisper-card { max-height: 40dvh; padding: 8px 14px; } }
+@media (max-height: 520px) and (min-width: 700px) { .whisper-low { inset-inline: auto 12px; margin: 0; width: min(380px, 46%); } }

@@ -19,6 +19,7 @@ from .lobby_dating import LobbyDating
 from .rooms import start_room_server
 from .speech import router as speech_router
 from .talking_api import router as talking_router
+from .whispers import router as whispers_router
 
 settings = get_settings()
 
@@ -50,6 +51,7 @@ app.include_router(dating_photos_router)
 app.include_router(dating_reports_router)
 app.include_router(dating_reveal_router)
 app.include_router(dating_video_router)
+app.include_router(whispers_router)
 
 
 @app.get("/api/health")

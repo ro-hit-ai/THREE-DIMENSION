@@ -18,6 +18,9 @@ export const SAY_MOST = 200, SAY_EVERY = 1, SAY_BURST = 5, LOG_MOST = 60; // as 
 export const PATIENCE = 45; // seconds an invitation waits for its answer
 const BESIDE = 1.1, MET_MOST = 200; // metres from someone we walked to
 
+/** What the server knows this browser by, on the square and on the street of the Whisper City. */
+export function browserKey(storage, random = () => crypto.randomUUID()) { let key = storage.getItem(KEEP.key); if (!/^[\w-]{16,64}$/.test(key ?? '')) { key = random(); storage.setItem(KEEP.key, key); } return key; }
+
 const PROFILE = /^[0-9a-f]{32}$/;
 const num = (v, most) => (Number.isFinite(v) ? Math.max(-most, Math.min(most, v)) : 0);
 export const turnTo = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
@@ -66,7 +69,7 @@ export function createLobby({ connect, describe, storage, onChange = () => {}, o
   const keepBlocked = () => storage.setItem(KEEP.blocked, JSON.stringify(blocked.slice(-500)));
   const post = (type, more = {}) => link?.send({ type: `lobby-${type}`, ...more });
 
-  function ourKey() { let key = storage.getItem(KEEP.key); if (!/^[\w-]{16,64}$/.test(key ?? '')) { key = random(); storage.setItem(KEEP.key, key); } return key; }
+  const ourKey = () => browserKey(storage, random);
   function tellWhere() { const { me } = s, at = { x: +me.x.toFixed(2), z: +me.z.toFixed(2), yaw: +me.yaw.toFixed(2) }, key = JSON.stringify(at); if (key !== sent) { sent = key; post('move', at); } }
   function enter() {
     const d = describe();
