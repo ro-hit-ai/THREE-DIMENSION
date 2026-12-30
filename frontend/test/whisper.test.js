@@ -7,7 +7,7 @@ import { createWonders, WONDERS } from '../src/wonders/door.js';
 import { createWord, lines } from '../src/wonders/whisper/floating.js';
 import { whisperPlace } from '../src/wonders/whisper/place.js';
 import { createStreet } from '../src/wonders/whisper/street.js';
-import { APART, LONG, TEXT_MOST, WORDS_MOST, ago, before, createWalk, hang, next, whisper, wordsOf } from '../src/wonders/whisper/words.js';
+import { LONG, STEP, TEXT_MOST, WORDS_MOST, ago, before, createWalk, hang, next, whisper, wordsOf } from '../src/wonders/whisper/words.js';
 
 const word = (id, spot, more = {}) => ({ id, text: `w${id}`, name: 'Asha', at: '2026-12-30T10:00:00+00:00', spot, mine: false, answers: [], ...more });
 const store = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), m }; };
@@ -24,8 +24,16 @@ test('page and server agree on how long a whisper and the street are', () => {
 
 test('every word finds a place of its own near where it was left, and who came first keeps it', () => {
   const many = Array.from({ length: 48 }, (_, i) => word(i + 1, 30)), hung = hang(many); assert.equal(new Set(hung.map((h) => h.w.id)).size, 48);
-  for (const h of hung) { assert.ok(h.s >= 1 && h.s <= LONG - 1); for (const g of hung) if (g !== h && g.x === h.x) assert.ok(Math.abs(g.s - h.s) >= APART); } assert.equal(hung.find((h) => h.w.id === 1).s, 30);
+  for (const h of hung) { assert.ok(h.s >= 1 && h.s <= LONG - 1); for (const g of hung) if (g !== h) assert.ok(Math.abs(g.s - h.s) >= (g.x === h.x ? 2 : 1) * STEP - 1e-9); } assert.ok(Math.abs(hung.find((h) => h.w.id === 1).s - 30) <= STEP / 2);
   const some = many.slice(0, 5), was = hang(some); for (const h of hang([...some, word(99, 30)])) if (h.w.id !== 99) assert.equal(h.s, was.find((x) => x.w.id === h.w.id).s); assert.deepEqual(hang([]), []);
+});
+
+test('every word can be opened, by walking and with Next word, however many were left at one place', () => {
+  const py = fs.readFileSync(new URL('../../backend/app/whispers.py', import.meta.url), 'utf8'), shown = Number(py.match(/SHOWN, ANSWERS = (\d+)/)[1]);
+  for (const n of [1, 2, 6, shown, shown + 12]) for (const spot of [0, 3.5, 30, LONG]) {
+    const hung = hang(Array.from({ length: n }, (_, i) => word(i + 1, spot))), walked = new Set(), pressed = new Set(), w = createWalk(); w.s = 0; while (w.s < LONG) { w.tick(1 / 30, 1); const h = before(hung, w.s); if (h) walked.add(h.w.id); } assert.equal(walked.size, n, `walking: ${n} at ${spot}`);
+    const u = createWalk(); let now = before(hung, u.s); for (let i = 0; i < n; i++) { const to = next(hung, now); u.to = Math.max(0, to.s - 1.5); for (let t = 0; t < 60 && u.to !== null; t += 1 / 30) u.tick(1 / 30, 0); now = before(hung, u.s); assert.equal(now, to, `Next word: ${n} at ${spot}`); pressed.add(now.w.id); } assert.equal(pressed.size, n);
+  }
 });
 
 test('the word a step ahead is read, and Next word goes round all of them', () => {

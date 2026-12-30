@@ -1,6 +1,6 @@
 // The words of the Whisper City (docs/WHISPER_CITY.md): what can be one, where they hang along the street, and which one stands before. No DOM, no three.js. The server checks all of it again (backend/app/whispers.py).
 export const LONG = 64, TEXT_MOST = 40, WORDS_MOST = 6; // metres of street; characters and words of a whisper
-export const REACH = 2.6, APART = 2.3; // metres at which a word is read; between two on the same side
+export const REACH = 2.6, STEP = 1.25; // metres at which a word is read; from one place to the next, which is on the other side
 const SIDES = [-1.25, 1.25], HIGH = [1.75, 2.15, 1.95], WALK = 1.9; // where they hang; metres a second
 
 const UNSEEN = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, CONTACT = /(?:\d[\s().+-]*){7,}|@\S|\S@|https?:|www\./i;
@@ -18,12 +18,12 @@ const one = (w) => ({ id: w.id, text: line(w.text, TEXT_MOST), name: line(w.name
 /** What the server sent, checked. */
 export const wordsOf = (list) => (Array.isArray(list) ? list : []).filter((w) => w && Number.isInteger(w.id) && typeof w.text === 'string').map((w) => ({ ...one(w), answers: (Array.isArray(w.answers) ? w.answers : []).filter((a) => a && Number.isInteger(a.id)).map(one) }));
 
-/** Where each hangs: beside the way at the spot where it was left, or as near to it as there is room. -> [{ w, x, y, s }], along the street. */
+/** Where each hangs: at the free place nearest to where it was left. The places are one after the other along the street, by turns on its left and right, so no two are equally far on: each can be walked up to, read, answered and reported. -> [{ w, x, y, s }], along the street. */
 export function hang(words) {
-  const taken = SIDES.map(() => []), out = [];
+  const from = 1, to = LONG - 1, step = Math.min(STEP, (to - from) / Math.max(1, words.length - 1)), n = Math.floor((to - from) / step + 1e-6) + 1, taken = new Set(), out = []; // more than the server ever shows: closer together
   for (const w of [...words].sort((a, b) => a.id - b.id)) { // who came first keeps the place when others come
-    let best = null; for (let k = 0; k < SIDES.length; k++) { const side = (w.id + k) % SIDES.length; for (let d = 0; d <= LONG; d += 0.5) { const s = [w.spot + d, w.spot - d].find((v) => v >= 1 && v <= LONG - 1 && taken[side].every((t) => Math.abs(t - v) >= APART)); if (s !== undefined) { if (!best || d < best.d) best = { side, s, d }; break; } } }
-    const { side, s } = best ?? { side: w.id % 2, s: num(w.spot, LONG) }; taken[side].push(s); out.push({ w, x: SIDES[side], y: HIGH[w.id % HIGH.length], s });
+    let best = -1, least = Infinity; for (let k = 0; k < n; k++) { const d = Math.abs(from + k * step - num(w.spot, LONG)); if (!taken.has(k) && d < least) { best = k; least = d; } }
+    taken.add(best); out.push({ w, x: SIDES[best % 2], y: HIGH[best % HIGH.length], s: from + best * step });
   }
   return out.sort((a, b) => a.s - b.s);
 }
