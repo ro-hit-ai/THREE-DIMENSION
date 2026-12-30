@@ -1,0 +1,43 @@
+// The Heartbeat Door (docs/HEARTBEAT_DOOR.md): what is a fingertip, reading a pulse and saying nothing when there is none, the made-up heart, doors and dark, and the picture.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import test from 'node:test';
+import { DOORS, HALL, breathAt, createHeart, createNight } from '../src/wonders/heart/night.js';
+import { heartPlace } from '../src/wonders/heart/place.js';
+import { createPulse, look } from '../src/wonders/heart/pulse.js';
+
+const dice = (seed) => { let s = seed * 7919; return () => ((s = (s * 16807) % 2147483647) / 2147483647); }, grain = (r) => { let a = 0; for (let i = 0; i < 6; i++) a += r(); return (a - 3) / 0.7; };
+const beat = (ph) => { const x = ph % 1; return Math.exp(-((x - 0.18) ** 2) / 0.006) + 0.45 * Math.exp(-((x - 0.48) ** 2) / 0.012); };
+/** A finger on the camera for some seconds: what the pulse said, from the tenth second on. */
+function finger({ bpm, amp = 1.2, fps = 30, long = 24, seed = 1, p = createPulse(), from = 0 }) { const r = dice(seed), out = []; let ph = 0, t = from; while (t < from + long) { const dt = (1 + 0.3 * (r() - 0.5)) / fps; t += dt; ph += ((dt * bpm) / 60) * (1 + 0.04 * Math.sin(t * 1.5)); const o = p.put({ finger: true, level: [170 + 6 * Math.sin(t * 0.7) - amp * beat(ph) + 0.12 * grain(r), 30 + 0.12 * grain(r)] }, t); if (t > from + 10) out.push(o.bpm); } return { out, p, t }; }
+
+test('a fingertip is red all over; a room, a red wall with things on it or the dark is none', () => {
+  const pic = (f) => { const p = new Uint8ClampedArray(4 * 24 * 18); for (let i = 0; i < 24 * 18; i++) p.set([...f(i % 24, Math.floor(i / 24)), 255], 4 * i); return p; };
+  assert.equal(look(pic((x) => [180 - x, 40, 35])).finger, true); assert.equal(look(pic(() => [90, 30, 25])).finger, true, 'without a lamp'); assert.equal(look(pic(() => [120, 110, 100])).finger, false); assert.equal(look(pic((x, y) => (x + y) % 6 < 3 ? [230, 40, 40] : [60, 10, 10])).finger, false); assert.equal(look(pic(() => [6, 2, 2])).finger, false); assert.equal(look(pic(() => [230, 170, 150])).finger, false, 'a hand further off');
+});
+test('it reads the pulse, slow and quick, at 30 and at 15 pictures a second', () => { for (const fps of [30, 15]) for (const bpm of [50, 64, 80, 110, 150]) { const { out } = finger({ bpm, fps, amp: 1.6, seed: bpm + fps }), good = out.filter((x) => x && Math.abs(x - bpm) < 5).length / out.length; assert.ok(good > 0.9, `${bpm} at ${fps}: ${good.toFixed(2)}, ${out.at(-1)}`); } });
+test('where there is no pulse it mostly says nothing', () => { let said = 0, all = 0; for (let seed = 1; seed <= 20; seed++) { const { out } = finger({ bpm: 70, amp: 0, seed }); said += out.filter(Boolean).length; all += out.length; } assert.ok(said / all < 0.08, String(said / all)); });
+test('a finger that is lifted is forgotten, and the next one begins anew', () => {
+  const { p, t } = finger({ bpm: 72 }); assert.ok(p.now().bpm); let o; for (let i = 1; i < 30; i++) o = p.put({ finger: false, level: [100, 90] }, t + i / 30); assert.deepEqual([o.finger, o.bpm, o.filled], [false, null, 0]); const again = finger({ bpm: 95, p, from: t + 2, seed: 4 }); assert.ok(Math.abs(again.out.at(-1) - 95) < 5); assert.ok(p.now(true).wave.length <= 120);
+});
+
+test('the ring grows for four seconds and shrinks for six, without a jump', () => { assert.deepEqual([breathAt(0).size, breathAt(4).size, breathAt(10).size].map((x) => +x.toFixed(6)), [0, 1, 0]); assert.equal(breathAt(1).in, true); assert.equal(breathAt(5).in, false); let was = breathAt(0).size; for (let t = 0; t < 30; t += 0.02) { const s = breathAt(t).size; assert.ok(s >= 0 && s <= 1 && Math.abs(s - was) < 0.03); was = s; } });
+
+/** Somebody plays to the end. walk (night, heart): whether they walk now; breath (ring): whether they breathe in; reads: their real pulse, or null */
+function play({ walk = () => true, breath = (r) => r.in, reads = null, most = 900 } = {}) { const heart = createHeart(), heard = [], night = createNight({ heart, on: { door: (n) => heard.push(`door ${n}`), opening: (n) => heard.push(`opening ${n}`), hall: (n) => heard.push(`hall ${n}`), caught: () => heard.push('caught'), end: () => heard.push('end') } }); let t = 0; for (; t < most && night.phase !== 'end'; t += 0.05) { const ring = breathAt(t), w = night.phase === 'hall' && walk(night, heart); if (reads) heart.read(reads(night, t), t); heart.tick(0.05, { walks: night.walks, fear: night.near, breath: night.phase === 'door' ? breath(ring) : null, ring }); night.tick(0.05, { walk: w }); assert.ok(night.s >= 0 && night.s <= HALL && night.full >= 0 && night.full <= 1); } return { t, heard, night, caught: heard.filter((x) => x === 'caught').length }; }
+test('who breathes with the ring and rests on the way gets through without the dark; who only runs meets it', () => {
+  const careful = play({ walk: (n) => n.time % 8 < 5 }); assert.deepEqual(careful.heard, ['opening 0', 'hall 1', 'door 1', 'opening 1', 'hall 2', 'door 2', 'opening 2', 'end']); assert.ok(careful.t > 60 && careful.t < 200, String(careful.t)); assert.ok(play().caught >= 1); assert.equal(careful.night.n, DOORS);
+});
+test('nobody is kept before a door for ever: badly breathed, not at all, or with a heart that stays quick', () => { for (const how of [{ breath: (r) => !r.in }, { breath: () => false }, { reads: (n, t) => (t < 3 ? 60 : 82) }, { reads: () => 105 }]) { const r = play(how); assert.equal(r.night.phase, 'end', JSON.stringify(r.heard)); assert.ok(r.t < 420, String(r.t)); } });
+test('a real heart is measured against its own calm, not against other people\'s', () => {
+  const quick = createHeart(); for (let t = 0; t < 30; t++) quick.read(98, t); assert.equal(quick.calm(), true, 'always quick, and calm'); assert.equal(quick.fast, 0); for (let t = 30; t < 34; t++) quick.read(122, t); assert.equal(quick.calm(), false); assert.ok(quick.fast > 0.5); quick.read(null, 35); assert.equal(quick.calm(), false, 'unknown is not calm'); quick.forget(); assert.equal(quick.known, false); assert.equal(quick.reads, false);
+});
+test('the dark comes with a quick heart, goes back from a calm one, and waits while the finger is off', () => {
+  const at = (bpm) => { const heart = createHeart(); for (let t = 0; t < 20; t++) heart.read(65, t); const n = createNight({ heart }); Object.assign(n, { phase: 'hall', n: 1, s: 10, dark: 6, time: 2 }); for (let i = 0; i < 8; i++) heart.read(bpm, 20 + i / 10); return n; }; const quick = at(95), calm = at(65); for (let i = 0; i < 20; i++) { quick.tick(0.05); calm.tick(0.05); } assert.ok(quick.dark > 6.8); assert.ok(calm.dark < 6); const wait = at(95); wait.held = true; for (let i = 0; i < 100; i++) wait.tick(0.05, { walk: true }); assert.equal(wait.dark, 6); assert.equal(wait.s, 10); assert.equal(wait.walks, false);
+});
+test('who is caught goes on from the last lamp they passed', () => { const heart = createHeart(), n = createNight({ heart }); Object.assign(n, { phase: 'hall', n: 1, s: 10, dark: 9.9, time: 2 }); for (let i = 0; i < 4; i++) n.tick(0.05); assert.equal(n.phase, 'caught'); for (let i = 0; i < 40; i++) n.tick(0.05); assert.equal(n.phase, 'hall'); assert.ok(Math.abs(n.s - 8.4) < 1e-9); assert.ok(n.dark < n.s - 4); });
+
+test('the house: the door opens, the lamps go out behind one, all numbers stay numbers, and nothing is left behind', () => {
+  for (const still of [false, true]) { const p = heartPlace({ calm: () => still }), kept = new Set(); p.group.traverse((o) => { if (o.geometry) { if (!o.isSprite) kept.add(o.geometry); for (const m of [o.material].flat()) kept.add(m); } }); const go = (s) => { for (let i = 0; i < s * 30; i++) p.update(1 / 30); }; p.hall(1); p.walk(8, 6); p.ring({ full: 0.5, size: 0.3, beat: 1 }); go(1); const door = p.group.getObjectByName('door'), leaf = door.children.find((c) => c.children.length > 4); assert.ok(Math.abs(leaf.rotation.y) < 0.01); p.open(); go(3); assert.ok(leaf.rotation.y > 1.5); p.end(true); assert.equal(p.ended, true); go(2); p.group.traverse((o) => assert.ok([...o.position.toArray(), o.rotation.y, ...o.scale.toArray()].every(Number.isFinite))); p.end(false); p.hall(0); let gone = 0; for (const x of kept) x.addEventListener('dispose', () => gone++); p.dispose(); assert.equal(gone, kept.size); }
+});
+test('nothing of the picture or the pulse is kept or sent', () => { for (const f of fs.readdirSync(new URL('../src/wonders/heart/', import.meta.url))) assert.doesNotMatch(fs.readFileSync(new URL(`../src/wonders/heart/${f}`, import.meta.url), 'utf8'), /fetch\(|XMLHttp|WebSocket|sendBeacon|localStorage|sessionStorage|indexedDB|toBlob|toDataURL|MediaRecorder|console\.log|audio: true/, f); });
