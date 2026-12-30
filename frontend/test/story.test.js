@@ -22,8 +22,8 @@ test('every way through the first story comes to an end, and every end can be re
 
 test('its words are short enough for a phone, and every scene has a place and something to read', () => {
   for (const [name, s] of Object.entries(LAST_CIRCUS.scenes)) {
-    assert.ok(PLACES.includes(s.place), name); assert.ok(s.says.length >= 2, name);
-    for (const l of s.says) assert.ok((l.text ?? l).length <= 130, `${name}: ${l.text ?? l}`);
+    assert.ok(PLACES.includes(s.place), name); const h = s.heard, said = h ? [h.shy, ...h.here, h.still, h.short, h.blow, h.noears, ...Object.values(h.lost), h.seen] : s.says; assert.ok(said.length >= 2, name);
+    for (const l of said) assert.ok((l.text ?? l).length <= 130, `${name}: ${l.text ?? l}`);
     for (const o of s.choice?.options ?? []) assert.ok(o.words.length <= 34, o.words);
     if (s.found) assert.deepEqual(Object.keys(s.found), s.task.ids);
     for (const w of waysThrough(LAST_CIRCUS)) assert.ok(needs(s.task, w.picks) <= (s.task?.ids.length ?? 0));

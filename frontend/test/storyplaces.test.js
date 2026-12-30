@@ -14,7 +14,7 @@ const fine = (list) => list.every((v) => Number.isFinite(v));
 
 for (const [name, [build, scenes]] of Object.entries(PLACES)) test(`${name}: light, whole, and gone completely afterwards`, () => {
   const place = build(), all = parts(place.group), triangles = all.reduce((n, o) => n + (o.isPoints || o.isLineSegments ? 0 : ((o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3) * (o.geometry.instanceCount < 1e6 ? o.geometry.instanceCount : 1)), 0);
-  assert.ok(triangles < 60000, `${triangles} triangles`); assert.ok(all.length <= 15, `${all.length} meshes`); place.group.traverse((o) => assert.ok(!o.isLight));
+  assert.ok(triangles < 60000, `${triangles} triangles`); assert.ok(all.length <= 18, `${all.length} meshes`); place.group.traverse((o) => assert.ok(!o.isLight));
   for (const o of all) assert.ok(fine([...o.geometry.attributes.position.array]), o.name);
   for (const k of ['eye', 'at', 'me', 'them']) assert.ok(place.spots[k].length === 3 && fine(place.spots[k]), k); assert.ok(place.background && place.light && place.fog.length === 3);
   for (const s of scenes) for (const picks of [{}, { way: 'storm', take: 'lamp' }, { way: 'towers', take: 'whistle' }]) { place.when(s, picks); for (let i = 0; i < 20; i++) place.update(0.1); }

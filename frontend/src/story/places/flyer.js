@@ -104,6 +104,8 @@ export function createFlyer() {
   const glass = kit.mesh(join(drop), shiny(u, { transparent: true, opacity: 0.05, depthWrite: false }), 'glass'); glass.renderOrder = 13;
   return {
     group, floor: FLYER.floor, sit: FLYER.sit, wheelAt, seats: [-1, 1].map((s) => ({ x: s * SEAT.x, y: SEAT.y, z: SEAT.z })),
-    steer(angle) { hand.rotation.z = -1.6 * Math.min(0.5, Math.max(-0.5, angle || 0)); }, warm(k) { u.warm.value = 0.75 + 1.1 * Math.min(1, Math.max(0, k)); }, night(k) { u.night.value = k; }, glass(on) { glass.visible = on; }, dispose() { kit.dispose(); },
+    steer(angle) { hand.rotation.z = -1.6 * Math.min(0.5, Math.max(-0.5, angle || 0)); }, warm(k) { u.warm.value = 0.75 + 1.1 * Math.min(1, Math.max(0, k)); }, night(k) { u.night.value = k; }, glass(on) { glass.visible = on; },
+    /** The glass swings up from behind, 0 to 1. */
+    open(k) { const a = -0.95 * k, y = 0.95, z = MID - LONG; glass.rotation.x = a; glass.position.set(0, y - y * Math.cos(a) + z * Math.sin(a), z - y * Math.sin(a) - z * Math.cos(a)); }, dispose() { kit.dispose(); },
   };
 }

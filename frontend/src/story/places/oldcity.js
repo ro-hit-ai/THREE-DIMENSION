@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { FINISH, createKit, dome, fade, grain, paint, pipe, seeded, smooth, soft, strip } from '../../places/kit.js';
 import { air, hills, lights } from './heights.js';
+import { meetingPlace } from './meetingPlace.js';
 
 const KERB = 2.15, WALL = 4.3, END = -37, HIGH = 3.62, MOST = 9; // half the road, half the lane; where a house closes it; the lamps' height; how many lights there are
 const POSTS = [[-1, -6.4], [1, -9.6], [-1, -13.6], [1, -18], [-1, -22.4], [1, -26.6], [-1, -30.8]]; // side and z; the first four are l1 to l4
@@ -147,29 +148,32 @@ export function oldcity({ calm = () => false, year = null } = {}) {
   }
 
   const EYES = [0.32, 0.66, -25], gold = lights(kit, u, [...heads.map(() => ({ colour: WARM, size: 2.7 })), { colour: GOLD, size: 6 }, { colour: WARM, size: 5 }, { colour: '#dfe8b8', size: 0.36 }, { colour: '#dfe8b8', size: 0.36 }], { loose: true, name: 'glow' });
+  const meet = grown ? meetingPlace(kit, { calm }) : null; // Zoya's car has brought us here
   kit.done();
 
-  const have = Array(MOST).fill(0), want = Array(MOST).fill(0), lit = new Set(); const MIST = own.mist.value.clone(); let dusk = 1, scene = 'below', time = 0, open = 0, eyes = 0, gone = -1, day = 1; // gone: seconds since they went; day: how light it gets
+  const have = Array(MOST).fill(0), want = Array(MOST).fill(0), lit = new Set(); const MIST = own.mist.value.clone(); let dusk = 1, weak = 1, scene = 'below', time = 0, open = 0, eyes = 0, gone = -1, day = 1; // gone: seconds since they went; day: how light it gets
   const place = {
     group: kit.group, background: '#24333f', fog: ['#24333f', 14, 60], light: { key: 0.62, keyTint: 0xb4c8dc, front: 3.0, frontTint: 0xd8d4cc, rim: 2.4, rimTint: 0xa8c4dc, room: 1 },
-    spots: { eye: [0, 2.05, 5.2], at: [0, 1.62, -2], me: [-0.68, 0.5, 2.75], them: [0.72, 0.35, -2.8], ...Object.fromEntries(NAMES.map((n, i) => [n, heads[i]])), lion: [0.42, 0, -2.7, -0.12], eyes: EYES },
+    spots: { eye: [0, 2.05, 5.2], at: [0, 1.62, -2], me: [-0.68, 0.5, 2.75], them: [0.72, 0.35, -2.8], ...Object.fromEntries(NAMES.map((n, i) => [n, heads[i]])), lion: [0.42, 0, -2.7, -0.12], eyes: EYES, ...(meet && { meet: meet.spots }) },
     when(name) {
-      scene = name; time = 0; lit.clear(); open = eyes = 0; gone = -1; if (name !== 'answer') dusk = 1; if (name !== 'dawn') day = 1;
+      scene = name; time = 0; weak = 1; meet?.ready(false); for (const id of ['home', 'free']) meet?.far(id, 0); lit.clear(); open = eyes = 0; gone = -1; if (name !== 'answer') dusk = 1; if (name !== 'dawn') day = 1;
       Object.assign(place.spots, name === 'dawn' ? DAWN : EVER);
     },
     cue(what) { if (scene === 'dawn' && what === 'leaves') gone = 0; },
+    /** For the meeting: whether the things can be used now, how far each is, and how strong Noor's light is. */
+    meet(ready, far, light = 1) { meet?.ready(ready); for (const id of ['home', 'free']) meet?.far(id, far(id)); weak = light; },
     lit(id) { if (NAMES.includes(id)) lit.add(id); },
     update(dt, camera) {
-      time += dt; if (gone >= 0) gone += dt; const t = calm() ? 0 : time; day += ((scene === 'dawn' ? (gone >= 0 ? 6.5 : 1.8) : 1) - day) * (1 - Math.exp(-(gone >= 0 ? 0.22 : 0.12) * dt)); own.day.value = day;
+      time += dt; meet?.update(dt); if (gone >= 0) gone += dt; const t = calm() ? 0 : time; day += ((scene === 'dawn' ? (gone >= 0 ? 6.5 : 1.8) : 1) - day) * (1 - Math.exp(-(gone >= 0 ? 0.22 : 0.12) * dt)); own.day.value = day;
       for (let i = 0; i < 7; i++) want[i] = scene === 'below' ? (lit.has(NAMES[i]) ? 1 : 0) : scene === 'light' ? (i < 4 || time > 1.5 + (i - 3) * 1.1 ? 1.1 : 0) : scene === 'answer' ? (i < 4 ? 0.5 - 0.06 * i : 0) : i < 4 && gone < 4 + 3 * i ? 0.85 : 0; // at dawn they are put out one after the other
-      want[LION] = scene === 'noor' ? 0.5 : scene === 'light' ? 0.35 : scene === 'answer' ? 0.35 : scene === 'dawn' && gone < 0 ? 0.4 : 0; want[GLOW] = scene === 'below' ? 0.75 + 0.3 * Math.sin(t * 1.3) * Math.sin(t * 0.47 + 1) : 0;
+      want[LION] = scene === 'noor' ? 0.5 * weak : scene === 'light' ? 0.35 : scene === 'answer' ? 0.35 : scene === 'dawn' && gone < 0 ? 0.4 : 0; want[GLOW] = scene === 'below' ? 0.75 + 0.3 * Math.sin(t * 1.3) * Math.sin(t * 0.47 + 1) : 0;
       let all = 0; for (let i = 0; i < MOST; i++) { have[i] += (want[i] - have[i]) * (1 - Math.exp(-(i < 7 ? 1.7 : 1.2) * dt)); own.lamps.value[i].w = have[i]; if (i < 7) { all += have[i] / 7; gold.set(i, ...heads[i], 0.62 * have[i]); } }
       own.wake.value = all; dusk += ((scene === 'answer' ? 0.5 : 1) - dusk) * (1 - Math.exp(-0.8 * dt)); own.mist.value.copy(MIST).multiplyScalar(dusk * day); sky.material.color.setScalar(dusk * day); gold.set(7, ALLEY[0] - 0.9, ALLEY[1] + 0.6, ALLEY[2], 0.4 * have[GLOW]);
       open += ((scene === 'light' && time > 7 ? 1 : 0) - open) * (1 - Math.exp(-1.4 * dt)); wings[0].rotation.y = -1.9 * open; wings[1].rotation.y = 1.9 * open; room.visible = open > 0.01; bright.color.setScalar(Math.min(1, open * 1.3)); gold.set(8, at[0], at[1], at[2] + 0.6, 0.55 * open);
       eyes += ((scene === 'answer' && time > 4 ? 1 : 0) - eyes) * (1 - Math.exp(-0.9 * dt)); const shut = calm() || t % 6.1 > 0.32 ? 1 : 0.05; for (const s of [0, 1]) gold.set(9 + s, EYES[0] + (s - 0.5) * 0.27, EYES[1], EYES[2], eyes * shut);
       if (camera) { camera.getWorldPosition(own.eye.value); kit.group.worldToLocal(own.eye.value); }
     },
-    dispose() { kit.dispose(); },
+    dispose() { meet?.dispose(); kit.dispose(); },
   };
   place.update(0.001); return place;
 }

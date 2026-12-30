@@ -1,5 +1,6 @@
 // "The Last Circus", the first story (docs/STORY.md). Only words and what follows what; the rules are in tale.js.
 // says: read one after the other; by: who speaks (nobody: the story itself). when: only after these choices. cue: what the animals or the phone wait for (cast.js). place: src/story/places/. ids: the place has a spot for each of them.
+// heard, instead of says: a scene one plays; its few words pass by themselves (meeting.js).
 
 const Z = 'Zoya', line = (text, when, cue) => ({ text, when, cue }), zoya = (text, when, cue) => ({ by: Z, text, when, cue });
 
@@ -72,13 +73,16 @@ export const LAST_CIRCUS = {
       next: 'noor',
     },
     noor: {
-      place: 'oldcity',
-      says: [
-        'He comes out between two houses, slowly. Through his mane you can see the wall behind him.',
-        line('He isn’t afraid of you. He looks at the dark at the end of the street, and listens.', undefined, 'hears'),
-        zoya('You found him… He has four minutes left. I can bring him home from here. But he went there for a reason.'),
-        zoya('I have decided for him his whole life. Tonight you decide.'),
-      ],
+      place: 'oldcity', cast: 'meet', // played, not read (meeting.js)
+      says: [],
+      heard: {
+        shy: zoya('Slowly… He has never met anyone down here.'),
+        here: [zoya('You found him.'), zoya('My car could bring him home. But he came here for a reason.'), zoya('I have decided for him his whole life. Tonight you decide.')],
+        still: 'Keep still, and he comes closer.', short: 'Press it, and keep holding.', blow: 'Now blow into the microphone. Nothing is recorded.', noears: 'No microphone. Hold the whistle to blow it.',
+        lost: { lamp: 'Hold out the lamp, open the car, or make way for him.', whistle: 'Lift the whistle, open the car, or make way for him.' },
+        seen: 'Noor comes out between two houses. He comes closer while you are quiet, and backs off when you move fast.', // for whoever hears the page instead of seeing it
+      },
+      task: { kind: 'meet', ask: 'Let him come to you', ids: ['near'], need: 1 },
       choice: {
         id: 'fate', ask: 'What happens to Noor?', options: [
           { id: 'home', words: 'Bring him home' }, { id: 'free', words: 'Let him run' },

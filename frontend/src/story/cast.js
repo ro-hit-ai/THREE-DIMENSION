@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { createHoloAnimal } from './holo/animals.js';
 import { createHoloPhone } from './holo/phone.js';
+import { createKeepsake } from './holo/keepsake.js';
+import { WAY } from './meeting.js';
 
 const far = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 /** One step on the ground from `at` towards `to`: { at, yaw, there }. at, to: [x, z]. */
@@ -21,14 +23,13 @@ export function ofItsTime(actors, { real = [], hide = [] }) {
 
 const STANDS = 1.4; // seconds he waits before he runs
 const PACE = 7; // metres a second when he runs free
-const WAY = 9; // metres he comes out of the dark
 const ROARS = 2.1; // seconds his mouth is open, as long as one hears it
 const TROT = 2.3; // metres a second when a real lion runs, on the ground
 const turned = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from)); // the short way round
 
 /** narrow () -> whether the picture is one of a phone held upright: then a lion that runs stays in front of us, in sight. */
 export function createCast({ avatar, calm = false, narrow = () => false }) {
-  const actors = new Map(), phone = createHoloPhone(avatar, { calm }); let set = null, name = '', cue = null, heard = 0, time = 0,  moves = null, says = 'close';
+  const actors = new Map(), phone = createHoloPhone(avatar, { calm }); let set = null, name = '', cue = null, heard = 0, time = 0,  moves = null, says = 'close', kept = null, meets = null; // kept: the lamp or the whistle in our hand; meets: meeting.js, while it is played
   const at = (a, [x, y, z, yaw = 0]) => { a.object3d.position.set(x, y, z); a.object3d.rotation.set(0, yaw, 0); };
   function get(id, kind = id) { let a = actors.get(id); if (!a) { a = createHoloAnimal(kind, { calm }); actors.set(id, a); set.group.add(a.object3d); } return a; }
   function clear() { for (const a of actors.values()) a.dispose(); actors.clear(); moves = null; set = null; }
@@ -54,6 +55,17 @@ export function createCast({ avatar, calm = false, narrow = () => false }) {
       return (dt) => {
         const s = stepTo(p, [x, z], n.speed * dt); n.walk(!s.there); p = s.at; n.object3d.position.set(p[0], y, p[1]); n.object3d.rotation.y += ((s.there ? yaw : s.yaw) - n.object3d.rotation.y) * Math.min(1, 2 * dt);
         const hears = cue === 'hears', roars = cue === 'roars'; n.listen((hears || roars) && s.there); n.look(roars ? [0, 3.2, 3] : hears ? set.spots.eyes : [0, 1.5, 2]); if (cue === 'lies') { n.lie(true); n.shut(true); n.look(null); }
+      };
+    },
+    meet() { // he comes as near as we let him, looks at what we touch, and does what we decided
+      const n = get('lion'), { lion: [x, y, z, yaw], meet: { car, home, free } } = set.spots, held = new THREE.Vector3(); let p = [x + 0.5, z - WAY], gone = 0; at(n, [p[0], y, p[1], yaw]); n.light(0.2, true);
+      const toHand = () => { if (!kept) return [0, 1.3, 1]; kept.at(held); set.group.worldToLocal(held); return held.toArray(); }, looks = { home: () => home, free: () => [free[0], 0.9, 5], light: toHand, call: toHand };
+      return (dt) => {
+        const m = meets; if (!m) return; const own = kept?.kind === 'whistle' ? 'call' : 'light';
+        if (m.decided === 'home' || m.decided === 'free') { gone += dt; const to = m.decided === 'home' ? car.slice(0, 1).concat(car[2]) : [free[0] + 0.1, 7], fast = calm ? n.speed : m.decided === 'home' ? 1.5 : 4.2; n.pace(fast); if (gone > 0.35) p = walks(n, p, to, Math.min(fast, 0.8 + 3 * gone), dt).at; n.look(m.decided === 'home' ? home : null); n.light(m.decided === 'home' && gone > 1.7 ? 0 : 1); return; }
+        const k = m.left / WAY, to = [x + 0.5 * k, z - m.left], d = to[1] - p[1], on = Math.abs(d) > 0.004; n.walk(on && m.state !== 'waits'); n.pace(m.state === 'backs' ? -1.1 : n.speed); p = [to[0], p[1] + d * Math.min(1, 9 * dt)]; n.object3d.position.set(p[0], y, p[1]); n.object3d.rotation.y += turned(n.object3d.rotation.y, m.here ? yaw : 0) * Math.min(1, 2 * dt);
+        n.light(Math.min(m.here ? 1 : 0.3 + 0.7 * (1 - k), 0.95) * m.light); n.listen(m.state === 'backs' || m.state === 'waits' || !!m.held);
+        const wants = m.held ?? m.wish.me ?? m.wish.them ?? (m.here && time > 2 ? [own, null, 'home', null, 'free', null][Math.floor(time / 2.2) % 6] : null); n.look(wants ? looks[wants]() : m.state === 'backs' ? [0.4, 1.2, 6] : [0, 1.55, 2.6]); // by himself he glances at what there is
       };
     },
     light() { const n = get('lion'); at(n, set.spots.lion); n.light(1); n.look([0, 1.5, 2]); return () => { if (time > 1.2) n.solid(1); }; },
@@ -86,11 +98,15 @@ export function createCast({ avatar, calm = false, narrow = () => false }) {
   };
   return {
     /** A scene begins in this place. The animals are made now, while the screen is still dark. */
-    begin(scene, place) { const stays = set === place && name === scene; if (set !== place) { clear(); set = place; } name = scene; time = 0; cue = null; for (const a of actors.values()) { a.walk(false); a.look(null); a.listen(false); a.lie(false); a.roar(false); a.shut(false); } moves = SCENES[scene]?.(stays) ?? null; moves?.(0); },
+    begin(scene, place, { meeting = null, keeps = null } = {}) { meets = meeting; if (keeps !== kept?.kind) { kept?.dispose(); kept = null; } if (keeps && !kept) { kept = createKeepsake(avatar, keeps, { calm }); phone.close(); says = 'close'; kept.take(); } const stays = set === place && name === scene; if (set !== place) { clear(); set = place; } name = scene; time = 0; cue = null; for (const a of actors.values()) { a.walk(false); a.look(null); a.listen(false); a.lie(false); a.roar(false); a.shut(false); } moves = SCENES[scene]?.(stays) ?? null; moves?.(0); },
     /** now: what the tale says (tale.js); sits: in the car. */
-    update(dt, now, sits) { time += dt; heard += dt; if (now.cue && now.cue !== cue) { cue = now.cue; heard = 0; } actors.get('lion')?.roar(cue === 'roars' && heard < ROARS); moves?.(dt); for (const a of actors.values()) a.update(dt); const want = phoneFor(now, sits); if (want !== says) { says = want; phone[want](); } },
+    update(dt, now, sits) { time += dt; heard += dt; if (now.cue && now.cue !== cue) { cue = now.cue; heard = 0; } actors.get('lion')?.roar(cue === 'roars' && heard < ROARS); moves?.(dt); for (const a of actors.values()) a.update(dt); const want = phoneFor(now, sits);
+      if (kept) { const id = kept.kind === 'whistle' ? 'call' : 'light', k = meets ? meets.far(id) : 0; kept.hold(meets ? k : name === 'answer' ? 1 : 0.35); kept.shine(meets ? 0.45 + (meets.here ? 0.2 : 0) + 0.6 * k : name === 'light' ? 0 : 0.4); if (want !== 'close') { kept.away(); if (!kept.gone) return; } } // the hand is needed for the phone
+      if (want !== says) { says = want; phone[want](); } },
     /** After the avatar has moved. */
-    late(dt) { phone.update(dt); },
-    clear, get scene() { return name; }, get actors() { return actors; }, dispose() { clear(); phone.dispose(); },
+    late(dt) { phone.update(dt); kept?.update(dt); },
+    /** Where what we hold is, in the world, or null. */
+    keeps(v) { return kept && !kept.gone ? kept.at(v) : null; },
+    clear, get scene() { return name; }, get actors() { return actors; }, dispose() { clear(); kept?.dispose(); kept = null; phone.dispose(); },
   };
 }

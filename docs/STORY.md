@@ -92,6 +92,23 @@ walks, or its paws slide; `light(n, true)` and `solid(n, true)` at once. `create
 asked for (the lion about 0.4 to 1.8 seconds on the laptop, the others 0.2 to 0.8), a second one of the same kind is there at once: make them while the screen is dark. `phone.update(dt)` goes after `avatar.update(dt)`.
 The arm belongs to the phone through `avatar.setCarry` (avatar/index.js); `dispose()` gives it back.
 
+## A scene one plays
+
+*The Last Circus*, scene `noor`, is played instead of read (since 30 December): nothing is told that one could do, see or hear. The scene has no `says` but `heard`: the few words of
+Zoya, which pass by themselves, the hints, and `seen`, a sentence for whoever hears the page instead of seeing it. The rules are in `meeting.js` (no DOM, no three.js; `test/meeting.test.js`).
+
+- **He comes.** Noor walks out of the dark while the picture is pulled slowly or not at all; pulled fast (half its width in a second, or an arrow key held) he backs off up to 2.4 m
+  and comes again. After 40 seconds he shies less, after 60 not at all, so everybody meets him. His light gets weaker over 100 seconds, to two fifths, and stays there: no time limit.
+- **What becomes of him** is done, not picked from a list: four things show by themselves that they can be used, and Noor glances at them. Each is pressed and held for about a second; let go before, it goes back.
+  `light`: the lamp in the hand is held out. `call`: the whistle goes to the lips, then one blows into the microphone. `free`: one steps aside, and paw prints light up past us. `home`: Zoya's car opens and lays down a way of light.
+  At the end each is a `tale.vote`, so ends, ways and the rules for two are the same as with buttons. For two, a thing the other one holds shows itself too, with their name.
+- **Hints** come only after 8 seconds of nothing, after a tap that was too short, or when he has shied twice.
+- **Without holding or a microphone**: *Choose with buttons* shows the plain buttons. By keys: Tab to a thing, hold Enter or the space bar.
+- **The microphone** (`ears.js`) is asked for only when the whistle is at the lips, without the browser's noise filters (they take a breath for noise). Only its loudness is looked at; nothing is recorded, kept or sent, and it is switched off
+  as soon as one has blown, after 9 seconds, or when one leaves. Refused or not there: the whistle is simply held longer. A page that is not on https or this computer has no microphone at all.
+
+`holo/keepsake.js` is the lamp or the whistle in the right hand (it gives the hand to the phone when that rings), `places/meetingPlace.js` the car and the trail. *The Last Roar* has its own scene `noor`, still read.
+
 ## Trying one scene
 
 While developing: `/?story=noor&take=lamp` opens that scene after these choices (`take`, `way`, `fate`). A place that is not built yet is `places/standIn.js`.

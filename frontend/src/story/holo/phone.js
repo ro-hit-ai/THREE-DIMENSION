@@ -43,7 +43,7 @@ export function createHoloPhone(avatar, { calm = false } = {}) {
   const screen = flat(WIDE * 0.92, HIGH * 0.95, 1), glow = flat(0.46, 0.46, 0), pane = flat(...PANE, 2); screen.position.z = THIN / 2 + 0.0006; glow.position.z = -0.004;
   pane.geometry.translate(0, PANE[1] / 2, 0); pane.position.set(0, HIGH / 2 + 0.012, 0.004); pane.rotation.x = 0.5; root.add(glass, screen, glow, pane);
   for (const m of [glass, screen, glow, pane]) m.castShadow = m.receiveShadow = false;
-  let state = 'closed', time = 0, up = 0, lit = 0, wide = 0; // up: 0 the arm hangs, 1 low before the body (it rings), 2 before the chest
+  let state = 'closed', mine = false, time = 0, up = 0, lit = 0, wide = 0; // up: 0 the arm hangs, 1 low before the body (it rings), 2 before the chest
   const eye = V(), faces = V(), top = V(), side = V();
   const carry = {
     fresh: true, k: 0, grip: GRIP, head: [0.17, -0.05, 0],
@@ -61,7 +61,7 @@ export function createHoloPhone(avatar, { calm = false } = {}) {
       hang.bone.add(root); root.position.copy(p.applyQuaternion(hang.turn).multiplyScalar(hang.scale)); root.quaternion.copy(hang.turn).multiply(q); root.scale.setScalar(hang.scale);
     },
   };
-  const take = () => { carry.fresh = true; avatar.setCarry?.(carry); };
+  const take = () => { mine = true; carry.fresh = true; avatar.setCarry?.(carry); };
   return {
     object3d: root, get state() { return state; },
     /** It lights up, low in the hand. */
@@ -73,11 +73,11 @@ export function createHoloPhone(avatar, { calm = false } = {}) {
       time += dt; const goal = state === 'open' ? 2 : state === 'rings' ? 1 : 0;
       if (state === 'closed' && wide > 0.02) wide = near(wide, 0, dt / 0.3); // first the pane folds, then the arm goes down
       else up = near(up, goal, dt / 0.6); if (state !== 'closed') wide = near(wide, state === 'open' && up > 1.6 ? 1 : 0, dt / 0.55);
-      lit = near(lit, goal ? 1 : 0, dt / 0.5); carry.k = soft(Math.min(1, up)); root.visible = carry.k > 0.12; if (goal === 0 && up === 0 && carry.k === 0) avatar.setCarry?.(null);
+      lit = near(lit, goal ? 1 : 0, dt / 0.5); carry.k = soft(Math.min(1, up)); root.visible = carry.k > 0.12; if (mine && goal === 0 && up === 0 && carry.k === 0) { mine = false; avatar.setCarry?.(null); } // only ours: something else may be in the hand
       const swell = state === 'rings' && !calm ? 0.55 + 0.45 * Math.sin(time * 4.2) : 0.6, w = soft(wide); // less than once a second
       glow.material.uniforms.much.value = lit * (state === 'rings' ? swell : 0.35); screen.material.uniforms.much.value = lit * (0.55 + 0.6 * swell); pane.visible = w > 0.01; pane.scale.set(0.6 + 0.4 * w, Math.max(0.01, w), 1); pane.material.uniforms.much.value = w;
       for (const m of [glow, screen, pane]) m.material.uniforms.time.value = calm ? time * 0.4 : time;
     },
-    dispose() { avatar.setCarry?.(null); root.removeFromParent(); for (const m of [glass, screen, glow, pane]) { m.geometry.dispose(); for (const one of [m.material].flat()) one.dispose(); } },
+    dispose() { if (mine) avatar.setCarry?.(null); mine = false; root.removeFromParent(); for (const m of [glass, screen, glow, pane]) { m.geometry.dispose(); for (const one of [m.material].flat()) one.dispose(); } },
   };
 }

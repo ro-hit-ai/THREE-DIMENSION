@@ -36,3 +36,14 @@ body.in-story[data-era] #stage canvas { transition: filter 0.6s; }
 body.in-story[data-era='1934'] #stage canvas { filter: grayscale(0.45) sepia(0.65) contrast(1.08) brightness(0.8); }
 body.in-story[data-era='2049'] #stage canvas { filter: saturate(0.55) contrast(1.14) brightness(1.06); } /* the silver of the new city: cold, and Noor keeps the colour of a real lion */
 body.in-story[data-era='1934'] #stage::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse farthest-corner, transparent 58%, rgb(14 10 4 / 0.55)); }
+/* a scene one plays (meeting.js): what is said passes by itself, and the things in the picture are held */
+.story-sub { justify-self: center; max-width: 100%; box-sizing: border-box; padding: 8px 16px; border-radius: var(--r-card); background: rgb(8 12 22 / 0.62); text-align: center; text-wrap: balance; } .story-sub[hidden], .story-help[hidden], .story-plain[hidden] { display: none; }
+.story-sub strong { display: block; color: #a9ccff; font-size: var(--t-body); } .story-sub p { margin: 0; font-size: 17px; line-height: 1.45; }
+.story-help { margin: 0; justify-self: center; padding: 6px 14px; border-radius: var(--r-pill); background: rgb(8 12 22 / 0.55); color: #ffe3ae; font-size: 15px; line-height: 1.4; text-align: center; text-wrap: balance; }
+#story .story-plain { justify-self: center; min-height: 44px; padding: 0 16px; border-radius: var(--r-pill); background: rgb(var(--glass) / 0.6); font-size: var(--t-body); }
+.story-heard { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#story .story-thing { width: 72px; height: 72px; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.story-thing::before { inset: 16px; } .story-thing::after { content: ''; position: absolute; inset: 6px; border-radius: 50%; background: conic-gradient(#ffd98c calc(var(--far, 0) * 1turn), transparent 0); mask: radial-gradient(closest-side, transparent 86%, #000 88%); }
+.story-thing span { position: absolute; left: calc(50% + var(--in, 0px)); top: 100%; translate: -50% 0; width: max-content; max-width: 160px; padding: 4px 10px; border-radius: var(--r-pill); background: rgb(8 12 22 / 0.72); font-size: 14px; opacity: 0; transition: opacity 0.2s; pointer-events: none; }
+.story-thing:is(:hover, :focus-visible, :active, .theirs, .mine) span { opacity: 1; } .story-thing.theirs::before { border-color: var(--accent-ink); box-shadow: 0 0 0 4px rgb(169 204 255 / 0.35); } .story-thing.theirs span::after { content: attr(data-who); }
+.busy .story-thing:not(.held, .theirs) { opacity: 0.35; } .story-thing.held::before { animation: none; box-shadow: 0 0 calc(4px + 26px * var(--blow, 0)) rgb(201 220 255 / 0.9); } .story-thing.held span { opacity: 1; }
