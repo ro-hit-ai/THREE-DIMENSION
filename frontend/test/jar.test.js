@@ -6,7 +6,8 @@ import { CANON } from '../src/tryon/faceCanon.js';
 import { MOST, createJar, when } from '../src/wonders/jar/keep.js';
 import { reliefShape } from '../src/wonders/jar/moment.js';
 import { jarPlace, spot } from '../src/wonders/jar/place.js';
-import { DEEP, H, W, behind, cropOf, faceOf, shapeOf, spread } from '../src/wonders/jar/shape.js';
+import { DEEP, H, W, behind, cropOf, faceOf, shapeOf, skullOf, spread } from '../src/wonders/jar/shape.js';
+import { frameOf } from '../src/wonders/jar/snap.js';
 import { createShake, listenShake } from '../src/wonders/jar/shake.js';
 
 /** The tracker's points for a face of this width at x, y: the canonical face, seen from the front. */
@@ -25,6 +26,19 @@ test('the part of a photo that is kept is 3 to 4, inside the photo, with the fac
 
 test('the person is told from the room, also in clothes near its colour, with a leaning head, or in a busy room', () => {
   for (const [name, x, y, w, how, lean] of [['plain', 48, 50, 26, {}, 0], ['aside', 34, 44, 22, {}, 0], ['dark room', 48, 50, 26, { room: [30, 34, 50] }, 0.1], ['pale', 50, 50, 28, { room: [215, 210, 200], hair: [120, 90, 60] }, 0], ['near', 48, 50, 26, { room: [90, 120, 160], shirt: [110, 105, 130] }, 0]]) { const { p, who } = photo(x, y, w, how), { mask } = shapeOf(p, marks(x, y, w, lean), 0.55), k = same(mask, who); assert.ok(k > 0.85, `${name}: ${k.toFixed(2)}`); assert.ok(mask[0] < 40 && mask[W - 1] < 40); }
+});
+
+test('a turned head: the hair behind it, a ponytail and the shoulder on that side are the person too', () => {
+  for (const to of [0.55, -0.55]) { const x = 50, y = 48, w = 24, k = w / 15.2, at = []; for (let i = 0; i < CANON.points.length; i += 3) { const [a, b, c] = CANON.points.slice(i, i + 3); at.push({ x: x + k * (a * Math.cos(to) + (c + 2) * Math.sin(to)), y: y - b * k, z: -k * (-a * Math.sin(to) + (c + 2) * Math.cos(to)) }); }
+    const s = skullOf(at), back = -Math.sign(to); assert.ok(Math.sign(s.turn) === Math.sign(to) && (s.x - faceOf(at).x) * back > 1, 'the head is behind the face'); const { p, who } = photo(x, y, w), r = [50, 35, 30]; for (let v = 0; v < H; v++) for (let u = 0; u < W; u++) { const i = v * W + u; if (who[i]) continue; const a = u - x - back * 0.3 * w, tail = Math.abs(u - x - back * 0.85 * w) < 0.17 * w && v > y - 0.4 * w && v < y + 0.9 * w; if (Math.hypot(a / (0.72 * w), (v - y + 0.25 * w) / (0.8 * w)) < 1 || tail) { who[i] = 1; for (let q = 0; q < 3; q++) p[4 * i + q] = r[q] + (u % 3); } }
+    const { mask } = shapeOf(p, at, 0.55), got = same(mask, who); assert.ok(got > 0.88, `${to}: ${got.toFixed(2)}`); let lost = 0, hair = 0; for (let v = Math.round(y - 0.9 * w); v < y + 0.8 * w; v++) for (let u = 0; u < W; u++) { const i = v * W + u; if (who[i] && p[4 * i] < 70) { hair++; if (mask[i] < 100) lost++; } } assert.ok(lost / hair < 0.08, `hair lost: ${(lost / hair).toFixed(2)}`); }
+  assert.ok(Math.abs(skullOf(marks(48, 50, 26)).turn) < 0.05, 'from the front there is no turn');
+});
+
+test('an avatar with a lifted arm is kept with its hand; one that stands still as before', () => {
+  const wide = 3, m = wide / H, look = (...boxes) => { const s = new Uint8Array(W * H); for (const [a, b, c, d] of boxes) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const u = (x + 0.5 - W / 2) * m, v = (H / 2 - y - 0.5) * m; if (u > a && u < b && v > c && v < d) s[y * W + x] = 255; } return s; }, body = [[-0.1, 0.1, -0.15, 0.15], [-0.25, 0.25, -1.4, -0.15]], still = frameOf(look(...body), wide);
+  assert.ok(Math.abs(still.tall - 0.98) < 1e-9 && still.x === 0); assert.ok(Math.abs(still.y + 0.17) < 1e-9);
+  for (const arm of [[-0.75, -0.25, -0.35, 0.2], [0.25, 0.6, -0.35, 0.5], [-0.35, -0.2, -0.3, 0.55]]) { const f = frameOf(look(...body, arm), wide), half = f.tall * 0.375; assert.ok(f.x - half < Math.min(arm[0], -0.25) && f.x + half > Math.max(arm[1], 0.25) && f.y + f.tall / 2 > arm[3], JSON.stringify([arm, f])); assert.ok(Math.abs(f.y - f.tall / 2 + 0.66) < 1e-9, 'the foot of the picture stays'); } assert.deepEqual(frameOf(new Uint8Array(W * H)).x, 0, 'nothing seen');
 });
 
 test('the nose stands out most, the face is rounder than flat, nothing is beyond its measure', () => {

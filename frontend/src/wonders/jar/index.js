@@ -8,6 +8,7 @@ import { middleOf } from '../gravity/hairFall.js';
 import { MOST, createJar, when } from './keep.js';
 import { readMoment } from './moment.js';
 import { FAR, JAR, jarPlace } from './place.js';
+import { WIDE } from './shape.js';
 import { listenShake } from './shake.js';
 import { snapAvatar } from './snap.js';
 
@@ -17,7 +18,7 @@ const button = (text, act, className = '') => { const b = el('button', { type: '
 
 /** o: { stage, getAvatar, place (name), reducedMotion, onEnter, onOut } */
 export function initJar(o, jar = createJar()) {
-  const { stage, getAvatar } = o, { camera, controls, scene, renderer } = stage, canvas = renderer.domElement, held = new Set(); let on = false, set = null, body = null, list = [], at = -1, visit = 0, busy = false, inside = false, dive = 0, going = null, sure = false, me = { x: 0, z: FROM[1], vx: 0, vz: 0 }, push = null, drag = null, far = 60, taken = 0, asked = false, turned = -Infinity, look = { x: 0, y: 0 };
+  const { stage, getAvatar } = o, { camera, controls, scene, renderer } = stage, canvas = renderer.domElement, held = new Set(); let on = false, set = null, body = null, list = [], at = -1, visit = 0, busy = false, inside = false, dive = 0, going = null, sure = false, me = { x: 0, z: FROM[1], vx: 0, vz: 0 }, push = null, drag = null, far = 60, taken = 0, from = FROM[1], asked = false, turned = -Infinity, look = { x: 0, y: 0 };
   DATE_PLACES.jar = { real: (options) => (set = jarPlace(options)) };
   const sound = createStorySound(), shake = listenShake(shaken), says = el('p'), sub = el('small'), does = el('div', { className: 'story-does' }), card = el('div', { className: 'story-card low jar-card' }, says, sub, does), note = el('p', { className: 'story-help', hidden: true }), nth = el('span', { className: 'jar-nth' }), loud = button('', () => { sound.turn(sound.off); showSound(); }, 'story-out'), out = button('Leave', () => { leave(); o.onOut?.(); }, 'story-out'); note.setAttribute('role', 'status'); says.setAttribute('aria-live', 'polite');
   const before = button('‹', () => choose(at - 1), 'story-out jar-turn'), after = button('›', () => choose(at + 1), 'story-out jar-turn'); before.setAttribute('aria-label', 'The moment before'); after.setAttribute('aria-label', 'The next moment'); const turns = el('div', { className: 'jar-turns' }, before, nth, after);
@@ -39,7 +40,7 @@ export function initJar(o, jar = createJar()) {
     list = read.map((t) => t.m); set.fill(read); choose(pick ? list.findIndex((m) => m.id === pick) : list.length - 1);
   }
   async function snap() {
-    if (busy || !on || inside) return; if (list.length >= MOST) return; busy = true; draw(); const v = visit, a = getAvatar(); a.play?.(POSES[taken++ % POSES.length]); tell('Hold still…'); await new Promise((ok) => setTimeout(ok, 1100)); if (v !== visit) { busy = false; return; }
+    if (busy || !on || inside) return; if (list.length >= MOST) return; busy = true; draw(); const v = visit, a = getAvatar(); a.play?.(POSES[taken++ % POSES.length]); tell('Hold still…'); await wait(1.1); if (v !== visit) { busy = false; return; }
     try { a.object3d.updateMatrixWorld(true); const m = await snapAvatar({ renderer, scene, avatar: a, middle: middleOf(a, new THREE.Vector3()), hide: [set.group.getObjectByName('jar'), set.group.getObjectByName('things')].filter(Boolean) }), r = await jar.add(m); if (v !== visit) return; if (r.ok) { sound.play('light'); tell('It is in the jar.'); set.rattle(); await fill(r.id); } else tell(r.why); } catch (e) { console.warn('jar: no picture', e); if (v === visit) tell('The picture could not be taken.'); } finally { busy = false; draw(); }
   }
   async function letGo() { const m = now(); if (busy || !m) return; busy = true; const v = visit, ok = await jar.remove(m.id); busy = false; if (v !== visit) return; sure = false; sound.play('breath'); tell(ok ? 'It is gone.' : 'It could not be let go. Please try again.'); const i = at; await fill(); if (v === visit) choose(Math.min(i, list.length - 1)); does.firstChild?.focus(); }
@@ -50,7 +51,7 @@ export function initJar(o, jar = createJar()) {
   const wait = (s) => new Promise((ok) => setTimeout(ok, 1000 * s));
   async function step() {
     const m = now(); if (!m || busy || going || inside) return; const v = visit; busy = true; going = 'in'; tell(''); draw(); set.rattle(); sound.play('spark'); let t = null;
-    try { [t] = await Promise.all([readMoment(m), wait(o.reducedMotion?.() ? 0.1 : 1.05)]); shade.classList.add('on'); await wait(0.4); if (v !== visit) { t.dispose(); return; } set.enter(t); inside = true; turned = performance.now(); body.object3d.visible = false; Object.assign(me, { x: 0, z: FROM[1], vx: 0, vz: 0 }); look = { x: 0, y: 0 }; sound.play('light'); tell('Walk around with the arrows, or drag.'); } catch (e) { console.warn('jar', e); t?.dispose(); if (v === visit) tell('This moment cannot be opened.'); }
+    try { [t] = await Promise.all([readMoment(m), wait(o.reducedMotion?.() ? 0.1 : 1.05)]); shade.classList.add('on'); await wait(0.4); if (v !== visit) { t.dispose(); return; } set.enter(t); inside = true; from = m.from === 'avatar' ? Math.min(3.4, Math.max(FROM[1], (0.5 * 1.2 * WIDE * 0.96) / (T() * camera.aspect) + 0.15)) : FROM[1]; /* a lifted hand is in the picture on a phone too */ turned = performance.now(); body.object3d.visible = false; Object.assign(me, { x: 0, z: from, vx: 0, vz: 0 }); look = { x: 0, y: 0 }; sound.play('light'); tell('Walk around with the arrows, or drag.'); } catch (e) { console.warn('jar', e); t?.dispose(); if (v === visit) tell('This moment cannot be opened.'); }
     if (v !== visit) return; dive = 0; going = null; busy = false; draw(); aim(); shade.classList.remove('on'); if (inside) does.firstChild.focus({ preventScroll: true });
   }
   async function back() { if (!inside || going) return; const v = visit; going = 'out'; push = drag = null; tell(''); sound.play('breath'); shade.classList.add('on'); await wait(0.4); if (v !== visit) return; set.enter(null); inside = false; turned = performance.now(); body.object3d.visible = true; going = null; draw(); aim(); shade.classList.remove('on'); does.firstChild?.focus({ preventScroll: true }); }
@@ -79,7 +80,7 @@ export function initJar(o, jar = createJar()) {
     /** Every frame, before the avatar moves. */
     tick(dt) {
       if (!on || !set) return; if (body !== getAvatar()) dress(); sound.tick(dt, inside ? 'home' : 'night', 0.7); if (going === 'in' && !o.reducedMotion?.()) dive = Math.min(1, dive + dt / 1.2); set.dive(dive);
-      if (inside) { let x = push?.[0] ?? 0, z = push?.[1] ?? 0; for (const k of held) { x += KEYS[k][0]; z += KEYS[k][1]; } const k = 1 - Math.exp(-6 * dt); me.vx += (0.85 * Math.sign(x) - me.vx) * k; me.vz += (0.75 * Math.sign(z) - me.vz) * k; me.x = Math.min(SIDE, Math.max(-SIDE, me.x + me.vx * dt)); me.z = Math.min(WAY, Math.max(NEAR, me.z + me.vz * dt)); } aim();
+      if (inside) { let x = push?.[0] ?? 0, z = push?.[1] ?? 0; for (const k of held) { x += KEYS[k][0]; z += KEYS[k][1]; } const k = 1 - Math.exp(-6 * dt); me.vx += (0.85 * Math.sign(x) - me.vx) * k; me.vz += (0.75 * Math.sign(z) - me.vz) * k; me.x = Math.min(SIDE, Math.max(-SIDE, me.x + me.vx * dt)); me.z = Math.min(Math.max(WAY, from), Math.max(NEAR, me.z + me.vz * dt)); } aim();
     },
     late() {},
   };
