@@ -1,7 +1,7 @@
-// The way into the wonders (docs/GRAVITY_RING.md, docs/WHISPER_CITY.md, docs/SECOND_SHADOW.md, docs/MEMORY_JAR.md, docs/HEARTBEAT_DOOR.md): small worlds with one strange rule each. Everything behind the door is loaded when it is first opened.
+// The way into the wonders (docs/GRAVITY_RING.md, docs/WHISPER_CITY.md, docs/SECOND_SHADOW.md, docs/MEMORY_JAR.md, docs/HEARTBEAT_DOOR.md, docs/FUTURE_SELF.md): small worlds with one strange rule each. Everything behind the door is loaded when it is first opened.
 import { icon } from '../ui/icons.js';
 
-const ALL = { gravity: () => import('./gravity/index.js').then((m) => m.initGravity), whisper: () => import('./whisper/index.js').then((m) => m.initWhisper), shadow: () => import('./shadow/index.js').then((m) => m.initShadow), jar: () => import('./jar/index.js').then((m) => m.initJar), heart: () => import('./heart/index.js').then((m) => m.initHeart) };
+const ALL = { gravity: () => import('./gravity/index.js').then((m) => m.initGravity), whisper: () => import('./whisper/index.js').then((m) => m.initWhisper), shadow: () => import('./shadow/index.js').then((m) => m.initShadow), jar: () => import('./jar/index.js').then((m) => m.initJar), heart: () => import('./heart/index.js').then((m) => m.initHeart), future: () => import('./future/index.js').then((m) => m.initFuture) };
 /** What the list says of each. */
 export const WONDERS = [
   { id: 'gravity', icon: 'orbit', title: 'The Gravity Ring', says: 'Down is where you point' },
@@ -9,6 +9,7 @@ export const WONDERS = [
   { id: 'shadow', icon: 'shadow', title: 'The Second Shadow', says: 'Your shadow stops copying you. Catch it' },
   { id: 'jar', icon: 'jar', title: 'The Memory Jar', says: 'Small 3D moments in a glass. Walk inside one' },
   { id: 'heart', icon: 'heart', title: 'The Heartbeat Door', says: 'It opens only when your heart is calm' },
+  { id: 'future', icon: 'portal', title: 'Your Future Self', says: 'A portal to the future, where an older you has a mission' },
 ];
 
 /** The list one chooses from; pick (id) */
