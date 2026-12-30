@@ -1,0 +1,14 @@
+/* The Future Gate (docs/FUTURE_GATE.md): the page, with the look of the stories (story/story.css). */
+#future { position: fixed; inset: 0; z-index: 8; pointer-events: none; } #future[hidden], #future [hidden] { display: none; }
+#future :is(button, input) { pointer-events: auto; } #future > header { position: absolute; inset: env(safe-area-inset-top) 0 auto; display: flex; align-items: center; gap: 8px; padding: 10px 12px 34px 18px; background: linear-gradient(rgb(7 8 12 / 0.7), transparent); }
+#future h2 { margin: 0; margin-inline-end: auto; font-size: var(--t-strong); font-weight: 600; } #future .story-out { white-space: nowrap; }
+.future-shade { position: absolute; inset: 0; background: radial-gradient(circle, #fff6e2, #ffc98a 45%, #7a4a6a); }
+.future-low { position: absolute; inset-inline: 0; margin-inline: auto; bottom: calc(12px + env(safe-area-inset-bottom)); width: min(520px, calc(100% - 24px)); display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.future-card p { overflow-wrap: anywhere; } .future-card .story-does button { flex: 1 1 40%; } #future .future-skip { flex: 0 1 auto; padding: 0 20px; font-weight: 500; }
+.future-write button { padding: 0 18px; font-weight: 600; }
+#future .future-mark { position: absolute; left: 0; top: 0; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: none; touch-action: manipulation; } .future-mark::before { display: none; } #future .future-mark:hover { background: rgb(255 240 200 / 0.12); }
+.future-mark.hint { box-shadow: 0 0 0 3px #ffd98c, 0 0 22px rgb(255 205 110 / 0.7); }
+@media (max-height: 520px) { .future-low { bottom: 8px; gap: 6px; } }
+@media (max-height: 520px) and (min-width: 700px) { .future-low { inset-inline: auto 12px; margin: 0; width: min(330px, 40%); } }
+/* while one works it is one line: the two stand behind it */
+.future-card.work { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 12px; padding: 8px 10px 8px 16px; } .future-card.work .story-by { justify-content: flex-start; } .future-card.work .story-by strong { display: none; } .future-card.work p { grid-row: 2; font-size: var(--t-strong); line-height: 1.35; } .future-card.work .story-does { grid-area: 1 / 2 / span 2; }

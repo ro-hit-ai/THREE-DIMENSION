@@ -59,6 +59,8 @@ export function createStorySound({ volume = 0.32, storage = globalThis.localStor
     get off() { return off; },
     /** Every frame; name: what the music is, or null. */
     tick(dt, name, loud = 1) { if (name !== last) { last = name; clock = 0; } player.tick(off ? null : name, clock, loud); if (player.ready) clock += dt; }, // from its very first beat, and that one waits until it can be heard
+    /** One clear note, as a small voice. */
+    note(n, long = 0.7) { if (off) return; try { make(); ctx.resume?.()?.catch?.(() => {}); tone(n, 0, long, 0.09, { soft: 0.03 }); tone(n + 12, 0.02, long * 0.7, 0.03); } catch { /* no sound here: it is seen too */ } },
     /** One of the short sounds. */
     play(what) { if (off || !SOUNDS[what]) return; try { make(); ctx.resume?.()?.catch?.(() => {}); SOUNDS[what](); } catch { /* no sound here: the words say it too */ } },
     turn(on) { off = !on; clock = 0; try { storage?.setItem(KEEP, off ? 'off' : 'on'); } catch { /* until the page is closed */ } }, stop() { player.stop(); last = null; },
