@@ -53,6 +53,8 @@ export function createStorySound({ volume = 0.32, storage = globalThis.localStor
     tick() { tone(86, 0, 0.09, 0.025); }, // something small and light strikes the ring (wonders/gravity/)
     beat() { tone(38, 0, 0.2, 0.26, { to: 28, cut: 240, soft: 0.02 }); tone(35, 0.2, 0.22, 0.17, { to: 27, cut: 220, soft: 0.02 }); }, hinge() { tone(50, 0, 1.6, 0.05, { type: 'sawtooth', to: 43, cut: 420, soft: 0.5 }); breath(0.1, 1.8, 0.06, 900); }, // a heart, and the door that heard it (wonders/heart/)
     light() { tone(64, 0, 2.2, 0.05, { soft: 0.4 }); tone(71, 0.25, 2.2, 0.04, { soft: 0.4 }); }, home() { tone(57, 0, 0.9, 0.05, { to: 69, soft: 0.2 }); breath(0, 0.8, 0.05, 1500); }, free() { [69, 72, 76].forEach((n, i) => tone(n, i * 0.16, 0.7, 0.035)); }, call() { tone(88, 0, 0.4, 0.02); }, blow() { breath(0, 0.9, 0.12, 2600); },
+    shot() { breath(0, 0.22, 0.32, 2600); tone(43, 0, 0.18, 0.2, { type: 'sawtooth', to: 31, cut: 520, soft: 0.003 }); }, click() { tone(93, 0, 0.04, 0.03, { type: 'square', cut: 3000, soft: 0.002 }); tone(86, 0.12, 0.05, 0.03, { type: 'square', cut: 3000, soft: 0.002 }); }, // the frontier's revolver, and its reload (wonders/frontier/)
+    groan() { tone(40, 0, 1.1, 0.07, { type: 'sawtooth', to: 36, cut: 320, soft: 0.25 }); breath(0, 1, 0.05, 500); }, bell() { for (const late of [0, 1.1]) { tone(64, late, 2.6, 0.08); tone(76, late, 1.8, 0.035); tone(83, late, 1.2, 0.02); } },
     gramophone() { breath(0, 2.6, 0.03, 3800); [69, 72, 76, 75].forEach((n, i) => tone(n, 0.2 + i * 0.42, 0.7, 0.045, { type: 'triangle', cut: 1500 })); }, // a record: a little hiss, and the first notes of the circus's waltz
   };
   return {
