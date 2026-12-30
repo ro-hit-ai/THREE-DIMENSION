@@ -34,6 +34,8 @@ So it is a relief, not a whole body: from the side it is good, from behind there
 | `place.js` | the room with the jar |
 | `index.js`, `jar.css` | the page |
 
+Dark hair, a dark jacket and high or wide shoulders: only what no shoulders can reach counts as the room (`widest` in `shapeOf`), and dark colours are told apart more finely than light ones. Measured on 225 pictures of our own avatars (five looks, five views, nine walls) with the real tracker: hair, clothes and room wrong together fell from 17 % to 6 %. Still hard: a dark jacket in a dark room, arms on the hips (the gap is filled), and a wall as busy as the clothes.
+
 A turned head: the hair, a ponytail and the shoulders are looked for behind the face (`skullOf`). Who is in a picture is worked out when it is kept, so a moment from before 30 December that is torn stays so: take it again.
 
 ## Not checked

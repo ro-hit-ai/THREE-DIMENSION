@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BODY, R, createFall, onRing } from '../src/wonders/gravity/fall.js';
+import { LETGO, createKeys } from '../src/wonders/gravity/keys.js';
 import { ROOMS } from '../src/wonders/gravity/rooms.js';
 import * as THREE from 'three';
 import { middleOf, teach } from '../src/wonders/gravity/hairFall.js';
@@ -75,4 +76,15 @@ test('the door loads a wonder once, says why one cannot go in, and knows whether
   const doc = globalThis.document; globalThis.document = { addEventListener() {} }; const { createWonders } = await import('../src/wonders/door.js'); let why = null, made = 0, fails = true; const told = [], page = { on: false, enter() { page.on = true; }, leave() { page.on = false; }, tick() {}, late() {} };
   const d = createWonders({ allowed: () => why, tell: (w) => told.push(w) }, { ring: async () => { if (fails) throw new Error('no net'); return () => { made++; return page; }; } }); const warn = console.warn; console.warn = () => {}; assert.match(await d.open('ring'), /could not be loaded/); console.warn = warn; fails = false;
   why = 'Finish the video first.'; assert.equal(await d.open('ring'), why); assert.equal(d.on, false); why = null; assert.equal(await d.open('ring'), null); assert.equal(d.on, true); await d.open('ring'); assert.equal(made, 1); d.leave(); assert.equal(d.on, false); await d.open('constructor'); await d.open('nothing'); assert.equal(d.on, false); assert.equal(told.length, 2); globalThis.document = doc;
+});
+
+test('two keys are a slant, and it stays when they are let go one shortly after the other', () => {
+  for (const apart of [0, 5, 15, 40, 80, LETGO - 1]) for (const [first, then] of [['ArrowLeft', 'ArrowUp'], ['ArrowUp', 'ArrowLeft']]) {
+    const k = createKeys(); let down = null; const look = (t) => { down = k.way(t) ?? down; }; k.press('ArrowLeft'); k.press('ArrowUp'); look(0); assert.deepEqual(down, [-1, 1]);
+    k.release(first, 100); for (let t = 100; t < 100 + apart; t += 4) look(t); k.release(then, 100 + apart); for (let t = 100 + apart; t < 900; t += 16) look(t); assert.deepEqual(down, [-1, 1], `${first} ${apart} ms before ${then}`);
+  }
+});
+test('one key counts alone when the other stays up; a new key, and going out, count at once', () => {
+  const k = createKeys(); k.press('KeyA'); k.press('KeyW'); k.release('KeyW', 100); assert.equal(k.way(100 + LETGO - 1), null); assert.deepEqual(k.way(100 + LETGO), [-1, 0]); k.press('KeyA'); k.press('KeyS'); assert.deepEqual(k.way(300), [-1, -1]);
+  k.release('KeyA', 400); k.press('KeyD'); assert.deepEqual(k.way(401), [1, -1]); k.press('KeyA'); k.release('KeyS', 500); assert.equal(k.way(900), null, 'left and right at once say nothing'); k.press('Space'); k.clear(); assert.equal(k.way(901), null);
 });

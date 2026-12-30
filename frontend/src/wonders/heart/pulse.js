@@ -30,7 +30,8 @@ export function createPulse() {
       if (prev && Math.abs(level[0] - prev.v[0]) > 0.16 * prev.v[0] + 4) { forget(); since = t; } // the finger was moved, or the lamp went on
       list.push({ t, v: level }); while (list[0].t < t - LONG) list.shift(); if (t - list[0].t >= LEAST && t >= due) {
         due = t + EVERY; let best = { bpm: 0, sure: 0 }; for (const k of [0, 1]) { const x = even(list, k), r = beatOf(x); if (r.bpm && r.sure * Math.min(1, r.much / 0.04) > best.sure) { best = { ...r, sure: r.sure * Math.min(1, r.much / 0.04) }; wave = r.wave.slice(-RATE * 4); } }
-        if (best.sure > 0.43) { last.push(best.bpm); if (last.length > 5) last.shift(); const m = [...last].sort((a, b) => a - b)[last.length >> 1], agree = last.filter((x) => Math.abs(x - m) < 0.08 * m).length; if (agree >= 3) { bpm = bpm === null ? m : bpm + (m - bpm) * 0.45; sure = best.sure; } else if (last.length === 5) { bpm = null; sure = 0; } } // three of the last five answers must agree else { sure *= 0.7; if (sure < 0.2) { bpm = null; last = []; } }
+        if (best.sure > 0.43) { last.push(best.bpm); if (last.length > 5) last.shift(); const m = [...last].sort((a, b) => a - b)[last.length >> 1], agree = last.filter((x) => Math.abs(x - m) < 0.08 * m).length; if (agree >= 3) { bpm = bpm === null ? m : bpm + (m - bpm) * 0.45; sure = best.sure; } else if (last.length === 5) { bpm = null; sure = 0; } } // three of the last five answers must agree
+        else { sure *= 0.7; if (sure < 0.2) { bpm = null; last = []; } }
       } return this.now(true);
     },
     now(finger = false) { return { finger, bpm, sure, filled: finger && list.length ? Math.min(1, (list.at(-1).t - list[0].t) / (LEAST + 0.5)) : 0, wave }; },

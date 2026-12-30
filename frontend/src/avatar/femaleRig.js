@@ -40,7 +40,7 @@ import { RELIEF_GLSL, darkHairShine, reliefFragment, skinScatter } from './surfa
 export const MODEL_URL = '/models/female01/';
 // Mean colours of the shipped pictures, printed by tools/make-female-mask.py.
 const HEAD_SKIN = '#bb8869', BODY_SKIN = '#cf9e84', HEAD_HAIR = FEMALE_HAIR, LOOSE_HAIR = '#9c7752';
-const JAW = 0.65; // jawOpen = 1 drops her chin 1.7 cm; with this she opens as far as the man
+const JAW = 0.65; // a jawOpen of 1 drops her chin 1.7 cm; with this she opens as far as the man
 const FORWARD = 0.055; // the model stands this far behind the middle: the camera turns around her head, not in front of it
 /** How high her eyes are, as a share of the man's (1.612 m and 1.686 m): the face view looks there. */
 export const FACE_HEIGHT = 1.612 / 1.686;

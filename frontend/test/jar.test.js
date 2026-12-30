@@ -28,6 +28,20 @@ test('the person is told from the room, also in clothes near its colour, with a 
   for (const [name, x, y, w, how, lean] of [['plain', 48, 50, 26, {}, 0], ['aside', 34, 44, 22, {}, 0], ['dark room', 48, 50, 26, { room: [30, 34, 50] }, 0.1], ['pale', 50, 50, 28, { room: [215, 210, 200], hair: [120, 90, 60] }, 0], ['near', 48, 50, 26, { room: [90, 120, 160], shirt: [110, 105, 130] }, 0]]) { const { p, who } = photo(x, y, w, how), { mask } = shapeOf(p, marks(x, y, w, lean), 0.55), k = same(mask, who); assert.ok(k > 0.85, `${name}: ${k.toFixed(2)}`); assert.ok(mask[0] < 40 && mask[W - 1] < 40); }
 });
 
+/** Somebody with high and wide shoulders, as our own avatar has them: beside the chin already, when near. */
+function broad(x, y, w, { room = [216, 214, 208], hair = [40, 32, 30], cloth = [44, 38, 48], high = 0.72, wide = 1.75, long = 0 } = {}) {
+  const { p, who } = photo(x, y, w, { room, hair, skin: [205, 155, 125], shirt: room }), kind = new Uint8Array(W * H); let s = 5; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647 - 0.5) * 9;
+  for (let v = 0; v < H; v++) for (let u = 0; u < W; u++) { const i = v * W + u, dx = Math.abs(u - x), dy = v - y, face = Math.hypot(dx / (0.5 * w), dy / (0.65 * w)) < 1, neck = dx < 0.28 * w && dy > 0 && dy < 1.05 * w; let c = null;
+    if (!face && !neck && dy > high * w && dx < Math.min(wide * w, 0.35 * w + (dy - high * w) * 7)) { c = cloth; kind[i] = 2; } if (!face && long && dy > -0.2 * w && dy < long * w && dx > 0.3 * w && dx < 0.72 * w) { c = hair; kind[i] = 1; } if (c) for (let q = 0; q < 3; q++) p[4 * i + q] = c[q] + r(); else kind[i] = who[i] && p[4 * i] < hair[0] + 12 && !face && !neck ? 1 : face || neck ? 3 : 0; }
+  return { p, kind };
+}
+test('high, wide shoulders and dark hair stay with the person, before a light, a purple and a dark wall, near, and with long hair', () => {
+  for (const [name, w, how] of [['light wall', 24, {}], ['near', 30, { high: 0.66, wide: 1.9 }], ['evening', 24, { room: [70, 48, 92] }], ['white shirt, dark room', 24, { room: [48, 50, 60], cloth: [236, 230, 222] }], ['long hair', 24, { long: 1.8 }], ['narrow', 24, { wide: 1.05, high: 0.95 }]]) {
+    const { p, kind } = broad(48, 50, w, how), { mask } = shapeOf(p, marks(48, 50, w), 0.6), all = [0, 0, 0, 0], wrong = [0, 0, 0, 0]; for (let i = 0; i < kind.length; i++) { all[kind[i]]++; if (mask[i] > 127 !== kind[i] > 0) wrong[kind[i]]++; }
+    const [room, hair, cloth] = wrong.map((x, k) => x / all[k]); assert.ok(hair < 0.05 && cloth < 0.05 && room < 0.05, `${name}: hair ${hair.toFixed(2)}, clothes ${cloth.toFixed(2)}, room ${room.toFixed(2)}`);
+  }
+});
+
 test('a turned head: the hair behind it, a ponytail and the shoulder on that side are the person too', () => {
   for (const to of [0.55, -0.55]) { const x = 50, y = 48, w = 24, k = w / 15.2, at = []; for (let i = 0; i < CANON.points.length; i += 3) { const [a, b, c] = CANON.points.slice(i, i + 3); at.push({ x: x + k * (a * Math.cos(to) + (c + 2) * Math.sin(to)), y: y - b * k, z: -k * (-a * Math.sin(to) + (c + 2) * Math.cos(to)) }); }
     const s = skullOf(at), back = -Math.sign(to); assert.ok(Math.sign(s.turn) === Math.sign(to) && (s.x - faceOf(at).x) * back > 1, 'the head is behind the face'); const { p, who } = photo(x, y, w), r = [50, 35, 30]; for (let v = 0; v < H; v++) for (let u = 0; u < W; u++) { const i = v * W + u; if (who[i]) continue; const a = u - x - back * 0.3 * w, tail = Math.abs(u - x - back * 0.85 * w) < 0.17 * w && v > y - 0.4 * w && v < y + 0.9 * w; if (Math.hypot(a / (0.72 * w), (v - y + 0.25 * w) / (0.8 * w)) < 1 || tail) { who[i] = 1; for (let q = 0; q < 3; q++) p[4 * i + q] = r[q] + (u % 3); } }

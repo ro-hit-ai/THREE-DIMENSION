@@ -8,7 +8,7 @@ wants a spark. At the end the ring lets go, and nothing is heavy any more. Opene
 | With | How |
 |---|---|
 | The picture | pull it: down is the way of the pull, and stays there when you let go |
-| Keys | the arrow keys or W A S D, two together for a slant |
+| Keys | the arrow keys or W A S D, two together for a slant; it stays when they are let go within 120 ms of each other (`keys.js`) |
 | *Arrows* | eight plain buttons with names, for whoever cannot pull. Every room can be solved with them (tested) |
 | *Use my hand* | pinch thumb and first finger before the camera and move the hand |
 

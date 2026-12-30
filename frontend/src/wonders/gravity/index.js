@@ -5,18 +5,19 @@ import { DATE_PLACES } from '../../party.js';
 import { createStorySound } from '../../story/sound.js';
 import { createFall } from './fall.js';
 import { createHairFall } from './hairFall.js';
+import { KEYS, createKeys } from './keys.js';
 import { MIDDLE, ringPlace } from './place.js';
 import { createRingHand } from './ringHand.js';
 import { ROOMS } from './rooms.js';
 
-const KEYS = { ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0], ArrowUp: [0, 1], KeyW: [0, 1], ArrowDown: [0, -1], KeyS: [0, -1] }, HELP = 16, REST = 2.2, PULL = 16; // seconds until one is helped, and between two rooms; pixels until a pull counts
+const HELP = 16, REST = 2.2, PULL = 16; // seconds until one is helped, and between two rooms; pixels until a pull counts
 const WAYS = [['Up left', -1, 1], ['Up', 0, 1], ['Up right', 1, 1], ['Left', -1, 0], null, ['Right', 1, 0], ['Down left', -1, -1], ['Down', 0, -1], ['Down right', 1, -1]];
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(Boolean)); return e; };
 const button = (text, act, className = '') => { const b = el('button', { type: 'button', className, textContent: text }); b.addEventListener('click', act); return b; };
 
 /** o: { stage, getAvatar, place (name), reducedMotion, onEnter, onOut } */
 export function initGravity(o) {
-  const { stage, getAvatar } = o, { camera, controls } = stage, canvas = stage.renderer.domElement, held = new Set();
+  const { stage, getAvatar } = o, { camera, controls } = stage, canvas = stage.renderer.domElement, held = createKeys();
   let on = false, set = null, fall = null, nth = 0, idle = 0, rest = 0, over = false, body = null, hand = null, hair = null, eye = null, asking = 0, pull = null, helped = false, float = 0, far = 60, hit = 0;
   DATE_PLACES.gravity = { real: (options) => (set = ringPlace(options)) };
 
@@ -34,8 +35,8 @@ export function initGravity(o) {
   canvas.addEventListener('pointerdown', (e) => { if (on && e.isPrimary) pull = [e.clientX, e.clientY]; });
   addEventListener('pointermove', (e) => { if (!on || !pull || !e.isPrimary) return; const x = e.clientX - pull[0], y = pull[1] - e.clientY, l = Math.hypot(x, y); if (l < PULL) return; point(x, y); if (l > 4 * PULL) { const k = 1 - (4 * PULL) / l; pull[0] += x * k; pull[1] -= y * k; } });
   for (const t of ['pointerup', 'pointercancel']) addEventListener(t, (e) => { if (e.isPrimary) pull = null; });
-  addEventListener('keydown', (e) => { if (!on || !KEYS[e.code] || e.altKey || e.ctrlKey || e.metaKey) return; e.preventDefault(); held.add(e.code); keys(); }); addEventListener('keyup', (e) => held.delete(e.code)); addEventListener('blur', () => { held.clear(); pull = null; });
-  function keys() { let x = 0, y = 0; for (const k of held) { x += KEYS[k][0]; y += KEYS[k][1]; } if (x || y) point(x, y); }
+  addEventListener('keydown', (e) => { if (!on || !KEYS[e.code] || e.altKey || e.ctrlKey || e.metaKey) return; e.preventDefault(); held.press(e.code); keys(); }); addEventListener('keyup', (e) => held.release(e.code, performance.now())); addEventListener('blur', () => { held.clear(); pull = null; });
+  function keys() { const w = held.way(performance.now()); if (w) point(...w); }
   document.addEventListener('visibilitychange', () => { if (document.hidden) shutEye(); });
 
   // ---- the hand before the camera ----
