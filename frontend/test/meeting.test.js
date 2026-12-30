@@ -78,11 +78,21 @@ test('in the street: he comes out of the dark, backs off facing us, goes to the 
   }
 });
 
+test('a body that comes before the first scene gets the lamp too', async () => {
+  const { createCast } = await import('../src/story/cast.js'), { oldcity } = await import('../src/story/places/oldcity.js'), THREE = await import('three');
+  const who = () => { const a = { object3d: new THREE.Group(), bones: {}, bone: () => null, has: null, setCarry(c) { a.has = c; }, setLookAt() {} }; return a; }, first = who(), own = who(), set = oldcity(), cast = createCast({ avatar: first });
+  cast.wears(own); cast.begin('below', set, { keeps: 'lamp' }); for (let i = 0; i < 40; i++) { cast.update(0.05, { step: 'read', by: null }, false); cast.late(0.05); } assert.ok(own.has?.k > 0.99); assert.equal(first.has, null); cast.dispose(); set.dispose();
+});
+
 test('a body that is loaded late holds what the first one held; the lamp comes into the hand after the phone without being taken away again', async () => {
   const { createCast } = await import('../src/story/cast.js'), { oldcity } = await import('../src/story/places/oldcity.js'), THREE = await import('three');
   const who = () => { const a = { object3d: new THREE.Group(), bones: {}, bone: () => null, has: null, setCarry(c) { a.has = c; }, setLookAt() {} }; return a; }, first = who(), own = who(), set = oldcity(), cast = createCast({ avatar: first }), run = (n, now) => { for (let i = 0; i < n; i++) { cast.update(0.05, now, false); cast.late(0.05); } };
   cast.begin('news', { group: new THREE.Group(), spots: {} }); run(60, { step: 'read', by: 'Zoya' }); const phone = first.has; assert.ok(phone); cast.begin('below', set, { keeps: 'lamp' }); run(80, { step: 'read', by: null }); assert.ok(first.has && first.has !== phone && first.has.k > 0.99, 'the lamp');
   cast.wears(own); run(40, { step: 'read', by: null }); assert.equal(first.has, null); assert.ok(own.has?.k > 0.99); cast.dispose(); assert.equal(own.has, null); set.dispose();
+});
+
+test('the page: a body that comes before the first scene is given to the cast as well', () => {
+  const page = fs.readFileSync(new URL('../src/story/index.js', import.meta.url), 'utf8'); assert.match(page, /body = getAvatar\(\); cast = createCast\(\{ avatar: body,/); assert.match(page, /function stand\(\) \{ const now = getAvatar\(\); if \(now !== body\) cast\.wears\(now\); body = now;/);
 });
 
 test('the page: the camera gets its limits when the meeting is already there, and no comment swallows code', () => {
