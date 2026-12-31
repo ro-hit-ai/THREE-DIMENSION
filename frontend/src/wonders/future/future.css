@@ -1,0 +1,8 @@
+/* Meet Your Future Self (docs/FUTURE_SELF.md): the page, with the look of the stories (story/story.css). */
+#future { position: fixed; inset: 0; z-index: 8; pointer-events: none; } #future[hidden], #future [hidden] { display: none; } #future button { pointer-events: auto; }
+#future > header { position: absolute; inset: env(safe-area-inset-top) 0 auto; display: flex; align-items: center; gap: 8px; padding: 10px 12px 34px 18px; background: linear-gradient(rgb(7 8 12 / 0.7), transparent); } #future h2 { margin: 0; font-size: var(--t-strong); font-weight: 600; white-space: nowrap; }
+.future-year { color: var(--accent-ink); font-size: var(--t-body); font-variant-numeric: tabular-nums; } .future-count { margin-inline-start: auto; color: var(--accent-ink); font-size: var(--t-body); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.future-low { position: absolute; inset-inline: 0; margin-inline: auto; bottom: calc(12px + env(safe-area-inset-bottom)); width: min(480px, calc(100% - 24px)); display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; } .future-card { text-wrap: pretty; } .future-card .story-does button { flex: 1 1 40%; }
+body.in-story #stage canvas { touch-action: none; }
+@media (max-width: 430px) { .future-year { display: none; } #future > header button { padding: 0 14px; white-space: nowrap; } }
+@media (max-height: 520px) { .future-low { bottom: 8px; gap: 6px; } } @media (max-height: 520px) and (min-width: 700px) { .future-low { inset-inline: auto 12px; margin: 0; width: min(360px, 44%); } }
