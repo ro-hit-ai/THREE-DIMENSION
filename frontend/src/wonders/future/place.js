@@ -9,8 +9,8 @@ const EDGE = PLATE + 0.55; // the floor's own edge, a little beyond where one ma
 
 /** The portal: a ring of light with a swirl in it, that is open (1) or shut (0). */
 function portal(kit, colour) {
-  const u = { time: { value: 0 }, open: { value: 1 }, tint: { value: new THREE.Color(colour) } }, g = new THREE.Group(); g.name = 'portal'; g.position.set(PORTAL[0], 0, PORTAL[1]);
-  kit.add(new THREE.TorusGeometry(1.32, 0.09, 14, 72), '#6f679c', { at: [PORTAL[0], 1.45, PORTAL[1]] }).add(new THREE.TorusGeometry(1.24, 0.022, 8, 72), colour, { at: [PORTAL[0], 1.45, PORTAL[1]], glow: 1.4 }).add(kit.block(1.1, 0.16, 0.5, 0.04), '#57527c', { at: [PORTAL[0], 0.08, PORTAL[1]] });
+  const u = { time: { value: 0 }, open: { value: 1 }, tint: { value: new THREE.Color(colour) } }, g = new THREE.Group(), turn = Math.atan2(-PORTAL[0], -PORTAL[1]); g.name = 'portal'; g.position.set(PORTAL[0], 0, PORTAL[1]); g.rotation.y = turn; // it faces the middle
+  kit.add(new THREE.TorusGeometry(1.32, 0.09, 14, 72), '#6f679c', { at: [PORTAL[0], 1.45, PORTAL[1]], turn: [0, turn, 0] }).add(new THREE.TorusGeometry(1.24, 0.022, 8, 72), colour, { at: [PORTAL[0], 1.45, PORTAL[1]], turn: [0, turn, 0], glow: 1.4 }).add(kit.block(1.1, 0.16, 0.5, 0.04), '#57527c', { at: [PORTAL[0], 0.08, PORTAL[1]], turn: [0, turn, 0] }).under(PORTAL[0], PORTAL[1], 2.4, 0.9, 0.4, turn);
   const face = new THREE.Mesh(kit.keep(new THREE.CircleGeometry(1.24, 64)), kit.keep(new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: u,
     vertexShader: 'varying vec2 p; void main() { p = position.xy / 1.24; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
@@ -49,10 +49,10 @@ function build(kit, u, place) {
 
 /** The things to find: a letter, a seed, a note of light or a lamp, by the mission. */
 function thingOf(kind, colour, own) {
-  const g = new THREE.Group(), m = (c) => own(new THREE.MeshBasicMaterial({ color: c })), halo = own(new THREE.SpriteMaterial({ map: own(paint(64, 64, (q) => soft(q, 32, 32, 32, '255,255,255', 1))), color: colour, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })), glow = new THREE.Sprite(halo); glow.scale.setScalar(0.9);
-  if (kind === 'letters') { const e = new THREE.Mesh(own(new THREE.BoxGeometry(0.34, 0.22, 0.015)), m('#f4ead6')), flap = new THREE.Mesh(own(new THREE.CircleGeometry(0.12, 3)), m('#d8c8a8')); flap.position.set(0, 0.05, 0.009); flap.rotation.z = -Math.PI / 2; g.add(e, flap); }
-  else if (kind === 'seeds') { const s = new THREE.Mesh(own(new THREE.SphereGeometry(0.1, 18, 12)), m(colour)); s.scale.set(0.8, 1.15, 0.8); g.add(s); }
-  else if (kind === 'notes') g.add(new THREE.Mesh(own(new THREE.OctahedronGeometry(0.13)), m(colour)));
+  const g = new THREE.Group(), m = (c) => own(new THREE.MeshBasicMaterial({ color: c })), halo = own(new THREE.SpriteMaterial({ map: own(paint(64, 64, (q) => soft(q, 32, 32, 32, '255,255,255', 1))), color: colour, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })), glow = new THREE.Sprite(halo); glow.scale.setScalar(1.5);
+  if (kind === 'letters') { const e = new THREE.Mesh(own(new THREE.BoxGeometry(0.5, 0.32, 0.02)), m('#f4ead6')), flap = new THREE.Mesh(own(new THREE.CircleGeometry(0.17, 3)), m('#d8c8a8')); flap.position.set(0, 0.07, 0.012); flap.rotation.z = -Math.PI / 2; g.add(e, flap); }
+  else if (kind === 'seeds') { const s = new THREE.Mesh(own(new THREE.SphereGeometry(0.16, 18, 12)), m(colour)); s.scale.set(0.8, 1.15, 0.8); g.add(s); }
+  else if (kind === 'notes') g.add(new THREE.Mesh(own(new THREE.OctahedronGeometry(0.2)), m(colour)));
   else { const post = new THREE.Mesh(own(new THREE.CylinderGeometry(0.03, 0.05, 1.1, 8)), m('#6d6794')), bulb = new THREE.Mesh(own(new THREE.SphereGeometry(0.11, 16, 12)), own(new THREE.MeshBasicMaterial({ color: '#444058' }))); post.position.y = -0.55; bulb.name = 'bulb'; g.add(post, bulb); glow.scale.setScalar(0.35); }
   g.add(glow); g.userData.glow = glow; return g;
 }
@@ -62,7 +62,7 @@ export function futurePlace({ calm = () => false, visit }) {
   const place = visit.place, kind = visit.mission.id, lamps = [[ELDER[0] - 1.6, 2.6, ELDER[1] - 0.4], [ELDER[0] + 1.6, 2.6, ELDER[1] - 0.4], [PORTAL[0], 1.5, PORTAL[1]]].map((at) => ({ at, colour: '#ffb468', power: 1.2, reach: 2.2 }));
   const kit = createKit({ sky: place.air.bright, soil: place.air.dark, all: 0.66, sun: { from: [-0.45, 0.6, 0.66], colour: '#c8ccee', power: 0.38 }, lamps, shadow: 0.35 }), u = air(), sky = nightSky(kit, { moon: [-0.2, 0.16] }); cloudSea(kit, u); breathe(u, sky, place.air); build(kit, u, place);
   const gate = portal(kit, place.neon[1]); kit.done(); const shade = kit.group.getObjectByName('shadow'), own = new Set(), keep = (x) => { own.add(x); return x; };
-  const things = visit.things.map((t, i) => { const o = thingOf(kind, place.neon[i % 3], keep); o.position.set(t.at[0], kind === 'lamps' ? 1.15 : 1.05, t.at[1]); kit.group.add(o); return { t, o, k: 0, gone: 0 }; });
+  const mark = keep(new THREE.TorusGeometry(0.55, 0.03, 6, 48).rotateX(Math.PI / 2)), things = visit.things.map((t, i) => { const o = thingOf(kind, place.neon[i % 3], keep), spot = new THREE.Mesh(mark, keep(new THREE.MeshBasicMaterial({ color: place.neon[i % 3], transparent: true, opacity: 0.8, depthWrite: false }))); spot.position.set(t.at[0], 0.02, t.at[1]); spot.name = 'spot'; kit.group.add(spot); o.position.set(t.at[0], kind === 'lamps' ? 1.15 : 1.05, t.at[1]); kit.group.add(o); return { t, o, spot, k: 0, gone: 0 }; });
   const beam = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.32, 0.32, 6, 24, 1, true)), keep(new THREE.MeshBasicMaterial({ color: place.neon[2], transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }))); beam.name = 'goal'; beam.position.y = 3; kit.group.add(beam);
   let time = 0, aim = null, open = 1, wantOpen = 1;
   return {
@@ -78,10 +78,10 @@ export function futurePlace({ calm = () => false, visit }) {
     update(dt) {
       time += dt; if (!calm()) { u.time.value = time; gate.time.value = time; } const ease = 1 - Math.exp(-4 * dt); open += (wantOpen - open) * (1 - Math.exp(-2 * dt)); gate.open.value = open;
       for (const x of things) {
-        const { t, o } = x, bob = calm() ? 0 : 0.06 * Math.sin(time * 1.6 + t.at[0]); if (kind === 'lamps') { x.k += ((t.taken ? 1 : 0) - x.k) * ease; const b = o.getObjectByName('bulb'); b.material.color.set(t.taken ? '#ffe6bb' : '#444058'); o.userData.glow.scale.setScalar(0.35 + 1.4 * x.k); o.userData.glow.material.opacity = 0.45 + 0.55 * x.k; continue; }
+        const { t, o } = x; x.spot.visible = !t.taken; const bob = calm() ? 0 : 0.06 * Math.sin(time * 1.6 + t.at[0]); if (kind === 'lamps') { x.k += ((t.taken ? 1 : 0) - x.k) * ease; const b = o.getObjectByName('bulb'); b.material.color.set(t.taken ? '#ffe6bb' : '#444058'); o.userData.glow.scale.setScalar(0.35 + 1.4 * x.k); o.userData.glow.material.opacity = 0.45 + 0.55 * x.k; continue; }
         if (t.taken) { x.gone = Math.min(1, x.gone + dt * 1.4); o.position.y = 1.05 + 1.6 * x.gone; o.scale.setScalar(Math.max(0.001, 1 - x.gone)); o.visible = x.gone < 1; } else { o.position.y = 1.05 + bob; if (!calm()) o.rotation.y += dt * 0.9; }
       }
-      beam.visible = !!aim; if (aim) { beam.position.x += (aim[0] - beam.position.x) * (1 - Math.exp(-6 * dt)); beam.position.z += (aim[1] - beam.position.z) * (1 - Math.exp(-6 * dt)); beam.material.opacity = calm() ? 0.12 : 0.09 + 0.05 * Math.sin(time * 2.5); }
+      beam.visible = !!aim; if (aim) { beam.position.x += (aim[0] - beam.position.x) * (1 - Math.exp(-6 * dt)); beam.position.z += (aim[1] - beam.position.z) * (1 - Math.exp(-6 * dt)); beam.material.opacity = calm() ? 0.2 : 0.16 + 0.06 * Math.sin(time * 2.5); }
     },
     dispose() { own.forEach((x) => x.dispose()); own.clear(); kit.dispose(); },
   };
