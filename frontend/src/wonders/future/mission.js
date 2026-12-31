@@ -1,8 +1,10 @@
 // Meet your future self (docs/FUTURE_SELF.md): where the portal takes one, what the older one asks for, where the things lie, and what follows what. No DOM, no three.js.
 import { seeded } from '../../places/kit.js';
 
-export const PLATE = 8.2, NEAR = 1.25, PORTAL = [0, 6.2], ELDER = [0, -3.4]; // metres: how far from the middle one can walk; how near a thing must be to be taken; where the portal and the older one stand
-export const SPOTS = 3; // things to find on each visit
+export const PLATE = 8.2, NEAR = 1.25, PORTAL = [-5.9, 1.8], ELDER = [0, -3.4]; // metres: how far from the middle one can walk; how near a thing must be to be taken; where the portal (to one side, so that it is never between the camera and oneself) and the older one stand
+/** A point k metres from the portal towards the middle: where one steps out. */
+export const outOf = (k) => { const l = Math.hypot(...PORTAL); return [+(PORTAL[0] * (1 - k / l)).toFixed(3), +(PORTAL[1] * (1 - k / l)).toFixed(3)]; };
+export const SPOTS = 3, ARRIVE = 3, OUT = 4.6; // things to find on each visit; seconds of stepping out of the portal, and how far from it
 
 /** The places of the future the portal opens on: one of them, by chance, each time. tone: the colours of the sky, the floor and the towers. */
 export const PLACES = [
@@ -31,7 +33,7 @@ export const PARTING = ['The portal is open again. Go on home.', 'And one more t
 export function spotsOf(r, n = SPOTS) {
   const out = []; for (let tries = 0; out.length < n && tries < 400; tries++) {
     const a = r() * Math.PI * 2, d = 3 + (PLATE - 4.2) * Math.sqrt(r()), x = d * Math.sin(a), z = d * Math.cos(a), far = (p) => Math.hypot(p[0] - x, p[1] - z);
-    if (far(PORTAL) > 2.6 && far(ELDER) > 2.4 && Math.hypot(x, z - 3) > 2 && out.every((p) => far(p) > 3)) out.push([+x.toFixed(2), +z.toFixed(2)]);
+    if (far(PORTAL) > 2.6 && far(ELDER) > 2.4 && [1.8, OUT].every((k) => Math.hypot(x - outOf(k)[0], z - outOf(k)[1]) > 2) && out.every((p) => far(p) > 3)) out.push([+x.toFixed(2), +z.toFixed(2)]);
   }
   return out;
 }
@@ -60,7 +62,7 @@ export function createVisit(visit, on = {}) {
     /** Every frame; x, z: where one stands. */
     tick(dt, x, z) {
       v.time += dt;
-      if (v.phase === 'arrive' && v.time > 2.2) to('meet');
+      if (v.phase === 'arrive' && v.time > ARRIVE) to('meet');
       else if ((v.phase === 'meet' || v.phase === 'bring') && near([ELDER[0], ELDER[1] + 0.6], x, z, 1.9)) { const was = v.phase; v.lines = was === 'meet' ? [...greeting(v.place), v.mission.ask] : [v.mission.end, ...PARTING]; v.line = 0; to(was === 'meet' ? 'talk' : 'part'); tell('heard', v.says); }
       else if (v.phase === 'search') { for (const t of v.things) if (!t.taken && near(t.at, x, z)) { t.taken = true; tell('found', t); } if (!v.left) to('bring'); }
       else if (v.phase === 'home' && near(PORTAL, x, z, 1.1)) to('done');

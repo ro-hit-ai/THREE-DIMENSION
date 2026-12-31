@@ -30,7 +30,7 @@ test('a visit: arrive, meet the older one, hear them, find everything, bring it 
 });
 
 test('nothing is found before the older one has asked, and something is found only when one stands at it', () => {
-  const v = createVisit(pickVisit(11)), [t] = v.things; for (let i = 0; i < 90; i++) v.tick(1 / 30, ...t.at); assert.equal(v.phase, 'meet'); assert.equal(t.taken, false);
+  const v = createVisit(pickVisit(11)), [t] = v.things; for (let i = 0; i < 120; i++) v.tick(1 / 30, ...t.at); assert.equal(v.phase, 'meet'); assert.equal(t.taken, false);
   v.tick(0.01, ELDER[0], ELDER[1] + 1); assert.equal(v.phase, 'talk'); while (v.phase === 'talk') v.next(); assert.equal(v.phase, 'search');
   v.tick(0.01, t.at[0] + NEAR + 0.1, t.at[1]); assert.equal(t.taken, false); v.tick(0.01, t.at[0] + NEAR - 0.1, t.at[1]); assert.equal(t.taken, true); assert.equal(v.left, SPOTS - 1); assert.deepEqual(v.goal, v.things.find((x) => !x.taken).at);
   for (const l of greeting(PLACES[0], 2026)) assert.ok(l.length < 140, 'a line fits on a phone'); assert.match(greeting(PLACES[0], 2026)[1], /64 years/);
