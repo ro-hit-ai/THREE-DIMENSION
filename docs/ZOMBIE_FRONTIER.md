@@ -26,6 +26,7 @@ Hold the barricade with your old revolver until dawn: five waves. Alone, or with
 *Posse*, then *Start a posse*: the room server (`backend/app/rooms.py`, the same one as live rooms and the World) gives a six-letter code. Friends open their own Dustwater, press *Posse* and join with that code. Up to four people.
 - Whoever started the posse is the **host**: their page runs the waves and sends what happens ten times a second. The others see the same dead and their shots count; any of them can ask the host to begin a wave or ring the bell.
 - Each person sees the others as cowboys in their own shirt colour, with their name over them, standing along the barricade and turning where they aim.
+- Each person in a posse walks to a spot of their own on the barricade (1.2 m either side of the middle, then 3.3 m), so nobody stands inside anyone else. On a phone, two walk buttons sit at either end of the Shoot row; with keys, A and D or the arrows.
 - If the host leaves, the next person carries on as host from where things stood. A guest who leaves the posse starts a town of their own.
 - Nothing new on the server: it only passes messages between the pages, and every page checks what it gets (numbers in range, names cleaned, nothing else). Nothing is stored.
 - The friends' page is not changed. A friend needs a Dustwater that can reach the same room server, as for live rooms.
