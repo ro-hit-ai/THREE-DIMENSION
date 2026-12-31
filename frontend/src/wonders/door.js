@@ -18,7 +18,8 @@ export const WONDERS = [
 function createList(pick) {
   const box = Object.assign(document.createElement('dialog'), { id: 'wonders' }), close = Object.assign(document.createElement('button'), { type: 'button', className: 'wonders-close', textContent: 'Close' }), head = Object.assign(document.createElement('h2'), { id: 'wonders-title', textContent: 'Wonders' }); box.setAttribute('aria-labelledby', head.id);
   const list = WONDERS.map((w) => { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'wonder' }), words = document.createElement('span'); words.append(Object.assign(document.createElement('strong'), { textContent: w.title }), Object.assign(document.createElement('small'), { textContent: w.says })); b.append(icon(w.icon), words); b.addEventListener('click', () => { box.close(); pick(w.id); }); return b; });
-  close.addEventListener('click', () => box.close()); box.addEventListener('click', (e) => { if (e.target === box) box.close(); }); box.append(head, ...list, close); document.body.append(box); return () => box.showModal();
+  const top = Object.assign(document.createElement('div'), { className: 'wonders-head' }), all = Object.assign(document.createElement('div'), { className: 'wonders-list' }); top.append(head, close); all.append(...list); // Close at the top: with many worlds the list scrolls, and it is always in reach
+  close.addEventListener('click', () => box.close()); box.addEventListener('click', (e) => { if (e.target === box) box.close(); }); box.append(top, all); document.body.append(box); return () => box.showModal();
 }
 
 /** o: what the pages need; allowed () -> why one cannot go now, or null; tell (words) shows them for a moment */
