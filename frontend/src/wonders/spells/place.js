@@ -1,0 +1,67 @@
+// What one sees in the Lantern Academy (docs/SPELL_ACADEMY.md): a stone room of the Lantern Tower with lanterns on its walls, the door out, what stands in its way, the light of a spell, and the paper bird.
+// One stands at the middle near the front; the door is in the far wall. Metres; the door is towards -z.
+import * as THREE from 'three';
+import { createKit, paint, seeded, soft } from '../../places/kit.js';
+
+const W = 3.2, BACK = -4, FRONT = 3, HIGH = 4.2, DOOR = [1.3, 2.3]; // half the room's width; its walls; how high; the door's width and height
+export const HAND = [0.32, 1.35, 0.75]; // where a spell leaves from
+export const COLOURS = { ember: '#ff8a3a', brook: '#5ab8ff', rise: '#f0f4ff', bloom: '#6fe27a', glimmer: '#ffd65a', hush: '#b49aff' };
+const LIGHT = { sky: '#9a8fb8', soil: '#3a2c30', all: 0.55, sun: null, lamps: [[-W + 0.3, 2.4, -1.2], [W - 0.3, 2.4, -1.2], [-W + 0.3, 2.4, 1.6], [W - 0.3, 2.4, 1.6]].map((at) => ({ at, colour: '#ffb26a', power: 1.6, reach: 2.2 })), shadow: 0.35 };
+
+function shell(kit) {
+  const r = seeded(9), stones = paint(256, 256, (g, w, h, rr) => { g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); for (let y = 0; y < 8; y++) for (let x = 0; x < 4; x++) { const X = (x + (y % 2) * 0.5) * 64, Y = y * 32; g.fillStyle = `rgba(40,30,50,${0.05 + 0.12 * rr()})`; g.fillRect(X + 2, Y + 2, 60, 28); g.strokeStyle = 'rgba(20,14,26,0.45)'; g.lineWidth = 2; g.strokeRect(X + 1, Y + 1, 62, 30); } }, { repeat: [4, 3] });
+  for (const s of [-1, 1]) kit.sheet(new THREE.PlaneGeometry(FRONT - BACK, HIGH, 12, 8), stones, { at: [s * W, HIGH / 2, (FRONT + BACK) / 2], turn: [0, -s * Math.PI / 2, 0], name: 'wall' });
+  const back = new THREE.Shape([[-W, 0], [W, 0], [W, HIGH], [-W, HIGH]].map(([x, y]) => new THREE.Vector2(x, y))), hole = new THREE.Path(); hole.moveTo(-DOOR[0] / 2, 0); hole.lineTo(DOOR[0] / 2, 0); hole.lineTo(DOOR[0] / 2, DOOR[1] - 0.4); hole.absarc(0, DOOR[1] - 0.4, DOOR[0] / 2, 0, Math.PI, false); hole.lineTo(-DOOR[0] / 2, 0); back.holes.push(hole);
+  const wall = new THREE.ShapeGeometry(back, 24); const uv = wall.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 1.6, uv.getY(i) / 1.4); kit.sheet(wall, stones, { at: [0, 0, BACK], name: 'back wall' });
+  kit.add(new THREE.TorusGeometry(DOOR[0] / 2 + 0.06, 0.08, 8, 30, Math.PI), '#8a7a6a', { at: [0, DOOR[1] - 0.4, BACK + 0.02] }); for (const s of [-1, 1]) kit.add(kit.box(0.16, DOOR[1] - 0.4, 0.2), '#8a7a6a', { at: [s * (DOOR[0] / 2 + 0.06), (DOOR[1] - 0.4) / 2, BACK + 0.02] });
+  kit.add(new THREE.PlaneGeometry(2 * W, FRONT - BACK, 8, 10).rotateX(-Math.PI / 2), '#5a4a48', { at: [0, 0, (FRONT + BACK) / 2], floor: false, tint: (c, p) => { if ((Math.floor(p.x * 1.4 + 10) + Math.floor(p.z * 1.4 + 10)) % 2) c.multiplyScalar(0.86); } });
+  kit.add(new THREE.PlaneGeometry(1.4, FRONT - BACK - 0.6).rotateX(-Math.PI / 2), '#7a2e38', { at: [0, 0.006, (FRONT + BACK) / 2 + 0.3], floor: false });
+  for (const [x, y, z] of LIGHT.lamps.map((l) => l.at)) { const s = Math.sign(x); kit.add(kit.box(0.04, 0.04, 0.3), '#3a3028', { at: [x + s * 0.12, y + 0.24, z] }).add(kit.block(0.2, 0.3, 0.2, 0.03), '#ffd08a', { at: [x, y, z], glow: 1.6 }).add(kit.cone(0.16, 0.14, 4), '#3a3028', { at: [x, y + 0.22, z], turn: [0, Math.PI / 4, 0] }).halo([x, y, z], 1.4, '#ffb26a', 0.7); }
+  for (let i = 0; i < 9; i++) { const s = i % 2 ? 1 : -1, z = BACK + 0.6 + r() * 5; kit.add(kit.block(0.3, 0.9 + 0.6 * r(), 0.9, 0.03), '#4a3628', { at: [s * (W - 0.18), 0.6, z] }); for (let k = 0; k < 4; k++) kit.add(kit.box(0.2, 0.24, 0.05 + 0.04 * r()), ['#6a3040', '#2f4a6a', '#4a6a30', '#6a5a30'][k], { at: [s * (W - 0.26), 1.2 + 0.05 * r(), z - 0.3 + k * 0.18] }); }
+}
+
+/** What stands in the way, for each room; open (k, time) moves it from shut (0) to gone (1). */
+function blocker(id, keep) {
+  const g = new THREE.Group(), mat = (c, o = {}) => keep(new THREE.MeshBasicMaterial({ color: c, ...o })), add = (geo, m, at, o) => { const x = new THREE.Mesh(keep(geo), m); x.position.set(...at); g.add(x); return x; }; g.name = `blocker ${id}`;
+  const doorLeaf = new THREE.Group(); doorLeaf.position.set(-DOOR[0] / 2, id === 'stair' ? 1.9 : 0, BACK + 0.05); const leaf = add(new THREE.BoxGeometry(DOOR[0] - 0.04, DOOR[1] - 0.45, 0.07), mat('#6a4230'), [0, 0, 0]); doorLeaf.add(leaf); leaf.position.set(DOOR[0] / 2, (DOOR[1] - 0.45) / 2, 0); g.add(doorLeaf);
+  let open = () => {};
+  if (id === 'stair') { leaf.scale.setScalar(0.7); leaf.position.y *= 0.7; leaf.position.x *= 0.7; doorLeaf.position.x *= 0.7; const steps = [0, 1, 2, 3, 4].map((i) => add(new THREE.BoxGeometry(1.1, 0.38, 0.55), mat('#7a6a5a'), [0, -0.2, BACK + 2.4 - i * 0.5], {})); open = (k) => steps.forEach((s, i) => (s.position.y = -0.2 + (0.19 + 0.38 * i) * Math.min(1, Math.max(0, k * 1.4 - i * 0.08)))); }
+  if (id === 'frost') { const ice = add(new THREE.BoxGeometry(DOOR[0] + 0.3, DOOR[1] + 0.1, 0.5, 4, 6, 2), mat('#9fd8ff', { transparent: true, opacity: 0.72, depthWrite: false }), [0, DOOR[1] / 2, BACK + 0.25]); open = (k) => { ice.scale.y = Math.max(0.001, 1 - k); ice.position.y = (DOOR[1] / 2) * (1 - k); ice.material.opacity = 0.72 * (1 - k); }; }
+  if (id === 'fire') { const flames = Array.from({ length: 9 }, (_, i) => add(new THREE.ConeGeometry(0.16, 1, 8), mat(i % 2 ? '#ffb040' : '#ff5a20', { transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending }), [-0.55 + i * 0.14, 0.5, BACK + 0.45])); open = (k, t) => flames.forEach((f, i) => { const h = Math.max(0.001, (1 - k) * (0.9 + 0.35 * Math.sin(t * 9 + i * 1.7))); f.scale.set(1 - 0.5 * k, h * 1.6, 1); f.position.y = 0.8 * h; }); }
+  if (id === 'gap') { add(new THREE.BoxGeometry(2.4, 0.02, 1.6), mat('#050308'), [0, 0.01, BACK + 1.6]); const roots = Array.from({ length: 7 }, (_, i) => add(new THREE.CylinderGeometry(0.03, 0.015, 0.9, 5), mat('#5a4a30'), [-0.6 + i * 0.2, -0.3, BACK + 0.85])); const planks = Array.from({ length: 6 }, (_, i) => add(new THREE.BoxGeometry(1.2, 0.08, 0.26), mat(i % 2 ? '#4a9a40' : '#3a8a38'), [0, 0.04, BACK + 0.95 + i * 0.27])); open = (k) => { planks.forEach((p, i) => p.scale.setScalar(Math.max(0.001, Math.min(1, k * 1.5 - i * 0.1)))); roots.forEach((r) => (r.scale.y = 1 + k)); }; }
+  if (id === 'dark') { leaf.material.transparent = true; open = (k) => { leaf.material.opacity = k; leaf.material.color.set('#6a4230').lerp(new THREE.Color('#ffe2a0'), 0.25 * k); }; }
+  if (id === 'owl') { const brass = mat('#c4963a'), owl = new THREE.Group(), body = new THREE.Mesh(keep(new THREE.SphereGeometry(0.3, 18, 14)), brass), head = new THREE.Mesh(keep(new THREE.SphereGeometry(0.22, 18, 14)), brass); body.scale.set(1, 1.2, 0.85); head.position.y = 0.42; owl.add(body, head); const eyes = [-1, 1].map((s) => { const e = new THREE.Mesh(keep(new THREE.SphereGeometry(0.07, 12, 10)), mat('#ffe060')); e.position.set(s * 0.09, 0.45, 0.19); owl.add(e); return e; }); owl.position.set(0, DOOR[1] + 0.25, BACK + 0.3); g.add(owl); open = (k, t) => { eyes.forEach((e) => { e.scale.y = Math.max(0.08, 1 - k); }); head.rotation.z = 0.5 * k; owl.position.x = -0.9 * Math.max(0, k - 0.4); owl.rotation.y = k < 0.05 ? 0.15 * Math.sin(t * 2.3) : 0; }; }
+  return { g, update(k, t) { open(Math.min(1, k * 1.3), t); doorLeaf.rotation.y = -1.6 * Math.max(0, Math.min(1, (k - 0.55) / 0.45)); } };
+}
+
+/** The paper bird: two wings and a body, folded from one sheet. */
+function bird(keep) {
+  const g = new THREE.Group(), paper = keep(new THREE.MeshBasicMaterial({ color: '#f4efe6', side: THREE.DoubleSide })), wing = (s) => { const geo = keep(new THREE.BufferGeometry()); geo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.12, 0, 0, -0.1, s * 0.22, 0.02, 0.02], 3)); const m = new THREE.Mesh(geo, paper); g.add(m); return m; };
+  const body = new THREE.Mesh(keep(new THREE.ConeGeometry(0.03, 0.28, 4)), paper); body.rotation.x = Math.PI / 2; g.add(body); const wings = [wing(-1), wing(1)]; g.name = 'bird'; return { g, wings };
+}
+
+export function academyPlace({ calm = () => false } = {}) {
+  const kit = createKit(LIGHT); shell(kit); kit.done(); const things = kit.group.getObjectByName('things'), own = new Set(), keep = (x) => { own.add(x); return x; };
+  const quill = bird(keep); kit.group.add(quill.g); let room = null, k = 0, wantOpen = 0, time = 0, perch = 0, dim = 1;
+  // the light of a spell: points that fly from the hand to the door, or round the room when it does nothing there
+  const n = 90, at = new Float32Array(3 * n), dots = new THREE.BufferGeometry(); dots.setAttribute('position', new THREE.BufferAttribute(at, 3)); keep(dots);
+  const look = keep(new THREE.PointsMaterial({ size: 0.11, map: keep(paint(64, 64, (g) => soft(g, 32, 32, 32, '255,255,255', 1))), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: '#ffffff' })), spark = new THREE.Points(dots, look); spark.name = 'spell'; spark.visible = false; spark.frustumCulled = false; kit.group.add(spark);
+  const seeds = Array.from({ length: n }, (_, i) => [Math.sin(i * 12.9898) * 0.5 + 0.5, Math.sin(i * 78.233) * 0.5 + 0.5, Math.sin(i * 39.425) * 0.5 + 0.5]); let flying = -1, hits = false;
+  return {
+    group: kit.group, background: '#120e1a', fog: ['#120e1a', 8, 30], light: { key: 0.8, keyTint: 0xffcf9a, front: 3.6, frontTint: 0xffd2a4, rim: 2.2, rimTint: 0x9a8ce0, room: 0.8 },
+    /** A room: ROOMS' id. */
+    build(id) { if (room) { room.g.removeFromParent(); room.g.traverse((x) => x.geometry && own.has(x.geometry) && (x.geometry.dispose(), own.delete(x.geometry))); } room = blocker(id, keep); kit.group.add(room.g); k = wantOpen = 0; dim = id === 'dark' ? 0.28 : 1; room.update(0, 0); },
+    /** A spell is cast: right ones fly to the door and open it. */
+    cast(name, right) { look.color.set(COLOURS[name] ?? '#fff'); flying = 0; hits = right; spark.visible = true; if (right) wantOpen = 1; if (name === 'glimmer') dim = Math.max(dim, 0.7); },
+    /** The bird comes to one's shoulder (1) or flies about (0). */
+    perch(yes) { perch = yes ? 1 : 0; }, get open() { return k; },
+    update(dt) {
+      time += dt; const t = calm() ? 0 : time; k += (wantOpen - k) * (1 - Math.exp(-1.4 * dt)); if (wantOpen && k > 0.999) k = 1; room?.update(k, t);
+      if (room && kit.group.getObjectByName('blocker dark')) dim += ((k > 0.2 ? 1 : 0.28) - dim) * (1 - Math.exp(-1.2 * dt)); things.material.color.setScalar(dim);
+      if (flying >= 0) { flying += dt / 1.3; const f = Math.min(1, flying); for (let i = 0; i < n; i++) { const [a, b, c] = seeds[i], q = Math.min(1, Math.max(0, f * 1.6 - a * 0.6)), to = hits ? [(b - 0.5) * 1.1, 0.4 + c * 1.8, BACK + 0.4] : [Math.sin(a * 6.3 + f * 3) * (1 + 1.6 * f), 0.6 + c * 2.4 * f, HAND[2] - 1.2 - 2 * b * f]; at.set([HAND[0] + (to[0] - HAND[0]) * q, HAND[1] + (to[1] - HAND[1]) * q + Math.sin(q * Math.PI) * 0.5 * (c - 0.3), HAND[2] + (to[2] - HAND[2]) * q], 3 * i); } dots.attributes.position.needsUpdate = true; look.opacity = 1 - Math.max(0, (flying - 0.7) / 0.3); if (flying >= 1) { flying = -1; spark.visible = false; } }
+      const fly = [Math.sin(t * 0.6) * 1.8, 2.5 + 0.3 * Math.sin(t * 1.3), -0.6 + Math.cos(t * 0.6) * 1.2], sit = [0.24, 1.62, 1.15], p = quill.g.position, e = 1 - Math.exp(-2.5 * dt); p.set(p.x + ((perch ? sit[0] : fly[0]) - p.x) * e, p.y + ((perch ? sit[1] : fly[1]) - p.y) * e, p.z + ((perch ? sit[2] : fly[2]) - p.z) * e);
+      quill.g.rotation.y = perch ? Math.PI : Math.atan2(Math.cos(t * 0.6) * 1.8 * 0.6, -Math.sin(t * 0.6) * 1.2 * 0.6); const flap = perch ? 0.1 : 0.6 * Math.sin(t * 9); quill.wings[0].rotation.z = flap; quill.wings[1].rotation.z = -flap;
+    },
+    dispose() { own.forEach((x) => x.dispose()); own.clear(); kit.dispose(); },
+  };
+}
