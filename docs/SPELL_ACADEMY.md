@@ -16,7 +16,7 @@ Every room of the Lantern Tower locks behind you, and only one spell opens it ag
 A shape is drawn in one line, from either end; a circle or a triangle from anywhere along it. Size and place do not matter, a slightly crooked or shaky line is fine. A scribble, or a shape that is as near two spells as one, casts nothing, and the page says so.
 
 ## The rooms (`school.js`)
-Six rooms, one for each spell: the Frost Door, the Burning Arch, the Sunken Stair, the Broken Bridge, the Dark Library and the Clockwork Owl. The Frost Door always comes first (Ember is the first spell taught); the others come in a new order each time.
+Six rooms, one for each spell: the Frost Door, the Burning Arch, the Sunken Stair (its low doorway is walled up, the way out is high), the Broken Bridge, the Dark Library (one of its shelves is the door) and the Clockwork Owl. The Frost Door always comes first (Ember is the first spell taught); the others come in a new order each time.
 A wrong spell does something of its own (sparks, a splash, little flowers) but the way stays shut. After two wrong spells, or 40 seconds without one, Quill lands on your shoulder with a hint; after three, it names the spell. Nothing can be lost.
 
 ## Casting
@@ -43,4 +43,5 @@ While developing: `document.dispatchEvent(new CustomEvent('open-wonder', { detai
 ## Checked
 - `npm test -- spells`: each of the six shapes, drawn 150 times at random sizes, places, slants and starting points, is read as itself at least 140 times and as another spell at most 4 times; scribbles cast nothing; every room opens to its spell and only to it; the picture is built and leaves nothing behind.
 - The page was played through in node with a stand-in for the browser (outside the repo), drawing every spell with the pointer, two wrong ones first.
-- **Not seen in a real browser**: how it looks, drawing with a real finger and mouse, and drawing in the air with a real hand and camera. Please try these on the laptop.
+- Played through in headless Chrome at 1280x720 and 390x780: Ember drawn with the mouse opens the frost door, every room opens to its spell, the spell book opens and closes on both sizes.
+- **Not checked**: drawing with a real finger on a phone, drawing in the air with a real hand and camera, and the sounds.
