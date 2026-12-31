@@ -27,9 +27,9 @@ export function initSpells(o) {
   const sound = createStorySound(), says = el('p'), who = el('strong'), does = el('div', { className: 'story-does' }), card = el('div', { className: 'story-card low spells-card' }, el('div', { className: 'story-by' }, who), says, does), note = el('p', { className: 'story-help', hidden: true }), nth = el('span', { className: 'spells-nth' });
   const loud = button('', () => { sound.turn(sound.off); showSound(); }, 'story-out'), out = button('Leave', () => { leave(); o.onOut?.(); }, 'story-out'); for (const x of [says, note]) x.setAttribute('role', 'status');
   const bookBtn = button('Spell book', () => showBook(book.hidden), 'story-out'), handBtn = button('Draw with my hand', () => (eye || asking ? shutEye() : openEye()), 'story-out'); bookBtn.setAttribute('aria-expanded', 'false');
-  const book = el('section', { className: 'spells-book story-card', hidden: true }, el('h3', { textContent: 'Spell book' }), el('p', { className: 'spells-small', textContent: 'Draw a spell\u2019s shape in one line, from the white dot. Or cast it here.' }), el('ul', {}, ...NAMES.map((n) => el('li', {}, drawShape(n), el('span', {}, el('strong', { textContent: SPELLS[n].name }), el('small', { textContent: `${SPELLS[n].does}: ${SPELLS[n].looks}` })), button('Cast', () => { showBook(false); cast(n); }, 'spells-cast')))));
-  const ink = el('canvas', { className: 'spells-ink' }), seen = el('div', { className: 'spells-seen', hidden: true }); ink.setAttribute('aria-hidden', 'true'); const g = ink.getContext('2d');
-  const root = el('section', { id: 'spells', hidden: true }, ink, el('header', {}, el('h2', { textContent: 'The Lantern Academy' }), nth, loud, out), seen, book, el('div', { className: 'spells-low' }, note, card, el('div', { className: 'spells-ways' }, bookBtn, handBtn))); root.setAttribute('aria-label', 'The Lantern Academy'); document.body.append(root);
+  const shut = button('Close', () => { showBook(false); bookBtn.focus({ preventScroll: true }); }, 'spells-cast'), book = el('section', { className: 'spells-book story-card', hidden: true }, el('div', { className: 'spells-book-head' }, el('h3', { textContent: 'Spell book' }), shut), el('p', { className: 'spells-small', textContent: 'Draw a spell\u2019s shape in one line, from the white dot. Or cast it here.' }), el('ul', {}, ...NAMES.map((n) => el('li', {}, drawShape(n), el('span', {}, el('strong', { textContent: SPELLS[n].name }), el('small', { textContent: `${SPELLS[n].does}: ${SPELLS[n].looks}` })), button('Cast', () => { showBook(false); cast(n); }, 'spells-cast')))));
+  const ways = el('div', { className: 'spells-ways', hidden: true }, bookBtn, handBtn), ink = el('canvas', { className: 'spells-ink' }), seen = el('div', { className: 'spells-seen', hidden: true }); ink.setAttribute('aria-hidden', 'true'); const g = ink.getContext('2d');
+  const root = el('section', { id: 'spells', hidden: true }, ink, el('header', {}, el('h2', { textContent: 'The Lantern Academy' }), nth, loud, out), seen, book, el('div', { className: 'spells-low' }, note, card, ways)); root.setAttribute('aria-label', 'The Lantern Academy'); document.body.append(root);
   const showSound = () => { loud.textContent = sound.off ? 'Sound off' : 'Sound on'; loud.setAttribute('aria-pressed', String(!sound.off)); }, tell = (words) => { note.textContent = words; note.hidden = !words; };
   const say = (by, words, ...buttons) => { who.textContent = by; says.textContent = words; does.replaceChildren(...buttons); };
   function showBook(open) { book.hidden = !open; bookBtn.setAttribute('aria-expanded', String(open)); if (open) book.querySelector?.('button')?.focus({ preventScroll: true }); }
@@ -37,16 +37,17 @@ export function initSpells(o) {
   // ---- the school ----
   const events = {
     phase(p) {
+      if (p === 'room' || p === 'lesson' || p === 'end') ways.hidden = p !== 'room';
       if (p === 'room') { const r = school.room; set.build(r.id); set.perch(false); nth.textContent = `Room ${school.n + 1} of ${school.order.length}`; say(r.title, `${r.says} The door has locked behind you.`); tell(school.n === 0 ? `Draw a spell on the picture with your finger or the mouse${eye ? ', or pinch and draw in the air' : ''}. ${TEACHER} taught you Ember first.` : ''); root.classList.add('drawing'); sound.play('lamp'); }
       if (p === 'opening') { root.classList.remove('drawing'); }
-      if (p === 'end') { root.classList.remove('drawing'); nth.textContent = ''; sound.play('free'); shutEye(); const again = button('Play again', () => begin(), 'primary'); say(TEACHER, `You opened every door of the Lantern Tower, with ${school.all} spell${school.all === 1 ? '' : 's'}. ${school.all <= school.order.length ? 'Not one wasted. ' : ''}From today, you are a student of the Lantern Academy.`, again, button('Leave', () => { leave(); o.onOut?.(); })); tell(''); again.focus({ preventScroll: true }); }
+      if (p === 'end') { root.classList.remove('drawing'); showBook(false); nth.textContent = ''; sound.play('free'); shutEye(); const again = button('Play again', () => begin(), 'primary'); say(TEACHER, `You opened every door of the Lantern Tower, with ${school.all} spell${school.all === 1 ? '' : 's'}. ${school.all <= school.order.length ? 'Not one wasted. ' : ''}From today, you are a student of the Lantern Academy.`, again, button('Leave', () => { leave(); o.onOut?.(); })); tell(''); again.focus({ preventScroll: true }); }
     },
     line(words) { say(TEACHER, words, button('Next', () => school.next(), 'primary')); does.firstChild.focus({ preventScroll: true }); },
     cast(name, right, words) { set.cast(name, right); sound.play(right ? 'light' : 'find'); body.play?.('point_r'); say(school.room.title, `${SPELLS[name].name}! ${words}`); if (right) tell(''); },
     hint(words) { set.perch(true); sound.play('call'); tell(words); },
   };
   function cast(name) { if (school?.phase === 'room') school.cast(name); }
-  function begin() { school = createSchool({ order: orderOf(), on: events }); set.build('frost'); set.perch(true); nth.textContent = ''; root.classList.remove('drawing'); events.line(school.says); tell(''); }
+  function begin() { ways.hidden = true; school = createSchool({ order: orderOf(), on: events }); set.build('frost'); set.perch(true); nth.textContent = ''; root.classList.remove('drawing'); events.line(school.says); tell(''); }
 
   // ---- drawing on the picture ----
   const fit = () => { const r = globalThis.devicePixelRatio || 1; if (ink.width !== Math.round(innerWidth * r)) { ink.width = Math.round(innerWidth * r); ink.height = Math.round(innerHeight * r); } return r; };
@@ -74,8 +75,8 @@ export function initSpells(o) {
   document.addEventListener('visibilitychange', () => { if (document.hidden) shutEye(); });
 
   // ---- the picture ----
-  function aim() { const T = Math.tan((camera.fov * Math.PI) / 360), tall = camera.aspect < 0.8, away = Math.max(4.4, 1.7 / (T * camera.aspect) - 1); Object.assign(controls, { minDistance: 0.3, maxDistance: 60 }); camera.position.set(tall ? 0.35 : 0.75, 1.95, away); controls.target.set(0, tall ? 1.0 : 1.3, -2.5); camera.lookAt(controls.target); }
-  function dress() { body = getAvatar(); body.setSit?.(null); body.setWalk?.(0); body.object3d.visible = true; body.object3d.position.set(0, 0, 1.2); body.object3d.rotation.set(0, Math.PI, 0); }
+  function aim() { const T = Math.tan((camera.fov * Math.PI) / 360), tall = camera.aspect < 0.8, away = Math.max(4.4, 1.7 / (T * camera.aspect) - 1); Object.assign(controls, { minDistance: 0.3, maxDistance: 60 }); camera.position.set(tall ? 0.2 : 0.55, 1.95, away); controls.target.set(0.15, tall ? 1.0 : 1.3, -2.5); camera.lookAt(controls.target); }
+  function dress() { body = getAvatar(); body.setSit?.(null); body.setWalk?.(0); body.object3d.visible = true; body.object3d.position.set(-0.5, 0, 1.2); body.object3d.rotation.set(0, Math.PI, 0); /* a little to the left, so that the door is seen past one */ }
   function enter() { if (on) return; on = true; o.onEnter(); root.hidden = false; document.body.classList.add('in-world', 'in-story'); o.place('spells'); far = camera.far; camera.far = 260; camera.updateProjectionMatrix(); controls.enabled = false; dress(); showSound(); begin(); aim(); }
   function leave() {
     if (!on) return; on = false; shutEye(); line = null; sound.stop(); showBook(false); root.hidden = true; root.classList.remove('drawing'); tell(''); stroke([], ''); document.body.classList.remove('in-world', 'in-story'); school = null;

@@ -50,6 +50,6 @@ test('the picture: every room is built, the right spell opens its door, the dark
   const p = academyPlace(), scene = new THREE.Scene(); scene.add(p.group); let n = 0; p.group.traverse((x) => { if (x.geometry) n += (x.geometry.index?.count ?? x.geometry.attributes.position.count) / 3; }); assert.ok(n < 60000, `${n}`);
   const things = p.group.getObjectByName('things');
   for (const room of ROOMS) { p.build(room.id); assert.ok(p.group.getObjectByName(`blocker ${room.id}`)); assert.equal(p.group.children.filter((c) => c.name.startsWith('blocker')).length, 1, 'one at a time'); p.cast('bloom', false); for (let t = 0; t < 2; t += 0.05) p.update(0.05); assert.ok(p.open < 0.01); if (room.id === 'dark') assert.ok(things.material.color.r < 0.5, 'dark'); p.cast(room.needs, true); for (let t = 0; t < 4; t += 0.05) p.update(0.05); assert.ok(p.open > 0.95, room.id); if (room.id === 'dark') assert.ok(things.material.color.r > 0.9, 'light'); }
-  p.perch(true); for (let t = 0; t < 3; t += 0.05) p.update(0.05); assert.ok(p.group.getObjectByName('bird').position.distanceTo(new THREE.Vector3(0.24, 1.62, 1.15)) < 0.05);
+  p.perch(true); for (let t = 0; t < 3; t += 0.05) p.update(0.05); assert.ok(p.group.getObjectByName('bird').position.distanceTo(new THREE.Vector3(-0.26, 1.62, 1.15)) < 0.05);
   const gone = new Set(), all = new Set(); p.group.traverse((x) => { if (x.geometry) { all.add(x.geometry); x.geometry.addEventListener('dispose', () => gone.add(x.geometry)); } }); p.dispose(); assert.equal(gone.size, all.size); assert.equal(scene.children.length, 0);
 });
