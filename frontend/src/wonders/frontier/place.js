@@ -22,11 +22,11 @@ function town(kit, r) {
   kit.add(new THREE.PlaneGeometry(2 * STREET + 1, 60, 6, 40).rotateX(-Math.PI / 2), '#a06a46', { at: [0, 0, -24], floor: false, tint: (c, p) => { if (Math.abs(Math.abs(p.x) - 1.1) < 0.12) c.multiplyScalar(0.82); c.multiplyScalar(1 - 0.25 * Math.max(0, (-p.z - 30) / 30)); } });
   // the fronts of the town, both sides, facing the street
   SIGNS.forEach(([name, colour], i) => {
-    const s = i % 2 ? 1 : -1, z = 2.5 - Math.floor(i / 2) * 5.2, high = 3.6 + 1.4 * r(), x = s * (SIDE + 2.4), face = -s;
+    const s = i % 2 ? 1 : -1, z = 2.5 - Math.floor(i / 2) * 5.2, high = 3.6 + 1.4 * r(), x = s * (SIDE + 3.4), face = -s; // its front a metre back from the street, the porch before it
     kit.add(kit.box(4.8, high, 4.8), colour, { at: [x, high / 2, z] }).add(kit.box(0.12, high + 0.9, 4.9), colour, { at: [x + face * 2.4, (high + 0.9) / 2, z] }).add(kit.box(0.16, 0.12, 5), '#e8d2a0', { at: [x + face * 2.45, high + 0.85, z] });
-    kit.add(kit.box(1.6, 0.14, 4.8), '#6a4a30', { at: [s * (SIDE + 0.8), 0.12, z] }).add(kit.box(1.8, 0.06, 4.9), '#5a3a28', { at: [s * (SIDE + 0.85), 2.55, z], turn: [s * 0.1, 0, 0] }); // the porch and its roof
+    kit.add(kit.box(1.0, 0.14, 4.8), '#6a4a30', { at: [s * (SIDE + 0.5), 0.12, z] }).add(kit.box(1.2, 0.06, 4.9), '#5a3a28', { at: [s * (SIDE + 0.55), 2.55, z], turn: [0, 0, s * 0.1] }); // the porch and its roof
     for (const dz of [-2.2, 2.2]) kit.add(kit.tube(0.05, 0.05, 2.45, 6), '#6a4a30', { at: [s * (SIDE + 0.05), 1.3, z + dz] });
-    for (const dz of [-1.2, 1.2]) kit.add(kit.box(0.04, 1.1, 0.8), '#ffcf88', { at: [x + face * 2.43, 1.6, z + dz], glow: 0.75 }); kit.add(kit.box(0.04, 1.9, 0.9), '#2a1a14', { at: [x + face * 2.43, 0.95, z] });
+    for (const dz of [-1.2, 1.2]) kit.add(kit.box(0.04, 1.1, 0.8), '#ffcf88', { at: [x + face * 2.43, 1.6, z + dz], glow: 1.25 }); kit.add(kit.box(0.04, 1.9, 0.9), '#2a1a14', { at: [x + face * 2.43, 0.95, z] });
     kit.sheet(new THREE.PlaneGeometry(3.6, 0.68), text(name, colour), { at: [x + face * 2.52, high - 0.3, z], turn: [0, face * Math.PI / 2, 0], name: 'sign' });
   });
   // the chapel with its tower, further down on the left
@@ -64,7 +64,7 @@ export function frontierPlace({ calm = () => false } = {}) {
   // helpers: the lanterns on the barricade, Hattie on the forge roof, the chapel's bell
   const lanterns = new THREE.Group(), halo = keep(new THREE.SpriteMaterial({ map: keep(paint(64, 64, (g) => soft(g, 32, 32, 32, '255,255,255', 1))), color: '#ffb050', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); lanterns.name = 'lanterns'; lanterns.visible = false;
   for (let x = -STREET; x <= STREET + 0.01; x += 2.2) { const l = new THREE.Mesh(keep(new THREE.BoxGeometry(0.14, 0.2, 0.14)), m('#ffd88a')); l.position.set(x, 1.28, 0); const s = new THREE.Sprite(halo); s.scale.setScalar(1.6); s.position.copy(l.position); lanterns.add(l, s); }
-  const smith = friend(parts, '#7a3a2a'); smith.name = 'smith'; smith.position.set(SIDE + 2.4, 3.6 + 0.0, -2.7); smith.rotation.y = -Math.PI / 2 - 0.5; smith.visible = false; smith.add(tag('Hattie'));
+  const smith = friend(parts, '#7a3a2a'); smith.name = 'smith'; smith.position.set(-(SIDE + 0.55), 2.6, -7.9); smith.rotation.y = 2.76; // on the porch roof of the forge, looking down the street smith.visible = false; smith.add(tag('Hattie'));
   const bell = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.12, 0.3, 0.42, 16, 1, true)), m('#c49a4a', { side: THREE.DoubleSide })); bell.name = 'bell'; bell.position.set(-(SIDE + 1), 6.1, -13); bell.geometry.translate(0, -0.21, 0);
   const smoke = new THREE.BufferGeometry(), dusty = new Float32Array(3 * 240); smoke.setAttribute('position', new THREE.BufferAttribute(dusty, 3)); keep(smoke); const puff = new THREE.Points(smoke, keep(new THREE.PointsMaterial({ color: DUST, size: 0.16, map: halo.map, transparent: true, depthWrite: false, opacity: 0.75 }))); puff.frustumCulled = false; puff.name = 'dust';
   const extra = new THREE.Group(); extra.name = 'frontier things'; extra.add(lanterns, smith, bell, puff); kit.group.add(extra); let time = 0, swing = 0, sunset = 0;

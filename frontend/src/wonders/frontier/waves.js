@@ -3,7 +3,7 @@
 import { seeded } from '../../places/kit.js';
 
 export const WAVES = 5, TOWN = 10, ROUNDS = 6, RELOAD = 1.4; // waves until dawn; how many get through before the town falls; shots before reloading; seconds a reload takes
-export const STREET = 4.6, START = -38, LINE = -0.4, REST = 4; // half the street's width; where they come from and where the barricade is (z, metres); seconds between two waves
+export const STREET = 4.6, START = -34, LINE = -0.4, REST = 4; // half the street's width; where they come from and where the barricade is (z, metres); seconds between two waves
 export const LANTERN = 7, SLOW = 0.55, BELL = 3.5, SMITH = 3.2; // metres before the barricade the lanterns reach, and how fast one walks in their light; seconds the bell stops everything; between two shots of the blacksmith
 /** The town's helpers, in the order they join: one after every wave in which the town lost at most KEPT. */
 export const HELPERS = [
@@ -15,7 +15,7 @@ export const KEPT = 2;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
 /** Who comes in wave n (0..): how many, how fast, how many need two shots, and how far apart. */
-export function waveOf(n) { return { count: 6 + 3 * n, speed: 0.75 + 0.12 * n, big: n < 1 ? 0 : n, every: Math.max(0.8, 2.4 - 0.3 * n) }; }
+export function waveOf(n) { return { count: 6 + 3 * n, speed: 1.0 + 0.12 * n, big: n < 1 ? 0 : n, every: Math.max(0.8, 2.4 - 0.3 * n) }; }
 
 /** phases: 'ready' (waits for the first wave), 'wave', 'rest' (between waves), 'fallen' (the town fell: this wave again), 'dawn' (won).
  * on: { phase (p), joined (helper), dust (zombie, by), through (zombie), bell () }. by: who shot, a player's id or 'smith'. */

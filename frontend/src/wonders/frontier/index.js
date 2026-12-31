@@ -42,7 +42,7 @@ export function initFrontier(o) {
       if (p === 'dawn') { set.dawn(1); sound.play('free'); const shots = posse?.on ? '' : ` You fired ${town.shots.me ?? 0} times.`; say(`The sun comes up over Dustwater, and the last of the dead crumble to dust. The town is safe.${shots}`, button('Play again', () => restart(), 'primary'), button('Leave', () => { leave(); o.onOut?.(); })); tell(''); does.firstChild.focus({ preventScroll: true }); }
     },
     joined(h) { sound.play('light'); tell(h.joins); },
-    dust() { sound.play('find'); }, through() { sound.play('beat'); }, bell() { sound.play('bell'); set.ring(); },
+    dust(z, by) { sound.play('find'); if (by === 'smith') { const to = set.where(z.id); if (to) { set.shot(set.smithAt(), to); sound.play('shot'); } } }, through() { sound.play('beat'); }, bell() { sound.play('bell'); set.ring(); },
   };
   function shown() { if (!town) return; waveText.textContent = town.phase === 'dawn' ? 'Dawn' : `Wave ${Math.min(WAVES, town.wave + 1)} of ${WAVES}`; townText.textContent = `Town ${town.town} of ${TOWN}`; bellBtn.hidden = !town.has('bell'); bellBtn.disabled = town.bellUsed || town.phase !== 'wave'; set?.helpers(town.helpers); const fight = town.phase === 'wave'; shootBtn.disabled = !fight; }
   function go() { if (guest()) { posse.send({ k: 'go' }); tell('Waiting for the host to open fire…'); } else town.start(); }
@@ -68,7 +68,7 @@ export function initFrontier(o) {
   async function startPosse() { (await link()).start(); posseWords.textContent = 'Opening a posse…'; }
   async function joinPosse() { const why = (await link()).join(codeIn.value); posseWords.textContent = why ?? 'Joining…'; }
   function quitPosse() { const was = guest(); posse?.leave(); friends.clear(); set?.friends(friends); posseWords.textContent = 'Hold the town alone, or with up to three friends: start a posse and share its code.'; drawPosse(); if (was && town) restart(); } // a guest's town was the host's: one starts one's own
-  function drawPosse() { const inIt = !!posse?.on; startRow.hidden = joinRow.hidden = inIt; quitRow.hidden = !inIt; who.replaceChildren(...(inIt ? [el('li', { textContent: `${o.name?.() || 'You'} (you)${posse.host ? ', host' : ''}` }), ...[...friends.values()].map((f) => el('li', { textContent: f.name || 'Friend' }))] : [])); posseBtn.textContent = inIt ? `Posse (${friends.size + 1} of ${MOST})` : 'Posse'; }
+  function drawPosse() { const inIt = !!posse?.on; startRow.hidden = joinRow.hidden = inIt; quitRow.hidden = !inIt; who.replaceChildren(...(inIt ? [el('li', { textContent: `${o.name?.() ? `${o.name()} (you)` : 'You'}${posse.host ? ', the host' : ''}` }), ...[...friends.values()].map((f) => el('li', { textContent: f.name || 'Friend' }))] : [])); posseBtn.textContent = inIt ? `Posse (${friends.size + 1} of ${MOST})` : 'Posse'; }
   function showPosse(open) { panel.hidden = !open; posseBtn.setAttribute('aria-expanded', String(open)); if (open && !posseWords.textContent) posseWords.textContent = 'Hold the town alone, or with up to three friends: start a posse and share its code.'; drawPosse(); }
 
   // ---- aiming: a tap on one of them, and the keys ----
@@ -78,7 +78,7 @@ export function initFrontier(o) {
   addEventListener('keyup', (e) => held.delete(e.code)); addEventListener('blur', () => held.clear());
 
   // ---- the picture ----
-  function aimCamera(dt) { const T = Math.tan((camera.fov * Math.PI) / 360), tall = camera.aspect < 0.8, back = Math.max(4.8, (tall ? 3.2 : 2.6) / (T * camera.aspect) - 3); from.set(x * 0.6, tall ? 3.4 : 2.9, MINE + back); aimAt.set(x * 0.3, 1.2, -12); Object.assign(controls, { minDistance: 0.3, maxDistance: 80 }); const k = dt > 0.5 ? 1 : 1 - Math.exp(-4 * dt); camera.position.lerp(from, k); controls.target.lerp(aimAt, k); camera.lookAt(controls.target); }
+  function aimCamera(dt) { const T = Math.tan((camera.fov * Math.PI) / 360), tall = camera.aspect < 0.8, back = Math.max(4.8, (tall ? 3.2 : 2.6) / (T * camera.aspect) - 3); from.set(x * 0.6 + (tall ? 0.5 : 0.9), tall ? 3.4 : 2.9, MINE + back); aimAt.set(x * 0.3 + 0.3, 1.2, -12); /* a little over the right shoulder, so that the revolver is seen */ Object.assign(controls, { minDistance: 0.3, maxDistance: 80 }); const k = dt > 0.5 ? 1 : 1 - Math.exp(-4 * dt); camera.position.lerp(from, k); controls.target.lerp(aimAt, k); camera.lookAt(controls.target); }
   function dress() { hand?.dispose(); body = getAvatar(); body.setSit?.(null); body.setWalk?.(0); body.object3d.visible = true; body.object3d.position.set(x, 0, MINE); body.object3d.rotation.set(0, Math.PI, 0); hand = createGunHand(body); hand.up(1); }
   function enter() { if (on) return; on = true; o.onEnter(); root.hidden = false; document.body.classList.add('in-world', 'in-story'); o.place('frontier'); far = camera.far; camera.far = 260; camera.updateProjectionMatrix(); controls.enabled = false; x = 0; aim = 0; showSound(); restart(); dress(); aimCamera(1); }
   function leave() {
