@@ -40,4 +40,5 @@ While developing: `document.dispatchEvent(new CustomEvent('open-wonder', { detai
 ## Checked
 - `npm test -- future`: every place and mission comes up, the things lie apart and away from the portal and the older one, a whole visit plays from the portal to home, walking stays on the floor and goes round the older one, the older spec, the picture is built and leaves nothing behind.
 - The page was played through in node with a stand-in for the browser (outside the repo), from the portal to home and *Another visit*, six times.
-- **Not seen in a real browser**: how it looks, the camera's framing on a phone and a laptop, the older body appearing, and the music. Please look at these on the laptop.
+- Played through in headless Chrome at 1280x720 and 390x780 (laptop and phone): the older body appears with grey hair, the portal stands aside, the camera shows the way to go, every thing can be found and the way home works.
+- **Not checked**: the music, a real phone's touch, and how smoothly it runs on the laptop (the test browser drew about one picture a second, so movement could not be judged).
